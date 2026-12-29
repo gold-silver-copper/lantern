@@ -113,12 +113,12 @@ export function under808(rand, tune, { busy = 0.5, slide = 0.3, answers = true, 
   }).join(" ");
 }
 
-/** Where a line holds its breath for `least` beats or more: `[from, beats]`. */
-export function holes(line, least = 1) {
+/** Where a line holds its breath for a beat or more: `[from, beats]`. */
+export function holes(line) {
   const out = [];
   let at = 0;
   for (const e of [...line.events, { at: line.len, dur: 0 }]) {
-    if (e.at - at >= least) out.push([at, e.at - at]);
+    if (e.at - at >= 1) out.push([at, e.at - at]);
     at = Math.max(at, Number(e.at.plus(e.dur)));
   }
   return out;
