@@ -1,7 +1,8 @@
-// node test/lab/sung/screams.js KIND MINUTES SEED BASE: fits a scream (`shriek`, `growl`,
-// `howl`) to the odd-numbered people of refs/voices and judges it by the even ones, who are
-// never fitted to, beside the scream of BASE. With `monks` for KIND: their undertone against
-// a Tuvan singer's. What is fitted is written to out/.
+// node test/lab/sung/screams.js KIND MINUTES SEED BASE: fits `shriek` or `growl` to the
+// odd-numbered singers of EMVD (CC BY 4.0, see refs.py) and judges it by the even ones, who
+// are never fitted to, beside the scream of BASE. Nobody free to use cries as `howl` does: it
+// is fitted to the howl of BASE, to stay what it was. With `monks` for KIND: their undertone
+// against a Tuvan singer's. What is fitted is written to out/.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -87,17 +88,20 @@ if (kind === "monks") {
   process.exit();
 }
 
-const FILES = { shriek: /^(BlackShriek|HardcoreScream)-/, growl: /^DeathGrowl-/, howl: /^cry-/ }, NOTES = { shriek: [62, 69, 76], growl: [45, 52, 60], howl: [66, 70, 74] }[kind];
+const FILES = { shriek: /^(BlackShriek|HardcoreScream)-/, growl: /^DeathGrowl-/ }, NOTES = { shriek: [62, 69, 76], growl: [45, 52, 60], howl: [66, 70, 74] }[kind];
 const people = [];
-for (const f of readdirSync(DIR).filter((f) => FILES[kind].test(f))) { const x = await real(`${DIR}/${f}`); if (x.length > 0.4 * RATE) people.push({ who: Number(basename(f).split("-")[1]), ...heard(x) }); }
+if (kind === "howl") [66, 70, 74, 64, 68, 72].forEach((midi, i) => people.push({ who: i < 3 ? 1 : 2, ...heard(play(was.scream(kind), midi)) }));
+else for (const f of readdirSync(DIR).filter((f) => FILES[kind].test(f))) { const x = await real(`${DIR}/${f}`); if (x.length > 0.4 * RATE) people.push({ who: Number(basename(f).split("-")[1]), ...heard(x) }); }
+if (!people.length) { console.log(`${kind}: nobody to be held to`); process.exit(); }
 const [fitted, kept] = [1, 0].map((odd) => people.filter((p) => p.who % 2 === odd));
 const judged = (of, by, goal) => {
   const ours = NOTES.map((midi) => heard(play(of, midi))), so = typical(ours);
   return { ...so, gap: gap(so, goal), like: mean(by.map((p) => Math.min(...ours.map((o) => distance(p.seen, o.seen))))) };
 };
+console.log(`${kind}: ${new Set(fitted.map((p) => p.who)).size} fitted to, ${new Set(kept.map((p) => p.who)).size} kept`);
 const say = (name, j) => console.log(`${kind} ${seed} ${name.padEnd(14)} gap ${j.gap.toFixed(2)} like ${j.like.toFixed(2)} | unlike ${j.unlike.toFixed(2)} moves ${j.moves.map((v) => v.toFixed(2)).join(" ")} | ${j.bands.filter((_, k) => k % 3 === 1).map((v) => v.toFixed(0)).join(" ")}`);
 const [goal, truth] = [typical(fitted), typical(kept)];
-const other = mean(kept.map((p) => Math.min(...kept.filter((q) => q.who !== p.who).map((q) => distance(p.seen, q.seen)))));
+const other = kind === "howl" ? NaN : mean(kept.map((p) => Math.min(...kept.filter((q) => q.who !== p.who).map((q) => distance(p.seen, q.seen)))));
 say(`real, ${fitted.length}+${kept.length}`, { ...truth, gap: 0, like: other });
 say("was, kept", judged(was.scream(kind), kept, truth));
 say("start, kept", judged(now.scream(kind), kept, truth));

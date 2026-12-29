@@ -1,48 +1,64 @@
-"""python3 -I test/lab/sung/refs.py: real screams and one low Tuvan voice, into refs/voices (kept in the cache; measured, never played).
+"""python3 -I test/lab/sung/refs.py: screams and one low Tuvan voice, into refs/voices (kept in the cache; measured, never played).
 
-EMVD (Tailleur and others 2024, CC BY 4.0), VIVAE (Holz and others 2022, CC BY-NC 4.0), Bergevin and others 2020 (CC0).
+EMVD: Tailleur and others 2024, zenodo.org/records/17813678, CC BY 4.0. Tuvan: Bergevin and others 2020, zenodo.org/records/4966580, CC0.
+Each file is asked for once; a server that names a time to wait is asked once more after it. What still does not come is left out and named.
 """
-import csv, os, re, shutil, tarfile, urllib.request, zipfile
+import csv, os, shutil, tarfile, time, urllib.error, urllib.request, zipfile
 
 OUT = "refs/voices"
-ZENODO = "https://zenodo.org/api/records/%s/files/%s/content"
+LONGEST = 900  # seconds waited at a server's word
 os.makedirs(OUT, exist_ok=True)
 
 
-def fetch(record, name, to):
-    with urllib.request.urlopen(ZENODO % (record, name), timeout=120) as answer, open(to, "wb") as file:
-        shutil.copyfileobj(answer, file)
+def fetch(record, name):
+    """The file's path, or None."""
+    url, to = "https://zenodo.org/api/records/%s/files/%s/content" % (record, name), "/tmp/" + name
+    for again in (False, True):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as answer, open(to, "wb") as file:
+                shutil.copyfileobj(answer, file)
+            return to
+        except urllib.error.HTTPError as error:
+            wait = error.headers.get("Retry-After", "")
+            if again or not wait.isdigit() or int(wait) > LONGEST:
+                reason = error
+                break
+            time.sleep(int(wait))
+        except OSError as error:
+            reason = error
+            break
+    print("LEFT OUT: %s of record %s (%s)" % (name, record, reason))
+    return None
 
 
 def screams():
-    fetch("17813678", "metadata_files.csv", "/tmp/files.csv")
+    table = fetch("17813678", "metadata_files.csv")
+    archive = table and fetch("17813678", "audio.tar.xz")
+    if not archive:
+        return False
     kinds = {("BlackShriek", "High"), ("HardcoreScream", "High"), ("DeathGrowl", "Mid"), ("DeathGrowl", "Low")}
-    want = {r["file_name"]: "%s-%s-%s" % (r["name"], int(r["singer_id"]), r["file_name"]) for r in csv.DictReader(open("/tmp/files.csv", encoding="utf8"))
-            if (r["name"], r["range"]) in kinds and r["vowel"] in "aiu" and r["authors_rank"] in "12"}
-    fetch("17813678", "audio.tar.xz", "/tmp/audio.tar.xz")
-    with tarfile.open("/tmp/audio.tar.xz") as tar:
+    want = {r["file_name"]: "%s-%s-%s" % (r["name"], int(r["singer_id"]), r["file_name"]) for r in csv.DictReader(open(table, encoding="utf8"))
+            if (r["name"], r["range"]) in kinds and r["vowel"] in ("a", "i", "u") and r["authors_rank"] in ("1", "2")}
+    with tarfile.open(archive) as tar:
         for member in tar:
             name = os.path.basename(member.name)
             if member.isfile() and name in want:
                 open(os.path.join(OUT, want[name]), "wb").write(tar.extractfile(member).read())
-    fetch("4066235", "VIVAE.zip", "/tmp/vivae.zip")
-    with zipfile.ZipFile("/tmp/vivae.zip") as archive:
-        for entry in archive.infolist():
-            m = re.match(r"S(\d+)_(anger|pain)_(strong|peak)_(\d+)\.wav$", os.path.basename(entry.filename))
-            if m and "MACOSX" not in entry.filename and int(m[4]) % 2:
-                open(os.path.join(OUT, "cry-%d-%s-%s-%s.wav" % (int(m[1]), m[2], m[3], m[4])), "wb").write(archive.read(entry))
+    return True
 
 
 def low():
-    fetch("4966580", "SoundboothRecordings.zip", "/tmp/tuvan.zip")
-    with zipfile.ZipFile("/tmp/tuvan.zip") as archive:
-        for entry in archive.infolist():
-            if os.path.basename(entry.filename) == "T4_1shortA.wav" and "MACOSX" not in entry.filename:
-                open(os.path.join(OUT, "tuvan-low.wav"), "wb").write(archive.read(entry))
+    archive = fetch("4966580", "SoundboothRecordings.zip")
+    if not archive:
+        return False
+    with zipfile.ZipFile(archive) as files:
+        name = next(n for n in files.namelist() if os.path.basename(n) == "T4_1shortA.wav" and "MACOSX" not in n)
+        open(OUT + "/tuvan-low.wav", "wb").write(files.read(name))
+    return True
 
 
-if not os.path.exists(OUT + "/done"):
-    screams()
-    low()
-    open(OUT + "/done", "w").close()
-print(len(os.listdir(OUT)), "files")
+for name, get in (("screams", screams), ("low", low)):
+    mark = "%s/%s.done" % (OUT, name)
+    if not os.path.exists(mark) and get():
+        open(mark, "w").close()
+print(len(os.listdir(OUT)), "files in", OUT)
