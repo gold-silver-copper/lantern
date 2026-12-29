@@ -375,17 +375,16 @@ export const ney = wind("ney", {
 });
 export const bansuri = wind("bansuri", BANSURI);
 
-/** What a reed gives, in dB at `g` Hz, let out by holes that keep back what is under `low`, and dull over `high`. */
-const out = (reed, g, low, high) => reed + 10 * Math.log10((g * g) / (g * g + low * low)) - 20 * Math.log10(1 + (g / high) ** 2);
-// What its bag presses, a reed gives. No recording of one was to be had: so this is what a reed on a cone does by its law. It is
-// shut for the share of each turn that the cone's missing tip (4.5 cm) is of its length, which makes the k-th harmonic sin(pi k s) / k.
+// What its bag presses, a reed gives, on a cone: its second harmonic is the strongest, and over 2 kHz it soon falls off. (Fitted to a
+// gaida in a street of Sofia, archive.org aporee_34245_39372, public domain; `air` is set by reason, for a street has its own.)
 const CHANTER = {
-  ...PLAIN, name: "chanter", law: (k, f) => out(20 * Math.log10((Math.abs(Math.sin(Math.PI * k * clamp((0.045 * f) / 172, 0.05, 0.4))) + 0.03) / k), k * f, 2200, 3800), air: [-86, -80, -78, -78, -80, -84, -88, -94, -100],
+  ...PLAIN, name: "chanter", low: 328, body: [-0.5, 0, -3.2, -5.2, -9.6, -11, -18, -26, -34], hard: [0, 0], first: [-2.2, 7.5, 5.1, 4.7, 4.5, 0.9], push: [], air: [-86, -80, -78, -78, -80, -84, -88, -94, -100],
   loud: 0, airy: 0, strays: 0.4, speaks: [0.006, 0.3, 0], opens: 0.1, chiff: 0, scoop: 4, lets: 0.02, vibrato: [5.6, 0.02, 9, 0.35], wavers: [0.006, 3], glides: 0.003, crosses: 200, dips: 0.05, flicks: true,
 };
-// A drone is a cylinder with a single reed: odd harmonics as 1 / k, the even ones what the reed's shutting leaves, all let out at one small end.
+// A drone is a cylinder with a single reed: odd harmonics as 1 / k, the even ones what the reed's shutting leaves, all let out at
+// one small end, which keeps back what is under 900 Hz and is dull over 1500. (By reason: in the street it could not be told apart.)
 const DRONE = {
-  ...PLAIN, name: "drone", law: (k, f) => out(-20 * Math.log10(k) - (k % 2 ? 0 : 14), k * f, 900, 1500), air: [-84, -82, -82, -84, -86, -90, -95, -100, -105],
+  ...PLAIN, name: "drone", law: (k, f) => { const g = k * f; return -20 * Math.log10(k) - (k % 2 ? 0 : 14) + 10 * Math.log10((g * g) / (g * g + 900 * 900)) - 20 * Math.log10(1 + (g / 1500) ** 2); }, air: [-84, -82, -82, -84, -86, -90, -95, -100, -105],
   loud: 0, airy: 0, strays: 0.6, speaks: [0.05, 0.3, 0], chiff: 0, scoop: 30, nods: 0.25, lets: 0.12, wavers: [0.012, 2.5],
 };
 
