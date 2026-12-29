@@ -233,7 +233,7 @@ export default function baroque(rand) {
     const { names, plan } = fugue(rand, key);
     const pipes = rand.chance(0.55), plucked = !pipes && rand.chance(0.5);
     const who = (v) => (pipes ? organ(["principal", "principal", "flute", "pedal"][v], { pan: [0.25, -0.2, 0.1, 0][v] }) : plucked ? harpsichord({ pan: [0.15, -0.1, 0.05, -0.05][v] }) : [violin({ pan: 0.3 }), violin({ pan: -0.25, mute: true }), strings("viola", { pan: -0.1 }), cello({ pan: 0.15 })][v]);
-    return song({ ...about, bpm: rand.int(70, 92), players: Object.fromEntries(names.map((n, v) => [n, { ...who(v), octave: v === 3 ? 2 : v === 2 ? 3 : 4 }])), master: { room: pipes ? 4.5 : 2.2, size: pipes ? 1.7 : 1.1, dark: 0.35, top: 0 } }, function* () {
+    return song({ ...about, bpm: rand.int(70, 92), players: Object.fromEntries(names.map((n, v) => [n, { ...who(v), octave: v === 3 ? 2 : v === 2 ? 3 : 4 }])), master: { room: pipes ? 4.5 : 2.2, size: pipes ? 1.7 : 1.1, dark: 0.35, top: 0, loud: 3 } }, function* () {
       for (const { lines, ...p } of plan) yield { ...p, ...Object.fromEntries(names.map((n, v) => [n, lines[v]])) };
     });
   }
@@ -242,14 +242,14 @@ export default function baroque(rand) {
     return song({ ...about, bpm: rand.int(96, 122), players: {
       solo: rand.pick([violin({ level: -2, octave: 4 }), violin({ level: -2, octave: 4 }), oboe({ level: -3, octave: 4 }), flute({ level: -3, octave: 4 })]),
       violins: strings("violin", { level: -5, pan: 0.35, octave: 4 }), seconds: strings("violin", { level: -7, pan: -0.35, octave: 4 }), low: strings("cello", { level: -5, octave: 3 }), keys: harpsichord({ level: -11, octave: 3 }),
-    }, master: { room: 2, size: 1, dark: 0.4, top: 0 } }, function* () {
+    }, master: { room: 2, size: 1, dark: 0.4, top: 0, loud: 2 } }, function* () {
       for (const { shift, key: _, ...p } of plan) yield shift ? Object.fromEntries(Object.entries(p).map(([w, x]) => [w, x?.up ? x.up(w === "low" ? shift - 7 : shift === 4 ? -3 : shift) : x])) : p;
     });
   }
   if (kind === "passacaglia") {
     const plan = passacaglia(rand, key);
-    return song({ ...about, meter: 3, bpm: rand.int(66, 84), players: { top: organ("principal", { octave: 4, pan: 0.2 }), middle: organ("flute", { octave: 4, pan: -0.2 }), inner: organ("principal", { octave: 3, level: -7 }), pedal: organ("pedal", { octave: 2 }) }, master: { room: 5, size: 1.8, dark: 0.35, top: 0 } }, function* () { yield* plan; });
+    return song({ ...about, meter: 3, bpm: rand.int(66, 84), players: { top: organ("principal", { octave: 4, pan: 0.2 }), middle: organ("flute", { octave: 4, pan: -0.2 }), inner: organ("principal", { octave: 3, level: -7 }), pedal: organ("pedal", { octave: 2 }) }, master: { room: 5, size: 1.8, dark: 0.35, top: 0, loud: 3 } }, function* () { yield* plan; });
   }
   const plan = invention(rand, key);
-  return song({ ...about, bpm: rand.int(76, 104), players: { right: harpsichord({ octave: 4, pan: 0.12 }), left: harpsichord({ octave: 3, pan: -0.12 }) }, master: { room: 1.4, size: 0.8, dark: 0.5, top: 0 } }, function* () { yield* plan; });
+  return song({ ...about, bpm: rand.int(76, 104), players: { right: harpsichord({ octave: 4, pan: 0.12 }), left: harpsichord({ octave: 3, pan: -0.12 }) }, master: { room: 1.4, size: 0.8, dark: 0.5, top: 0, loud: 3 } }, function* () { yield* plan; });
 }
