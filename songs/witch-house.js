@@ -68,7 +68,7 @@ const KINDS = {
     return {
       bpm: rand.int(60, 76),
       who: {
-        sung: rand.pick(HOOKS.chapel)(), other: strings(rand.pick("viola", "cello"), { level: -8, octave: 4 }),
+        sung: rand.pick(HOOKS.chapel)(), other: strings(rand.pick("viola", "cello"), { players: 4, level: -5, octave: 4 }),
         pipes: organ(rand.pick("full", "flute", "principal"), { level: -9, octave: 3 }),
         bell: rand.pick(() => churchbell({ level: -7, octave: 3 }), () => tubular({ level: -9, octave: 4 }))(), haze: haze("dark", { level: -15, room: -3 }),
       },
@@ -104,7 +104,7 @@ const KINDS = {
       who: {
         hook: rand.pick(HOOKS.drag)(), tape: drums("break", { level: -9, room: -10 }),
         haze: rand.pick(() => choir({ level: -13, room: -3 }), () => haze(rand.pick("dark", "air", "glass"), { level: -12, room: -3 }))(),
-        other: rand.pick(() => strings("cello", { level: -7, octave: 3 }), () => horn({ level: -6, octave: 3 }), () => lead({ level: -11, shape: "square", voices: 2, open: 1200, room: -4 }))(),
+        other: rand.pick(() => strings("cello", { players: 4, level: -4, octave: 3 }), () => horn({ level: -6, octave: 3 }), () => lead({ level: -11, shape: "square", voices: 2, open: 1200, room: -4 }))(),
       },
       low: { drive: 3, ring: 2.6, grit: 1.2, glide: 0.14 },
       route: rand.pick(
@@ -136,14 +136,14 @@ const KINDS = {
     // (The second time round its last word is another.)
     const twice = (n, up = 1) => join(spell(n), spell(n).map((e, i, all) => (i === all.length - 1 ? { ...e, degree: e.degree + up } : e)));
     const way = gloom(ground(twice(4), mode, 4, { more: { 2: -1.8, 5: 0.6 } })), own = ways(4), side = rand.pick("----", "--x-", "x---");
-    const ring = (n, turn) => hits({ tom: Array.from({ length: 16 }, (_, i) => ((n * (i + turn)) % 16 < n ? (i % 4 ? "o" : "x") : "-")).join(""), floor: `X-------${side}X---` }), blow = hits({ kick: "X---------------", snare: "--------X-------" }), growl = way.roots();
-    const said = (name, n, i) => ({ name, heat: Math.min(0.9, 0.34 + 0.1 * n), sings: "hook", hook: twice(n), under: n > 2 ? spell(n - 1).late(3).take(8) : null, drums: counted(ring(2 * n - 1, i), hits({ tom: "xxXx", floor: "X--X" }), 4), great: n > 2 ? blow : null, deep: n > 3 ? way.roots() : null, low: n > 3 ? growl : null, haze: n > 4 ? way : null });
+    const ring = (n, turn) => hits({ tom: Array.from({ length: 16 }, (_, i) => ((n * (i + turn)) % 16 < n ? (i % 4 ? "o" : "x") : "-")).join(""), floor: `X-------${side}X---` }), blow = hits({ kick: "X---------------", snare: "--------X-------" }), growl = way.roots(), shiver = way.with({ tone: "trem" });
+    const said = (name, n, i) => ({ name, heat: Math.min(0.9, 0.34 + 0.1 * n), sings: "hook", hook: twice(n), under: n > 2 ? spell(n - 1).late(3).take(8) : null, drums: counted(ring(2 * n - 1, i), hits({ tom: "xxXx", floor: "X--X" }), 4), great: n > 2 ? blow : null, deep: n > 3 ? way.roots() : null, low: n > 3 ? growl : null, haze: n > 4 ? shiver : null });
     return {
       bpm: rand.int(64, 80),
       who: {
         great: drums("machine", { level: -4, room: -5 }), low: reese({ level: -9, open: 500, drive: 3 }), hook: rand.pick(HOOKS.hex)(),
         under: rand.pick(() => voice("oh", { choir: true, level: -7, octave: 2, room: -5 }), () => trombone({ level: -6, octave: 2, room: -5 }), () => cello({ level: -5, octave: 2, room: -5 }))(),
-        haze: strings("violin", { level: -15, octave: 5, room: -3, trem: true }),
+        haze: strings("violin", { level: -15, octave: 5, room: -3 }),
       },
       drums: "metal", low: { drive: 2, ring: 3 }, deep: true,
       route: rand.pick(
@@ -156,10 +156,10 @@ const KINDS = {
       ),
       over: way,
       scenes: {
-        one: () => ({ name: "one word", bars: 4, heat: 0.36, sings: "hook", hook: spell(1), haze: way, pace: [0.9, 0.7] }),
+        one: () => ({ name: "one word", bars: 4, heat: 0.36, sings: "hook", hook: spell(1), haze: shiver, pace: [0.9, 0.7] }),
         two: (i) => said("two words", 2, i), three: (i) => said("three words", 3, i + 1), four: (i) => said("four words", 4, i), six: (i) => said("six words", 6, i + 2),
-        dark: () => ({ name: "in the dark", bars: 4, heat: 0.4, sings: "under", under: twice(4, -1), haze: way, drums: hits({ floor: "X---------------" }) }),
-        heard: () => ({ name: "it is heard", bars: 16, heat: 1, sings: "hook", hook: stack(twice(8), twice(8).octave(1).loud(0.5)), under: spell(4), drums: counted(ring(11, 2), hits({ tom: "4-4-", floor: "X-X-" }), 4), great: join(hits({ kick: "X-----X---X-----", clap: "--------X-------", hat: "x-x-x-x-x-x-x-3-" }).loop(32), hits({ kick: "X-----X---X--X--", clap: "--------X-------", hat: "x-xxx-x-x-xxx-6-", china: "X---------------" }).loop(32)), deep: way.roots(), low: growl, haze: way, air: stack(long("boom", 32), long("fall", 32)) }),
+        dark: () => ({ name: "in the dark", bars: 4, heat: 0.4, sings: "under", under: twice(4, -1), haze: shiver, drums: hits({ floor: "X---------------" }) }),
+        heard: () => ({ name: "it is heard", bars: 16, heat: 1, sings: "hook", hook: stack(twice(8), twice(8).octave(1).loud(0.5)), under: spell(4), drums: counted(ring(11, 2), hits({ tom: "4-4-", floor: "X-X-" }), 4), great: join(hits({ kick: "X-----X---X-----", clap: "--------X-------", hat: "x-x-x-x-x-x-x-3-" }).loop(32), hits({ kick: "X-----X---X--X--", clap: "--------X-------", hat: "x-xxx-x-x-xxx-6-", china: "X---------------" }).loop(32)), deep: way.roots(), low: growl, haze: shiver, air: stack(long("boom", 32), long("fall", 32)) }),
         all: () => ({ name: "only the blow", heat: 0.94, sings: "hook", hook: spell(8), great: hits({ kick: blowsOn(places.slice(0, 5).map((p) => p.at)), clap: "--------X-------" }), deep: way.roots(), low: growl, air: long("boom", 32) }),
       },
       leaves: [own.hole, own.breath, (from, to) => to.heat > 0.9 && rising({ ...from, air: null, gap: 1 }, 8)],
@@ -178,7 +178,7 @@ const KINDS = {
       bpm: rand.int(68, 86),
       who: {
         hook: rand.pick(HOOKS.static)(),
-        ghost: rand.pick(() => bell("glass", { level: -8, room: -5, echo: -9 }), () => musicbox({ level: -9, octave: 5, room: -5 }), () => strings("violin", { level: -10, octave: 5, room: -4 }))(),
+        ghost: rand.pick(() => bell("glass", { level: -8, room: -5, echo: -9 }), () => musicbox({ level: -9, octave: 5, room: -5 }), () => strings("violin", { players: 4, level: -7, octave: 5, room: -4 }))(),
         haze: haze(rand.pick("air", "glass", "dark"), { level: -10, room: -4 }), hiss: drums("break", { level: -12 }),
       },
       press: 0.7, low: { drive: 5, ring: 1.4, grit: 1.6 },
