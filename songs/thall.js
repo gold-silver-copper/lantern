@@ -84,7 +84,7 @@ const [WHAT, OF] = [
 /** What rings in it a fifth wider: the other guitarist's hand. */
 const wider = (line) => line.and(line.events.filter((e) => e.dur >= 1 && !e.semis && !e.bend).map((e) => ({ ...e, semis: 7 })));
 /** What one shouts with a riff: a word on the strokes that count. */
-const shouted = (line) => gutted(line, 2, 1).filter((e) => e.at % 16 < 8).map(({ semis, bend, tone, ...e }) => e);
+const shouted = (line) => gutted(line, 2, 1).filter((e) => e.at % 16 < 8).map(({ semis, bend, tone, ...e }) => e).means("rages");
 
 export default function thall(rand) {
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], way = rand.pick(k.ways), slow = kind === "doom";
