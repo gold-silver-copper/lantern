@@ -1,18 +1,11 @@
 // What a heavy band writes with: riffs that have a gesture of their own, tunes
 // that ache, drummers who listen, a bass that goes somewhere, screams in phrases.
 
-import { best, RHYTHMS } from "./compose.js";
+import { best, RHYTHMS, steps } from "./compose.js";
 import { against, pitches, written } from "./counterpoint.js";
-import { hits, inBars, join, rest, riff, stack } from "./phrase.js";
+import { chordAt, hits, inBars, join, noted, onto, rest, riff, stack } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
-import { least, q } from "./time.js";
-
-const mod = (x, n) => ((x % n) + n) % n;
-/** The chord of a phrase of chords at a beat, and the note of it nearest to a degree. */
-const chordAt = (way, at) => way.events.find((c) => c.at <= at % way.len && at % way.len < c.at.plus(c.dur)).chord;
-const onto = (degree, chord) => {
-  for (let d = 0; ; d++) for (const x of [degree - d, degree + d]) if (chord.some((c) => mod(c - x, 7) === 0)) return x;
-};
+import { least, mod, q } from "./time.js";
 
 /**
  * A song told: one of `plans`, each word of it a scene, those with a `?` in one
@@ -235,20 +228,20 @@ function sung({ rhythm, steps, sigh }, from, chord) {
 /** How much a tune, a list of bars, is one that aches. */
 function aches(bars, middle) {
   const said = bars.map((bar) => bar.filter((n) => n.degree !== undefined)), all = said.flat(), d = all.map((n) => n.degree);
-  const [low, high] = [Math.min(...d), Math.max(...d)], steps = d.slice(1).map((x, i) => x - d[i]);
+  const [low, high] = [Math.min(...d), Math.max(...d)], leaps = steps(d);
   const top = said.findIndex((bar) => bar.some((n) => n.degree === high)), first = d.indexOf(high), sighs = all.filter((n) => n.leans).length;
   let x = -2.5 * Math.max(0, high - low - 9) - 2.5 * Math.max(0, 6 - (high - low)) - 2 * (d.filter((v) => v === high).length - 1);
   x += (top >= 4 && top <= 6 ? 3 : -2) + Math.min(3, all[first].long) * 0.8;
-  x -= 12 * Math.max(0, steps.filter((s) => s === 0).length / steps.length - 0.12) + 1.5 * steps.filter((s) => Math.abs(s) > 6).length;
+  x -= 12 * Math.max(0, leaps.filter((s) => s === 0).length / leaps.length - 0.12) + 1.5 * leaps.filter((s) => Math.abs(s) > 6).length;
   // (Two or three sighs are felt, eight are a habit.)
   x += sighs >= 1 && sighs <= 3 ? 2 : -1.5 * Math.max(0, sighs - 3);
   // A leap is made good by a step back.
-  steps.slice(0, -1).forEach((s, i) => { if (Math.abs(s) >= 3) x += Math.sign(steps[i + 1]) === -Math.sign(s) && Math.abs(steps[i + 1]) <= 2 ? 1.2 : -1.2; });
+  leaps.slice(0, -1).forEach((s, i) => { if (Math.abs(s) >= 3) x += Math.sign(leaps[i + 1]) === -Math.sign(s) && Math.abs(leaps[i + 1]) <= 2 ? 1.2 : -1.2; });
   // It breathes: some bars rise and some fall.
   const goes = said.filter((bar) => bar.length).map((bar) => Math.sign(bar.at(-1).degree - bar[0].degree));
   x -= 1.5 * Math.max(0, 3 - goes.filter((g) => g > 0).length) + Math.max(0, 2 - goes.filter((g) => g < 0).length);
   // The way to the highest note is a leap, or a climb.
-  x += first > 0 && steps[first - 1] >= 2 ? 1.5 : 0;
+  x += first > 0 && leaps[first - 1] >= 2 ? 1.5 : 0;
   return x + Math.min(7, new Set(d).size) - 0.8 * Math.abs(d.reduce((a, b) => a + b) / d.length - middle);
 }
 /**
@@ -274,7 +267,7 @@ export function plaint(rand, way, { rhythms = RHYTHMS.broad, middle = 8, shape =
     return bars;
   };
   const bars = best(60, draw, (bars) => aches(bars, middle));
-  return inBars(meter).notes(bars.map((bar) => bar.map(({ degree = "-", long }) => `${degree}:${q(long)}`).join(" ")).join(" | "));
+  return noted(bars, meter);
 }
 
 /** A line under one bow: where it gives in by a step, the finger only slides. */

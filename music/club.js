@@ -2,20 +2,17 @@
 // it, hats that say something, growls that speak in sentences, and scenes that
 // know how often they have been and who is left standing at their end.
 
-import { best, trade } from "./compose.js";
-import { Phrase, hits, join, notes, rest, stack } from "./phrase.js";
+import { best, steps, trade } from "./compose.js";
+import { Phrase, chordAt, hits, join, noted, notes, rest, stack } from "./phrase.js";
 import { readKey } from "./song.js";
-import { q } from "./time.js";
-
-const mod = (x, n) => ((x % n) + n) % n;
-const spell = (x) => String(q(x));
+import { mod, q } from "./time.js";
 
 /** How badly notes sit on chords, a way of saying so for each: a semitone held against one hurts. */
 function sours(way, scale) {
   const step = (d) => scale[mod(d - 1, 7)], len = Number(way.len);
   // (For each half beat, how far every step of the key is from its chord.)
   const off = Array.from({ length: 2 * len }, (_, i) => {
-    const { chord } = way.events.find((c) => c.at <= i / 2 && i / 2 < c.at.plus(c.dur));
+    const chord = chordAt(way, i / 2);
     return scale.map((s) => Math.min(...chord.map((c) => { const x = mod(s - step(c), 12); return Math.min(x, 12 - x); })));
   });
   return (bars) => {
@@ -72,19 +69,19 @@ export function hook(rand, ways, { cells, plan, key, middle = 5 }) {
   };
   const good = ({ one, two, bars, way }) => {
     const all = bars.flatMap(sung).map((n) => n.degree), d = sung(one).map((n) => n.degree), high = Math.max(...all), wide = high - Math.min(...all);
-    const steps = d.slice(1).map((x, i) => x - d[i]), leap = steps.findIndex((s) => Math.abs(s) >= 3);
+    const goes = steps(d), leap = goes.findIndex((s) => Math.abs(s) >= 3);
     let x = -0.8 * sour.get(way)(bars) - 2 * Math.max(0, wide - 9) - 2 * Math.max(0, 5 - wide) - 3 * Math.max(0, high - middle - 5);
     // Few pitches, one of them said twice or leapt to: that is what stays in an ear.
-    x -= 4 * Math.abs(new Set(d).size - 3) + (steps.every((s) => Math.abs(s) === 1) ? 4 : 0) + (steps.filter((s) => s === 0).length > 1 ? 5 : 0);
+    x -= 4 * Math.abs(new Set(d).size - 3) + (goes.every((s) => Math.abs(s) === 1) ? 4 : 0) + (goes.filter((s) => s === 0).length > 1 ? 5 : 0);
     x -= 4 * Math.max(0, 2 - new Set(sung(two).map((n) => n.degree)).size) + (d[0] === sung(two)[0].degree ? 2 : 0);
-    x += steps.includes(0) ? 1.5 : 0;
-    if (leap >= 0) x += leap === steps.length - 1 || Math.sign(steps[leap + 1]) !== Math.sign(steps[leap]) ? 2 : -3;
-    x -= 4 * steps.filter((s) => Math.abs(s) > 4).length;
+    x += goes.includes(0) ? 1.5 : 0;
+    if (leap >= 0) x += leap === goes.length - 1 || Math.sign(goes[leap + 1]) !== Math.sign(goes[leap]) ? 2 : -3;
+    x -= 4 * goes.filter((s) => Math.abs(s) > 4).length;
     if (one.map((n) => n.long).join() === two.map((n) => n.long).join()) x -= 4;
     return x;
   };
   const { bars, way } = best(300, make, good);
-  return { hook: phrased(notes(bars.map((bar) => bar.map((n) => `${n.degree ?? "-"}:${spell(n.long)}`).join(" ")).join(" | "))), way };
+  return { hook: phrased(noted(bars)), way };
 }
 /** As somebody would play it: a bar leans on its first note and on its highest, what is quick goes by, and its last word is let fall. */
 const phrased = (line) => line.map((e, i, all) => {
@@ -109,7 +106,7 @@ export function under808(rand, tune, { busy = 0.5, slide = 0.3, answers = true, 
     const long = (at[i + 1] ?? 4) - from, last = i === at.length - 1;
     const note = i && rand.chance(last ? 0.7 : 0.35) ? rand.pick(leaps) : "^1";
     const mark = last ? (long >= 1 && note !== "^1" && note !== "^7," ? rand.pick(ends) : "") : rand.chance(slide) ? "~" : "";
-    return `${note}:${spell(long)}${!i || (note === "^1" && rand.chance(0.75)) ? "!" : ""}${mark}`;
+    return `${note}:${q(long)}${!i || (note === "^1" && rand.chance(0.75)) ? "!" : ""}${mark}`;
   }).join(" ");
 }
 

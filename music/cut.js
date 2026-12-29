@@ -1,13 +1,10 @@
 // What breakcore and living share: a knife with a notation of its own, tunes
 // made of one motif, and what a drummer hears in a tune.
 
-import { best } from "./compose.js";
-import { inBars, join, phrase, rest } from "./phrase.js";
+import { best, steps } from "./compose.js";
+import { chordAt, inBars, join, noted, onto, phrase, rest } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
-import { q } from "./time.js";
-
-const mod = (x, n) => ((x % n) + n) % n;
-const spell = (x) => String(q(x));
+import { mod, q } from "./time.js";
 
 // ---- The knife ----
 
@@ -87,11 +84,6 @@ export const swung = (line) => line.map((e) => {
   const to = (t) => { const x = q(t), half = x.minus(Math.floor(x)); return half.is(1 / 2) ? x.plus(1 / 6) : x; }, at = to(e.at);
   return { ...e, at, dur: to(e.at.plus(e.dur)).minus(at) };
 });
-const chordAt = (way, at) => way.events.find((c) => c.at <= mod(at, way.len) && mod(at, way.len) < c.at.plus(c.dur))?.chord ?? [1, 3, 5];
-const onto = (degree, chord, way = -1) => {
-  for (let d = 0; d < 7; d++) for (const x of [degree + d * way, degree - d * way]) if (chord.some((c) => mod(c - x, 7) === 0)) return x;
-  return degree;
-};
 /** A line moved over other chords: what it leans on becomes theirs. */
 export const fits = (line, way) => line.map((e) => (e.at.d === 1 && (e.at.n % 2 === 0 || e.dur >= 3 / 2) ? { ...e, degree: onto(e.degree, chordAt(way, Number(e.at))) } : e));
 /** A bass that walks: root, on through the chord, and by a step into the next. */
@@ -148,20 +140,20 @@ export function hook(rand, way, { says = SAYS.sung, middle = 4, meter = 4, bars 
   };
   const good = (all) => {
     const sung = all.filter((n) => n.degree !== undefined), d = sung.map((n) => n.degree), top = Math.max(...d), span = top - Math.min(...d);
-    const steps = d.slice(1).map((x, i) => x - d[i]), first = sung.filter((n) => n.bar === 0), own = first.slice(1).map((n, i) => n.degree - first[i].degree);
+    const goes = steps(d), first = sung.filter((n) => n.bar === 0), own = steps(first.map((n) => n.degree));
     let x = -2 * Math.max(0, span - 9) - 2 * Math.max(0, 6 - span) - 3 * Math.max(0, top - high);
     const peaks = sung.filter((n) => n.degree === top);
     x -= 3 * (peaks.length - 1) + (peaks[0].bar === bars - 2 ? 0 : 7);
     // One bar to know it by: a leap in it, two lengths at least, and not a scale.
     x += (own.some((s) => Math.abs(s) >= 2) ? 3 : 0) + (new Set(first.map((n) => n.long)).size > 1 ? 2 : 0) - 3 * own.filter((s) => s === 0).length - (first.length < 3 ? 3 : 0);
-    x -= 10 * Math.max(0, steps.filter((s) => s === 0).length / steps.length - 0.12) + 2 * steps.filter((s) => Math.abs(s) > 5).length;
-    steps.forEach((s, i) => { if (Math.abs(s) >= 3 && i + 1 < steps.length) x += steps[i + 1] * s < 0 && Math.abs(steps[i + 1]) <= 2 ? 0.8 : -1.2; });
+    x -= 10 * Math.max(0, goes.filter((s) => s === 0).length / goes.length - 0.12) + 2 * goes.filter((s) => Math.abs(s) > 5).length;
+    goes.forEach((s, i) => { if (Math.abs(s) >= 3 && i + 1 < goes.length) x += goes[i + 1] * s < 0 && Math.abs(goes[i + 1]) <= 2 ? 0.8 : -1.2; });
     // What is left open does not end at home.
     x -= 3 * sung.filter((n, i) => n.open && !sung[i + 1]?.open && mod(n.degree - 1, 7) === 0).length;
     return x + Math.min(6, new Set(d).size);
   };
   const kept = best(90, write, good);
-  return phrased(inBars(meter).notes(Array.from({ length: bars }, (_, b) => kept.filter((n) => n.bar === b).map((n) => `${n.degree ?? "-"}:${spell(n.long)}`).join(" ")).join(" | ")));
+  return phrased(noted(Array.from({ length: bars }, (_, b) => kept.filter((n) => n.bar === b)), meter));
 }
 /** Said in one breath: what goes on by a step is slid into. */
 export const legato = (line) => line.map((e, i, all) => { const next = all[i + 1]; return next && next.at.is(e.at.plus(e.dur)) && next.at % 4 !== 0 && Math.abs(next.degree - e.degree) <= 2 && next.degree !== e.degree ? { ...e, slide: true } : e; });
