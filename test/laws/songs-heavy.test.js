@@ -20,6 +20,7 @@ test("a riff is eight bars, grows only in its gesture, and lands as it did", () 
     const rand = random(`${sign}/${n}`), one = gesture(rand, { long: rand.pick(5, 7, 9, 11, 13), sign });
     for (const k of [0, 1, 3, 9]) assert.ok(one.said(k).len.is(32));
     assert.equal(one.said(0).events[0].at.n, 0);
+    assert.ok(one.said(0).take(12).events.some((e) => e.semis > 0 && e.semis < 12), `${sign} ${n}: nothing in it to hum`);
     const end = (k) => one.said(k).skip(28).events.map((e) => `${e.at} ${e.semis}`).join();
     assert.equal(end(0), end(3));
     assert.notDeepEqual(one.said(0).events.map((e) => [e.at, e.semis, e.bend]), one.said(3).events.map((e) => [e.at, e.semis, e.bend]));

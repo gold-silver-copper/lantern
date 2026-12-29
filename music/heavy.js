@@ -73,12 +73,14 @@ const LEANS = {
 /**
  * A riff of eight bars: `riff.said(k)` is how it goes the `k`th time, when its
  * gesture has grown. It leans across three bars and is asked in the fourth;
- * then again, and what it lands on is the heaviest thing in it. It turns
+ * then again, and what it lands on is the heaviest thing in it. One
+ * place at the end of its cell is not the open string: that is what one hums. It turns
  * otherwise than the riff it is `not`; a `slow` hand leaves its strokes to ring.
  */
 export function gesture(rand, { long, air = 0.3, sign = rand.pick(Object.keys(SIGNS)), lean = rand.pick("over", "over", "closing", "plain", "limping"), slow = false, not = {} }) {
   const other = (all, than) => rand.pick(all.filter((x) => x !== than));
-  const rest = tail(rand, Math.max(long, 16) - 4, air, slow ? SLOW : HANDS), [ask, land] = [other(ASKS, not.ask), other(LANDS, not.land)], lens = LEANS[lean](long);
+  const text = tail(rand, Math.max(long, 16) - 4, air, slow ? SLOW : HANDS), late = Math.max(0, text.slice(0, long - 4).search(/[0x][-.]*$/));
+  const rest = text.slice(0, late) + rand.pick("1", "3", "6") + text.slice(late + 1), [ask, land] = [other(ASKS, not.ask), other(LANDS, not.land)], lens = LEANS[lean](long);
   const three = (k) => lens.map((n) => (SIGNS[sign][k] + rest).slice(0, n)).join("").padEnd(48, "-").slice(0, 48);
   return { sign, lean, ask, land, said: (k = 0) => join(strokes(inFours(three(Math.min(3, k)) + ask)), strokes(inFours(three(Math.min(3, k + (k > 0))) + land))) };
 }
