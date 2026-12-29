@@ -122,5 +122,5 @@ const ROWS = {
 };
 const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "bass kept": bass({ grit: 0 }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
 // (Only what is asked for is fetched.)
-const only = process.argv[1]?.endsWith("like.js") ? process.argv.slice(3).find((a) => !a.startsWith("--")) : null;
-export default await Promise.all(Object.entries(ROWS).filter(([name]) => !only || name === only).map(async ([name, notes]) => ({ name, player: PLAYERS[name], refs: await all(name, notes()), struck: true })));
+const only = process.argv.slice(3).filter((a) => !a.startsWith("--"));
+export default await Promise.all(Object.entries(ROWS).filter(([name]) => !only.length || only.includes(name)).map(async ([name, notes]) => ({ name, player: PLAYERS[name], refs: await all(name, notes()), struck: true })));
