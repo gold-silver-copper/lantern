@@ -32,9 +32,6 @@ const KINDS = {
   contrabass: { strings: [24, 28, 33, 38, 43], corner: 1700, apart: 0.25, speaks: 0.24, rings: 1.1, rock: [4.8, 11], hiss: 0.007, pizz: { ring: 3, dull: 0.36, where: 0.2 } },
 };
 
-/** A note's own chance, from who plays it and from when and how high it is: it is the same wherever one began to listen. */
-const chance = (seed, { f = 0, midi }) => new Noise(((f * 31 + Math.round(midi * 8)) % 9973) * 97 + seed);
-
 /** One string under one hand and one arm. */
 class Arm {
   constructor(rate, kind, seed, { own = false } = {}) {
@@ -43,27 +40,26 @@ class Arm {
     const r = () => this.noise.next();
     // (Who this is: how true, how late, how wide and fast the hand rocks, how bright the string.)
     this.true = own ? 5 * r() : 0; this.late = own ? 0.012 * r() : 0; this.wide = 1 + (own ? 0.35 : 0.1) * r(); this.fast = 1 + (own ? 0.1 : 0.03) * r(); this.bright = own ? 0.3 * r() : 0;
-    this.amp = 0; this.on = false; this.wait = -1; this.still = 0; this.turn = 0; this.drift = this.lean = this.shake = this.quake = this.far = 0; this.left = 0; this.t = 0;
+    this.amp = 0; this.on = false; this.wait = -1; this.turn = r() * 0.5 + 0.5; this.drift = this.lean = this.shake = this.quake = this.far = 0; this.left = 0; this.t = 0;
     this.pitch = this.from = 60; this.glide = 0; this.e = null; this.way = null; this.dip = 0; this.stroke = 0;
   }
   /** `way`: { slur, on, late }: under the bow of the one before; goes on into the next; so many seconds late. */
   note(e, way) {
     const { rate } = this;
     if (this.wait >= 0) this.start();
-    this.next = e; this.how = way; this.noise = chance(this.seed, e);
+    this.next = e; this.how = way;
     this.wait = Math.max(0, Math.round((way.late + (this.own ? 0.014 + this.late + 0.009 * this.noise.next() : 0)) * rate));
     if (this.wait < 1) this.start();
   }
   start() {
     const { rate, kind, noise, string } = this, e = this.next, way = this.how, r = () => noise.next();
-    this.wait = -1; this.still = 0;
+    this.wait = -1;
     const was = this.on && this.amp > 0.02 && this.left > -0.06 * rate, before = this.e;
     this.e = e; this.way = way; this.left = e.n; this.t = 0;
     const vel = clamp(e.vel * (e.hard ? 1.12 : 1), 0.05, 1);
     this.vel = vel; this.tone = e.tone ?? "";
     this.even = this.box.evens(hz(e.midi));
     this.off = this.true + (this.own ? 4 : 2.5) * r();
-    this.turn = r() * 0.5 + 0.5; this.waits = 0.16 + 0.14 * Math.abs(r());
     if (this.tone === "pizz") {
       this.finger ??= new Plucked(rate, hz(kind.strings[0] - 5), this.seed + 77);
       const { ring, dull, where } = kind.pizz, over = clamp((e.midi - kind.strings[0]) / 36, 0, 1.3);
@@ -103,6 +99,7 @@ class Arm {
     this.stroke = 0; this.on = true;
     string.tap = (was ? 0.03 : 0.1) * this.even * vel ** 1.5 * (0.3 + 0.7 * bite) * (1 + 0.4 * r());
     if (this.tone === "spic") this.held = Math.min(long, 0.05 + 0.035 * (1 - vel) + 2.5 / hz(e.midi));
+    this.waits = 0.16 + 0.14 * Math.abs(r());
   }
   /** The hands, `n` samples on. */
   look(n) {
@@ -163,13 +160,11 @@ class Arm {
   run(out, from, to) {
     for (let i = from; i < to;) {
       if (this.wait >= 0 && this.wait <= 0) this.start();
-      // (In step with the note, however the blocks fall.)
-      if (!this.still) this.still = LOOK;
-      let n = Math.min(this.still, to - i);
+      let n = Math.min(LOOK, to - i);
       if (this.wait > 0) { n = Math.min(n, this.wait); this.wait -= n; }
-      if (this.on && this.tone !== "pizz" || this.amp > 4e-5) { if (this.still === LOOK) this.look(LOOK); this.string.run(out, i, i + n); }
+      if (this.on && this.tone !== "pizz" || this.amp > 4e-5) { this.look(n); this.string.run(out, i, i + n); }
       if (this.finger?.on) this.finger.run(out, i, i + n);
-      this.still -= n; i += n;
+      i += n;
     }
   }
   get sounds() { return this.wait >= 0 || (this.on && this.tone !== "pizz") || this.amp > 4e-5 || !!this.finger?.on; }

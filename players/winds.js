@@ -131,21 +131,18 @@ function rush(kind, rate) {
   return Float32Array.from(re);
 }
 
-/** A note's own chance, from who plays it and from when and how high it is: it is the same wherever one began to listen. */
-const chance = (seed, { f = 0, midi }) => new Noise(((f * 31 + Math.round(midi * 8)) % 9973) * 97 + seed);
-
 /** Someone who plays one note after another. */
 class Blower {
   constructor(kind, rate, { seed, gain = 1, pan = 0, off = 0, late = 0, mute = null, muted = "" }) {
     Object.assign(this, { kind, rate, seed, off, late, mute, muted });
     this.noise = new Noise(seed); this.rush = kept(`${kind.name}/${rate}`, () => rush(kind, rate));
     this.left = gain * Math.min(1, 1 - pan); this.right = gain * Math.min(1, 1 + pan);
-    this.phase = 0; this.breath = this.gathers = 0; this.air = 0; this.sway = [0, 0, 0]; this.turns = 0;
-    this.at = 0; this.pipe = kind.pipe ? new Float32Array(4096) : null; this.i = 0;
+    this.phase = 0; this.breath = this.gathers = 0; this.air = 0; this.sway = [0, 0, 0]; this.turns = 0.25 * (1 + this.noise.next());
+    this.at = Math.floor((this.noise.next() + 1) * 0.5 * ROUND); this.pipe = kind.pipe ? new Float32Array(4096) : null; this.i = 0;
     this.next = null; this.now = null; this.old = null; this.blend = 1; this.b0 = 0; this.f0 = 0; this.g0 = 0; this.d0 = 0; this.still = 0;
   }
   /** The next note: `tied` goes on from the one before, on the same breath. */
-  play(e, tied, after = 0) { this.noise = chance(this.seed, e); this.next = { e, tied, wait: Math.round((after + this.late * (1 + 0.4 * this.noise.next())) * this.rate) }; }
+  play(e, tied, after = 0) { this.next = { e, tied, wait: Math.round((after + this.late * (1 + 0.4 * this.noise.next())) * this.rate) }; }
   begin({ e, tied }) {
     const { kind, rate, noise } = this, f = hz(e.midi);
     const key = Math.round(e.midi * 2) / 2;
@@ -168,7 +165,6 @@ class Blower {
     this.rocks = kind.vibrato[0] * (1 + 0.05 * noise.next());
     this.waits = kind.vibrato[3] * (1 + 0.25 * noise.next());
     this.grown = tied ? this.grown * 0.7 : 0;
-    if (!tied) { this.turns = 0.25 * (1 + noise.next()); this.at = Math.floor((noise.next() + 1) * 0.5 * ROUND); }
     // (Never from nothing: who is silent in the first block after a rest is not asked for the next one.)
     if (!tied) this.breath = this.gathers = 0.008;
     this.stopped = false;
@@ -276,13 +272,13 @@ const SHORT = 0.32;
  */
 export const blown = (kind, { ensemble = false, mute = null, muted = "" } = {}) => ({ rate }) => {
   const many = ensemble === true ? 4 : clamp(Math.round(Number(ensemble) || 1), 1, 8);
-  let parts = [], frame = -1;
+  let parts = [], frame = -1, seat = 0;
   const seen = { pitch: 0, on: 0 };
   const near = 0.012 * rate;
   const sit = () => ({ end: 0, midi: 0, slide: false, who: Array.from({ length: many }, (_, k) => {
-    const x = many > 1 ? (2 * k) / (many - 1) - 1 : 0;
+    const x = many > 1 ? (2 * k) / (many - 1) - 1 : 0, id = ++seat;
     // (The first of them leads; the others are up to 20 ms behind and some cents off.)
-    return new Blower(kind, rate, { seed: 1000 + k * 7919, gain: many ** -0.5, pan: 0.75 * x, off: many > 1 ? 7 * lot(k, 3) : 0, late: k ? 0.004 + 0.016 * Math.abs(lot(k, 9)) : 0, mute, muted });
+    return new Blower(kind, rate, { seed: 1000 + id * 7919, gain: many ** -0.5, pan: 0.75 * x, off: many > 1 ? 7 * lot(k, 3) : 0, late: k ? 0.004 + 0.016 * Math.abs(lot(k, 9)) : 0, mute, muted });
   }) });
   return {
     seen,

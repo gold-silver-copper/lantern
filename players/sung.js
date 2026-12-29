@@ -167,29 +167,23 @@ export class Singer {
    * Sings: `said` is what `says` gives, `then` what is said next if it follows
    * at once (its consonant is made before its beat, as singers do).
    */
-  sing({ f = 0, midi, vel = 0.75, n, bend = 0, slide = false }, said, { then = null, tied = false, begun = false, heat = 0.7, whisper = false } = {}) {
+  sing({ midi, vel = 0.75, n, bend = 0, slide = false }, said, { then = null, tied = false, begun = false, heat = 0.7, whisper = false } = {}) {
     this.whisper = whisper ? 1 : this.air0; this.crack = this.spent = 0; this.live = 1; this.rasped = this.rasp;
     const { rate } = this;
     const sounds = this.busy;
-    // (Its own chance, from when and how high it is, and where his slow drifts are by then: the same wherever one began to listen.)
-    this.sang = (f * 31 + Math.round(midi * 8)) % 9973; this.luck = new Noise(this.sang * 97 + this.id * 31 + 11);
-    for (let j = 0; j < 2; j++) this.drift[j] = (own(this.id, 24 + j) + (this.slow(j) * f) / rate) % 1;
+    this.sang++;
     const today = (k) => 2 * own(this.id * 17 + this.sang, k) - 1;
     this.goal = hz(midi + this.off); this.n = n; this.left = n; this.t = 0; this.bend = bend; this.on = true; this.busy = true;
     this.force = clamp(this.effort[0] + (this.effort[1] - this.effort[0]) * (vel * (1 + 0.05 * today(1))), 0, 1.15);
     this.depth = this.vib.deep * (1 + 0.15 * today(2)); this.waits = this.vib.waits * (1 + 0.3 * today(3)) * rate; this.heat = heat;
     if (!tied) {
-      this.turn = (1 + today(6)) / 2;
-      if (!sounds) { this.hz = this.goal; this.going = 0; this.phase = (1 + today(9)) / 2; this.press = this.caught = 0; this.wait = Math.round(this.late * (1 + 0.4 * today(4))); this.deep = 0; }
+      if (!sounds) { this.hz = this.goal; this.going = 0; this.phase = own(this.sang, 9); this.press = this.caught = 0; this.wait = Math.round(this.late * (1 + 0.4 * today(4))); this.deep = 0; }
       else { this.wait = 0; this.caught *= 0.25; this.press *= 0.6; if (Math.abs(this.hz / this.goal - 1) < 0.02 || this.machine) this.hz = this.goal; this.deep *= 0.3; }
       this.under = this.habit.scoop * (1 + 0.6 * today(5)) * (sounds ? 0.3 : 1) * (1.2 - 0.6 * vel);
     } else { this.wait = 0; this.deep *= 0.6; }
     this.plans(said, then, tied && slide, sounds, begun);
     if (!sounds) { this.strength = this.force; this.gain = this.life ? 0.5 : 1; for (let k = 0; k < RINGS; k++) { this.f[k] = this.to[k] = this.aim[k]; this.y1[k] = this.y2[k] = 0; } this.even = this.evenTo; this.look = 0; }
   }
-
-  /** How often in a second each of his two drifts goes round. */
-  slow(j) { return 0.19 + 0.17 * j + 0.05 * own(this.id, 26 + j); }
 
   /** What the mouth does and when: `[seconds, sound, vowel]` in a row. */
   plans(said, then, held, sounds, begun) {
@@ -274,7 +268,7 @@ export class Singer {
     this.going += (k * (this.goal - this.hz) - 2 * m * this.going) * s; this.hz += this.going * s;
     this.under *= Math.exp(-s / habit.rises);
     this.unrest += (luck.next() - this.unrest) * 0.09; this.wander += (luck.next() - this.wander) * 0.006;
-    for (let j = 0; j < 2; j++) { this.drift[j] += this.slow(j) * s; if (this.drift[j] > 1) this.drift[j] -= 1; }
+    for (let j = 0; j < 2; j++) { this.drift[j] += (0.19 + 0.17 * j + 0.05 * own(this.id, 26 + j)) * s; if (this.drift[j] > 1) this.drift[j] -= 1; }
     if (this.t > this.waits) this.deep += (this.depth * (1 + 3 * this.wander) - this.deep) * (1 - Math.exp(-s / 0.22));
     this.turn += vib.rate * (1 + vib.uneven * 4 * this.unrest) * s; if (this.turn > 1) this.turn -= 1;
     const sway = sine(this.turn);
@@ -336,12 +330,12 @@ export class Singer {
 
   /** A period begins: each a little its own; in a growl the false folds shut over every other one. */
   begins() {
-    const { noise, fry } = this, growl = this.growl * (1 + 0.3 * this.spent), rough = this.rough * (1 + 2 * this.spent);
+    const { luck, fry } = this, growl = this.growl * (1 + 0.3 * this.spent), rough = this.rough * (1 + 2 * this.spent);
     this.odd ^= 1;
-    const deep = Math.min(0.97, growl) * (0.75 + 0.25 * noise.next());
-    this.pulse = Math.max(0.02, (this.odd ? 1 - deep : 1) * (1 + (0.035 * rough + 0.2 * growl + 0.45 * fry) * noise.next()) * (1 + 0.35 * growl));
+    const deep = Math.min(0.97, growl) * (0.75 + 0.25 * luck.next());
+    this.pulse = Math.max(0.02, (this.odd ? 1 - deep : 1) * (1 + (0.035 * rough + 0.2 * growl + 0.45 * fry) * luck.next()) * (1 + 0.35 * growl));
     // (Jitter: about half a hundredth of a period, much more where the folds are rough.)
-    this.stray = 1 + (0.004 * rough + 0.02 * growl + 0.22 * fry) * noise.next();
+    this.stray = 1 + (0.004 * rough + 0.02 * growl + 0.22 * fry) * luck.next();
   }
 
   /** Adds itself to `out`; says whether it still sounds. */
@@ -548,8 +542,7 @@ class Wire {
   constructor(rate, how) { Object.assign(this, { rate, how, hz: 440, goal: 440, going: 0, level: 0, want: 0, phase: 0, left: 0, turn: 0, deep: 0, t: 0, stray: 0, rub: 0, noise: new Noise(how.seed), body: new Svf(rate), seen: { pitch: 0, on: 0 }, under: 0 }); this.step = 0; this.look = 0; }
   note(e) {
     const f = hz(e.midi);
-    this.noise = new Noise(((e.f * 31 + Math.round(e.midi * 8)) % 9973) * 97 + this.how.seed);
-    if (this.level < 0.002) { this.hz = f * 2 ** (-this.how.from / 12); this.going = 0; this.t = 0; this.deep = 0; this.turn = 0; }
+    if (this.level < 0.002) { this.hz = f * 2 ** (-this.how.from / 12); this.going = 0; this.t = 0; this.deep = 0; }
     this.goal = f; this.left = e.n; this.want = 0.25 + 0.75 * e.vel; this.seen.pitch = e.midi; this.seen.on = 1; this.hard = e.vel;
     this.body.set(Math.min(f * 2.5, 9000), 0.6);
   }
