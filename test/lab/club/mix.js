@@ -26,5 +26,9 @@ for (const n of ns) for (const which of n % 2 ? ["now", "evening"] : ["evening",
   all[which].push({ ...m, cost });
   console.log(`${which.padEnd(8)} ${genre} ${n} ${song.kind.padEnd(9)} ${row(m)} | top ${top.toFixed(3)} | ${cost.toFixed(0)} ms/s | hot over cool ${(level((h) => h >= 0.9) - level((h) => h <= 0.4)).toFixed(1)}\n         ${loud.map(([, l, w]) => `${w.slice(0, 6)} ${l.toFixed(0)}`).join("  ")}`);
 }
+const median = (x) => { const y = [...x].sort((p, q) => p - q); return (y[(y.length - 1) >> 1] + y[y.length >> 1]) / 2; };
+const mid = (which) => all[which][0].bands.map((_, k) => median(all[which].map((m) => m.bands[k])));
+const [p, q] = [mid("now"), mid("evening")];
+console.log(`\nMEDIAN DIFF  ${p.map((x, k) => (x - q[k]).toFixed(1).padStart(6)).join("")}`);
 const [a, b] = [mean(all.now), mean(all.evening)], cost = (x) => x.reduce((s, m) => s + m.cost, 0) / x.length;
 console.log(`\nMEAN now     ${row(a)}\nMEAN evening ${row(b)}\nDIFFERENCE   ${a.bands.map((x, k) => (x - b.bands[k]).toFixed(1).padStart(6)).join("")}\nWIDTH DIFF   ${a.wide.map((x, k) => (x - b.wide[k]).toFixed(1).padStart(6)).join("")}\nCOST now ${cost(all.now).toFixed(0)}, evening ${cost(all.evening).toFixed(0)} ms/s: ${(cost(all.now) / cost(all.evening)).toFixed(2)} times`);
