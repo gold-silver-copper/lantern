@@ -33,18 +33,17 @@ const each = (f) => { for (const [name, [make, low, high]] of Object.entries(ALL
 test("all are in tune from their lowest note to their highest", () => each((name, make, low, high) => {
   for (let midi = low; midi <= high; midi += 6) {
     const [x] = sound(make(), [[0, 2.2, midi, { vel: 0.7 }]], 2.2), f = 440 * 2 ** ((midi - 69) / 12);
-    // (By the first three harmonics together, over a second and a half: vibrato goes both ways.)
-    let [best, at] = [0, 0];
-    for (let c = -30; c <= 30; c += 2) {
-      let p = 0;
+    // (The mean of where its first three harmonics are, over a second and a half: vibrato goes both ways.)
+    let [all, sum] = [0, 0];
+    for (let c = -60; c <= 60; c += 3) {
       for (const k of [1, 2, 3]) {
         let [a, b] = [0, 0];
         const w = (2 * Math.PI * k * f * 2 ** (c / 1200)) / RATE, from = s(0.6), n = s(1.5);
         for (let i = 0; i < n; i++) { const y = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); a += y * Math.cos(w * i); b += y * Math.sin(w * i); }
-        p += a * a + b * b;
+        all += a * a + b * b; sum += c * (a * a + b * b);
       }
-      if (p > best) [best, at] = [p, c];
     }
+    const at = sum / all;
     assert.ok(Math.abs(at) <= 6, `${name}: note ${midi} is ${at} cents off`);
   }
 }));

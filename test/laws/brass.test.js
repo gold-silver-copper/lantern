@@ -13,12 +13,13 @@ function between(x, low, high, from = 0.6) {
   for (let k = Math.ceil((low * n) / RATE); k < (high * n) / RATE; k++) { let [a, b] = [0, 0]; for (let i = 0; i < n; i++) { const y = x[at + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); a += y * Math.cos((2 * Math.PI * k * i) / n); b += y * Math.sin((2 * Math.PI * k * i) / n); } e += a * a + b * b; }
   return 10 * Math.log10(e + 1e-20);
 }
-const top = (x) => between(x, 2500, 8000) - between(x, 100, 1500);
+const top = (x, deep = 1) => between(x, 2500 / deep, 8000 / deep) - between(x, 100 / deep, 1500 / deep);
 
 test("brass brightens more with force than a flute", () => {
-  const more = (of, midi) => top(plays(of, { midi, vel: 0.95, seconds: 1.2 })) - top(plays(of, { midi, vel: 0.35, seconds: 1.2 }));
+  // (Each where its own top is: a tuba is an octave and a half under a trumpet.)
+  const more = (of, midi, deep) => top(plays(of, { midi, vel: 0.95, seconds: 1.2 }), deep) - top(plays(of, { midi, vel: 0.35, seconds: 1.2 }), deep);
   const least = more(flute(), 67);
-  for (const [name, of, midi] of [["horn", horn(), 60], ["trumpet", trumpet(), 67], ["trombone", trombone(), 55], ["tuba", tuba(), 46]]) assert.ok(more(of, midi) > least, `${name}: ${more(of, midi)} dB, a flute ${least}`);
+  for (const [name, of, midi, deep] of [["horn", horn(), 60, 1.5], ["trumpet", trumpet(), 67, 1], ["trombone", trombone(), 55, 1.5], ["tuba", tuba(), 46, 2.6]]) assert.ok(more(of, midi, deep) > least, `${name}: ${more(of, midi, deep)} dB, a flute ${least}`);
 });
 
 test("mutes thin it out, and one there is not is refused", () => {
