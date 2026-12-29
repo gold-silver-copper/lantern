@@ -115,6 +115,17 @@ test("words go round note by note, a slide keeps its syllable, a chord says one"
   assert.deepEqual(e.map((x) => inst.score.get(x.f).said[0].vowels[0]), ["a", "a", "i", "a"]);
 });
 
+test("over notes slid into one another a syllable begins once and ends once, and each syllable is sung", () => {
+  // (An s is nearly all that lies over 6 kHz.)
+  const hiss = (x) => { const f = new Svf(RATE, 6000), y = Float32Array.from(x, (v) => { f.run(v); return f.high; }); return (a, b) => rms(y, a, b); };
+  const once = hiss(plays(singer("alto", { words: ["sas"] }), [[0, 0.5, 62, { slide: true }], [0.5, 0.5, 64, { slide: true }], [1, 0.6, 65]], 2)[0]);
+  assert.ok(once(0, 0.1) > 8 * once(0.4, 0.6) && once(0, 0.1) > 8 * once(0.9, 1.1), "it begins or ends within the slide");
+  assert.ok(once(1.5, 1.6) > 4 * once(0.9, 1.1), "it does not end");
+  const x = plays(singer("alto", { words: ["ma", "sa"] }), [[0, 0.5, 62], [0.5, 0.5, 64, { slide: true }], [1, 0.5, 65]], 2)[0];
+  assert.ok(hiss(x)(0.4, 0.5) > 4 * hiss(x)(0.2, 0.3), "the second syllable is not begun");
+  assert.ok(rms(x, 0.65, 0.95) > 0.4 * rms(x, 0.2, 0.4), "the second syllable stays on its consonant");
+});
+
 test("a whisper has no pitch, whoever whispers", () => {
   for (const of of [singer("alto"), choir(), scream("howl")]) {
     const peak = (more) => { const [x] = plays(of, [[0, 1.2, 60, { vel: 0.8, ...more }]], 1.2); let best = 0; for (let lag = 150; lag < 220; lag++) { let [s, a] = [0, 0]; for (let i = 24000; i < 48000; i++) { s += x[i] * x[i + lag]; a += x[i] ** 2; } best = Math.max(best, s / a); } return best; };

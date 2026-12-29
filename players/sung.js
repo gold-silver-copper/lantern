@@ -275,7 +275,7 @@ function person(rate, joins, how) {
       glide.going = 0; folds.phase = own(count, 9); now.hiss = now.burst = 0; folds.low = folds.mid = 0;
       [strength, gain, peak, look] = [note.force, life ? 0.5 : 1, 0, 0];
     }
-    plan = plans(e.n / rate, tied && e.slide ? [] : said, then, { begun: joined && begun, fresh });
+    plan = plans(e.n / rate, said, then, { begun: joined && begun, fresh });
     speaks();
     if (fresh) { even = want.even; for (const ring of rings) { ring.f = ring.to = ring.aim; ring.y1 = ring.y2 = 0; } }
     last = e; begun = !!then?.[0].on.length; busy = true;
@@ -445,22 +445,25 @@ const cast = (people, { words, vowel = "a", each = 1, joins = 0.06, vibrato = 1,
   return {
     seen, score, people: singers,
     ready(events) {
-      // Notes of one moment say the same; a note slid into goes on with what was said.
+      // Notes of one moment say the same; a note slid into goes on with what was said, unless it has a word of its own.
       let last = null;
       for (const e of events) {
         if (last?.f === e.f) continue;
         const held = !!last?.slide && last.f + last.n >= e.f - apart;
-        const now = { ...e, held, said: held && !e.tone ? last.said : word(e, held ? 0 : count++) };
+        const goes = held && !e.tone, now = { ...e, held, goes, said: goes ? last.said : word(e, held ? 0 : count++) };
         if (last) last.next = now;
         score.set(e.f, now); last = now;
       }
     },
     note(e) {
-      const { said, next } = score.get(e.f) ?? { said: word(e, count++) };
+      const { said, goes, next } = score.get(e.f) ?? { said: word(e, count++) };
+      // (Over notes slid into one another a syllable begins once, stays on its vowel, and ends once.)
+      const end = said.at(-1), last = goes ? { on: [], vowels: end.vowels.slice(-1), off: end.off } : end;
+      const sung = [...(goes ? [] : said.slice(0, -1)), next?.goes ? { ...last, off: [] } : last];
       const then = next && !next.held && next.f - (e.f + e.n) < apart ? next.said : null;
       seen.pitch = e.midi;
       const suited = singers.map((who) => ({ who, cost: who.cost(e) })).filter(({ cost }) => cost < Infinity).sort((a, b) => a.cost - b.cost);
-      for (const { who } of suited.slice(0, each)) who.sing(e, said, then);
+      for (const { who } of suited.slice(0, each)) who.sing(e, sung, then);
     },
     run(L, R, from, to) { for (const who of singers) if (who.busy) seen.mouth = who.run(L, R, from, to, times); },
   };
