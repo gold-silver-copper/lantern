@@ -247,7 +247,7 @@ function done(was, is) {
  */
 export function reworked(...lives) {
   const steps = lives.map((life) => life.slice(1).flatMap(({ by, term }, k) => { const to = by && !KIND.includes(plainly(by)) && done(life[k].term, term); return to ? [{ name: plainly(by), to }] : []; }));
-  const own = (name, to) => ({ name, from: "?x", to, weight: 2.2 });
+  const own = (name, to) => ({ name, from: "?x", to, weight: 2.2, voice: "riff" });
   const alone = steps.flat().filter(({ to }) => acts(to)).flatMap(({ name, to }) => {
     const places = [1, 2].map((on) => elsewhere(to, on)).filter((there) => JSON.stringify(there) !== JSON.stringify(to));
     return [own(`${name}, again`, to), own(`${name}, twice over`, filled(to, to)), ...places.map((there) => own(`${name}, elsewhere`, there))];
