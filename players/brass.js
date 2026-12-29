@@ -23,7 +23,7 @@ const MUTES = {
 const BRASS = {
   swell: 0.6, octave: 3, trims: [-1.1, 0.7], cut: 60,
   can: {
-    force: CAN.force, rock: CAN.rock, pitch: CAN.pitch, tone: CAN.tone,
+    ...CAN,
     open: "the hand or a plunger at the bell: -1 shut, hollow; 1 lifted at who listens, all its top",
     grit: "how much he growls into it",
   },
