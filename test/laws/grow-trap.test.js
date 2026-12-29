@@ -1,0 +1,99 @@
+// What has to be true of trap's songs that rewrite themselves.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { hits, notes } from "../../music/phrase.js";
+import { made, size, spelled, unlike } from "../../music/grow.js";
+import { random } from "../../music/random.js";
+import { perform, readKey, write } from "../../music/song.js";
+import { JUDGES, RULES, TRAP, quoting, rubs, together } from "../../music/trap.js";
+import trap, { life } from "../../songs/trap.js";
+
+const LIVES = Array.from({ length: 100 }, (_, i) => life(random(`trap/${i + 1}`).fork("life")));
+const WHO = ["tune", "low", "hats", "talk", "way"], { scale } = readKey("c minor");
+/** What a voice was, one after another. */
+const became = ({ ages }, who) => ages.flat().map((x) => x[who]).filter((x, i, all) => x !== all[i - 1]);
+const switched = ({ by }) => /something else|does what the/.test(by ?? "");
+const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
+
+test("a hook is three notes, said in one bar", () => {
+  for (const [i, { hum }] of LIVES.entries()) {
+    const bar = hum.take(4);
+    assert.equal(new Set(bar.events.map((e) => e.degree)).size, 3, `song ${i + 1}`);
+    assert.ok(bar.events.length <= 5 && bar.events.at(-1).at.plus(bar.events.at(-1).dur) <= 3.5, `song ${i + 1}`);
+  }
+});
+
+test("a scene is the one before it, rewritten: each step can be followed, but for the switch, and there is one", () => {
+  for (const [i, song] of LIVES.entries()) {
+    for (const who of WHO) {
+      const all = became(song, who);
+      all.slice(1).forEach((x, k) => {
+        assert.ok(x.line.len.is(16) && size(x.term) <= 40, `song ${i + 1}, ${who}: ${spelled(x.term)}`);
+        if (!switched(x)) assert.ok(unlike(x.line, all[k].line) <= 0.45 + 1e-9, `song ${i + 1}, ${who}: ${spelled(x.term)}`);
+      });
+      assert.equal(all.filter(switched).length, 1, `song ${i + 1}, ${who}`);
+    }
+  }
+});
+
+test("the end is far from the beginning, and a hundred songs end in a hundred places", () => {
+  const ends = LIVES.map((x) => became(x, "tune").at(-1));
+  assert.ok(mean(ends.map((x) => x.far)) > 0.5, `${mean(ends.map((x) => x.far))}`);
+  assert.equal(new Set(ends.map((x) => spelled(x.term))).size, LIVES.length);
+  const lines = new Set(ends.map((x) => x.line.events.map((e) => `${e.at}:${e.degree}`).join()));
+  assert.equal(lines.size, LIVES.length);
+});
+
+test("nobody leaves his range", () => {
+  for (const [i, song] of LIVES.entries()) for (const [who, least, most] of [["tune", -4, 14], ["low", -7, 16]])
+    for (const { line, term } of became(song, who)) for (const e of line.events) assert.ok(e.degree >= least && e.degree <= most, `song ${i + 1}, ${who}, ${e.degree}: ${spelled(term)}`);
+});
+
+test("rules are born, and at the switch what was done most is over", () => {
+  const born = LIVES.map((x) => WHO.flatMap((who) => became(x, who)).filter(({ by }) => /, and |, undone|had learnt/.test(by ?? "")).length);
+  assert.ok(mean(born) > 1, `${mean(born)} a song`);
+  const used = new Set(LIVES.flatMap((x) => WHO.flatMap((who) => became(x, who).map(({ by }) => by))));
+  for (const { name } of RULES) assert.ok(used.has(name), `nobody ever ${name}`);
+});
+
+test("the judges throw out what is planted", () => {
+  const way = notes`1:4 | 1:4 | 6:4 | 5:4`, hum = notes`5:3/2 6:1/2 3:1 -:1`.loop(16), sour = rubs(way, scale), kind = { much: 0.8, air: 0.3, middle: 5, ticks: 2.2, counts: 0.7, low: { busy: 0.4, slide: 0.15, leaves: 0.6 } };
+  const low = notes`^1:5/2! ^1:1/2! ^8:1 | ^1:3/2! ^1:3/2! ^5:1`.loop(16), hats = hits({ hat: "x-x-x-x-x-x-x-x- x-x-x-x-x-x-x-33" }).loop(16), talk = hits({ rim: "------x--------- ---x------x-----" }).loop(16);
+  const good = { tune: made(["ends", ["ends", "hum", 2, 5], 4, 1], { env: { hum }, moves: TRAP }), low, hats, talk, way };
+  const PLANTED = {
+    tune: { "one note for ever": notes`5:1/2`.loop(16), "a crowd": notes`5:1/4 6:1/4 3:1/4 8:1/4`.loop(16), "all over the place": notes`1:1 12:1 -2:1 9:1`.loop(16), "beside its chords": notes`2:3/2 6:1/2 2:1 -:1`.loop(16), "nothing": notes`5:1 -:3 | -:4 | -:4 | -:4` },
+    low: { "on the clap": notes`^1:2 ^1:2!`.loop(16), "never on the one": notes`-:1 ^1:1! ^5:2`.loop(16), "a sewing machine": notes`^1:1/4!`.loop(16), "one long note": notes`^1:4! | -:4 | -:4 | -:4` },
+    hats: { "a machine gun": hits({ hat: "8" }).loop(16), "asleep": hits({ hat: "x---------------" }).loop(16) },
+    talk: { "on every clap": hits({ rim: "--------x-------" }).loop(16), "never still": hits({ rim: "x" }).loop(16) },
+    way: { "a chord without its fifth": notes`2:4 | 2:4 | 2:4 | 2:4` },
+  };
+  for (const [who, bad] of Object.entries(PLANTED)) for (const [what, line] of Object.entries(bad)) {
+    const [a, b] = [good[who], line].map((x) => JUDGES[who](x, { ...good, hum, sour, scale, kind }));
+    assert.ok(a > b + 0.5, `${who}, ${what}: ${b.toFixed(2)} against ${a.toFixed(2)}`);
+  }
+});
+
+test("who quotes does it in a hole, and says what was said", () => {
+  for (const [i, song] of LIVES.entries()) {
+    const [first, ...all] = became(song, "tune").map((x) => x.line);
+    for (const line of all) for (const from of [0, 1]) for (const e of quoting(line, [first], { from }).events) {
+      assert.ok(!line.events.some((x) => x.at < e.at.plus(e.dur) && e.at < x.at.plus(x.dur)), `song ${i + 1} at ${e.at}`);
+      assert.ok(first.events.some((x) => x.degree === e.degree), `song ${i + 1} at ${e.at}`);
+    }
+  }
+});
+
+test("the three notes and what became of them are heard together, and it is music", () => {
+  const semis = (d) => scale[(((d - 1) % 7) + 7) % 7] + 12 * Math.floor((d - 1) / 7);
+  const clash = LIVES.map((song) => {
+    const all = became(song, "tune"), now = all.at(-1).line, seed = together(now, all[0].line, scale);
+    let [bad, both] = [0, 0];
+    for (let t = 0; t < 16; t += 0.25) {
+      const [a, b] = [now, seed].map((x) => x.events.find((e) => e.at <= t && t < e.at.plus(e.dur)));
+      if (a && b) { both++; if ([1, 11].includes((((semis(a.degree) - semis(b.degree)) % 12) + 12) % 12)) bad++; }
+    }
+    return both ? bad / both : 0;
+  });
+  assert.ok(mean(clash) < 0.06, `${mean(clash)}`);
+  for (let n = 1; n <= 100; n++) assert.equal(perform(write(trap, `trap/${n}`)).sections.filter((x) => x.name === "both").length, 1);
+});
