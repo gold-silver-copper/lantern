@@ -22,6 +22,8 @@ const words = ["glo", "ri", "a", "san", "tus", "vez", "chant", "jay", "wing", "p
 const CASES = {
   ...Object.fromEntries(["soprano", "alto", "tenor", "bass", "treble"].map((type, k) => [type, [(p) => p.singer(type, { words }), tune([72, 62, 57, 43, 74][k])]])),
   "still soprano": [(p) => p.singer("soprano", { vibrato: 0, vowel: "i" }), tune(80)],
+  "another tenor": [(p) => p.singer("tenor", { id: 8, vibrato: 1.4, scoop: 2, breath: 3, effort: [0.3, 0.9] }), tune(57)], "a livelier choir": [(p) => p.choir({ vibrato: 0.9, effort: [0.3, 1] }), chords(50)],
+  "a voiced witch": [(p) => p.witch({ voiced: 0.6 }), tune(60)], "a clean talkbox": [(p) => p.talkbox({ drive: 0.8, vowel: "e" }), tune(52)],
   choir: [(p) => p.choir({ words }), chords(48)], "two women": [(p) => p.choir({ parts: ["alto", "treble"], singers: 2, vowel: "o" }), chords(55)],
   monks: [(p) => p.monks(), tune(41)], overtone: [(p) => p.monks({ overtone: true, singers: 2 }), tune(45)], "without undertone": [(p) => p.monks({ undertone: false, words }), tune(43)],
   witch: [(p) => p.witch({ words }), tune(60)],

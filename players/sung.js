@@ -190,8 +190,8 @@ const [blown, sung, white] = [0, 1, 2].map(() => new Float64Array(LOOK));
  * that rings at five places one after another. Two of different `id` are
  * different people. A note within `joins` frames of the last goes on from it.
  */
-function person(rate, joins, asked) {
-  const how = { ...PLAIN, ...asked }, { id, life } = how, mouth = MOUTHS[how.kind], waves = how.machine ? saws() : pulses();
+function person(rate, joins, how) {
+  const { id, life } = how, mouth = MOUTHS[how.kind], waves = how.machine ? saws() : pulses();
   const seconds = LOOK / rate;
   /** The part of its way that something goes in a look, to be 63% there in `s` seconds. */
   const part = (s) => 1 - Math.exp(-seconds / s);
@@ -431,10 +431,12 @@ function person(rate, joins, asked) {
 const STRIP = { room: -13, echo: -20, duck: 0.15, cut: 90 };
 /**
  * A player of these people, who share out the notes: `each` is how many take one.
- * `words` go round, one a note; without them all is sung on `vowel`.
+ * `words` go round, one a note; without them all is sung on `vowel`. `vibrato`,
+ * `scoop` and `breath` are times each one's own, `effort` the softest and hardest of all.
  */
-const cast = (people, { words, vowel = "a", each = 1, joins = 0.06, ...strip }) => player(({ rate }) => {
-  const apart = joins * rate, all = (words ?? [vowel]).map(read), singers = people.map((how) => person(rate, apart, how)), times = 1 / Math.sqrt(each);
+const cast = (people, { words, vowel = "a", each = 1, joins = 0.06, vibrato = 1, scoop = 1, breath = 1, effort, ...strip }) => player(({ rate }) => {
+  const apart = joins * rate, all = (words ?? [vowel]).map(read), times = 1 / Math.sqrt(each);
+  const singers = people.map((his) => ({ ...PLAIN, ...his })).map((his) => person(rate, apart, { ...his, vibrato: vibrato * his.vibrato, scoop: scoop * his.scoop, breath: breath * his.breath, effort: effort ?? his.effort }));
   const score = new Map(), seen = { pitch: 0, mouth: 0 };
   let count = 0;
   const word = (e, i) => (e.tone && e.tone !== "whisper" && says(e.tone)) || all[i % all.length];
@@ -463,7 +465,7 @@ const cast = (people, { words, vowel = "a", each = 1, joins = 0.06, ...strip }) 
 }, { ...STRIP, ...strip });
 
 /** A few of one kind (a chord needs as many), the first of them the one who sings a tune. */
-const few = (how, many = 4) => Array.from({ length: many }, (_, k) => ({ ...how, id: 3 + 7 * k, pan: k ? (k & 1 ? 0.25 : -0.25) : 0 }));
+const few = (how, many = 4, id = 3) => Array.from({ length: many }, (_, k) => ({ ...how, id: id + 7 * k, pan: k ? (k & 1 ? 0.25 : -0.25) : 0 }));
 
 /** The kinds of voice: the range (midi), who it is, and how it stands. */
 const TYPES = {
@@ -471,10 +473,10 @@ const TYPES = {
   tenor: { low: 48, top: 72, kind: "man", size: 0.96, ring: 0.8, octave: 3, trim: -8.5 }, bass: { low: 36, top: 64, kind: "man", size: 1.05, octave: 2, trim: -3.5 },
   treble: { low: 57, top: 84, size: 0.9, vibrato: 0.12, scoop: 0.4, breath: 1.7, effort: [0.15, 0.75], trim: -5.5 },
 };
-/** One who sings alone: `soprano`, `alto`, `tenor`, `bass`, `treble`; `vibrato` is times his own. */
-export const singer = (type = "soprano", { vibrato = 1, ...rest } = {}) => {
+/** One who sings alone: `soprano`, `alto`, `tenor`, `bass`, `treble`. Another `id` is another person. */
+export const singer = (type = "soprano", { id, ...rest } = {}) => {
   const { octave, trim, ...his } = chosen(TYPES, type, "singer");
-  return cast(few({ ...his, vibrato: vibrato * (his.vibrato ?? 1) }), { level: -6, octave, trim, ...rest });
+  return cast(few(his, 4, id), { level: -6, octave, trim, ...rest });
 };
 
 /** Many different people: `singers` on each note of a chord, of those `parts` that have it. */
@@ -482,10 +484,10 @@ export const choir = ({ parts = ["soprano", "alto", "tenor", "bass"], singers = 
   const his = chosen(TYPES, name, "part");
   // (With all that moves them, those of a part are 23 to 31 cents apart; real ones 16 to 30: Cuesta and others 2018.)
   return Array.from({ length: singers }, (_, k) => ({
-    ...his, id: 40 + 10 * p + k, vibrato: 0.4 * (his.vibrato ?? 1), scoop: 0.35, effort: [0.12, 0.85], loose: 20, late: 0.006 + 0.034 * own(p * 9 + k, 3), catches: 1.8, spread: 1.6,
+    ...his, id: 40 + 10 * p + k, scoop: 0.35, loose: 20, late: 0.006 + 0.034 * own(p * 9 + k, 3), catches: 1.8, spread: 1.6,
     pan: clamp(((p + 0.5) / parts.length - 0.5) * 0.9 + ((k + 0.5) / singers - 0.5) * 0.7, -0.85, 0.85),
   }));
-}), { each: singers, level: -9, trim: -3.5, octave: 3, room: -8, ...rest });
+}), { each: singers, vibrato: 0.4, effort: [0.12, 0.85], level: -9, trim: -3.5, octave: 3, room: -8, ...rest });
 
 /** Low men on one note; with `undertone` the false folds sing along an octave under it, with `overtone` one partial whistles over it. */
 export const monks = ({ singers = 4, undertone = true, overtone = false, ...rest } = {}) => cast(Array.from({ length: singers * 2 }, (_, k) => ({
@@ -494,8 +496,8 @@ export const monks = ({ singers = 4, undertone = true, overtone = false, ...rest
 })), { vowel: "o", each: singers, level: -8, trim: overtone ? -11 : -1.5, octave: 2, room: -7, cut: 40, ...rest });
 
 /** An old one who mostly whispers. */
-export const witch = (rest) => cast(
-  few({ size: 0.97, whisper: 0.75, old: 0.8, rough: 4, growl: 0.25, fry: 0.12, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2 }), { level: -8, trim: 1.5, room: -9, echo: -14, cut: 150, ...rest });
+export const witch = ({ voiced = 0.25, ...rest } = {}) => cast(
+  few({ size: 0.97, whisper: 1 - voiced, old: 0.8, rough: 4, growl: 0.25, fry: 0.12, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2 }), { level: -8, trim: 1.5, room: -9, echo: -14, cut: 150, ...rest });
 
 /** Screams rasp (what moves at 50 to 200 Hz is heard as rough: Anikin 2025), and double and break. `way`: semitones off the note, by the part of it that is over. */
 const SCREAMS = {
@@ -524,8 +526,8 @@ export const voice = (said = "ah", { choir: many = false, ...rest } = {}) => {
 };
 
 /** A synth sung into through a hose: `words` say what the mouth does. */
-export const talkbox = ({ words = ["wa", "ya", "o", "we"], ...rest } = {}) => cast(
-  few({ kind: "man", size: 0.95, machine: true, vibrato: 0.35, scoop: 0, rough: 0, breath: 0.3, catches: 0.4, glide: 0.5, tune: 0, effort: [0.7, 1], drive: 2.2 }), { words, level: -8, trim: -12.5, octave: 3, cut: 140, ...rest });
+export const talkbox = ({ words = ["wa", "ya", "o", "we"], drive = 2.2, ...rest } = {}) => cast(
+  few({ kind: "man", size: 0.95, machine: true, vibrato: 0.35, scoop: 0, rough: 0, breath: 0.3, catches: 0.4, glide: 0.5, tune: 0, effort: [0.7, 1], drive }), { words, level: -8, trim: -12.5, octave: 3, cut: 140, ...rest });
 
 // ---- What glides and never stops between two notes ----
 
