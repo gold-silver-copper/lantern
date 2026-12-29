@@ -156,7 +156,7 @@ class Hand {
   /** The shortest way there is to say a phrase. */
   say(p) {
     const key = keyOf(p);
-    if (!this.known.has(key)) this.known.set(key, this.best(p));
+    if (!this.known.has(key)) this.known.set(key, this.best(p.plain()));
     return this.known.get(key);
   }
   best(p) {

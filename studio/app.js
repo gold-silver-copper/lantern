@@ -10,12 +10,16 @@ const by = (id) => document.getElementById(id);
 const say = (text, bad = false) => { by("say").textContent = text; by("say").classList.toggle("bad", bad); };
 
 const HINT = "Change the text: you hear it from the next bar.";
+/** What the two texts are: a song written out, and the program that writes one for every number. */
+const WHICH = { song: "Every line it plays, written out. A change here changes only this one.", genre: "The program that writes them all. A change here changes every song of the genre." };
 const SETTING = "Setting up the players.";
 
-const originals = new Map();
-/** What a visitor made of a song, kept while they look at another. */
-const drafts = new Map();
-let at = { name: SONGS[0].file, number: 1 };
+/** The texts as they were, and what a visitor made of them, kept while they look at another: a genre by its name, a song by `name/number`. */
+const originals = new Map(), drafts = new Map();
+/** The program each song was written out by. */
+const writers = new Map();
+/** What is looked at; and which of the texts it is that is heard. */
+let at = { name: SONGS[0].file, number: 1, tab: "song" }, heard = "";
 let score = null;
 let places = [];
 
@@ -33,12 +37,18 @@ const host = new Host((m) => {
     by("play").textContent = "Pause";
     if (by("say").textContent === SETTING || by("say").className === "bad") say(edited() ? "Your version plays." : HINT);
   }
-  if (m.ended && SONGS.find((s) => s.file === at.name).numbered && !edited()) next();
+  if (m.ended && numbered(at.name) && !drafts.has(seed())) next();
   else if (m.ended) { by("play").textContent = "Play again"; }
 });
 const ready = () => { by("play").disabled = false; };
+const numbered = (name) => SONGS.find((s) => s.file === name).numbered;
 const seed = () => `${at.name}/${at.number}`;
-const edited = () => by("code").value !== originals.get(at.name);
+/** Which text is shown. (A song without a number is its own program.) */
+const shows = ({ name, number, tab } = at) => (tab === "genre" || !numbered(name) ? name : `${name}/${number}`);
+const edited = () => drafts.has(shows());
+const code = (which) => drafts.get(which) ?? originals.get(which);
+/** Has what is heard be this version of a text. */
+const open = (which, how) => { heard = which; host.open(at.name, code(which), seed(), how); };
 
 // ---- The text ----
 const shown = by("shown");
@@ -68,66 +78,98 @@ function place() {
 }
 function mark(line) {
   lights?.wrong.clear();
-  if (!line || !lights) return;
+  if (!line || !lights || heard !== shows()) return;
   const lines = by("code").value.split("\n");
   const from = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
   lights.wrong.add(range(from, from + (lines[line - 1]?.length ?? 0) + 1));
 }
 
-async function original(name) {
-  if (!originals.has(name)) {
-    const answer = await fetch(`songs/${name}.js`);
-    if (!answer.ok) throw new Error(`the song did not load (${answer.status})`);
-    originals.set(name, await answer.text());
+/** Has a text at hand: a genre's comes as a file, a song's is written by its genre as that is now. */
+async function fetched(which) {
+  const [name] = which.split("/");
+  if (which !== name) {
+    await fetched(name);
+    const program = code(name);
+    if (writers.get(which) !== program) { originals.set(which, await host.write(name, program, which)); writers.set(which, program); }
+    return;
   }
-  return originals.get(name);
+  if (originals.has(which)) return;
+  const answer = await fetch(`songs/${name}.js`);
+  if (!answer.ok) throw new Error(`the song did not load (${answer.status})`);
+  originals.set(name, await answer.text());
 }
 
-/** Opens a song; it takes over at once. */
-async function go(name, number = 1) {
-  clearTimeout(typing);
-  if (by("code").value && edited()) drafts.set(at.name, by("code").value);
-  const code = drafts.get(name) ?? await original(name);
-  await original(name);
-  at = { name, number };
-  history.replaceState(null, "", `#${name}/${number}`);
-  by("code").value = code;
+/** Puts the text that is looked at on the page. */
+function lay() {
+  by("code").value = code(shows());
   by("editor").scrollTop = 0;
-  by("number").value = number;
-  const { numbered } = SONGS.find((s) => s.file === name);
-  by("number").disabled = by("next").disabled = !numbered;
-  for (const b of by("genres").children) b.setAttribute("aria-pressed", String(b.dataset.name === name));
   by("revert").hidden = !edited();
+  for (const b of by("tabs").children) { b.setAttribute("aria-pressed", String(b.dataset.tab === at.tab)); b.hidden = !numbered(at.name) && b.dataset.tab === "genre"; }
+  by("which").textContent = numbered(at.name) ? WHICH[at.tab] : "";
+  lights?.wrong.clear();
+  paint();
+}
+
+/** The last that was asked for: whoever comes back later than that is not wanted any more. */
+let asked = 0;
+/** Opens a song; it takes over at once. */
+async function go(name, number = 1, tab = at.tab) {
+  clearTimeout(typing); typing = 0;
+  const mine = ++asked, to = { name, number, tab };
+  let why = "";
+  // (What cannot be written out is heard from its genre's program, and that is shown.)
+  try { await fetched(shows(to)); } catch (e) { why = e.message; to.tab = "genre"; await fetched(name); }
+  if (mine !== asked) return;
+  at = to;
+  history.replaceState(null, "", `#${name}/${number}`);
+  by("number").value = number;
+  by("number").disabled = by("next").disabled = !numbered(name);
+  for (const b of by("genres").children) b.setAttribute("aria-pressed", String(b.dataset.name === name));
   const { inks: css, ground } = look(name);
   document.documentElement.style.setProperty("--hot", css[1]);
   document.documentElement.style.setProperty("--ground", ground[0]);
   document.documentElement.style.setProperty("--raised", ground[1]);
   score = null;
-  paint();
-  host.open(name, code, seed());
+  lay();
+  open(shows());
+  if (why) say(`This song cannot be written out: ${why}`, true);
 }
+/** Shows the other text. What is heard goes on until one of them is changed. */
+async function turn(tab) {
+  if (typing) change();
+  const mine = ++asked, to = { ...at, tab };
+  try { await fetched(shows(to)); } catch (e) { say(`This song cannot be written out: ${e.message}`, true); return; }
+  if (mine !== asked) return;
+  at = to;
+  lay();
+}
+for (const b of by("tabs").children) b.onclick = () => turn(b.dataset.tab);
 const next = () => go(at.name, at.number + 1);
 
-let typing;
+/** The timer that waits for a hand to stop typing. */
+let typing = 0;
 by("code").addEventListener("input", () => {
   dark(); lights?.wrong.clear();
+  keep(by("code").value);
   paint();
-  by("revert").hidden = !edited();
   clearTimeout(typing);
   typing = setTimeout(change, 450);
 });
-function change() {
-  if (edited()) drafts.set(at.name, by("code").value); else drafts.delete(at.name);
-  host.open(at.name, by("code").value, seed(), { keep: true });
+/** Remembers what a text has become. */
+function keep(text) {
+  const which = shows();
+  if (text === originals.get(which)) drafts.delete(which); else drafts.set(which, text);
+  by("revert").hidden = !edited();
 }
+const change = () => { clearTimeout(typing); typing = 0; open(shows(), { keep: true }); };
 by("code").addEventListener("keydown", (e) => {
   // (Escape first, and Tab goes on to the next control as everywhere.)
   if (e.key === "Escape") by("code").blur();
 });
 by("revert").onclick = () => {
-  by("code").value = originals.get(at.name);
-  paint(); by("revert").hidden = true;
-  change();
+  by("code").value = originals.get(shows());
+  keep(by("code").value);
+  paint(); change();
 };
 
 // ---- The deck ----
@@ -142,7 +184,7 @@ async function play() {
       await Promise.race([host.context.resume(), new Promise((_, no) => setTimeout(() => no(new Error("This browser gives no sound. Is there a speaker or a headphone it can use?")), 4000))]);
       return;
     }
-    if (!host.now || host.status.ended) { button.disabled = true; host.open(at.name, by("code").value, seed()); return; }
+    if (!host.now || host.status.ended) { button.disabled = true; open(heard); return; }
     if (host.context.state === "running") { await host.pause(); button.textContent = "Play"; }
     else { await host.resume(); button.textContent = "Pause"; }
   } catch (e) { ready(); say(e.message, true); }
@@ -160,7 +202,7 @@ by("save").onclick = async () => {
   by("save").disabled = true;
   try {
     const name = `${at.name}-${at.number}.wav`;
-    const { chunks } = await host.whole(at.name, by("code").value, seed(), (x) => { by("save").textContent = `Saving ${Math.round(x * 100)}%`; });
+    const { chunks } = await host.whole(at.name, code(heard), seed(), (x) => { by("save").textContent = `Saving ${Math.round(x * 100)}%`; });
     const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([wav(chunks, RATE)], { type: "audio/wav" })), download: name });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
@@ -207,7 +249,7 @@ function show(s) {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: x.name || `${x.bar + 1}`, title: `${x.name} (bar ${x.bar + 1})` });
     b.style.setProperty("--heat", x.heat);
     b.style.flexGrow = x.bars;
-    b.onclick = () => { if (host.out) host.open(at.name, by("code").value, seed(), { bar: x.bar }); };
+    b.onclick = () => { if (host.out) open(heard, { bar: x.bar }); };
     return b;
   }));
   stage.open(s, at.name);
