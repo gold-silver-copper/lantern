@@ -65,7 +65,9 @@ const manner = (e) => (e.tape ? `tape${reelOf(e.tape)}@${e.from}x${cents(e)}${sa
   : e.hit ? `${e.hit}x${cents(e)}${said(e, "rev", "tone")}`
   : `${e.chord ? `chord${e.chord.map((d) => d - e.chord[0])}` : "note"}${said(e, "over", "semis", "hard", "slide", "bend", "mute")}`);
 /** And how it is meant, which can be said of a whole line. */
-const meant = (e) => (e.tape || e.hit ? "" : `${said(e, "tone", "wob", "means")}${drawn(e.how)}`);
+const meant = (e) => (e.tape ? "" : `${e.hit ? "" : said(e, "tone", "wob")}${said(e, "means")}${drawn(e.how)}`);
+/** What may be said of all of a line at once: what it means, and the gestures drawn over it. */
+const wordOf = (e) => `${e.means ?? ""} ${e.how ? JSON.stringify(pointsOf(e)) : ""}`;
 const place = (e) => e.degree ?? e.chord?.[0] ?? 0;
 function keyOf(p) {
   if (!keys.has(p)) keys.set(p, `${p.len}: ${p.plain().events.map((e) => `${e.at}+${e.dur} ${e.chord || !e.hit && !e.tape ? `${place(e)}^${e.oct ?? 0}` : ""}${manner(e)}${meant(e)}%${hundredths(e.vel)}`).join(" ")}`);
@@ -310,20 +312,20 @@ class Hand {
     }
     const [e] = events;
     if (e.tape) return this.taped(p);
-    if (e.hit) return this.beaten(p);
     if (e.means || e.how) return this.meant(p);
+    if (e.hit) return this.beaten(p);
     return [this.fretted(p), this.noted(p)].filter(Boolean).reduce((a, b) => (a && a.cost <= b.cost ? a : b), null);
   }
 
   /** A line without what is said of all of it, and that said after it. */
   meant(p) {
     const [e] = p.events;
-    if (e.tape || e.hit || !same(p.events.map((x) => `${x.means}${drawn(x.how && pointsOf(x))}`))) return null;
+    if (e.tape || !same(p.events.map(wordOf))) return null;
     const plainly = (without) => p.map((x) => { const y = { ...x }; for (const k of without) delete y[k]; return y; });
     const after = (line, text, f) => { const node = this.say(line); return this.told(p, f(node.value), [node], (x) => `${x}${text}`); };
     if (e.means) return after(plainly(["means"]), `.means("${e.means}")`, (x) => x.means(e.means));
     if (e.how) return this.gestured(p, plainly(["how"]));
-    const all = p.events.length > 1 ? Object.fromEntries(["tone", "wob"].filter((k) => e[k] && same(p.events.map((x) => x[k])) && !e.how).map((k) => [k, e[k]])) : {};
+    const all = p.events.length > 1 && !e.hit ? Object.fromEntries(["tone", "wob"].filter((k) => e[k] && same(p.events.map((x) => x[k])) && !e.how).map((k) => [k, e[k]])) : {};
     return Object.keys(all).length ? after(plainly(Object.keys(all)), `.with(${literal(all)})`, (x) => x.with(all)) : null;
   }
   /** Gestures are drawn over a line, perhaps a longer one of which this was a part. */
@@ -551,14 +553,14 @@ function layered(events) {
       return [`${kind} ${voice(kind, e)}`, e];
     }
     if (e.hit) {
-      const step = stepOf(e), kind = `hit ${step} ${Math.round(960 * (e.at - step * Math.floor(e.at / step + 1e-9)) / Math.min(step, e.dur)) % 960} ${!!e.rev} ${e.tone ?? ""}`, key = `${kind} ${e.hit} ${Math.floor(e.at / step + 1e-9)}`, rows = taken.get(key) ?? taken.set(key, []).get(key);
+      const step = stepOf(e), kind = `hit ${step} ${Math.round(960 * (e.at - step * Math.floor(e.at / step + 1e-9)) / Math.min(step, e.dur)) % 960} ${!!e.rev} ${e.tone ?? ""} ${wordOf(e)}`, key = `${kind} ${e.hit} ${Math.floor(e.at / step + 1e-9)}`, rows = taken.get(key) ?? taken.set(key, []).get(key);
       // (Two in one step stand in one row if they share it evenly, and not at once.)
       let n = rows.findIndex((row) => row.every((o) => o.dur.is(e.dur) && !o.at.is(e.at)));
       if (n < 0) n = rows.push([]) - 1;
       rows[n].push(e);
       return [`${kind} ${n}`, e];
     }
-    const kind = `${e.chord ? "chords" : "notes"} ${e.means ?? ""} ${e.how ? JSON.stringify(pointsOf(e)) : ""}`;
+    const kind = `${e.chord ? "chords" : "notes"} ${wordOf(e)}`;
     return [`${kind} ${voice(kind, e)}`, e];
   };
 }
