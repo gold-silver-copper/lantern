@@ -123,7 +123,7 @@ const LEADS = {
   clock: [piano({ level: -2 }), clarinet({ level: -3 }), violin({ level: -3 }), oboe({ level: -4 })],
 };
 const OTHERS = [marimba({ level: -6, octave: 4 }), harp({ level: -5, octave: 4 }), bell("glass", { level: -7 }), clean({ level: -6, octave: 4 }), cello({ level: -5, octave: 3 }), piano({ level: -6 })];
-const BEDS = [haze("warm", { level: -11 }), haze("strings", { level: -11 }), haze("glass", { level: -11 }), choir({ level: -12 }), strings("viola", { level: -11, octave: 3 })];
+const BEDS = [haze("warm", { level: -11 }), haze("strings", { level: -11 }), haze("glass", { level: -11 }), choir({ level: -12, singers: 2 }), strings("viola", { level: -11, octave: 3, players: 4 })];
 
 /** Ways to come to a thought and back. `?` is done by some and left out by others. */
 const WAYS = {
