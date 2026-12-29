@@ -9,7 +9,7 @@
 // An event keeps `src`, the place in the text that wrote it, through every
 // change: that is how a page lights what sounds.
 
-import { Q, ZERO, q, least, most } from "./time.js";
+import { Q, ZERO, q, least, mod, most } from "./time.js";
 
 /** The most events one phrase may hold: a loop gone wrong is told, not waited for. */
 const MOST = 50000;
@@ -130,7 +130,7 @@ export class Phrase {
     const when = hits({ x: rhythm }).loop(this.len);
     const events = [];
     when.events.forEach((w) => {
-      const c = this.events.find((e) => e.at <= w.at && w.at < e.at.plus(e.dur));
+      const c = soundsAt(this, w.at);
       if (c) events.push({ ...c, at: w.at, dur: w.dur, vel: w.vel, src: w.src });
     });
     return new Phrase(events, this.len);
@@ -273,6 +273,19 @@ export const notes = read(4);
 export const chords = harmony(4);
 /** `notes` and `chords` for bars of another length: `const { notes, chords } = inBars(3)`. */
 export const inBars = (beats) => ({ notes: read(beats), chords: harmony(beats) });
+
+/** Bars of notes, `{ long, degree }` or without a degree a rest, written down and read. */
+export const noted = (bars, meter = 4) => read(meter)(bars.map((bar) => bar.map(({ long, degree }) => `${degree ?? "-"}:${q(long)}`).join(" ")).join(" | "));
+
+/** The note or chord of a phrase that sounds at a beat. */
+export const soundsAt = (line, at) => line.events.find((e) => e.at <= at && at < e.at.plus(e.dur));
+/** The chord of a phrase of chords at a beat, as degrees; the phrase goes round. */
+export const chordAt = (way, at) => soundsAt(way, mod(at, way.len))?.chord ?? [1, 3, 5];
+/** The note of a chord nearest to a degree: of two as near the lower, or with `way` 1 the higher. */
+export function onto(degree, chord, way = -1) {
+  for (let d = 0; d < 7; d++) for (const x of [degree + d * way, degree - d * way]) if (chord.some((c) => mod(c - x, 7) === 0)) return x;
+  return degree;
+}
 
 const STROKES = { x: 0.72, X: 1, o: 0.34 };
 

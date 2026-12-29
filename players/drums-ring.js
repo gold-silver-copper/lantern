@@ -56,10 +56,10 @@ export class Modes {
     this.f[k] = f; this.l[k] = l; this.r[k] = r; this.t[k] = t60; this.p[k] = turn;
   }
   longest() { let t = 0; for (let k = 0; k < this.n; k++) t = Math.max(t, this.t[k]); return t; }
-  /** One that is reached only after `rise` seconds, as what is fed by others is. */
-  fed(f, l, r, t60, turn, rise) {
-    this.add(f, l, r, t60, turn);
-    this.add(f, -l, -r, 1 / (1 / t60 + 1 / (6.9 * rise)), turn);
+  /** One struck (`l`, `r`) that is also fed by others: `more` times itself louder, reached in `rise` seconds. */
+  fed(f, l, r, t60, turn, rise, more) {
+    this.add(f, l * (1 + more), r * (1 + more), t60, turn);
+    this.add(f, -l * more, -r * more, 1 / (1 / t60 + 1 / (6.9 * rise)), turn);
   }
   /**
    * Rings them all into L and R. Each stops where it is `deep` dB under the

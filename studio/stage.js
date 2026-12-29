@@ -21,39 +21,46 @@ export const look = (name) => LOOKS[name] ?? LOOKS.breakcore;
 const TEXT = "#cdc6d6", QUIET = "#8d8698", SAY = "#d9cba6", WORD = "#b9a7f0";
 /** Frames a character stays bright at least, and takes to go dark again. */
 const LEAST = 3000, GOING = 15000;
+/** The most sparks there are at once. */
 const MOST = 140;
+const FONT = 'ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace';
+/** Frames since something sounded its time: under nothing while it does. */
+export const gone = (s, frame) => frame - s.f - Math.max(s.n * 0.94, LEAST);
 
 export class Stage {
   constructor(canvas) {
     this.canvas = canvas;
     this.pen = canvas.getContext("2d");
     this.calm = matchMedia("(prefers-reduced-motion: reduce)");
-    this.sparks = [];
-    this.on = new Map();
-    this.pages = new Map();
     this.kick = 0; this.last = 0; this.cost = 0;
   }
 
   open(score, name) {
-    this.score = score; this.look = look(name);
-    this.pages.clear(); this.forget();
-    this.at = -1; this.before = null;
+    Object.assign(this, { score, look: look(name), pages: new Map(), at: -1, before: null });
+    this.forget();
   }
-  forget() { this.on.clear(); this.sparks.length = 0; }
+  /** What sounds, and how much of the score has begun. */
+  forget() { this.on = new Map(); this.begun = 0; this.heard = 0; this.sparks = []; }
 
   page(i) {
     if (!this.pages.has(i)) this.pages.set(i, page(this.score, i));
     return this.pages.get(i);
   }
 
-  /** A player said some characters of one of its texts. */
-  said([f, n, t, a, b, p, what, vel]) {
-    this.on.set(`${p}/${what}/${t}/${a}`, { f, n, t, a, b, p, what, vel, fresh: true });
+  /** Keeps `on` what sounds at a frame, or has just: each by the characters that say it. */
+  hear(frame) {
+    // (Gone back, by more than a clock's trembling: from the start of what could still sound.)
+    if (frame < this.heard - 4800) this.forget();
+    this.heard = frame;
+    for (const { lit } = this.score; lit[this.begun]?.[0] <= frame; this.begun++) {
+      const [f, n, t, a, b, p, what, vel] = lit[this.begun];
+      this.on.set(`${p}/${what}/${t}/${a}`, { f, n, t, a, b, p, what, vel, fresh: true });
+    }
+    for (const [key, s] of this.on) if (gone(s, frame) > GOING) this.on.delete(key);
   }
 
   draw(frame, trace, playing) {
     const { canvas, pen, score } = this;
-    if (!score) return;
     const began = performance.now();
     const k = Math.min(2, devicePixelRatio || 1);
     const [w, h] = [Math.round(canvas.clientWidth * k), Math.round(canvas.clientHeight * k)];
@@ -81,12 +88,12 @@ export class Stage {
   paint(page, w, h, k, { light, up, head, bar }) {
     const { pen, look: { inks } } = this;
     const pad = 20 * k;
-    pen.font = `100px ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace`;
+    pen.font = `100px ${FONT}`;
     const wide = pen.measureText("0").width / 100;
     // As large as the whole of it fits.
     const size = Math.max(8 * k, Math.min(21 * k, (w - 2 * pad) / (page.wide + 1) / wide, (h - 2 * pad) / page.lines.length / 1.5));
-    const at = { size, row: size * 1.5, letter: size * wide, x: pad, y: Math.max(pad, (h - page.lines.length * size * 1.5) / 2) + up };
-    pen.font = `${size}px ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace`;
+    const at = { size, row: size * 1.5, letter: 0, x: pad, y: Math.max(pad, (h - page.lines.length * size * 1.5) / 2) + up };
+    pen.font = `${size}px ${FONT}`;
     at.letter = pen.measureText("0000000000").width / 10;
     pen.textBaseline = "middle";
     pen.globalAlpha = light;
@@ -110,25 +117,22 @@ export class Stage {
     const { pen, score, look: { inks, ground: [ground] } } = this;
     const { size, row, letter } = at;
     const wave = [];
-    for (const [key, s] of this.on) {
-      const age = frame - s.f;
-      const over = age - Math.max(s.n * 0.94, LEAST);
-      if (over > GOING || age < -9600) { this.on.delete(key); continue; }
-      if (age < 0) continue;
+    for (const s of this.on.values()) {
+      const age = frame - s.f, over = gone(s, frame);
       const ink = inks[s.p % inks.length];
-      const whole = page.places.get(`${s.p}/${s.what}/${s.t}/*`);
-      const cells = whole ?? (page.places.get(`${s.p}/${s.what}/${s.t}`) ?? []).filter((c) => c.from <= s.a && s.a < c.to).map((c) => ({ line: c.line, col: c.col + s.a, long: Math.min(s.b, c.to) - s.a }));
       const sounding = over <= 0;
       const fresh = Math.exp(-age / 2600);
-      const seen = trace ? { on: trace.seen[3 * s.p + 1], mouth: trace.seen[3 * s.p + 2], pitch: trace.seen[3 * s.p] } : null;
-      if (s.fresh && sounding) { s.pitch = seen?.pitch ?? 0; }
-      for (const c of cells) {
-        const x = at.x + c.col * letter, y = at.y + c.line * row, long = c.long * letter;
+      const [pitch, mouthed] = trace ? trace.seen.subarray(2 * s.p, 2 * s.p + 2) : [0, 0];
+      if (s.fresh) s.pitch = pitch;
+      for (const { line, col, from, to, name: whole } of page.places.get(`${s.p}/${s.what}/${s.t}`) ?? []) {
+        if (!whole && !(from <= s.a && s.a < to)) continue;
+        const text = whole ?? score.texts[s.t].slice(s.a, Math.min(s.b, to));
+        const x = at.x + (whole ? col : col + s.a - from) * letter, y = at.y + line * row, long = text.length * letter;
         // A held sound is a bright field, one that has gone a tint that goes too.
         const light = sounding ? 0.5 + 0.5 * fresh : 0.5 * (1 - over / GOING) ** 2;
         // (What wobbles opens and shuts, and what is bent sinks or climbs.)
-        const mouth = sounding && seen?.mouth > 0 ? 0.3 + 0.7 * seen.mouth : 1;
-        const bent = sounding && seen && s.pitch && !s.what ? Math.max(-0.5, Math.min(0.5, (s.pitch - seen.pitch) / 14)) * row : 0;
+        const mouth = sounding && mouthed > 0 ? 0.3 + 0.7 * mouthed : 1;
+        const bent = sounding && trace && s.pitch && !s.what ? Math.max(-0.5, Math.min(0.5, (s.pitch - pitch) / 14)) * row : 0;
         const swell = lively ? fresh * size * 0.17 * (0.5 + s.vel) : 0;
         const high = (row * 0.86 + 2 * swell) * mouth;
         if (lively && fresh > 0.05) {
@@ -145,8 +149,7 @@ export class Stage {
         pen.roundRect(x - swell - size * 0.08, y + (row - high) / 2 + bent, long + 2 * swell + size * 0.16, high, size * 0.2);
         pen.fill();
         // Its letters again: dark where they lie on the light, alight where they stand out of it.
-        const text = this.letters(page, c);
-        const big = lively && c.long < 12 ? 1 + 0.24 * fresh * s.vel : 1;
+        const big = lively && text.length < 12 ? 1 + 0.24 * fresh * s.vel : 1;
         const say = (colour) => {
           pen.fillStyle = colour;
           pen.save();
@@ -191,15 +194,6 @@ export class Stage {
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
     pen.globalAlpha = 1;
-  }
-
-  letters(page, { line, col, long }) {
-    let out = "";
-    for (const piece of page.lines[line]) {
-      const a = Math.max(col, piece.col), b = Math.min(col + long, piece.col + piece.text.length);
-      if (b > a) out += piece.text.slice(a - piece.col, b - piece.col);
-    }
-    return out;
   }
 
   burst(x, y, ink, k) {
