@@ -35,8 +35,10 @@ test("each step can be followed, and the last is far from the first", () => {
   for (const it of LIVES) {
     const all = [{ tune: it.first }, ...of(it, "WEAR"), of(it, "RUIN")[0], ...of(it, "GROW")];
     all.slice(1).forEach((p, i) => { const step = unlike(p.tune, all[i].tune); steps.push(step); assert.ok(step <= 0.62, `${it.kind}: a step of ${step}, by ${p.by}`); });
-    assert.ok(unlike(it.first, it.last) > 0.45, `${it.kind} ends ${unlike(it.first, it.last)} from its beginning`);
+    // (A slow tune has a note or two to a bar, and both have one where the bar begins: that much they share, however far they are apart.)
+    assert.ok(unlike(it.first, it.last) > 0.35, `${it.kind} ends ${unlike(it.first, it.last)} from its beginning`);
   }
+  assert.ok(mean(LIVES.map((it) => unlike(it.first, it.last))) > 0.5, `they end ${mean(LIVES.map((it) => unlike(it.first, it.last)))} from their beginnings`);
   assert.ok(mean(steps) > 0.12 && mean(steps) < 0.42, `steps of ${mean(steps)}`);
   assert.ok(steps.filter((s) => s === 0).length < steps.length / 25, "it does not stand still");
 });

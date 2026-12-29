@@ -42,7 +42,7 @@ export default function blackMetal(rand) {
     const all = (f) => join(passes.map(f));
     return {
       heat: 1, over: all((p) => p.way), left: all((p) => picked(read(p.tune))), right: all((p) => picked(read(p.second))), chords: all((p) => spread(p.way)), bed: !raw && all((p) => p.way),
-      bass: all((p, i) => (i % 2 ? deep(p.way, "walk") : driven(p.way))), drums: all((p) => beats(p, 2)),
+      bass: all((p, i) => (i % 2 ? deep(p.way, "walk") : driven(p.way))), drums: all((p) => beats(p, 2)), clean: !raw && passes.some((p) => p.lost.events.length) && all(ghosts),
     };
   };
   /** Everybody once, for so many beats. */
@@ -82,7 +82,7 @@ export default function blackMetal(rand) {
     stop: ([p]) => ({ name: "a stop", heat: 0.6, over: p.way, chords: spread(p.way), bass: deep(p.way, "walk"), clean: read(p.first).take(half), drums: join(hits({ crash: "X", kick: "X" }, meter), rest(meter), skins(p.tune, meter).skip(6 * meter)) }),
 
     // ---- They run ----
-    storm: (all) => ({ ...wave(all), name: "all of it", clean: !raw && all.some((p) => p.lost.events.length) && join(all.map(ghosts)), voice: join(all.map((_, i) => howls(i > 0))) }),
+    storm: (all) => ({ ...wave(all), name: "all of it", voice: join(all.map((_, i) => howls(i > 0))) }),
     // All on one string: the wall and the bass have the riff too.
     hack: ([p]) => ({ name: "hacked", heat: 1, over: p.way, left: picked(read(p.tune)), right: picked(read(p.second)), chords: read(p.tune), bass: read(p.tune).octave(under), drums: beats(p, 2), voice: howls() }),
     // The wrist is as fast as it was; all else goes at half the pace, or two thirds.

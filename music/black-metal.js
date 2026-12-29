@@ -375,7 +375,7 @@ export function life(rand) {
   };
   /** The tune is rewritten; and then all who go with it, each once, as it has become. */
   const turn = (many, wants, strokes, { more = () => 0, recalls = 0 } = {}) => {
-    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), env: { first }, tries: recalls ? 18 : 12, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
+    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), env: { first }, tries: recalls ? 14 : 12, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
     for (const [name, n] of often) often.set(name, n / 2);
     for (const name of by) often.set(name, (often.get(name) ?? 0) + 1);
     if (many) {
