@@ -3,6 +3,7 @@
 import { SONGS } from "../songs/index.js";
 import { Host } from "./host.js";
 import { wav } from "../engine/wav.js";
+import { barOf } from "../engine/bars.js";
 import { Stage, look } from "./stage.js";
 
 const by = (id) => document.getElementById(id);
@@ -181,7 +182,7 @@ addEventListener("keydown", (e) => {
 });
 
 for (const { file } of SONGS) {
-  const b = Object.assign(document.createElement("button"), { type: "button", textContent: file.replace("-", " ") });
+  const b = Object.assign(document.createElement("button"), { type: "button", textContent: file.replaceAll("-", " ") });
   b.dataset.name = file;
   b.onclick = () => go(file, file === at.name ? at.number : 1);
   by("genres").append(b);
@@ -228,7 +229,7 @@ function light(frame) {
   lit.last = frame;
   for (; lit.from < score.lit.length && score.lit[lit.from][0] <= frame; lit.from++) {
     const [f, n, t, a, b, p] = score.lit[lit.from];
-    if (f + n < frame - score.perBar) continue;
+    if (f + n < frame - 96000) continue;
     stage.said(score.lit[lit.from]);
     if (places[t] >= 0) lit.on.set(`${t}/${a}`, [f, f + Math.max(n * 0.92, 3000), places[t] + a, places[t] + b, p]);
   }
@@ -248,7 +249,7 @@ function tick() {
   if (host.playing || !lit.on.size) light(frame);
   stage.draw(frame, host.playing ? host.trace(frame) : null, host.playing);
   if (score && slow++ % 6 === 0) {
-    const bar = frame / score.perBar;
+    const bar = barOf(score.at, frame);
     score.sections.forEach((s, i) => {
       const b = by("form").children[i];
       const here = begun && bar >= s.bar && bar < s.bar + s.bars;

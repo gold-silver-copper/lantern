@@ -7,13 +7,11 @@ const place = (e, wide) => {
   return [Math.min(1, 1 - x), Math.min(1, 1 + x)];
 };
 
-/** Bells by two sines on each other: `glass`, `dark`, `box`, `cow`, `keys`. */
+/** Bells by two sines on each other: `glass`, `dark`, `cow`. */
 const BELLS = {
   glass: { ratio: 3.51, index: 0.42, dies: 0.22, ring: 1.3, second: 2.0, amount: 0.25 },
   dark: { ratio: 1.41, index: 0.34, dies: 0.4, ring: 1.7, second: 2.76, amount: 0.3 },
-  box: { ratio: 7.02, index: 0.16, dies: 0.05, ring: 0.6, second: 4.1, amount: 0.12 },
   cow: { ratio: 1.504, index: 0.5, dies: 0.03, ring: 0.42, second: 1.504, amount: 0.9 },
-  keys: { ratio: 1, index: 0.24, dies: 0.6, ring: 1.2, second: 14, amount: 0.05 },
 };
 export const bell = (kind = "glass", { wide = 0.55, ...strip } = {}) => player(({ rate }) => {
   const b = BELLS[kind];
@@ -36,7 +34,7 @@ export const bell = (kind = "glass", { wide = 0.55, ...strip } = {}) => player((
       return amp > 2e-5;
     } };
   });
-}, { octave: 4, level: -5, trim: { dark: -1, box: 2, cow: 3, keys: 1 }[kind] ?? 0, room: -14, echo: -20, loose: 0.004, ...strip });
+}, { octave: 4, level: -5, trim: { dark: -1, cow: 3 }[kind] ?? 0, room: -14, echo: -20, loose: 0.004, ...strip });
 
 /** Saws side by side, each a little off: pads and leads. */
 function saws({ rate }, { voices, detune, open, attack, release, wide, drive = 0, shape = "saw", vibrato = 0, fall = 0 }) {
@@ -118,41 +116,3 @@ export const pluck = ({ bright = 0.6, ring = 2.2, ...strip } = {}) => player(({ 
     return amp > 1e-4 && i0 < ring * 3 * rate;
   } };
 }), { octave: 3, level: -5, trim: 11, room: -16, echo: -22, loose: 0.005, ...strip });
-
-const SUNG = { eh: [[560, 1], [1850, 0.5], [2550, 0.3]], ah: [[740, 1], [1180, 0.55], [2650, 0.28]], oh: [[440, 1], [820, 0.6], [2550, 0.16]], ee: [[300, 1], [2280, 0.4], [3000, 0.3]], oo: [[330, 1], [760, 0.35], [2300, 0.07]] };
-/** A voice cut out of somewhere: `chop` short, or a small choir that holds. */
-export const voice = (vowel = "ah", { choir = false, ...strip } = {}) => player(({ rate }) => {
-  const said = SUNG[vowel];
-  if (!said) throw new RangeError(`no vowel "${vowel}" (there are ${Object.keys(SUNG).join(", ")})`);
-  const singers = choir ? 3 : 1;
-  return new Poly((e) => {
-    const f = hz(e.midi);
-    const breath = new Noise(e.midi + 3);
-    const [ph, late] = [Float64Array.from({ length: singers }, (_, k) => k * 0.31), [0.2, 0.9, 0.55]];
-    const mouths = said.map(([at, loud]) => { const s = new Svf(rate); s.set(Math.max(at, f * 1.05), at < 900 ? 7 : 10); return [s, loud]; });
-    const [rise, end] = [1 - keep(choir ? 0.18 : 0.012, rate), 1 - keep(choir ? 0.35 : 0.05, rate)];
-    const [l, r] = place(e, choir ? 0.6 : 0.2);
-    let [n, amp] = [0, 0];
-    return { run(L, R, from, to) {
-      for (let i = from; i < to; i++, n++) {
-        const s = n / rate;
-        const scoop = 1 - (choir ? 0 : 0.06 * Math.exp(-s / 0.035));
-        const bent = e.bend ? 2 ** ((e.bend / 12) * clamp((n / e.n - 0.3) / 0.6, 0, 1)) : 1;
-        let x = 0;
-        for (let k = 0; k < singers; k++) {
-          const step = (f * scoop * bent * (1 + 0.006 * sine(s * (5.1 + 0.4 * k) + late[k]) + (k - 1) * 0.003 * (singers - 1))) / rate;
-          let p = ph[k] + step; if (p >= 1) p -= 1;
-          ph[k] = p;
-          x += 2 * p - 1 - blep(p, step);
-        }
-        x = (x / singers) * 0.6 + breath.next() * 0.07;
-        let y = 0;
-        for (const [m, loud] of mouths) { m.run(x); y += m.band * loud; }
-        amp += n < e.n ? (e.vel - amp) * rise : -amp * end;
-        const z = y * amp * 0.42;
-        L[i] += z * l; R[i] += z * r;
-      }
-      return n < e.n || amp > 1e-4;
-    } };
-  }, 12);
-}, { octave: 4, level: -8, trim: choir ? { ee: 1, oo: 1.5 }[vowel] ?? 4 : { ah: -4.5, eh: -7, oh: -10, ee: -10.5, oo: -11 }[vowel], room: -13, echo: -16, duck: 0.2, cut: 180, ...strip });

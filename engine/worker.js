@@ -59,7 +59,7 @@ onmessage = async ({ data }) => {
       ahead = data.ahead ?? ahead;
       port.onmessage = ({ data: heard }) => { owed -= heard; again(); };
       [owed, sent, work, told] = [0, 0, 0, false];
-      player = new Renderer(score, song, data.begin, data.trace ? (trace) => postMessage({ trace }, [trace.scope.buffer, trace.seen.buffer]) : null);
+      player = new Renderer(score, song, data.begin, data.trace ? (trace) => postMessage({ trace }, [trace.scope.buffer, trace.seen.buffer]) : null, () => postMessage({ setting: true }));
       again();
     }
   } catch (e) { fault(e); }

@@ -2,28 +2,33 @@
 // room it leaves, and they never sound together. A third barks once in eight
 // bars. The second drop turns it all about.
 import { song, chords, hits, join, stack, rest, tune, trade, said, notes, answers, RHYTHMS } from "../music/index.js";
-import { bell, clean, drums, lead, pad, sub808, sweeps, voice, wobble } from "../players/index.js";
+import { bell, clean, drums, epiano, haze, musicbox, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
 
 const KINDS = {
   // It talks. Long turns, and stabs between them.
   brostep: {
-    bpm: [142, 150], calls: ["long", "drops"], replies: ["stabs", "thirds"], one: ["yoi", "wub"], two: ["growl", "tear"], third: "bark", turn: [2, 3, 4, 6], swing: 0.5,
+    bpm: [142, 150], calls: ["long", "drops"], replies: ["stabs", "thirds"], one: ["yoi", "wub", "talk", "horn"], two: ["growl", "tear", "grind", "metal"], third: "bark", turn: [2, 3, 4, 6], swing: 0.5,
     beats: ["X---------x-----", "X-----x-------x-", "X--x------x-----"], ways: [chords`i | VI | III | VII`, chords`VI | VII | i | v`, chords`i | iv | VI | V`],
   },
   // One bark in threes, over and over, and everybody nods.
   riddim: {
-    bpm: [140, 145], calls: ["thirds", "stabs"], replies: ["thirds", "holes"], one: ["bark"], two: ["wub", "yoi"], third: "tear", turn: [3, 6], swing: 0.5,
+    bpm: [140, 145], calls: ["thirds", "stabs"], replies: ["thirds", "holes"], one: ["bark", "hollow"], two: ["wub", "yoi", "horn", "radio"], third: "tear", turn: [3, 6], swing: 0.5,
     beats: ["X-----X---X-----", "X---------X---X-"], ways: [chords`i | i | II | i`, chords`i | VI | i | VII`],
   },
   // Almost nothing, very low.
   deep: {
-    bpm: [138, 141], calls: ["long", "holes"], replies: ["holes", "long"], one: ["deep"], two: ["wub", "deep"], third: "yoi", turn: [1, 2, 3], swing: 0.56, sparse: true,
+    bpm: [138, 141], calls: ["long", "holes"], replies: ["holes", "long"], one: ["deep", "water"], two: ["wub", "hollow", "pluck"], third: "yoi", turn: [1, 2, 3], swing: 0.56, sparse: true,
     beats: ["X-----x---------", "X---------x--x--", "X--x---------x--"], ways: [chords`i7 | iv7 | i7 | v7`, chords`i9 | VI7 | iv7 | i9`],
   },
   // Sixteenths of torn metal and then a bar of nothing.
   tearout: {
-    bpm: [146, 152], calls: ["stabs", "drops"], replies: ["stabs", "holes"], one: ["tear"], two: ["growl"], third: "bark", turn: [4, 6, 8], swing: 0.5,
+    bpm: [146, 152], calls: ["stabs", "drops"], replies: ["stabs", "holes"], one: ["tear", "grind"], two: ["growl", "metal", "radio"], third: "bark", turn: [4, 6, 8], swing: 0.5,
     beats: ["X--X--X---X-----", "X-X-------X--X--", "X-----XX--X-----"], ways: [chords`i | II | i | VII`, chords`i | VI | iv | II`],
+  },
+  // Chords for a bass: every wobble is a colour of the tune's.
+  colour: {
+    bpm: [144, 150], calls: ["long", "stabs"], replies: ["long", "thirds"], one: ["colour"], two: ["talk", "wub", "yoi"], third: "growl", turn: [2, 3, 4], swing: 0.5, bright: true,
+    beats: ["X---------x-----", "X--x------x---x-"], ways: [chords`VI | VII | i | III`, chords`IV | V | vi | iii`, chords`VI | III | VII | i`],
   },
 };
 const goes = { long: "round", stabs: "bite", thirds: "bite", holes: "fall", drops: "round" };
@@ -59,15 +64,15 @@ export default function dubstep(rand) {
 
   const [first, second] = [drop(one, two), quick(two, one)];
   return song({
-    title: rand.pick("iron", "wet", "concrete", "seismic", "hollow", "velvet", "feral", "blind") + " " + rand.pick("mouth", "lift", "tongue", "engine", "floor", "molar", "thunder", "basement"),
-    kind, bpm: rand.int(...k.bpm), swing: k.swing, key: `${rand.pick("d#", "e", "f", "f#", "g")} ${rand.pick("minor", "phrygian", "minor", "harmonic")}`,
+    title: rand.pick("iron", "wet", "concrete", "seismic", "hollow", "velvet", "feral", "blind", "copper", "swollen", "tidal", "rusted", "carbon", "midnight", "granite", "electric", "slow", "gutter") + " " + rand.pick("mouth", "lift", "tongue", "engine", "floor", "molar", "thunder", "basement", "throat", "crane", "pressure", "turbine", "stairwell", "gospel", "jaw", "tectonics", "boiler", "tunnel", "hammer"),
+    kind, bpm: rand.int(...k.bpm), swing: k.swing, key: `${rand.pick("d#", "e", "f", "f#", "g")} ${k.bright ? rand.pick("minor", "major", "lydian") : rand.pick("minor", "phrygian", "minor", "harmonic")}`,
     players: {
       drums: drums("heavy", { level: -2.5, press: 0.4 }),
       ...Object.fromEntries([...new Set([one, two, "bark", k.third])].map((w) => [w, wobble(w, { level: { deep: -3, wub: -4, tear: -7.5 }[w] ?? -5.5, sub: 0, goes: goes[k.calls[0]] })])),
       low: sub808({ level: -8, drive: 1.2, ring: 8, grit: 0.35, duck: 0.7 }),
-      tune: rand.pick([lead({ level: -6, open: 3200, detune: 0.011 }), clean({ level: -4 }), voice("ah", { level: -6 }), bell("keys", { level: -3 })]),
-      line: rand.pick([bell("glass", { level: -8, echo: -10 }), bell("box", { level: -8, echo: -9 })]),
-      bed: pad({ level: -10, open: 1500 }),
+      tune: rand.pick([supersaw({ level: -6, open: 5200 }), clean({ level: -4 }), voice("ah", { level: -6 }), epiano({ level: -3 })]),
+      line: rand.pick([bell("glass", { level: -8, echo: -10 }), musicbox({ level: -8, echo: -9 })]),
+      bed: haze(k.bright ? "strings" : rand.pick("warm", "dark", "air"), { level: -10 }),
       word: voice(rand.pick("ah", "oh", "eh"), { level: -4, room: -10 }),
       air: sweeps({ level: -5 }),
     },

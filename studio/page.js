@@ -32,7 +32,7 @@ function rows(text, wide) {
  */
 export function page(score, i, wide = 66) {
   const section = score.sections[i];
-  const [from, to] = [section.bar * score.perBar - 480, (section.bar + section.bars) * score.perBar - 480];
+  const [from, to] = [score.at[section.bar] - 480, score.at[section.bar + section.bars] - 480];
   const by = new Map();
   for (const [f, , t, , , p, what] of score.lit) {
     if (f < from || f >= to) continue;

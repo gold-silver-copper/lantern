@@ -160,7 +160,8 @@ export async function compare({ name, player, refs, struck = false, ...how }, { 
   return { name, rows, mine: mean(rows.map((r) => r.mine)), theirs: told.length ? mean(told.map((r) => r.theirs)) : NaN, ratio: told.length ? mean(told.map((r) => r.mine)) / mean(told.map((r) => r.theirs)) : NaN };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// (Not awaited here: a family's file may import this one.)
+async function main() {
   const [family, only] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const { default: all } = await import(`./like/${family}.js`);
   for (const one of all.filter((o) => !only || o.name === only)) {
@@ -169,3 +170,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--all")) for (const x of r.rows) console.log(`    ${(x.midi?.toFixed(1) ?? "-").padStart(6)}  mine ${x.mine.toFixed(1)}  theirs ${x.theirs.toFixed(1)}  ${x.path}`);
   }
 }
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

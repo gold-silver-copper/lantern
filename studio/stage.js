@@ -1,6 +1,7 @@
 // What sounds, as code: the section of the song that is heard, written out,
 // and a little light on each character as it is played.
 
+import { barOf } from "../engine/bars.js";
 import { page } from "./page.js";
 
 /** The colours of a genre: its ground, and one for each player in turn. */
@@ -8,6 +9,11 @@ const LOOKS = {
   breakcore: { ground: ["#0f0a16", "#1b1226"], inks: ["#ff5f87", "#ffb84a", "#9a8cff", "#5fe6cb", "#ff9bd4", "#8fa0ff", "#fff0a0", "#b7a6da"] },
   dubstep: { ground: ["#07120e", "#10201a"], inks: ["#eaf5d6", "#b4f45a", "#ff7ddf", "#4fe3c4", "#ffd75e", "#7cc4ff", "#c0a0ff", "#94c2ae"] },
   trap: { ground: ["#090d1a", "#131b32"], inks: ["#e3eaff", "#ff8c55", "#86d8ff", "#cbb0ff", "#7f9ff0", "#ffd9a0", "#ffa6bf", "#a0b0dc"] },
+  "black-metal": { ground: ["#0b0c0e", "#16181c"], inks: ["#eef0f2", "#c9d3df", "#9fb2c8", "#e2574c", "#8c9aa8", "#d9c9a8", "#b7c4b1", "#7f8fa6"] },
+  "dungeon-synth": { ground: ["#0f0d08", "#1d1910"], inks: ["#f0d9a0", "#d99a4e", "#a8b56a", "#c7a3d1", "#8fb8a8", "#e8c9b0", "#b98a6a", "#9da7c9"] },
+  baroque: { ground: ["#120b0c", "#221516"], inks: ["#f3dfc0", "#e0a458", "#d97a6c", "#9fbf9a", "#c9b3e6", "#e8c7a0", "#a9c4d6", "#d8a0b0"] },
+  "witch-house": { ground: ["#0a0a10", "#15151f"], inks: ["#e6e6f2", "#c58cff", "#7de3d1", "#f27aa8", "#8f9cff", "#d6d0a0", "#a3b0c9", "#ff9d7a"] },
+  living: { ground: ["#0a110c", "#142018"], inks: ["#e4f0dc", "#8fd66a", "#ffd166", "#6fc7d9", "#f2919b", "#b7a6ff", "#d9e88a", "#9fc0a8"] },
   thall: { ground: ["#100e0d", "#1d1816"], inks: ["#ece2d6", "#ff7c4c", "#ffbd70", "#e06a58", "#d59a80", "#a6d9e8", "#f3e4b8", "#8fb3c4"] },
 };
 export const look = (name) => LOOKS[name] ?? LOOKS.breakcore;
@@ -54,7 +60,7 @@ export class Stage {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, w, h);
-    const bar = frame / score.perBar;
+    const bar = barOf(score.at, frame);
     const i = Math.max(0, score.sections.findLastIndex((s) => s.bar <= bar + 0.01));
     if (i !== this.at) { this.before = this.at >= 0 && playing ? { i: this.at, since: began } : null; this.at = i; }
     const quick = began - this.last < 100 ? (began - this.last) / 16.7 : 1;

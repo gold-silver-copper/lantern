@@ -14,6 +14,8 @@ const CEILING = db(-2.2);
 class Master {
   constructor(rate, { loud = 0, top = -1 } = {}) {
     this.gain = db(loud);
+    // (Under 110 Hz both sides are one: a floor has no left and right.)
+    this.floor = [new Biquad(rate, "high", 110, 0.541), new Biquad(rate, "high", 110, 1.307)];
     this.tops = [new Biquad(rate, "shelf", 6000, 0.6, top), new Biquad(rate, "shelf", 6000, 0.6, top)];
     this.lows = [new Svf(rate), new Svf(rate)];
     for (const f of this.lows) f.set(24, 0.7);
@@ -35,7 +37,8 @@ class Master {
   run(L, R, n) {
     const { gain, lows: [hl, hr], rise, fall, back, ahead, l, r, ease } = this;
     for (let i = 0; i < n; i++) {
-      hl.run(L[i] * gain); hr.run(R[i] * gain);
+      const mid = (L[i] + R[i]) * 0.5 * gain, side = this.floor[1].run(this.floor[0].run((L[i] - R[i]) * 0.5 * gain));
+      hl.run(mid + side); hr.run(mid - side);
       let [a, b] = [this.tops[0].run(hl.high), this.tops[1].run(hr.high)];
       const x = Math.max(Math.abs(a), Math.abs(b));
       this.level = x > this.level ? x + (this.level - x) * rise : x + (this.level - x) * fall;
@@ -65,9 +68,10 @@ const THIN = 8;
 export class Renderer {
   /**
    * `players` are the song's; the sound begins at `start`, a frame of the score.
+   * `waits`, if given, is called as each player is set up: that can take a while.
    * `tell`, if given, hears `{ f, scope, seen }` for each 1920 frames, before they are heard.
    */
-  constructor(score, song, start = 0, tell = null) {
+  constructor(score, song, start = 0, tell = null, waits = null) {
     this.score = score;
     // What a page may draw: each player's own sound, thinned, and what its instrument is at.
     this.tell = tell; this.told = 0;
@@ -83,6 +87,7 @@ export class Renderer {
         const inst = of.make({ rate, bpm });
         const events = score.events.filter((e) => e.p === p);
         inst.ready?.(events);
+        waits?.();
         const cuts = [new Svf(rate), new Svf(rate)];
         for (const f of cuts) f.set(of.cut, 0.7);
         const lids = [new Svf(rate), new Svf(rate)];
@@ -160,6 +165,8 @@ export class Renderer {
         const to = Math.max(from, e.f - begin);
         if (to > from) s.inst.run(sl, sr, from, to);
         s.inst.note(e);
+        // (It may take its time to be heard.)
+        s.quiet = -e.n;
         from = to;
       }
       if (from < BLOCK) s.inst.run(sl, sr, from, BLOCK);
