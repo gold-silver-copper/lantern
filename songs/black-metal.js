@@ -127,7 +127,7 @@ export default function blackMetal(rand) {
     // The wrist is as fast as it was; all else goes at half the pace, or two thirds.
     crawl: () => ({ ...wall(second, beneath(second, far), far), name: "under the wrist", bars: long && !bare ? 16 : 8, heat: 0.95, pace: k.slow, bass: deep(far, "walk"), drums: beat("slow 8"), voice: scream_(true), bed: bare ? null : far }),
     // From below, and then over everybody.
-    home: () => ({ ...wall(join(theme.octave(high - 1), theme.octave(high)), join(against.octave(high - 1), theme.octave(high - 1)), way), name: "home", bars: 16, drums: join(storm(), storm()), bed: bare ? null : way, clean: bare ? null : arp(way), solo: bare ? null : join(rest(8 * meter), slurred(theme)), voice: join(scream_(), scream_(true)) }),
+    home: () => ({ ...wall(join(theme.octave(high - 1), theme.octave(high)), join(against.octave(high - 1), theme.octave(high - 1)), way), name: "home", bars: 16, drums: join(storm(), storm()), bed: bare ? null : way, solo: bare ? null : join(rest(8 * meter), slurred(theme)), voice: join(scream_(), scream_(true)) }),
 
     ring: () => ({ name: "it rings", bars: 2, heat: 0.7, pace: [1, 0.7], over: home, left: bar.notes(`1:${2 * meter}`), right: bar.notes(`5:${2 * meter}`), chords: fifths(home), bass: bar.notes(`1:${2 * meter}`), drums: blow }),
     cut: () => ({ name: "cut off", bars: 2, heat: 0.95, over: home, left: notes`1:1`.lasting(2 * meter), right: notes`5:1`.lasting(2 * meter), chords: fifths(home).map((e) => (e.at.n ? null : { ...e, dur: home.len.over(2 * meter) })), bass: notes`1:1`.lasting(2 * meter), drums: blow }),
@@ -142,11 +142,11 @@ export default function blackMetal(rand) {
     chords: guitar("wall", { level: -4, octave: 2 }),
     bass: bass({ level: -7, grit: 0.5, octave: 2 }),
     voice: scream(kind === "depressive" ? "howl" : "shriek", { level: -7, room: -6, echo: -12 }),
-    bed: rand.pick([choir({ level: -13, room: -4 }), strings("viola", { level: -13, room: -4, octave: 3 }), organ("principal", { level: -15, room: -4, octave: 3 })]),
+    bed: rand.pick([choir({ level: -13, room: -4, singers: 2 }), strings("viola", { players: 5, level: -13, room: -4, octave: 3 }), organ("principal", { level: -15, room: -4, octave: 3 })]),
     clean: clean({ level: -5, room: -5, octave: 3 }),
     solo: kind === "pagan" ? rand.pick([violin({ level: -6, room: -9 }), flute({ level: -6, room: -9, octave: 4 }), gaida({ level: -9, room: -9, octave: 4 }), accordion({ level: -8, room: -9, octave: 4 })]) : rand.pick([cello({ level: -6, room: -7, octave: 3 }), piano({ level: -7, room: -7, octave: 4 }), violin({ level: -8, room: -6, octave: 4 })]),
     strum: steel({ level: -9, room: -12, octave: 3 }),
-    oath: monks({ level: -8, room: -8, octave: 3 }),
+    oath: monks({ singers: 3, level: -8, room: -8, octave: 3 }),
     bell: churchbell({ level: -9, room: -5 }),
     air: sweeps({ level: -10 }),
   };
