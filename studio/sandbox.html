@@ -18,13 +18,22 @@ const link = (path, text) => URL.createObjectURL(new Blob([text.replace(/^(\s*(?
   return say + quote + module(at) + quote;
 })], { type: "text/javascript" }));
 
+/**
+ * What a worker begins with: in a frame without an origin Chrome starts none that is a
+ * module, so it is a plain script that fetches one, and hands on what it was told.
+ */
+const start = URL.createObjectURL(new Blob([`addEventListener("message", async ({ data, ports }) => {
+  try { await import(data.engine); } catch (e) { ports[0].postMessage({ fault: e.message }); return; }
+  dispatchEvent(new MessageEvent("message", { data, ports }));
+}, { once: true });`], { type: "text/javascript" }));
+
 /** A worker for a song; from then on it and the page speak through `port`. */
 function open({ id, name, code, seed, writes, rules }, port) {
   try {
     const url = link(`songs/${name}.js`, code);
-    const worker = new Worker(module("engine/worker.js"), { type: "module" });
+    const worker = new Worker(start);
     workers.set(id, worker);
-    worker.postMessage({ url, seed, writes, rules: rules && link(`songs/${name}.rules.js`, rules) }, [port]);
+    worker.postMessage({ engine: module("engine/worker.js"), url, seed, writes, rules: rules && link(`songs/${name}.rules.js`, rules) }, [port]);
   } catch (e) { port.postMessage({ fault: e.message }); }
 }
 
