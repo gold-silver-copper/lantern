@@ -255,7 +255,7 @@ export default function trap(rand) {
       word: k.words ? shout(k.words, { level: -9, echo: -9 }) : voice(rand.pick("ah", "oh"), { level: -9, echo: -9 }),
       air: sweeps({ level: -7 }),
     },
-    master: { loud: 0.5, top: 0.5, room: k.words ? 2.8 : 4, dark: 0.42, echo: 0.75, again: 0.36 },
+    master: { loud: 0.5, top: 1.5, room: k.words ? 2.8 : 4, dark: 0.42, echo: 0.75, again: 0.36 },
   }, function* () {
     for (const s of scenes) yield runs && !/alone|not yet|stop/.test(s.name) ? { ...s, tape: s.heat < 0.5 ? runs.loud(0.6) : runs } : s;
   });

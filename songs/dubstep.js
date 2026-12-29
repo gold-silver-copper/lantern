@@ -195,7 +195,7 @@ export default function dubstep(rand) {
     },
     // The first words again, over the second's feet, and the tune on top of it.
     both: () => [{ name: "all of it", bars: 8, heat: 1, over: way, ...drop(first, words, [one, two], at + 2 + turns++), drums: drop(second, words, [one, two], at + 1, 2).drums, bed: way.struck("x-----x---x-----"), tune: theme.octave(kind === "deep" ? 0 : 1), air: hits({ boom: "x" }, 32) }],
-    calm: () => [{ ...calm, name: "calm", heat: 0.4, tune: rand.pick(theme, theme.octave(-1), theme.mirror(5)), line: line.fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }],
+    calm: () => [{ ...calm, name: "calm", heat: 0.4, tune: rand.pick(theme, theme.octave(-1), theme.mirror(5)).loud(0.8), line: line.fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }],
     // The sub by itself says how the tune goes.
     bare: () => [{ name: "bare", bars: 4, heat: 0.5, over: way, low: theme.take(16).map((e, i, a) => ({ ...e, slide: i + 1 < a.length })), drums: hits({ rim: "--------x-------", hat: "x-----x-----x---" }), line: join(rest(8), line.slice(8, 16)) }],
     // ---- And it is not where it was promised ----
@@ -236,15 +236,15 @@ export default function dubstep(rand) {
     players: {
       drums: drums("heavy", { level: -2.5, press: 0.4 }),
       ...Object.fromEntries([one, two, three].map((w) => [w, wobble(w, { level: { deep: -3, wub: -4, tear: -7.5 }[w] ?? -5.5, sub: 0, goes: k.goes })])),
-      low: sub808({ level: -8, drive: 1.2, ring: 8, grit: 0.35, duck: 0.7 }),
+      low: sub808({ level: -9, drive: 1.2, ring: 8, grit: 0.35, duck: 0.7 }),
       tune: rand.pick(k.sparse
         ? [() => epiano({ level: -3 }), () => flute({ level: -5, octave: 4, echo: -10 }), () => clean({ level: -4, echo: -12 }), () => voice("oo", { level: -6, echo: -10 })]
-        : [() => supersaw({ level: -6, open: 5200 }), () => clean({ level: -4 }), () => voice("ah", { level: -6 }), () => piano({ level: -4 }), () => strings("violin", { level: -6 }), () => epiano({ level: -3 })])(),
+        : [() => supersaw({ level: -6, open: 5200 }), () => clean({ level: -4 }), () => voice("ah", { level: -6 }), () => piano({ level: -4 }), () => strings("violin", { level: -6, players: 4 }), () => epiano({ level: -3 })])(),
       line: rand.pick([bell("glass", { level: -8, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -9 })]),
       bed: haze(k.bright ? "strings" : rand.pick("warm", "dark", "air"), { level: -10 }),
       word: shout("go", { level: -5, room: -10 }),
       air: sweeps({ level: -5 }),
     },
-    master: { loud: 1, top: -2.5, room: 3, dark: 0.35, size: 1.2, echo: 0.75 },
+    master: { loud: 1, top: -1.5, room: 3, dark: 0.35, size: 1.2, echo: 0.75 },
   }, function* () { yield* scenes; });
 }
