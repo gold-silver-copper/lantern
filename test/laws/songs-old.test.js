@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hits, notes, random } from "../../music/index.js";
-import { friction, heels, ornate, parallels, pitches, sequence, spelt, subject, suspended } from "../../music/counterpoint.js";
+import { around, friction, heels, loom, ornate, parallels, pitches, sequence, spelt, subject, suspended } from "../../music/counterpoint.js";
 import { air, counted, ground, leading, omen, stepped } from "../../music/old.js";
 import { perform, write } from "../../music/song.js";
 
@@ -64,9 +64,26 @@ test("a sequence keeps its cell; a suspension is prepared, and falls; an ornamen
     for (const l of [suspended(random(n), held, [low], 1), ornate(random(n), held, scale, { much: 1 })]) assert.ok(Math.abs(l.reduce((s, x) => s + x.long, 0) - 8) < 1e-6);
   }
   assert.equal(friction([{ at: 0, long: 1, midi: 60 }], [[{ at: 0, long: 1, midi: 52 }]]), 0);
-  const { late } = heels(own, 2, (l, s) => l.map((n) => ({ ...n, midi: scale[21 + n.degree + s] })));
-  assert.equal(late, 1);
+  assert.equal(heels(around("c minor"), own, 2).late, 1);
   assert.equal(parallels([{ at: 0, long: 1, midi: 67 }, { at: 1, long: 1, midi: 69 }], [{ at: 0, long: 1, midi: 60 }, { at: 1, long: 1, midi: 62 }]).length, 1);
+});
+
+test("voices that are woven keep to their ranges, one under another, without parallels", () => {
+  const seats = { top: { range: [60, 81], octave: 4 }, middle: { range: [53, 72], octave: 4 }, low: { range: [38, 58], octave: 2 } };
+  let [together, apart] = [0, 0];
+  for (let n = 1; n <= 40; n++) {
+    const k = around(n % 2 ? "d minor" : "f major"), parts = loom(random(n), seats), roots = [1, 4, 7, 3, 6, 2, 5, 1];
+    const lines = parts.spun(k, spelt("1:1/2 3:1/2 2:1/2 1:1/2").map((x) => ({ at: x.at, long: x.long, step: x.degree - 1 })), roots, { each: 2, voices: ["top"] });
+    const all = parts.weave(k, { roots, each: 2, given: lines, free: ["middle", "low"], rhythm: () => Array.from({ length: 16 }, (_, at) => ({ at, long: 1 })) });
+    for (const [name, line] of Object.entries(all)) {
+      assert.ok(line.every((x) => x.midi >= seats[name].range[0] && x.midi <= seats[name].range[1] + 1), `${n}: ${name}`);
+      assert.ok(Math.abs(line.reduce((s, x) => s + x.long, 0) - 16) < 1e-6);
+    }
+    together += parallels(all.top, all.low).length + parallels(all.top, all.middle).length + parallels(all.middle, all.low).length;
+    for (let t = 0; t < 16; t++) { const at = (l) => l.find((x) => x.at <= t && t < x.at + x.long).midi; if (at(all.top) < at(all.middle) || at(all.middle) < at(all.low)) apart++; }
+  }
+  assert.ok(together < 10, `${together} parallels in 40 times eight bars`);
+  assert.ok(apart < 13, `${apart} beats of 640 where one is over whom he should be under`);
 });
 
 test("twenty songs are twenty songs: they go their own way and are not all as long", async () => {

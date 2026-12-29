@@ -4,11 +4,14 @@
 
 import { best } from "./compose.js";
 import { inBars } from "./phrase.js";
+import { readKey } from "./song.js";
 
 const mod = (x, n) => ((x % n) + n) % n;
 /** Semitones that sound together at rest: thirds, fifths, sixths, octaves. */
 const RESTS = new Set([0, 3, 4, 7, 8, 9]);
 const PERFECT = new Set([0, 7]);
+/** (A third of a beat three times is not quite one.) */
+const onBeat = (at) => Math.abs(at - Math.round(at)) < 1e-6;
 
 /** What sounds of a line at a beat. */
 export const sounding = (line, at) => line.find((n) => n.at <= at + 1e-6 && at < n.at + n.long - 1e-6);
@@ -31,61 +34,61 @@ export function parallels(a, b) {
 }
 
 /**
- * A line in a rhythm against others. `rhythm` is `[{ at, long, free? }]`, `scale` the
+ * A line in a rhythm against others. `rhythm` is `[{ at, long }]`, `scale` the
  * pitches it may take (sorted), `chord(at)` the pitch classes that are at rest
- * there, `from` where it comes from, and `before` what the others stood on then;
- * `higher` and `lower` are those it should not cross. `strong(at)` says where it has to be at rest.
+ * there, `from` where it comes from; `higher` and `lower` are those of the others
+ * it should not cross. `strong(at)` says where it has to be at rest.
  */
-export function against(rand, others, rhythm, { scale, chord = null, from, low, high, strong = (at) => at % 1 === 0, width = 18, bass = false, before = null, higher = [], lower = [] }) {
+export function against(rand, others, rhythm, { scale, chord, from, low, high, strong = onBeat, width = 18, higher = [], lower = [] }) {
   const pool = scale.filter((p) => p >= low && p <= high);
-  // What stood in each line as this begins: parallels are heard over a seam too.
-  if (before) others = others.map((o, i) => (before[i] ? [{ at: -1, long: 1, midi: before[i] }, ...o] : o));
-  let ways = [{ cost: 0, notes: before ? [{ at: -1, long: 1, midi: from }] : [], last: from, moved: 0 }];
-  let end = before ? 0 : null;
+  let ways = [{ cost: 0, notes: [], last: from, moved: 0 }];
+  let end = rhythm[0].at;
   for (const { at, long } of rhythm) {
     // (What the others do here is the same for every way there is.)
-    const here = others.map((o) => sounding(o, at)).filter(Boolean), strict = strong(at), is = chord?.(at);
-    const [roofs, floors] = [higher, lower].map((all) => all.map((o) => sounding(o, at)).filter(Boolean));
-    const moves = end === null ? [] : others.map((o) => [sounding(o, end - 0.01), sounding(o, at)]).filter(([a, b]) => a && b);
+    const heard = (lines) => lines.map((o) => sounding(o, at)).filter(Boolean);
+    const [here, roofs, floors] = [others, higher, lower].map(heard), strict = strong(at), is = chord(at);
+    const moves = others.map((o) => [sounding(o, end - 0.01), sounding(o, at)]).filter(([a, b]) => a && b && a.midi !== b.midi);
     const costs = pool.map((p) => {
-      let cost = is && !is.includes(mod(p, 12)) ? (strict ? 4.5 : 0) : 0;
-      for (const x of roofs) if (p > x.midi) cost += 5;
-      for (const x of floors) if (p < x.midi) cost += 5;
+      const strange = is.includes(mod(p, 12)) ? 0 : 1, rubs = here.filter((o) => !RESTS.has(mod(p - o.midi, 12))).length;
+      let cost = 8 * (roofs.filter((o) => p > o.midi).length + floors.filter((o) => p < o.midi).length);
       for (const o of here) {
-        const gap = mod(p - o.midi, 12);
-        if (!RESTS.has(gap)) cost += strict ? 5 : 0;
-        // (A fourth over the lowest is no rest, over an inner voice it is.)
-        if (gap === 0) cost += p === o.midi ? 2.5 : 0.9;
-        if ((p >= o.midi) === bass) cost += 3;
-        if (Math.abs(p - o.midi) < 3 && p !== o.midi) cost += 1.5;
+        if (mod(p - o.midi, 12) === 0) cost += p === o.midi ? 2.5 : 0.9;
+        else if (Math.abs(p - o.midi) < 3) cost += 1.5;
       }
       // What is passed through lightly by step, and not leapt to.
-      const free = strict ? 0 : (is && !is.includes(mod(p, 12)) ? 1 : 0), rubs = strict ? 0 : here.filter((o) => !RESTS.has(mod(p - o.midi, 12))).length;
-      return { cost, by: free * 0.5 + rubs * 0.7, leapt: free * 3 + rubs * 4 };
+      return strict ? [cost + 4.5 * strange + 5 * rubs, 0] : [cost + 0.5 * strange + 0.7 * rubs, 2.5 * strange + 3.3 * rubs];
     });
     const grown = [];
     for (const w of ways) pool.forEach((p, i) => {
       const step = p - w.last, size = Math.abs(step);
       if (size > 12) return;
-      let cost = costs[i].cost + (size <= 2 ? costs[i].by : costs[i].leapt) + (size === 0 ? 1.6 : size <= 2 ? 0 : size <= 4 ? 0.7 : size <= 7 ? 1.6 : 3 + (size - 7) * 0.5);
+      const [there, leapt] = costs[i];
+      let cost = w.cost + there + (size === 0 ? 1.6 : size <= 2 ? 0 : size <= 4 ? 0.7 : size <= 7 ? 1.6 : 3 + (size - 7) * 0.5) + (size > 2 ? leapt : 0);
       // A leap is answered by a step the other way, and two leaps one way are a fall.
       if (Math.abs(w.moved) > 4 && !(Math.sign(step) === -Math.sign(w.moved) && size <= 4)) cost += 2.2;
       // No fifths or octaves in parallel; and rather apart than together.
-      if (step && w.notes.length) for (const [a, b] of moves) {
-        const with_ = b.midi - a.midi, now = mod(p - b.midi, 12);
-        if (!with_) continue;
-        if (Math.sign(with_) === Math.sign(step)) cost += PERFECT.has(now) ? (mod(w.last - a.midi, 12) === now ? 60 : 3.5) : 0.25; else cost -= 0.4;
+      if (step) for (const [a, b] of moves) {
+        const now = mod(p - b.midi, 12);
+        if (Math.sign(b.midi - a.midi) !== Math.sign(step)) cost -= 0.4;
+        else if (PERFECT.has(now)) cost += mod(w.last - a.midi, 12) === now ? 60 : 3.5;
+        else cost += 0.25;
       }
-      grown.push({ cost: w.cost + cost + rand() * 0.9, notes: w, at, long, last: p, moved: step });
+      grown.push({ cost: cost + rand() * 0.9, way: w, last: p, moved: step });
     });
     grown.sort((a, b) => a.cost - b.cost);
     // (The best few, but not all ending on one note.)
-    const kept = [], ends = new Map();
-    for (const g of grown) { const n = ends.get(g.last) ?? 0; if (n >= 3) continue; ends.set(g.last, n + 1); kept.push(g); if (kept.length >= width) break; }
-    if (kept.length) ways = kept.map((g) => ({ ...g, notes: [...g.notes.notes, { at, long, midi: g.last }] }));
+    const ends = new Map(), kept = [];
+    for (const g of grown) {
+      const many = ends.get(g.last) ?? 0;
+      if (many === 3) continue;
+      ends.set(g.last, many + 1);
+      kept.push({ ...g, notes: [...g.way.notes, { at, long, midi: g.last }] });
+      if (kept.length === width) break;
+    }
+    if (kept.length) ways = kept;
     end = at + long;
   }
-  return ways[0].notes.filter((n) => n.at >= 0);
+  return ways[0].notes;
 }
 
 /** All pitches of a key from one to another. */
@@ -104,35 +107,41 @@ export function friction(line, others) {
     x += 6 * parallels(line, o).length;
     for (const n of line) for (const at of [n.at, ...(n.long > 1 ? [Math.ceil(n.at + 0.01)] : [])]) {
       const m = sounding(o, at);
-      if (m && !RESTS.has(mod(n.midi - m.midi, 12))) x += (at % 1 === 0 ? 1 : 0.4) * Math.min(1, n.long + 0.25);
+      if (m && !RESTS.has(mod(n.midi - m.midi, 12))) x += (onBeat(at) ? 1 : 0.4) * Math.min(1, n.long + 0.25);
     }
   }
   return x;
 }
 
 /**
- * A few notes said again on chord after chord, each time by steps to where they
- * fit: `cell` is `{ at, long, step }`, steps of the scale from its first note;
- * it is said every `each` beats, `times` over, beginning `late`. It likes to go
- * on as it went, a step at a time: that is what makes it a sequence.
+ * A few notes said again on chord after chord: `cell` is `{ at, long, step }`, steps
+ * of the scale from its first note; it is said every `each` beats, `times` over,
+ * beginning `late`. It likes to stand in each chord (its root is `chord(at)[0]`)
+ * where it stood in the one before: that is what makes it a sequence.
  */
-export function sequence(rand, cell, others, { times, each, scale, chord, from, low, high, late = 0, bass = false }) {
+export function sequence(rand, cell, others, { times, each, scale, chord, from, low, high, late = 0, higher = [], lower = [] }) {
   const near = scale.reduce((a, p, i) => (Math.abs(p - from) < Math.abs(scale[a] - from) ? i : a), 0);
-  let ways = [{ cost: 0, line: [], at: near, went: null, last: from }];
+  let ways = [{ cost: 0, line: [], base: near, last: from }];
   for (let k = 0; k < times; k++) {
-    const grown = [];
-    for (const w of ways) for (let to = -5; to <= 5; to++) {
-      const base = w.at + to, said = cell.map((n) => ({ at: late + k * each + n.at, long: n.long, midi: scale[base + n.step] }));
-      if (said.some((n) => n.midi === undefined || n.midi < low || n.midi > high)) continue;
-      let cost = 0.5 * Math.abs(to) + (w.went !== null && to !== w.went ? 1.4 : 0) + (to === 0 && k ? 1.5 : 0) + Math.max(0, Math.abs(said[0].midi - w.last) - 4) * 0.35;
+    const begins = late + k * each, root = scale.findIndex((p) => mod(p, 12) === chord(begins)[0]), grown = [];
+    const window_ = (lines) => lines.map((o) => o.filter((n) => n.at < begins + each && n.at + n.long > begins - each));
+    const [here, roofs, floors] = [others, higher, lower].map(window_);
+    // (It begins wherever it fits, and goes on from there by a sixth at most.)
+    for (const w of ways) for (let base = k ? Math.max(0, w.base - 5) : 0; base < scale.length && (!k || base <= w.base + 5); base++) {
+      const said = cell.map((n) => ({ at: begins + n.at, long: n.long, midi: scale[base + n.step] }));
+      if (said.some((n) => !(n.midi >= low && n.midi <= high))) continue;
+      const place = mod(base - root, 7), far = Math.abs(base - w.base);
+      let cost = 0.35 * far + (k && place !== w.place ? 2.5 : 0) + (k && !far ? 1.5 : 0) + 0.35 * Math.max(0, Math.abs(said[0].midi - w.last) - 4);
       for (const n of said) {
-        const strict = n.at % 1 === 0;
-        if (!chord(n.at).includes(mod(n.midi, 12))) cost += (strict ? 2.2 : 0.4) * Math.min(1.5, n.long + 0.3);
-        for (const o of others) { const x = sounding(o, n.at); if (x) cost += (RESTS.has(mod(n.midi - x.midi, 12)) ? 0 : strict ? 4 : 0.6) + ((n.midi >= x.midi) === bass ? 2 : 0); }
+        const strict = onBeat(n.at), rubs = here.filter((o) => { const x = sounding(o, n.at); return x && !RESTS.has(mod(n.midi - x.midi, 12)); }).length;
+        if (!chord(n.at).includes(mod(n.midi, 12))) cost += (strict ? 3.5 : 0.4) * Math.min(1.5, n.long + 0.3);
+        cost += (strict ? 4 : 0.6) * rubs;
+        for (const o of roofs) if (sounding(o, n.at)?.midi <= n.midi) cost += 3;
+        for (const o of floors) if (sounding(o, n.at)?.midi >= n.midi) cost += 3;
       }
       const tail = [...w.line.slice(-2), ...said];
-      for (const o of others) cost += 9 * parallels(tail, o).length;
-      grown.push({ cost: w.cost + cost + rand() * 0.4, line: [...w.line, ...said], at: base, went: k ? to : null, last: said.at(-1).midi });
+      for (const o of here) cost += 20 * parallels(tail, o).length;
+      grown.push({ cost: w.cost + cost + rand() * 0.4, line: [...w.line, ...said], base, place, last: said.at(-1).midi });
     }
     if (grown.length) ways = grown.sort((a, b) => a.cost - b.cost).slice(0, 9);
   }
@@ -142,17 +151,18 @@ export function sequence(rand, cell, others, { times, each, scale, chord, from, 
 /**
  * What a line holds over from a beat into the next and then lets down by step: a
  * seventh to a sixth, a fourth to a third, a ninth to an octave. Only where it
- * truly rubs against somebody lower, and comes to rest.
+ * truly rubs against somebody lower, comes to rest, and makes no parallels.
  */
 export function suspended(rand, line, others, much = 0.5) {
   const out = line.map((n) => ({ ...n }));
   for (let i = 0; i + 1 < out.length; i++) {
-    const [a, b] = [out[i], out[i + 1]], falls = a.midi - b.midi;
-    if (falls < 1 || falls > 2 || b.at % 1 !== 0 || b.long < 1 || a.long < 1 / 2 || Math.abs(a.at + a.long - b.at) > 1e-6 || !rand.chance(much)) continue;
-    const under = others.map((o) => sounding(o, b.at)).filter((x) => x && x.midi < a.midi), late = b.long >= 2 ? 1 : 1 / 2;
-    const rubs = under.some((x) => [1, 2, 5, 10, 11].includes(mod(a.midi - x.midi, 12))), rests = others.every((o) => { const x = sounding(o, b.at + late); return !x || (RESTS.has(mod(b.midi - x.midi, 12)) && x.midi !== b.midi); });
-    if (!rubs || !rests) continue;
-    a.long += late; b.at += late; b.long -= late;
+    const [a, b, next] = out.slice(i, i + 3), falls = a.midi - b.midi;
+    if (falls < 1 || falls > 2 || !onBeat(b.at) || b.long < 1 || a.long < 1 / 2 || Math.abs(a.at + a.long - b.at) > 1e-6 || !rand.chance(much)) continue;
+    const late = b.long >= 2 ? 1 : 1 / 2, held = { ...a, long: a.long + late }, falling = { ...b, at: b.at + late, long: b.long - late };
+    const rubs = others.some((o) => { const x = sounding(o, b.at); return x && x.midi < a.midi && [1, 2, 5, 10, 11].includes(mod(a.midi - x.midi, 12)); });
+    const rests = others.every((o) => { const x = sounding(o, falling.at); return !x || (RESTS.has(mod(b.midi - x.midi, 12)) && x.midi !== b.midi); });
+    const told = [held, falling, ...(next ? [next] : [])];
+    if (rubs && rests && !others.some((o) => parallels(told, o).length)) out.splice(i, 2, held, falling);
   }
   return out;
 }
@@ -160,16 +170,17 @@ export function suspended(rand, line, others, much = 0.5) {
 /**
  * A line as a player of the time has it: a shake on the note before the last,
  * from the one over it; a mordent on what is held; a lean on the step above
- * before a note comes to rest. `quick` is how long one note of a shake is, in beats.
+ * before a note comes to rest.
  */
-export function ornate(rand, line, scale, { much = 0.4, quick = 1 / 8 } = {}) {
+export function ornate(rand, line, scale, { much = 0.4 } = {}) {
   return line.flatMap((n, i) => {
-    const next = line[i + 1], up = moved(scale, n.midi, 1), down = moved(scale, n.midi, -1), put = (parts) => { let at = n.at; return parts.map(([midi, long]) => { const one = { ...n, at, long, midi }; at += long; return one; }); };
-    const last = i >= line.length - 2, falls = next && Math.abs(next.midi - n.midi) <= 2 && next.midi !== n.midi;
-    if (next && last && falls && n.long >= 1 && n.long <= 2) { const many = Math.round(Math.min(n.long, 1.5) / quick / 2) * 2, left = n.long - many * quick; return put([...Array.from({ length: many }, (_, k) => [k % 2 ? n.midi : up, quick]), ...(left > 1e-6 ? [[n.midi, left]] : [])]); }
+    const next = line[i + 1], [up, down] = [moved(scale, n.midi, 1), moved(scale, n.midi, -1)];
+    /** Quick notes, and then the note itself for what is left of it. */
+    const after = (quick, long = 1 / 8) => [...quick.map((midi, k) => ({ ...n, at: n.at + k * long, long, midi })), { ...n, at: n.at + quick.length * long, long: n.long - quick.length * long }];
+    const falls = next && Math.abs(next.midi - n.midi) <= 2 && next.midi !== n.midi;
+    if (falls && i === line.length - 2 && n.long >= 1 && n.long <= 2) return after(Array.from({ length: n.long < 3 / 2 ? 7 : 11 }, (_, k) => (k % 2 ? n.midi : up)));
     if (!next || n.long < 1 || !rand.chance(much)) return [n];
-    if (n.long >= 3 / 2 || !falls) return put([[n.midi, quick], [down, quick], [n.midi, n.long - 2 * quick]]);
-    return put([[up, quick * 2], [n.midi, n.long - quick * 2]]);
+    return n.long >= 3 / 2 || !falls ? after([n.midi, down]) : after([up], 1 / 4);
   });
 }
 
@@ -183,13 +194,13 @@ const GIGUES = ["5:2/3 3:1/3 1:2/3 5:1/3 8:1 7:2/3 6:1/3", "1:1/3 2:1/3 3:1/3 4:
 const CELLS = [[1 / 2, 1 / 4, 1 / 4, 1 / 2, 1 / 2], [1 / 4, 1 / 4, 1 / 4, 1 / 4, 1 / 2, 1 / 2], [3 / 4, 1 / 4, 1 / 2, 1 / 2], [1 / 2, 1 / 2, 1 / 4, 1 / 4, 1 / 4, 1 / 4], [1, 1 / 2, 1 / 2], [1 / 2, 1 / 2, 1 / 2, 1 / 2]];
 const JIGS = [[1 / 3, 1 / 3, 1 / 3, 2 / 3, 1 / 3], [1 / 3, 1 / 3, 1 / 3, 1 / 3, 1 / 3, 1 / 3], [2 / 3, 1 / 3, 1 / 3, 1 / 3, 1 / 3]];
 
-/** Degrees and beats as `{ at, long, degree, sharp? }`. */
-export function spelt(text) {
-  let at = 0;
+/** Degrees and beats (`usual` where it says none) as `{ at, long, degree, sharp? }`: `5:3/2 -:1/2 7#`. */
+export function spelt(text, usual = 1) {
+  let end = 0;
   return text.split(" ").flatMap((word) => {
-    const [, d, sharp, n, by = 1] = /^(-?\d+|-)(#?):(\d+)(?:\/(\d+))?$/.exec(word), long = n / by, one = { at, long, degree: Number(d), ...(sharp && { sharp: 1 }) };
-    at += long;
-    return d === "-" ? [] : [one];
+    const [, degree, sharp, n = usual, by = 1] = /^(-?\d+|-)(#?)(?::(\d+)(?:\/(\d+))?)?$/.exec(word), at = end, long = n / by;
+    end += long;
+    return degree === "-" ? [] : [{ at, long, degree: Number(degree), ...(sharp && { sharp: 1 }) }];
   });
 }
 
@@ -218,14 +229,13 @@ export function subject(rand, { threes = false, minor = true } = {}) {
   });
 }
 
-/** Where a line goes best with itself: how many beats after, how many steps off. `midi(line, steps)` puts it there. */
-export function heels(line, beats, midi) {
-  const all = [];
-  for (const late of [1, 2, 3, 4, 6]) if (late < beats) for (const steps of [0, 7, -7, 4, -3, 3, -4, 2, -2, 5, -5]) {
-    const second = midi(line, steps).map((n) => ({ ...n, at: n.at + late }));
-    all.push({ late, steps, x: friction(second, [midi(line, 0)]) / (beats - late) + late * 0.03 + (steps % 7 ? 0.08 : 0) });
-  }
-  return all.reduce((a, b) => (b.x < a.x ? b : a));
+/** Where a line goes best with itself in a key: how many beats after, how many steps off. */
+export function heels(k, line, beats) {
+  const at = (steps, late) => line.map((n) => ({ ...n, at: n.at + late, midi: k.midi(n.degree + steps, 4) }));
+  const ways = [1, 2, 3, 4, 6].filter((late) => late < beats).flatMap((late) => [0, 7, -7, 4, -3, 3, -4, 2, -2, 5, -5].map((steps) => ({
+    late, steps, cost: friction(at(steps, late), [at(0, 0)]) / (beats - late) + late * 0.03 + (steps % 7 ? 0.08 : 0),
+  })));
+  return ways.reduce((a, b) => (b.cost < a.cost ? b : a));
 }
 
 /** What a chord on a degree goes to gladly (0 the most), from a degree (row) to a degree. */
@@ -253,12 +263,12 @@ export function harmonise(line, { beats, each = 2, first = 1, last = [1], used =
     const fits = Array.from({ length: 7 }, (_, d) => own.reduce((s, x) => {
       const long = Math.min(to, x.at + x.long) - Math.max(from, x.at);
       const is = mod(x.degree - 1 - d, 7);
-      return s + long * (x.at % 1 ? 0.6 : 1) * (is === 0 || is === 2 || is === 4 ? 0 : is === 6 ? 1.6 : 2.4);
+      return s + long * (onBeat(x.at) ? 1 : 0.6) * (is === 0 || is === 2 || is === 4 ? 0 : is === 6 ? 1.6 : 2.4);
     }, 0) + (used[d + 1] ?? 0) + (d === 6 ? 0.5 : 0) + (d === 2 ? 0.3 : 0) + (i === n - 1 && !last.includes(d + 1) ? 6 : 0));
     ways = Array.from({ length: 7 }, (_, d) => {
       let kept = null;
       ways.forEach((w, was) => {
-        const go = i ? GOES[was][d] * (was === d && each < 2 ? 0.4 : 1) : was === d ? 0 : 50;
+        const go = i ? GOES[was][d] * (was === d && each < 2 ? 0.15 : 1) : was === d ? 0 : 50;
         const cost = w.cost + go + fits[d];
         if (!kept || cost < kept.cost) kept = { cost, roots: [...w.roots, d + 1] };
       });
@@ -291,7 +301,7 @@ export function written(line, { tonic, scale }, octave, { meter = 4, beats = 0 }
       if (k < 0) { k = scale.indexOf(is + 1); sharp = -1; }
       degree = 7 * oct + k + 1;
     }
-    out.push(`${degree}${LETTERS[sharp]}:${spell(n.long)}${n.marks ?? ""}`);
+    out.push(`${degree}${LETTERS[sharp]}:${spell(n.long)}`);
     at = n.at + n.long;
   }
   if (beats) rest(beats);
@@ -299,13 +309,15 @@ export function written(line, { tonic, scale }, octave, { meter = 4, beats = 0 }
 }
 
 const NUMERALS = ["i", "ii", "III", "iv", "v", "VI", "VII"];
+/** Roots, one to `each` beats, as chords in bars of `meter`. */
+export function numbered(roots, { each = 4, meter = 4 } = {}) {
+  const many = Math.max(1, meter / each), bars = (roots.length * each) / meter;
+  return inBars(meter).chords(Array.from({ length: bars }, (_, b) => Array.from({ length: many }, (_, i) => NUMERALS[roots[Math.floor((b * meter) / each) + i] - 1]).join(" ")).join(" | "));
+}
 /** Chords under a phrase, found from its notes: one to `each` beats, in bars of `meter`. `taste` is how each root is liked (less is more). */
 export function under(line, { each = 4, meter = 4, last = [1, 6, 4], taste = {} } = {}) {
-  const beats = Number(line.len);
-  const roots = harmonise(line.events.filter((e) => e.degree !== undefined).map((e) => ({ at: Number(e.at), long: Number(e.dur), degree: e.degree })), { beats, each, last, used: taste });
-  const bars = [];
-  for (let b = 0; b < beats / meter; b++) bars.push(each >= meter ? NUMERALS[roots[Math.floor((b * meter) / each)] - 1] : Array.from({ length: meter / each }, (_, i) => NUMERALS[roots[(b * meter) / each + i] - 1]).join(" "));
-  return inBars(meter).chords(bars.join(" | "));
+  const sung = line.events.filter((e) => e.degree !== undefined).map((e) => ({ at: Number(e.at), long: Number(e.dur), degree: e.degree }));
+  return numbered(harmonise(sung, { beats: Number(line.len), each, last, used: taste }), { each, meter });
 }
 /** A line's companion under it: a third, fourth or sixth off, whichever is of the chord. */
 export const beneath = (line, way, steps = [-2, -3, -4, -5]) => {
@@ -315,3 +327,102 @@ export const beneath = (line, way, steps = [-2, -3, -4, -5]) => {
     return { ...e, degree: e.degree + (steps.find((d) => chord.some((c) => (c - e.degree - d) % 7 === 0)) ?? steps[0]) };
   });
 };
+
+// ---- Voices together ----
+
+/** Everything about a key that writing in it needs. (The fifth's chord is as the key has it: `led` raises its third.) */
+export function around(key) {
+  const own = readKey(key);
+  const midi = (degree, octave) => 12 * (octave + 1) + own.tonic + own.scale[mod(degree - 1, 7)] + 12 * Math.floor((degree - 1) / 7);
+  return { ...own, key, minor: own.scale[2] === 3, all: pitches(own), midi, chord: (root) => [0, 2, 4].map((n) => midi(root + n, 0) % 12) };
+}
+
+/**
+ * Whatever leads home in a minor key is raised: a seventh in the chord of the fifth, unless it passes
+ * down through it, and one that steps up to the first, unless the chord needs it as it is; and the
+ * sixth before it, or the step would be too wide to sing.
+ */
+function led(line, k, root) {
+  if (!k.minor) return line;
+  const is = (n) => mod(n.midi - k.tonic, 12), goes = (i) => line[i + 1]?.midi - line[i].midi;
+  const up = line.map((n, i) => is(n) === 10 && (root(n.at) === 5 ? onBeat(n.at) || goes(i) !== -2 : goes(i) === 2 && ![3, 7].includes(root(n.at))));
+  return line.map((n, i) => (up[i] || (is(n) === 8 && up[i + 1] && goes(i) === 2) ? { ...n, midi: n.midi + 1 } : n));
+}
+
+/** What of a line lies before a beat. */
+export const until = (line, beats) => line.filter((n) => n.at < beats - 1e-6).map((n) => ({ ...n, long: Math.min(n.long, beats - n.at) }));
+/** Where a line ends. */
+export const ends = (line) => line.at(-1).at + line.at(-1).long;
+/** A line so many beats later. */
+export const later = (line, beats) => line.map((n) => ({ ...n, at: n.at + beats }));
+
+/** A rhythm for whoever is free: he moves where the others hold. */
+export function free(rand, beats, others, { busy = 0.5, from = 0, threes = false } = {}) {
+  const quick = threes ? [[2 / 3, 1 / 3], [2 / 3, 1 / 3], [1 / 3, 1 / 3, 1 / 3]] : [[1 / 2, 1 / 2], [1 / 2, 1 / 2], [1 / 2, 1 / 4, 1 / 4], [1 / 4, 1 / 4, 1 / 2]];
+  const out = [];
+  for (let at = from; at < beats - 1e-6;) {
+    const moving = others.some((o) => o.filter((n) => n.at >= at - 1e-6 && n.at < at + 1 - 1e-6).length > 1);
+    let said = [1];
+    if (rand.chance(moving ? busy * 0.45 : busy + 0.25)) said = rand.pick(quick);
+    else if (beats - at >= 2 && rand.chance(0.35)) said = threes ? [2] : rand.pick([2], [3 / 2, 1 / 2]);
+    for (const long of said) { out.push({ at, long }); at += long; }
+  }
+  return until(out, beats);
+}
+
+/**
+ * Voices that are written together: `seats` are `{ name: { range: [low, high], octave } }`
+ * from the top down, the last of them the floor. It remembers where each was
+ * left (`last`), so that what comes next goes on from there.
+ */
+export function loom(rand, seats, meter = 4) {
+  const names = Object.keys(seats), floor = names.at(-1), last = Object.fromEntries(names.map((n) => [n, Math.round((seats[n].range[0] + seats[n].range[1]) / 2)]));
+  /** What a voice is written by: where it is, and which of the `lines` there are is over it or under it. */
+  const place = (name, k, chord, lines) => {
+    const [low, high] = seats[name].range, at = names.indexOf(name), those = (side) => names.filter((n, i) => lines[n] && side(i)).map((n) => lines[n]);
+    return { scale: k.all, chord, from: last[name], low, high, higher: those((i) => i < at), lower: those((i) => i > at) };
+  };
+  /** Which root a beat has, of roots that last `each` beats, and what is in its chord. */
+  const over = (k, roots, each) => { const root = (at) => roots[Math.min(roots.length - 1, Math.floor(at / each + 1e-6))]; return { root, chord: (at) => k.chord(root(at)) }; };
+  return {
+    last,
+    /** Degrees as pitches where a voice has them: most of them in its range, the first near to where it was. */
+    put: (name, k, line, near = last[name]) => {
+      const [low, high] = seats[name].range;
+      return best(6, (i) => line.map((n) => ({ ...n, midi: k.midi(n.degree, i) + (n.sharp ?? 0) })),
+        (l) => -l.reduce((s, n) => s + 10 * Math.max(0, low - n.midi, n.midi - high), 0) - Math.abs(l[0].midi - near) / 4 - Math.abs(l[0].midi - (low + high) / 2) / 20);
+    },
+    /**
+     * What is `given`, and a `cell` on chord after chord (a root lasts `span` beats) in
+     * one voice, and in each after it half as late again behind the one before.
+     */
+    spun(k, cell, roots, { each, span = 2, voices, given = {} }) {
+      const { chord } = over(k, roots, span), beats = span * roots.length, lines = { ...given };
+      voices.forEach((name, i) => {
+        lines[name] = until(sequence(rand, cell, Object.values(lines), { ...place(name, k, chord, lines), times: beats / each, each, late: (i * each) / 2 }), beats);
+      });
+      return lines;
+    },
+    /**
+     * The lines that are `given`, and one for each who is `free` (or the rest of his,
+     * if what is given ends before) in the rhythm that `rhythm(name, others, from)`
+     * gives him: the floor first, then from the top down. Of what may be held over
+     * into the next beat so much is as `held` says.
+     */
+    weave(k, { roots, each = 1, given = {}, free = [], rhythm, held = 0.4, width }) {
+      const { root, chord } = over(k, roots, each), lines = { ...given }, was = { ...last };
+      for (const name of [floor, ...names].filter((n, i, all) => free.includes(n) && all.indexOf(n) === i)) {
+        const own = lines[name] ?? [], others = names.filter((n) => lines[n] && n !== name).map((n) => lines[n]);
+        // What stood in each as this begins: parallels are heard over a seam too.
+        const heard = Object.fromEntries(names.filter((n) => lines[n]).map((n) => [n, [{ at: -1, long: 1, midi: was[n] }, ...lines[n]]]));
+        const { from, ...where } = place(name, k, chord, heard);
+        const line = against(rand, [...where.higher, ...where.lower], rhythm(name, others, Math.round(own.length && ends(own))), { ...where, from: own.at(-1)?.midi ?? from, width });
+        lines[name] = [...own, ...(name === floor ? line : suspended(rand, line, others, held))];
+      }
+      for (const name of names) if (lines[name]) { lines[name] = led(lines[name], k, root); last[name] = lines[name].at(-1).midi; }
+      return lines;
+    },
+    /** Lines as notation, for the players of the same names. */
+    said: (k, lines, beats) => Object.fromEntries(names.filter((n) => lines[n]).map((n) => [n, inBars(meter).notes(written(lines[n], k, seats[n].octave, { meter, beats }))])),
+  };
+}

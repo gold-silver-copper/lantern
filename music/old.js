@@ -201,16 +201,20 @@ export function leading(section, meter, says, hush = 0) {
 }
 
 /**
- * Scenes in the order of a route (`far near gate`; `gate/answer` is one of
- * them, `chapel?` is there in two songs of three). Each is asked for by how
- * often it has been (0 the first time) and says who `sings`. Between two of
- * them stands one of `ways`, `(from, to) => section or nothing`: none twice
- * until all are gone.
+ * The names on a route (`far near gate`; `gate/answer` is one of the two, `chapel?`
+ * is there in two songs of three), each with how often it has been before.
+ */
+export function routed(rand, route) {
+  const names = route.split(" ").filter((name) => !name.endsWith("?") || rand.chance(0.65)).map((name) => rand.pick(name.replace("?", "").split("/")));
+  return names.map((name, i) => [name, names.slice(0, i).filter((n) => n === name).length]);
+}
+/**
+ * Scenes in the order of a route. Each is asked for by how often it has been and
+ * says who `sings`. Between two of them stands one of `ways`,
+ * `(from, to) => section or nothing`: none twice until all are gone.
  */
 export function journey(rand, route, scenes, ways) {
-  const been = {};
-  const names = route.split(" ").filter((name) => !name.endsWith("?") || rand.chance(0.65)).map((name) => rand.pick(name.replace("?", "").split("/")));
-  const all = names.map((name) => scenes[name]((been[name] = (been[name] ?? -1) + 1)));
+  const all = routed(rand, route).map(([name, n]) => scenes[name](n));
   let left = rand.shuffle(ways);
   return all.map((from, i) => {
     const to = all[i + 1];
