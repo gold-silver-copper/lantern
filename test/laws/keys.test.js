@@ -65,6 +65,14 @@ test("no two strokes are alike, and the same song sounds the same twice", () => 
   }
 });
 
+test("a key struck again while it rings has its top again", () => {
+  for (const name of ["piano", "epiano", "harpsichord"]) {
+    const x = mono(heard(strings[name], [{ midi: 48, n: 3 * RATE }, { midi: 48, at: 2.5 }], 2.8));
+    const top = (a) => bright(x, a, a + 0.1) * rms(x, a, a + 0.1);
+    assert.ok(top(2.5) > 0.6 * top(0), `${name}: ${top(0)}, then ${top(2.5)}`);
+  }
+});
+
 test("a pipe's harmonics come at their own times, and its wind is never quite steady", () => {
   const x = mono(heard(organ("principal"), [{ midi: 48, n: 3 * RATE }], 3)), f = hz(48);
   const comes = (k) => { const full = sine(x, k * f, 1, 2); let t = 0; while (sine(x, k * f, t, t + 0.03) < 0.7 * full) t += 0.002; return t; };
