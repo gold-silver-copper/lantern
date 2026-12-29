@@ -12,7 +12,7 @@
 </head>
 <body>
 <h1>How fast is this device?</h1>
-<p>It plays the loudest half minute of each genre while the page is made to stick, then writes each song as fast as it can. About four minutes; keep the page in front.</p>
+<p>It plays the loudest half minute of each genre while the page is made to stick, then writes each song as fast as it can. About five minutes; keep the page in front.</p>
 <button id="go" class="main" type="button">Measure</button>
 <button id="copy" type="button" hidden>Copy the result</button>
 <pre id="said" role="status">Nothing measured yet.</pre>
@@ -35,11 +35,11 @@ by("go").onclick = async () => {
     await host.context.resume();
     say(navigator.userAgent);
     say(`${navigator.hardwareConcurrency} threads, output ${Math.round(1000 * host.context.baseLatency)} ms`);
-    for (const g of ["breakcore", "dubstep", "trap"]) {
+    for (const g of ["breakcore", "dubstep", "trap", "thall"]) {
       const code = await (await fetch(`songs/${g}.js`)).text();
       playing = null;
       const t = performance.now();
-      const bar = { breakcore: 24, dubstep: 16, trap: 16 }[g];
+      const bar = { breakcore: 24, dubstep: 16, trap: 16, thall: 12 }[g];
       host.open(g, code, `${g}/1`, { bar });
       while (!playing && !fault && performance.now() - t < 15000) await wait(20);
       if (!playing) throw new Error(`${g}: ${fault ?? "no sound came"}`);

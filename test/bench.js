@@ -4,7 +4,7 @@ import { Renderer } from "../engine/render.js";
 
 const [L, R] = [new Float32Array(48000), new Float32Array(48000)];
 const all = [];
-for (const g of ["breakcore", "dubstep", "trap"]) for (const n of [1, 2, 3]) {
+for (const g of ["breakcore", "dubstep", "trap", "thall"]) for (const n of [1, 2, 3]) {
   const made = write((await import(`../songs/${g}.js`)).default, `${g}/${n}`);
   const score = perform(made);
   const player = new Renderer(score, made);

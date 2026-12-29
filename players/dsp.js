@@ -63,6 +63,31 @@ export class Svf {
   }
 }
 
+/** A biquad, as the well-known cookbook has them: `high`, `low`, `peak`, `shelf` (the top). */
+export class Biquad {
+  constructor(rate, kind, f, q = 0.707, gain = 0) { this.rate = rate; this.kind = kind; this.x = this.y = 0; this.set(f, q, gain); }
+  set(f, q = 0.707, gain = 0) {
+    const w = (2 * Math.PI * clamp(f, 5, this.rate * 0.47)) / this.rate;
+    const [c, a, g] = [Math.cos(w), Math.sin(w) / (2 * q), 10 ** (gain / 40)];
+    let b0, b1, b2, a0, a1, a2;
+    if (this.kind === "low") { b1 = 1 - c; b0 = b2 = b1 / 2; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a; }
+    else if (this.kind === "high") { b1 = -(1 + c); b0 = b2 = -b1 / 2; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a; }
+    else if (this.kind === "peak") { b0 = 1 + a * g; b1 = a1 = -2 * c; b2 = 1 - a * g; a0 = 1 + a / g; a2 = 1 - a / g; }
+    else {
+      const r = 2 * Math.sqrt(g) * a;
+      b0 = g * (g + 1 + (g - 1) * c + r); b1 = -2 * g * (g - 1 + (g + 1) * c); b2 = g * (g + 1 + (g - 1) * c - r);
+      a0 = g + 1 - (g - 1) * c + r; a1 = 2 * (g - 1 - (g + 1) * c); a2 = g + 1 - (g - 1) * c - r;
+    }
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+  }
+  run(x) {
+    const y = this.b0 * x + this.x;
+    this.x = this.b1 * x - this.a1 * y + this.y + 1e-20;
+    this.y = this.b2 * x - this.a2 * y;
+    return y;
+  }
+}
+
 /** Two samples in, one out: what lies over half the rate is taken out first. */
 export class Half {
   constructor() { this.z = new Float64Array(16); this.i = 0; }
@@ -78,41 +103,62 @@ export class Half {
   }
 }
 
-/** A room: eight delays that feed each other, stereo. */
+/** Smears a click into a cloud: allpasses in a row. */
+class Cloud {
+  constructor(rate, ms) { this.lines = ms.map((m) => new Float32Array(Math.max(1, Math.round((m * rate) / 1000)))); this.at = new Int32Array(ms.length); }
+  run(x) {
+    for (let k = 0; k < this.lines.length; k++) {
+      const line = this.lines[k], i = this.at[k];
+      const y = line[i], v = x - 0.62 * y;
+      line[i] = v; x = y + 0.62 * v;
+      this.at[k] = i + 1 === line.length ? 0 : i + 1;
+    }
+    return x;
+  }
+}
+
+/** A room: a cloud on each side, then eight delays that feed each other and are never quite still. */
 export class Room {
   constructor(rate, seconds = 2, dark = 0.4, size = 1) {
     const ms = [29.7, 37.1, 41.1, 43.7, 53.3, 59.9, 67.3, 73.1];
-    this.lines = ms.map((m) => new Float32Array(Math.round((m * size * rate) / 1000)));
-    this.at = new Int32Array(8);
+    const long = ms.map((m) => Math.round((m * size * rate) / 1000));
+    this.lines = long.map((n) => new Float32Array(n + 32));
+    this.long = Int32Array.from(long);
+    this.at = 0;
     this.low = new Float64Array(8);
-    this.gain = Float64Array.from(this.lines, (l) => 10 ** ((-3 * l.length) / rate / seconds));
+    this.gain = Float64Array.from(long, (n) => 10 ** ((-3 * n) / rate / seconds));
     this.dark = dark;
-    this.pre = new Float32Array(Math.round(0.012 * size * rate));
-    this.preAt = 0;
+    this.clouds = [new Cloud(rate, [4.7, 7.9, 12.3].map((m) => m * size)), new Cloud(rate, [5.3, 8.7, 11.1].map((m) => m * size))];
+    this.pre = [0, 1].map(() => new Float32Array(Math.max(1, Math.round(0.014 * size * rate))));
+    this.preAt = 0; this.t = 0; this.rate = rate;
     this.o = new Float64Array(8);
+    this.move = new Float64Array(8);
   }
   /** Adds the room of `inL`, `inR` to `L`, `R`. */
   run(inL, inR, L, R, from, to) {
-    const { lines, at, low, gain, dark, pre, o } = this;
+    const { lines, long, low, gain, dark, o, move, clouds: [ca, cb], pre: [pl, pr] } = this;
+    for (let k = 0; k < 8; k++) move[k] = 8 + 7 * sine((this.t / this.rate) * (0.31 + 0.083 * k) + k * 0.13);
+    this.t += to - from;
     for (let i = from; i < to; i++) {
-      const x = pre[this.preAt];
-      pre[this.preAt] = (inL[i] + inR[i]) * 0.5 + 1e-18;
-      if (++this.preAt === pre.length) this.preAt = 0;
-      let sum = 0;
+      const p = this.preAt;
+      const a = ca.run(pl[p]), b = cb.run(pr[p]);
+      pl[p] = inL[i] + 1e-18; pr[p] = inR[i] - 1e-18;
+      this.preAt = p + 1 === pl.length ? 0 : p + 1;
+      const at = this.at;
       for (let k = 0; k < 8; k++) {
-        const y = lines[k][at[k]];
+        const line = lines[k], size = line.length;
+        const m = move[k], whole = m | 0, part = m - whole;
+        let j = at % size - long[k] - 16 + whole + 16; j = ((j % size) + size) % size;
+        const y = line[j] + (line[j + 1 === size ? 0 : j + 1] - line[j]) * part;
         low[k] += (y - low[k]) * (1 - dark);
         o[k] = low[k] * gain[k];
-        sum += o[k];
       }
-      sum *= 0.25;
-      const side = (inL[i] - inR[i]) * 0.3;
-      for (let k = 0; k < 8; k++) {
-        lines[k][at[k]] = o[k] - sum + (k & 1 ? x : -x) * 0.5 + (k & 2 ? side : -side);
-        if (++at[k] === lines[k].length) at[k] = 0;
-      }
-      L[i] += (o[0] - o[2] + o[4] - o[6]) * 0.7;
-      R[i] += (o[1] - o[3] + o[5] - o[7]) * 0.7;
+      // (A Hadamard matrix: everything reaches everything.)
+      for (let h = 1; h < 8; h <<= 1) for (let k = 0; k < 8; k += h << 1) for (let j = k; j < k + h; j++) { const u = o[j], v = o[j + h]; o[j] = u + v; o[j + h] = u - v; }
+      for (let k = 0; k < 8; k++) lines[k][at % lines[k].length] = o[k] * 0.35355339 + (k & 1 ? b : a) * 0.5;
+      this.at = at + 1;
+      L[i] += (low[0] + low[2] - low[4] + low[6]) * 0.42;
+      R[i] += (low[1] - low[3] + low[5] + low[7]) * 0.42;
     }
   }
 }
@@ -154,10 +200,11 @@ export class Poly {
 }
 
 /**
- * A player: how its strip stands, and `make({ rate, bpm })`, which gives
+ * A player: how its strip stands (`level` in dB, alike for all: `trim` is what
+ * makes them so), and `make({ rate, bpm })`, which gives
  * `{ note(event), run(L, R, from, to) }`. A song may bring one of its own.
  */
 export function player(make, strip = {}) {
-  const { level = 0, pan = 0, room = -60, echo = -60, duck = 0, cut = 20, octave = 4, loose = 0, rings = false, drums = false } = strip;
-  return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums });
+  const { level = 0, pan = 0, room = -60, echo = -60, duck = 0, cut = 20, octave = 4, loose = 0, rings = false, drums = false, press = 0, trim = 0 } = strip;
+  return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums, press, trim });
 }

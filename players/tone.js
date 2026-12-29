@@ -7,14 +7,15 @@ const place = (e, wide) => {
   return [Math.min(1, 1 - x), Math.min(1, 1 + x)];
 };
 
-/** Bells by two sines on each other: `glass`, `dark`, `box`, `keys`. */
+/** Bells by two sines on each other: `glass`, `dark`, `box`, `cow`, `keys`. */
 const BELLS = {
   glass: { ratio: 3.51, index: 0.42, dies: 0.22, ring: 1.3, second: 2.0, amount: 0.25 },
   dark: { ratio: 1.41, index: 0.34, dies: 0.4, ring: 1.7, second: 2.76, amount: 0.3 },
   box: { ratio: 7.02, index: 0.16, dies: 0.05, ring: 0.6, second: 4.1, amount: 0.12 },
+  cow: { ratio: 1.504, index: 0.5, dies: 0.03, ring: 0.42, second: 1.504, amount: 0.9 },
   keys: { ratio: 1, index: 0.24, dies: 0.6, ring: 1.2, second: 14, amount: 0.05 },
 };
-export const bell = (kind = "glass", { wide = 0.3, ...strip } = {}) => player(({ rate }) => {
+export const bell = (kind = "glass", { wide = 0.55, ...strip } = {}) => player(({ rate }) => {
   const b = BELLS[kind];
   if (!b) throw new RangeError(`no bell "${kind}" (there are ${Object.keys(BELLS).join(", ")})`);
   return new Poly((e) => {
@@ -35,7 +36,7 @@ export const bell = (kind = "glass", { wide = 0.3, ...strip } = {}) => player(({
       return amp > 2e-5;
     } };
   });
-}, { octave: 4, level: -9, room: -14, echo: -20, loose: 0.004, ...strip });
+}, { octave: 4, level: -5, trim: { dark: -1, box: 2, cow: 3, keys: 1 }[kind] ?? 0, room: -14, echo: -20, loose: 0.004, ...strip });
 
 /** Saws side by side, each a little off: pads and leads. */
 function saws({ rate }, { voices, detune, open, attack, release, wide, drive = 0, shape = "saw", vibrato = 0, fall = 0 }) {
@@ -82,16 +83,16 @@ function saws({ rate }, { voices, detune, open, attack, release, wide, drive = 0
   }, 16);
 }
 export const pad = ({ open = 1300, detune = 0.006, attack = 0.5, release = 0.7, ...strip } = {}) => player(
-  (at) => saws(at, { voices: 4, detune, open, attack, release, wide: 0.9 }),
-  { octave: 3, level: -14, room: -12, duck: 0.35, cut: 140, ...strip });
+  (at) => saws(at, { voices: 4, detune, open, attack, release, wide: 1 }),
+  { octave: 3, level: -10, trim: 2.5, room: -12, duck: 0.35, cut: 140, ...strip });
 export const lead = ({ open = 4200, shape = "saw", voices = 5, detune = 0.008, drive = 0, fall = 0, ...strip } = {}) => player(
-  (at) => saws(at, { voices, detune, open, attack: 0.004, release: 0.09, wide: 0.7, drive, shape, vibrato: 0.004, fall }),
-  { octave: 4, level: -13, room: -15, echo: -17, duck: 0.25, cut: 160, ...strip });
+  (at) => saws(at, { voices, detune, open, attack: 0.004, release: 0.09, wide: 1, drive, shape, vibrato: 0.004, fall }),
+  { octave: 4, level: -6, trim: shape === "square" ? -3 : -1.5, room: -15, echo: -17, duck: 0.25, cut: 160, ...strip });
 
 /** A plucked string: a burst of noise going round a delay as long as its note. */
 export const pluck = ({ bright = 0.6, ring = 2.2, ...strip } = {}) => player(({ rate }) => new Poly((e) => {
   const f = hz(e.midi);
-  const [l, r] = place(e, 0.35);
+  const [l, r] = place(e, 0.55);
   // (The loop's filter is half a sample late, and the reading between two the rest.)
   const long = rate / f - 0.5;
   const line = new Float32Array(Math.max(2, Math.floor(long)) + 2);
@@ -116,9 +117,9 @@ export const pluck = ({ bright = 0.6, ring = 2.2, ...strip } = {}) => player(({ 
     }
     return amp > 1e-4 && i0 < ring * 3 * rate;
   } };
-}), { octave: 3, level: -8, room: -16, echo: -22, loose: 0.005, ...strip });
+}), { octave: 3, level: -5, trim: 11, room: -16, echo: -22, loose: 0.005, ...strip });
 
-const SUNG = { ah: [[740, 1], [1180, 0.55], [2650, 0.28]], oh: [[440, 1], [820, 0.6], [2550, 0.16]], ee: [[300, 1], [2280, 0.4], [3000, 0.3]], oo: [[330, 1], [760, 0.35], [2300, 0.07]] };
+const SUNG = { eh: [[560, 1], [1850, 0.5], [2550, 0.3]], ah: [[740, 1], [1180, 0.55], [2650, 0.28]], oh: [[440, 1], [820, 0.6], [2550, 0.16]], ee: [[300, 1], [2280, 0.4], [3000, 0.3]], oo: [[330, 1], [760, 0.35], [2300, 0.07]] };
 /** A voice cut out of somewhere: `chop` short, or a small choir that holds. */
 export const voice = (vowel = "ah", { choir = false, ...strip } = {}) => player(({ rate }) => {
   const said = SUNG[vowel];
@@ -154,4 +155,4 @@ export const voice = (vowel = "ah", { choir = false, ...strip } = {}) => player(
       return n < e.n || amp > 1e-4;
     } };
   }, 12);
-}, { octave: 4, level: -10, room: -13, echo: -16, duck: 0.2, cut: 180, ...strip });
+}, { octave: 4, level: -8, trim: choir ? { ee: 1, oo: 1.5 }[vowel] ?? 4 : { ah: -4.5, eh: -7, oh: -10, ee: -10.5, oo: -11 }[vowel], room: -13, echo: -16, duck: 0.2, cut: 180, ...strip });

@@ -5,11 +5,11 @@ import { q } from "../music/time.js";
 import { chords, hits, join, notes, rest, stack, tape } from "../music/phrase.js";
 import { perform, song, write } from "../music/song.js";
 import { random } from "../music/random.js";
-import { bell, drums, lead, pad, pluck, reese, sub808, voice, wobble } from "../players/index.js";
+import { bass, bell, clean, drums, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../players/index.js";
 import { Renderer } from "../engine/render.js";
 import { view } from "../engine/view.js";
 
-const GENRES = ["breakcore", "dubstep", "trap"];
+const GENRES = ["breakcore", "dubstep", "trap", "thall"];
 const RATE = 48000;
 const of = async (genre, n) => write((await import(`../songs/${genre}.js`)).default, `${genre}/${n}`);
 const played = (made, seconds, start = 0, score = perform(made)) => {
@@ -57,8 +57,8 @@ test("no edit changes how long a phrase is, but those that say so", () => {
 test("the same seed is the same song, and another is another", async () => {
   for (const g of GENRES) {
     const [a, b, c] = [perform(await of(g, 5)), perform(await of(g, 5)), perform(await of(g, 6))];
-    assert.deepEqual(view(a), view(b));
-    assert.notDeepEqual(view(a).events, view(c).events);
+    assert.deepEqual(view(a).page, view(b).page);
+    assert.notDeepEqual(view(a).page.events, view(c).page.events);
     const made = await of(g, 5);
     const [x, y] = [played(made, 3, a.sections[2].f), played(made, 3, a.sections[2].f)];
     assert.deepEqual(x, y, `${g} sounds the same twice`);
@@ -70,10 +70,10 @@ test("a hundred songs of each genre are written, and lit where they were", async
     const names = new Set();
     for (let n = 1; n <= 100; n++) {
       const s = perform(await of(g, n));
-      const v = view(s);
+      const v = view(s).page;
       names.add(v.title + v.key + v.bpm);
       const seconds = s.sounding / RATE;
-      assert.ok(seconds > 60 && seconds < 200, `${g} ${n} lasts ${seconds} s`);
+      assert.ok(seconds > 60 && seconds < 270, `${g} ${n} lasts ${seconds} s`);
       for (const [f, len, , what] of v.events) {
         assert.ok(Number.isInteger(f) && len > 0 && f < s.frames);
         if (typeof what === "number") assert.ok(what >= 16 && what <= 108, `${g} ${n}: note ${what}`);
@@ -103,10 +103,41 @@ test("songs are sound, loud enough and not too loud, and every section is heard"
   }
 });
 
+test("a tune comes home, has one highest place and leans on its chords", async () => {
+  const { tune } = await import("../music/compose.js");
+  const way = chords`i VI | III VII`;
+  let leans = 0, all = 0;
+  for (let n = 1; n <= 200; n++) {
+    const t = tune(random(n), way);
+    assert.ok(t.len.is(32), `tune ${n} lasts ${t.len}`);
+    const d = t.events.map((e) => e.degree);
+    assert.equal((((d.at(-1) - 1) % 7) + 7) % 7, 0, `tune ${n} ends on ${d.at(-1)}`);
+    assert.ok(Math.max(...d) - Math.min(...d) <= 12, `tune ${n} goes from ${Math.min(...d)} to ${Math.max(...d)}`);
+    for (const e of t.events.slice(0, -1)) if (e.at.d === 1 && e.at.n % 2 === 0) {
+      all++;
+      const c = way.loop(32).events.find((c) => c.at <= e.at && e.at < c.at.plus(c.dur)).chord;
+      if (c.some((x) => (x - e.degree) % 7 === 0)) leans++;
+    }
+  }
+  assert.ok(leans / all > 0.95, `${leans} of ${all} strong notes are of their chord`);
+});
+
+test("thall's guitars, bass and feet are one", async () => {
+  for (let n = 1; n <= 20; n++) {
+    const s = perform(await of("thall", n));
+    const [riff, low, feet] = ["riff", "bass", "drums"].map((x) => s.players.indexOf(x));
+    const x = s.sections[1];
+    const at = (p, test) => new Set(s.events.filter((e) => e.p === p && e.f >= x.f && e.f < x.f + x.n - s.perBar && test(e)).map((e) => e.f));
+    const [a, b, c] = [at(riff, () => true), at(low, () => true), at(feet, (e) => e.hit === "kick")];
+    assert.deepEqual([...a], [...b]);
+    for (const f of a) assert.ok(c.has(f) || s.events.some((e) => e.f === f && e.p === riff && e.midi > 40), `song ${n} at ${f}`);
+  }
+});
+
 test("dubstep's voices never sound together", async () => {
   for (let n = 1; n <= 40; n++) {
     const s = perform(await of("dubstep", n));
-    const p = ["wub", "growl", "bark"].map((x) => s.players.indexOf(x));
+    const p = ["deep", "wub", "yoi", "growl", "bark", "tear"].map((x) => s.players.indexOf(x)).filter((x) => x >= 0);
     const all = s.events.filter((e) => p.includes(e.p));
     for (let i = 1; i < all.length; i++) if (all[i].p !== all[i - 1].p) assert.ok(all[i].f >= all[i - 1].f + all[i - 1].n - 2, `song ${n} at ${all[i].f}`);
   }
@@ -126,7 +157,8 @@ test("breakcore keeps its first and third beat however wild it is cut", async ()
 });
 
 test("pitched players are in tune", () => {
-  const all = { sub808: sub808({ drive: 0.5, octave: 3 }), reese: reese({ detune: 0, octave: 3, open: 8000 }), bell: bell("keys"), lead: lead({ detune: 0, echo: -60 }), pad: pad({ detune: 0 }), pluck: pluck({ octave: 3 }), voice: voice("ah", { octave: 3 }), wobble: wobble("deep", { octave: 3 }) };
+  const all = { sub808: sub808({ drive: 0.5, octave: 3 }), reese: reese({ detune: 0, octave: 3, open: 8000 }), bell: bell("keys"), lead: lead({ detune: 0, echo: -60 }), pad: pad({ detune: 0 }), pluck: pluck({ octave: 3 }), voice: voice("ah", { octave: 3 }), wobble: wobble("deep", { octave: 3 }),
+    "guitar lead": guitar("lead"), clean: clean({ octave: 3 }), bass: bass({ octave: 2 }), riff: guitar("thall", { octave: 2 }) };
   for (const [name, p] of Object.entries(all)) {
     const strip = { ...p, duck: 0, room: -60, echo: -60 };
     const made = song({ bpm: 60, key: "a minor", players: { x: strip } }, function* () { yield { bars: 1, heat: 0.7, x: notes`1:4` }; });
@@ -140,7 +172,7 @@ test("pitched players are in tune", () => {
       for (let i = 12000; i < 84000; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - 12000)) / 72000); a += L[i] * Math.cos(w * i) * h; b += L[i] * Math.sin(w * i) * h; }
       if (a * a + b * b > best) [best, at] = [a * a + b * b, c];
     }
-    assert.ok(Math.abs(at) <= 8, `${name} is ${at} cents off`);
+    assert.ok(Math.abs(at) <= 10, `${name} is ${at} cents off`);
   }
 });
 

@@ -27,7 +27,7 @@ export function readKey(text) {
 }
 
 export function song(about, form) {
-  const { title = "untitled", bpm = 120, key = "a minor", swing = 0.5, seed = 0, players = {}, master = {} } = about;
+  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, seed = 0, players = {}, master = {} } = about;
   if (!(bpm >= 40 && bpm <= 320)) throw new RangeError(`${bpm} bpm: a song goes at 40 to 320`);
   if (!(swing >= 0.5 && swing <= 0.75)) throw new RangeError(`swing goes from 0.5 (none) to 0.75, not ${swing}`);
   readKey(key);
@@ -37,7 +37,7 @@ export function song(about, form) {
     if (typeof p?.make !== "function") throw new TypeError(`"${name}" is no player`);
   }
   if (typeof form !== "function") throw new TypeError("a song needs a form: function* () { yield { bars, ... } }");
-  return Object.freeze({ title, bpm, key, swing, seed, players, master, form });
+  return Object.freeze({ title, kind, bpm, key, swing, seed, players, master, form });
 }
 
 /** A degree of a key as a MIDI number. */
@@ -110,8 +110,8 @@ export function perform(made, rate = 48000) {
         const f = frame(Number(at)) + loose;
         const to = Math.min(Number(e.at.plus(e.dur)), Number(end));
         const n = Math.max(1, frame(Number(start) + to) + loose - f);
-        const common = { f, n, p, vel: Math.min(1, e.vel * (0.66 + 0.34 * heat)), heat, src: e.src };
-        for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone"]) if (e[k] !== undefined) common[k] = e[k];
+        const common = { f, n, p, vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
+        for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
         if (e.hit) events.push({ ...common, hit: e.hit });
         else if (e.tape) events.push({ ...common, tape: e.tape, from: e.from, rate: e.rate });
         else if (e.chord) {
@@ -138,7 +138,7 @@ export function perform(made, rate = 48000) {
   events.sort((a, b) => a.f - b.f || a.p - b.p);
   const sounding = Math.round(4 * bar * perBeat);
   return {
-    title: made.title, bpm: made.bpm, key: made.key, rate, bars: bar, perBar: 4 * perBeat,
+    title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, perBar: 4 * perBeat,
     sounding, frames: sounding + TAIL * rate, players: names, sections, events,
   };
 }

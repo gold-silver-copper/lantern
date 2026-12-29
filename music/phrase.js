@@ -44,7 +44,7 @@ export class Phrase {
       if (e.at >= to || end <= from || (e.hit && e.at < from)) continue;
       const [a, b] = [most(e.at, from), least(end, to)];
       const cut = { ...e, at: a.minus(from), dur: e.hit ? e.dur : b.minus(a) };
-      if (e.tape) cut.from = e.from + e.rate * (e.rev ? end - b : a - e.at);
+      if (e.tape) cut.from = e.from + (e.rate / (e.slow ?? 1)) * (e.rev ? end - b : a - e.at);
       events.push(cut);
     }
     return new Phrase(events, most(to.minus(from), ZERO));
@@ -96,8 +96,14 @@ export class Phrase {
   loud(k) { return this.map((e) => ({ ...e, vel: Math.min(1, e.vel * k) })); }
   /** A hit's or a tape's speed, by so many semitones. */
   pitch(semis) { return this.map((e) => ({ ...e, rate: (e.rate ?? 1) * 2 ** (semis / 12) })); }
+  /** A tape heard through too few numbers: every so many samples one. */
+  crush(n) { return this.map((e) => (e.tape ? { ...e, crush: n } : e)); }
+  /** A tape so many times slower and as high as it was, by grains of so many seconds. */
+  slow(k, grain = 0.05) { return this.map((e) => (e.tape ? { ...e, slow: (e.slow ?? 1) * k, grain } : e)); }
   /** Each note cut to so much of itself. */
   short(k) { return this.map((e) => ({ ...e, dur: e.dur.times(k) })); }
+  /** These events too. */
+  and(events) { return new Phrase([...this.events, ...(events.events ?? events)].sort((a, b) => a.at - b.at), this.len); }
   only(...hits) { return this.filter((e) => hits.includes(e.hit)); }
   without(...hits) { return this.filter((e) => !hits.includes(e.hit)); }
 
@@ -170,14 +176,15 @@ const whole = (at, text, word) => {
   }
 };
 
-const NOTE = /^(\^)?(-?\d+)([#b])?('+|,+)?(?::([\d./]+))?(!)?(~)?(?:>(-?\d+))?(?:\*([\d./]+))?$/;
+const NOTE = /^(\^)?(-?\d+)([#b])?('+|,+)?(?::([\d./]+))?((?:!|~|>-?\d+|\*[\d./]+|@[a-z]+)*)$/;
 const REST = /^[-.](?::([\d./]+))?$/;
 
 /**
  * Degrees of the key: `5:3/2` lasts three halves of a beat (one if it says
  * nothing), `'` and `,` are an octave up and down, `#` and `b` a semitone.
  * `!` is struck hard, `~` slides into the next note, `>-12` bends by so many
- * semitones, `*3` wobbles three times a beat, `^1` counts from the chord.
+ * semitones, `*3` wobbles three times a beat, `@bite` says how a mouth goes,
+ * `^1` counts from the chord.
  * `-` is a rest; `|` has to stand on a bar.
  */
 export function notes(strings, ...values) {
@@ -190,7 +197,9 @@ export function notes(strings, ...values) {
     if (silent) { at = at.plus(silent[1] ?? 1); continue; }
     const m = NOTE.exec(word);
     if (!m) throw new SyntaxError(`notes cannot read "${word}" in \`${text.trim()}\``);
-    const [, over, degree, sharp, octaves, beats, hard, slide, bend, wob] = m;
+    const [, over, degree, sharp, octaves, beats, marks] = m;
+    const [hard, slide] = [marks.includes("!"), marks.includes("~")];
+    const [bend, wob, tone] = [/>(-?\d+)/, /\*([\d./]+)/, /@([a-z]+)/].map((x) => x.exec(marks)?.[1]);
     const dur = q(beats ?? 1);
     const e = { at, dur, degree: Number(degree), vel: hard ? 1 : 0.75, src: { text, from, to: from + word.length } };
     if (over) e.over = true;
@@ -200,8 +209,42 @@ export function notes(strings, ...values) {
     if (slide) e.slide = true;
     if (bend) e.bend = Number(bend);
     if (wob) e.wob = Number(q(wob));
+    if (tone) e.tone = tone;
     events.push(e);
     at = at.plus(dur);
+  }
+  return new Phrase(events, at);
+}
+
+const FRETS = "0123456789abcdefghijklmn";
+
+/**
+ * A riff on the lowest string, a sixteenth a character: a digit (then `a`,
+ * `b`, ...) is the fret, left to ring; `x` is the open string under the palm,
+ * `X` the same struck hard; `-` goes on with what sounds, `.` stops it; `v`
+ * is the open string let fall, `s` one that squeals two octaves up.
+ */
+export function riff(text, step = 1 / 4) {
+  step = q(step);
+  const events = [];
+  let [at, last] = [ZERO, null];
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === " " || c === "|") continue;
+    const src = { text, from: i, to: i + 1 };
+    if (c === "-") { if (last) last.dur = last.dur.plus(step); }
+    else if (c === ".") last = null;
+    else {
+      const fret = FRETS.indexOf(c);
+      if (fret < 0 && !"xXvs".includes(c)) throw new SyntaxError(`riff cannot read "${c}" in "${text}"`);
+      last = { at, dur: step, degree: 1, semis: Math.max(0, fret), vel: c === "x" ? 0.7 : 0.9, src };
+      if (c === "x" || c === "X") last.mute = true;
+      if (c === "X") { last.hard = true; last.vel = 1; }
+      if (c === "v") last.bend = -7;
+      if (c === "s") { last.semis = 31; last.bend = -2; last.tone = "squeal"; }
+      events.push(last);
+    }
+    at = at.plus(step);
   }
   return new Phrase(events, at);
 }

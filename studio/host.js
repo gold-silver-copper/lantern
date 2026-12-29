@@ -2,8 +2,8 @@
 // hands their ports to the worklet, and lets a new one take over on a bar.
 
 const FILES = [
-  "music/index.js", "music/time.js", "music/random.js", "music/phrase.js", "music/song.js",
-  "players/index.js", "players/dsp.js", "players/drums.js", "players/bass.js", "players/tone.js",
+  "music/index.js", "music/time.js", "music/random.js", "music/phrase.js", "music/song.js", "music/compose.js",
+  "players/index.js", "players/dsp.js", "players/drums.js", "players/bass.js", "players/tone.js", "players/guitar.js",
   "engine/render.js", "engine/view.js", "engine/worker.js",
 ];
 /** Seconds a version may take to answer before it is ended. */
@@ -21,14 +21,14 @@ function checked(v) {
   const frames = number(v.frames, rate, rate * 3600);
   const bars = number(v.bars, 1, 512);
   return {
-    title: text(v.title, 80), bpm: number(v.bpm, 40, 320), key: text(v.key, 24), rate, frames, bars,
+    title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 24), rate, frames, bars,
     sounding: number(v.sounding, 1, frames), perBar: number(v.perBar, 1000, rate * 10),
     players: (Array.isArray(v.players) ? v.players : []).slice(0, 16).map((p) => text(p, 24)),
     texts: (Array.isArray(v.texts) ? v.texts : []).slice(0, 2000).map((t) => text(t, 4000)),
     sections: (Array.isArray(v.sections) ? v.sections : []).slice(0, 128).map((s) => ({
       name: text(s.name, 40), bar: number(s.bar, 0, 512), bars: number(s.bars, 1, 512), heat: number(s.heat, 0, 1),
     })),
-    events: rows(v.events, 100000, 5), lit: rows(v.lit, 400000, 5),
+    events: rows(v.events, 100000, 9), lit: rows(v.lit, 400000, 7),
   };
 }
 
@@ -41,7 +41,7 @@ export class Host {
     this.now = null;
     this.status = { frame: 0, have: 0, lost: 0, gaps: 0, bad: 0, peak: 0, time: 0 };
     this.cost = null;
-    this.volume = 0.8;
+    this.volume = 0.81;
   }
 
   async start() {
@@ -127,7 +127,17 @@ export class Host {
       if (v.written) { v.written(); return; }
       this.told({ written: v.score });
       this.begin(v);
-    } else if (m.ready) {
+    } else if (m.trace) {
+      const { f, scope, seen } = m.trace;
+      const many = v.score?.players.length ?? 0;
+      // (Kept while it can still be drawn: some ten seconds.)
+      if (scope instanceof Int8Array && seen instanceof Float32Array && scope.length === many * 240 && seen.length === many * 3 && Number.isFinite(f)) {
+        v.traces ??= [];
+        v.traces.push({ f, scope, seen });
+        if (v.traces.length > 360) v.traces.splice(0, 60);
+      }
+    } else if (Array.isArray(m.reels)) v.reels = m.reels.slice(0, 16).filter((r) => r instanceof Uint8Array && r.length === 720);
+    else if (m.ready) {
       clearTimeout(v.timer);
       this.release(v);
     } else if (typeof m.cost === "number") this.cost = m.cost;
@@ -138,6 +148,7 @@ export class Host {
     if (!this.out) return;
     const now = this.now;
     v.at = null;
+    v.traces = [];
     if (v.keep && now && !this.status.ended) {
       const margin = MARGIN * 2 ** v.tries * 48000;
       const bar = Math.ceil((this.status.frame + margin) / now.score.perBar);
@@ -148,7 +159,7 @@ export class Host {
     const { port1, port2 } = new MessageChannel();
     this.out.port.postMessage({ drop: v.id });
     this.out.port.postMessage({ add: v.id, start, port: port1 }, [port1]);
-    this.say({ id: v.id, begin: start, ahead: this.ahead ?? 6 }, [port2]);
+    this.say({ id: v.id, begin: start, ahead: this.ahead ?? 6, trace: true }, [port2]);
     this.watch(v, "it writes no sound: is one of its players stuck?");
   }
 
@@ -187,6 +198,15 @@ export class Host {
     if (ended) return frame;
     const late = this.context.baseLatency || 0;
     return Math.max(0, frame + Math.min(0.1, this.context.currentTime - time) * 48000 - late * 48000);
+  }
+
+  /** What the players are at, at a frame of the song: `{ scope, seen }`, or nothing. */
+  trace(frame) {
+    const all = this.now?.traces;
+    if (!all?.length) return null;
+    let [a, b] = [0, all.length - 1];
+    while (a < b) { const m = (a + b + 1) >> 1; all[m].f <= frame ? (a = m) : (b = m - 1); }
+    return frame - all[a].f < 9600 && frame >= all[a].f - 4800 ? all[a] : null;
   }
 
   get playing() { return this.context?.state === "running" && !!this.now; }

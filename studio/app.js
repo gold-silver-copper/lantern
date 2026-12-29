@@ -3,6 +3,8 @@
 import { SONGS } from "../songs/index.js";
 import { Host } from "./host.js";
 import { wav } from "../engine/wav.js";
+import { Stage } from "./stage.js";
+import { look } from "./scenes.js";
 
 const by = (id) => document.getElementById(id);
 const say = (text, bad = false) => { by("say").textContent = text; by("say").classList.toggle("bad", bad); };
@@ -42,7 +44,7 @@ const edited = () => by("code").value !== originals.get(at.name);
 // ---- The text ----
 const shown = by("shown");
 const ink = shown.appendChild(document.createTextNode(""));
-const lights = globalThis.Highlight && CSS.highlights ? Object.fromEntries(["aside", "say", "word", "wrong", "lit"].map((n, i) => {
+const lights = globalThis.Highlight && CSS.highlights ? Object.fromEntries(["aside", "say", "word", "wrong"].map((n, i) => {
   const h = new Highlight();
   h.priority = i;
   CSS.highlights.set(n, h);
@@ -99,6 +101,10 @@ async function go(name, number = 1) {
   by("number").disabled = by("next").disabled = !numbered;
   for (const b of by("genres").children) b.setAttribute("aria-pressed", String(b.dataset.name === name));
   by("revert").hidden = !edited();
+  const { css, grounds } = look(name);
+  document.documentElement.style.setProperty("--hot", css[1]);
+  document.documentElement.style.setProperty("--ground", grounds[0]);
+  document.documentElement.style.setProperty("--raised", grounds[1]);
   score = null;
   paint();
   host.open(name, code, seed());
@@ -107,7 +113,7 @@ const next = () => go(at.name, at.number + 1);
 
 let typing;
 by("code").addEventListener("input", () => {
-  lights?.lit.clear(); lights?.wrong.clear();
+  dark(); lights?.wrong.clear();
   paint();
   by("revert").hidden = !edited();
   clearTimeout(typing);
@@ -152,6 +158,8 @@ by("number").onchange = () => {
   const n = Math.round(Number(by("number").value));
   if (n >= 1 && n <= 999999) go(at.name, n); else by("number").value = at.number;
 };
+const view = () => { const bare = document.body.classList.toggle("bare"); by("view").setAttribute("aria-pressed", String(bare)); by("view").textContent = bare ? "Show the code" : "Hide the code"; };
+by("view").onclick = view;
 by("volume").oninput = () => host.loud(Number(by("volume").value) ** 2);
 by("save").onclick = async () => {
   by("save").disabled = true;
@@ -169,6 +177,7 @@ by("save").onclick = async () => {
 addEventListener("keydown", (e) => {
   if (!e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.code === "KeyP") { e.preventDefault(); if (!by("play").disabled) play(); }
+  if (e.code === "KeyV") { e.preventDefault(); view(); }
   if (e.code === "KeyN" && !by("next").disabled) { e.preventDefault(); next(); }
 });
 
@@ -180,14 +189,27 @@ for (const { file } of SONGS) {
 }
 
 // ---- What sounds ----
+const stage = new Stage(by("light"), by("words"));
+/** A colour for each player, and three ages of it: struck, sounding, going. */
+const AGES = 3;
+const inks = lights ? Array.from({ length: 16 * AGES }, (_, i) => { const h = new Highlight(); h.priority = 10 + (AGES - (i % AGES)); CSS.highlights.set(`p${i}`, h); return h; }) : [];
+const colours = document.head.appendChild(document.createElement("style"));
+const dark = () => { for (const h of inks) h.clear(); };
 let lit = { from: 0, on: new Map() };
-let lanes = [];
+
 function show(s) {
   score = s;
   lit = { from: 0, on: new Map() };
+  dark();
+  const { css } = look(at.name);
+  colours.textContent = css.flatMap((c, i) => [0, 1].flatMap((k) => { const n = (i + 8 * k) * AGES; return [
+    `::highlight(p${n}) { background-color: ${c}; color: #0c0710; }`,
+    `::highlight(p${n + 1}) { background-color: color-mix(in srgb, ${c} 48%, #0c0710); color: #fff; }`,
+    `::highlight(p${n + 2}) { background-color: color-mix(in srgb, ${c} 20%, #0c0710); color: ${c}; }`,
+  ]; })).join("\n");
   by("title").textContent = s.title;
   document.title = `${s.title} · lantern`;
-  by("about").textContent = `${at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.sounding / s.rate)}`;
+  by("about").textContent = `${s.kind || at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.sounding / s.rate)}`;
   by("form").replaceChildren(...s.sections.map((x) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: x.name || `${x.bar + 1}`, title: `${x.name} (bar ${x.bar + 1})` });
     b.style.setProperty("--heat", x.heat);
@@ -195,80 +217,28 @@ function show(s) {
     b.onclick = () => { if (begun) host.open(at.name, by("code").value, seed(), { bar: x.bar }); };
     return b;
   }));
-  lanes = s.players.map((name, p) => {
-    const events = s.events.filter((e) => e[2] === p);
-    const pitches = events.map((e) => e[3]).filter((k) => typeof k === "number");
-    const names = [...new Set(events.map((e) => e[3]).filter((k) => typeof k === "string"))];
-    return { name, events, low: Math.min(...pitches), high: Math.max(...pitches), names };
-  });
+  stage.open(s, at.name, host.now?.reels);
   place();
 }
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-const canvas = by("lanes");
-const g = canvas.getContext("2d");
-new ResizeObserver(() => {
-  canvas.width = canvas.clientWidth * devicePixelRatio;
-  canvas.height = canvas.clientHeight * devicePixelRatio;
-}).observe(canvas);
-
-/** Two bars behind what is heard, four ahead, a lane for each player. */
-function draw(frame) {
-  const [w, h, k] = [canvas.width, canvas.height, devicePixelRatio];
-  g.clearRect(0, 0, w, h);
-  if (!score) return;
-  const side = Math.min(90 * k, w * 0.18);
-  const from = frame - score.perBar * 1.2, span = score.perBar * 5.2;
-  const x = (f) => side + ((f - from) / span) * (w - side);
-  const each = h / lanes.length;
-  g.font = `${Math.min(12 * k, each * 0.7)}px system-ui, sans-serif`;
-  g.textBaseline = "middle";
-  g.fillStyle = "#c9cfc4";
-  for (let b = Math.ceil(from / score.perBar); b * score.perBar < from + span; b++) if (b >= 0) g.fillRect(x(b * score.perBar), 0, k, h);
-  lanes.forEach((lane, i) => {
-    const top = i * each + 2 * k, high = each - 4 * k;
-    let sounds = false;
-    const range = lane.names.length ? lane.names.length : Math.max(6, lane.high - lane.low + 1);
-    const thick = Math.max(2 * k, Math.min(high / range, 7 * k));
-    for (let j = first(lane.events, from - score.perBar * 4); j < lane.events.length; j++) {
-      const [f, n, , what, vel] = lane.events[j];
-      if (f > from + span) break;
-      if (f + n < from) continue;
-      const y = typeof what === "number" ? (lane.high - what) / range : lane.names.indexOf(what) / range;
-      const now = f <= frame && frame < f + Math.max(n, 3000);
-      sounds ||= now;
-      const a = Math.max(side, x(f));
-      g.globalAlpha = now ? 1 : 0.35 + 0.5 * vel;
-      g.fillStyle = now ? "#ff6a2b" : "#14606b";
-      g.fillRect(a, top + y * (high - thick), Math.max(2 * k, x(f + n) - a - k), thick);
-    }
-    g.globalAlpha = 1;
-    g.fillStyle = sounds ? "#1b2a2f" : "#5d6b69";
-    g.fillText(lane.name, 14 * k, top + high / 2);
-  });
-  g.fillStyle = "#1b2a2f";
-  g.fillRect(x(frame), 0, 1.5 * k, h);
-}
-/** The first event at a frame or after it. */
-function first(events, f) {
-  let [a, b] = [0, events.length];
-  while (a < b) { const m = (a + b) >> 1; events[m][0] < f ? (a = m + 1) : (b = m); }
-  return a;
-}
-
 function light(frame) {
-  if (!lights || !score) return;
+  if (!score) return;
   // (Gone back: from the start of what could still sound.)
-  if (lit.last > frame) lit = { from: 0, on: new Map() };
+  if (lit.last > frame) { lit = { from: 0, on: new Map() }; stage.forget(); }
   lit.last = frame;
   for (; lit.from < score.lit.length && score.lit[lit.from][0] <= frame; lit.from++) {
-    const [f, n, t, a, b] = score.lit[lit.from];
-    const until = f + Math.max(n * 0.9, 4200);
-    if (until < frame || !(places[t] >= 0)) continue;
-    lit.on.set(`${t}/${a}`, [until, places[t] + a, places[t] + b]);
+    const [f, n, t, a, b, p, what] = score.lit[lit.from];
+    if (f + n < frame - score.perBar) continue;
+    stage.said(p, t, a, b, f, n, typeof what === "string" ? what : "");
+    if (places[t] >= 0) lit.on.set(`${t}/${a}`, [f, f + Math.max(n * 0.92, 3000), places[t] + a, places[t] + b, p]);
   }
-  lights.lit.clear();
-  for (const [k, [until, a, b]] of lit.on) until < frame ? lit.on.delete(k) : lights.lit.add(range(a, b));
+  if (!lights) return;
+  dark();
+  for (const [k, [from, until, a, b, p]] of lit.on) {
+    if (until + 9000 < frame) { lit.on.delete(k); continue; }
+    inks[(p % 16) * AGES + (frame > until ? 2 : frame - from < 3600 ? 0 : 1)].add(range(a, b));
+  }
 }
 
 let slow = 0;
@@ -276,21 +246,23 @@ function tick() {
   requestAnimationFrame(tick);
   if (document.hidden) return;
   const frame = host.frame;
-  draw(frame);
+  if (host.now?.reels) stage.reels(host.now.reels);
   if (host.playing || !lit.on.size) light(frame);
-  if (score && slow++ % 12 === 0) {
+  stage.draw(frame, host.playing ? host.trace(frame) : null, host.playing);
+  if (score && slow++ % 6 === 0) {
     const bar = frame / score.perBar;
     score.sections.forEach((s, i) => {
       const b = by("form").children[i];
       const here = begun && bar >= s.bar && bar < s.bar + s.bars;
       if ((b.getAttribute("aria-current") === "true") !== here) b.setAttribute("aria-current", String(here));
+      b.style.setProperty("--gone", begun ? Math.min(1, Math.max(0, (bar - s.bar) / s.bars)).toFixed(3) : 0);
     });
     const { lost, have } = host.status;
     by("health").textContent = begun ? `${clock(frame / score.rate)}  ${(have / 48000).toFixed(1)} s in hand  ${(lost / 48).toFixed(0)} ms lost${host.cost ? `  ${(host.cost / 10).toFixed(1)}% of a core` : ""}` : "";
   }
 }
 
-globalThis.lantern = { host, go, get score() { return score; }, get lit() { return lit; } };
+globalThis.lantern = { host, go, get score() { return score; }, get lit() { return lit; }, stage };
 
 try {
   by("play").disabled = true;

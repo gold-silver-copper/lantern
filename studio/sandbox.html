@@ -38,7 +38,7 @@ addEventListener("message", ({ data, source, ports }) => {
       else parent.postMessage({ ...data, id }, "*");
     };
     worker.onerror = (e) => { e.preventDefault(); parent.postMessage({ id, fault: e.message || "the song could not be read", line: e.lineno || null }, "*"); };
-  } else if (data.begin !== undefined) workers.get(id)?.postMessage({ begin: data.begin, ahead: data.ahead, port: ports[0] }, [ports[0]]);
+  } else if (data.begin !== undefined) workers.get(id)?.postMessage({ begin: data.begin, ahead: data.ahead, trace: data.trace, port: ports[0] }, [ports[0]]);
   else if (data.close) { workers.get(id)?.terminate(); workers.delete(id); }
 });
 parent.postMessage({ up: true }, "*");

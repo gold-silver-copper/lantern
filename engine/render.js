@@ -1,19 +1,20 @@
 // Plays a score. One path for everything: what is heard live, what is written
 // to a file and what the tests measure are the same samples.
 
-import { Echo, Room, Svf, clamp, db, keep, soft } from "../players/dsp.js";
+import { Biquad, Echo, Room, Svf, clamp, db, keep, soft } from "../players/dsp.js";
 
 /** Frames worked on at a time. */
 export const BLOCK = 128;
 /** Seconds played unheard before a place that is gone to, so that it rings. */
 const BEFORE = 3;
 /** The highest a sample goes. */
-const CEILING = db(-1.2);
+const CEILING = db(-2.2);
 
 /** What a master does to the whole: a glue, a soft edge, and a limiter that looks ahead. */
 class Master {
-  constructor(rate, { loud = 0 } = {}) {
+  constructor(rate, { loud = 0, top = -1 } = {}) {
     this.gain = db(loud);
+    this.tops = [new Biquad(rate, "shelf", 6000, 0.6, top), new Biquad(rate, "shelf", 6000, 0.6, top)];
     this.lows = [new Svf(rate), new Svf(rate)];
     for (const f of this.lows) f.set(24, 0.7);
     this.level = 0; this.limit = 1; this.held = 0;
@@ -35,7 +36,7 @@ class Master {
     const { gain, lows: [hl, hr], rise, fall, back, ahead, l, r, ease } = this;
     for (let i = 0; i < n; i++) {
       hl.run(L[i] * gain); hr.run(R[i] * gain);
-      let [a, b] = [hl.high, hr.high];
+      let [a, b] = [this.tops[0].run(hl.high), this.tops[1].run(hr.high)];
       const x = Math.max(Math.abs(a), Math.abs(b));
       this.level = x > this.level ? x + (this.level - x) * rise : x + (this.level - x) * fall;
       const glue = this.level > 0.35 ? (this.level / 0.35) ** -0.35 : 1;
@@ -57,10 +58,21 @@ class Master {
   }
 }
 
+/** Blocks in one trace, and how many samples of a player's sound become one of it. */
+const TRACE = 15;
+const THIN = 8;
+
 export class Renderer {
-  /** `players` are the song's; the sound begins at `start`, a frame of the score. */
-  constructor(score, song, start = 0) {
+  /**
+   * `players` are the song's; the sound begins at `start`, a frame of the score.
+   * `tell`, if given, hears `{ f, scope, seen }` for each 1920 frames, before they are heard.
+   */
+  constructor(score, song, start = 0, tell = null) {
     this.score = score;
+    // What a page may draw: each player's own sound, thinned, and what its instrument is at.
+    this.tell = tell; this.told = 0;
+    const many = score.players.length;
+    if (tell) this.trace = { scope: new Int8Array(many * TRACE * (BLOCK / THIN)), seen: new Float32Array(many * 3) };
     const { rate, bpm } = score;
     const made = song.players;
     // (The drums first: the others make way for them.)
@@ -74,9 +86,9 @@ export class Renderer {
         const cuts = [new Svf(rate), new Svf(rate)];
         for (const f of cuts) f.set(of.cut, 0.7);
         const lids = [new Svf(rate), new Svf(rate)];
-        const gain = db(of.level);
+        const gain = db(of.level + of.trim);
         return {
-          name, p, of, inst, events, next: 0, cuts, lids, lid: 1, quiet: 1e9, peak: 0,
+          name, p, of, inst, events, next: 0, held: 0, cuts, lids, lid: 1, quiet: 1e9, peak: 0,
           left: gain * Math.min(1, 1 - of.pan), right: gain * Math.min(1, 1 + of.pan),
           room: of.room > -50 ? db(of.room) : 0, echo: of.echo > -50 ? db(of.echo) : 0,
           sweeps: score.sections.filter((s) => name in s.sweep).map((s) => ({ f: s.f, n: s.n, of: s.sweep[name] })),
@@ -92,6 +104,7 @@ export class Renderer {
     this.struck = buffer();
     this.follow = 0;
     this.down = keep(0.002, rate); this.up = keep(0.085, rate);
+    this.squeeze = keep(0.0015, rate); this.ease = keep(0.09, rate);
     // (A master hears everything a little late.)
     const late = this.master.ahead;
     this.at = Math.max(0, start - BEFORE * rate);
@@ -151,9 +164,11 @@ export class Renderer {
       }
       if (from < BLOCK) s.inst.run(sl, sr, from, BLOCK);
       this.lid(s, begin);
+      if (s.of.press) this.press(s);
       const { cuts: [cl, cr], left, right, room, echo } = s;
       const drums = s.of.drums, bare = s.of.cut <= 20, away = s.of.duck;
       let [peak, all] = [0, 0];
+      const scope = this.trace?.scope, wide = TRACE * (BLOCK / THIN);
       for (let i = 0; i < BLOCK; i++) {
         let [x, y] = [sl[i], sr[i]];
         if (!bare) { cl.run(x); cr.run(y); x = cl.high; y = cr.high; }
@@ -162,6 +177,7 @@ export class Renderer {
         const h = Math.abs(x) + Math.abs(y);
         if (h > peak) peak = h;
         all += h;
+        if (scope && !(i & (THIN - 1))) scope[s.p * wide + this.told * (BLOCK / THIN) + i / THIN] = Math.max(-127, Math.min(127, (x + y) * 90));
         if (drums) struck[i] += h;
         L[i] += x; R[i] += y;
         if (room) { rl[i] += x * room; rr[i] += y * room; }
@@ -177,7 +193,35 @@ export class Renderer {
     this.room.run(rl, rr, L, R, 0, BLOCK);
     this.master.run(L, R, BLOCK);
     this.a.set(L); this.b.set(R);
+    if (this.tell) this.show(begin);
     this.at += BLOCK;
+  }
+
+  show(begin) {
+    if (this.told === 0) this.from = begin;
+    if (++this.told < TRACE) return;
+    this.told = 0;
+    const { scope, seen } = this.trace;
+    for (const s of this.strips) {
+      const now = s.inst.seen;
+      seen[3 * s.p] = now?.pitch ?? 0; seen[3 * s.p + 1] = s.quiet > BLOCK * 4 ? 0 : now?.on ?? Math.min(1, s.peak * 2); seen[3 * s.p + 2] = now?.mouth ?? 0;
+    }
+    this.tell({ f: this.from, scope: scope.slice(), seen: seen.slice() });
+    scope.fill(0);
+  }
+
+  /** Beside the strip as it is, the same squeezed flat: what is soft comes up, what is hard keeps its point. */
+  press(s) {
+    const { sl, sr } = this, much = s.of.press;
+    let level = s.held;
+    for (let i = 0; i < BLOCK; i++) {
+      const x = Math.max(Math.abs(sl[i]), Math.abs(sr[i]));
+      level = x > level ? x + (level - x) * this.squeeze : x + (level - x) * this.ease;
+      const g = 0.42 / (0.12 + level);
+      sl[i] = sl[i] * (1 - 0.35 * much) + soft(sl[i] * g * 1.3) * 0.5 * much;
+      sr[i] = sr[i] * (1 - 0.35 * much) + soft(sr[i] * g * 1.3) * 0.5 * much;
+    }
+    s.held = level < 1e-9 ? 0 : level;
   }
 
   /** How hard the drums strike in this block, as the others hear it: 0 to 1. */
