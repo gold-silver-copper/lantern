@@ -14,6 +14,8 @@ for (const p of await passages()) {
   console.log(`${p.genre} ${p.n} ${p.scene}: ${p.who}, a ${p.name}, from ${(p.start / 48000).toFixed(0)} s, ${(p.long / 48000).toFixed(0)} s; dB a band (the most tenth), and louder by`);
   const rows = [["all of it", (how) => render(p, { flat: true, ...how })], ...["time", ...can].map((g) => [g, (how) => render(p, { without: g, ...how })])];
   for (const [g, f] of rows) { const [a, b] = [unlike(it, f({ alone: true })), unlike(all, f({}))]; note(`${p.name} ${g}, alone`, a); note(`${p.name} ${g}, in the whole`, b); console.log(`   ${g.padEnd(10)} alone ${show(a)} in the whole ${show(b)}`); }
+  // (What moves in time is unlike itself however it is played: so what is left without that, too.)
+  { const a = unlike(render(p, { still: true, alone: true }), render(p, { flat: true, alone: true })), b = unlike(render(p, { still: true }), render(p, { flat: true })); note(`${p.name} all but time, alone`, a); note(`${p.name} all but time, in the whole`, b); }
   for (const [g, x] of [["noise at -100 dB", quiet(it)], ["0.5 dB of treble", shelf(it, 0.5)], ["2 dB of treble", shelf(it, 2)]]) { const a = unlike(it, x); note(`known: ${g}`, a); console.log(`   ${g.padEnd(18)} ${show(a)}`); }
   for (let i = 0; i < 4; i++) { const order = i % 2 ? [false, true] : [true, false]; for (const flat of order) { const { ms } = render(p, { flat }); if (flat) plain += ms; else spent += ms; } }
 }

@@ -74,7 +74,8 @@ function tension(notes, over) {
  * bows, and nothing meant by them; `still`: all of it but what is done with time.
  */
 export function performed(line, { can = {}, over = null, beat = 0.5, rand = random("nobody"), flat = false, still = false }) {
-  const said = line.events.filter((e) => e.means && "degree" in e);
+  // (A phrase turned round has its last note first.)
+  const said = line.events.filter((e) => e.means && "degree" in e).sort((a, b) => a.at - b.at);
   if (!said.length) return line;
   const played = new Map(), all = breaths(said).map((notes) => ({ notes, tense: tension(notes, over) }));
   // (Of three breaths in a row one is where he lets go: the tensest.)

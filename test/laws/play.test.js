@@ -14,7 +14,7 @@ const one = (x, line, more = {}) => perform(song({ bpm: 120, players: { x } }, f
 const gestures = ({ can }) => Object.keys(can).filter((name) => name !== "tone");
 
 test("nobody is asked for what he does not say he can do", () => {
-  assert.throws(() => one(violin(), notes`1:4`.how({ open: [1] })), /x cannot be asked for "open" \(there is force, bright, rock, pitch\)/);
+  assert.throws(() => one(violin(), notes`1:4`.how({ open: [1] })), /x cannot be asked for "open" \(there is force, bright, rock\)/);
   assert.throws(() => one(piano(), notes`1:4`.how({ rock: [1] })), /no gestures/);
   assert.throws(() => one(violin(), notes`1:4@squeal`), /"@squeal"/);
   assert.throws(() => one(violin(), notes`1:4`.means("cheese")), /there is sings/);
@@ -84,6 +84,9 @@ test("who performs keeps the notes, asks only for what can be done, and leaves a
     const begins = it.events.map((e) => 0.5 * e.at + e.late), ends = it.events.map((e) => 0.5 * (e.at.plus(e.dur)) + e.ends);
     begins.forEach((t, i) => assert.ok(t < ends[i] && (i === 0 || t > begins[i - 1] + 0.05), `${word}: ${begins}`));
   }
+  // Turned round, it is played from its beginning all the same.
+  const back = performed(line.reverse().means("aches"), { can: TAUGHT.violin.can, over });
+  assert.ok(back.events.every((e) => [e.late, e.ends, e.vel].every(Number.isFinite)));
   const mine = line.how({ rock: [-1] }).means("aches"), { events } = performed(mine, { can: TAUGHT.violin.can });
   assert.ok(events.every((e) => e.how.rock.points[0] === -1 && e.how.force));
 });
