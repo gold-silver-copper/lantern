@@ -123,9 +123,9 @@ export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ r
   };
   // (The bass rings on for half a second under its damper, and the top has none.)
   const keys = new Keys(rate, { make, pedal, damper: (m) => m < 90 && [0.5 * 2 ** (-(m - 21) / 45), 1500] });
-  // Every string from E1 up by its lowest partial, a little off the scale as they all are: free while the pedal is down.
-  const free = pedal && new Bank(rate, Array.from({ length: 72 }, (_, i) => {
-    const m = 28 + i, f = hz(m + (cents(m) + 1.5 * own(m, 7)) / 100);
+  // Every string from E2 up by its lowest partial, a little off the scale as they all are: free while the pedal is down.
+  const free = pedal && new Bank(rate, Array.from({ length: 60 }, (_, i) => {
+    const m = 40 + i, f = hz(m + (cents(m) + 1.5 * own(m, 7)) / 100);
     // (The heavy ones low down hardly move for what the bridge gives them.)
     return [f, along(it.after, m) * 0.7, (f * f) / (f * f + 160000), gives(it, f), 0.6 * own(m, 8)];
   }));

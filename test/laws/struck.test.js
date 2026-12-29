@@ -11,8 +11,7 @@ const all = { marimba: [45, 60, 84], vibraphone: [53, 65, 84], glockenspiel: [79
 test("what is struck is in tune over its range", () => {
   for (const [name, notes] of Object.entries(all)) for (const midi of notes) {
     if (name === "saron" || name === "bonang") continue; // (Two of each, tuned apart on purpose.)
-    const times = name === "tubular" ? 2.004 : 1, [L, R] = heard(play[name](name === "vibraphone" ? { motor: 0 } : {}), [{ midi, vel: name === "gong" ? 0.15 : 0.5, n: 2 * RATE }], 1.2);
-    // (A gong is sharp while it swings wide.)
+    const times = name === "tubular" ? 2.004 : 1, [L, R] = heard(play[name](name === "vibraphone" ? { motor: 0 } : {}), [{ midi, vel: 0.5, n: 2 * RATE }], 1.2);
     const c = off(L.map((v, i) => v + R[i]), hz(midi) * times, 0.05, 1.15);
     assert.ok(Math.abs(c) <= 6, `${name} ${midi} is ${c} cents off`);
   }
@@ -59,12 +58,6 @@ test("a vibraphone is damped when its key is over, and not with its pedal", () =
   const swell = Array.from({ length: 200 }, (_, k) => rms(x, 0.2 + k / 100, 0.21 + k / 100)), mean = swell.reduce((a, b) => a + b) / 200;
   const turns = (f) => Math.hypot(...[Math.cos, Math.sin].map((g) => swell.reduce((s, v, k) => s + (v - mean) * g((2 * Math.PI * f * k) / 100), 0)));
   assert.ok(turns(5) > 2 * turns(3) && turns(5) > 2 * turns(8));
-});
-
-test("a gong is sharp while it swings wide, and sinks to its note", () => {
-  const sinks = (vel) => { const x = heard(play.gong(), [{ midi: 60, vel }], 4)[0]; return off(x, hz(60), 0.05, 0.55) - off(x, hz(60), 3, 4); };
-  assert.ok(sinks(1) > 4, `struck hard it sinks by ${sinks(1)} cents`);
-  assert.ok(Math.abs(sinks(0.2)) <= 3, `struck softly by ${sinks(0.2)}`);
 });
 
 test("a tam-tam struck hard comes alight after the stroke, and struck softly only hums", () => {
