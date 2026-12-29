@@ -143,7 +143,7 @@ export class Renderer {
     this.later = this.strips.flatMap((s) => s.inst.ready?.(s.events, start - BEFORE * rate) ?? []);
     for (const s of this.strips) s.seek(this.at);
     this.scope = new Int8Array(players.length * WIDE);
-    this.reverb = new Room(rate, m.room ?? 2.2, m.dark ?? 0.4, m.size ?? 1.1);
+    this.reverb = new Room(rate, m.room ?? 2.2, m.dark ?? 0.4, m.size ?? 1.1, this.at);
     this.echoes = new Echo(rate, (60 / bpm) * (m.echo ?? 0.75), m.again ?? 0.42);
     this.master = new Master(rate, m);
     // The mix, a strip, what goes to the room and to the echo; how hard the drums strike, and how far the others give way.

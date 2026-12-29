@@ -125,9 +125,9 @@ class Cloud {
   }
 }
 
-/** A room: a cloud on each side, then eight delays that feed each other and are never quite still. */
+/** A room: a cloud on each side, then eight delays that feed each other and are never quite still: they move by a clock that stands at frame `at`. */
 export class Room {
-  constructor(rate, seconds = 2, dark = 0.4, size = 1) {
+  constructor(rate, seconds = 2, dark = 0.4, size = 1, at = 0) {
     const ms = [29.7, 37.1, 41.1, 43.7, 53.3, 59.9, 67.3, 73.1];
     const long = ms.map((m) => Math.round((m * size * rate) / 1000));
     this.lines = long.map((n) => new Float32Array(n + 32));
@@ -138,7 +138,7 @@ export class Room {
     this.dark = dark;
     this.clouds = [new Cloud(rate, [4.7, 7.9, 12.3].map((m) => m * size)), new Cloud(rate, [5.3, 8.7, 11.1].map((m) => m * size))];
     this.pre = [0, 1].map(() => new Float32Array(Math.max(1, Math.round(0.014 * size * rate))));
-    this.preAt = 0; this.t = 0; this.rate = rate;
+    this.preAt = 0; this.t = at; this.rate = rate;
     this.o = new Float64Array(8);
     this.move = new Float64Array(8);
   }
