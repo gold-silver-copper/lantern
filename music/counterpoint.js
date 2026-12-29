@@ -129,22 +129,22 @@ export function friction(line, others) {
 /**
  * A few notes said again on chord after chord: `cell` is `{ at, long, step }`, steps
  * of the scale from its first note; it is said every `each` beats, `times` over,
- * beginning `late`. It likes to stand in each chord (its root is `chord(at)[0]`)
- * where it stood in the one before: that is what makes it a sequence.
+ * beginning `late`, and every fourth time `other` is said in its place. It likes to stand
+ * in each chord (its root is `chord(at)[0]`) where it stood in the one before: that is
+ * what makes it a sequence.
  */
-export function sequence(rand, cell, others, { times, each, scale, chord, from, low, high, late = 0, higher = [], lower = [] }) {
+export function sequence(rand, cell, others, { times, each, scale, chord, from, low, high, late = 0, higher = [], lower = [], other = cell }) {
   const near = scale.reduce((a, p, i) => (Math.abs(p - from) < Math.abs(scale[a] - from) ? i : a), 0);
   let ways = [{ cost: 0, line: [], base: near, last: from }];
   for (let k = 0; k < times; k++) {
-    const begins = late + k * each, root = scale.findIndex((p) => mod(p, 12) === chord(begins)[0]), grown = [];
+    const begins = late + k * each, root = scale.findIndex((p) => mod(p, 12) === chord(begins)[0]), grown = [], own = k % 4 === 2 ? other : cell;
     const window_ = (lines) => lines.map((o) => o.filter((n) => n.at < begins + each && n.at + n.long > begins - each));
     const [here, roofs, floors] = [others, higher, lower].map(window_);
-    // (It begins wherever it fits, and goes on from there by a sixth at most.)
-    for (const w of ways) for (let base = k ? Math.max(0, w.base - 5) : 0; base < scale.length && (!k || base <= w.base + 5); base++) {
-      const said = cell.map((n) => ({ at: begins + n.at, long: n.long, midi: scale[base + n.step] }));
-      if (said.some((n) => n.midi === undefined)) continue;
-      const place = mod(base - root, 7), far = Math.abs(base - w.base);
-      let cost = 0.35 * far + (k && place !== w.place ? 2.5 : 0) + (k && !far ? 1.5 : 0) + 0.35 * Math.max(0, Math.abs(said[0].midi - w.last) - 4);
+    // What it costs to begin on a pitch, wherever it comes from.
+    const placed = scale.map((_, base) => {
+      const said = own.map((n) => ({ at: begins + n.at, long: n.long, midi: scale[base + n.step] }));
+      if (said.some(({ midi }) => midi === undefined || midi < low - 7 || midi > high + 7)) return null;
+      let cost = here.reduce((x, o) => x + 20 * parallels(said, o).length, 0);
       for (const n of said) {
         cost += 10 * Math.max(0, low - n.midi, n.midi - high);
         for (const at of heardOn(n)) {
@@ -155,10 +155,16 @@ export function sequence(rand, cell, others, { times, each, scale, chord, from, 
         for (const o of roofs) if (sounding(o, n.at)?.midi <= n.midi) cost += 3;
         for (const o of floors) if (sounding(o, n.at)?.midi >= n.midi) cost += 3;
       }
-      const tail = [...w.line.slice(-2), ...said];
-      for (const o of here) cost += 20 * parallels(tail, o).length;
-      grown.push({ cost: w.cost + cost + rand() * 0.4, line: [...w.line, ...said], base, place, last: said.at(-1).midi });
-    }
+      return { said, cost };
+    });
+    // (It begins wherever it fits, and goes on from there by a sixth at most.)
+    for (const w of ways) placed.forEach((there, base) => {
+      const far = Math.abs(base - w.base);
+      if (!there || (k && far > 5)) return;
+      const { said, cost } = there, place = mod(base - root, 7), seam = w.line.length ? here.reduce((x, o) => x + 20 * parallels([w.line.at(-1), said[0]], o).length, 0) : 0;
+      const goes = 0.35 * far + (k && place !== w.place ? 2.5 : 0) + (k && !far ? 1.5 : 0) + 0.35 * Math.max(0, Math.abs(said[0].midi - w.last) - 4);
+      grown.push({ cost: w.cost + cost + seam + goes + rand() * 0.4, line: [...w.line, ...said], base, place, last: said.at(-1).midi });
+    });
     if (grown.length) ways = grown.sort((a, b) => a.cost - b.cost).slice(0, 9);
   }
   return ways[0].line;
@@ -286,8 +292,8 @@ export function subject(rand, { threes = false, minor = true } = {}) {
  */
 export function meeting(there, forms, { beats, lates, put, steps = [0, 7, -7, 4, -3, 3, -4, 2, -2, 5, -5] }) {
   const over = Math.max(...there.map(ends));
-  const ways = forms.flatMap((form, which) => lates.flatMap((late) => steps.map((by) => {
-    const line = until(later(put(form.map((n) => ({ ...n, degree: n.degree + by }))), late), beats);
+  const ways = forms.flatMap((form, which) => steps.map((by) => [by, put(form.map((n) => ({ ...n, degree: n.degree + by })))]).flatMap(([by, own]) => lates.map((late) => {
+    const line = until(later(own, late), beats);
     return { which, late, steps: by, line, cost: friction(line, there) / Math.max(1, Math.min(over, ends(line)) - late) + late * 0.03 + (by % 7 ? 0.08 : 0) + 0.05 * which };
   })));
   return ways.reduce((a, b) => (b.cost < a.cost ? b : a));
@@ -455,12 +461,13 @@ export function loom(rand, seats, meter = 4) {
     },
     /**
      * What is `given`, and a `cell` on chord after chord (a root lasts `span` beats) in
-     * one voice, and in each after it half as late again behind the one before.
+     * one voice, and in each after it half as late again behind the one before; every
+     * fourth time the `other` cell, if there is one.
      */
-    spun(k, cell, roots, { each, span = 2, voices, given = {} }) {
+    spun(k, cell, roots, { each, span = 2, voices, given = {}, other }) {
       const { chord } = over(k, roots, span), beats = span * roots.length, lines = { ...given };
       voices.forEach((name, i) => {
-        const line = sequence(rand, cell, Object.values(lines), { ...place(name, k, chord, lines), times: beats / each, each, late: (i * each) / 2 });
+        const line = sequence(rand, cell, Object.values(lines), { ...place(name, k, chord, lines), times: beats / each, each, late: (i * each) / 2, other });
         lines[name] = until(line, beats).map((n) => ({ ...n, degree: k.scale.indexOf(mod(n.midi - k.tonic, 12)) + 1 }));
       });
       return lines;
@@ -472,7 +479,7 @@ export function loom(rand, seats, meter = 4) {
      * into the next beat so much is as `held` says. At the end whatever is not given, and
      * all of those who are `loose`, is put right where it rubs.
      */
-    weave(k, { roots, each = 1, given = {}, free = [], loose = [], rhythm, held = 0.4, width }) {
+    weave(k, { roots, each = 1, given = {}, free = [], loose = [], rhythm, held = 0.4, width = 12 }) {
       const { root, chord } = over(k, roots, each), lines = { ...given }, was = { ...last };
       for (const name of [floor, ...names].filter((n, i, all) => free.includes(n) && all.indexOf(n) === i)) {
         const own = lines[name] ?? [], others = names.filter((n) => lines[n] && n !== name).map((n) => lines[n]);
@@ -484,7 +491,9 @@ export function loom(rand, seats, meter = 4) {
       }
       for (const name of names) if (lines[name]) lines[name] = led(lines[name], k, root);
       const leads = (k.tonic + 11) % 12, scale = k.minor ? pitches({ tonic: k.tonic, scale: [...k.scale, 11] }) : k.all, rests = (at) => (k.minor && root(at) === 5 ? [...k.chord(5).filter((p) => p !== (k.tonic + 10) % 12), leads] : chord(at));
-      for (const name of [...names].reverse().filter((n) => free.includes(n) || loose.includes(n))) {
+      // (Twice: who comes later may have put right what the one before had to bear.)
+      const own = [...names].reverse().filter((n) => free.includes(n) || loose.includes(n));
+      for (const name of [...own, ...own]) {
         const [low, high] = seats[name].range, from = !loose.includes(name) && given[name]?.length ? ends(given[name]) : 0;
         lines[name] = mended(lines[name], names.filter((n) => lines[n] && n !== name).map((n) => lines[n]), { scale, rests, low, high, from });
       }

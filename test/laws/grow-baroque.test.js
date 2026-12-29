@@ -34,11 +34,16 @@ test("an idea can be followed through its life, and ends far from where it began
   const named = new Set([...DIMINUTIONS, ...TRANSFORMATIONS].map((r) => r.name)), born = new Set(lives.flatMap((l) => l.map((x) => x.by)).filter((name) => name && !named.has(name)));
   assert.ok(born.size > 30, `${born.size} rules were born`);
   assert.equal(aged(lives[0], 0), lives[0][0].line);
+  // No rule is what all of them do; and nothing limps.
+  const used = new Map(), all = lives.flatMap((l) => l.map((x) => x.by)).filter(Boolean);
+  for (const name of all) { const own = name.replace(", its own way", ""); used.set(own, (used.get(own) ?? 0) + 1); }
+  for (const [name, n] of used) assert.ok(n < all.length / 4, `${name}: ${n} of ${all.length}`);
+  for (const [n, life] of lives.entries()) for (const { line, term } of life.filter((_, i) => i)) for (const x of line) assert.ok([3, 4, 12].some((fine) => (n % 5 ? fine === 4 : true) && Math.abs(x.long * fine - Math.round(x.long * fine)) < 1e-6), `${x.long}: ${spelled(term)}`);
 });
 
 test("who judges throws out what nobody would sing", () => {
   const good = sayable(), fair = good(idea);
-  const planted = { "one note": notes`1:1 1:1 1:1 1:1 | 1:1 1:1 1:1 1:1`, wild: notes`1:1 9:1 0:1 10:1 | -1:1 11:1 2:1 1:1`, tritones: notes`4:1 7:1 4:1 7:1 | 4:1 7:1 4:1 1:1`, limping: notes`1:2/3 2:1/3 3:2/3 2:1/3 1:2 | 3:2/3 4:1/3 5:1 3:2`, "a scale": notes`1:1/2 2:1/2 3:1/2 4:1/2 5:1/2 6:1/2 7:1/2 8:1/2 | 9:1/2 10:1/2 11:1/2 12:1/2 13:1/2 14:1/2 15:1`, "no end": notes`1:1 5:1 3:3/2 2:1/2 | 4:1/2 3:1/2 2:1/2 4:1/2 3:7/4 4:1/4` };
+  const planted = { "one note": notes`1:1 1:1 1:1 1:1 | 1:1 1:1 1:1 1:1`, wild: notes`1:1 9:1 0:1 10:1 | -1:1 11:1 2:1 1:1`, tritones: notes`4:1 7:1 4:1 7:1 | 4:1 7:1 4:1 1:1`, climbing: notes`1:1 5:1 8:1 12:1 | 9:1 13:1 10:1 1:1`, "a scale": notes`1:1/2 2:1/2 3:1/2 4:1/2 5:1/2 6:1/2 7:1/2 8:1/2 | 9:1/2 10:1/2 11:1/2 12:1/2 13:1/2 14:1/2 15:1`, "no end": notes`1:1 5:1 3:3/2 2:1/2 | 4:1/2 3:1/2 2:1/2 4:1/2 3:7/4 4:1/4` };
   for (const [name, line] of Object.entries(planted)) assert.ok(good(line) < fair - 1, `${name}: ${good(line)} beside ${fair}`);
 });
 
@@ -81,5 +86,5 @@ test("a hundred songs end in a hundred places, clean, and are written soon", () 
   assert.equal(ways.size, 100);
   assert.ok(seen.clashes / seen.beats < 0.055, `${((100 * seen.clashes) / seen.beats).toFixed(1)}% of beats clash`);
   assert.ok(seen.parallels / seen.songs < 1.5, `${seen.parallels} parallels in ${seen.songs} songs`);
-  assert.ok(times[50] < 200, `${times[50].toFixed(0)} ms to write one`);
+  assert.ok(times[95] < 200, `${times[50].toFixed(0)} ms to write one, ${times[95].toFixed(0)} for the slow ones`);
 });

@@ -12,8 +12,12 @@ for (let n = 1; n <= 4; n++) {
   console.log(`\nLIFE ${n}`);
   lineage(rand, subject(rand), {}).forEach((x, i) => console.log(`${i} ${x.by ?? "-"} (step ${x.step.toFixed(2)}, far ${x.far.toFixed(2)})\n    ${said(x.line)}\n    ${spelled(x.term)}`));
 }
+const uses = {};
+for (let n = 1; n <= 100; n++) { const rand = random(`life/${n}`); for (const { by } of lineage(rand, subject(rand), {})) if (by) uses[by] = (uses[by] ?? 0) + 1; }
+console.log(`\nRULES of 100 lives: ${Object.entries(uses).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([by, n]) => `${by} ${n}`).join("; ")}; ${Object.keys(uses).length} in all`);
 for (let n = 1; n <= Number(process.argv[2] ?? 10); n++) {
-  const s = write(baroque, `baroque/${n}`);
+  let s;
+  try { s = write(baroque, `baroque/${n}`); } catch (why) { console.log(`\nSONG ${n}: ${why.stack.slice(0, 600)}`); continue; }
   console.log(`\nSONG ${n}: ${s.title}, ${s.bpm} bpm`);
   for (const x of s.form()) {
     console.log(`  ${x.name}, ${x.bars} bars, heat ${x.heat}`);
