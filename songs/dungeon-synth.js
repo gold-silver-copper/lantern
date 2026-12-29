@@ -70,10 +70,8 @@ const KINDS = {
     return {
       meter, bpm: rand.int(...(meter === 3 ? [88, 116] : [76, 100])),
       players: { march: drums("march", { level: -4, room: -8 }), first, second: { ...second, pan: -0.3 }, pipes: organ(rand.pick("principal", "flute", "reed"), { level: -11, octave: 3 }), choir: choir({ level: -9, octave: 3, vowel: rand.pick("a", "o", "u") }), low: rand.pick(contrabass, cello)({ level: -5, octave: 2 }), harp: rand.pick(() => harp({ level: -6, octave: 3, pan: 0.3 }), () => lute({ level: -5, octave: 3, pan: 0.3 }), () => kanun({ level: -7, octave: 3, pan: 0.3 }))(), bell: churchbell({ level: -9, octave: 3 }) },
-      *form() {
-        yield* journey(rand, rand.pick("bell? far near gate trio chapel/lament all going", "bell? far near all chapel far answer? all going/door", "far answer lament gate trio all door", "gate going chapel near trio all door", "bell chapel far near? gate lament all going", "all lament far near? trio gate door"), scenes, [
-          own.calls, own.hole, own.breath, (from, to) => (to.heat > from.heat ? leading(from, meter, { march: turned }) : null), (from, to) => (to.heat >= 0.9 ? leading(from, meter, { march: turned }, meter) : null)]);
-      },
+      sections: journey(rand, rand.pick("bell? far near gate trio chapel/lament all going", "bell? far near all chapel far answer? all going/door", "far answer lament gate trio all door", "gate going chapel near trio all door", "bell chapel far near? gate lament all going", "all lament far near? trio gate door"), scenes, [
+          own.calls, own.hole, own.breath, (from, to) => (to.heat > from.heat ? leading(from, meter, { march: turned }) : null), (from, to) => (to.heat >= 0.9 ? leading(from, meter, { march: turned }, meter) : null)]),
     };
   },
   // A chant on few notes, and a bell that counts its verses.
@@ -101,9 +99,7 @@ const KINDS = {
     return {
       bpm: rand.int(58, 74),
       players: { monks: monks({ level: -3, octave: 2, overtone: rand.chance(0.3) }), above: rand.pick(() => monks({ level: -6, octave: 3, pan: 0.3 }), () => trombone({ level: -8, octave: 3, pan: 0.3 }), () => singer("tenor", { level: -6, octave: 3, pan: 0.3 }))(), pipes: organ(rand.pick("flute", "principal"), { level: -9, octave: 3 }), drone: organ("pedal", { level: -11, octave: 2 }), bell: rand.pick(() => churchbell({ level: -6, octave: 3 }), () => tubular({ level: -9, octave: 3 }), () => bowl({ level: -7, octave: 4 }))(), hand: rand.pick(() => harp({ level: -4, octave: 3, pan: -0.25 }), () => oud({ level: -4, octave: 3, pan: -0.25 }), () => kanun({ level: -6, octave: 3, pan: -0.25 }))(), song: singer(rand.pick("alto", "soprano", "treble"), { level: -4, octave: 4, vowel: rand.pick("a", "o") }), breath: rand.pick(() => ney({ level: -5, octave: 4 }), () => recorder({ level: -5, octave: 4 }), () => viola({ level: -5, octave: 4, mute: true }))(), drum: drums("hand", { level: -6, room: -5 }), great: rand.pick(tamtam, gong)({ level: -9 }) },
-      *form() {
-        yield* journey(rand, rand.pick("bell chant hollow? room she/stairs vault bell", "alone answered room/water below vault water/alone vault bell", "bell water chant below hollow/stairs alone vault bell", "chant room answered/hollow stairs vault alone vault? bell", "alone chant hollow? below she? vault room bell", "bell she room? answered below water vault bell"), scenes, [own.calls, own.hole, own.breath, own.alone]);
-      },
+      sections: journey(rand, rand.pick("bell chant hollow? room she/stairs vault bell", "alone answered room/water below vault water/alone vault bell", "bell water chant below hollow/stairs alone vault bell", "chant room answered/hollow stairs vault alone vault? bell", "alone chant hollow? below she? vault room bell", "bell she room? answered below water vault bell"), scenes, [own.calls, own.hole, own.breath, own.alone]),
     };
   },
   // A song and a dance, a table and whoever comes in.
@@ -131,9 +127,7 @@ const KINDS = {
     return {
       meter, bpm: rand.int(...(T ? [108, 144] : [92, 116])),
       players: { lute: rand.pick(() => lute({ level: -4, octave: 3, pan: -0.25 }), () => nylon({ level: -4, octave: 3, pan: -0.25 }), () => oud({ level: -4, octave: 3, pan: -0.25 }))(), pipe, reed: rand.pick(() => gaida({ level: -7, octave: 4 }), () => accordion({ level: -6, octave: 4 }), () => violin({ level: -4, octave: 4 }))(), fiddle: viola({ level: -4, octave: 4, pan: 0.3 }), voice: rand.pick(() => singer("alto", { level: -5, octave: 4, vowel: "u" }), () => singer("tenor", { level: -5, octave: 3, vowel: "o" }), () => singer("bass", { level: -4, octave: 3, vowel: "u" }))(), low: cello({ level: -6, octave: 2 }), drum: drums("hand", { level: -6, room: -14 }), box: rand.pick(musicbox, glockenspiel)({ level: -9, octave: 5 }), harp: harp({ level: -8, octave: 3, pan: 0.2 }) },
-      *form() {
-        yield* journey(rand, rand.pick("light tale joins dance embers sing/both last", "dance tale outside? hum joins dance last", "light? hum tale joins embers/outside dance sing last", "tale dance outside/embers tale sing dance last", "light tale outside joins? dance hum both last", "dance hum joins embers tale? both last"), scenes, [own.calls, own.alone, own.breath, (from, to) => (from.drum && to.heat > from.heat ? leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX".slice(12 - 4 * Math.min(3, meter)) }) }, 3) : null)]);
-      },
+      sections: journey(rand, rand.pick("light tale joins dance embers sing/both last", "dance tale outside? hum joins dance last", "light? hum tale joins embers/outside dance sing last", "tale dance outside/embers tale sing dance last", "light tale outside joins? dance hum both last", "dance hum joins embers tale? both last"), scenes, [own.calls, own.alone, own.breath, (from, to) => (from.drum && to.heat > from.heat ? leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX".slice(12 - 4 * Math.min(3, meter)) }) }, 3) : null)]),
     };
   },
   // A call and a doubt. Over land, over water, or to a wall.
@@ -161,13 +155,11 @@ const KINDS = {
     return {
       meter, bpm: rand.int(...({ land: [96, 120], sea: [104, 132], siege: [84, 104] }[sort])),
       players: { horns: horn({ level: -3, octave: 3, ensemble: true }), trumpets: trumpet({ level: -6, octave: 4, ensemble: rand.chance(0.4) }), high: strings("violin", { level: -5, octave: 4, pan: 0.25 }), mid: strings("viola", { level: -7, octave: 3, pan: -0.25 }), low: strings("contrabass", { level: -4, octave: 2 }), pipe: PIPES[rand.pick("recorder", "flute", "ney", "shawm")](), drums: drums("hand", { level: -4, room: -8 }), kettle: drums("march", { level: -5, octave: 2, drums: false, press: 0 }), choir: choir({ level: -7, octave: 3 }), harp: harp({ level: -6, octave: 3 }), bells: tubular({ level: -10, octave: 4 }), keys: rand.pick(() => harpsichord({ level: -8, octave: 3 }), () => lute({ level: -4, octave: 3 }), () => organ("flute", { level: -8, octave: 4 }))() },
-      *form() {
-        yield* journey(rand, rand.pick({
+      sections: journey(rand, rand.pick({
           land: ["map out wide doubt storm signal? crown home", "signal out doubt wide calm? storm crown map/home", "map out calm wide? signal storm doubt crown home", "crown doubt map out storm calm/home"],
           sea: ["map out wide? storm calm crown home", "calm signal? out wide doubt storm crown home", "map wide doubt out? storm calm doubt? crown home"],
           siege: ["signal out wide doubt signal? storm calm crown home", "doubt signal out storm calm crown map/home", "map signal wide? storm calm/doubt out crown home"],
-        }[sort]), scenes, [own.calls, own.hole, own.breath, own.alone, (from, to) => (to.heat > from.heat ? leading(from, meter, { kettle: roll }) : null), (from, to) => (to.heat >= 0.9 && from.heat > 0.45 ? leading(from, meter, { kettle: roll, high: true }, meter) : null)]);
-      },
+        }[sort]), scenes, [own.calls, own.hole, own.breath, own.alone, (from, to) => (to.heat > from.heat ? leading(from, meter, { kettle: roll }) : null), (from, to) => (to.heat >= 0.9 && from.heat > 0.45 ? leading(from, meter, { kettle: roll, high: true }, meter) : null)]),
     };
   },
   // One old keyboard in a cold room, and one theme: it is let go on until it is a place.
@@ -189,9 +181,7 @@ const KINDS = {
     return {
       meter, bpm: rand.int(...(meter === 3 ? [84, 104] : [66, 86])),
       players: { lead: lead({ level: -7, octave: 4, shape: rand.pick("square", "saw"), voices: 2, detune: 0.006, open: rand.int(1800, 3000), room: -6 }), brass: rand.pick(() => horn({ level: -4, octave: 3 }), () => organ("reed", { level: -9, octave: 3 }), () => haze("warm", { level: -8, octave: 3, attack: 0.1 }))(), pad: haze(rand.pick("strings", "strings", "warm", "dark"), { level: -9, octave: 3 }), choir: choir({ level: -9, octave: 3, vowel: rand.pick("a", "u") }), low: rand.pick(() => organ("pedal", { level: -8, octave: 2 }), () => strings("contrabass", { level: -5, octave: 2 }))(), turn: rand.pick(() => harpsichord({ level: -10, octave: 3 }), () => harp({ level: -7, octave: 3 }), () => kanun({ level: -9, octave: 3 }))(), box: rand.pick(() => musicbox({ level: -7, octave: 5 }), () => harpsichord({ level: -6, octave: 4, stop: "lute" }), () => lute({ level: -4, octave: 3 }))(), wind: haze("air", { level: -13, octave: 4 }), kettle: drums("march", { level: -4, octave: 2, room: -7 }), bell: tubular({ level: -9, octave: 4 }) },
-      *form() {
-        yield* journey(rand, rand.pick("snow? theme floor second? dream wall under wall bare", "theme floor/second under wall theme wall bare", "snow under theme second? dream floor wall bare", "wall snow theme floor? dream second wall bare", "theme dream floor theme second? wall bare"), scenes, [own.calls, own.hole, own.breath, (from, to) => (to.heat > 0.6 ? leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) }) : null)]);
-      },
+      sections: journey(rand, rand.pick("snow? theme floor second? dream wall under wall bare", "theme floor/second under wall theme wall bare", "snow under theme second? dream floor wall bare", "wall snow theme floor? dream second wall bare", "theme dream floor theme second? wall bare"), scenes, [own.calls, own.hole, own.breath, (from, to) => (to.heat > 0.6 ? leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) }) : null)]),
     };
   },
 };
@@ -199,6 +189,6 @@ const MODES = { procession: ["minor", "dorian", "minor", "phrygian"], crypt: ["p
 
 export default function dungeonSynth(rand) {
   const kind = rand.pick(Object.keys(KINDS)), key = `${rand.pick("c", "d", "e", "f", "g", "a")} ${rand.pick(MODES[kind])}`;
-  const { form, ...made } = KINDS[kind](rand, key);
-  return song({ title: NAMES.map((all) => rand.pick(all)).join(" "), kind, key, ...made, master: { loud: 0, room: 4.2, dark: 0.45, size: 1.7, top: -2 } }, form);
+  const { sections, ...made } = KINDS[kind](rand, key);
+  return song({ title: NAMES.map((all) => rand.pick(all)).join(" "), kind, key, ...made, master: { loud: 0, room: 4.2, dark: 0.45, size: 1.7, top: -2 } }, function* () { yield* sections; });
 }

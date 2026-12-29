@@ -169,9 +169,10 @@ export default function witchHouse(rand) {
   const tune = phrased(kind === "chapel" ? air(rand, { rhythm: rand.pick([[2, 2], [3, 1], [1, 1, 2]], [[3, 1], [2, 2], [2, 1, 1]], [[3 / 2, 1 / 2, 2], [3, 1], [1, 1, 2]], [[1, 1, 2], [4], [2, 2]]), leap: 0.4, top: 8, low: -1 }) : omen(rand, { quick: kind === "static" || kind === "rave" }));
   const sign = { ...SIGNS(rand, tune), tune }, { bpm, swing, who, low, deep, press, route, scenes, leaves, drums: kit = "machine" } = KINDS[kind](rand, mode, sign);
   const all = { ...scenes, sign: (n) => ({ name: sign.is, bars: 2, heat: 0.38, bare: true, sign: sign.says(n), pace: sign.pace ?? 1 }) };
+  const sections = journey(rand, route, all, leaves);
   return song({
     title: DRESSED(rand, SPELLS.map((all) => rand.pick(all)).join(" ")), kind, key: `${rand.pick("d", "e", "f", "f#", "g", "c#")} ${mode}`, bpm, swing,
     players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, sign: sign.who, air: sweeps({ level: -8 }) },
     master: { loud: 0.5, room: 5, dark: 0.5, size: 1.8, echo: 1, again: 0.5, top: -3 },
-  }, function* () { yield* journey(rand, route, all, leaves); });
+  }, function* () { yield* sections; });
 }
