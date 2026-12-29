@@ -80,6 +80,22 @@ branch `inst/plucked-next`, and is stopped: see the end.
 - **FreePats' FSBS and Karoryfer's guitars (CC0).** `clean` had been fitted to two players with the tone turned down and was dull over the ninth fret: 1.38 on two guitars it had never met. Fitted to the bridge pickup alone it is 1.08 on them.
   *Being tried.*
 
+## What we measure against, and by what leave
+
+Looked up on 29 December 2026. All of it is only measured, in the Lab; none is in the repository, in a song or in out/.
+
+- VSCO 2 CE and VCSL (Versilian Studios): CC0.
+- FreePats' Spanish guitar, FSBS (direct and two rigs) and Yamaha RBX: CC0.
+- FreePats' FSS Seagull: GPL 3 or later with an exception for music; we pass nothing of it on.
+- University of Iowa: "may be downloaded and used for any projects, without restrictions".
+- Karoryfer's Shinyguitar, Emilyguitar, Black And Green Guitars, Black And Blue Basses: CC0.
+- Geoff's Guitar DI (Geoffrey Waggott): CC BY 4.0, named here.
+- Guitar-TECHS (Pedroza and others 2025), Zenodo 14963133: CC BY 4.0. Its page says open, version 1 of April 2025, the files
+  listed; the Lab was nevertheless refused `P1_singlenotes.zip` (403), so the refusal is of the asker, not of the licence.
+- Marshall JVM 410H (Miklanek and others), Zenodo 7970723: CC BY 4.0.
+- Zenodo's robots.txt allows a record's files, ten seconds apart, and closes the rest of its API; Freesound's shuts us out, and
+  nothing is taken from there. Who refuses a file is not asked again in that run (`fetched` in test/like/plucked.js).
+
 ## What our models still leave out, the most audible first
 
 1. The amplifier's one hard knee, and a box as measured.

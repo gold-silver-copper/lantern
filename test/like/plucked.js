@@ -37,13 +37,24 @@ import { harp, koto, nylon, steel } from "../../players/plucked.js";
 
 const refs = fileURLToPath(new URL("../../refs/", import.meta.url));
 const run = (what, ...how) => { const { status, stderr } = spawnSync(what, how, { maxBuffer: 2 ** 28 }); if (status !== 0) throw new Error(`${what} ${how.join(" ")}: ${stderr}`); };
+/** Who will not give a file is not asked again, and for no other either: its notes are left out, and named. */
+class Refused extends Error {}
+const refusing = new Set(), asked = new Map();
 async function fetched(url, file) {
   if (existsSync(file)) return file;
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, new Uint8Array(await answer.arrayBuffer()));
-  return file;
+  const { host } = new URL(url);
+  if (refusing.has(host)) throw new Refused(`${url}: not asked, ${host} has refused another`);
+  if (!asked.has(url)) asked.set(url, (async () => {
+    // (Its robots.txt asks for so long between two.)
+    if (host === "zenodo.org") await new Promise((go) => setTimeout(go, 10000));
+    const answer = await fetch(url);
+    if ([401, 403, 429, 451].includes(answer.status)) { refusing.add(host); throw new Refused(`${url}: refused, ${answer.status}`); }
+    if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, new Uint8Array(await answer.arrayBuffer()));
+    return file;
+  })());
+  return asked.get(url);
 }
 /** An archive opened in a folder of its own; the folder in it that `has` such a file. */
 async function opened(name, url) {
@@ -85,7 +96,14 @@ const techs = (who) => async () => {
   return file;
 };
 const karo = (repo, branch, dir, file) => () => fetched(`https://raw.githubusercontent.com/sfzinstruments/karoryfer.${repo}/${branch}/${dir}/${file}`, join(refs, "karoryfer", repo + (dir.endsWith("electric") ? "-electric" : ""), file));
-const all = async (row, notes) => { const out = []; for (const [who, note, source, seconds, vel, from, midi] of notes) out.push({ path: await cut(`${row}-${who}-${note}`.replaceAll(" ", "-"), source, seconds, from), vel, ...(midi && { midi }) }); return out; };
+async function all(row, notes) {
+  const out = [];
+  for (const [who, note, source, seconds, vel, from, midi] of notes) {
+    try { out.push({ path: await cut(`${row}-${who}-${note}`.replaceAll(" ", "-"), source, seconds, from), vel, ...(midi && { midi }) }); }
+    catch (e) { if (!(e instanceof Refused)) throw e; console.log(`left out, ${row} ${who} ${note}: ${e.message}`); }
+  }
+  return out;
+}
 
 const FOLK = "Composite Chordophones/Folk Harp", TRANH = "Zithers/Dan Tranh/Normal";
 const ROWS = {
@@ -130,4 +148,4 @@ const ROWS = {
 const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "clean kept geoff": clean(), "clean kept dark": clean(), "bass kept finger": bass({ grit: 0 }), "bass kept pick": bass({ grit: 0, pick: true }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
 // (Only what is asked for is fetched.)
 const only = process.argv.slice(3).filter((a) => !a.startsWith("--"));
-export default await Promise.all(Object.entries(ROWS).filter(([name]) => !only.length || only.includes(name)).map(async ([name, notes]) => ({ name, player: PLAYERS[name], refs: await all(name, notes()), struck: true })));
+export default await Promise.all(Object.entries(ROWS).filter(([name]) => !only.length || only.includes(name)).map(async ([name, notes]) => ({ name, player: PLAYERS[name], refs: await all(name, notes()), struck: true }))).then((rows) => rows.filter((row) => row.refs.length));

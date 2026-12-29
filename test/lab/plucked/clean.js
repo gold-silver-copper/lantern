@@ -1,5 +1,6 @@
 // node test/lab/plucked/clean.js OTHER ROW...: the clean guitar here and there against each real guitar of
-// those rows, how loud it is and how dear. It stays if the mean over the guitars kept back is better and none is worse by over 0.5.
+// those rows, how loud it is and how dear. It stays if the mean over the five guitars kept back is better and none is worse
+// by over 0.5; with one of them missing nothing is decided.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { distance, onset, pitchOf, plays, real, unfolds } from "../../like.js";
@@ -20,6 +21,8 @@ const told = Object.entries(guitars).map(([who, off]) => [who, ...[0, 1].map((k)
 for (const [who, there, here] of told) console.log(`${who.padEnd(14)} there ${there.toFixed(2)}  here ${here.toFixed(2)}  ${(here - there).toFixed(2)}`);
 const kept = told.filter(([who]) => who.startsWith("kept"));
 console.log(`mean of the ${kept.length} kept: there ${mean(kept.map((g) => g[1])).toFixed(2)}, here ${mean(kept.map((g) => g[2])).toFixed(2)}; the worst is ${Math.max(...kept.map((g) => g[2] - g[1])).toFixed(2)} worse`);
+const missing = ["black", "shiny", "geoff", "P1", "P2"].filter((who) => !(`kept ${who}` in guitars));
+if (missing.length) console.log(`nothing is decided: ${missing.join(" and ")} could not be had`);
 console.log(`level: there ${level(sides[0]).toFixed(2)}, here ${level(sides[1]).toFixed(2)} (a player is right at -17)`);
 
 const cost = (player) => {
