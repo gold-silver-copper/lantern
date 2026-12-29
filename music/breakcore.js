@@ -3,12 +3,13 @@
 // bars, with marks for what is done to them (`c4`, `g<`: see cut.js). So the knife
 // is a voice like any other: it has moves, rules, habits it shares with the tune
 // and the bass, and a critic. First the rules are a drummer's. After the turning
-// point they are a madman's, and one of them is made of what this song has done.
+// point they are a madman's, and the knife has another tape: what it has made of the
+// break until then is recorded, and from there on it cuts its own cuts.
 
 import { best } from "./compose.js";
 import { cut } from "./cut.js";
-import { MOVES, RULES, grown, singable, unlike } from "./grow.js";
-import { chordAt, hits, inBars, join, phrase } from "./phrase.js";
+import { MOVES, RULES, grown, singable } from "./grow.js";
+import { chordAt, hits, inBars, join, phrase, tape } from "./phrase.js";
 import { least, mod, q } from "./time.js";
 
 const count = (all, f) => all.filter(f).length, share = (all, f) => (all.length ? count(all, f) / all.length : 0);
@@ -194,14 +195,14 @@ export const RUNNER = [
 /**
  * So many steps more of a voice's life. `before` is what it has lived: then this is the turning point, and the rules
  * change. Those it never used are gone, those the whole song has got used to weigh more, the wilder ones come in, and
- * what it learnt by itself (`learnt`, which it keeps) it goes on with. `other` is whom it listens to from there on.
+ * what it learnt by itself (`learnt`, which it keeps) it goes on with. `other` is whom it listens to from there on,
+ * `home` how far a line is from where the song began: near is good before, and far after.
  */
-export function lived(rand, { start, env, way, moves, rules, wilder, good, learnt, apart = unlike }, many, { habits, before = [], other = null }) {
+export function lived(rand, { start, env, way, moves, rules, wilder, good, learnt, apart, home }, many, { habits, before = [], other = null }) {
   const used = new Set(before.map((x) => x.by)), wild = before.length > 0;
   const now = wild ? [...rules.filter((r) => used.has(r.name)), ...wilder].map((r) => ({ ...r, weight: (r.weight ?? 1) + 0.4 * Math.min(3, habits.get(r.name) ?? 0) })) : rules;
-  const home = env[start], life = grown(rand, before.at(-1)?.term ?? start, { env: { ...env, other }, way, moves, rules: now, many: many + 1, reach: wild ? 0.85 : 0.45, near: wild ? [0.1, 0.5] : [0.08, 0.4], habits, learnt, apart, tries: 22, most: 40,
-    // (`grown` knows how far it is from where these steps began; how far that is from home, only this does.)
-    good: (x, ctx) => good(x, ctx, wild) + (wild ? 2.5 : 0) * apart(x, home) });
+  const life = grown(rand, start, { env: { ...env, other }, way, moves, rules: now, many: many + 1, reach: wild ? 0.85 : 0.45, near: wild ? [0.1, 0.42] : [0.08, 0.4], habits, learnt, apart, falls: 1.6, tries: 26, most: 40,
+    good: (x, ctx) => good(x, ctx, wild) + (wild ? 2 * home(x) : 0) });
   return [...before, ...life.slice(wild ? 1 : 0)];
 }
 
@@ -228,27 +229,6 @@ export const cutWell = ({ meter, snares }) => {
       + 0.25 * Math.min(4, count(ways, (w) => w > 0)) - 3 * ways.reduce((n, w) => n + beyond(w, 0.3), 0);
   };
 };
-/**
- * How far apart two cuts are to an ear: by who is struck on each sixteenth once they are on the tape, and by what a
- * piece has been through. `beats` are the breaks on the two tapes.
- */
-export function ear(beats) {
-  const struck = beats.map(({ beat }) => beat.filter((e) => e.vel > 0.5 && /kick|bass|snare/.test(e.hit)).events.map((e) => [Number(e.at), e.hit])), known = new Map();
-  const hear = (x) => {
-    if (known.has(x)) return known.get(x);
-    const out = new Map(), put = (at, what) => { const k = Math.floor(4 * at + 0.01); out.set(k, new Set([...(out.get(k) ?? []), ...what])); };
-    x.events.forEach((e, i) => {
-      const letter = e.hit[0].toLowerCase(), from = LETTERS.indexOf(letter) / 2, long = Math.min(e.dur, (x.events[i + 1]?.at ?? x.len) - e.at), n = times(e.hit), each = long / n, slow = e.hit.includes("~") ? 2 : 1, marks = [...e.hit.slice(1).replace(/[\d/\\<~]/g, "")];
-      for (const [at, hit] of struck[letter === e.hit[0] ? 0 : 1]) { const d = mod(at - from, 8) * slow; if (d < each) for (let k = 0; k < n; k++) put(Number(e.at) + k * each + (e.hit.includes("<") ? Math.max(0, each - d - 0.25) : d), [hit, ...marks]); }
-    });
-    known.set(x, out);
-    return out;
-  };
-  return (a, b) => {
-    const [x, y] = [hear(a), hear(b)], all = [...new Set([...x.keys(), ...y.keys()])], none = new Set();
-    return mean(all.map((k) => { const [p, r] = [x.get(k) ?? none, y.get(k) ?? none]; return 1 - count([...p], (v) => r.has(v)) / Math.max(p.size, r.size); }));
-  };
-}
 /** Of a tune that began as `seed`: it can be sung, one bar of it is still said in the rhythm it was known by, it leans on its chords, does not nag, and is more than one bar. */
 export const hummed = (seed, meter) => {
   const beaten = (bar) => bar.events.map((e) => `${e.at}/${e.dur}`).join(), first = beaten(seed.bars(meter)[0]);
@@ -267,20 +247,53 @@ export const footed = (meter) => (x) => {
 // ---- From lines to sound ----
 
 /** Two beats of every four begin with a stroke whatever is done: a foot has to find the floor. */
+const floors = (len, meter) => Array.from({ length: Number(len) }, (_, t) => t).filter((t) => t % meter < 2 || t % 4 < 2);
 function grounded(x, meter, plain) {
-  const missing = Array.from({ length: Number(x.len) }, (_, t) => t).filter((t) => (t % meter < 2 || t % 4 < 2) && !x.events.some((e) => e.at.is(t)));
-  const under = missing.map((t) => { const e = x.events.findLast((o) => o.at < t && t < o.at.plus(o.dur)); return e ? { ...e, at: q(t), dur: e.at.plus(e.dur).minus(t) } : { ...plain.events.find((o) => o.at.is(t)) }; });
+  const under = floors(x.len, meter).filter((t) => !x.events.some((e) => e.at.is(t))).map((t) => { const e = x.events.findLast((o) => o.at < t && t < o.at.plus(o.dur)); return e ? { ...e, at: q(t), dur: e.at.plus(e.dur).minus(t) } : plain.events.find((o) => o.at.is(t)); });
   return phrase([...x.events, ...under].sort((a, b) => a.at - b.at), x.len);
 }
-/** Pieces as tape: each lasts until the next. Every one is a cut as one would write it. */
-export function taped(x, meter, [loop, other]) {
-  const { events, len } = grounded(x, meter, whole(meter)), known = new Map();
-  const sound = (text) => { if (!known.has(text)) known.set(text, cut(loop, text, other)); return known.get(text); };
-  return phrase(events.flatMap((e, i) => {
-    const long = least(e.dur, (events[i + 1]?.at ?? len).minus(e.at)), wide = Math.ceil(2 * long);
-    return wide ? sound(`${e.hit[0]}${"_".repeat(wide - 1)}${e.hit.slice(1)}`).take(long).events.map((o) => ({ ...o, at: o.at.plus(e.at) })) : [];
-  }), len);
+/** Who is struck in some tape, on which sixteenth, and whether he is higher, lower or worn: what an ear goes by. */
+function struck(line) {
+  const out = [];
+  for (const { at, dur, tape: { beat }, from, rate, slow = 1, rev, crush } of line.events) {
+    const speed = rate / slow, span = dur * speed, how = [rate > 1.2 && "^", rate < 0.85 && "v", crush && "#"].filter(Boolean);
+    for (const h of beat.events) { const d = h.at - from; if (h.vel > 0.5 && /kick|bass|snare/.test(h.hit) && d > -0.01 && d < span - 0.01) out.push([at + (rev ? Math.max(0, span - d - speed / 4) : d) / speed, [h.hit === "bass" ? "kick" : h.hit, ...how]]); }
+  }
+  return out;
 }
+/**
+ * Two tapes under a knife. `sound` is a line of pieces as tape, each until the next; `hear` is who is struck in it and
+ * when. (A piece is cut once and kept: the same few come again and again.)
+ */
+export function deck([loop, other], meter) {
+  const plain = whole(meter), kept = new Map(), heard = new Map(), floor = cut(loop, "a");
+  const pieces = (x) => { const { events, len } = grounded(x, meter, plain); return events.flatMap((e, i) => {
+    const long = least(e.dur, (events[i + 1]?.at ?? len).minus(e.at)), wide = Math.ceil(2 * long), key = `${e.hit}:${long}`;
+    if (!wide) return [];
+    if (!kept.has(key)) { const line = cut(loop, `${e.hit[0]}${"_".repeat(wide - 1)}${e.hit.slice(1)}`, other).take(long); kept.set(key, { line, strokes: struck(line) }); }
+    return [{ at: e.at, ...kept.get(key) }];
+  }); };
+  const sound = (x) => {
+    const all = pieces(x).flatMap(({ at, line }) => line.events.map((o) => ({ ...o, at: o.at.plus(at) })));
+    // (On a tape that was cut before there may be a hole where a foot has to be.)
+    const under = floors(x.len, meter).filter((t) => !all.some((e) => e.at.is(t))).flatMap((t) => { const next = all.find((e) => e.at > t)?.at ?? x.len; return floor.take(least(q(1 / 2), next.minus(t))).events.map((o) => ({ ...o, at: q(t) })); });
+    return phrase([...all, ...under].sort((a, b) => a.at - b.at), x.len);
+  };
+  const hear = (x) => {
+    if (!heard.has(x)) { const out = new Map(); for (const { at, strokes } of pieces(x)) for (const [d, what] of strokes) { const k = Math.floor(4 * (at + d) + 0.01); out.set(k, new Set([...(out.get(k) ?? []), ...what])); } heard.set(x, out); }
+    return heard.get(x);
+  };
+  return { sound, hear };
+}
+/** How far apart two cuts are to an ear, 0 to 1: `x` and `y` are what is heard of them. */
+export const differ = (x, y) => { const none = new Set(); return mean([...new Set([...x.keys(), ...y.keys()])].map((k) => { const [p, r] = [x.get(k) ?? none, y.get(k) ?? none]; return 1 - count([...p], (v) => r.has(v)) / Math.max(p.size, r.size); })); };
+/** The letters under which a hand is struck at once, on whatever tape. */
+export const handsOn = ({ hear }, meter) => { const x = hear(whole(meter)), all = whole(meter).events.filter((e) => x.get(4 * e.at)?.has("snare")).map((e) => e.hit); return [...new Set(all)]; };
+/** A line in the rhythm of another, as the tape would be if it were played so. */
+export const timed = (line, len) => line.loop(len).map(({ at, dur }) => ({ at, dur, vel: 1, hit: LETTERS[Math.floor(2 * at) % 16] }));
+/** The tapes of some breaks. */
+export const recorded = (rand, beats) => beats.map(({ beat, kit, bpm }, i) => tape(beat, kit, { bpm, worn: i ? 0.9 : rand.between(0.3, 0.8), room: rand.between(0.15, 0.4) }));
+
 /** A bar that runs out of the scene: a hand or two of this break, quicker and quicker. */
 export function rush(rand, snares) {
   const [a, b] = [rand.pick(snares), rand.pick([...snares, "a"])], n = rand.pick([1, 2, 4, 8], [2, 3, 4, 6], [4, 6, 8, 12], [3, 3, 6, 24], [2, 4, 3, 16]);

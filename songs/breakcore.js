@@ -1,12 +1,14 @@
 // Breakcore. One break, written for this song alone, played, taped and cut; and one
 // tune. Each has a life: every scene is the one before with one thing done to it, and
 // is called by what was done. What the tune has learnt the knife does two scenes later.
-// At the turning point the rules change, and the break becomes another animal. Somebody
+// At the turning point the rules change, and what the knife has made is put on a new tape,
+// to be cut again: so the break becomes another animal. Somebody
 // from another kind of music walks in with the tune as it is just then, is thrown out,
 // and in the end is let stay, when the tune and what became of it are heard at once.
-import { answers, beneath, chords, hits, inBars, join, notes, readKey, rest, song, stack, tape, under } from "../music/index.js";
-import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, ear, footed, footing, handsOf, hummed, knifeMoves, lived, lowMoves, onTwo, reached, rush, strokes, taped, tuneMoves, whole } from "../music/breakcore.js";
+import { answers, beneath, chords, hits, inBars, join, notes, readKey, rest, song, stack, under } from "../music/index.js";
+import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, deck, differ, footed, footing, handsOf, handsOn, hummed, knifeMoves, lived, lowMoves, onTwo, reached, recorded, rush, strokes, timed, tuneMoves, whole } from "../music/breakcore.js";
 import { SAYS, cut, drawn, fits, hook, hush, keyUp, lines, sings, swung, tucked, walk, waltzed } from "../music/cut.js";
+import { rulebook, unlike } from "../music/grow.js";
 import { accordion, acid, bell, cello, choir, churchbell, clarinet, clean, contrabass, drums, epiano, guitar, harpsichord, haze, lead, musicbox, ney, oud, piano, pluck, reese, scream, singer, siren, stab, strings, sub808, supersaw, sweeps, tambura, trombone, trumpet, tuba, vibraphone, violin, voice } from "../players/index.js";
 
 // ---- Those who walk in: the same tune, as they would have it ----
@@ -104,22 +106,28 @@ export function lives(rand, { k, key, scenes }) {
   const beats = [0, 1].map((i) => { const kit = rand.pick(k.kits); return { kit, bpm: rand.int(...KITS[kit].bpm), beat: breakbeat(rand.fork(`break ${i}`), kit) }; });
   const [{ beat }] = beats, theme = hook(rand.fork("tune"), way, { says: SAYS[rand.pick(k.says)], meter: M, bars: U, middle: high ? 2 : 4, high: top }).means(k.means);
   const habits = new Map(), snares = handsOf(beat), all = steps(scenes), early = steps(scenes.slice(0, scenes.lastIndexOf("wound")));
-  const apart = ear(beats), well = cutWell({ meter: M, snares });
+  const tapes = recorded(rand, beats), first = deck(tapes, M), plain = whole(M), begins = first.hear(plain);
+  // (No two songs are born with the same rules.)
+  const book = (who, rules) => rulebook(rand.fork(`${who}'s rules`), rules, { lost: 2, bent: 2, born: 1 });
+  const knife = ({ hear }, letters) => { const well = cutWell({ meter: M, snares: letters }); return { good: (x, _, wild) => well(x, wild ? 0.6 : 0.3), apart: (a, b) => differ(hear(a), hear(b)), home: (x) => differ(hear(x), begins) }; };
   const voices = {
-    knife: { start: "knife", env: { knife: whole(M) }, way, moves: knifeMoves(M), rules: DRUMMER, wilder: MADMAN, good: (x, _, wild) => well(x, wild ? 0.75 : 0.3), apart, learnt: [] },
-    tune: { start: "tune", env: { tune: theme }, way, moves: tuneMoves(M), rules: SINGER, wilder: POSSESSED, good: hummed(theme, M), learnt: [] },
-    low: { start: "low", env: { low: footing(rand.fork("feet"), beat, M) }, way, moves: lowMoves(M), rules: WALKER, wilder: RUNNER, good: footed(M), learnt: [] },
+    knife: { start: "knife", env: { knife: plain }, moves: knifeMoves(M), rules: book("knife", DRUMMER), wilder: book("mad knife", MADMAN), learnt: [], ...knife(first, snares) },
+    tune: { start: "tune", env: { tune: theme }, way, moves: tuneMoves(M), rules: book("tune", SINGER), wilder: book("mad tune", POSSESSED), good: hummed(theme, M), learnt: [], apart: unlike, home: (x) => unlike(x, theme) },
+    low: { start: "low", env: { low: footing(rand.fork("feet"), beat, M) }, way, moves: lowMoves(M), rules: WALKER, wilder: RUNNER, good: footed(M), learnt: [], apart: unlike, home: () => 0 },
   };
-  const live = (who, many, more = {}) => lived(rand.fork(`${who} ${more.before ? "after" : "before"}`), voices[who], many, { habits, ...more });
+  const live = (who, many, more = {}, now = {}) => lived(rand.fork(`${who} ${more.before ? "after" : "before"}`), { ...voices[who], ...now, start: now.start ?? more.before?.at(-1).term ?? voices[who].start }, many, { habits, ...more });
   const parts = (each) => { const before = Math.ceil(early / each); return [before, Math.ceil(all / each) - before]; };
-  const [first, then] = parts(2), sung = live("tune", first), cuts = live("knife", early), low = live("low", parts(3)[0]);
-  // The turning point: each listens to another from here on.
+  const [half, then] = parts(2), sung = live("tune", half), cuts = live("knife", early).map((x) => ({ ...x, heard: first.hear(x.line), tape: first.sound(x.line) })), low = live("low", parts(3)[0]);
+  // The turning point: each listens to another from here on, and the knife cuts what it has cut.
   const tunes = live("tune", then, { before: sung, other: strokes(beat, M) }), heard = tunes.at(-1).line;
-  const knives = live("knife", all - early, { before: cuts, other: heard }), lows = live("low", parts(3)[1], { before: low, other: heard });
+  const again = deck([cuts.at(-1).tape.take(8), tapes[1]], M), hands = handsOn(again, M);
+  const more = live("knife", all - early, { before: cuts, other: timed(heard, plain.len) }, { start: "knife", ...knife(again, hands.length ? hands : snares) });
+  const knives = more.map((x, i) => (i <= early ? x : { ...x, heard: again.hear(x.line), tape: again.sound(x.line) }));
+  const lows = live("low", parts(3)[1], { before: low, other: heard });
   // (Chords come from the tune, once it has left home.)
   const within = tunes.map((x) => reached(x.line, -3, top)), taste = { 1: rand.between(0, 0.8), 4: rand.between(-0.4, 0.4), 6: rand.between(-0.4, 0.4) };
-  const overs = within.map((line, i) => (i <= first ? way : under(line, { each: M, meter: M, taste })));
-  return { M, U, way, theme, apart, beats, snares, habits, early, knives, tunes, lows, overs, learnt: Object.values(voices).flatMap((v) => v.learnt), sung: within.map((line, i) => fits(line, overs[i])) };
+  const overs = within.map((line, i) => (i <= half ? way : under(line, { each: M, meter: M, taste })));
+  return { M, U, way, theme, tapes, beats, snares, habits, early, knives, tunes, lows, overs, learnt: Object.values(voices).flatMap((v) => v.learnt), sung: within.map((line, i) => fits(line, overs[i])) };
 }
 
 export default function breakcore(rand) {
@@ -134,9 +142,8 @@ export default function breakcore(rand) {
     kind, bpm, meter: k.meter, key, players,
     master: { loud: 0.5, room: 2.6, dark: 0.36, echo: 0.75, again: 0.4 },
   }, function* () {
-    const { M, U, way, theme, beats, snares, knives, lows, overs, sung } = lives(rand.fork("lives"), about), long = U * M, r = rand.fork("form");
-    const tapes = beats.map(({ beat, kit, bpm }, i) => tape(beat, kit, { bpm, worn: i ? 0.9 : r.between(0.3, 0.8), room: r.between(0.15, 0.4) })), [loop, other] = tapes;
-    const cuts = knives.map((x) => taped(x.line, M, tapes)), last = cuts.length - 1, onSnare = onTwo(loop, snares[0]);
+    const { M, U, way, theme, tapes, snares, knives, lows, overs, sung } = lives(rand.fork("lives"), about), long = U * M, r = rand.fork("form");
+    const [loop, other] = tapes, cuts = knives.map((x) => x.tape), last = cuts.length - 1, onSnare = onTwo(loop, snares[0]);
     // How far the knife has come.
     let n = 0;
 
@@ -153,7 +160,7 @@ export default function breakcore(rand) {
     const late = (line) => join(rest(long / 2), line.loop(long).skip(long / 2)), stomp = hits({ kick: "X---" });
     const at = (sound, many) => hits(Object.fromEntries(sound.split(" ").map((s) => [s, "x"])), many * M);
     const still = (scene, from, beats, left = []) => hush({ bars: U, ...scene }, from, beats, { left, meter: M });
-    const did = (i) => (knives[i].by ? `it ${knives[i].by}` : "once more"), cry = (tune) => tune.filter((e) => e.dur >= 1).short(0.5);
+    const did = (i) => (knives[i].by ? `it ${knives[i].by.replaceAll(", its own way", "")}` : "once more"), cry = (tune) => tune.filter((e) => e.dur >= 1).short(0.5);
     const up = keyUp(key, r.pick(0, 0, 0, 2, 3)), light = `${tonic} ${/major|lydian/.test(key) ? "minor" : "major"}`;
     const short = M === 7 ? theme : join(theme.take(8), theme.skip(24)), guest = (tune, over) => one.play(tune, over, r);
     /** A part of a scene that is as long as all of them: nobody loses his place in the tune. */

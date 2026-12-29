@@ -2,11 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hits, notes, phrase, tape } from "../../music/phrase.js";
-import { spelled, unlike } from "../../music/grow.js";
+import { made, rewritten, spelled, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { q } from "../../music/time.js";
-import { KITS, breakbeat, cutWell, footed, funky, handsOf, hummed, taped, whole } from "../../music/breakcore.js";
+import { DRUMMER, KITS, MADMAN, breakbeat, cutWell, deck, differ, footed, funky, handsOf, hummed, knifeMoves, timed, whole } from "../../music/breakcore.js";
 import { KITS as DRUMS } from "../../players/drums-kits.js";
 import breakcore, { decided, lives } from "../../songs/breakcore.js";
 
@@ -59,12 +59,14 @@ test("every step can be followed, and it ends far from where it began", () => {
   const means = { knives: [], tunes: [], lows: [] };
   for (const song of SONGS) for (const who of Object.keys(means)) {
     const life = song[who];
-    const apart = who === "knives" ? song.apart : unlike;
-    life.slice(1).forEach((x, i) => assert.ok(apart(x.line, life[i].line) <= 0.5 + 1e-9, `${who}: ${spelled(x.term)}`));
-    means[who].push({ far: apart(life.at(-1).line, life[0].line), half: apart(life[song.early]?.line ?? life[1].line, life[0].line), still: life.slice(1).filter((x) => !x.by).length });
+    const apart = who === "knives" ? (a, b) => differ(a.heard, b.heard) : (a, b) => unlike(a.line, b.line);
+    // (Once, where the tape is another, a step may be a little greater.)
+    life.slice(1).forEach((x, i) => assert.ok(apart(x, life[i]) <= (who === "knives" && i === song.early ? 0.8 : 0.45), `${who} ${i + 1}, ${apart(x, life[i])}: ${spelled(x.term)}`));
+    means[who].push({ far: apart(life.at(-1), life[0]), half: apart(life[song.early] ?? life[1], life[0]), steps: mean(life.slice(1).map((x, i) => apart(x, life[i]))), still: life.slice(1).filter((x) => !x.by).length });
   }
   for (const [who, all] of Object.entries(means)) assert.ok(mean(all.map((x) => x.still)) < 0.6, `${who} stand still`);
-  assert.ok(mean(means.knives.map((x) => x.far)) > 0.6, `the knife gets ${mean(means.knives.map((x) => x.far))} far`);
+  assert.ok(mean(means.knives.map((x) => x.far)) > 2 * mean(means.knives.map((x) => x.steps)), "it ends much further off than a step goes");
+  assert.ok(mean(means.knives.map((x) => x.far)) > 0.65, `the knife gets ${mean(means.knives.map((x) => x.far))} far`);
   assert.ok(mean(means.knives.map((x) => x.far)) > mean(means.knives.map((x) => x.half)) + 0.12, "the second half goes further than the first");
   assert.ok(mean(means.tunes.map((x) => x.far)) > 0.45, `the tune gets ${mean(means.tunes.map((x) => x.far))} far`);
 });
@@ -84,11 +86,28 @@ test("a hundred songs end in a hundred places, by rules that were not there when
   assert.ok(after.length > 70, `in ${after.length} songs the knife does what none did before the turning point`);
 });
 
+test("a tape that was cut is cut again, and heard as what it is", () => {
+  const loop = tape(hits({ kick: "x-------x-------", snare: "----x-------x---" }).loop(8), "break", { bpm: 140 }), one = deck([loop, loop], 4), turned = pieces("a", "a", "c4", "d", "c", "f", "g4", "h");
+  const two = deck([one.sound(turned).take(8), loop], 4);
+  // Nothing done to the second tape: it is the first as it was cut.
+  assert.ok(differ(two.hear(whole(4)), one.hear(turned)) < 0.01);
+  assert.ok(differ(two.hear(turned), one.hear(whole(4))) > differ(one.hear(turned), one.hear(whole(4))), "what is done twice is done more");
+  assert.equal(one.hear(turned).size > one.hear(whole(4)).size, true, "a roll is heard as many strokes");
+});
+
+test("whatever a knife does to whatever it is given, it is still pieces of tape", () => {
+  const rand = random("knives"), env = { knife: whole(7), other: timed(notes`-:3 5:1/2 4:4 1:1/2`.loop(28), whole(7).len) }, moves = knifeMoves(7);
+  for (let i = 0; i < 300; i++) {
+    let term = "knife";
+    for (let k = 0; k < 6; k++) term = rewritten(rand, term, rand.pick([...DRUMMER, ...MADMAN]), moves) ?? term;
+    const line = made(term, { env, moves });
+    for (const e of line.events) assert.match(e.hit, /^[a-pA-P]/, spelled(term));
+  }
+});
+
 test("a foot finds the floor, whatever is done to the tape", () => {
   for (const song of SONGS.slice(0, 40)) {
-    const tapes = song.beats.map(({ beat, kit, bpm }) => tape(beat, kit, { bpm }));
-    for (const { line } of song.knives) {
-      const t = taped(line, song.M, tapes);
+    for (const { line, tape: t } of song.knives) {
       assert.ok(t.len.is(line.len));
       for (let b = 0; b < t.len; b++) if (b % song.M < 2) assert.ok(t.events.some((e) => e.at.is(b)), `beat ${b}`);
       t.events.forEach((e, i) => { const next = t.events[i + 1]; if (next) assert.ok(next.at >= e.at.plus(e.dur) - 1e-9, "one piece at a time"); });

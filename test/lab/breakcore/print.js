@@ -1,6 +1,7 @@
 // node test/lab/breakcore/print.js N...: songs as what they are: every generation, the rule that made it, and its line; and how often each rule was used.
 import { spelled, unlike } from "../../../music/grow.js";
 import { random } from "../../../music/random.js";
+import { differ } from "../../../music/breakcore.js";
 import { decided, lives } from "../../../songs/breakcore.js";
 
 const text = (e) => (e.hit ? `${e.hit}${e.dur.is(1 / 2) ? "" : `:${e.dur}`}` : `${e.over ? "^" : ""}${e.degree}${"'".repeat(Math.max(0, e.oct ?? 0))}${",".repeat(Math.max(0, -(e.oct ?? 0)))}:${e.dur}`);
@@ -10,9 +11,9 @@ for (const n of process.argv.slice(2)) {
   console.log(`\n==== ${n}: ${about.kind}, ${about.bpm}, ${about.key}, ${about.guest.name}; ${about.scenes.join(" ")}; lives in ${(performance.now() - t).toFixed(0)} ms, ${it.learnt.length} rules born`);
   for (const [i, { beat, kit }] of it.beats.entries()) console.log(`${i ? "the other" : "the break"} (${kit})  ${[...new Map(beat.events.map((e) => [e.hit, e.src.text]))].map(([h, x]) => `${h} ${x}`).join("   ")}`);
   for (const who of ["knives", "tunes", "lows"]) it[who].forEach((x, i) => {
-    const far = who === "knives" ? it.apart(x.line, it.knives[0].line) : unlike(x.line, it[who][0].line);
-    if (who === "knives" && i === it.early + 1) console.log("   ---- the rules change ----");
-    console.log(`${who.slice(0, -1)} ${i}  ${x.by ?? (i ? "(stands still)" : "(the seed)")}  step ${x.step.toFixed(2)} from home ${far.toFixed(2)}\n   ${spelled(x.term)}\n   ${line(who === "tunes" ? it.sung[i] : x.line, it.M)}${who === "tunes" ? `\n   over ${it.overs[i].events[0].src.text}` : ""}`);
+    const far = who === "knives" ? differ(x.heard, it.knives[0].heard) : unlike(x.line, it[who][0].line);
+    if (who === "knives" && i === it.early + 1) console.log("   ---- the rules change, and the knife cuts its own tape ----");
+    console.log(`${who.slice(0, -1)} ${i}  ${x.by ?? (i ? "(stands still)" : "(the seed)")}  step ${(who === "knives" && i ? differ(x.heard, it.knives[i - 1].heard) : x.step).toFixed(2)} from home ${far.toFixed(2)}\n   ${spelled(x.term)}\n   ${line(who === "tunes" ? it.sung[i] : x.line, it.M)}${who === "tunes" ? `\n   over ${it.overs[i].events[0].src.text}` : ""}`);
   });
 }
 const used = { knives: new Map(), tunes: new Map(), lows: new Map() };
