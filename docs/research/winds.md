@@ -33,8 +33,8 @@ little over 2 kHz; over its break a clarinet has its even harmonics. *Used:* as 
 Eleven clarinettists. Between tongued notes the tongue is on the reed for 37 ms (± 14), however
 fast or loud. Attacks take 33 to 48 ms, shorter when loud; short notes die in 82 to 152 ms. A
 tongue stops all high harmonics at once and leaves the low odd ones to ring; a breath that
-ends takes them off from the top. *Not used yet:* it is why the
-gaps between our tongued notes are being tried against the chorales.
+ends takes them off from the top. *Not used:* the gaps
+between our tongued notes are as deep as players have them already, see below.
 
 **A. Almeida, J. Lemare, M. Sheahan and others, 2010.** [Clarinet parameter cartography](https://newt.phys.unsw.edu.au/jw/reprints/clarinetcartography.pdf).
 A machine that blows a clarinet: what sounds depends on how one got there, and players
@@ -116,8 +116,8 @@ and loud (correlation 0.5 to 0.7), so it is the fingering; 2.8 dB on a flute and
 is the lips; 1.4 to 2.9 dB on brass and much the same for neighbours (0.8 to 0.9). It is not the same for
 two instruments: one oboe's tells 14 % of what is left in another's, a bassoon's 6 %, a clarinet's or a flute's nothing.
 
-**Between two notes of a chorale** the sound dips 11 to 19 dB and is more than 3 dB down for 70 ms (oboe, horn,
-trumpet), 90 (flute, clarinet), 140 to 150 (trombone, tuba).
+**Between two notes of a chorale** the sound dips 15 to 22 dB (medians of 28 to 180 gaps an instrument, ten chorales), and ours, as they
+are, by the same: within 3 dB on every instrument, on both halves of the chorales. (An earlier look at fewer of them had said 11 to 19, and so that ours were too deep.)
 
 ## Tried and dropped
 
@@ -139,6 +139,10 @@ otherwise; about 0.3 either way is luck.
 - **An oboe's vibrato as wide and quick as Remley's preferred ones** (5.4 a second, 15 cents each way for 4.8 and 9). Farther off in
   both on both oboists: VSCO 2's rocks 4.8 times a second and 11 cents from top to bottom, where ours went from 13 to 20; the chorales' 2 cents, where
   ours went from 6 to 9. What is still wrong is that ours is always 13 there and his 8 to 16.
+- **Shallower gaps between tongued notes:** a tongue shut for less than 12 ms, or one that stops the note more slowly than in 9. Chosen on five
+  chorales, `stopped in 0.018` was nearer on the five others, 3.58 to 3.47 dB off over all, and passed the rule set for it. It is not taken: the rule
+  asked for the mean distance and not for the fault. On those five the players' gaps are 19, 17, 22, 15, 15, 22 and 17 dB deep (flute, oboe, clarinet, horn, trumpet,
+  trombone, tuba), ours 19, 17, 22, 18, 17, 22 and 18, and with the change 13, 11, 16, 12, 11, 17 and 13. There was nothing to cure.
 - **Slurs of brass that catch the notes between:** written, twelve lines, and never held against a slur.
 - **A recorder fitted to an alto and a soprano.** Harmonics of a tenor kept back 7.7 to 5.9 dB off, of a bass 6.3 to 7.6; the whole
   note, tenor 9.9 to 9.5 plain and 9.7 to 10.3 with vibrato, bass 9.3 to 10.8. A bass's lowest notes have their second
