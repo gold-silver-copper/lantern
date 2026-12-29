@@ -4,7 +4,7 @@
 // is rewritten a word at a time, and it all goes further from the key it began in.
 // Then it remembers. The tune comes home as it was, and what it had become is sung over it.
 import { answers, chords, hats, hits, join, kicked, low808, notes, readKey, rest, riff, riffs, song, stack, stomped, tape, under, soundsAt } from "../music/index.js";
-import { BREAKS, SAYS, cut, fits, heard, hook, hush, keyUp, legato, phrased, room, told } from "../music/cut.js";
+import { BREAKS, SAYS, cut, fits, heard, hook, hush, keyUp, room, told } from "../music/cut.js";
 import { bass, bell, cello, choir, clarinet, clean, drums, epiano, erhu, flute, guitar, harp, haze, marimba, nylon, oboe, piano, pluck, reese, strings, sub808, sweeps, vibraphone, viola, violin } from "../players/index.js";
 
 const each = (t, f) => join(t.bars().map(f));
@@ -164,16 +164,15 @@ export default function living(rand) {
   const arrive = [...(rand.chance(0.5) ? [low, ["beat"]] : [["beat", ...low]]), ...later];
   // How long it stays with each, and at home.
   const pace = rand.pick([8, 8, 8, 8, 8], [8, 8, 4, 4, 8], [4, 8, 8, 4, 8], [8, 4, 8, 4, 8]), stay = rand.pick(8, 16, 16);
-  const sung = (t) => legato(phrased(t));
   // (Who is high already is joined from below.)
-  const lead = rand.pick(LEADS[kind]), both = stack(sung(theme), theme.octave(lead.octave > 4 ? -1 : 1).loud(0.55));
+  const lead = rand.pick(LEADS[kind]), both = stack(theme, theme.octave(lead.octave > 4 ? -1 : 1).loud(0.55));
 
   const about = {
     title: `${rand.pick("a", "the", "one", "every")} ${rand.pick("slow", "small", "second", "patient", "salt", "green", "moving", "borrowed", "restless", "seventh", "quiet", "glad", "unfinished")} ${rand.pick("animal", "river", "garden", "engine", "weather", "letter", "tooth", "tide", "window", "machine", "orchard", "mirror", "ladder", "season", "stranger", "question")}`,
     kind, bpm: rand.int(...bpm), key: begins, master: { loud: 0, room: 2.8, dark: 0.38, echo: 0.75, top: -2 },
   };
   const everyone = {
-    ...band, tune: [lead, (way, n, t) => sung(t).octave(reach(n))],
+    ...band, tune: [lead, (way, n, t) => t.octave(reach(n))],
     other: [rand.pick(OTHERS), (way, n, t) => answers(rand.fork(`a${n}`), t, way, { step: n % 2 ? 1 / 2 : 1 / 4, up: n % 3 ? 7 : 0 })],
     bed: [rand.pick(BEDS), (way) => way], second: [strings("violin", { level: -9, players: 3 }), (way, n, t) => counter(way, t)],
   };
@@ -188,13 +187,13 @@ export default function living(rand) {
     const quiet = (over, more) => ({ bars: 4, heat: 0.36, over, bed: over, ...more });
     const rise = (from) => join(rest(from), hits({ rise: "x" }, from ? 8 : 16));
     const scenes = {
-      seed: () => quiet(home, i ? { name: "a seed", tune: join(sung(theme.take(8)), sung(theme.skip(24))), pace: [0.96, 0.6] } : { name: "a seed", bars: 8, heat: 0.38, tune: sung(theme) }),
+      seed: () => quiet(home, i ? { name: "a seed", tune: join(theme.take(8), theme.skip(24)), pace: [0.96, 0.6] } : { name: "a seed", bars: 8, heat: 0.38, tune: theme }),
       // Tried aloud: two bars as they were, the same two as they might be.
       ask: () => { const [was, may] = [0, 1].map((k) => [grown[i + k].tune, ways[i + k]].map((x) => x.take(8))); return { name: `what if it were ${asked(grown[i + 1].name)}?`, bars: 4, heat: 0.42, over: ways[i], key: key(i), other: join(was[0], may[0]).octave(reach(i)), bed: join(was[1], may[1]), gap: 1 }; },
       yes: () => { i++; const last = i === times; return { name: grown[i].name, bars: pace[i - 1], heat: last ? Math.max(0.92, heat()) : heat(), ...together(i), air: last ? hits({ boom: "x" }, 32) : null }; },
       // All of them go along with it for two bars, and stop.
       no: () => { const { instead } = grown[i + 1], tune = join(grown[i].tune.take(8), instead.tune.slice(8, 16)); return hush({ name: `${instead.name}? no`, bars: 4, heat: Math.max(0.5, heat()), ...together(i, i ? { tune } : { tune, who: low }) }, 14, 2); },
-      doubts: () => ({ name: "it was simpler before", bars: 4, heat: 0.4, over: home, tune: sung(theme.take(16)), other: home.arp(1, [0, 2, 1, 2]) }),
+      doubts: () => ({ name: "it was simpler before", bars: 4, heat: 0.4, over: home, tune: theme.take(16), other: home.arp(1, [0, 2, 1, 2]) }),
       // One has a bar and the other the next, and then half a bar each.
       argues: () => { const says = (n) => each(grown[i - n].tune, (b, k) => (k > 3 ? (n ? join(rest(2), b.take(2)) : b.take(2).lasting(4)) : k % 2 === n ? b : rest(4))).octave(reach(i)); return { name: "two of one mind", bars: 8, heat: Math.max(0.66, heat()), ...together(i), tune: says(0), other: says(1), second: null }; },
       alone: () => quiet(ways[i], { key: key(i), gap: 1, ...(i ? { name: "alone with it", other: join(grown[i].tune.take(8), theme.skip(24)).octave(reach(i)), air: rise(0) } : { name: "somebody hums", bars: 8, other: theme }) }),
@@ -202,12 +201,12 @@ export default function living(rand) {
       remembers: () => { const [, second, third] = theme.events; return quiet(chords`VI | VI | iv | iv | v | v`, { name: "how did it go", bars: 6, heat: 0.34, other: join(theme.take(second.at).lasting(8), theme.take(third.at).lasting(8), theme.take(4), theme.take(4).loud(1.2)), air: rise(16), gap: 1 }); },
       // Every thought unthought, the last first, quicker and quicker.
       undoes: () => { const back = (f) => join(grown.slice(1).map((_, k) => f(i - k).take(k < 2 ? 8 : 4))), over = back((n) => ways[n]); return quiet(over, { name: "and take it all back", bars: over.len / 4, heat: 0.72, tune: back((n) => grown[n].tune), low: band.iron ? null : over.roots(), beat: back((n) => band.beat[1](ways[n], n, theme, rand)), gap: 2 }); },
-      softly: () => quiet(home, { name: "home", bars: 8, heat: 0.4, tune: sung(theme), other: home.arp(1 / 2, [0, 2, 1, 3]) }),
+      softly: () => quiet(home, { name: "home", bars: 8, heat: 0.4, tune: theme, other: home.arp(1 / 2, [0, 2, 1, 3]) }),
       // What it became goes on, and under it the old tune begins.
-      overlaid: () => quiet(home, { name: "under it all the time", bars: 8, heat: 0.7, other: fits(far, home), tune: join(rest(16), sung(theme).skip(16)), beat: band.beat[1](home, 1, theme, rand), gap: 1 }),
-      home: () => { const first = (one, then) => (stay > 8 ? join(one, then) : then); return { name: "home, and what it became", bars: stay, heat: 1, ...together(0, { who: arrive.flat() }), tune: first(sung(theme), both), other: join(fits(far, home), fits(grown[Math.ceil(times / 2)].tune, home)), bed: home, second: first(rest(32), counter(home, theme)), air: hits({ boom: "x", fall: "x" }, 32) }; },
+      overlaid: () => quiet(home, { name: "under it all the time", bars: 8, heat: 0.7, other: fits(far, home), tune: join(rest(16), theme.skip(16)), beat: band.beat[1](home, 1, theme, rand), gap: 1 }),
+      home: () => { const first = (one, then) => (stay > 8 ? join(one, then) : then); return { name: "home, and what it became", bars: stay, heat: 1, ...together(0, { who: arrive.flat() }), tune: first(theme, both), other: join(fits(far, home), fits(grown[Math.ceil(times / 2)].tune, home)), bed: home, second: first(rest(32), counter(home, theme)), air: hits({ boom: "x", fall: "x" }, 32) }; },
       // It is the seed again; but one bar of it has been somewhere.
-      after: () => quiet(join(home.take(12), chords`i`), { name: "a seed that has been somewhere", [rand.pick("tune", "other")]: sung(join(theme.take(8), fits(far, home).slice(8, 12), theme.skip(28))), pace: [0.96, 0.6] }),
+      after: () => quiet(join(home.take(12), chords`i`), { name: "a seed that has been somewhere", [rand.pick("tune", "other")]: join(theme.take(8), fits(far, home).slice(8, 12), theme.skip(28)), pace: [0.96, 0.6] }),
     };
     for (const step of steps) yield scenes[step]();
   });
