@@ -12,7 +12,7 @@ let failed = 0;
 const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`${holds ? "holds" : "FAILS"}  ${what}${seen === "" ? "" : `  (${seen})`}`); };
 
 const f = await firefox();
-const state = () => f.run(() => ({ ...lantern.host.status, say: document.getElementById("say").textContent, wrong: document.getElementById("say").className, title: document.title, cost: lantern.host.cost, now: lantern.host.now?.id ?? 0, code: document.getElementById("code").value.length }));
+const state = () => f.run(() => ({ ...lantern.host.status, say: document.getElementById("say").textContent, wrong: document.getElementById("say").className, title: document.title, cost: lantern.host.cost, now: lantern.host.now?.song.id ?? 0, code: document.getElementById("code").value.length }));
 const until = async (test, ms = 12000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const s = await state(); if (test(s)) return s; } return null; };
 const type = (from, to) => f.run((a, b) => { const c = document.getElementById("code"); if (!c.value.includes(a)) throw new Error(`no ${a}`); c.value = c.value.replace(a, b); c.dispatchEvent(new Event("input")); }, from, to);
 /** The page's thread held for `ms` each `every`, for so many seconds. */
@@ -46,7 +46,7 @@ try {
       let [lit, placed] = [0, 0];
       for (let i = 0; i < 20; i++) {
         const page = stage.page(stage.at);
-        for (const s of stage.on.values()) if (host.frame >= s.f) { lit++; if (page.places.has(`${s.p}/${s.what}/${s.t}`) || page.places.has(`${s.p}/${s.what}/${s.t}/*`)) placed++; }
+        for (const s of stage.on.values()) if (host.frame >= s.f) { lit++; if (page.places.has(`${s.p}/${s.what}/${s.t}`)) placed++; }
         await new Promise((r) => setTimeout(r, 60));
       }
       return { trace: !!host.trace(host.frame), lit, placed, cost: stage.cost, lines: stage.page(stage.at).lines.length };
@@ -96,7 +96,7 @@ try {
   await wait(1500);
   const a = await state();
   let began = Date.now();
-  await type("6:3 5:1", "8:3 7:1");
+  await type("10:3/2 8:1/2", "9:3/2 8:1/2");
   const b = await until((s) => s.now > a.now);
   check("an edit is heard from the next bar or the one after", b && b.lost === a.lost && /^Heard from bar \d+/.test(b.say), b && `${b.say} ${Date.now() - began} ms after the last key, the typing pause of 450 ms among them`);
 
@@ -110,25 +110,25 @@ try {
     await type(to, from);
     check("       and mended it plays again", await until((s) => s.now > c.now && s.wrong !== "bad"));
   };
-  await bad("a slip of the hand is told, with its line, and the music goes on", "3:2 1:2 |", "3:2 1:3 |", /bar line at beat 9/);
-  await bad("so is a word JavaScript cannot read", "let tune = theme;", "let tune = = theme;", /./);
-  await bad("a loop without an end is ended", "let tune = theme;", "let tune = theme; for (;;);", /never finished/, 9000);
+  await bad("a slip of the hand is told, with its line, and the music goes on", "3:1/2 1:2 |", "3:1/2 1:3 |", /bar line at beat 9/);
+  await bad("so is a word JavaScript cannot read", "let heat = 0.6;", "let heat = = 0.6;", /./);
+  await bad("a loop without an end is ended", "let heat = 0.6;", "let heat = 0.6; for (;;);", /never finished/, 9000);
   await bad("a player that never comes back is ended", "bed: pad() },", "bed: { ...pad(), make: () => ({ note() {}, run() { for (;;); } }) } },", /writes no sound/, 9000);
-  await bad("a song cannot fetch", "let tune = theme;", `let tune = theme; fetch("${site}index.html").then(() => { throw 1; }, () => { throw new Error("held: no network"); }).catch((e) => postMessage({ fault: e.message }));`, /held: no network/);
-  await bad("nor by a socket", "let tune = theme;", `let tune = theme; { let s; try { s = new WebSocket("ws://localhost:${server.address().port}/"); s.onerror = () => postMessage({ fault: "held: no socket" }); } catch { postMessage({ fault: "held: no socket" }); } }`, /held: no socket/);
+  await bad("a song cannot fetch", "let heat = 0.6;", `let heat = 0.6; fetch("${site}index.html").then(() => { throw 1; }, () => { throw new Error("held: no network"); }).catch((e) => reportError(e));`, /held: no network/);
+  await bad("nor by a socket", "let heat = 0.6;", `let heat = 0.6; { let s; try { s = new WebSocket("ws://localhost:${server.address().port}/"); s.onerror = () => reportError(new Error("held: no socket")); } catch { reportError(new Error("held: no socket")); } }`, /held: no socket/);
   await bad("nor import from elsewhere", 'from "../players/index.js"', `from "${site}players/index.js"`, /there is no/);
-  await bad("nor while it runs", "let tune = theme;", `let tune = theme; import("${site}players/index.js").then(() => postMessage({ fault: "OPEN" }), () => postMessage({ fault: "held: no import" }));`, /held: no import/);
-  await bad("nor see the page or keep anything", "let tune = theme;", `let tune = theme; { let kept = "none"; try { indexedDB.open("x"); kept = "indexedDB"; } catch {} if (typeof document !== "undefined" || self.origin !== "null" || kept !== "none") throw new Error("OPEN " + self.origin + kept); throw new Error("held: " + self.origin); }`, /held: null/);
+  await bad("nor while it runs", "let heat = 0.6;", `let heat = 0.6; import("${site}players/index.js").then(() => reportError(new Error("OPEN")), () => reportError(new Error("held: no import")));`, /held: no import/);
+  await bad("nor see the page or keep anything", "let heat = 0.6;", `let heat = 0.6; { let kept = "none"; try { indexedDB.open("x"); kept = "indexedDB"; } catch {} if (typeof document !== "undefined" || self.origin !== "null" || kept !== "none") throw new Error("OPEN " + self.origin + kept); throw new Error("held: " + self.origin); }`, /held: null/);
   await bad("a player that fails is told", "bed: pad() },", "bed: { ...pad(), make: () => ({ note() {}, run() { throw new Error(\"my own fault\"); } }) } },", /my own fault/);
   await bad("so is one whose sound is no number", "bed: pad() },", "bed: { ...pad(), make: () => ({ note() {}, run(L) { L.fill(NaN); } }) } },", /bed writes sound that is no number/);
 
   // One that fails while it is heard: silence, said plainly, and it can be begun again.
   const late = await state();
-  await type("let tune = theme;", 'let tune = theme; setTimeout(() => postMessage({ fault: "too late" }), 6000);');
+  await type("let heat = 0.6;", 'let heat = 0.6; setTimeout(() => reportError(new Error("too late")), 6000);');
   const heard = await until((s) => s.now > late.now);
   const gone = await until((s) => /too late/.test(s.say), 9000);
   check("a version that fails while it is heard does not say that another goes on", heard && gone && gone.now === 0 && !/goes on/.test(gone.say), gone?.say);
-  await type('let tune = theme; setTimeout(() => postMessage({ fault: "too late" }), 6000);', "let tune = theme;");
+  await type('let heat = 0.6; setTimeout(() => reportError(new Error("too late")), 6000);', "let heat = 0.6;");
   check("       and mended it plays again", await until((s) => s.now > 0 && s.wrong !== "bad"));
 
   const wavs = await f.run(async () => { const t = performance.now(); const { chunks, score } = await lantern.host.whole("trap", await (await fetch("songs/trap.js")).text(), "trap/2"); return { frames: chunks.reduce((n, [l]) => n + l.length, 0), want: score.frames, ms: performance.now() - t }; });

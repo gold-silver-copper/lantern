@@ -5,41 +5,33 @@
 // Songs are programs, and somebody else may have written one. They run here: a
 // frame with no origin of its own (sandbox="allow-scripts"), which may not
 // fetch anything, and in it a worker for each version, which can be ended.
-const urls = new Map();
-const workers = new Map();
+const urls = new Map(), workers = new Map();
 let files = {};
 
-const resolve = (from, to) => new URL(to, `http://x/${from}`).pathname.slice(1);
+/** One of the engine's files as a module's address. */
+const module = (path) => urls.get(path) ?? urls.set(path, link(path, files[path])).get(path);
 
 /** A module as a blob, each file it imports made one first. */
-function link(path, text, chain = []) {
-  if (chain.includes(path)) throw new Error(`${path} imports itself`);
-  return URL.createObjectURL(new Blob([text.replace(/^(\s*(?:import|export)\b[^"';]*?\bfrom\s*|\s*import\s*)(["'])([^"']+)\2/gm, (_, say, quote, to) => {
-    const at = /^\.\.?\//.test(to) ? resolve(path, to) : "";
-    if (!(at in files)) throw new Error(`there is no "${to}" to import (there are ../music/index.js and ../players/index.js)`);
-    if (!urls.has(at)) urls.set(at, link(at, files[at], [...chain, path]));
-    return say + quote + urls.get(at) + quote;
-  })], { type: "text/javascript" }));
+const link = (path, text) => URL.createObjectURL(new Blob([text.replace(/^(\s*(?:import|export)\b[^"';]*?\bfrom\s*|\s*import\s*)(["'])([^"']+)\2/gm, (_, say, quote, to) => {
+  const at = /^\.\.?\//.test(to) ? new URL(to, `http://x/${path}`).pathname.slice(1) : "";
+  if (!(at in files)) throw new Error(`there is no "${to}" to import (there are ../music/index.js and ../players/index.js)`);
+  return say + quote + module(at) + quote;
+})], { type: "text/javascript" }));
+
+/** A worker for a song; from then on it and the page speak through `port`. */
+function open({ id, name, code, seed }, port) {
+  try {
+    const url = link(`songs/${name}.js`, code);
+    const worker = new Worker(module("engine/worker.js"), { type: "module" });
+    workers.set(id, worker);
+    worker.postMessage({ url, seed }, [port]);
+  } catch (e) { port.postMessage({ fault: e.message }); }
 }
 
 addEventListener("message", ({ data, source, ports }) => {
   if (source !== parent) return;
-  if (data.files) { files = data.files; urls.set("engine/worker.js", link("engine/worker.js", files["engine/worker.js"])); parent.postMessage({ linked: true }, "*"); return; }
-  const { id } = data;
-  if (data.open !== undefined) {
-    const { seed } = data;
-    let song;
-    try { song = link(`songs/${data.name}.js`, data.open); }
-    catch (e) { parent.postMessage({ id, fault: e.message, line: null }, "*"); return; }
-    const worker = new Worker(urls.get("engine/worker.js"), { type: "module" });
-    workers.set(id, worker);
-    worker.onmessage = ({ data }) => {
-      if (data.here) worker.postMessage({ song, seed });
-      else parent.postMessage({ ...data, id }, "*");
-    };
-    worker.onerror = (e) => { e.preventDefault(); parent.postMessage({ id, fault: e.message || "the song could not be read", line: e.lineno || null }, "*"); };
-  } else if (data.begin !== undefined) workers.get(id)?.postMessage({ begin: data.begin, ahead: data.ahead, trace: data.trace, port: ports[0] }, [ports[0]]);
-  else if (data.close) { workers.get(id)?.terminate(); workers.delete(id); }
+  if (data.files) files = data.files;
+  else if (data.close) { workers.get(data.close)?.terminate(); workers.delete(data.close); }
+  else open(data, ports[0]);
 });
-parent.postMessage({ up: true }, "*");
 </script>

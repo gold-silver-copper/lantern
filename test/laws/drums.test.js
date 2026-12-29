@@ -1,7 +1,7 @@
 // What has to be true of every kit, whatever it sounds like.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drums, sweeps } from "../../players/drums.js";
+import { drums, sweeps } from "../../players/index.js";
 import { KITS } from "../../players/drums-kits.js";
 import { hits, tape } from "../../music/phrase.js";
 
@@ -51,12 +51,48 @@ for (const kit of Object.keys(WHOLE)) test(`${kit}: every drum is heard, alone a
   }
 });
 
-test("harder is louder, and on skins and metal brighter too", () => {
+test("harder is louder", () => {
   for (const [kit, hit] of [["studio", "snare"], ["studio", "kick"], ["studio", "tom"], ["metal", "crash"], ["march", "bass"], ["march", "suspended"], ["hand", "conga"], ["march", "timpani"]]) {
-    const at = [0.24, 0.66, 1].map((vel) => played(drums(kit), [{ hit, vel }], 1.5)[0]);
-    for (let i = 1; i < 3; i++) assert.ok(energy(at[i]) > 2 * energy(at[i - 1]), `${kit} ${hit}: louder`);
-    assert.ok(bright(at[2]) > bright(at[0]) * 1.05, `${kit} ${hit}: ${bright(at[0])}, then ${bright(at[2])}`);
+    const at = [0.24, 0.66, 1].map((vel) => energy(played(drums(kit), [{ hit, vel }], 1.5)[0]));
+    for (let i = 1; i < 3; i++) assert.ok(at[i] > 2 * at[i - 1], `${kit} ${hit}: ${at}`);
   }
+});
+
+/** How much brighter (log) a full stroke is than a soft one, and how sure that is: means of many takes each (32; of a plate, which is slow to make, 12), since one real stroke differs from the next by as much as force does. */
+function brightens(drum) {
+  const many = drum.d?.direct ? 12 : 32;
+  const [soft, hard] = [0.24, 1].map((vel) => {
+    const all = Array.from({ length: many }, (_, k) => { const [L, R] = drum.make(RATE, vel, 1 + k * 13 + Math.round(vel * 50) * 101, drum.pitch); return Math.log(bright(L.map((x, i) => x + R[i]).subarray(0, RATE))); });
+    const mean = all.reduce((a, b) => a + b) / many;
+    return { mean, error: all.reduce((a, b) => a + (b - mean) ** 2, 0) / (many - 1) / many };
+  });
+  return { by: hard.mean - soft.mean, error: Math.sqrt(soft.error + hard.error) };
+}
+// Where real ones show no trend none is asked for, only that hard is no duller. A conga (VSCO 2, two takes each at three
+// strengths) is at 8.9 and 5.5, 9.3 and 8.6, 7.4 and 9.6 e-4; a darbuka's rim strokes (VCSL, four of them) change by -0.2 (log), +0.3, -1.1 and +0.1;
+// rides (three DrumGizmo kits, Iowa's 21 inch) by +0.3, 0, +0.1 and -0.1.
+const LEVEL = new Set(["conga", "tek", "ka", "ride"]);
+const clearly = ({ by, error }, level = false) => (level ? by > -2 * error : by > 0.05 && by > 3 * error);
+
+test("a harder stroke is a brighter one, on every skin and all metal", () => {
+  const not = [];
+  for (const kit of ["studio", "metal", "break", "blast", "heavy", "march", "hand"]) for (const [hit, drum] of Object.entries(KITS[kit].hits)) {
+    // (What is no skin or plate: rolls are of others, claps are hands and a circuit, a shaker is seeds.)
+    if (drum.roll || ["claps", "clap", "shaker"].includes(hit)) continue;
+    const b = brightens({ ...drum, d: { ...drum.d, lasts: 1 } });
+    if (!clearly(b, LEVEL.has(hit))) not.push(`${kit} ${hit}: ${b.by.toFixed(3)} +- ${b.error.toFixed(3)}`);
+  }
+  assert.deepEqual(not, []);
+});
+
+test("and that law hears a drum whose sound does not change with force", () => {
+  for (const [kit, hit] of [["studio", "snare"], ["studio", "tom"], ["metal", "crash"]]) {
+    const drum = { ...KITS[kit].hits[hit], d: { ...KITS[kit].hits[hit].d, lasts: 1 } };
+    assert.ok(!clearly(brightens({ make: (rate, vel, seed) => drum.make(rate, 0.66, seed) })), `${kit} ${hit}`);
+  }
+  // (Nor does one that grows duller pass where only "no duller" is asked.)
+  const conga = KITS.hand.hits.conga;
+  assert.ok(!clearly(brightens({ make: (rate, vel, seed) => conga.make(rate, 1.24 - vel, seed) }), true));
 });
 
 test("no stroke is the one before it again", () => {

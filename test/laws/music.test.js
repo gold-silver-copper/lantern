@@ -1,14 +1,16 @@
 // What has to be true of every song and player, whatever it sounds like.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { q } from "../../music/time.js";
 import { chords, hits, inBars, join, notes, rest, stack, tape } from "../../music/phrase.js";
 import { perform, song, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
 import { SONGS } from "../../songs/index.js";
 import { parallels, sounding } from "../../music/counterpoint.js";
-import { bass, clean, drums, epiano, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
+import { bass, clean, drums, epiano, gaida, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
+import { sources } from "../../studio/host.js";
 import { view } from "../../engine/view.js";
 
 const GENRES = SONGS.filter((s) => s.numbered).map((s) => s.file);
@@ -60,10 +62,14 @@ test("the same seed is the same song, and another is another", async () => {
   for (const g of GENRES) {
     const [a, b, c] = [perform(await of(g, 5)), perform(await of(g, 5)), perform(await of(g, 6))];
     assert.deepEqual(view(a), view(b));
+    const once = await of(g, 5);
+    assert.deepEqual(view(perform(once)), view(perform(once)), `${g} is the same song when it is told again`);
     assert.notDeepEqual(view(a).lit, view(c).lit);
     const made = await of(g, 5);
     const [x, y] = [played(made, 3, a.sections[2].f), played(made, 3, a.sections[2].f)];
-    assert.deepEqual(x, y, `${g} sounds the same twice`);
+    // (Counted, not compared whole: to print how two long sounds differ takes all the memory there is.)
+    const differ = x.reduce((n, side, k) => n + side.reduce((m, v, i) => m + (v === y[k][i] ? 0 : 1), 0), 0);
+    assert.equal(differ, 0, `${g}: ${differ} samples are not the same the second time`);
   }
 });
 
@@ -234,6 +240,11 @@ test("a wobble's mouth turns as often as it is asked", () => {
   }
 });
 
+test("the page has every file a song imports", async () => {
+  const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8"), files = await sources(read);
+  for (const { file } of SONGS) for (const [, path] of (await read(`songs/${file}.js`)).matchAll(/\bfrom\s*["']\.\.\/([^"']+)["']/g)) assert.ok(path in files, `${file} imports ${path}`);
+});
+
 test("a place gone to sounds as when it is played to", async () => {
   for (const g of GENRES) {
     const made = await of(g, 3);
@@ -279,6 +290,14 @@ test("who takes his time to begin after a silence is waited for", () => {
   const made = song({ bpm: 60, players: { x: slow } }, function* () { yield { bars: 2, x: notes`-:4 | 1:4` }; });
   const [L] = played(made, 8);
   assert.ok(rms(L, 223200, 232800) > 0.01);
+});
+
+test("a note held where one goes to is heard at once, and the next goes on from it", () => {
+  for (const [name, x] of Object.entries({ pad: pad(), gaida: gaida() })) {
+    const made = song({ bpm: 60, players: { x } }, function* () { yield { bars: 4, x: notes`1:12 | 2:4` }; });
+    const [through, [L]] = [played(made, 14)[0], played(made, 4, 10 * RATE)];
+    assert.ok(rms(L, 0, RATE) > 0.7 * rms(through, 10 * RATE, 11 * RATE), name);
+  }
 });
 
 test("every player can play what its songs ask of it", async () => {
