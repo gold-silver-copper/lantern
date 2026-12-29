@@ -11,7 +11,7 @@
 
 import { best, steps } from "./compose.js";
 import { rows } from "./counterpoint.js";
-import { grown, made, rulebook, unlike } from "./grow.js";
+import { grown, joined, made, rulebook, unlike } from "./grow.js";
 import { ground, journey, transposed } from "./old.js";
 import { Phrase, chordAt, inBars, join, soundsAt, stack } from "./phrase.js";
 import { readKey } from "./song.js";
@@ -214,7 +214,7 @@ export function agrees(x, old) {
  * thing one could not remember takes from it. `tune` is what it was, in a `mode`, for a voice that goes from
  * `low` to `high`. Somewhere it still has to say the bar it was known by.
  */
-export function kept({ tune, meter, mode, low = -3, high = 11 }) {
+export function kept({ tune, meter, mode, low = -2, high = 11 }) {
   const { scale } = readKey(`c ${mode}`), semis = (d) => scale[mod(d - 1, 7)] + 12 * Math.floor((d - 1) / 7);
   const bars = (x) => { const out = Array.from({ length: x.len / meter }, () => []); for (const e of x.events) out[Math.floor(e.at / meter)].push({ at: e.at % meter, degree: e.degree }); return out; };
   const [face] = bars(tune);
@@ -239,7 +239,7 @@ export function kept({ tune, meter, mode, low = -3, high = 11 }) {
     good -= 0.3 * Math.max(0, d.filter((v) => v === top).length - 2) + (all.slice(2, 4).some((bar) => bar.length <= 2) ? 0 : 0.8);
     good -= 3 * Math.max(0, 0.5 - much) + 2.5 * Math.max(0, much - 1.8);
     // One bar over and over is no tune; bars that rhyme are remembered.
-    good -= 0.7 * Math.max(0, 5 - new Set(all.map((bar) => bar.map((e) => `${e.at}/${e.degree}`).join())).size);
+    good -= 0.6 * Math.max(0, 6 - new Set(all.map((bar) => bar.map((e) => `${e.at}/${e.degree}`).join())).size);
     good -= 0.4 * Math.max(0, new Set(all.map((bar) => bar.map((e) => Math.round(12 * e.at)).join())).size - 5);
     return good - 1.5 * Math.max(0, 0.75 - Math.max(...all.map(alike)));
   };
@@ -334,27 +334,40 @@ export const closing = ({ old, young }) => join(old.slices(2)[0], young.slices(2
 // ---- A life, and the places it is told in ----
 
 /**
- * A tune's tellings, `many` of them from `start`. No two villages have the same rules to begin with (`rulebook`).
- * At telling `turn` nobody is left who sang it, and the rules themselves have changed: what they
- * did is done elsewhere or further by those who only heard of it, two things that followed
- * each other are done in one breath, and of the new ways (`then`) three are found. From there on the tune also learns
- * to go with what it was. `learnt` is given the rules that were born.
+ * A tune's tellings, `many` of them from `start`: `{ line, term, by }`. No two villages have the same rules to begin
+ * with (`rulebook`), and none does again what the last two did. At telling `turn` nobody is left who sang it, and the
+ * rules themselves have changed: what the first are said to have done is done elsewhere or further by those who only
+ * heard of it, two things that followed each other are done in one breath, and of the new ways (`then`) two are found.
+ * From there on the tune also learns to go with what it was. `learnt` is given the rules that were born.
  */
 export function centuries(rand, { start = "tune", tune, meter, mode, rules, many, turn = many >> 1, habits = new Map(), learnt = [], deep, high }) {
-  const usual = { env: { tune }, moves: MOVES[meter], most: 44, tries: 34, habits, falls: 1 };
-  const first = made(start, usual), good = kept({ tune: first, meter, mode, low: deep, high }), half = Math.min(many, Math.max(3, turn)), born = [];
-  const own = rulebook(rand.fork("book"), ruled(rules.first), { lost: 1, bent: 2, born: 1, keep: [RULES.settled.name, RULES.hymn.name] });
-  const before = grown(rand.fork("first"), start, { ...usual, near: [0.14, 0.36], rules: own, many: half, reach: 0.45, good, learnt: born });
-  const often = (rule) => habits.get(rule.name) ?? 0;
-  const strays = own.filter(often).map(strayed).filter(Boolean), left = [...born];
-  // (Drawn thrice as often as what is only given: a song goes by what it has made of itself.)
-  const mine = [...strays, ...left];
-  const after = grown(rand.fork("then"), before.at(-1).term, {
-    ...usual, near: [0.14, 0.4], rules: [...rand.fork("given").shuffle(ruled(rules.then)).slice(0, 3), ...mine, ...mine, ...strays], learnt: left, many: many - half + 1, reach: 0.5,
-    good: (x) => good(x) + 2 * agrees(x, tune) - 2.5 * Math.max(0, 0.6 - unlike(x, first)),
-  });
-  learnt.push(...strays, ...left);
-  return [...before, ...after.slice(1)];
+  const usual = { env: { tune }, moves: MOVES[meter], most: 44, tries: 40, habits, many: 2, reach: 0.27 };
+  const first = made(start, usual), good = kept({ tune: first, meter, mode, low: deep, high }), half = Math.min(many - 1, Math.max(2, turn));
+  const book = rulebook(rand.fork("book"), ruled(rules.first), { lost: 1, bent: 2, born: 1, keep: [RULES.settled.name, RULES.hymn.name] });
+  const life = [{ term: start, line: first, by: null }], did = [];
+  let ways = book;
+  for (let k = 1; k < many; k++) {
+    if (k === half) {
+      const strays = ruled(rules.first).map(strayed).filter(Boolean);
+      learnt.push(...strays);
+      ways = [...rand.fork("given").shuffle(ruled(rules.then)).slice(0, 2), ...strays];
+    }
+    // (What was born here is drawn twice as often as what was given.)
+    const recent = did.slice(-2), pool = [...ways, ...learnt, ...learnt].filter((rule) => !recent.includes(rule));
+    const last = life.at(-1), wants = 0.2 + (0.55 * k) / (many - 1), born = [];
+    const likes = (x) => good(x) - 3 * Math.abs(unlike(x, first) - wants) - (life.slice(0, -1).some((o) => unlike(o.line, x) < 0.05) ? 1.5 : 0) + (k >= half ? 2 * agrees(x, tune) : 0);
+    const tries = (name, more) => grown(rand.fork(`${name} ${k}`), last.term, { ...usual, rules: pool, learnt: born, good: likes, ...more })[1];
+    // (Who has no good idea sleeps on it, and is not so particular in the morning.)
+    let next = tries("telling", { near: [0.14, 0.4], falls: 1 });
+    if (!next.by) next = tries("morning", { near: [0.1, 0.45], falls: 3 });
+    const { term, line, by } = next, rule = pool.find((r) => r.name === by), before = did.at(-1);
+    life.push({ term, line, by });
+    if (!rule) continue;
+    if (before && !before.both && !rule.both) born.push(joined(before, rule));
+    learnt.push(...born.filter((r) => !learnt.some((o) => o.name === r.name)));
+    did.push(rule);
+  }
+  return life;
 }
 
 /**
@@ -364,7 +377,7 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
 export function story(rand, { plan, lost = [], key, to, ages, low, hand, beat, ...life }) {
   const { meter } = life, [, mode] = key.split(" "), many = plan.at(-1).k + 1, habits = new Map(), learnt = [];
   const turn = plan.find((x) => x.k && lost.includes(x.name))?.k ?? many >> 1, tellings = centuries(rand, { ...life, mode, many, turn, habits, learnt }), modes = road(mode, to), at = (all, k) => all[Math.floor((k * all.length) / many)];
-  const follow = (who, seed) => grown(rand.fork(who), "it", { env: { it: seed.loop(4 * meter) }, moves: MOVES[meter], rules: Object.values(RULES), learnt: [...learnt], many: (many >> 1) + 1, near: [0.04, 0.55], reach: 0.55, falls: 1, tries: 24, habits, good: walked(seed, meter) });
+  const follow = (who, seed) => grown(rand.fork(who), "it", { env: { it: seed.loop(4 * meter) }, moves: MOVES[meter], rules: Object.values(RULES), learnt: [...learnt], many: (many >> 1) + 1, near: [0.04, 0.55], reach: 0.55, falls: 1, tries: 14, habits, good: walked(seed, meter) });
   const others = Object.entries({ low, hand, beat }).filter(([, seed]) => seed).map(([who, seed]) => [who, follow(who, seed)]);
   return tellings.map(({ line, by, term }, k) => {
     const now = at(modes, k), way = AGES[k === turn ? "drone" : at(ages, k)](line, now, meter), figures = Object.fromEntries(others.map(([who, lives]) => [who, lives[k >> 1].line]));
@@ -396,7 +409,9 @@ export function planned(rand, forms, { meter, bpm }) {
     });
   };
   const seconds = (plan) => (plan.reduce((n, x) => n + x.bars, 0) * meter * 60) / bpm;
-  return best(12, one, (plan) => -Math.max(0, seconds(plan) - 200, 110 - seconds(plan)));
+  /** One scene twice on end is one scene too many. */
+  const again = (plan) => plan.filter((x, i) => x.name === plan[i - 1]?.name).length;
+  return best(12, one, (plan) => -Math.max(0, seconds(plan) - 200, 110 - seconds(plan)) - 100 * again(plan));
 }
 
 /** The sections of a plan: `scenes[name](telling, how often it has been)`, one leading to the next by one of `ways`. */

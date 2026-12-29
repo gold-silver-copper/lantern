@@ -35,7 +35,7 @@ test("whatever the rules make of a tune or a beat is as long, keeps to its bars,
 });
 
 test("each telling can be followed from the last, and the newest is far from the oldest", () => {
-  for (const { life } of all) life.slice(1).forEach((t, i) => assert.ok(unlike(t.tune, life[i].tune) <= 0.4 + 1e-9, `${t.by}: ${spelled(t.term)}`));
+  for (const { life } of all) life.slice(1).forEach((t, i) => assert.ok(unlike(t.tune, life[i].tune) <= 0.45 + 1e-9, `${t.by}: ${spelled(t.term)}`));
   const far = all.map(({ tune, life }) => unlike(life.at(-1).tune, tune));
   assert.ok(mean(far) > 0.45 && far.filter((x) => x > 0.25).length > 54, `${far.map((x) => x.toFixed(2))}`);
   assert.ok(mean(all.map(({ life }) => life.slice(1).filter((t) => !t.by).length)) < 1, "it stands still");
@@ -136,6 +136,8 @@ test("a song makes rules of its own and goes by them, and two songs have not the
   assert.ok(mean(own) >= 2, `${mean(own)} steps a song by rules of its own`);
   assert.ok(own.filter((n) => n === 0).length <= 5, `${own}`);
   assert.ok(books.size > 50, `${books.size} books`);
+  // Nobody does what the last two did.
+  for (const { life } of all) life.forEach((t, i) => assert.ok(!t.by || (t.by !== life[i - 1]?.by && t.by !== life[i - 2]?.by), `${life.map((x) => x.by)}`));
   const far = strayed(RULES.lifted);
   assert.match(far.name, /elsewhere and further/);
   assert.deepEqual(far.to[3], ["one of", 3, -2]);
