@@ -499,12 +499,13 @@ export const choir = ({ parts = ["soprano", "alto", "tenor", "bass"], singers = 
 /** Low men on one note; with `undertone` the false folds sing along an octave under it, with `overtone` one partial whistles over it. */
 export const monks = ({ singers = 4, undertone = true, overtone = false, ...rest } = {}) => cast(Array.from({ length: singers * 2 }, (_, k) => ({
   kind: "man", low: 30, top: 60, size: 1.08, id: 90 + k, vibrato: 0.1, scoop: 0.5, effort: [0.25, 0.8], loose: 11, late: 0.01 + 0.05 * own(k, 5), glide: 1.8, catches: 2, spread: 1.5,
-  closes: undertone ? 0.55 + 0.3 * own(k, 6) : 0, overtone: overtone && k % singers === 0, pan: (((k * 3) % 8) / 7 - 0.5) * 1.1,
+  // (Against a Tuvan singer's partials, Bergevin and others 2020: 5 to 7 dB apart.)
+  rough: undertone ? 3 : 1, closes: undertone ? 0.55 + 0.3 * own(k, 6) : 0, overtone: overtone && k % singers === 0, pan: (((k * 3) % 8) / 7 - 0.5) * 1.1,
 })), { vowel: "o", each: singers, level: -8, trim: overtone ? -11 : -1.5, octave: 2, room: -7, cut: 40, ...rest });
 
 /** An old one who mostly whispers. */
 export const witch = ({ voiced = 0.25, ...rest } = {}) => cast(
-  few({ size: 0.97, whisper: 1 - voiced, old: 0.8, rough: 6, closes: 0.25, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2 }), { level: -8, trim: 1.5, room: -9, echo: -14, cut: 150, ...rest });
+  few({ size: 0.97, whisper: 1 - voiced, old: 0.8, rough: 4, closes: 0.4, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2 }), { level: -8, trim: 1.5, room: -9, echo: -14, cut: 150, ...rest });
 
 /**
  * Screams rasp (what moves at 50 to 200 Hz is heard as rough: Anikin 2025), crack and
