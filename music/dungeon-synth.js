@@ -353,7 +353,7 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
       ways = [...rand.fork("given").shuffle(ruled(rules.then)).slice(0, 2), ...strays];
     }
     // (What was born here is drawn twice as often as what was given.)
-    const recent = did.slice(-2), pool = [...ways, ...learnt, ...learnt].filter((rule) => !recent.includes(rule));
+    const recent = did.slice(-2).map((rule) => rule.name), pool = [...ways, ...learnt, ...learnt].filter((rule) => !recent.includes(rule.name));
     const last = life.at(-1), wants = 0.2 + (0.55 * k) / (many - 1), born = [];
     const likes = (x) => good(x) - 3 * Math.abs(unlike(x, first) - wants) - (life.slice(0, -1).some((o) => unlike(o.line, x) < 0.05) ? 1.5 : 0) + (k >= half ? 2 * agrees(x, tune) : 0);
     const tries = (name, more) => grown(rand.fork(`${name} ${k}`), last.term, { ...usual, rules: pool, learnt: born, good: likes, ...more })[1];
