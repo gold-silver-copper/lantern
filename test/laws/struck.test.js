@@ -42,6 +42,14 @@ test("a bar struck again goes on ringing, without a click, and is silent in the 
   }
 });
 
+test("a bar struck again while it rings has its top again", () => {
+  for (const name of ["marimba", "vibraphone", "churchbell", "tubular"]) {
+    const midi = all[name][1], [x] = heard(play[name]({ motor: 0, pedal: true }), [{ midi, n: 3 * RATE }, { midi, at: 2.5 }], 2.8);
+    const top = (a) => bright(x, a, a + 0.1) * rms(x, a, a + 0.1);
+    assert.ok(top(2.5) > 0.6 * top(0), `${name}: ${top(0)}, then ${top(2.5)}`);
+  }
+});
+
 test("a vibraphone is damped when its key is over, and not with its pedal", () => {
   const [short, long] = [false, true].map((pedal) => heard(play.vibraphone({ pedal, motor: 0 }), [{ midi: 65, n: RATE / 2 }], 1.2)[0]);
   assert.ok(rms(short, 0.9, 1.1) < 0.01 * rms(short, 0.2, 0.4));
@@ -54,7 +62,8 @@ test("a vibraphone is damped when its key is over, and not with its pedal", () =
 });
 
 test("a tam-tam struck hard comes alight after the stroke, and struck softly only hums", () => {
-  const top = (vel, a, b) => { const [x] = heard(play.tamtam(), [{ midi: 40, vel }], 1.2); let [s, y] = [0, 0]; for (let i = 1; i < b * RATE; i++) { y = 0.75 * (y + x[i] - x[i - 1]); if (i >= a * RATE) s += y * y; } return Math.sqrt(s / (b - a)); };
+  const top = (vel, a, b) => { const [x] = heard(play.tamtam(), [{ midi: 40, vel }], 1.2); const y = Float64Array.from(x); for (let k = 0; k < 4; k++) { let [was, z] = [0, 0]; for (let i = 0; i < y.length; i++) { z = 0.75 * (z + y[i] - was); was = y[i]; y[i] = z; } } return rms(y, a, b); };
+  // (Over 2.5 kHz, and steeply: a little of the loud low modes would hide what is up there.)
   assert.ok(top(1, 0.3, 0.6) > 1.1 * top(1, 0.03, 0.09), "it climbs");
   assert.ok(top(1, 0.3, 0.6) > 12 * top(0.25, 0.3, 0.6), "more than by its force");
 });

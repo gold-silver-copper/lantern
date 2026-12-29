@@ -29,8 +29,8 @@ export function strength(force, f, rate) {
 /** Modes that ring together: each a point that turns and shrinks a little every sample. */
 export class Bank {
   constructor(most) {
-    this.n = 0; this.most = most;
-    for (const k of ["c", "s", "re", "im", "push", "l", "r"]) this[k] = new Float64Array(most + 4);
+    this.n = 0; this.all = 0; this.most = most;
+    this.sets = ["c", "s", "re", "im", "push", "l", "r", "base"].map((k) => (this[k] = new Float64Array(most + 4)));
   }
   /** A mode at `f` Hz that falls 60 dB in `t60` s, moved by as much as `push`, heard by `l` and `r`. */
   add(rate, f, t60, push, l, r) {
@@ -38,7 +38,8 @@ export class Bank {
     const k = this.n++, w = (2 * Math.PI * f) / rate, m = keep(Math.max(1e-4, t60) / 6.907755, rate);
     this.c[k] = m * Math.cos(w); this.s[k] = m * Math.sin(w);
     this.re[k] = this.im[k] = 0;
-    this.push[k] = push; this.l[k] = l; this.r[k] = r;
+    this.push[k] = this.base[k] = push; this.l[k] = l; this.r[k] = r;
+    this.all = this.n;
   }
   /** No mode rings longer than `t60` s from here on, one at `f` Hz `(1 + f / dull)` times less. */
   damp(rate, t60, dull = 1e9) {
@@ -49,25 +50,30 @@ export class Bank {
       c[k] *= by; s[k] *= by;
     }
   }
-  /** Forgets the modes too faint to be heard. Whether any is left. */
+  /** Lays the modes too faint to be heard to sleep, behind the ones that ring. Whether any rings. */
   rest(still = 2e-10) {
-    const { c, s, re, im, push, l, r } = this;
+    const { re, im, l, r, sets } = this;
     for (let k = this.n - 1; k >= 0; k--) {
       if ((re[k] * re[k] + im[k] * im[k]) * (l[k] * l[k] + r[k] * r[k]) > still) continue;
       const j = --this.n;
-      c[k] = c[j]; s[k] = s[j]; re[k] = re[j]; im[k] = im[j]; push[k] = push[j]; l[k] = l[j]; r[k] = r[j];
+      re[k] = im[k] = 0;
+      for (const x of sets) { const y = x[k]; x[k] = x[j]; x[j] = y; }
     }
     return this.n > 0;
+  }
+  /** Struck: what slept can ring again. No stroke lands where the last did: each mode is moved up to `by` more or less. */
+  wake(by, id) {
+    this.n = this.all;
+    for (let k = 0; k < this.n; k++) this.push[k] = this.base[k] * (1 + by * own(id, k + 5));
   }
   /** Rings on, pushed by `x` from its `at`th (while it lasts), added to `L` and `R`. */
   run(x, at, L, R, from, to) {
     if (x && at < x.length) { const mid = Math.min(to, from + x.length - at); this.driven(x, at - from, L, R, from, mid); from = mid; }
     if (from < to) this.free(L, R, from, to);
   }
-  // (Four at a time: the machine does them side by side. Past the last they are nothing.)
+  // (Four at a time: the machine does them side by side. Past the last are only sleepers, or nothing.)
   driven(x, o, L, R, from, to) {
     const { c, s, re, im, push, l, r, n } = this;
-    for (let k = n; k < n + 4; k++) c[k] = s[k] = re[k] = im[k] = push[k] = l[k] = r[k] = 0;
     for (let k = 0; k < n; k += 2) {
       const c0 = c[k], s0 = s[k], p0 = push[k], l0 = l[k], r0 = r[k], c1 = c[k + 1], s1 = s[k + 1], p1 = push[k + 1], l1 = l[k + 1], r1 = r[k + 1];
       let a0 = re[k], b0 = im[k], a1 = re[k + 1], b1 = im[k + 1];
@@ -81,7 +87,6 @@ export class Bank {
   }
   free(L, R, from, to) {
     const { c, s, re, im, l, r, n } = this;
-    for (let k = n; k < n + 4; k++) c[k] = s[k] = re[k] = im[k] = l[k] = r[k] = 0;
     for (let k = 0; k < n; k += 4) {
       const c0 = c[k], s0 = s[k], l0 = l[k], r0 = r[k], c1 = c[k + 1], s1 = s[k + 1], l1 = l[k + 1], r1 = r[k + 1];
       const c2 = c[k + 2], s2 = s[k + 2], l2 = l[k + 2], r2 = r[k + 2], c3 = c[k + 3], s3 = s[k + 3], l3 = l[k + 3], r3 = r[k + 3];
@@ -211,8 +216,7 @@ const struck = (kind, how, fixed) => {
         // (What rings short is struck a little harder, that no end of the keys is lost: `even`.)
         const by = bar.times ** (it.even ?? 0) / (rate * mass * SPEED * 1.8);
         for (let i = 0; i < force.length; i++) force[i] *= by;
-        // (No stroke lands where the last did.)
-        for (const bank of [bar.bank, bar.tube]) if (bank) for (let k = 1; k < bank.n; k++) bank.push[k] = Math.sign(bank.push[k]) * (1 + 0.22 * own(id, k + 5));
+        bar.bank.wake(0.22, id); bar.tube?.wake(0.05, id);
         Object.assign(bar, { force, at: 0, left: e.n, held: true });
         if (bars.length > 28) { const old = bars.find((b) => !b.damped); if (old && old !== bar) { old.damped = true; old.bank.damp(rate, 0.15); old.tube?.damp(rate, 0.15); } }
       },
