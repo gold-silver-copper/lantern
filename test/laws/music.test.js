@@ -104,7 +104,7 @@ test("songs are sound, loud enough and not too loud, and every section is heard"
 });
 
 test("a tune comes home, has one highest place and leans on its chords", async () => {
-  const { tune } = await import("../../../music/compose.js");
+  const { tune } = await import("../../music/compose.js");
   const way = chords`i VI | III VII`;
   let leans = 0, all = 0;
   for (let n = 1; n <= 200; n++) {
@@ -177,7 +177,7 @@ test("pitched players are in tune", () => {
 });
 
 test("a string is in tune down to the lowest a riff has", async () => {
-  const { String_ } = await import("../../../players/guitar.js");
+  const { String_ } = await import("../../players/guitar.js");
   for (const midi of [26, 30, 35, 40, 52, 64, 76]) for (const palm of [0, 0.75]) {
     const f = 440 * 2 ** ((midi - 69) / 12), s = new String_(RATE, 3), n = palm ? 24000 : 96000;
     s.pluck({ f, vel: 0.8, palm, ring: 6, bright: 0.6 });
