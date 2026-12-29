@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { chords, notes, random, unlike } from "../../music/index.js";
 import { GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, moves, pounding, spelt } from "../../music/black-metal.js";
 import { hits, inBars } from "../../music/phrase.js";
+import { perform, pitch, readKey, write } from "../../music/song.js";
+import blackMetal from "../../songs/black-metal.js";
 
 const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
 const LIVES = Array.from({ length: 100 }, (_, i) => life(random(`black-metal/${i + 1}`)));
@@ -48,6 +50,35 @@ test("it wears to a ruin, others have what it lost, and it grows back", () => {
     // (What stands and what is lost are all of it, and nothing is in both.)
     for (const p of of(it, "WEAR")) for (const e of it.first.events) assert.equal(p.tune.events.some((n) => n.at.is(e.at) && n.degree === e.degree), !p.lost.events.includes(e));
   }
+});
+
+test("while one guitar finds something new the other finds the old again", () => {
+  for (const it of LIVES) {
+    const far = of(it, "GROW").map((p) => unlike(p.second, it.first));
+    far.slice(1).forEach((x, i) => assert.ok(x <= far[i] + 1e-9, `${it.kind}: ${far}`));
+    assert.ok(far.at(-1) < 0.25, `${it.kind}: it comes home ${far.at(-1)} from the first tune`);
+  }
+});
+
+test("somebody has the first tune, always", () => {
+  const shares = [];
+  for (let n = 1; n <= 40; n++) {
+    const seed = `black-metal/${n}`, it = life(random(seed)), s = perform(write(blackMetal, seed)), k = readKey(it.key), who = ["left", "right", "solo", "clean", "bass"].map((w) => s.players.indexOf(w));
+    const events = s.events.filter((e) => who.includes(e.p));
+    it.scenes.forEach(({ word, act, passes }, i) => passes.forEach((_, j) => {
+      const x = s.sections[i];
+      if (["ring", "cut", "far"].includes(word)) return;
+      // Half way through each of its notes: does it sound, whoever plays it?
+      const bars = Math.min(8, x.bars - 8 * j), notes = it.first.events.filter((e) => e.at < bars * it.meter);
+      const heard = notes.filter((e) => {
+        const b = x.bar + 8 * j + Math.floor(e.at / it.meter), at = s.at[b] + ((s.at[b + 1] - s.at[b]) * ((e.at % it.meter) + e.dur / 2)) / it.meter, tone = pitch(k, e.degree, 4) % 12;
+        return events.some((o) => o.f <= at && at < o.f + o.n && o.midi % 12 === tone);
+      }).length / notes.length;
+      shares.push(heard);
+      assert.ok(heard >= (act === "RUIN" ? 0.6 : 0.3), `song ${n}, ${act} ${word}: ${heard} of it`);
+    }));
+  }
+  assert.ok(mean(shares) > 0.65, `${mean(shares)} of it on the whole`);
 });
 
 test("what it became belongs to what it was, as no other song's does", () => {

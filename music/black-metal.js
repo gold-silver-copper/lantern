@@ -148,6 +148,7 @@ export const GROWS = [
   { name: "a bar is said elsewhere", from: "?x", to: ["takes", "?x", BAR, ["one of", 1, 2, 4]], weight: 1.4 },
   { name: "it settles on its ground", from: "?x", to: ["settles", "?x", BAR] },
 ];
+/** Whoever remembers has the first tune back a bar at a time. */
 const REMEMBERS = { name: "a bar is remembered", from: "?x", to: ["remembers", "?x", "first", BAR] };
 /** The ground moves by these; a rule that has a name from above has its habit too. */
 export const GROUND = [
@@ -210,10 +211,14 @@ export function aching(line, { way, meter, wants, middle = 8 }) {
   x -= 0.6 * (tops.length - 1) + (tops[0].at < line.len / 2 ? 0.8 : 0);
   x -= 7 * Math.max(0, steps.filter((s) => s === 0).length / steps.length - 0.22) + 1.2 * steps.filter((s) => Math.abs(s) > 5).length;
   steps.slice(0, -1).forEach((s, i) => { if (Math.abs(s) >= 3) x += Math.sign(steps[i + 1]) === -Math.sign(s) && Math.abs(steps[i + 1]) <= 2 ? 0.4 : -0.6; });
+  // (Quick notes that only say the same again are a stutter.)
+  x -= 0.7 * steps.filter((s, i) => s === 0 && (notes[i].dur <= 1 / 2 || notes[i + 1].dur <= 1 / 2)).length;
   x -= 1.6 * Math.abs(notes.length / BARS - wants) + 0.35 * Math.max(0, Math.abs(mean(d) - middle) - 1);
   // Bars that go alike, and one or two that do not.
   const goes = Array.from({ length: BARS }, (_, b) => notes.filter((e) => e.at >= b * meter && e.at < (b + 1) * meter).map((e) => e.at % meter).join());
-  const alike = BARS - new Set(goes).size;
+  const alike = BARS - new Set(goes).size, asleep = goes.filter((g) => !g.includes(",")).length;
+  // When it is to be awake no bar sleeps on, one note long.
+  x -= 0.8 * Math.max(0, asleep - Math.max(1, BARS - 4 * (wants - 1)));
   x += 0.45 * Math.min(4, alike) - (wants > 1.8 && alike > 5 ? 1.5 : 0);
   // What a bar begins with stands on its chord, or leans on it from one step over.
   for (const e of notes) if (e.at % meter === 0) { const off = chordAt(way, e.at).map((c) => mod(e.degree - c, 7)); x += off.includes(0) ? 0.35 : off.includes(1) ? 0.05 : -0.7; }
@@ -275,8 +280,8 @@ const FORMS = {
 const ACTS = ["OPEN", "WEAR", "RUIN", "GROW", "BACK", "HOME", "LEAVE"];
 /** Bars of a scene that is not eight. */
 const LONG = { cold: 4, wind: 4, bones: 4, stop: 4, far: 4, cut: 2, ring: 2, home: 16 };
-/** Those in which nobody blasts, and how many strokes the drummer has to a beat in the others. */
-const STROKES = { walk: 2.6, dance: 3, sworn: 3, hack: 4.2, crawl: 2.6, storm: 5.4, home: 5.6 };
+/** Those in which nobody blasts, and how many strokes, from and to, the drummer has to a beat in the others. */
+const STROKES = { walk: [1.8, 2.8], dance: [2.4, 3.2], sworn: [2.2, 3], hack: [3.6, 4.8], crawl: [1.8, 2.8], storm: [4.8, 7], home: [5.6, 7] };
 
 /** The scenes of a song, `{ word, act, bars }`, no longer than one listens. */
 function formed(rand, kind, { meter, bpm, slow }) {
@@ -350,6 +355,8 @@ export function life(rand) {
   // ---- What it goes by ----
   const habits = new Map(nature.loves.map((name) => [name, 4])), learnt = { tune: [], second: [], ground: [], beat: [] };
   const MOVES = { tune: moves(meter), second: moves(meter), ground: groundMoves(wrong), beat: beatMoves(meter) }, tunes = { rules: WEARS };
+  // What has been done over and over is left alone for a while.
+  const often = new Map(), fresh = (rules) => rules.filter((x) => (often.get(x.name) ?? 0) < 3), storms = [];
   const full = first.events.length / BARS, ends = Math.min(4.2, full * rand.between(1, 1.35)), left = scenes.filter((s) => s.act === "WEAR"), right = scenes.filter((s) => s.act === "GROW");
   const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left)), grows = rushing(rand.int(15, 20), passes(right));
   /** One of the voices rewritten so many times, about so far each time. */
@@ -359,27 +366,34 @@ export function life(rand) {
     return all.flatMap((x) => (x.by ? [x.by] : []));
   };
   /** The tune is rewritten; and then all who go with it, each once, as it has become. */
-  const turn = (many, wants, strokes, more = () => 0) => {
-    const on = way(now.ground), by = many ? goes("tune", many, { ...tunes, env: { first }, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
+  const turn = (many, wants, strokes, { more = () => 0, recalls = 0 } = {}) => {
+    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), env: { first }, tries: recalls ? 18 : 12, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
+    for (const [name, n] of often) often.set(name, n / 2);
+    for (const name of by) often.set(name, (often.get(name) ?? 0) + 1);
     if (many) {
       goes("ground", 1, { rules: GROUND, env: { first: ground }, far: 0.05, good: (x) => footing(x, now.tune, meter) });
       const under = way(now.ground), busy = 0.7 * wants + 0.4;
-      goes("second", Math.min(3, many), { ...tunes, rules: [...WEARS, ...GROWS], env: { first }, good: (x) => 0.6 * aching(x, { way: under, meter, wants: busy, middle: nature.middle - 3 }) + 5 * concord(x, now.tune, meter) - 2 * (unlike(x, now.tune) < 0.3) });
+      // While one guitar finds something new the other finds the old again.
+      if (recalls) goes("second", recalls, { rules: [REMEMBERS], env: { first }, far: 0.1, near: [0.001, 0.4], good: (x) => 2 * concord(x, now.tune, meter) - 8 * unlike(x, first) });
+      else goes("second", Math.min(3, many), { rules: [...WEARS, ...GROWS], env: { first }, good: (x) => 0.6 * aching(x, { way: under, meter, wants: busy, middle: nature.middle - 3 }) + 5 * concord(x, now.tune, meter) - 2 * (unlike(x, now.tune) < 0.3) });
     }
     // (He has further to go between a walk and a storm than any tune.)
-    for (let i = 0; strokes && i < 4 && (i === 0 || Math.abs(now.beat.events.length / now.beat.len - strokes) > 0.9); i++) goes("beat", 1, { rules: BEATS, env: { tune: now.tune }, far: 0.3, near: [0.02, 0.8], good: (x) => pounding(x, strokes), tries: 10 });
-    return { ...now, way: way(now.ground), lost: lost(first, now.tune), by };
+    for (let i = 0; strokes && i < 4 && (i === 0 || Math.abs(now.beat.events.length / now.beat.len - strokes) > 0.9); i++) goes("beat", 1, { rules: BEATS, env: { tune: now.tune }, far: 0.3, near: [0.02, 0.8], good: (x) => pounding(x, strokes) + 3 * Math.min(0.5, ...storms.map((b) => unlike(x, b))), tries: 12 });
+    if (strokes > 4) storms.push(now.beat);
+    return { ...now, way: way(now.ground), lost: lost(first, now.tune), first, by };
   };
 
   // ---- And how it goes ----
   const between = (a, b, k, n) => a + ((b - a) * (k + 1)) / n, thinnest = 1.1;
   let [worn, risen, turned] = [0, 0, false];
   const told = scenes.map(({ word, act, bars }) => {
-    const strokes = STROKES[word];
+    const [least, most] = STROKES[word] ?? [0, 0], strokes = rand.between(least, most);
     if (act === "RUIN" && !turned) {
       // It breaks: three at once, and then the rules themselves are others.
       const broken = turn(3, thinnest, strokes);
-      tunes.rules = [...GROWS, REMEMBERS, born(habits)];
+      tunes.rules = [...GROWS, born(habits)];
+      learnt.second.length = 0;
+      often.clear();
       // (Of what it learnt while it wore it keeps the last.)
       learnt.tune.splice(0, Math.max(0, learnt.tune.length - 1));
       turned = true;
@@ -388,7 +402,9 @@ export function life(rand) {
     const one = () => {
       if (act === "WEAR") return turn(wears[worn++], between(full, thinnest, worn - 1, wears.length), strokes);
       // What it becomes is chosen by the ear of the first: that is who it will meet.
-      if (act === "GROW") return turn(grows[risen++], between(thinnest, ends, risen - 1, grows.length), strokes, (x) => 4 * concord(x, first, meter) * (risen / grows.length) + 2.5 * Math.min(0.75, unlike(x, first)));
+      if (act === "GROW") return turn(grows[risen++], between(thinnest, ends, risen - 1, grows.length), strokes, {
+        more: (x) => (4 + 8 * (risen / grows.length)) * concord(x, first, meter) + 5 * Math.min(0.65, unlike(x, first)), recalls: Math.ceil(BARS / grows.length) + 1,
+      });
       return turn(0, 0, strokes);
     };
     return { word, act, bars, passes: Array.from({ length: Math.ceil(bars / BARS) }, one) };

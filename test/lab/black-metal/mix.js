@@ -27,7 +27,7 @@ for (const n of numbers) {
     const loud = score.sections.map((x) => { let [a, b] = [0, 0]; for (let i = x.f; i < x.f + x.n; i++) { a += L[i] ** 2; b += R[i] ** 2; } return db(Math.max(a, b) / x.n); });
     const by = (test) => mean(loud.filter((_, i) => test(score.sections[i].heat)));
     // (What a song walks up to has to be heavier than the walk.)
-    const [walk, storm] = [["the tune", "sworn"], ["all of it", "home"]].map((names) => Math.max(...score.sections.map((x, i) => (names.includes(x.name) ? loud[i] : -99))));
+    const [walk, storm] = [["the tune"], ["all of it"]].map((names) => Math.max(...score.sections.map((x, i) => (names.includes(x.name) ? loud[i] : -99))));
     v.all.push(row);
     console.log(`${`${n} ${score.kind} ${v.name}`.padEnd(28)}${show(row)}\n    hot over cool ${(by((h) => h >= 0.9) - by((h) => h <= 0.4)).toFixed(1)}, storm over walk ${walk > -99 && storm > -99 ? (storm - walk).toFixed(1) : "-"}: ${score.sections.map((x, i) => `${x.name} ${loud[i].toFixed(1)}`).join(", ")}`);
   }

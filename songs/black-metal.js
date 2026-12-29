@@ -36,7 +36,7 @@ export default function blackMetal(rand) {
   // Who only comes in half way through eight bars; and what gathers in the last bar of four.
   const later = (line) => join(rest(half), line.loop(whole).skip(half)), gathers = join(rest(3 * meter), hits({ rise: "x" }, meter));
   // What the tune has lost, from far off.
-  const ghosts = (p) => read(p.lost);
+  const ghosts = (p) => read(p.lost), far = (p) => (p.lost.events.length ? ghosts(p) : arp(p.way));
   /** Everybody at once, for each eight bars as the tune is by then. */
   const wave = (passes) => {
     const all = (f) => join(passes.map(f));
@@ -54,7 +54,7 @@ export default function blackMetal(rand) {
   const SCENES = {
     // ---- Nobody hits anything ----
     rain: ([p]) => ({ name: "rain", heat: 0.36, over: p.way, clean: arp(p.way), bed: p.way, solo: later(read(p.tune).means("aches")) }),
-    alone: ([p]) => ({ name: "one alone", heat: 0.38, over: p.way, solo: read(p.tune).means("aches"), clean: arp(p.way) }),
+    alone: ([p]) => ({ name: "one alone", heat: 0.38, over: p.way, solo: read(p.tune).means("aches"), clean: far(p) }),
     // What still stands, and what has fallen, from the other side of the valley.
     ruin: ([p]) => ({ name: "what still stands", heat: 0.38, over: p.way, solo: read(p.tune).means("aches"), clean: ghosts(p), bed: p.way, bell: toll.lasting(half), voice: join(rest(7 * meter), notes`3:2@whisper`).lasting(whole) }),
     still: ([p]) => ({ name: "what has fallen", heat: 0.36, over: p.way, clean: ghosts(p), bed: p.way, bell: toll.lasting(half) }),
@@ -62,26 +62,27 @@ export default function blackMetal(rand) {
     wind: ([p]) => ({ name: "wind", heat: 0.4, over: p.way, left: picked(read(p.tune).take(half)), sweep: { left: [0.35, 0.8] }, air: gathers }),
     cold: ([p]) => ({ name: "one guitar", heat: 0.4, over: p.way, left: picked(read(p.tune).take(half)), sweep: { left: [0.5, 0.75] }, air: gathers }),
     // The bass, all by itself under the hats: it has not forgotten.
-    bones: ([p]) => ({ name: "bones", heat: 0.4, over: p.way, bass: read(p.tune).octave(under), drums: join(rest(2 * meter), hits({ hat: "x---" }).loop(meter), hits({ snare: "x-xx" }).loop(meter)) }),
+    bones: ([p]) => ({ name: "bones", heat: 0.4, over: p.way, bass: read(p.first).octave(under), drums: join(rest(2 * meter), hits({ hat: "x---" }).loop(meter), hits({ snare: "x-xx" }).loop(meter)) }),
     fire: ([p]) => ({ name: "a fire", heat: 0.4, over: p.way, strum: strummed(p.way, "x---x-x-x-x-x-x-"), solo: read(p.tune).means("aches"), clean: ghosts(p) }),
     gate: ([p]) => ({ name: "at the gate", heat: 0.5, over: p.way, clean: arp(p.way), bed: p.way, drums: later(skins(p.tune, meter)), bell: toll.lasting(half) }),
 
     // ---- They walk ----
-    walk: ([p]) => ({ name: "the tune", heat: 0.78, over: p.way, left: picked(read(p.tune)), right: later(picked(read(p.second))), chords: fifths(p.way), bass: deep(p.way), drums: beats(p), bed: p.way, clean: p.by.length > 0 && ghosts(p) }),
+    walk: ([p]) => ({ name: "the tune", heat: 0.62, over: p.way, left: picked(read(p.tune)), right: later(picked(read(p.second))), bass: deep(p.way), drums: beats(p), bed: p.way, clean: p.lost.events.length > 0 && ghosts(p) }),
+    // (The wall is kept for the storm.)
     // The folk of it first; then they put down the strings they strummed, and the wall is under the tune.
     dance: ([p]) => ({
-      name: "the tune", heat: 0.76, over: p.way, left: read(p.tune), bass: deep(p.way, "lilt"), drums: beats(p), strum: join(p.way.struck("x-".repeat(meter)).loop(half), rest(half)),
-      right: later(read(p.second)), chords: later(strummed(fifths(p.way), "x---x-x-x---x-x-")), solo: later(read(p.tune)).loud(0.8).means("sings"),
+      name: "the tune", heat: 0.64, over: p.way, left: read(p.tune), bass: deep(p.way, "lilt"), drums: beats(p), strum: join(p.way.struck("x-".repeat(meter)).loop(half), rest(half)),
+      right: later(read(p.second)), chords: later(strummed(fifths(p.way), "x---x-x-x---x-x-")), solo: later(read(p.tune)).loud(0.7).means("sings"),
     }),
-    sworn: ([p]) => ({ name: "sworn", heat: 0.82, over: p.way, left: read(p.tune), right: read(p.second), chords: fifths(p.way), bass: deep(p.way, "held"), oath: read(p.tune).octave(-1), drums: join(skins(p.tune, meter).take(half), beats(p).skip(half)) }),
+    sworn: ([p]) => ({ name: "sworn", heat: 0.66, over: p.way, left: read(p.tune), right: read(p.second), chords: later(fifths(p.way)), bass: deep(p.way, "held"), oath: read(p.tune).octave(-1), drums: join(skins(p.tune, meter).take(half), beats(p).skip(half)) }),
     climb: ([p]) => ({
-      name: "nearer", heat: 0.75, over: p.way, left: picked(read(p.tune)), chords: p.way, bass: deep(p.way, "walk"), bed: p.way, air: later(hits({ rise: "x" }, half)),
+      name: "nearer", heat: 0.75, over: p.way, left: picked(read(p.tune)), right: picked(read(p.second)), chords: p.way, bass: deep(p.way, "walk"), bed: p.way, air: later(hits({ rise: "x" }, half)),
       drums: join(skins(p.tune, meter).take(7 * meter), hits({ snare: "xxxx" }).loop(meter)), sweep: { left: [0.6, 1], drums: [0.6, 1] },
     }),
-    stop: ([p]) => ({ name: "a stop", heat: 0.6, over: p.way, chords: spread(p.way), bass: deep(p.way, "walk"), drums: join(hits({ crash: "X", kick: "X" }, meter), rest(meter), skins(p.tune, meter).skip(6 * meter)) }),
+    stop: ([p]) => ({ name: "a stop", heat: 0.6, over: p.way, chords: spread(p.way), bass: deep(p.way, "walk"), clean: read(p.first).take(half), drums: join(hits({ crash: "X", kick: "X" }, meter), rest(meter), skins(p.tune, meter).skip(6 * meter)) }),
 
     // ---- They run ----
-    storm: (all) => ({ ...wave(all), name: "all of it", clean: sinks && ghosts(all[0]), voice: join(all.map((_, i) => howls(i > 0))) }),
+    storm: (all) => ({ ...wave(all), name: "all of it", clean: !raw && all.some((p) => p.lost.events.length) && join(all.map(ghosts)), voice: join(all.map((_, i) => howls(i > 0))) }),
     // All on one string: the wall and the bass have the riff too.
     hack: ([p]) => ({ name: "hacked", heat: 1, over: p.way, left: picked(read(p.tune)), right: picked(read(p.second)), chords: read(p.tune), bass: read(p.tune).octave(under), drums: beats(p, 2), voice: howls() }),
     // The wrist is as fast as it was; all else goes at half the pace, or two thirds.
@@ -95,7 +96,7 @@ export default function blackMetal(rand) {
       };
     },
     ring: () => ends("it rings", 2 * meter, { heat: 0.7, pace: [1, 0.7] }),
-    cut: () => ends("cut off", 1, { heat: 0.95 }),
+    cut: () => ends("cut off", 1, { heat: 0.8 }),
   };
   const said = scenes.map(({ word, bars, passes }) => Object.fromEntries(Object.entries({ ...SCENES[word](passes), bars }).filter(([, line]) => line)));
 
@@ -117,7 +118,7 @@ export default function blackMetal(rand) {
     clean: clean({ level: -5, room: -5, octave: 3 }),
     solo,
     strum: steel({ level: -9, room: -12, octave: 3 }),
-    oath: monks({ singers: 3, level: -8, room: -8, octave: 3 }),
+    oath: monks({ singers: 3, level: -11, room: -8, octave: 3 }),
     bell: churchbell({ level: -12, room: -5 }),
     air: sweeps({ level: -10 }),
   };
