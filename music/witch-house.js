@@ -61,14 +61,14 @@ export const WEAR = {
  * stuck, what sank sinks further. That is worth more than one hole after another.
  */
 export const COPIES = [
-  { name: "a hole in the tape", from: "?x", to: ["hole", "?x", ["one of", 1, 2, 3, 5, 6, 7, 9, 10, 11, 14], ["one of", 1, 2]], weight: 0.7 },
-  { name: "a hole widens", from: ["hole", "?x", "?at", 1], to: ["hole", "?x", "?at", 2], weight: 2.2 },
-  { name: "a hole swallows its bar", from: ["hole", "?x", "?at", 2], to: ["hole", "?x", "?at", 4], weight: 1.5 },
+  { name: "a hole in the tape", from: "?x", to: ["hole", "?x", ["one of", 1, 2, 3, 5, 6, 7, 9, 10, 11, 14], ["one of", 1, 2]], weight: 0.6 },
+  { name: "a hole widens", from: ["hole", "?x", "?at", 1], to: ["hole", "?x", "?at", 3], weight: 3 },
+  { name: "a hole swallows its bar", from: ["hole", "?x", "?at", "?wide"], to: ["hole", "?x", "?at", 4], weight: 2 },
   { name: "a bar sticks", from: "?x", to: ["stuck", "?x", ["one of", 0, 1, 2], 2, 1], weight: 1.4 },
-  { name: "it sticks closer", from: ["stuck", "?x", "?bar", 2, "?many"], to: ["stuck", "?x", "?bar", 1, "?many"], weight: 2 },
-  { name: "it stays stuck", from: ["stuck", "?x", "?bar", "?beats", 1], to: ["stuck", "?x", "?bar", "?beats", 2], weight: 2.4 },
-  { name: "a note sinks", from: "?x", to: ["sinks", "?x", ["one of", 0, 1, 2, 3], 1], weight: 1.3 },
-  { name: "it sinks further", from: ["sinks", "?x", "?bar", 1], to: ["sinks", "?x", "?bar", 3], weight: 1.7 },
+  { name: "it sticks closer", from: ["stuck", "?x", "?bar", 2, "?many"], to: ["stuck", "?x", "?bar", 1, "?many"], weight: 2.6 },
+  { name: "it stays stuck", from: ["stuck", "?x", "?bar", "?beats", 1], to: ["stuck", "?x", "?bar", "?beats", 2], weight: 2.8 },
+  { name: "a note sinks", from: "?x", to: ["sinks", "?x", ["one of", 0, 1, 2, 3], 1], weight: 1.8 },
+  { name: "it sinks further", from: ["sinks", "?x", "?bar", 1], to: ["sinks", "?x", "?bar", 3], weight: 2.6 },
   { name: "the reel drags", from: "?x", to: ["drags", "?x"], weight: 1.9 },
   { name: "a bar is spliced backwards", from: "?x", to: ["wrong", "?x", ["one of", 0, 1, 2, 3]], weight: 1.2 },
   { name: "the head jumps", from: "?x", to: ["skips", "?x", ["one of", 1, 3, 6, 7, 11], 1], weight: 1 },

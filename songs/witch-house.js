@@ -238,8 +238,8 @@ const KINDS = {
       scenes: {
         far: () => { const { line, over } = life.rounds(dug, 0); return { name: "through a wall", heat: 0.38, sings: "chop", chop: line, wall: cut(over, 7), haze: over, over, drums: hits({ kick: "X---X---X---X---" }).loud(0.8), sweep: { wall: [0.35, 0.55], drums: [0.3, 0.42] } }; },
         bits: (n) => { const { name, line, over } = life.rounds(dug, 2 + 2 * n); return { name, heat: 0.76 + 0.08 * n, sings: "chop", chop: line, over, ...beat(5 - 2 * n, n), ...(n ? { wall: cut(over, 5 - 2 * n), sweep: { wall: [0.5, 0.75] } } : { haze: over }) }; },
-        // It is whole, and in its holes is what was left of it down there.
-        doors: () => { const [ruin] = dug, over = life.rounds(dug, 6, 1).over.loop(32); return { name: "the doors", heat: 0.96, sings: "hook", hook: seed.loop(32), wall: cut(over), chop: join(rest(16), inGaps(seed, ruin.line)), over, ...beat(1, 1), air: stack(blow, long("fall", 32)) }; },
+        // It is whole; and the second time a voice sings with it what had been missing down there.
+        doors: () => { const [ruin] = dug, over = life.rounds(dug, 6, 1).over.loop(32); return { name: "the doors", heat: 0.96, sings: "hook", hook: seed.loop(32), wall: cut(over), chop: join(rest(16), lost(seed, ruin.line)), over, ...beat(1, 1), air: stack(blow, long("fall", 32)) }; },
         turn: () => { const { hook, ...scene } = life.turned(dug[0].line, life.clean); return { ...scene, name: "what the ground kept", chop: hook, haze: scene.over }; },
         born: () => { const { name, line, over } = life.rounds(life.clean, 1); return { name, heat: 0.9, sings: "born", born: line, wall: cut(over), over, ...beat(0, 2) }; },
         both: () => { const scene = life.together(life.clean); return { ...scene, wall: cut(scene.over, 4), ...beat(3, 3), air: stack(blow, long("fall", 32)) }; },
