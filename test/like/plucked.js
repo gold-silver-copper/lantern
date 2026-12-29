@@ -9,7 +9,7 @@
 //   nylon    FreePats' Spanish guitar (CC0), University of Iowa's (free for any use)
 //   steel    FreePats' FSS Seagull (GPL, with an exception), one guitar
 //   koto     VCSL's dan tranh (CC0), a near relative; one instrument
-//   clean    straight from the pickup: FreePats' FSBS (CC0), two players of Guitar-TECHS (CC BY 4.0, Pedroza and others 2025)
+//   clean    straight from the pickup: FreePats' FSBS (CC0)
 //   crunch   FSBS through two rigs
 //   bass     FreePats' Yamaha RBX, fingered and picked (CC0), one bass
 //
@@ -18,6 +18,8 @@
 // (All Karoryfer Samples, CC0.)
 //   steel kept   Shinyguitar and Emilyguitar
 //   clean kept   Black guitar and Shinyguitar's pickup
+//   clean kept geoff   Geoff's Guitar DI, a bridge humbucker (Geoffrey Waggott, CC BY 4.0)
+//   clean kept dark    two players of Guitar-TECHS (Pedroza and others 2025, CC BY 4.0), who have the tone turned down
 //   bass kept finger   Black And Blue Basses' Washburn AB-95: fingers, neck pickup
 //   bass kept pick     its blue one: a pick, bridge pickup
 //     (These stand where Growlybass and Swagbass stood: one rattles on its frets and does not say how it is
@@ -61,6 +63,7 @@ const PACKS = {
   dist1: `${FREE}electric-guitar-FSBS-dist1/releases/download/2022-09-11/EGuitarFSBS-dist1-SFZ+FLAC-20220911.7z`,
   dist2: `${FREE}electric-guitar-FSBS-dist2/releases/download/2022-09-11/EGuitarFSBS-dist2-SFZ+FLAC-20220911.7z`,
   finger: `${FREE}electric-bass-YR/releases/download/2019-09-30/FingerBassYR-SFZ+FLAC-20190930.7z`,
+  geoff: "https://github.com/gwaggott/geoffs-guitar-di/releases/download/v1.0/geoffs-guitar-di-2026-11-26.zip",
   picked: `${FREE}electric-bass-YR/releases/download/2019-09-30/PickedBassYR-SFZ+FLAC-20190930.7z`,
 };
 /** A note out of `source` (a file, or what gives one), `seconds` long from `from`. */
@@ -104,6 +107,9 @@ const ROWS = {
   koto: () => ["B1", "D#2", "F#2", "B2", "D#3", "F#3", "B3", "D#4", "F#4"].flatMap((n) => [["f", 0.7], ["mf", 0.5]].filter(([v]) => n !== "B2" || v === "f").map(([v, vel]) => ["tranh", `${n}_${v}`, vcsl("tranh", `${n}_${v}_1.wav`, TRANH), 3, vel])),
   clean: () => [
     ...["A2_s2_01", "D3_s3_01", "B3_s5_01", "C5_s6_01", "D3_s3_soft_01"].map((n) => ["fsbs", n, pack("direct", `bridge/${n}.flac`), 2.5, n.includes("soft") ? 0.4 : 0.8]),
+  ],
+  "clean kept geoff": () => [["LowE_f00", 40], ["A_f00", 45], ["D_f04", 54], ["G_f04", 59], ["B_f07", 66], ["HighE_f10", 74]].flatMap(([n, midi]) => [["hard", 0.85], ["soft", 0.3]].map(([how, vel]) => ["geoff", `${n}-${how}`, pack("geoff", `${n}_${how}.flac`), 2.5, vel, 0, midi])),
+  "clean kept dark": () => [
     ...["P1", "P2"].flatMap((w) => [[45, w === "P1" ? 19.97 : 19.93], [50, 39.98], [59, 75.97], [64, 168]].filter(([m]) => m !== 59 || w === "P2").map(([m, at]) => [w, m, techs(w), 2.5, 0.7, at])),
   ],
   crunch: () => ["C2_s1_01", "A2_s2_01", "D3_s3_01", "B3_s5_01", "C5_s6_01", "C2_s1_soft_01", "D3_s3_soft_01", "B3_s5_soft_01"].flatMap((n) => ["dist1", "dist2"].map((k) => [k, n, pack(k, `bridge/${n}.flac`), 3, n.includes("soft") ? 0.4 : 0.8])),
@@ -121,7 +127,7 @@ const ROWS = {
   "bass finger": () => ["E", "F#", "G#", "A#", "C", "D"].map((n) => ["finger", n, pack("finger", `finger/${n}.flac`), 2.4, 0.7]),
   "bass pick": () => ["E", "F#", "G#", "A#", "C", "D"].map((n) => ["picked", n, pack("picked", `pick/${n}.flac`), 2.4, 0.7]),
 };
-const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "bass kept finger": bass({ grit: 0 }), "bass kept pick": bass({ grit: 0, pick: true }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
+const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "clean kept geoff": clean(), "clean kept dark": clean(), "bass kept finger": bass({ grit: 0 }), "bass kept pick": bass({ grit: 0, pick: true }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
 // (Only what is asked for is fetched.)
 const only = process.argv.slice(3).filter((a) => !a.startsWith("--"));
 export default await Promise.all(Object.entries(ROWS).filter(([name]) => !only.length || only.includes(name)).map(async ([name, notes]) => ({ name, player: PLAYERS[name], refs: await all(name, notes()), struck: true })));

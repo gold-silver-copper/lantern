@@ -1,7 +1,8 @@
 # Plucked strings and guitars: what was read, and what came of it
 
 Only what was opened is here; of the long theses, the chapters named. *Used* is in the players;
-*being tried* is written but not yet proven on recordings kept back, and may be undone.
+*being tried* is written but not proven on recordings kept back. All of that but `clean` lies on the
+branch `inst/plucked-next`, and is stopped: see the end.
 
 ## The bridge that buzzes
 
@@ -89,5 +90,17 @@ Only what was opened is here; of the long theses, the chapters named. *Used* is 
 6. The strings of a pair striking each other.
 7. The strings nobody plays, on guitars.
 8. Dead spots.
+
+## What lies on `inst/plucked-next`
+
+Written on the code as it was before it was made smaller, and stopped, for there is no free recording to judge it by:
+
+- a bridge the string can lift off but not go through, for sitar and tanpura. Against the simulation of van Walstijn and
+  others the tanpura opens as it should (270 to some 2000 Hz in a second at C3), and dies some 2 dB a second too soon.
+- the oud's box by the measured figures above; new rows for lute, kora, kanun and tambura, by reasoning alone.
+- `takes` (a note near one of the box's own falls faster), `apart` (the strings of a pair one after the other), `fret`
+  (a slack string touches the neck once), `square` (the doubled partial): the harp and the guitars do not use them yet.
+
+Whoever goes on needs recordings first, or a listener.
 
 Not opened, and so not leant on: *A Review of Digital Techniques for Modeling Vacuum-Tube Guitar Amplifiers* (CMJ 33/2), Bilbao and Torin's fretboard paper (Edinburgh refuses robots), Woodhouse's banjo paper (EDP refuses), the oud bracing paper (Springer was down).

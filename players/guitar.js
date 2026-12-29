@@ -514,8 +514,8 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
   };
 }, { octave: 1, level: -7, trim: -2, duck: 0.25, ...strip });
 
-/** Its string, and what it is plugged into: Hz of the coil's own note and of the speaker's end, dB at 420 and 2600 Hz. (Fitted to three real guitars taken straight from the pickup: FreePats' FSBS, CC0, and two of Guitar-TECHS, CC BY 4.0.) */
-const CLEAN = { ring: 8.6, wear: 9.7, at: 0.2, place: 0.153, bright: 0.1, coil: 6800, scoop: -1.9, peak: 4.3, low: 7200 };
+/** Its string, and what it is plugged into: Hz of the coil's own note and of the speaker's end, dB at 420 and 2600 Hz. (Fitted to one real guitar taken straight from its bridge pickup, FreePats' FSBS, CC0.) */
+const CLEAN = { ring: 16.4, wear: 1.5, at: 0.19, place: 0.06, coil: 7000, scoop: -7.6, peak: 10, low: 10500 };
 
 /** Two clean takes in a wide room: for what is far away. */
 export const clean = ({ bright = 0.5, ...strip } = {}) => player(({ rate }) => {
@@ -536,7 +536,7 @@ export const clean = ({ bright = 0.5, ...strip } = {}) => player(({ rate }) => {
       const v = voices.find((o) => o.gain > 0.01 && Math.abs(o.string.to / f - 1) < 0.002) ?? voices[turn++ % 6], along = shorter(midi);
       v.string.pluck({
         f, vel: 0.25 + 0.75 * vel, palm: e.mute ? 0.4 : 0, ring: CLEAN.ring * clamp((110 / f) ** 0.45, 0.25, 1.2), wear: CLEAN.wear, stiff: steel(midi), keeps: 0.15, sharp: 0.003 * vel,
-        pick: clamp((CLEAN.at + 0.02 * hand.next()) * along, 0.05, 0.4), pickup: CLEAN.place * Math.sqrt(along), bright: clamp(CLEAN.bright - 0.45 + 0.5 * bright + 0.45 * vel, 0, 1), scrape: 0.05 * vel, up: turn % 2 === 1,
+        pick: clamp((CLEAN.at + 0.02 * hand.next()) * along, 0.05, 0.4), pickup: CLEAN.place * Math.sqrt(along), slip: 1e-4 * 2 ** (2.5 - 2.5 * clamp(0.5 * bright + 0.45 * vel - 0.34, 0, 1)), scrape: 0.05 * vel, up: turn % 2 === 1,
       });
       last = Object.assign(v, { e, n: 0, gain: 1, pan: together || strip.pan ? 0.5 : 0.5 + 0.3 * sine(turn * 0.31 + 8) });
     },
