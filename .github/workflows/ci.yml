@@ -32,3 +32,49 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
       - run: node test/browser.js quick
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage the browser files
+        run: |
+          mkdir -p _site/lantern
+          cp -R index.html style.css engine music players songs studio _site/lantern/
+      - name: Start on a phone-sized screen under /lantern/
+        run: |
+          npm install --no-save --ignore-scripts playwright-core@1.56.1
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory _site &
+          node --input-type=module <<'JS'
+          import { chromium } from "playwright-core";
+          const browser = await chromium.launch({ channel: "chrome" });
+          try {
+            const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
+            page.on("pageerror", error => { throw error; });
+            page.on("response", r => { if (r.status() >= 400) throw Error(r.url()); });
+            await page.goto("http://127.0.0.1:8000/lantern/");
+            await page.waitForFunction(() => document.title.endsWith(" · lantern"));
+            await page.locator("#play").tap();
+            await page.waitForFunction(() => document.querySelector("#play").textContent === "Pause");
+          } finally {
+            await browser.close();
+          }
+          JS
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
+        with:
+          path: _site/lantern
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
+    needs: [laws, browser, site]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: pages
