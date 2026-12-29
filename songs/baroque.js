@@ -174,9 +174,10 @@ function fugue(rand, key) {
       lines.bass.push({ at: 8, long: 4, midi: deep(k, 1) });
       for (const v of upper) {
         const own = lines[v], from = own.at(-1).midi, open = v === "soprano" ? [first, third] : taken.has(third) ? [first, fifth] : [third];
-        const midi = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((step) => from + step).find((p) => open.includes(mod(p, 12)));
-        own.push({ at: 8, long: 4, midi });
-        taken.add(mod(midi, 12));
+        const ways = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((step) => ({ at: 8, long: 4, midi: from + step })).filter((n) => open.includes(mod(n.midi, 12)));
+        const end = ways.find((n) => !["bass", ...upper.slice(0, upper.indexOf(v))].some((w) => parallels([...own.slice(-1), n], lines[w]).length)) ?? ways[0];
+        own.push(end);
+        taken.add(mod(end.midi, 12));
       }
       lines.soprano = ornate(rand, lines.soprano, k.all, { much: 0 });
       plan.push({ name: "close", bars: 3, heat: 0.95, pace: [0.94, 0.5], ...parts.said(k, lines, 12) });
@@ -336,7 +337,7 @@ const QUICK = {
 };
 /** Or it holds, or walks: rhythms of a bar for who is free. */
 const HOLDS = { long: rows("2 1 | 3 | 1 2"), walk: rows("1 1 1 | 3/2 1/2 1"), still: rows("3") };
-const PASSACAGLIAS = ["bass tune one under? quick hush both light deep again all close", "tune one both hush quick deep light one? all again close", "bass slow one under both? high quick light all again close", "tune under one quick light hush deep both all close", "slow tune one deep high both light quick again all close", "bass one under both quick deep? hush tune light all again close", "bass tune high under quick both hush all light? again close"];
+const PASSACAGLIAS = ["bass tune one under? quick hush both light deep again all close", "tune one both hush quick deep light one? all again close", "bass slow one under both? high quick light all again close", "tune under one quick light hush deep both all close", "slow tune one deep hush both light quick again all close", "bass one under both quick deep? hush tune light all again close", "bass tune high under quick both hush all light? again close"];
 
 function passacaglia(rand, key) {
   const home = around(key), light = over(home, 0, other(home)), usual = rand.pick(Object.keys(GAITS)), plan = [];
@@ -377,11 +378,12 @@ function passacaglia(rand, key) {
     under() { const middle = next(figures); turn(`${middle}, below`, 0.68, { top: "long", middle, inner: "long" }); },
     both() { const [top, middle] = [next(figures), next(figures)]; turn(`${top} and ${middle}`, 0.78, { top, middle, inner: "walk" }); },
     quick() { const top = next(quick); turn(top, 0.84, { top, middle: "walk", inner: "long" }); },
-    deep() { const inner = next(quick); turn(`${inner}, below`, 0.88, { top: "walk", inner }, { liked: { 1: 0.4 } }); },
-    hush: () => turn("without its bass", 0.4, { top: next(figures), middle: "walk" }, { gait: null }),
+    deep() { const inner = next(quick); turn(`${inner}, below`, 0.88, { top: "walk", middle: "long", inner }, { liked: { 1: 0.4 } }); },
+    // (An organ is as loud as it has voices: what is soft on it is one of them alone.)
+    hush: () => turn("one, alone", 0.4, { top: next(figures) }, { gait: null }),
     high: () => turn("the bass, on top", 0.56, { middle: "walk", inner: "walk" }, { gait: null, given: { top: bass(home, "stands").map((n) => ({ ...n, midi: n.midi + 36 })) } }),
     light() {
-      turn(`in the ${other(home)}`, 0.4, { top: "long", middle: "long", inner: "still" }, { k: light, gait: "stands" });
+      turn(`in the ${other(home)}`, 0.5, { top: "long", middle: "long", inner: "still" }, { k: light, gait: "stands" });
       turn("and it moves", 0.64, { top: next(figures), middle: "walk", inner: "long" }, { k: light });
     },
     again: () => turn("the tune, as it is remembered", 0.8, { middle: "flowing", inner: "walk" }, { given: { top: ornate(rand, (tune ??= theme()), home.all, { much: 0.5 }) }, gait: "stands", liked: { 1: 0.5, 5: 0.2 } }),
