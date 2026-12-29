@@ -52,11 +52,11 @@ export const strung = (row, strip = {}) => {
       const hard = clamp(vel * (tone === "tasto" ? 0.6 : 1) + 0.05 * hand.next(), 0, 1);
       const how = {
         f, palm: mute, wear: k.wear * 2 ** (k.wears * high), stiff: k.stiff * 2 ** (k.stiffs * 2 * high), lies: k.lies * (0.5 + vel),
-        pick: clamp(place * (1 + 0.09 * hand.next()), 0.02, 0.5), pickup: 0, slip: k.slip[0] * (k.slip[1] / k.slip[0]) ** hard, scrape: k.scrape * hard, keeps: first ? 1 : 0.3, up,
+        pick: clamp(place * (1 + 0.14 * hand.next()), 0.02, 0.5), pickup: 0, slip: k.slip[0] * (k.slip[1] / k.slip[0]) ** hard, scrape: k.scrape * hard, keeps: first ? 1 : 0.3, up,
       };
       const ring = k.ring * 2 ** (-k.rings * high), loud = vel ** 1.25 * k.gain * (1 + 0.05 * hand.next()), all = v.all;
       all.forEach((s, i) => {
-        const along = i / (all.length - 1), part = k.courses > 1 ? 1 / Math.sqrt(all.length) : i ? k.share : 1 - k.share;
+        const along = i / (all.length - 1), met = k.courses > 1 ? 1 + 0.12 * hand.next() : 1, part = k.courses > 1 ? met / Math.sqrt(all.length) : i ? k.share : 1 - k.share;
         s.pluck({ ...how, vel: loud * part, ring: ring * (i ? k.long : 1) });
         s.off = 2 ** (((along - 0.5) * k.cents + 0.25 * hand.next()) / 1200); s.f = s.to = f * s.off; s.tune();
         s.sharp = k.bend * vel; s.glide = 0.003;
@@ -150,8 +150,10 @@ export const strung = (row, strip = {}) => {
 export const ROWS = {
   harp: { ring: 4, long: 3, share: 0.3, wear: 12, stiff: 8e-5, stiffs: 0.8, at: 0.3, slip: [5e-4, 2e-4], nail: 0.01, knock: 0.15, body: [[95, 6, 0.5], [190, 8, 0.6], [330, 7, 0.4], [600, 6, 0.3], [1100, 5, 0.2]], under: 90, over: 4500, lifted: 6, neck: false, strum: 0.02, most: 20, wide: 0.5 },
   nylon: { ring: 2.4, long: 3, share: 0.35, wear: 9, stiff: 5e-5, at: 0.16, slip: [3.5e-4, 1.4e-4], nail: 0.05, knock: 0.25, knocks: 100, body: [[100, 10, 0.6], [205, 12, 0.9], [255, 12, 0.4], [410, 12, 0.3], [620, 9, 0.2], [1000, 6, 0.2]], under: 110, over: 4500 },
-  steel: { ring: 4, long: 3, share: 0.35, wear: 6, stiff: 9e-5, at: 0.13, slip: [1.6e-4, 6e-5], nail: 0.12, knock: 0.2, knocks: 105, body: [[103, 10, 0.6], [195, 12, 0.7], [240, 12, 0.4], [400, 10, 0.3], [700, 7, 0.3], [1400, 5, 0.2]], under: 110, over: 8000 },
-  koto: { ring: 3.5, long: 2, share: 0.35, wear: 9, stiff: 1.2e-4, at: 0.09, slip: [1.2e-4, 4e-5], nail: 0.2, knock: 0.2, knocks: 130, body: [[125, 8, 0.3], [260, 9, 0.4], [560, 8, 0.3], [1150, 6, 0.3]], under: 120, over: 8000, lifted: 5, neck: false, strum: 0.02 },
+  // Fitted to FSS (FreePats, GPL with an exception), a Seagull played with a pick.
+  steel: { ring: 4.26, rings: 0.609, long: 1.83, share: 0.472, wear: 2.88, wears: 0.114, stiff: 0.000124, at: 0.129, ats: -0.236, slip: [9.62e-5, 1.97e-5], nail: 0.144, knock: 0.178, knocks: 130, under: 112, over: 14000, tilt: 1.62, direct: 0.427, scrape: 0.0533, body: [[100, 15.4, 1.34], [198, 10.7, 0.754], [258, 15.2, 0.385], [398, 7.15, 0.151], [766, 5.83, 0.255], [1390, 4.56, 0.138]] },
+  // Fitted to its near relative the dan tranh (VCSL, CC0): no koto was to be had.
+  koto: { ring: 1.69, rings: 0.3, long: 1.74, share: 0.7, wear: 4.67, wears: 0.368, stiff: 8.54e-5, at: 0.0425, ats: -0.285, slip: [7.86e-5, 1.80e-5], nail: 0.136, knock: 0.263, knocks: 159, under: 252, over: 10200, tilt: -6.37, direct: 0.843, scrape: 0.0447, body: [[136, 6.13, 0.197], [282, 9.66, 0.556], [614, 9.14, 0.751], [1110, 6.9, 0.284]], lifted: 5, neck: false, strum: 0.02 },
 
   // No recording of these was to be had. Their strings are what they are made of
   // (length, gut, nylon or steel), their boxes from what has been measured.
@@ -162,9 +164,9 @@ export const ROWS = {
   // Kora: nylon over a high bridge on a skin on half a gourd, thumbs and forefingers, nothing stops it.
   kora: { ring: 1.6, long: 2.2, wear: 14, stiff: 1.5e-4, at: 0.22, slip: [2.4e-4, 1e-4], nail: 0.06, knock: 0.4, knocks: 140, body: [[140, 6, 0.7], [330, 7, 0.5], [620, 6, 0.4], [1150, 5, 0.3], [2100, 4, 0.2]], under: 100, over: 4600, lifted: 3, neck: false, strum: 0.015, most: 21, wide: 0.4, sympathy: 0.0006, others: 53 },
   // Kanun: three strings of nylon a note, ring picks, skins under the bridge.
-  kanun: { ring: 1.3, long: 3.6, courses: 3, cents: 3.5, wear: 9, stiff: 7e-5, at: 0.17, slip: [9e-5, 4e-5], nail: 0.25, knock: 0.3, knocks: 200, body: [[205, 7, 0.5], [370, 8, 0.5], [610, 7, 0.4], [980, 6, 0.3], [1900, 4, 0.2]], under: 150, over: 7000, lifted: 1.5, neck: false, strum: 0.02 },
+  kanun: { ring: 1.3, long: 3.6, courses: 3, cents: 3.5, wear: 9, stiff: 7e-5, at: 0.17, slip: [1.5e-4, 4.5e-5], nail: 0.25, knock: 0.3, knocks: 200, body: [[205, 7, 0.5], [370, 8, 0.5], [610, 7, 0.4], [980, 6, 0.3], [1900, 4, 0.2]], under: 150, over: 7000, lifted: 1.5, neck: false, strum: 0.02 },
   // Tambura: steel in pairs on a long neck and a small bowl.
-  tambura: { ring: 1.8, long: 2.8, courses: 2, cents: 2.6, wear: 6, stiff: 1e-4, at: 0.1, slip: [8e-5, 4e-5], nail: 0.22, knock: 0.2, knocks: 190, body: [[190, 9, 0.4], [340, 10, 0.5], [560, 8, 0.4], [900, 7, 0.3], [2000, 4, 0.2]], under: 150, over: 8000 },
+  tambura: { ring: 1.8, long: 2.8, courses: 2, cents: 2.6, wear: 6, stiff: 1e-4, at: 0.1, slip: [1.5e-4, 4e-5], nail: 0.22, knock: 0.2, knocks: 190, body: [[190, 9, 0.4], [340, 10, 0.5], [560, 8, 0.4], [900, 7, 0.3], [2000, 4, 0.2]], under: 150, over: 8000 },
   // Sitar and tanpura: steel over a broad flat bridge, on which it lies down and lifts again. That shortens it once a
   // swing, so its low partials feed its high ones: the top comes up after the stroke (Raman 1921; Siddiq 2012).
   sitar: { ring: 3.2, long: 1.6, share: 0.25, cents: 1, wear: 5, stiff: 0, at: 0.1, slip: [9e-5, 4e-5], nail: 0.15, knock: 0.15, knocks: 160, body: [[160, 8, 0.4], [290, 8, 0.4], [510, 7, 0.4], [930, 6, 0.3], [1700, 4, 0.3]], under: 130, over: 7500, lifted: 0.4, lies: 9e-4, sympathy: 0.0012, others: 61, bend: 0.005 },
