@@ -4,14 +4,14 @@
 // of its kind: what becomes of its idea, in which order, and who is there.
 import { song, best, chords, inBars, notes, phrase, parallels, subject, against, harmonise } from "../music/index.js";
 import { around, ends, free, friction, heels, later, loom, numbered, ornate, spelt, suspended, until } from "../music/counterpoint.js";
-import { air, routed } from "../music/old.js";
+import { air, routed, transposed } from "../music/old.js";
 import { bassoon, cello, contrabass, flute, harpsichord, horn, lute, oboe, organ, recorder, singer, strings, trombone, trumpet, viola, violin } from "../players/index.js";
 
 const mod = (x, n) => ((x % n) + n) % n;
-const KEYS = ["c", "d", "eb", "e", "f", "g", "a", "bb", "b"], ALL = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a", "bb", "b"];
+const KEYS = ["c", "d", "eb", "e", "f", "g", "a", "bb", "b"];
 const other = (k) => (k.minor ? "major" : "minor"), same = (k) => (k.minor ? "minor" : "major");
 /** A key so many semitones over another, in a mode; and the one whose notes are the same. */
-const over = (k, up, mode) => around(`${ALL[(k.tonic + up) % 12]} ${mode}`);
+const over = (k, up, mode) => around(transposed(k.key, up, mode));
 const relative = (k) => over(k, k.minor ? 3 : 9, other(k));
 
 const by = (line, steps) => line.map((n) => ({ ...n, degree: n.degree + steps }));

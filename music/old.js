@@ -2,9 +2,9 @@
 // they are played, and how one scene of a song becomes the next.
 
 import { best } from "./compose.js";
-import { against, pitches, under, written } from "./counterpoint.js";
-import { inBars, join, phrase, rest } from "./phrase.js";
-import { pitch, readKey } from "./song.js";
+import { against, around, chordAt, under, written } from "./counterpoint.js";
+import { Phrase, hits, inBars, join, phrase, rest } from "./phrase.js";
+import { readKey } from "./song.js";
 import { q } from "./time.js";
 
 const mod = (x, n) => ((x % n) + n) % n;
@@ -30,9 +30,9 @@ export const AIRS = {
  * its rhythm and its way are heard three times, from other places. Between
  * them it is answered; half way it hangs open; then it goes once to its highest
  * note, and comes home by step. `from` is where it begins, `top` how high it
- * may go over home, `air` its rhythms, `leap` how likely its bar has a leap.
+ * may go over home and `low` how far under it, `rhythm` its bars, `leap` how likely its bar has a leap.
  */
-export function air(rand, { meter = 4, rhythm = rand.pick(AIRS[meter]), from = [1, 3, 5], top = 10, low = -2, leap = 0.85, times = 160 } = {}) {
+export function air(rand, { meter = 4, rhythm = rand.pick(AIRS[meter]), from = [1, 3, 5], top = 10, low = -2, leap = 0.85 } = {}) {
   const [known, answer, climb] = rhythm, again = rand.pick(0, 0, 1, -1), lift = rand.pick(0, 0, 1, 2, 3), open = rand.pick(2, 2, 5, 0, 4);
   const line = () => {
     const way = known.map(() => rand.pick(-1, 1, 1, -1, 2, -2));
@@ -58,7 +58,7 @@ export function air(rand, { meter = 4, rhythm = rand.pick(AIRS[meter]), from = [
     x += bars.filter((b) => [1, 3, 5].includes(mod((b.find(([v]) => v !== null) ?? [2])[0] - 1, 7) + 1)).length * 0.7;
     return x;
   };
-  const text = best(times, line, good).map((bar) => bar.map(([d, long]) => `${d ?? "-"}:${q(long)}`).join(" "));
+  const text = best(160, line, good).map((bar) => bar.map(([d, long]) => `${d ?? "-"}:${q(long)}`).join(" "));
   return inBars(meter).notes(text.join(" | "));
 }
 
@@ -70,11 +70,11 @@ const DRAGGED = { 3: [[3 / 2, 1 / 2, 2], [1, 1, 2], [2, 1, 1], [3 / 2, 3 / 2, 1]
  * elsewhere, the first again, and a long note, with a silence after it; then all
  * of it once more, and another end.
  */
-export function omen(rand, { middle = 0, quick = false } = {}) {
-  const says = rand.pick(OMENS), rhythm = rand.pick(DRAGGED[says.length]), to = (d) => d + middle, by = rand.pick(-1, 1, -2, 2);
-  const bar = (all) => all.map((d, i) => `${to(d)}:${q(rhythm[i])}`).join(" ");
+export function omen(rand, { quick = false } = {}) {
+  const says = rand.pick(OMENS), rhythm = rand.pick(DRAGGED[says.length]), by = rand.pick(-1, 1, -2, 2);
+  const bar = (all) => all.map((d, i) => `${d}:${q(rhythm[i])}`).join(" ");
   const other = says.map((d, i) => (i < says.length - 1 ? d + by : rand.pick(2, 6, 4, 7)));
-  const end = (d) => (quick ? `${to(d)}:3/2 ${to(says[1])}:1/2 ${to(d)}:1 -:1` : `${to(d)}:${rand.pick("3 -:1", "2 -:2", "5/2 -:3/2")}`), open = end(rand.pick(2, 5, 6)), home = `${to(rand.pick(1, 1, 8))}:3 -:1`;
+  const end = (d) => (quick ? `${d}:3/2 ${says[1]}:1/2 ${d}:1 -:1` : `${d}:${rand.pick("3 -:1", "2 -:2", "5/2 -:3/2")}`), open = end(rand.pick(2, 5, 6)), home = `${rand.pick(1, 1, 8)}:3 -:1`;
   const one = `${bar(says)} | ${bar(other)} | ${bar(says)}`;
   return inBars(4).notes(`${one} | ${open} | ${one} | ${home}`);
 }
@@ -119,9 +119,8 @@ export const bones = (line, meter) => join(line.bars(meter).map((bar) => {
 
 /** A second tune under the first (or over it, `up`), that moves where the first is held and holds where it moves. */
 export function counter(rand, line, way, mode, { up = false, meter = 4, busy = 0.5 } = {}) {
-  const key = { tonic: 0, scale: readKey(`c ${mode}`).scale }, scale = pitches(key, 24, 96), beats = Number(line.len), home = 60;
-  const sung = line.events.map((e) => ({ at: Number(e.at), long: Number(e.dur), midi: pitch(key, e.degree, 4 + (e.oct ?? 0)) }));
-  const ground = way.loop(beats).events.map((c) => ({ at: Number(c.at), long: Number(c.dur), is: c.chord.map((d) => key.scale[mod(d - 1, 7)]) }));
+  const k = around(`c ${mode}`), beats = Number(line.len), home = 60;
+  const sung = line.events.map((e) => ({ at: Number(e.at), long: Number(e.dur), midi: k.midi(e.degree, 4 + (e.oct ?? 0)) }));
   const rhythm = [];
   for (let at = meter === 4 ? 1 : 0; at < beats - meter;) {
     const moves = sung.filter((n) => n.at >= at && n.at < at + 1).length, held = sung.some((n) => n.at <= at && n.at + n.long >= at + 2), left = meter - (at % meter);
@@ -130,14 +129,19 @@ export function counter(rand, line, way, mode, { up = false, meter = 4, busy = 0
     if (long === 1 / 2) { rhythm.push({ at, long }); at += long; }
   }
   rhythm.push({ at: beats - meter, long: meter });
-  const chord = (at) => (ground.find((c) => c.at <= at && at < c.at + c.long) ?? ground[0]).is;
-  return inBars(meter).notes(written(against(rand, [sung], rhythm, { scale, chord, from: up ? home + 12 : home - 5, low: up ? home + 5 : home - 14, high: up ? home + 21 : home + 5, [up ? "lower" : "higher"]: [sung] }), key, 4, { meter, beats }));
+  const range = up ? { from: home + 12, low: home + 5, high: home + 21, lower: [sung] } : { from: home - 5, low: home - 14, high: home + 5, higher: [sung] };
+  const chord = (at) => chordAt(way, at % Number(way.len)).map((d) => k.midi(d, 0) % 12);
+  return inBars(meter).notes(written(against(rand, [sung], rhythm, { scale: k.all, chord, ...range }), k, 4, { meter, beats }));
 }
 
 /** The tune begun again while it still goes, if it goes with itself: so many bars after, or nothing. */
 export function round(line, meter) {
-  const own = line.events.map((e) => [Number(e.at), Number(e.at) + Number(e.dur), e.degree]), len = Number(line.len), at = (t) => own.find(([a, b]) => a <= t && t < b)?.[2];
-  const well = (late) => { let [good, all] = [0, 0]; for (let t = late; t < len; t += 1) { const [a, b] = [at(t), at(t - late)]; if (a === undefined || b === undefined) continue; all++; if ([0, 2, 4, 5].includes(mod(a - b, 7)) || (a !== b && mod(a - b, 7) === 3)) good++; } return good / (all || 1); };
+  const len = Number(line.len), at = (t) => line.events.find((e) => e.at <= t && t < e.at.plus(e.dur))?.degree;
+  /** How many of the beats where both are heard are a unison, third, fourth, fifth or sixth. */
+  const well = (late) => {
+    const both = Array.from({ length: len - late }, (_, i) => [at(late + i), at(i)]).filter((pair) => !pair.includes(undefined));
+    return both.filter(([a, b]) => [0, 2, 3, 4, 5].includes(mod(a - b, 7))).length / (both.length || 1);
+  };
   const [late, how] = [1, 2, 3, 4].map((bars) => [bars * meter, well(bars * meter)]).reduce((a, b) => (b[1] > a[1] ? b : a));
   return how > 0.78 ? join(rest(late), line.take(line.len.minus(late))) : null;
 }
@@ -160,14 +164,18 @@ export function ground(tune, mode, meter, { more = {}, each = meter, last = [1] 
  * silent: `stepped(way, "1-5>", 4)`.
  */
 export function stepped(way, says, meter) {
-  const own = says.replaceAll(" ", ""), step = q(meter).over(own.length), len = Number(way.len), low = (r) => (r > 6 ? r - 7 : r);
-  const root = (at) => low((way.events.find((c) => c.at <= at % len && at % len < c.at.plus(c.dur)) ?? way.events[0]).chord[0]);
+  const step = q(meter).over(says.length), len = Number(way.len);
+  const root = (at) => { const [r] = chordAt(way, at % len); return r > 6 ? r - 7 : r; };
   const events = [];
-  for (let k = 0, last = null; k < (len / meter) * own.length; k++) {
-    const at = step.times(k), c = own[k % own.length], i = k % own.length;
-    if (c === "-") { if (last) last.dur = last.dur.plus(step); continue; }
-    if (c === ".") { last = null; continue; }
-    events.push(last = { at, dur: step, degree: c === ">" ? root(Number(at.plus(step))) - 1 : root(Number(at)) + Number(c) - 1, vel: i ? 0.66 : 0.8, src: { text: own, from: i, to: i + 1 } });
+  let last = null;
+  for (let k = 0; k < (len / meter) * says.length; k++) {
+    const at = step.times(k), i = k % says.length, c = says[i];
+    if (c === ".") last = null;
+    else if (c === "-") { if (last) last.dur = last.dur.plus(step); }
+    else {
+      const degree = c === ">" ? root(Number(at.plus(step))) - 1 : root(Number(at)) + Number(c) - 1;
+      events.push(last = { at, dur: step, degree, vel: i ? 0.66 : 0.8, src: { text: says, from: i, to: i + 1 } });
+    }
   }
   return phrase(events, way.len);
 }
@@ -175,28 +183,36 @@ export function stepped(way, says, meter) {
 /** Four bars of a beat by somebody who counts them: the last beat of the fourth is another. */
 export const counted = (beat, turn, meter) => join(beat.loop(3 * meter), beat.loop(meter).take(meter - 1), turn);
 
+/** A stroke on the first of every so many chords. */
+export const every = (way, n) => way.roots().filter((e, i) => i % n === 0);
+/** One blow as long as so many beats: a roll, a swell. */
+export const long = (hit, beats) => hits({ [hit]: "x" }, beats);
+
+const TONICS = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a", "bb", "b"];
+/** A key so many semitones up, in its own mode or another. */
+export function transposed(key, up, as) {
+  const [tonic, mode] = key.split(" ");
+  return `${TONICS[(TONICS.indexOf(tonic) + up) % 12]} ${as ?? mode}`;
+}
+
 // ---- From one scene to the next ----
 
 /** Steps that lead into the first note of a line, from under it or over it. */
-export function upbeat(line, long = 1, step = 1 / 2) {
-  const to = line.events[0].degree, n = long / step, from = to > 5 ? -1 : 1;
-  return inBars(16).notes(Array.from({ length: n }, (_, i) => `${to - from * (n - i)}:${q(step)}`).join(" "));
+export function upbeat(line, long = 1) {
+  const to = line.events[0].degree, n = 2 * long, from = to > 5 ? -1 : 1;
+  return inBars(16).notes(Array.from({ length: n }, (_, i) => `${to - from * (n - i)}:1/2`).join(" "));
 }
 /**
  * The end of a section written for what comes: `says` are phrases in the place of
- * their players' last beats; `true` lets one go on; with `hush` all others are
- * silent as long as the longest of them, or as `hush` says.
+ * their players' last beats, or `true` for who goes on; all others are silent for
+ * the last `hush` beats.
  */
 export function leading(section, meter, says, hush = 0) {
-  const { name, bars, heat, over, sweep, gap, key, pace, sings, ...players } = section, len = meter * bars;
-  const cut = (line, beats, tail = null) => join(line.loop(len).take(len - beats), tail ?? rest(beats));
-  const out = { ...section };
-  for (const [who, line] of Object.entries(players)) if (line && says[who] !== true) {
-    const tail = says[who];
-    if (tail) out[who] = cut(line, Number(tail.len), tail);
-    else if (hush) out[who] = cut(line, hush);
+  const len = meter * section.bars, out = { ...section }, playing = Object.keys(section).filter((name) => name !== "over" && section[name] instanceof Phrase);
+  for (const name of new Set([...playing, ...Object.keys(says)])) {
+    const tail = says[name] ?? rest(hush);
+    if (tail !== true && tail.len > 0) out[name] = join((section[name] ?? rest(len)).loop(len).take(len - tail.len), tail);
   }
-  for (const [who, tail] of Object.entries(says)) if (tail && tail !== true && !players[who]) out[who] = cut(rest(len), Number(tail.len), tail);
   return out;
 }
 
@@ -211,7 +227,7 @@ export function routed(rand, route) {
 /**
  * Scenes in the order of a route. Each is asked for by how often it has been and
  * says who `sings`. Between two of them stands one of `ways`,
- * `(from, to) => section or nothing`: none twice until all are gone.
+ * `(from, to) => section`, or nothing: none twice until all are gone.
  */
 export function journey(rand, route, scenes, ways) {
   const all = routed(rand, route).map(([name, n]) => scenes[name](n));
@@ -231,14 +247,16 @@ export function journey(rand, route, scenes, ways) {
     return section;
   });
 }
+/** Who sings next, with steps into it, if he is not there yet. */
+const called = (from, { sings, ...to }) => sings && from.sings !== sings && to[sings] && !from[sings] && { [sings]: upbeat(to[sings]) };
 /** Ways that any band has from one scene to the next. */
 export const ways = (meter) => ({
   /** Who sings next is heard before the others are there. */
-  calls: (from, to) => (to.sings && from.sings !== to.sings && to[to.sings] && !from[to.sings] ? leading(from, meter, { [to.sings]: upbeat(to[to.sings], 1) }) : null),
+  calls: (from, to) => { const says = called(from, to); return says && leading(from, meter, says); },
   /** All stop, and he says it alone. */
-  alone: (from, to) => (from.sings && to.heat > from.heat ? leading(from, meter, { [from.sings]: true, ...(to.sings !== from.sings && to.sings && to[to.sings] && !from[to.sings] && { [to.sings]: upbeat(to[to.sings], 1) }) }, meter) : null),
+  alone: (from, to) => from.sings && to.heat > from.heat && leading(from, meter, { [from.sings]: true, ...called(from, to) }, meter),
   /** A hole before something great. */
-  hole: (from, to) => (to.heat > from.heat + 0.15 ? { ...from, gap: 1 } : null),
+  hole: (from, to) => to.heat > from.heat + 0.15 && { ...from, gap: 1 },
   /** Time to breathe before something small. */
-  breath: (from, to) => (to.heat < from.heat - 0.2 ? { ...from, gap: meter === 3 ? 1 : 2 } : null),
+  breath: (from, to) => to.heat < from.heat - 0.2 && { ...from, gap: meter === 3 ? 1 : 2 },
 });

@@ -319,11 +319,13 @@ export function under(line, { each = 4, meter = 4, last = [1, 6, 4], taste = {} 
   const sung = line.events.filter((e) => e.degree !== undefined).map((e) => ({ at: Number(e.at), long: Number(e.dur), degree: e.degree }));
   return numbered(harmonise(sung, { beats: Number(line.len), each, last, used: taste }), { each, meter });
 }
+/** The chord of a phrase of chords at a beat. */
+export const chordAt = (way, at) => way.events.find((c) => c.at <= at && at < c.at.plus(c.dur))?.chord ?? [1, 3, 5];
 /** A line's companion under it: a third, fourth or sixth off, whichever is of the chord. */
 export const beneath = (line, way, steps = [-2, -3, -4, -5]) => {
   const ground = way.loop(line.len);
   return line.map((e) => {
-    const chord = ground.events.find((c) => c.at <= e.at && e.at < c.at.plus(c.dur))?.chord ?? [1, 3, 5];
+    const chord = chordAt(ground, e.at);
     return { ...e, degree: e.degree + (steps.find((d) => chord.some((c) => (c - e.degree - d) % 7 === 0)) ?? steps[0]) };
   });
 };
