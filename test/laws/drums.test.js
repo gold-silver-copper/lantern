@@ -62,7 +62,7 @@ test("harder is louder", () => {
 function brightens(drum) {
   const many = drum.d?.direct ? 12 : 32;
   const [soft, hard] = [0.24, 1].map((vel) => {
-    const all = Array.from({ length: many }, (_, k) => { const [L, R] = drum.make(RATE, vel, 1 + k * 13 + Math.round(vel * 50) * 101, drum.pitch); return Math.log(bright(L.map((x, i) => x + R[i]).subarray(0, RATE))); });
+    const all = Array.from({ length: many }, (_, k) => { const [L, R] = drum.make(RATE, drum.d, vel, 1 + k * 13 + Math.round(vel * 50) * 101, drum.pitch); return Math.log(bright(L.map((x, i) => x + R[i]).subarray(0, RATE))); });
     const mean = all.reduce((a, b) => a + b) / many;
     return { mean, error: all.reduce((a, b) => a + (b - mean) ** 2, 0) / (many - 1) / many };
   });
@@ -88,11 +88,11 @@ test("a harder stroke is a brighter one, on every skin and all metal", () => {
 test("and that law hears a drum whose sound does not change with force", () => {
   for (const [kit, hit] of [["studio", "snare"], ["studio", "tom"], ["metal", "crash"]]) {
     const drum = { ...KITS[kit].hits[hit], d: { ...KITS[kit].hits[hit].d, lasts: 1 } };
-    assert.ok(!clearly(brightens({ make: (rate, vel, seed) => drum.make(rate, 0.66, seed) })), `${kit} ${hit}`);
+    assert.ok(!clearly(brightens({ make: (rate, _, vel, seed) => drum.make(rate, drum.d, 0.66, seed) })), `${kit} ${hit}`);
   }
   // (Nor does one that grows duller pass where only "no duller" is asked.)
   const conga = KITS.hand.hits.conga;
-  assert.ok(!clearly(brightens({ make: (rate, vel, seed) => conga.make(rate, 1.24 - vel, seed) }), true));
+  assert.ok(!clearly(brightens({ make: (rate, _, vel, seed) => conga.make(rate, conga.d, 1.24 - vel, seed) }), true));
 });
 
 test("no stroke is the one before it again", () => {
