@@ -57,6 +57,13 @@ test("what one life has learnt another can begin with", () => {
   assert.ok(after.some((life) => life.some((x) => names.has(x.by))), "it is used");
 });
 
+test("a bad idea is not taken for being the best there was", () => {
+  // Whoever changes anything does worse: so nobody does, and it is tried again each time.
+  const good = (line) => (line === tune ? 0 : -3), stays = grown(random("no"), "tune", { env: { tune }, way, many: 6, good, falls: 1 });
+  assert.ok(stays.every((x) => x.term === "tune"));
+  assert.ok(grown(random("no"), "tune", { env: { tune }, way, many: 6, good }).some((x) => x.by));
+});
+
 test("the same seed is the same life, and every move is used", () => {
   const two = [0, 1].map(() => grown(random("twin"), "tune", { env: { tune }, way, many: 8 }).map((x) => x.term));
   assert.deepEqual(...two);
