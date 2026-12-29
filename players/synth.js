@@ -18,16 +18,24 @@ export class Ladder {
 
 /** Two sides late by a little that never stays the same, three times over: an ensemble. */
 export class Ensemble {
-  constructor(rate, deep = 1) { this.line = new Float32Array(4096); this.at = 0; this.t = 0; this.rate = rate; this.deep = deep; }
+  constructor(rate, deep = 1) {
+    this.line = new Float32Array(4096); this.at = 0; this.t = 0; this.rate = rate; this.deep = deep;
+    this.late = new Float64Array(3).fill(520); this.step = new Float64Array(3);
+  }
   /** One sound in, added to both sides. */
   run(x, L, R, i, much = 1) {
-    const { line, at } = this;
+    const { line, at, late, step } = this;
     line[at] = x;
-    let [l, r] = [0, 0];
-    const s = this.t++ / this.rate;
+    // (Where each will be 16 samples on; between, a straight line.)
+    if (!(this.t & 15)) {
+      const s = (this.t + 16) / this.rate;
+      for (let k = 0; k < 3; k++) step[k] = (520 + this.deep * (150 * sine(s * 0.61 + k / 3) + 22 * sine(s * 5.7 + k / 3)) - late[k]) / 16;
+    }
+    this.t++;
+    let l = 0, r = 0;
     for (let k = 0; k < 3; k++) {
-      const m = 520 + this.deep * (150 * sine(s * 0.61 + k / 3) + 22 * sine(s * 5.7 + k / 3)), w = m | 0, p = m - w;
-      const a = line[(at - w + 4096) & 4095], b = line[(at - w + 4095) & 4095], y = a + (b - a) * p;
+      const m = (late[k] += step[k]), w = m | 0;
+      const a = line[(at - w + 4096) & 4095], b = line[(at - w + 4095) & 4095], y = a + (b - a) * (m - w);
       if (k === 0) l += y; else if (k === 1) r += y; else { l += y * 0.5; r += y * 0.5; }
     }
     this.at = (at + 1) & 4095;
@@ -126,26 +134,38 @@ const HAZES = {
 export const haze = (kind = "warm", { attack = 0.6, release = 1.1, open = 1, ...strip } = {}) => player(({ rate }) => {
   const w = HAZES[kind];
   if (!w) throw new RangeError(`no haze "${kind}" (there are ${Object.keys(HAZES).join(", ")})`);
-  const wide = new Ensemble(rate), all = new Float32Array(128);
+  const wide = new Ensemble(rate), all = new Float32Array(128), top = new Svf(rate);
+  top.set(w.high ?? 60, 0.7);
   const voices = new Poly((e) => {
-    const f = hz(e.midi), breath = new Noise(Math.round(e.midi * 13) + 1), lid = new Svf(rate), band = new Svf(rate), top = new Svf(rate);
-    top.set(w.high ?? 60, 0.7); band.set(f * 2.01, 6);
+    const f = hz(e.midi), breath = new Noise(Math.round(e.midi * 13) + 1), lid = new Svf(rate), band = new Svf(rate);
+    band.set(f * 2.01, 6);
     const [rise, end] = [1 - keep(attack, rate), 1 - keep(release, rate)], k0 = (e.midi * 0.37) % 1;
     let [p, q, s, u, amp, n] = [k0, (k0 + 0.4) % 1, 0, 0.2, 0, 0];
+    const b = (f * 1.0031) / rate, c = (f * 0.5) / rate, d = (f * 1.0006) / rate, loud = e.vel * 0.4;
+    let a = b, m2 = 0, m3 = 0, m5 = 0;
     return { run(L, R, from, to) {
       for (let i = from; i < to; i++, n++) {
-        const t = n / rate;
-        if (!(n & 31)) lid.set(clamp(w.open * open * (0.4 + 0.9 * e.heat) * (0.7 + f / 700) * 2 ** (w.move * sine(t * 0.13 + k0)), 80, 15000), w.res);
-        const drift = 1 + 0.0009 * sine(t * 0.7 + k0), a = (f * 0.9972 * drift) / rate, b = (f * 1.0031) / rate;
-        p += a; if (p >= 1) p -= 1; q += b; if (q >= 1) q -= 1; s += (f * 0.5) / rate; if (s >= 1) s -= 1; u += (f * 1.0006) / rate; if (u >= 1) u -= 1;
-        let x = w.saw * (2 * (p + q) - 2 - blep(p, a) - blep(q, b)) * 0.4;
-        if (w.square) x += w.square * ((s < 0.5 ? 1 : -1) + blep(s, a / 2) - blep(s < 0.5 ? s + 0.5 : s - 0.5, a / 2)) * 0.3;
-        if (w.sub) x += w.sub * sine(s) * 0.6;
-        if (w.sines) x += w.sines * (sine(u) + 0.35 * sine(u * 2 + 0.1 * sine(t * 0.9)) + 0.16 * sine(u * 3) * (0.6 + 0.4 * sine(t * 0.37)) + 0.08 * sine(u * 5) * (0.5 + 0.5 * sine(t * 0.51))) * 0.6;
+        // (All that moves slowly is looked at now and then.)
+        if (!(n & 31)) {
+          const t = n / rate;
+          lid.set(clamp(w.open * open * (0.4 + 0.9 * e.heat) * (0.7 + f / 700) * 2 ** (w.move * sine(t * 0.13 + k0)), 80, 15000), w.res);
+          a = (f * 0.9972 * (1 + 0.0009 * sine(t * 0.7 + k0))) / rate;
+          if (w.sines) { m2 = 0.1 * sine(t * 0.9); m3 = 0.16 * (0.6 + 0.4 * sine(t * 0.37)); m5 = 0.08 * (0.5 + 0.5 * sine(t * 0.51)); }
+        }
+        let x = 0;
+        if (w.saw) {
+          p += a; if (p >= 1) p -= 1; q += b; if (q >= 1) q -= 1;
+          x = w.saw * (2 * (p + q) - 2 - blep(p, a) - blep(q, b)) * 0.4;
+        }
+        if (w.square || w.sub) {
+          s += c; if (s >= 1) s -= 1;
+          if (w.square) x += w.square * ((s < 0.5 ? 1 : -1) + blep(s, c) - blep(s < 0.5 ? s + 0.5 : s - 0.5, c)) * 0.3;
+          if (w.sub) x += w.sub * sine(s) * 0.6;
+        }
+        if (w.sines) { u += d; if (u >= 1) u -= 1; x += w.sines * (sine(u) + 0.35 * sine(u * 2 + m2 + 1) + m3 * sine(u * 3) + m5 * sine(u * 5)) * 0.6; }
         if (w.noise) { band.run(breath.next()); x += w.noise * band.band * 1.6; }
         amp += n < e.n ? (1 - amp) * rise : -amp * end;
-        top.run(lid.run(x));
-        L[i] += top.high * amp * e.vel * 0.4;
+        L[i] += lid.run(x) * amp * loud;
       }
       return n < e.n || amp > 1e-4;
     } };
@@ -158,7 +178,7 @@ export const haze = (kind = "warm", { attack = 0.6, release = 1.1, open = 1, ...
       if (!voices.voices.length && (quiet += to - from) > 8192) return;
       all.fill(0, from, to);
       voices.run(all, none, from, to);
-      for (let i = from; i < to; i++) wide.run(all[i], L, R, i);
+      for (let i = from; i < to; i++) { top.run(all[i]); wide.run(top.high, L, R, i); }
     },
   };
 }, { octave: 3, level: -10, trim: { warm: 7, air: 9, dark: 5, strings: 9, glass: 4.5 }[kind], room: -10, duck: 0.3, cut: 130, ...strip });
