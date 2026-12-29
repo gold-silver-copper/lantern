@@ -77,7 +77,7 @@ const KINDS = {
   // A chant on few notes, and a bell that counts its verses.
   crypt(rand, key) {
     const mode = key.split(" ")[1], chant = phrased(air(rand, { rhythm: rand.pick(AIRS.chant), from: [1, 1, 3], top: 7, low: -2, leap: 0.3 }), { bars: 2 });
-    const way = ground(chant, mode, 4, { each: 8, more: { 5: 0.5 } }), light = ground(chant, byDay(key).split(" ")[1], 4, { more: { 5: 0.5 } }), hollow = chant.up(-4), low = way.roots(), over = way, bars = 8;
+    const way = ground(chant, mode, 4, { each: 8, more: { 5: 0.5 } }), light = ground(chant, byDay(key).split(" ")[1], 4, { more: { 5: 0.5 } }), hollow = chant.up(-3), low = way.roots(), over = way, bars = 8;
     const drip = way.arp(1 / 2, rand.pick([0, 4, 2, 5], [3, 2, 4, 1, 3, 0], [5, 3, 1])).filter(() => rand.chance(0.6)), told = tellings(rand, chant, way, mode, 4), own = ways(4);
     let verse = 0;
     /** As many strokes as verses there have been. */
@@ -94,7 +94,7 @@ const KINDS = {
       water: () => ({ name: "water", bars, heat: 0.44, over, sings: "breath", hand: drip.octave(1), breath: bones(chant, 4), drone: low }),
       below: () => ({ name: "something below", bars, heat: 0.66, over, sings: "above", drum: heart, drone: low, monks: low, above: chant.mirror(3), pace: [0.9, 1.08] }),
       stairs: () => { const { one, other } = told[0](); return { name: "down the stairs", bars, heat: 0.64, over, sings: "above", above: one, breath: other.octave(0), monks: low, hand: way.arp(1, [3, 2, 1, 0]), bell: count() }; },
-      vault: (n) => { const way = n ? light : over; return { name: n ? "the vault, open" : "the vault", bars, heat: n ? 1 : 0.92, over: way, key: n ? byDay(key) : key, sings: "song", song: chant.octave(n ? 0 : 1).loud(0.8), above: chant, monks: hollow, pipes: way, drone: way.roots(), bell: every(way, 1), hand: way.arp(1 / 2, [0, 2, 4, 2]), drum: stack(heart, hits({ davul: "--------X-----x-" })), great: hits({ x: "X" }, 32).map(({ hit, ...e }) => ({ ...e, degree: 1 })) }; },
+      vault: (n) => { const way = n ? light : over; return { name: n ? "the vault, open" : "the vault", bars, heat: n ? 1 : 0.92, over: way, key: n ? byDay(key) : key, sings: "song", song: chant, breath: chant.octave(1).loud(0.7), above: chant, monks: hollow, pipes: way, drone: way.roots(), bell: every(way, 1), hand: way.arp(1 / 2, [0, 2, 4, 2]), drum: stack(heart, hits({ davul: "--------X-----x-" })), great: hits({ x: "X" }, 32).map(({ hit, ...e }) => ({ ...e, degree: 1 })) }; },
     };
     return {
       bpm: rand.int(58, 74),

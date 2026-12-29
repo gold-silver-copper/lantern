@@ -6,7 +6,7 @@ import { parallels, sounding } from "../../../music/counterpoint.js";
 
 const [genre, N = "100"] = process.argv.slice(2);
 const { default: exported } = await import(`../../../songs/${genre}.js`);
-const [names, kinds, silent, wrong, times, voices] = [new Set(), {}, {}, [], [], {}];
+const [names, kinds, silent, wrong, times, voices, scenes] = [new Set(), {}, {}, [], [], {}, {}];
 for (let n = 1; n <= Number(N); n++) {
   let s, made;
   const t = performance.now();
@@ -24,11 +24,12 @@ for (let n = 1; n <= Number(N); n++) {
   v.songs++;
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
     v.parallels += parallels(lines[i], lines[j]).length;
-    for (let t = 0; t < s.meter * s.bars; t++) { const [a, b] = [sounding(lines[i], t), sounding(lines[j], t)]; if (a && b) { v.beats++; if ([1, 2, 6, 10, 11].includes((((a.midi - b.midi) % 12) + 12) % 12)) v.clashes++; } }
+    for (let t = 0; t < s.meter * s.bars; t++) { const [a, b] = [sounding(lines[i], t), sounding(lines[j], t)]; if (a && b) { v.beats++; if ([1, 2, 6, 10, 11].includes((((a.midi - b.midi) % 12) + 12) % 12)) { v.clashes++; const where = `${s.kind}, ${s.sections.findLast((x) => x.bar * s.meter <= t).name}`; scenes[where] = (scenes[where] ?? 0) + 1; } } }
   }
 }
 times.sort((a, b) => a[0] - b[0]);
 console.log(`${genre}: ${JSON.stringify(kinds)}, ${names.size} names; never play: ${JSON.stringify(silent)}`);
 console.log(`written in ms: median ${times[times.length >> 1][0].toFixed(0)}, slowest ${times.slice(-4).map(([t, n, k]) => `${t.toFixed(0)} (${n} ${k})`).join(", ")}`);
 for (const [kind, v] of Object.entries(voices)) console.log(`${kind}: ${(v.parallels / v.songs).toFixed(1)} parallels a song, ${((100 * v.clashes) / v.beats).toFixed(1)}% of beats clash`);
+if (genre === "baroque") console.log(`most of them in: ${Object.entries(scenes).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([w, n]) => `${w} ${n}`).join("; ")}`);
 console.log(wrong.length ? `WRONG\n${wrong.join("\n")}` : "nothing wrong");

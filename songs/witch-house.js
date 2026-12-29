@@ -80,6 +80,8 @@ const KINDS = {
     const theme = sign.tune, way = gloom(ground(theme, mode, 4, { each: 8, more: { 2: -1.8, 3: 0.4 } })), over = way, own = ways(4), { snare, both, top, turn } = DRAWN(rand);
     const lows = [low808(rand, { busy: 0.2, slide: 1 }), low808(rand, { busy: 0.45, slide: 0.8 })], beat = (i) => stack(kicked(lows[i % 2]).loop(32), counted(stack(i ? both : snare, top(i)), turn, 4).loop(32));
     const worn = tape(hits({ kick: rand.pick("X-----x---X-----", "X--x------X--x--"), snare: "--------X-------", hat: "x-x-x-x-x-x-x-x-" }), "break", { bpm: 96, worn: 1, room: 0.7 }), at = rand.pick(1 / 2, 1, 3 / 4), blow = long("boom", 32);
+    // (Its double: under it if it lies high.)
+    const twin = Math.max(...theme.events.map((e) => e.degree)) > 7 ? theme.octave(-1).loud(0.7) : theme.octave(1).loud(0.5);
     let met = 0;
     return {
       bpm: rand.int(58, 72), swing: rand.pick(0.5, 0.56, 0.6), who: { hook: rand.pick(HOOKS.drag)(), tape: drums("break", { level: -9, room: -10 }), haze: rand.pick(() => choir({ level: -13, room: -3 }), () => haze(rand.pick("dark", "air", "glass"), { level: -12, room: -3 }))(), other: rand.pick(() => strings("cello", { level: -7, octave: 3 }), () => horn({ level: -6, octave: 3 }), () => lead({ level: -11, shape: "square", voices: 2, open: 1200, room: -4 }))() },
@@ -87,12 +89,12 @@ const KINDS = {
       route: rand.pick("haze walk stuck sign dragged/astray home sign", "sign walk dragged stuck? sign home haze", "haze dragged sign walk astray stop home sign", "walk sign astray dragged home stop? stuck sign", "haze walk astray? stop stuck sign home sign", "stop walk stuck dragged sign home/walk haze"),
       scenes: {
         haze: (n) => ({ name: "haze", bars: 4, heat: n || met ? 0.36 : 0.4, over, sings: "hook", haze: way, hook: theme.take(16), ...(met && { pace: [0.9, 0.6], sweep: { haze: [0.9, 0.3], hook: [0.8, 0.4] } }) }),
-        walk: (n) => ({ name: n ? "walking on" : "walking", bars: 8, heat: 0.86, over, sings: "hook", haze: way, hook: theme, low: lows[n % 2], drums: beat(met++), air: blow }),
+        walk: (n) => ({ name: n ? "walking on" : "walking", bars: 8, heat: 0.86, over, sings: "hook", haze: way, hook: n ? join(theme.take(12), rest(4), theme.skip(16)) : theme, other: join(rest(n ? 12 : 28), upbeat(theme, 2), rest(n ? 18 : 2)), low: lows[n % 2], drums: beat(met++), air: blow }),
         stuck: () => ({ name: "stuck", bars: 8, heat: 0.95, over, sings: "hook", haze: way, hook: join(theme.bars().map((bar, i) => (i % 4 === 3 || i === 6 ? bar.take(at).loop(4) : bar))), low: lows[1], drums: beat(met++), tape: worn.slow(1.5).take(4), other: way.roots() }),
         dragged: () => ({ name: "dragged", bars: 8, heat: 0.8, over, sings: "hook", haze: way, hook: theme.take(16).fast(1 / 2).octave(-1), low: way.roots(), tape: worn.slow(2), pace: [1, 0.8] }),
         astray: () => ({ name: "somebody else has it", bars: 8, heat: 0.72, over, sings: "other", haze: way, other: theme.mirror(4), hook: join(rest(12), theme.slice(12, 16), rest(12), theme.skip(28)), low: heavy(way.roots()), drums: stack(kicked(heavy(way.roots())), hits({ rim: "--------x-------", hat: "x-------x-------" }).loop(32)) }),
         stop: () => ({ name: "a stop", bars: 2, heat: 0.4, over, sings: "hook", hook: join(theme.take(4), rest(4)), haze: way.take(4), pace: [0.9, 0.5] }),
-        home: () => ({ name: "home", bars: 16, heat: 1, over, sings: "hook", haze: way, hook: join(theme, stack(theme, theme.octave(1).loud(0.5))), other: beneath(theme, way), low: join(lows[0].loop(32), lows[1].loop(32)), drums: join(beat(3), beat(1)), air: stack(blow, long("fall", 32)) }),
+        home: () => ({ name: "home", bars: 16, heat: 1, over, sings: "hook", haze: way, hook: join(theme, stack(theme, twin)), other: join(theme.mirror(4).octave(-1).take(16), beneath(theme, way).skip(16), beneath(theme, way)), low: join(lows[0].loop(32), lows[1].loop(32)), drums: join(beat(3), beat(1)), air: stack(blow, long("fall", 32)) }),
       },
       leaves: [own.breath, own.hole, own.alone, (from, to) => (to.heat > 0.9 ? { ...from, air: from.air ?? join(rest(4 * from.bars - 4), long("rise", 4)) } : null)],
     };

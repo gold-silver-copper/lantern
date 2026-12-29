@@ -128,13 +128,13 @@ export function sequence(rand, cell, others, { times, each, scale, chord, from, 
       for (const n of said) {
         const strict = n.at % 1 === 0;
         if (!chord(n.at).includes(mod(n.midi, 12))) cost += (strict ? 2.2 : 0.4) * Math.min(1.5, n.long + 0.3);
-        for (const o of others) { const x = sounding(o, n.at); if (x) cost += (RESTS.has(mod(n.midi - x.midi, 12)) ? 0 : strict ? 2.5 : 0.5) + ((n.midi >= x.midi) === bass ? 2 : 0); }
+        for (const o of others) { const x = sounding(o, n.at); if (x) cost += (RESTS.has(mod(n.midi - x.midi, 12)) ? 0 : strict ? 4 : 0.6) + ((n.midi >= x.midi) === bass ? 2 : 0); }
       }
       const tail = [...w.line.slice(-2), ...said];
       for (const o of others) cost += 9 * parallels(tail, o).length;
       grown.push({ cost: w.cost + cost + rand() * 0.4, line: [...w.line, ...said], at: base, went: k ? to : null, last: said.at(-1).midi });
     }
-    if (grown.length) ways = grown.sort((a, b) => a.cost - b.cost).slice(0, 14);
+    if (grown.length) ways = grown.sort((a, b) => a.cost - b.cost).slice(0, 9);
   }
   return ways[0].line;
 }
