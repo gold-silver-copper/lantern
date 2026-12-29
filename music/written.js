@@ -287,12 +287,17 @@ class Hand {
 
   // ---- Note for note ----
   straight(p) {
-    const layers = Map.groupBy(p.plain().events.map(layered()), ([layer]) => layer);
-    if (layers.size > 1) {
-      const all = [...layers.values()].map((own) => this.say(new Phrase(own.map(([, e]) => e), p.len)));
+    const { events } = p.plain(), each = events.map(layered()), kindOf = new Map(events.map((e, i) => [e, each[i][0]])), rowOf = (e) => `${kindOf.get(e)}/${e.hit ?? ""}`;
+    const rows = ranked(events, rowOf, (row, last = "") => (row.slice(0, row.lastIndexOf("/")) === last.slice(0, last.lastIndexOf("/")) ? 1 : 0));
+    if (!rows) return null;
+    // Rows of one kind that may stand together are one text.
+    const layers = [];
+    for (const row of rows) { const kind = row.slice(0, row.lastIndexOf("/")); if (layers.at(-1)?.kind === kind) layers.at(-1).rows.push(row); else layers.push({ kind, rows: [row] }); }
+    if (layers.length > 1) {
+      const all = layers.map((layer) => this.say(new Phrase(events.filter((e) => layer.rows.includes(rowOf(e))), p.len)));
       return this.told(p, stack(all.map((x) => x.value)), all, (...texts) => listed("stack(", texts, ")"));
     }
-    const [e] = p.events;
+    const [e] = events;
     if (e.tape) return this.taped(p);
     if (e.hit) return this.beaten(p);
     return this.meant(p) ?? [this.fretted(p), this.noted(p)].filter(Boolean).reduce((a, b) => (a && a.cost <= b.cost ? a : b), null);
@@ -382,7 +387,8 @@ class Hand {
       if (row[at].length !== n) return null;
       row[at][k] = x;
     }
-    const parts = [...rows].sort((a, b) => FIRST.indexOf(b[0]) - FIRST.indexOf(a[0]));
+    const names = ranked(events, (x) => x.hit, (hit) => FIRST.indexOf(hit));
+    if (!names) return null;
     /** With all of it so many times as loud: what each cell is written as, and what letters it needs of its own. */
     const spelt = (k) => {
       const own = new Map(), level = (vel) => hundredths(Math.min(1, (vel / 100) * k));
@@ -395,7 +401,7 @@ class Hand {
         if (!own.has(text)) own.set(text, LETTERS[own.size]);
         return own.get(text);
       };
-      return { k, own, rows: parts.map(([hit, row]) => [hit, row.map(char)]) };
+      return { k, own, rows: names.map((hit) => [hit, rows.get(hit).map(char)]) };
     };
     const levels = commonest(events.map((x) => hundredths(x.vel))), all = [1, ...Object.values(STROKES).map((v) => Math.round((100 * levels) / v) / 100)].map(spelt);
     const { k, own, rows: spelled } = all.reduce((a, b) => ((b.k === 1 || !b.own.size) && b.own.size < a.own.size ? b : a));
@@ -473,6 +479,22 @@ function periodic(cells, bar) {
   const n = cells.length;
   for (let t = bar; 2 * t <= n; t += bar) if (n % t === 0 && cells.every((c, i) => c === cells[i % t])) return grouped(cells.slice(0, t), bar);
   return grouped(cells, bar);
+}
+/**
+ * The names of events so that whoever is first of two struck at once has the first name, and beyond
+ * that those first that are liked best, or come first; nothing if they are first by turns.
+ */
+function ranked(events, nameOf, liked) {
+  const before = new Map(events.map((e) => [nameOf(e), new Set()]));
+  events.forEach((e, i) => { for (let k = i + 1; events[k]?.at.is(e.at); k++) if (nameOf(events[k]) !== nameOf(e)) before.get(nameOf(events[k])).add(nameOf(e)); });
+  const out = [];
+  while (before.size) {
+    const free = [...before].filter(([, first]) => [...first].every((name) => out.includes(name))).map(([name]) => name);
+    if (!free.length) return null;
+    const next = free.reduce((a, b) => (liked(b, out.at(-1)) > liked(a, out.at(-1)) ? b : a));
+    out.push(next); before.delete(next);
+  }
+  return out;
 }
 /** The grid a stroke is on: sixteenths, and what is shorter shares one; or if it is no part of one, its own length. */
 const stepOf = ({ dur }) => (dur < 1 / 4 && whole(1 / 4 / dur) ? 1 / 4 : Number(dur));

@@ -15,9 +15,6 @@ import { Q, ZERO, q, least, mod, most } from "./time.js";
 const MOST = 50000;
 
 const near = (x, parts) => Math.round(x * parts) / parts;
-/** Who comes first of those struck at once: a tape, then strokes by their names; notes stay as they were written. */
-const rank = (e) => (e.tape ? 0 : e.hit ? 1 : 2);
-const order = (a, b) => a.at - b.at || rank(a) - rank(b) || (a.hit && (a.hit === b.hit ? b.vel - a.vel : a.hit < b.hit ? -1 : 1)) || 0;
 /** An event no finer than it can be written down. */
 const plain = (e) => ({
   ...e, vel: near(e.vel, 100), ...(e.rate !== undefined && { rate: 2 ** (Math.round(1200 * Math.log2(e.rate)) / 1200) }), ...(e.tape && { from: near(e.from, 960) }),
@@ -43,7 +40,7 @@ export class Phrase {
   filter(f) { return new Phrase(this.events.filter(f), this.len); }
   with(more) { return this.map((e) => ({ ...e, ...more })); }
   /** As it is heard, and can be written down: in order, how hard in hundredths, how high in cents, a place on a tape in 960ths of a beat. */
-  plain() { return new Phrase(this.events.map(plain).sort(order), this.len); }
+  plain() { return new Phrase(this.events.map(plain).sort((a, b) => a.at - b.at), this.len); }
 
   // ---- Time ----
   late(beats) { return this.map((e) => ({ ...e, at: e.at.plus(beats) })).lasting(this.len.plus(beats)); }
