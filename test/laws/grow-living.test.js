@@ -51,6 +51,8 @@ test("a drum learns what it can of a tune's rule, and a rule is born of all that
   const all = born(["then", ["late", "seed", 1], ["turn", "seed"]], "does as the river does");
   assert.deepEqual(rewritten(random(1), "other", all, MOVES), ["then", ["late", "other", 1], ["turn", "other"]]);
   assert.deepEqual(struck(all).to, ["then", ["late", "?x", 1], "?x"]);
+  // It names nothing that only the tune has.
+  assert.deepEqual(born(["mixes", "met", ["back", "seed"], 3], "").to, ["mixes", "?x", ["back", "?x"], 3]);
 });
 
 test("those who judge throw out what is planted", () => {

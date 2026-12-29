@@ -62,7 +62,7 @@ const KINDS = {
     bpm: [104, 126], mode: ["phrygian", "minor"], players: { beat: drums("metal", { level: -4 }), low: bass({ level: -6 }), iron: guitar("thall", { level: 2 }), wall: guitar("wall", { level: 0 }) },
     seeds: { beat: hits({ snare: "--------X-------", [rand.pick("ride", "china", "hat")]: rand.pick("x---x---x---x---", "x-x-x-x-x-x-x-x-", "x-------x-------") }).loop(16), low: riffs(rand, { long: rand.pick(6, 7, 10), air: 0.3 }) },
     strokes: [also("opens a hole", "each", "?x", "shuts", ["one of", 1, 2, 3]), also("falls to half its pace", "half", "?x"), also("begins elsewhere", "late", "?x", ["one of", 3 / 4, 5 / 4, 7 / 4])],
-    plays: ({ v, t, n, r }) => { const riff = v.low.means("storms"); return { beat: stack(stomped(riff).loop(32), heard(r, v.beat, t, FILLS.metal)), low: riff, iron: riff, wall: n % 2 ? null : riff }; },
+    plays: ({ v, t, n, r }) => { const riff = v.low.means("storms"); return { beat: stack(stomped(riff).loop(32), heard(r, v.beat, t, FILLS.metal)).means("locks"), low: riff, iron: riff, wall: n % 2 ? null : riff }; },
     // Where others sing, the riff has the tune's notes in it.
     sings: (t, { low }) => low.loop(32).map(({ bend, tone, semis, ...e }) => { const sung = soundsAt(t, e.at); return sung ? { ...e, degree: sung.degree, oct: 1, mute: false } : e; }),
   }),
@@ -161,7 +161,7 @@ export default function living(rand) {
   /** The tune where the bass is. */
   const deep = (t, g) => (kind.sings ? kind.sings(t, { low: g.voices.low.line }) : t.octave(1)).means("speaks");
 
-  const players = { ...kind.players, tune: lead[0], other: other[0], bed, second: strings("violin", { level: -9, players: 3 }), jury: choir({ level: -10, singers: 2 }), air: sweeps({ level: -8 }) };
+  const players = { ...kind.players, tune: lead[0], other: other[0], bed, second: strings("violin", { level: -9, players: 3 }), jury: choir({ level: -8, singers: 1 }), air: sweeps({ level: -8 }) };
   return song({ title, kind: name, bpm, key: begins, master: { loud: 0, room: 2.8, dark: 0.38, echo: 0.75, top: -2 }, players }, function* () {
     const told = think(), life = told.map((x) => x.now).filter((g, i, all) => all.findIndex((o) => o.line === g.line) === i), last = told.at(-1).now, many = Math.max(...life.map((g) => g.n));
     const boom = hits({ boom: "x" }, 32), rise = (from) => join(rest(from), hits({ rise: "x" }, from ? 8 : 16));
@@ -189,7 +189,7 @@ export default function living(rand) {
       yes: (step) => vote(step, true), no: (step) => vote(step, false),
       kept: ({ was, now }) => ({ ...newest({ name: now.name, heat: heat(now), ...together(now) }, BARS.kept[small], was, now), air: now.crowd > 3 ? boom : null }),
       born: ({ was, now }) => ({ ...newest({ name: now.name, heat: heat(now), ...together(now) }, BARS.born[small], was, now), air: boom }),
-      quick: ({ was, now }) => newest({ name: now.name, heat: heat(now), ...together(now) }, BARS.quick[small], was, now),
+      quick: ({ was, now }) => { const all = together(now); return newest({ name: now.name, heat: heat(now), ...all, beat: all.beat?.means("drives") }, BARS.quick[small], was, now); },
       // All of them go along with it for two bars, and stop.
       regret: ({ now, may }) => { const { line, way } = compared(now, may, 8); return hush({ name: `it ${may.by.name}? no`, bars: 4, heat: Math.max(0.5, heat(now)), ...together(now, { tune: line.loop(32), way }) }, 14, 2); },
       // A beat of it again and again, then half of it, then less.
@@ -204,7 +204,7 @@ export default function living(rand) {
         const bars = BARS.turned[small], { low: floor_, ...all } = together(now, { crowd: Math.max(3, now.crowd) }), from = bars < 8 ? differ(was.line, now.line, 16) : 0, till = bars < 8 ? 32 : 16;
         const sung = deep(now.line, now), slow = counter(now.way, now.line), upper = now.voices.low.line.loop(32).map(({ at, dur, vel, src }) => ({ at, dur, vel, src, degree: soundsAt(slow, at).degree, means: "speaks" }));
         const swapped = Object.fromEntries(band.filter((who) => who !== "beat" && (who === "low" || all[who] === floor_)).map((who) => [who, join(sung.take(till), floor_.loop(32).skip(till))]));
-        return { ...lines({ ...all, ...swapped, tune: join(upper.take(till), all.tune.skip(till)), other: null }, (line) => line.loop(32).slice(from, from + 4 * bars)), name: `the other way round: ${now.name}`, bars, heat: 0.78, air: boom };
+        return { ...lines({ ...all, ...swapped, tune: join(upper.take(till), all.tune.skip(till)), beat: all.beat?.means("drags"), other: null }, (line) => line.loop(32).slice(from, from + 4 * bars)), name: `the other way round: ${now.name}`, bars, heat: 0.78, air: boom };
       },
       // The one, the other, in turns, and in shorter and shorter ones, until they speak at once.
       parted: ({ was, two }) => {
