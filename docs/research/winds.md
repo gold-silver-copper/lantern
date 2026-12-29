@@ -94,6 +94,9 @@ Lengths, bores and holes; no spectra. *Not used:* it says how a ney is tuned, no
 | a ney, out of a sampler | [archive.org](https://archive.org/details/jamendo-387990), CC BY-NC-ND 3.0 | the ney |
 | 22 falls of a trombone | VSCO 2, CC0 | `@fall` |
 
+There is one more that is called a gaida (Demetri Tashie, archive.org, CC BY-NC-ND 3.0). It was not fetched: its licence
+is in question even for measuring, and the name may be the dance's.
+
 The Philharmonia's samples would have flutter and mutes, but their own link is shut
 and their terms forbid copies.
 
