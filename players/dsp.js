@@ -214,12 +214,12 @@ class Swell {
 }
 /**
  * A note of a `Poly` that swells while it is held and dies away once it is let go.
- * `play(env, L, R, from, to)` adds its samples: `env.n` counts them, and `env.next()`
+ * `play(swell, L, R, from, to)` adds its samples: `swell.n` counts them, and `swell.next()`
  * is how loud the next one is. (It has the loop, so that a loop calls nothing it cannot see.)
  */
 export function held(e, shape, play) {
-  const env = new Swell(e.n, shape);
-  return { run(L, R, from, to) { play(env, L, R, from, to); return env.n < e.n || env.amp > 1e-4; } };
+  const swell = new Swell(e.n, shape);
+  return { run(L, R, from, to) { play(swell, L, R, from, to); return swell.n < e.n || swell.amp > 1e-4; } };
 }
 
 /** One of a list of kinds by its name, or an error that says which there are. */

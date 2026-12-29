@@ -45,9 +45,9 @@ const saws = ({ rate }, { voices, detune, open, attack, release, drive = 0, shap
   const gl = Float64Array.from(many, (x) => Math.sqrt(0.5 * (1 - x))), gr = Float64Array.from(many, (x) => Math.sqrt(0.5 * (1 + x)));
   const lf = new Svf(rate), rf = new Svf(rate), gain = (e.vel * 0.5) / Math.sqrt(voices);
   let moved = 1;
-  return held(e, { rise: 1 - keep(attack, rate), end: 1 - keep(release, rate) }, (env, L, R, from, to) => {
+  return held(e, { rise: 1 - keep(attack, rate), end: 1 - keep(release, rate) }, (swell, L, R, from, to) => {
     for (let i = from; i < to; i++) {
-      const { n } = env, amp = env.next();
+      const { n } = swell, amp = swell.next();
       if (!(n & 31)) {
         const lit = fall ? 0.25 + 0.75 * Math.exp(-n / rate / fall) : 1;
         const c = clamp(open * lit * (0.4 + 0.8 * e.heat) * (0.6 + f / 900), 120, 16000);
@@ -189,9 +189,9 @@ export const supersaw = ({ detune = 0.35, mix = 0.7, open = 9000, attack = 0.004
     const f = hz(e.midi), n0 = new Noise((e.f % 9973) + Math.round(e.midi * 7)), gain = e.vel * 0.3;
     const ph = Float64Array.from({ length: 7 }, () => 0.5 + 0.5 * n0.next()), st = Float64Array.from(OFF, (o) => (f * (1 + o * spread)) / rate);
     const lo = new Svf(rate), ro = new Svf(rate), hl = new Svf(rate, f * 0.92), hr = new Svf(rate, f * 0.92);
-    return held(e, { rise: 1 - keep(attack, rate), end: 1 - keep(release, rate) }, (env, L, R, from, to) => {
+    return held(e, { rise: 1 - keep(attack, rate), end: 1 - keep(release, rate) }, (swell, L, R, from, to) => {
       for (let i = from; i < to; i++) {
-        const { n } = env, amp = env.next();
+        const { n } = swell, amp = swell.next();
         if (!(n & 31)) { const c = Math.min(16000, open * (0.35 + 0.75 * e.heat) * (env ? 1 - env + env * Math.exp(-n / rate / decay) : 1)); lo.set(c, 0.8); ro.set(c, 0.8); }
         const moved = bent(e.bend, n / e.n, 0.3, 0.6);
         let l = 0, r = 0;
@@ -226,9 +226,9 @@ export const haze = (kind = "warm", { attack = 0.6, release = 1.1, open = 1, ...
     const f = hz(e.midi), breath = new Noise(Math.round(e.midi * 13) + 1), lid = new Svf(rate), band = new Svf(rate, f * 2.01, 6), k0 = (e.midi * 0.37) % 1;
     const b = (f * 1.0031) / rate, c = (f * 0.5) / rate, d = (f * 1.0006) / rate, loud = e.vel * 0.4;
     let p = k0, q = (k0 + 0.4) % 1, s = 0, u = 0.2, a = b, m2 = 0, m3 = 0, m5 = 0;
-    return held(e, { rise: 1 - keep(attack, rate), end: 1 - keep(release, rate) }, (env, L, R, from, to) => {
+    return held(e, { rise: 1 - keep(attack, rate), end: 1 - keep(release, rate) }, (swell, L, R, from, to) => {
       for (let i = from; i < to; i++) {
-        const { n } = env, amp = env.next();
+        const { n } = swell, amp = swell.next();
         // (All that moves slowly is looked at now and then.)
         if (!(n & 31)) {
           const t = n / rate;
@@ -278,9 +278,9 @@ export const stab = (kind = "rave", { release = 0.12, ...strip } = {}) => player
   const w = chosen(STABS, kind, "stab"), ups = w.partials.map((x) => 2 ** (x / 12)), m = ups.length;
   return new Poly((e) => {
     const base = hz(e.midi), lids = [new Svf(rate), new Svf(rate)], ph = Float64Array.from({ length: 2 * m }, (_, i) => (i * 0.37) % 1);
-    return held(e, { rise: 0.03, end: 1 - keep(release, rate) }, (env, L, R, from, to) => {
+    return held(e, { rise: 0.03, end: 1 - keep(release, rate) }, (swell, L, R, from, to) => {
       for (let i = from; i < to; i++) {
-        const { n } = env, amp = env.next(), t = n / rate;
+        const { n } = swell, amp = swell.next(), t = n / rate;
         if (!(n & 15)) { const x = Math.exp(-t / w.decay), c = clamp(w.open * (0.4 + 0.8 * e.heat) * (w.env >= 0 ? 1 - w.env + w.env * x : 1 + w.env * x), 90, 15000); lids[0].set(c, 1.5); lids[1].set(c * 1.04, 1.5); }
         const moved = (w.bend ? 2 ** ((-w.bend / 12) * Math.exp(-t / 0.05)) : 1) * (1 + (w.wobble ?? 0) * sine(t * 6.1)) * bent(e.bend, n / e.n);
         let l = 0, r = 0;
@@ -308,9 +308,9 @@ export const siren = (kind = "dub", strip = {}) => player(({ rate }) => {
   return new Poly((e) => {
     const f = hz(e.midi), lid = new Svf(rate, kind === "air" ? 2400 : 3800, 1.4);
     let p = 0;
-    return held(e, { rise: 0.004, end: 1 - keep(0.08, rate), top: e.vel }, (env, L, R, from, to) => {
+    return held(e, { rise: 0.004, end: 1 - keep(0.08, rate), top: e.vel }, (swell, L, R, from, to) => {
       for (let i = from; i < to; i++) {
-        const { n } = env, amp = env.next();
+        const { n } = swell, amp = swell.next();
         const step = (f * 2 ** goes(n / rate, n / e.n)) / rate;
         p = on(p, step);
         const y = lid.run(square(p, step) * 0.45) * amp * 0.5;
@@ -324,9 +324,9 @@ export const siren = (kind = "dub", strip = {}) => player(({ rate }) => {
 export const drone = ({ open = 500, ...strip } = {}) => player(({ rate }) => new Poly((e) => {
   const f = hz(e.midi), ladders = [new Ladder(rate), new Ladder(rate)], ph = Float64Array.from([0, 0.3, 0.6, 0.9, 0.2, 0.5]);
   const tune = [0.5, 1, 1.0021, 0.9984, 1.4983, 2.0007].map((k) => (f * k) / rate);
-  return held(e, { rise: 1 - keep(1.4, rate), end: 1 - keep(1.8, rate), top: e.vel }, (env, L, R, from, to) => {
+  return held(e, { rise: 1 - keep(1.4, rate), end: 1 - keep(1.8, rate), top: e.vel }, (swell, L, R, from, to) => {
     for (let i = from; i < to; i++) {
-      const { n } = env, amp = env.next(), t = n / rate;
+      const { n } = swell, amp = swell.next(), t = n / rate;
       if (!(n & 63)) ladders.forEach((x, k) => x.set(open * (0.5 + e.heat) * 2 ** (1.1 * sine(t * 0.047 + 0.3 * k) + 0.5 * sine(t * 0.113)), 2.4));
       let l = 0, r = 0;
       for (let k = 0; k < 6; k++) {
