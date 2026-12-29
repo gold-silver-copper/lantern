@@ -102,7 +102,7 @@ test("there is no gesture that no song asks for, and no meaning that nobody mean
     const { default: exported } = await import(`../../songs/${genre}.js`);
     for (let n = 1; n <= 60; n++) {
       const made = write(exported, `${genre}/${n}`);
-      for (const scene of made.form({ rand: random("x") })) for (const line of Object.values(scene)) for (const e of line?.events ?? []) if (e.means) meant.add(e.means);
+      for (const scene of made.form({ rand: random("x") })) for (const line of Object.values(scene)) for (const e of line?.events ?? []) if (e.means || e.chord) meant.add(e.means ?? "breathes");
       const { events, players } = perform(made);
       for (const e of events) for (const [name, { can }] of Object.entries(TAUGHT)) if (made.players[players[e.p]].can === can) for (const g of Object.keys(e.how ?? {})) if (e.how[g].points.some((p) => Math.abs(p) > 0.3)) asked.get(name).add(g);
     }
