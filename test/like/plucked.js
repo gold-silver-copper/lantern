@@ -64,7 +64,7 @@ const PACKS = {
   picked: `${FREE}electric-bass-YR/releases/download/2019-09-30/PickedBassYR-SFZ+FLAC-20190930.7z`,
 };
 /** A note out of `source` (a file, or what gives one), `seconds` long from `from`. */
-async function cut(name, source, seconds, from = 0) {
+export async function cut(name, source, seconds, from = 0) {
   const file = join(refs, "plucked", `${name}.wav`);
   if (!existsSync(file)) {
     mkdirSync(dirname(file), { recursive: true });
@@ -72,7 +72,7 @@ async function cut(name, source, seconds, from = 0) {
   }
   return file;
 }
-const pack = (name, note) => async () => { const all = await opened(name, PACKS[name]); const f = all.find((x) => x.endsWith(`/${note}`)); if (!f) throw new Error(`${name} has no ${note}`); return f; };
+export const pack = (name, note) => async () => { const all = await opened(name, PACKS[name]); const f = all.find((x) => x.endsWith(`/${note}`)); if (!f) throw new Error(`${name} has no ${note}`); return f; };
 const vcsl = (dir, file, path) => () => fetched(`https://raw.githubusercontent.com/sgossner/VCSL/master/Chordophones/${path.split("/").map(encodeURIComponent).join("/")}/${encodeURIComponent(file)}`, join(refs, "vcsl", dir, file));
 const vsco = (path) => () => fetched(`https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/${path}`, join(refs, path));
 const iowa = (what) => () => fetched(`https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.${what}.mono.aif`, join(refs, `iowa/guitar/Guitar.${what}.mono.aif`));

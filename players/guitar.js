@@ -213,12 +213,12 @@ class Valve {
 const WIDE = 1.3;
 
 /** Three valves at twice the rate, a tone stack, a power amp that sags, and a speaker in a box. */
-class Amp {
-  constructor(rate, { gain, tight, boost = 0, mids = 0, bite = 0, body = 1, box = 84, thump = 3.5, honk = 0, cone = 1.5, top = 4400, master = 1.15 }) {
+export class Amp {
+  constructor(rate, { gain, tight, stages = [4.2, 2.6], boost = 0, mids = 0, bite = 0, body = 1, box = 84, thump = 3.5, honk = 0, cone = 1.5, top = 4400, master = 1.15 }) {
     this.gain = gain / WIDE; this.body = body; this.master = master;
     // A pedal before it lifts what is over 720 Hz: the pick reaches the valves over the string's weight.
     this.front = filters(rate, ["high", tight, 0.75], ["peak", 820, 0.6, 7], boost && ["shelf", 720, 0.6, boost]);
-    this.valves = [[1, -0.1], [4.2, -0.3, 0.5], [2.6, 0.1]].map((how) => new Valve(rate * 2, tight, ...how));
+    this.valves = [[1, -0.1], [stages[0], -0.3, 0.5], [stages[1], 0.1]].map((how) => new Valve(rate * 2, tight, ...how));
     this.half = new Half(); this.past = 0;
     this.stack = filters(rate, ["peak", 480, 0.8, mids], ["peak", 1500, 0.8, bite]);
     this.under = new Biquad(rate, "low", 200, 0.7);
@@ -285,14 +285,16 @@ class Hold {
 
 /**
  * What a guitar and its amp are, where a rig does not say: `Amp` tells of its
- * own part. `takes`: how many times it is played, a take a side; `palm`: how
+ * own part. `stages`: what the second valve and the third are driven by: here one
+ * clips, and hard, as a Marshall JVM 410H does (fitted to its recordings, Miklanek
+ * and others, Zenodo 7970723, CC BY 4.0), not three a little. `takes`: how many times it is played, a take a side; `palm`: how
  * heavy a hand mutes it, `thud` what that adds; `place`: its pickup's, from the
  * bridge; `from`: the fret the hand lies at; `shut`: seconds its gate takes, and
  * `key` how loud a string has to be to hold it open; `touch`: over 0, a soft
  * hand cleans it; `sings`: how much of the amp gets back into a long note;
  * `sways`: how wide a finger's vibrato is. The rest is its strip.
  */
-const PLAIN = { takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
+const PLAIN = { stages: [20, 0.81], takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
   thall: { gain: 20, tight: 92, boost: 6, mids: 1.5, bite: 0.5, body: 0.7, thump: 1, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065, trim: -10 },
