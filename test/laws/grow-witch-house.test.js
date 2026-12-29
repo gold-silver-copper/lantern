@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { hits, join, notes, random, rest, unlike } from "../../music/index.js";
 import { made } from "../../music/grow.js";
 import { ground, omen } from "../../music/old.js";
-import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, lost, rubs, scar, silences, spell, stands, words } from "../../music/witch-house.js";
+import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, kinship, lost, rubs, scar, silences, spell, stands, stuckness, words } from "../../music/witch-house.js";
 import { perform, write } from "../../music/song.js";
 import witchHouse from "../../songs/witch-house.js";
 
@@ -57,7 +57,7 @@ test("what a tape has been through makes rules that no other has", () => {
   assert.ok(LIVES.filter((l) => l.clean.some((x) => x.by?.includes("scar"))).length > 10, "and sings them");
   // What has begun goes on: that is more of a tape's life than one hole after another.
   const by = LIVES.flatMap((l) => l.worn.map((x) => x.by)).filter(Boolean), share = (what) => by.filter((x) => what.test(x)).length / by.length;
-  assert.ok(share(/a hole in the tape$/) < 0.3, `${share(/a hole in the tape$/)} are new holes`);
+  for (const name of new Set(by)) assert.ok(by.filter((x) => x === name).length < 0.3 * by.length, `${name}, over and over`);
   assert.ok(share(/widens|swallows|closer|stays|further/) > 0.2, `${share(/widens|swallows|closer|stays|further/)} go on from another`);
 });
 
@@ -67,11 +67,23 @@ test("no bar is spared: not even the first", () => {
   assert.ok(LIVES.filter((l) => first(l.clean.at(-1).line, l.tune) > 0.2).length > 45, "in what is born");
 });
 
+test("what is born is the child of the seed and of the last copy, but not stuck as that was", () => {
+  const all = LIVES.map((l) => ({ line: l.clean.at(-1).line, seed: l.tune, parent: l.worn.at(-1).line }));
+  assert.equal(kinship(seed.up(3), seed), 1);
+  assert.ok(kinship(notes`1:1/2 5:1/2 -:3`.loop(16), notes`5:2 1:2`.loop(16)) < 0.3);
+  const strange = mean(all.map(({ line }, i) => kinship(line, all[(i + 1) % all.length].seed)));
+  assert.ok(mean(all.map((x) => kinship(x.line, x.seed))) > strange + 0.15, "it is nearer to its own seed than to another's");
+  assert.ok(mean(all.map((x) => kinship(x.line, x.parent))) > 0.6);
+  assert.equal(stuckness(notes`1:1 2:1`.loop(16)), 7);
+  assert.ok(all.filter((x) => stuckness(x.line) > 3).length <= 3, `${all.filter((x) => stuckness(x.line) > 3).length} of 60 are stuck`);
+  assert.ok(mean(all.map((x) => mean(x.line.events.map((e) => e.degree)))) < 8, "it does not only go up");
+});
+
 test("the critics throw out what is planted", () => {
   const known = haunts(seed), worn = wear(["sinks", ["hole", "tune", 5, 3], 2, 3]);
   for (const [what, bad] of [["nothing", rest(16)], ["one bar and then nothing", seed.take(4).lasting(16)], ["one note over and over", notes`1:1/2`.loop(16)], ["a drill", notes`1:1/4 2:1/4 5:1/4 6:1/4`.loop(16)], ["it begins too late", rest(6).lasting(16).and(seed.filter((e) => e.at >= 6))]]) assert.ok(known(bad) < known(worn) - 0.5, `${what}: ${known(bad)} against ${known(worn)}`);
   const sung = notes`5:2 6:2 | 7:2 8:2 | 9:1 8:1 7:2 | 6:1 5:1 5:2`, clean = heals(seed);
-  for (const [what, bad] of [["the seed itself", seed], ["leaps", notes`1:1 9:1 0:1 10:1`.loop(16)], ["one note", notes`5:1`.loop(16)], ["holes", sung.filter((e) => e.at % 4 === 0)], ["a step beside the seed", seed.up(1)]]) assert.ok(clean(bad) < clean(sung) - 0.3, `${what}: ${clean(bad)} against ${clean(sung)}`);
+  for (const [what, bad] of [["the seed itself", seed], ["leaps", notes`1:1 9:1 0:1 10:1`.loop(16)], ["one note", notes`5:1`.loop(16)], ["it is stuck", notes`5:3/2 6:1/2`.loop(16)], ["holes", sung.filter((e) => e.at % 4 === 0)], ["a step beside the seed", seed.up(1)]]) assert.ok(clean(bad) < clean(sung) - 0.3, `${what}: ${clean(bad)} against ${clean(sung)}`);
   const beat = hits({ kick: "X-----x---X-----", hat: "x-x-x-x-x-x-x-x-" }).loop(16);
   assert.ok(stands(beat, beat));
   for (const bad of [rest(16), beat.filter((e) => e.at >= 1), beat.take(4).lasting(16), beat.fast(2).loop(16)]) assert.ok(!stands(beat, bad));

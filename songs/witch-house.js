@@ -155,7 +155,9 @@ const KINDS = {
   hex(rand, mode, { rules, letters, tune: seed }) {
     const all = words(rules, 7), says = (k) => chanted(all[k], letters).means("speaks"), under = (line) => gloom(ground(line, mode, 4, { more: { 2: -1.8, 5: 0.6 }, last: [1, 6, 4] }));
     // (At the turn the rules are read from the right: the same words, from their end.)
-    const last = chanted(backwards(all[4]), letters), life = telling(seed, under), clean = born(rand, { term: "tune" }, { tune: last }, { seed, way: under(last) });
+    const back = chanted(backwards(all[4]), letters), life = telling(seed, under), end = back.events.at(-1);
+    // (And begun again at the next bar, so that what is born of it has no hole to begin with.)
+    const last = back.take(4 * Math.ceil((end.at + end.dur) / 4)).loop(16), clean = born(rand, { term: "tune", line: last }, { tune: last }, { seed, way: under(last) });
     const own = ways(4), blow = hits({ kick: "X---------------", snare: "--------X-------" }), great = hits({ kick: "X-----X---X-----", clap: "--------X-------", hat: "x-x-x-x-x-x-x-3-" }), more = hits({ kick: "X-----X---X--X--", clap: "--------X-------", hat: "x-xxx-x-x-xxx-6-", china: "X---------------" });
     const strokes = (k) => (k < 2 ? hits({ floor: "X---------------" }).loop(16) : counted(drummed(says(k - 2)), hits({ tom: "xxXx", floor: "X--X" }), 4)), voices = (over) => ({ deep: over.roots(), low: over.roots() }), shiver = (over) => over.with({ tone: "trem" });
     /** In the dark behind a word, the one before it. */
