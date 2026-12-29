@@ -279,10 +279,10 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
   let sour = rubs(age("way").line, about.scale);
   /** Who judges a voice, told what is heard now. */
   const judge = (x) => { const heard = { ...about, ...Object.fromEntries(who.map((y) => [y, age(y).line])), sour }; return (line) => JUDGES[x](line, heard); };
-  /** A voice made another at one blow, whichever of these `goes` best: `far` from `from`, and well in the ears of its judge. */
-  function becomes(x, all, from, far) {
-    const good = judge(x), before = age(x).line;
-    const one = best(all.length, (i) => ({ ...all[i], line: says(all[i].term) }), ({ line }) => good(line) - 3 * Math.abs(unlike(line, from) - far) + rand());
+  /** A voice made another at one blow, whichever of these goes best: `far` from `from` and hardly nearer than `least`, and well in the ears of its judge. */
+  function becomes(x, all, from, far, least = 0) {
+    const good = judge(x), before = age(x).line, off = (line) => { const is = unlike(line, from); return 3 * Math.abs(is - far) + (is < least ? 3 : 0); };
+    const one = best(all.length, (i) => ({ ...all[i], line: says(all[i].term) }), ({ line }) => good(line) - off(line) + rand());
     hears(x, { ...one, step: unlike(one.line, before), far: unlike(one.line, lives[x][0].line) });
     if (x === "way") sour = rubs(one.line, about.scale);
     // (A greater program has to have room to go on.)
@@ -331,11 +331,12 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
       if (theirs && size(theirs("?x")) < 9) rules[x].push({ name: `all that the ${other} had learnt`, from: "?x", to: theirs("?x"), weight: 2 });
     }
   }
+  // (A tune that comes home as it left has learnt nothing.)
   /** The first half as it was at first, the second as it came to be: that is the song one knows, and one hears where it has been. */
   function home() {
     for (const x of ["way", "tune", "low"]) {
       const [first, ...since] = lives[x];
-      becomes(x, since.slice(-8).map(({ term }) => ({ by: "is home again, with all it has learnt", term: ["then", first.term, term] })), first.line, 0.4);
+      becomes(x, since.slice(-8).map(({ term }) => ({ by: "is home again, with all it has learnt", term: ["then", first.term, term] })), first.line, 0.4, x === "tune" ? 0.25 : 0);
     }
   }
   return { now, habits, turn, home, grow(much, some = who) { for (const x of some) step(x, much); } };

@@ -52,6 +52,8 @@ test("it goes far, comes home with what it has learnt, and a hundred songs end i
   const [out, end] = [LIVES.map((x) => wild(x).tune.far), ends.map((x) => x.far)].map(mean);
   assert.ok(out > 0.55, `${out} from the first on the other side`);
   assert.ok(end > 0.2 && end < 0.6 && end < out - 0.1, `${end} from the first at the end`);
+  const learnt = LIVES.filter((x) => became(x, "tune").find(homed).far > 0.2).length;
+  assert.ok(learnt >= 90, `${learnt} of a hundred come home with something to tell`);
   for (const [i, x] of LIVES.entries()) {
     const all = became(x, "tune"), said = (line) => line.take(8).events.map((e) => `${e.at}:${e.degree}`).join();
     assert.equal(said(all.find(homed).line), said(all[0].line), `song ${i + 1} is home, and says so`);
