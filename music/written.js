@@ -115,10 +115,15 @@ function numeral({ chord, src }) {
 }
 const head = (e) => (e.chord ? numeral(e) : `${e.over ? "^" : ""}${e.degree}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : Math.abs(e.semis)}` : ""}`);
 
-/** Words one after another with what is silent between them, a bar line wherever one can stand, four bars to a row. */
+/** Bars in rows: four to one, or two, or one, so that no row is longer than a page is wide. */
+function rowed(bars) {
+  const rows = (n) => Array.from({ length: Math.ceil(bars.length / n) }, (_, i) => bars.slice(n * i, n * i + n).join(" | "));
+  return ([bars.length, 4, 2].map(rows).find((all) => all.every((row) => row.length < 76)) ?? rows(1)).join("\n  | ");
+}
+/** Words one after another with what is silent between them, and a bar line wherever one can stand. */
 function barred(all, len, meter, silent) {
   const bars = [[]];
-  let at = q(0), n = 0;
+  let at = q(0);
   const add = (word, dur) => {
     bars.at(-1).push(word); at = at.plus(dur);
     if (whole(at / meter) && at < len) bars.push([]);
@@ -126,8 +131,7 @@ function barred(all, len, meter, silent) {
   const wait = (to) => { while (at < to) { const left = q(meter).minus(at.minus(Math.floor(at / meter) * meter)), more = to.minus(at); const dur = more < left ? more : left; add(silent(dur), dur); } };
   for (const { at: from, dur, word } of all) { wait(from); add(word, dur); }
   wait(len);
-  const text = bars.map((bar) => bar.join(" "));
-  return text.join(" | ").length < 90 ? text.join(" | ") : text.reduce((s, bar) => s + (n++ === 0 ? bar : n % 4 === 1 ? `\n  | ${bar}` : ` | ${bar}`), "");
+  return rowed(bars.map((bar) => bar.join(" ")));
 }
 
 const LETTERS = "abcdefghijklmnpqrstuvwyzABCDEFGHIJKLMNOPQRSTUVWYZ", STROKES = { x: 72, X: 100, o: 34 };
@@ -437,7 +441,7 @@ class Hand {
     // (The shorter rows go round: one has to be as long as all of it.)
     if (!spelled.some(([, row], i) => texts[i][1].replaceAll(" ", "").length === row.length)) texts = spelled.map(([hit, row], i) => (i ? texts[i] : [hit, bar ? grouped(row, bar) : row.join("")]));
     // (More than four bars are not taken in at a glance.)
-    if (bar >= 12 && own.size < 3 && texts.some(([, text]) => text.replaceAll(" ", "").length > 4 * bar)) return null;
+    if (bar >= 12 && texts.some(([, text]) => text.replaceAll(" ", "").length > 4 * bar)) return null;
     const letters = Object.fromEntries([...own].map(([text, c]) => [c, /^\d+$/.test(text) ? Number(text) : text])), loud = k === 1 ? "" : `.loud(${k})`;
     const more = `${step === 1 / 4 && !own.size ? "" : `, ${beats(step)}`}`, wide = Math.max(...texts.map(([hit]) => hit.length)) + 2;
     const value = hits(Object.fromEntries(texts), step, letters);
@@ -486,15 +490,16 @@ class Hand {
     const words = [];
     for (let i = 0; i < events.length;) { const { n, text } = this.pieced(events, i, values); words.push({ at: events[i].at, dur: events[i + n - 1].at.plus(events[i + n - 1].dur).minus(events[i].at), word: text }); i += n; }
     // Two eighths stand together, as one counts them.
-    let text = "", at = q(0), row = 0;
+    const bars = [""];
+    let at = q(0);
     const add = (word, dur) => {
-      if (at > 0) text += whole(at / this.meter) ? (++row % 4 === 0 ? "\n  | " : " | ") : whole(at) ? " " : "";
-      text += word; at = at.plus(dur);
+      if (at > 0 && whole(at / this.meter)) bars.push(""); else if (at > 0 && whole(at)) bars[bars.length - 1] += " ";
+      bars[bars.length - 1] += word; at = at.plus(dur);
     };
     const wait = (to) => { while (at < to) { const left = to.minus(at), half = whole(at * 2) && left >= 1 / 2; const dur = half ? q(1 / 2) : left < q(1).minus(at.minus(Math.floor(at))) ? left : q(1).minus(at.minus(Math.floor(at))); add(half ? "." : `.:${dur}`, dur); } };
     for (const { at: from, dur, word } of words) { wait(from); add(word, dur); }
     wait(p.len);
-    const quote = text.includes("\\") ? "String.raw`" : text.includes("\n") ? "`" : "\"";
+    const text = rowed(bars), quote = text.includes("\\") ? "String.raw`" : text.includes("\n") ? "`" : "\"";
     return this.told(p, cut(values[0], text, values[1]), loops, (...names) => `cut(${names[0]}, ${quote}${text}${quote.at(-1)}${names[1] ? `, ${names[1]}` : ""})`);
   }
   reel(reel) {
