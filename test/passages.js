@@ -34,7 +34,7 @@ export async function passages() {
       if (!who) continue;
       const score = perform(made), p = score.players.indexOf(who), own = score.events.filter((e) => e.p === p);
       const at = score.sections.find((s) => scenes.test(s.name) && own.filter((e) => e.f >= s.f && e.f < s.f + s.n).length > 5);
-      if (!at) continue;
+      if (!at || at.n < 8 * RATE) continue;
       // (From where he first plays in it.)
       const first = own.find((e) => e.f >= at.f).f;
       out.push({ genre, n, name, who, scene: at.name, start: Math.max(at.f, first - RATE / 2), long: Math.min(SECONDS * RATE, at.f + at.n - Math.max(at.f, first - RATE / 2)), made });

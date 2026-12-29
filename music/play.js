@@ -27,13 +27,13 @@ const steps = (e, next) => next.at % 4 !== 0 && Math.abs(next.degree - e.degree)
  */
 export const MEANS = {
   // Out over everybody, in one breath.
-  sings: { loud: [0.86, 1.14], joins: steps, force: [-0.35, 0.55, "swells"], rock: [-0.8, 0.8, "blooms"], sing: [0, 0.6, "blooms"], bright: [-0.45, 0.3, "holds"] },
+  sings: { loud: [0.86, 1.14], joins: steps, force: [-0.35, 0.55, "swells"], rock: [-0.8, 0.8, "blooms"], bright: [-0.45, 0.3, "holds"] },
   // It leans on what hurts, and gives in.
-  aches: { loud: [0.82, 1.14], joins: sighs, force: [-0.5, 0.75, "swells"], rock: [-1, 1, "blooms"], sing: [0, 1, "blooms"], bright: [-0.7, 0.45, "falls"] },
+  aches: { loud: [0.82, 1.14], joins: sighs, force: [-0.5, 0.75, "swells"], rock: [-1, 1, "blooms"], bright: [-0.7, 0.45, "falls"] },
   // Look what I can do.
   shines: { loud: [0.84, 1.16], force: [-0.3, 0.5, "holds"], rock: [-0.6, 0.4, "holds"], bright: [-0.1, 0.7, "holds"] },
   // The wrist that never stops leans into it.
-  storms: { loud: [0.94, 1.06], force: [-0.6, 0.5, "grows"], bright: [-0.6, 0.8, "grows"] },
+  storms: { loud: [0.94, 1.06], bright: [-0.6, 0.8, "grows"] },
   // For a mouth: it says a thing, asks one, and tells how it ends.
   snarls: { loud: [0.94, 1.06], open: [-0.35, 0.5, "swells"], grit: [-0.4, 0.8, "grows"], turn: [-0.2, 0.3, "holds"] },
   asks: { loud: [0.9, 1.06], open: [-0.6, 0.8, "grows"], grit: [-0.5, 0.5, "grows"], turn: [-0.5, 1, "grows"] },

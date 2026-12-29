@@ -1,8 +1,8 @@
-// node test/lab/play/heard.js: what each gesture is worth. Every passage as it is performed
+// node test/heard.js: what each gesture is worth, and that none is there that cannot be heard. Every passage as it is performed
 // against the same without that gesture, equally loud: how many dB a band they differ, he
 // alone and in the whole. Beside it what is known not to be heard and what is.
-import { passages, render, unlike } from "../../passages.js";
-import { Biquad } from "../../../players/dsp.js";
+import { passages, render, unlike } from "./passages.js";
+import { Biquad } from "../players/dsp.js";
 
 const shelf = (s, db) => Object.fromEntries(["L", "R"].map((k) => { const q = new Biquad(48000, "shelf", 2000, 0.6, db); return [k, s[k].map((x) => q.run(x))]; }));
 const quiet = (s) => { let a = 1; const r = () => (a = (a * 48271) % 2147483647) / 2147483647 - 0.5; return { L: s.L.map((x) => x + r() * 2e-5), R: s.R.map((x) => x + r() * 2e-5) }; };
@@ -19,4 +19,7 @@ for (const p of await passages()) {
 }
 console.log("\nMEANS");
 for (const [key, all] of [...sums].sort()) console.log(`${key.padEnd(36)} ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(2)}  least ${Math.min(...all).toFixed(2)}  of ${all.length}`);
+// (Where it is asked for at all, a gesture has to do more than two decibels of treble, which one just hears.)
+const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length, least = mean(sums.get("known: 2 dB of treble").filter((x) => x > 0.4));
+for (const [key, all] of sums) if (key.endsWith(", alone") && mean(all.filter((x) => x > 0)) < least) { console.log(`NOT HEARD: ${key}, less than ${least.toFixed(2)}`); process.exitCode = 1; }
 console.log(`performed against flat: ${(spent / plain).toFixed(3)} of the time`);

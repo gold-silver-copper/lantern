@@ -330,7 +330,7 @@ class Take {
     this.scrape = this.fret = this.thud = this.beat = 0; this.air = new Svf(rate); this.skin = new Svf(rate, 95, 1.2);
     this.coil = filters(rate, ["low", 2600 + 2600 * rig.bright, 1.9]); this.howl = new Svf(rate);
     this.amp = new Amp(rate, { ...rig, gain: rig.gain * (1 + 0.12 * k), top: rig.top * (1 - 0.05 * k) });
-    this.gate = new Gate(rate, 0.0006, rig.shut); this.heard = 0; this.key = 1; this.knob = 1;
+    this.gate = new Gate(rate, 0.0006, rig.shut); this.heard = 0; this.key = 1;
   }
   /** A stroke sets out for string `i`, and meets it after so many frames and as many strings. */
   meets(i, midi, after, strings, how) {
@@ -359,8 +359,8 @@ class Take {
     string.glide = slides ? 0.018 + 0.002 * far : 0.0025;
     if (slides) { this.air.set(2300, 1.4); this.fret = 0.018 * Math.min(2, far / 5); } else this.scrape = 0.012 * vel;
   }
-  /** `n` samples of the strings and hands, then what they are played through, its knob at `knob`; `held` for so many yet. */
-  play(n, held, knob) {
+  /** `n` samples of the strings and hands, then what they are played through; `held` for so many yet. */
+  play(n, held) {
     const { x, rate, strings, air, skin, hand, gate, rig } = this;
     x.fill(0);
     for (const s of strings) if (s.on) s.add(x, 0, n);
@@ -377,7 +377,6 @@ class Take {
     this.heard *= Math.exp(-n / rate / 0.012);
     for (let i = 0; i < n; i++) this.heard = Math.max(this.heard, Math.abs(x[i]));
     const turns = ((rig.key ? Math.min(1, (this.heard / rig.key) ** 2) : 1) - this.key) / n;
-    if (knob !== 1 || this.knob !== 1) { const more = (knob - this.knob) / n; for (let i = 0; i < n; i++) x[i] *= this.knob += more; this.knob = knob; }
     this.amp.run(x, n);
     for (let i = 0; i < n; i++) { this.key += turns; x[i] *= gate.next(held > i) * this.key; }
     if (gate.at === 0) for (const s of strings) s.on = false;
@@ -393,10 +392,8 @@ class Take {
 
 /** What a guitarist can be asked for. */
 const CAN = {
-  force: "how far its knob is up, and how hard a wrist that never stops leans: more of the amp",
   bright: "where it is picked: over the neck, round, to beside the bridge, all edge",
   rock: "how wide a finger rocks the string; -1 not at all",
-  sing: "how much of the amp gets back into a long note",
   tone: ["tremolo", "squeal"],
 };
 
@@ -447,7 +444,7 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
         // A finger's vibrato: late, uneven, and mostly upward, for it can only stretch the string.
         const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 1.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
         const sway = 1 + wide * (0.35 + sine(s * (squeal ? 6.4 : 5.2) + 0.04 * sine(s * 0.9) + 0.75)), pull = pulled(e, n, 0.7);
-        const sings = squeal ? 1 : Math.max(0, rig.sings * clamp((s - 1) / 3, 0, 1) + 0.6 * asks(how.sing, x) * Math.min(1, s * 4));
+        const sings = squeal ? 1 : rig.sings * clamp((s - 1) / 3, 0, 1);
         hold.strokes(0.011 * rate, again);
         for (const t of takes) {
           for (const l of t.late) {
@@ -457,7 +454,7 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
           }
           if (t.late.length) t.late = t.late.filter((l) => l.at >= 0);
           for (const string of t.strings) if (string.on) string.move(m, 0.03, pull, sway);
-          t.play(m, left, 2 ** (1.6 * asks(how.force, x)));
+          t.play(m, left);
           if (sings && left > 0 && t.strings[0].on) t.feed(t.strings[0], sings, m);
         }
         const g = 0.5 * (rig.touch ? 0.5 + 0.5 * e.vel : 0.85 + 0.15 * e.vel);
