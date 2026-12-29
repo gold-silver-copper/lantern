@@ -15,7 +15,7 @@ No runtime dependency, no build step, no framework, no WASM.
 ## A player
 
     export const flute = ({ breath = 0.3, ...strip } = {}) => player(({ rate, bpm }) => ({
-      seen,                       // optional { pitch, on, mouth }: what a page may show
+      seen,                       // optional { pitch, mouth }: what a page may show
       ready(events) {},           // optional: all its events, before the first
       note(event) {},             // now
       run(L, R, from, to) {},     // adds to both

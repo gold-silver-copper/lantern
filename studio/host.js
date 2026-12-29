@@ -4,17 +4,20 @@
 import { RATE, barOf } from "../engine/bars.js";
 
 /** What a song's thread begins with, and what a song may import: the rest is what they import. */
-const ROOTS = ["engine/worker.js", "music/index.js", "players/index.js"];
+const ROOTS = ["engine/worker.js", "music/index.js", "music/cut.js", "players/index.js"];
 
-/** Those files and all they need, by their paths. */
-async function sources() {
+const load = async (path) => {
+  const answer = await fetch(path);
+  if (!answer.ok) throw new Error(`${path} did not load (${answer.status})`);
+  return answer.text();
+};
+/** Those files and all they need, by their paths; `read` gives a file's text. */
+export async function sources(read = load) {
   const files = {};
   const fetched = async (path) => {
     if (path in files) return;
     files[path] = "";
-    const answer = await fetch(path);
-    if (!answer.ok) throw new Error(`${path} did not load (${answer.status})`);
-    files[path] = await answer.text();
+    files[path] = await read(path);
     const needs = [...files[path].matchAll(/^\s*(?:import|export)\b[^"';]*?\bfrom\s*["'](\.[^"']+)["']/gm)].map((m) => new URL(m[1], `http://x/${path}`).pathname.slice(1));
     await Promise.all(needs.map(fetched));
   };
