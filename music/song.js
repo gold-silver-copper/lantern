@@ -101,10 +101,8 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
     return Math.round(straight(pair + bent / 2));
   };
 
-  // (A form may draw from the chance its song was written with: it is written anew each time, or a second telling would be another.)
-  const form = made.anew?.() ?? made.form;
-  for (const said of form({ rand: random(`${made.seed}/form`) })) {
-    const { bars = 4, heat = 0.7, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said;
+  for (const said of made.form({ rand: random(`${made.seed}/form`) })) {
+    const { bars = 4, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said, heat = Math.round(100 * (said.heat ?? 0.7)) / 100;
     const key = readKey(said.key ?? made.key);
     const where = `section ${sections.length + 1}${name && ` (${name})`}`;
     if (!Number.isInteger(bars) || bars < 1) throw new RangeError(`${where}: ${bars} bars`);
@@ -131,7 +129,7 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
       const octave = player.octave ?? 4;
       // (A gap is everyone silent before the section ends.)
       const end = player.rings ? len : len.minus(gap);
-      const lines = line.loop(len);
+      const lines = line.loop(len).plain();
       for (const e of lines.events) able(`${where}: ${who}`, player, e);
       const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still };
       for (const e of grooved(performed(lines, asked), asked).events) {
@@ -184,5 +182,15 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
 export function write(exported, seed) {
   const made = typeof exported === "function" ? exported(random(seed)) : exported;
   if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
-  return typeof exported === "function" ? Object.freeze({ ...made, seed, anew: () => exported(random(seed)).form }) : made;
+  if (typeof exported !== "function") return made;
+  // (A form may draw from the chance its song was written with, and may take long to think of: it is told once, and remembered.)
+  const told = [];
+  let telling = null;
+  return Object.freeze({ ...made, seed, *form() {
+    telling ??= made.form({ rand: random(`${seed}/form`) })[Symbol.iterator]();
+    for (let i = 0; ; i++) {
+      if (i === told.length) { const { done, value } = telling.next(); if (done) return; told.push(value); }
+      yield told[i];
+    }
+  } });
 }

@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, join, notes, stack } from "../../music/phrase.js";
+import { BEATS } from "../../music/groove.js";
 import { MEANS, performed } from "../../music/play.js";
 import { random } from "../../music/random.js";
 import { perform, song, write } from "../../music/song.js";
@@ -12,7 +13,7 @@ import { SONGS } from "../../songs/index.js";
 const { violin } = PLAYERS, untaught = PLAYERS.player(() => ({ note() {}, run() {} }));
 
 /** One of each family that says what it can do. */
-const TAUGHT = Object.fromEntries(Object.entries(PLAYERS).filter(([name]) => !["player", "Poly"].includes(name)).map(([name, make]) => [name, name === "guitar" ? make("lead") : make()])
+const TAUGHT = Object.fromEntries(Object.entries(PLAYERS).filter(([name]) => !["player", "Poly"].includes(name)).map(([name, make]) => [name, name === "guitar" ? make("lead") : make()]).concat([["a riff's guitar", PLAYERS.guitar("black")]])
   .filter(([, { can }], i, all) => can && all.findIndex(([, other]) => other.can === can) === i));
 const GENRES = SONGS.filter((x) => x.numbered).map((x) => x.file);
 const one = (x, line, more = {}) => perform(song({ bpm: 120, players: { x } }, function* () { yield { bars: 2, x: line, ...more }; }));
@@ -111,5 +112,5 @@ test("there is no gesture that no song asks for, and no meaning that nobody mean
     }
   }
   for (const [name, x] of Object.entries(TAUGHT)) assert.deepEqual([...asked.get(name)].sort(), gestures(x).sort(), name);
-  assert.deepEqual([...meant].sort(), Object.keys(MEANS).sort());
+  assert.deepEqual([...meant].sort(), Object.keys({ ...MEANS, ...BEATS }).sort());
 });

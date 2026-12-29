@@ -1,6 +1,9 @@
 // What the laws of the keyboards and the struck listen with.
 
 export const RATE = 48000;
+/** A foot on the right pedal; and a player with his always there. */
+export const RINGS = { rings: { points: [1], from: 0, to: 1 } };
+export const pedalled = (p) => ({ ...p, make: (at) => { const it = p.make(at); return { run: it.run, note: (e) => it.note({ ...e, how: RINGS }) }; } });
 /** Events played by a player, dry: its two sides. */
 export function heard(player, events, seconds) {
   const one = player.make({ rate: RATE, bpm: 120 }), n = Math.round(seconds * RATE), [L, R] = [new Float32Array(n), new Float32Array(n)];
