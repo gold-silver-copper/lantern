@@ -112,6 +112,14 @@ test("the pedal shuts what is open, and without a click", () => {
   }
 });
 
+test("the foot parts the hats, and a gesture of nothing is none", () => {
+  const hat = (how) => played(drums("studio"), [{ hit: "hat", how }], 1.5)[0], open = (x) => hat({ open: { points: [x], from: 0, to: 1 } });
+  // (How long it rings: what is left after a tenth of a second, against all of it.)
+  const left = [-1, 0, 0.3, 1].map((x) => { const it = open(x); return energy(it, 0.1 * RATE) / energy(it); });
+  for (let i = 1; i < 4; i++) assert.ok(left[i] > 1.3 * left[i - 1], `the hats open: ${left}`);
+  assert.deepEqual(open(0), hat());
+});
+
 test("kettles are in tune, asked for or not", () => {
   for (const midi of [41, 45.5, 50, 55]) {
     const [L] = played(drums("march"), [{ midi, vel: 0.6 }], 2.2), want = 440 * 2 ** ((midi - 69) / 12);

@@ -188,6 +188,19 @@ test("a voice asked to breaks upward once, and is back", () => {
   assert.ok(there(1, 1.2) < 3 * there(-1, 1.2), "it does not come back");
 });
 
+test("whoever sings softly is still heard when asked for less, of one thing or of all at once", () => {
+  const loud = (of, midi, how) => 20 * Math.log10(rms(plays(of, [[0, 1.4, midi, { vel: 0.4, how: Object.fromEntries(Object.entries(how).map(([name, v]) => [name, { points: [v], from: 0, to: 1 }])) }]], 1.5)[0], 0.4, 1.3));
+  // (All that a calm note may be asked for by one who aches.)
+  const calm = { force: -0.5, rock: -1, bright: -0.6, air: 0.6, open: -0.7 }, told = [];
+  for (const [name, [of, midi]] of Object.entries(ALL)) {
+    const plain = loud(of, midi, {}), can = Object.keys(of.can);
+    for (const g of can) { const less = plain - loud(of, midi, { [g]: -0.5 }); if (less > 8) told.push(`${name}, ${g}: ${less.toFixed(1)} dB`); }
+    const less = plain - loud(of, midi, Object.fromEntries(Object.entries(calm).filter(([g]) => can.includes(g))));
+    if (less > 14) told.push(`${name}, all at once: ${less.toFixed(1)} dB`);
+  }
+  assert.deepEqual(told, []);
+});
+
 test("the folds' pulse has the slope it is said to have", () => {
   // (The first partial over the second is 11.1 Rd - 7.6 dB: said to be Fant's, 1995, which we could not open.)
   pulses().forEach((tables, k) => {
