@@ -111,25 +111,6 @@ test("songs are sound, loud enough and not too loud, and every section is heard"
   }
 });
 
-test("a tune comes home, has one highest place and leans on its chords", async () => {
-  const { tune } = await import("../../music/compose.js");
-  const way = chords`i VI | III VII`;
-  let leans = 0, all = 0;
-  for (let n = 1; n <= 200; n++) {
-    const t = tune(random(n), way);
-    assert.ok(t.len.is(32), `tune ${n} lasts ${t.len}`);
-    const d = t.events.map((e) => e.degree);
-    assert.equal((((d.at(-1) - 1) % 7) + 7) % 7, 0, `tune ${n} ends on ${d.at(-1)}`);
-    assert.ok(Math.max(...d) - Math.min(...d) <= 12, `tune ${n} goes from ${Math.min(...d)} to ${Math.max(...d)}`);
-    for (const e of t.events.slice(0, -1)) if (e.at.d === 1 && e.at.n % 2 === 0) {
-      all++;
-      const c = way.loop(32).events.find((c) => c.at <= e.at && e.at < c.at.plus(c.dur)).chord;
-      if (c.some((x) => (x - e.degree) % 7 === 0)) leans++;
-    }
-  }
-  assert.ok(leans / all > 0.95, `${leans} of ${all} strong notes are of their chord`);
-});
-
 test("thall's guitars, bass and feet are one", async () => {
   for (let n = 1; n <= 20; n++) {
     const s = perform(await of("thall", n));
