@@ -6,7 +6,8 @@
 // alone; twelve times, each time somebody of another temper.
 
 import { passages, render, unlike } from "./passages.js";
-import { notes } from "../music/phrase.js";
+import { hits, notes } from "../music/phrase.js";
+import { BEATS } from "../music/groove.js";
 import { MEANS } from "../music/play.js";
 import { perform, song } from "../music/song.js";
 import { Biquad } from "../players/dsp.js";
@@ -16,10 +17,12 @@ const shelf = (s, db) => Object.fromEntries(["L", "R"].map((k) => { const q = ne
 const quiet = (s) => { let a = 1; const r = () => (a = (a * 48271) % 2147483647) / 2147483647 - 0.5; return { L: s.L.map((x) => x + r() * 2e-5), R: s.R.map((x) => x + r() * 2e-5) }; };
 /** A line with long notes and quick ones, a leap and a sigh, for each thing it may mean. */
 const LINE = notes`5:3/2 6:1/2 8:2 | 7:1/2 6:1/2 5:1 3:2 | 4:1 5:1/2 6:1/2 9:3/2 8:1/2 | 7:3 -:1`;
+/** And for who drums: a beat with ghosts, a fill and a crash. */
+const BEAT = hits({ kick: "X-----x-X-x-----", snare: "----X--o-o--X--o", hat: "x-x-x-x-x-x-x-x-", crash: "X--------------- ----------------" });
 const own = (said) => {
   const [name, kind] = said.slice(1).split(":"), x = PLAYERS[name](...(kind ? [kind] : [])), can = Object.keys(x.can ?? {}).filter((g) => g !== "tone");
-  const words = Object.keys(MEANS).filter((word) => can.some((g) => g in MEANS[word])), wide = { ...x, room: -60, echo: -60 };
-  return Array.from({ length: 12 }, (_, i) => ({ genre: said, n: i + 1, scene: words[i % words.length], name, who: "x", start: 0, long: 9 * 48000, made: { ...song({ bpm: 108, players: { x: wide } }, function* () { yield { bars: 4, x: LINE.means(words[i % words.length]) }; }), seed: `heard/${i}` } }));
+  const beats = name === "drums", line = beats ? BEAT : LINE, words = beats ? Object.keys(BEATS) : Object.keys(MEANS).filter((word) => can.some((g) => g in MEANS[word])), wide = { ...x, room: -60, echo: -60 };
+  return Array.from({ length: 12 }, (_, i) => ({ genre: said, n: i + 1, scene: words[i % words.length], name, who: "x", start: 0, long: 9 * 48000, made: { ...song({ bpm: 108, players: { x: wide } }, function* () { yield { bars: 4, heat: beats ? 0.5 + 0.5 * (i % 2) : 0.7, x: line.means(words[i % words.length]) }; }), seed: `heard/${i}` } }));
 };
 const said = process.argv.slice(2), about = said.length ? said.flatMap(own) : await passages();
 const show = ({ mean, most, louder, cents }) => `${mean.toFixed(2)} (${most.toFixed(1)}) ${louder >= 0 ? "+" : ""}${louder.toFixed(1)} ${cents.toFixed(0)}c`.padEnd(23), sums = new Map(), cents = new Map(), most = new Map();

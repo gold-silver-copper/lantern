@@ -63,7 +63,7 @@ test("a note cut off by the end of its section is played as its beginning would 
 
 test("a gesture of nothing is no gesture, and one is heard", () => {
   const heard = (x, how) => {
-    const inst = x.make({ rate: 48000, bpm: 140 }), e = { f: 0, n: 60000, p: 0, midi: 57, vel: 0.8, heat: 0.8, wob: 2, how }, L = new Float32Array(128), out = [];
+    const inst = x.make({ rate: 48000, bpm: 140 }), e = { f: 0, n: 60000, p: 0, midi: 57, hit: "hat", vel: 0.8, heat: 0.8, wob: 2, how }, L = new Float32Array(128), out = [];
     inst.ready?.([e]); inst.note(e);
     for (let i = 0; i < 600; i++) { L.fill(0); inst.run(L, new Float32Array(128), 0, 128); out.push(...L); }
     return out;
