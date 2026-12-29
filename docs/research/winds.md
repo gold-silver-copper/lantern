@@ -56,7 +56,8 @@ hardly moves them. *Tried and dropped:* see below.
 
 **J. S. Remley, 1996.** [The preferred oboe vibrato](https://digital.library.unt.edu/ark:/67531/metadc278116/m2/1/high_res_d/1002659602-Remley.pdf)
 (thesis, North Texas; chapters 2, 4, 5). The oboists whose vibrato was preferred went 27 to 38 cents
-from top to bottom, five to six times a second. *Being tried:* our oboe's is half as wide.
+from top to bottom, five to six times a second. *Tried and dropped,* see below: it is a
+solo tone that was liked, not what every oboist does.
 
 **M.-P. Verge, 1995.** [Aeroacoustics of confined jets](https://pure.tue.nl/ws/files/3429613/445111.pdf)
 (thesis, Eindhoven; section 2.11). A flute's air noise has bumps between the harmonics, at the pipe's
@@ -103,6 +104,7 @@ and their terms forbid copies.
 ## What measuring showed
 
 **A real fall** is three semitones in 0.3 s, slowly at first, and by then 20 to 30 dB down.
+Ours is set by ten and held to twelve others: 1.43 to 0.44 semitones off, 10.7 to 4.1 dB, likeness 12.9 to 12.5.
 
 **A note's own colour**, beside the smooth body of its instrument, is 4.4 dB on reeds and the same soft
 and loud (correlation 0.5 to 0.7), so it is the fingering; 2.8 dB on a flute and another every time (0.0), so it
@@ -129,6 +131,9 @@ otherwise; about 0.3 either way is luck.
 - **A colour that goes over from note to note on brass:** better without on horn (7.57 to 7.46), trumpet (6.64 to 6.50) and
   tuba (9.28 to 9.12), the same on trombone.
 - **A colour of 3 dB drawn by lot for each note of a clarinet:** 8.92 to 8.51 against none, but 8.52 as it was, with 1.2 dB.
+- **An oboe's vibrato as wide and quick as Remley's preferred ones** (5.4 a second, 15 cents each way for 4.8 and 9). Farther off in
+  both on both oboists: VSCO 2's rocks 4.8 times a second and 11 cents from top to bottom, where ours went from 13 to 20; the chorales' 2 cents, where
+  ours went from 6 to 9. What is still wrong is that ours is always 13 there and his 8 to 16.
 - **Slurs of brass that catch the notes between:** written, twelve lines, and never held against a slur.
 - **A recorder fitted to an alto and a soprano.** Harmonics of a tenor kept back 7.7 to 5.9 dB off, of a bass 6.3 to 7.6; the whole
   note, tenor 9.9 to 9.5 plain and 9.7 to 10.3 with vibrato, bass 9.3 to 10.8. A bass's lowest notes have their second
