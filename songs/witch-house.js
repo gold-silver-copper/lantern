@@ -78,7 +78,7 @@ const telling = (seed, under) => {
   return {
     rounds,
     /** The ruin breaks off, and its notes are held by many with their mouths shut, that open until it is a word. */
-    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "hum", hook: last.take(8).lasting(16), hum: clean[0].line.how({ open: [-1, -1, -0.6, 0.3, 1], force: [-0.8, -0.5, 0, 0.6, 1], air: [0.4, 0, -0.3] }), over: under(last) }),
+    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "hum", hook: last.take(8).lasting(16), hum: clean[0].line.how({ open: [-1, -1, -0.6, 0.1, 0.5], force: [-0.8, -0.5, -0.1, 0.3, 0.5], air: [0.4, 0, -0.3] }), over: under(last) }),
     /** Two rounds that are the last: the second time the seed is there too. */
     together: (clean) => { const { line, over } = rounds(clean, clean.length - 2); return { name: "both of them", bars: 8, heat: 1, sings: "born", born: line, hook: join(rest(16), seed), over }; },
   };
@@ -94,7 +94,7 @@ const KINDS = {
       bpm: rand.int(64, 78),
       who: {
         hook: rand.pick(HOOKS.chapel)(), other: strings(rand.pick("viola", "cello"), { level: -8, octave: 4 }),
-        born: rand.pick(() => choir({ level: -3, octave: 4, room: -6 }), () => organ("principal", { level: -4, octave: 4 }), () => trumpet({ level: -4, octave: 4, room: -5 }), () => singer("soprano", { level: -1, octave: 4, room: -6 }))(),
+        born: rand.pick(() => choir({ level: -5, octave: 4, room: -6 }), () => organ("principal", { level: -6, octave: 4 }), () => trumpet({ level: -6, octave: 4, room: -5 }), () => singer("soprano", { level: -3, octave: 4, room: -6 }))(),
         pipes: organ(rand.pick("full", "flute", "principal"), { level: -9, octave: 3 }),
         bell: rand.pick(() => churchbell({ level: -7, octave: 3 }), () => tubular({ level: -9, octave: 4 }))(), haze: haze("dark", { level: -15, room: -3 }),
       },
@@ -126,7 +126,7 @@ const KINDS = {
       bpm: rand.int(64, 78), swing: rand.pick(0.5, 0.56, 0.6),
       who: {
         hook: rand.pick(HOOKS.drag)(), tape: drums("break", { level: -9, room: -10 }),
-        born: rand.pick(() => piano({ level: -1, octave: 4, room: -6, pedal: true }), () => flute({ level: -2, octave: 5, room: -5 }), () => singer("soprano", { level: -1, octave: 4, room: -5 }), () => bell("glass", { level: -4, octave: 5, room: -5 }))(),
+        born: rand.pick(() => piano({ level: -3, octave: 4, room: -6, pedal: true }), () => flute({ level: -4, octave: 5, room: -5 }), () => singer("soprano", { level: -3, octave: 4, room: -5 }), () => bell("glass", { level: -6, octave: 5, room: -5 }))(),
         haze: rand.pick(() => choir({ level: -13, room: -3 }), () => haze(rand.pick("dark", "air", "glass"), { level: -12, room: -3 }))(),
         other: rand.pick(() => strings("cello", { level: -7, octave: 3 }), () => horn({ level: -6, octave: 3 }), () => lead({ level: -11, shape: "square", voices: 2, open: 1200, room: -4 }))(),
       },
@@ -159,14 +159,14 @@ const KINDS = {
     // (And begun again at the next bar, so that what is born of it has no hole to begin with.)
     const last = back.take(4 * Math.ceil((end.at + end.dur) / 4)).loop(16), clean = born(rand, { term: "tune", line: last }, { tune: last }, { seed, way: under(last) });
     const own = ways(4), blow = hits({ kick: "X---------------", snare: "--------X-------" }), great = hits({ kick: "X-----X---X-----", clap: "--------X-------", hat: "x-x-x-x-x-x-x-3-" }), more = hits({ kick: "X-----X---X--X--", clap: "--------X-------", hat: "x-xxx-x-x-xxx-6-", china: "X---------------" });
-    const strokes = (k) => (k < 2 ? hits({ floor: "X---------------" }).loop(16) : counted(drummed(says(k - 2)), hits({ tom: "xxXx", floor: "X--X" }), 4)), voices = (over) => ({ deep: over.roots(), low: over.roots() }), shiver = (over) => over.with({ tone: "trem" });
+    const strokes = (k) => (k < 2 ? hits({ floor: "X---------------" }).loop(16) : counted(drummed(says(k - 2)), hits({ tom: "xxXx", floor: "X--X" }), 4)).means("drags"), voices = (over) => ({ deep: over.roots(), low: over.roots() }), shiver = (over) => over.with({ tone: "trem" });
     /** In the dark behind a word, the one before it. */
     const behind = (k) => inGaps(says(k), join(rest(8), says(k - 1).take(8)));
     return {
       bpm: rand.int(72, 86),
       who: {
         great: drums("machine", { level: -4, room: -5 }), low: reese({ level: -9, open: 500, drive: 3 }), hook: rand.pick(HOOKS.hex)(),
-        born: rand.pick(() => choir({ level: -3, octave: 4, room: -5 }), () => singer("soprano", { level: -2, octave: 4, room: -5 }), () => saw({ level: -3, octave: 4, room: -5 }), () => viola({ level: -1, octave: 4, room: -5 }))(),
+        born: rand.pick(() => choir({ level: -5, octave: 4, room: -5 }), () => singer("soprano", { level: -4, octave: 4, room: -5 }), () => saw({ level: -5, octave: 4, room: -5 }), () => viola({ level: -3, octave: 4, room: -5 }))(),
         under: rand.pick(() => voice("oh", { choir: true, level: -7, octave: 2, room: -5 }), () => trombone({ level: -6, octave: 2, room: -5 }), () => cello({ level: -5, octave: 2, room: -5 }))(),
         haze: strings("violin", { level: -15, octave: 5, room: -3 }),
       },
@@ -202,7 +202,7 @@ const KINDS = {
       bpm: rand.int(68, 86),
       who: {
         hook: rand.pick(HOOKS.static)(),
-        born: rand.pick(() => bell("glass", { level: -3, room: -5, echo: -9 }), () => musicbox({ level: -3, octave: 5, room: -5 }), () => strings("violin", { level: -3, octave: 4, room: -4 }), () => theremin({ level: -3, octave: 4, room: -5 }))(),
+        born: rand.pick(() => bell("glass", { level: -5, room: -5, echo: -9 }), () => musicbox({ level: -5, octave: 5, room: -5 }), () => strings("violin", { level: -5, octave: 4, room: -4 }), () => theremin({ level: -5, octave: 4, room: -5 }))(),
         haze: haze(rand.pick("air", "glass", "dark"), { level: -10, room: -4 }), hiss: drums("break", { level: -12 }),
       },
       press: 0.7, low: { drive: 5, ring: 1.4, grit: 1.6 },
@@ -229,7 +229,7 @@ const KINDS = {
       bpm: rand.int(70, 84), swing: rand.pick(0.5, 0.5, 0.55),
       who: {
         hook: rand.pick(() => lead({ level: -6, voices: 7, detune: 0.02, open: 3400, room: -7 }), () => stab("hoover", { level: -8, octave: 4, room: -8 }), () => supersaw({ level: -9, octave: 4, detune: 0.5, open: 5000, room: -8 }))(),
-        born: rand.pick(() => lead({ level: -5, voices: 3, detune: 0.01, open: 6000, room: -6 }), () => piano({ level: -1, octave: 5, room: -7 }), () => choir({ level: -3, octave: 4, room: -6 }), () => bell("glass", { level: -4, octave: 5, room: -6 }))(),
+        born: rand.pick(() => lead({ level: -7, voices: 3, detune: 0.01, open: 6000, room: -6 }), () => piano({ level: -3, octave: 5, room: -7 }), () => choir({ level: -5, octave: 4, room: -6 }), () => bell("glass", { level: -6, octave: 5, room: -6 }))(),
         wall: supersaw({ level: -13, octave: 3, detune: 0.6, open: 2600, room: -6 }),
         chop: voice(rand.pick("ah", "oh", "eh"), { level: -7, octave: 4, room: -8 }), haze: haze(rand.pick("warm", "air"), { level: -12, room: -4 }),
       },
@@ -265,7 +265,7 @@ export default function witchHouse(rand) {
   const sections = journey(rand, route, all, leaves, { bars: 8 });
   return song({
     title: DRESSED(rand, SPELLS.map((all) => rand.pick(all)).join(" ")), kind, key: `${rand.pick("d", "e", "f", "f#", "g", "c#")} ${mode}`, bpm, swing,
-    players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, hum: choir({ level: -3, octave: 4, room: -5 }), sign: sign.who, air: sweeps({ level: -8 }) },
+    players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, hum: choir({ level: -6, octave: 4, room: -5 }), sign: sign.who, air: sweeps({ level: -8 }) },
     master: { loud: 0.5, room: 5, dark: 0.5, size: 1.8, echo: 1, again: 0.5, top: -3 },
   }, function* () { yield* sections; });
 }
