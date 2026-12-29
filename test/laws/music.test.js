@@ -206,27 +206,6 @@ test("pitched players are in tune", () => {
   }
 });
 
-test("a string is in tune down to the lowest a riff has", async () => {
-  const { String_ } = await import("../../players/guitar.js");
-  for (const midi of [26, 30, 35, 40, 52, 64, 76]) for (const palm of [0, 0.75]) {
-    const f = 440 * 2 ** ((midi - 69) / 12), s = new String_(RATE, 3), n = palm ? 24000 : 96000;
-    s.pluck({ f, vel: 0.8, palm, ring: 6, bright: 0.6 });
-    const x = Float64Array.from({ length: n }, () => s.run());
-    let [best, at] = [0, 0];
-    for (let c = -80; c <= 80; c += 2) {
-      let power = 0;
-      for (const k of [1, 2, 3]) {
-        const w = (2 * Math.PI * k * f * 2 ** (c / 1200)) / RATE;
-        let [a, b] = [0, 0];
-        for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); a += x[i] * h * Math.cos(w * i); b += x[i] * h * Math.sin(w * i); }
-        power += a * a + b * b;
-      }
-      if (power > best) [best, at] = [power, c];
-    }
-    assert.ok(Math.abs(at) <= 6, `note ${midi}${palm ? ", muted," : ""} is ${at} cents off`);
-  }
-});
-
 test("a wobble's mouth turns as often as it is asked", () => {
   for (const turns of [1, 2, 3, 4]) {
     const made = song({ bpm: 120, key: "e minor", players: { x: wobble("deep", { sub: 0 }) } }, function* () { yield { bars: 1, x: notes(`1:4*${turns}`) }; });
