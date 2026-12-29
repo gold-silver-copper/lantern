@@ -3,8 +3,9 @@
 // by a rule: it asks, it is contradicted, it shows its teeth. The feet take up its
 // habits, and the sub runs its program one scene late. Then it is turned about: the
 // second drop is the first one's program with every word from its end and out of the
-// other mouth, and other rules go on with it from there. At the end the first sentence
-// and the last are folded into each other, and what the growls had been saying all along
+// other mouth, and it goes on by rules it has made for itself. At the end it is home: the
+// sentence it has learnt to make, and in it the word it began with. That and the first
+// sentence are folded into each other, and what the growls had been saying all along
 // turns out to be the tune.
 import { song, chords, hits, join, stack, rest, notes, q } from "../music/index.js";
 import { ROLL, back, closing, echoes, hook, into, leave, swell } from "../music/club.js";

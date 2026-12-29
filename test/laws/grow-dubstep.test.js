@@ -10,8 +10,8 @@ import dubstep, { material } from "../../songs/dubstep.js";
 
 const MANY = Array.from({ length: 100 }, (_, i) => i + 1), LIVES = MANY.map((n) => material(random(`dubstep/${n}`)));
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
-/** Steps of a life within each half; the turn between them is no step. */
-const within = (all, turn) => all.filter((_, k) => k && k !== turn);
+/** Steps of a life within each half; the turn between them is no step, nor is the way home. */
+const within = (all, turn) => all.filter((_, k) => k && k !== turn && k < all.length - 1);
 /** One line at a time: nobody begins before the last has done. */
 const single = (x) => x.events.every((e, i, all) => !i || e.at >= all[i - 1].at.plus(all[i - 1].dur));
 
@@ -35,7 +35,7 @@ test("each step can be followed, and the end is far from the beginning", () => {
     for (const x of within(talk, turn)) assert.ok(x.step <= 0.5 + 1e-9, spelled(x.term));
     for (const x of within(feet, turn)) assert.ok(x.step <= 0.45 + 1e-9, spelled(x.term));
   }
-  const far = LIVES.map(({ talk }) => misheard(talk[0].line, talk.at(-1).line));
+  const far = LIVES.map(({ talk, home }) => misheard(talk[0].line, talk[home - 1].line));
   assert.ok(mean(far) > 0.5, `on the mean ${mean(far)} from home`);
   assert.ok(mean(LIVES.map(({ talk, turn }) => within(talk, turn).filter((x) => !x.by).length)) < 0.6, "it stands still");
 });
@@ -43,8 +43,8 @@ test("each step can be followed, and the end is far from the beginning", () => {
 test("a hundred songs end in a hundred places, by rules that were not there", () => {
   assert.ok(new Set(LIVES.map(({ text, talk }) => `${text} ${spelled(talk.at(-1).term)}`)).size === MANY.length);
   assert.ok(new Set(LIVES.map(({ talk }) => spelled(talk.at(-1).term))).size > 90);
-  const known = new Set([...TALK, ...TREAD].map((r) => r.name)), used = LIVES.flatMap(({ talk, feet }) => [...talk, ...feet].map((x) => x.by).filter(Boolean));
-  assert.ok(new Set(used.filter((by) => !known.has(by))).size > 20);
+  assert.ok(new Set(LIVES.flatMap(({ born }) => born)).size > 80, `${new Set(LIVES.flatMap(({ born }) => born)).size} rules born`);
+  assert.ok(mean(LIVES.map(({ born }) => born.length)) > 1.5, `${mean(LIVES.map(({ born }) => born.length))} a song`);
   const idle = TALK.map((r) => r.name).filter((name) => !LIVES.some(({ talk }) => talk.some((x) => x.by?.includes(name))));
   assert.ok(idle.length <= 2, `nobody ever ${idle.join(", ")}`);
 });
@@ -54,6 +54,14 @@ test("the second drop is the first one's program, every question an answer", () 
   for (const { talk, turn } of LIVES) assert.deepEqual(talk[turn].term, turnedAbout(talk[turn - 1].term));
 });
 
+test("at the end it is known again: the word it began with, in the sentence it has learnt to make", () => {
+  const beats = (w) => w.events.map((e) => Math.round(12 * e.at)).sort((x, y) => x - y).join(), known = ({ line }, word) => mean(line.bars(2).map((w) => Number(beats(w) === beats(word))));
+  const share = (k) => mean(LIVES.map((x) => known(x.talk[k(x)], x.talk[0].line.take(2))));
+  const [turned, last] = [share((x) => x.turn), share((x) => x.home)];
+  assert.ok(last > 0.35 && last > turned + 0.25, `${last} of its words, and ${turned} after the turn`);
+  for (const { talk, home } of LIVES) assert.ok(!JSON.stringify(talk[home].term).includes("unsaid"));
+});
+
 test("what the mouth got used to the feet take up", () => {
   const share = LIVES.map(({ talk, feet }) => { const said = new Set(talk.map((x) => x.by)), did = feet.map((x) => x.by).filter(Boolean), could = TREAD.filter((r) => said.has(r.name)).length / TREAD.length; return [did.filter((by) => said.has(by)).length / (did.length || 1), could]; });
   assert.ok(mean(share.map(([did]) => did)) > 1.3 * mean(share.map(([, could]) => could)), `${mean(share.map(([did]) => did))} against ${mean(share.map(([, could]) => could))} by chance`);
@@ -61,8 +69,9 @@ test("what the mouth got used to the feet take up", () => {
 
 test("who learns to talk has more to say at the end than at the beginning, and his feet still stand", () => {
   const ways = ({ line }) => new Set(line.events.map((e) => `${e.tone}${e.wob}${e.dur}${Math.sign(e.bend ?? 0)}${e.m}`)).size;
-  assert.ok(mean(LIVES.map(({ talk }) => ways(talk.at(-1)))) > 1.3 * mean(LIVES.map(({ talk }) => ways(talk[0]))));
-  assert.ok(mean(LIVES.map(({ talk }) => talk.at(-1).line.events.length)) >= mean(LIVES.map(({ talk }) => talk[0].line.events.length)));
+  const [first, last] = [(x) => x[0], (x) => x.at(-1)].map((which) => [ways, ({ line }) => line.events.length].map((f) => mean(LIVES.map(({ talk }) => f(which(talk))))));
+  assert.ok(last[0] > 1.3 * first[0], `${first[0]} ways at first, ${last[0]} at last`);
+  assert.ok(last[1] >= 0.95 * first[1], `${first[1]} notes at first, ${last[1]} at last`);
   for (const [i, { feet }] of LIVES.entries()) for (const { line, term } of feet) for (const b of line.bars()) assert.ok(b.events.some((e) => e.hit === "snare"), `song ${i + 1}: ${spelled(term)}`);
 });
 

@@ -24,18 +24,18 @@ for (const root of [was, "."]) {
   console.log(`  neighbouring drops unlike ${show(mean(songs.flatMap(({ says }) => says.slice(1).map((x, i) => 1 - alike(x, says[i])))))}, first and last drop unlike ${show(mean(songs.map(({ says }) => 1 - alike(says[0], says.at(-1)))))}`);
   for (const what of ["form", "tune", "first", "last", "feet"]) console.log(`  songs alike in ${what.padEnd(6)} ${show(pairs(songs.map((x) => x[what])))}`);
 }
-const all = Array.from({ length: 100 }, (_, i) => material(random(`dubstep/${i + 1}`))), halves = (x, turn) => x.filter((_, k) => k && k !== turn);
+const all = Array.from({ length: 100 }, (_, i) => material(random(`dubstep/${i + 1}`))), halves = (x, turn) => x.filter((_, k) => k && k !== turn && k < x.length - 1);
 console.log(`\nof this one: a step ${show(mean(all.flatMap(({ talk, turn }) => halves(talk, turn).map((x) => x.step))))} (feet ${show(mean(all.flatMap(({ feet, turn }) => halves(feet, turn).map((x) => x.step))))}), the turn ${show(mean(all.map(({ talk, turn }) => misheard(talk[turn - 1].line, talk[turn].line))))}, the end from the beginning ${show(mean(all.map(({ talk }) => misheard(talk[0].line, talk.at(-1).line))))}; stood still ${show(mean(all.map(({ talk, turn }) => halves(talk, turn).filter((x) => !x.by).length)))} times`);
 console.log(`  the critic says ${show(mean(all.map(({ talk }) => telling(talk[0].line))))} of the first, ${show(mean(all.map(({ talk }) => telling(talk.at(-1).line))))} of the last; of feet ${show(mean(all.map(({ feet }) => nods(feet[0].line))))} and ${show(mean(all.map(({ feet }) => nods(feet.at(-1).line))))}`);
 /** Of the words of a sentence, how many have the rhythm of the first word of all, said forwards; and how many from its end. */
 const beats = (w) => w.events.map((e) => Math.round(12 * e.at)).sort((x, y) => x - y).join(), known = (line, word) => mean(line.bars(2).map((w) => Number(beats(w) === beats(word))));
-for (const [name, k] of [["first", () => 0], ["one after the turn", ({ turn }) => turn], ["last", ({ talk }) => talk.length - 1]]) {
+for (const [name, k] of [["first", () => 0], ["one after the turn", ({ turn }) => turn], ["last before home", ({ home }) => home - 1], ["one it comes home with", ({ home }) => home]]) {
   const share = (f) => mean(all.map((x) => known(x.talk[k(x)].line, f(x.talk[0].line.take(2)))));
   console.log(`  of the words in the ${name}: ${show(share((w) => w))} go as the very first did, ${show(share((w) => w.reverse()))} so from their end; ${show(mean(all.map((x) => x.talk[k(x)].line.events.length)))} notes`);
 }
 const count = new Map();
 for (const { talk, feet } of all) for (const [who, x] of [["mouth", talk], ["feet", feet]]) for (const { by } of x) if (by) count.set(`${who} ${by}`, (count.get(`${who} ${by}`) ?? 0) + 1);
-console.log(`  ${[...count.keys()].filter((x) => /, and |undone/.test(x)).length} rules were born and used\n${[...count].sort((a, b) => b[1] - a[1]).slice(0, 70).map(([x, n]) => `  ${String(n).padStart(3)} ${x}`).join("\n")}`);
+console.log(`  ${new Set(all.flatMap((x) => x.born)).size} rules were born and used, ${show(mean(all.map((x) => x.born.length)))} a song, by ${all.filter((x) => x.born.length).length} of 100 songs\n${[...count].sort((a, b) => b[1] - a[1]).slice(0, 70).map(([x, n]) => `  ${String(n).padStart(3)} ${x}`).join("\n")}`);
 /** Sixteen steps a bar: whose mouth, `a` and `b`, `!` the third's; `-` goes on. */
 const drawn = (line) => { const row = Array(64).fill("."); for (const e of line.events) { const at = Math.min(63, Math.round(4 * e.at)); for (let k = at; k < Math.min(64, Math.round(4 * e.at.plus(e.dur))); k++) row[k] = k === at ? "ab!"[e.m] : "-"; } return row.join("").replace(/(.{16})(?=.)/g, "$1 | ").replace(/([^ |]{8})(?=[^ |])/g, "$1 "); };
 const beaten = (line, who) => { const row = Array(64).fill("."); for (const e of line.events) if (e.hit === who) row[Math.min(63, Math.round(4 * e.at))] = "x"; return row.join("").replace(/(.{16})(?=.)/g, "$1 | ").replace(/([^ |]{8})(?=[^ |])/g, "$1 "); };
@@ -43,6 +43,6 @@ const pitches = (line) => line.events.map((e) => `${e.degree}${e.wob ? `*${+e.wo
 for (const n of asked) {
   const { kind, text, life, talk, feet, tunes, turn, born } = material(random(`dubstep/${n}`));
   console.log(`\n## ${n} ${kind}: ${text}\n   ${life.map((x) => x.name + (x.bars || "")).join(" ")}\n   born: ${born.join("; ")}`);
-  talk.forEach((x, k) => console.log(`${k === turn ? "   ---- turned about ----\n" : ""}${String(k).padStart(2)} ${x.by ?? (k === turn ? "the same program, every word from its end" : "as it is")} (${x.step.toFixed(2)}, says ${telling(x.line).toFixed(1)})\n   ${spelled(x.term)}\n   ${drawn(x.line)}\n   ${pitches(x.line)}\n   feet: ${feet[k].by ?? "-"} (${nods(feet[k].line).toFixed(1)})\n   k ${beaten(feet[k].line, "kick")}\n   s ${beaten(feet[k].line, "snare")}`));
+  talk.forEach((x, k) => console.log(`${k === turn ? "   ---- the same program, every word from its end ----\n" : ""}${String(k).padStart(2)} ${x.by ?? "as it is"} (${x.step.toFixed(2)}, says ${telling(x.line).toFixed(1)})\n   ${spelled(x.term)}\n   ${drawn(x.line)}\n   ${pitches(x.line)}\n   feet: ${feet[k].by ?? "-"} (${nods(feet[k].line).toFixed(1)})\n   k ${beaten(feet[k].line, "kick")}\n   s ${beaten(feet[k].line, "snare")}`));
   tunes.forEach((x, k) => console.log(` tune ${k} ${x.by ?? ""}: ${spelled(x.term)}\n   ${x.line.events.map((e) => `${e.degree}@${+Number(e.at).toFixed(2)}`).join(" ")}`));
 }
