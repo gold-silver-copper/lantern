@@ -75,7 +75,7 @@ function tension(notes, over) {
   const from = notes[0].at, peak = notes[top].at - from, end = notes.at(-1).at - from, long = Math.max(...notes.map((e) => Number(e.dur)));
   return notes.map((e, i) => {
     const at = e.at - from, arch = at <= peak ? (peak ? at / peak : 1) : 1 - (at - peak) / (end - peak);
-    const rubs = over && !e.over && !!e.chord && !chordAt(over, e.at).some((d) => mod(d - e.degree, 7) === 0) ? 1 : 0;
+    const rubs = over && !e.over && !e.chord && !chordAt(over, e.at).some((d) => mod(d - e.degree, 7) === 0) ? 1 : 0;
     return Math.min(1, 0.4 * (high > low ? (up[i] - low) / (high - low) : 0.5) + 0.25 * arch + 0.2 * (e.dur / long) + 0.25 * rubs);
   });
 }
