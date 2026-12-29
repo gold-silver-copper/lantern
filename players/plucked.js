@@ -148,8 +148,10 @@ export const strung = (row, strip = {}) => {
 };
 
 export const ROWS = {
-  harp: { ring: 4, long: 3, share: 0.3, wear: 12, stiff: 8e-5, stiffs: 0.8, at: 0.3, slip: [5e-4, 2e-4], nail: 0.01, knock: 0.15, body: [[95, 6, 0.5], [190, 8, 0.6], [330, 7, 0.4], [600, 6, 0.3], [1100, 5, 0.2]], under: 90, over: 4500, lifted: 6, neck: false, strum: 0.02, most: 20, wide: 0.5 },
-  nylon: { ring: 2.4, long: 3, share: 0.35, wear: 9, stiff: 5e-5, at: 0.16, slip: [3.5e-4, 1.4e-4], nail: 0.05, knock: 0.25, knocks: 100, body: [[100, 10, 0.6], [205, 12, 0.9], [255, 12, 0.4], [410, 12, 0.3], [620, 9, 0.2], [1000, 6, 0.2]], under: 110, over: 4500 },
+  // Fitted to two: VSCO 2's concert harp and VCSL's folk harp (CC0).
+  harp: { ring: 3.33, rings: 0.469, long: 2.41, share: 0.195, wear: 5.6, wears: 0.163, stiff: 0.000133, at: 0.247, ats: 0.15, slip: [0.000331, 7.99e-5], nail: 0.00832, knock: 0.18, knocks: 342, under: 104, over: 10200, tilt: -1.11, direct: 0.786, scrape: 0.0345, stiffs: 0.8, body: [[104, 5.37, 0.557], [215, 9.84, 0.578], [308, 4.75, 0.612], [627, 7.44, 0.368], [1130, 7.97, 0.183]], lifted: 6, neck: false, strum: 0.02, most: 20, wide: 0.5 },
+  // Fitted to two: FreePats' Spanish guitar (CC0) and the University of Iowa's.
+  nylon: { ring: 3.21, rings: 0.401, long: 3.95, share: 0.46, wear: 5.4, wears: 0.655, stiff: 5.57e-5, at: 0.206, ats: 0.246, slip: [0.000399, 0.000113], nail: 0.0522, knock: 0.228, knocks: 123, under: 128, over: 5590, tilt: 3.52, direct: 0.358, scrape: 0.0722, body: [[85.5, 12.1, 0.793], [218, 10.6, 1.21], [252, 18.7, 0.451], [436, 22, 0.271], [573, 7.5, 0.243], [1050, 4.69, 0.172]] },
   // Fitted to FSS (FreePats, GPL with an exception), a Seagull played with a pick.
   steel: { ring: 4.26, rings: 0.609, long: 1.83, share: 0.472, wear: 2.88, wears: 0.114, stiff: 0.000124, at: 0.129, ats: -0.236, slip: [9.62e-5, 1.97e-5], nail: 0.144, knock: 0.178, knocks: 130, under: 112, over: 14000, tilt: 1.62, direct: 0.427, scrape: 0.0533, body: [[100, 15.4, 1.34], [198, 10.7, 0.754], [258, 15.2, 0.385], [398, 7.15, 0.151], [766, 5.83, 0.255], [1390, 4.56, 0.138]] },
   // Fitted to its near relative the dan tranh (VCSL, CC0): no koto was to be had.
@@ -172,7 +174,7 @@ export const ROWS = {
   sitar: { ring: 3.2, long: 1.6, share: 0.25, cents: 1, wear: 5, stiff: 0, at: 0.1, slip: [9e-5, 4e-5], nail: 0.15, knock: 0.15, knocks: 160, body: [[160, 8, 0.4], [290, 8, 0.4], [510, 7, 0.4], [930, 6, 0.3], [1700, 4, 0.3]], under: 130, over: 7500, lifted: 0.4, lies: 9e-4, sympathy: 0.0012, others: 61, bend: 0.005 },
   tanpura: { ring: 6.5, long: 1.4, share: 0.3, cents: 1.4, wear: 3, stiff: 0, at: 0.25, slip: [3e-4, 1.6e-4], nail: 0.005, knock: 0.08, knocks: 95, body: [[95, 8, 0.5], [230, 8, 0.5], [420, 8, 0.4], [850, 6, 0.3], [1600, 4, 0.2]], under: 80, over: 6500, lifted: 5, neck: false, lies: 1.2e-3, most: 8 },
 };
-const OCTAVES = { oud: 3, tanpura: 3 }, TRIMS = {};
+const OCTAVES = { oud: 3, tanpura: 3 }, TRIMS = { harp: 0, nylon: 7, steel: 8.5, lute: 7.5, oud: 4.5, koto: 17, kora: 6, kanun: 1, tambura: 6.5, sitar: 8.5, tanpura: 0.5 };
 const make = (row) => (strip = {}) => strung(ROWS[row], { octave: OCTAVES[row] ?? 4, trim: TRIMS[row] ?? 0, ...strip });
 export const harp = make("harp"), nylon = make("nylon"), steel = make("steel"), lute = make("lute"), oud = make("oud"), koto = make("koto");
 export const kora = make("kora"), kanun = make("kanun"), tambura = make("tambura"), sitar = make("sitar"), tanpura = make("tanpura");

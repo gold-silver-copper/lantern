@@ -426,9 +426,9 @@ export const guitar = (kind = "thall", strip = {}) => {
       // (Two takes, but one floor, and that one guitarist's: two a hair apart would take each other's weight away for seconds.)
       else for (let i = 0; i < m; i++) { apart.run(one[i] - other[i]); L[a + i] += one[i] * g; R[a + i] += (other[i] + apart.low) * g; }
     });
-  }, { octave: lead ? 3 : 1, level: -8, trim: TRIMS[kind], room: lead ? -10 : -32, echo: lead ? -14 : -60, duck: 0.12, cut: lead ? 180 : kind === "black" ? 110 : kind === "doom" ? 45 : 75, ...rest });
+  }, { octave: lead ? 3 : 1, level: -8, trim: TRIMS[kind] + (rest.pan && !lead ? 4 : 0), room: lead ? -10 : -32, echo: lead ? -14 : -60, duck: 0.12, cut: lead ? 180 : kind === "black" ? 110 : kind === "doom" ? 45 : 75, ...rest });
 };
-const TRIMS = { thall: 0, wall: 0, black: 0, doom: 0, crunch: 0, lead: 0 };
+const TRIMS = { thall: -10, wall: -10, black: -6.5, doom: -11, crunch: -9.5, lead: -7 };
 
 /**
  * A bass guitar: the string's own floor, and beside it the same string torn
@@ -446,8 +446,8 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
   const strike = (v, up) => {
     const f = hz(midi), hard = 0.5 + 0.5 * v;
     // A fingertip is broad and lets go slowly, further from the bridge; a pick is neither.
-    string.pluck({ f, vel: hard * (up ? 0.86 : 1) * (1 + 0.05 * hand.next()), palm: mute, ring: rig.ring * clamp((55 / f) ** 0.4, 0.3, 1.2), wear: rig.wear, stiff: 6e-5, up,
-      pick: (picked ? 0.11 : 0.17) + 0.015 * hand.next(), pickup: rig.place, coils: 0.01, slip: picked ? 6e-5 * 2 ** (1.4 - v) : 2.6e-4 * 2 ** (1 - 1.6 * v), scrape: picked ? 0.07 * v : 0.015, keeps: every ? 0.4 : 0.15 });
+    string.pluck({ f, vel: hard * (up ? 0.86 : 1) * (1 + 0.05 * hand.next()), palm: mute, ring: rig.ring * clamp((55 / f) ** 0.4, 0.3, 1.2), wear: rig.wear, stiff: 9e-5 * 2 ** (clamp(midi - 28, -6, 24) / 12), up,
+      pick: (picked ? 0.11 : 0.2) + 0.015 * hand.next(), pickup: rig.place, coils: 0.01, slip: picked ? 6e-5 * 2 ** (1.4 - v) : 4.4e-4 * 2 ** (1 - 1.6 * v), scrape: picked ? 0.07 * v : 0.015, keeps: every ? 0.4 : 0.15 });
     string.sharp = 0.004 * v; string.glide = 0.003;
     scrape = (picked ? 0.05 : 0.012) * hard; air.set(picked ? 2300 : 900, 1);
   };
@@ -495,7 +495,7 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
       }
     },
   };
-}, { octave: 1, level: -7, duck: 0.25, ...strip });
+}, { octave: 1, level: -7, trim: -2, duck: 0.25, ...strip });
 
 /** Its string, and what it is plugged into: Hz of the coil's own note and of the speaker's end, dB at 420 and 2600 Hz. (Fitted to three real guitars taken straight from the pickup: FreePats' FSBS, CC0, and two of Guitar-TECHS, CC BY 4.0.) */
 export const CLEAN = { ring: 8.6, wear: 9.7, at: 0.2, place: 0.153, bright: 0.1, coil: 6800, scoop: -1.9, peak: 4.3, low: 7200 };
@@ -552,4 +552,4 @@ export const clean = ({ bright = 0.5, row = CLEAN, ...strip } = {}) => player(({
       }
     },
   };
-}, { octave: 4, level: -5, trim: 7, room: -5, echo: -9, loose: 0.006, cut: 160, ...strip });
+}, { octave: 4, level: -5, trim: 2.5, room: -5, echo: -9, loose: 0.006, cut: 160, ...strip });
