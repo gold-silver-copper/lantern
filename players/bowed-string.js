@@ -95,7 +95,9 @@ export class Plucked {
   /** `ring` in seconds to -60 dB, `dull` how much of its top is lost each time round, `tip` how round the finger is (0..1). */
   pluck({ hz, vel, ring, dull, tip, where, thud }) {
     const { line, rate, noise } = this, mask = line.length - 1, long = rate / hz, n = Math.floor(long);
-    this.dull = dull; this.lose = 10 ** (-3 / (hz * ring)); this.long = long - dull / (1 - dull) - 0.5;
+    this.dull = dull; this.lose = 10 ** (-3 / (hz * ring)); // (What the loop's filter holds back at the note's own pitch is taken off its length.)
+    const w = 6.283185307 / long;
+    this.long = long - Math.atan2(dull * Math.sin(w), 1 - dull * Math.cos(w)) / w - 0.5;
     // What the bridge feels of a string let go at one place: up while the corner is between, down for the rest.
     const cut = where * n, turn = 1 - Math.exp(-1 / (0.6 + tip * n * 0.06));
     let [a, b] = [0, 0];

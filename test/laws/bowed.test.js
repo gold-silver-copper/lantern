@@ -19,7 +19,8 @@ function plays(of, line, seconds, block = 128) {
   return [L, R];
 }
 const rms = (x, a, b) => { let s = 0; for (let i = Math.round(a * RATE); i < b * RATE; i++) s += x[i] ** 2; return Math.sqrt(s / ((b - a) * RATE)); };
-/** Cents from `midi`, in the mean (a rocking finger is as often over a note as under it): by how the strongest of its first partials turns. */
+/** Cents from `midi`, in the mean (a rocking finger is as often over a note as under it): by how the strongest of its first partials turns,
+ * each moment counting as it is heard: a plucked high note is gone long before the measuring is. */
 function off(x, midi, a, b) {
   const f = 440 * 2 ** ((midi - 69) / 12), hop = Math.round(0.02 * RATE), from = Math.round(a * RATE), many = Math.floor(((b - a) * RATE) / hop) - 2;
   let [best, cents] = [0, 0];
@@ -30,7 +31,7 @@ function off(x, midi, a, b) {
       let [p, q] = [0, 0];
       for (let i = 0; i < 3 * hop; i++) { const at = from + j * hop + i, h = (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (3 * hop))) * x[at]; p += h * Math.cos(w * at); q -= h * Math.sin(w * at); }
       const now = Math.atan2(q, p), e = p * p + q * q;
-      if (past !== null) { let d = now - past; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); turned += d; weight++; }
+      if (past !== null) { let d = now - past; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); turned += d * e; weight += e; }
       past = now; power += e;
     }
     if (power > best) [best, cents] = [power, 1200 * Math.log2(1 + turned / weight / (hop * w))];
