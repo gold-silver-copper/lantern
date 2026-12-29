@@ -156,7 +156,7 @@ export default function dubstep(rand) {
     const low = stack(Object.values(says)).map(({ wob, bend, hard, slide, tone, oct, ...e }) => ({ ...e, degree: ((((e.degree - 1) % 7) + 7) % 7) + 1, vel: 0.85 }));
     const [beat, more] = FEET[how.feet](feet, top, ghost, k.hard);
     // (Every time it comes back there is a little more of it.)
-    const lift = (x) => (come && /half|nod|double/.test(how.feet) ? stack(x, hits(come > 1 ? { open: "--x---x---x---x-" } : { ride: "x---x---x---x---" })) : x);
+    const lift = (x) => (come && /half|nod|double/.test(how.feet) ? stack(x, hits(come > 1 ? { open: "--x---x---x---x-" } : { ride: "x---x---x---x---" }).loop(28)) : x);
     return { ...says, low, drums: join(lift(join(beat, more).loop(28)), last[turn % 2]).and(hits({ crash: "X" }, 32)) };
   };
   const top = rand.pick("x-o-x-o-x-o-x-o-", "x-x-x-x-x-x-x-x-", "--x---x---x---x-", "x--xx--xx--xx-x-", "x-oox-oox-oox-oo"), ghost = rand.pick("-------3-----4--", "----------3---3-", "---3------------", "-----------3--3-", "------3-------6-");
@@ -245,6 +245,6 @@ export default function dubstep(rand) {
       word: shout("go", { level: -5, room: -10 }),
       air: sweeps({ level: -5 }),
     },
-    master: { loud: 1, top: -1.5, room: 3, dark: 0.35, size: 1.2, echo: 0.75 },
+    master: { loud: 1, top: -2, room: 3, dark: 0.35, size: 1.2, echo: 0.75 },
   }, function* () { yield* scenes; });
 }
