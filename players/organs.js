@@ -128,7 +128,7 @@ function strong(all) {
   return Math.sqrt([...by.values()].reduce((s, a) => s + a * a, 0));
 }
 
-/** What an organist can be asked for. */
+/** What an organist can be asked for: not of the full organ, for with so many ranks over the note the shutters only make it louder. */
 const PIPES = { force: "the shutters of the box his pipes stand in: shut, soft and dull, to wide open" };
 /**
  * One manual of a pipe organ with a stop drawn: `principal`, `flute`, `reed`,
@@ -181,7 +181,7 @@ export const organ = (stop = "principal", { chiff = 1, ...strip } = {}) => {
         for (let i = from; i < to; i++) { breath += (goal - breath) * 0.0004; const y = air.run(hiss.next()) * breath; L[i] += y; R[i] += y; }
       },
     };
-  }, { octave: 4, level: -6, room: -6, ...kind, ...strip }, PIPES);
+  }, { octave: 4, level: -6, room: -6, ...kind, ...strip }, stop === "full" ? undefined : PIPES);
 };
 
 // ---- Tonewheels ----
