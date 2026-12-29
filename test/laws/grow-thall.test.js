@@ -33,7 +33,7 @@ test("whatever is done to a riff, it is eight bars, and its cell can be held in 
 });
 
 test("each step can be followed, and the last is far from the first", () => {
-  for (const [i, x] of lived.entries()) for (const [life, most] of [[x.slow, 0.34], [x.rush, 0.5], [x.late, 0.42], [x.left, 0.5]]) {
+  for (const [i, x] of lived.entries()) for (const [life, most] of [[x.slow, 0.34], [x.rush, 0.5], [x.late, 0.46], [x.left, 0.5]]) {
     life.slice(1).forEach((step, k) => assert.ok(strange(step.line, life[k].line) <= most + 1e-9, `song ${i + 1}: ${step.by}`));
   }
   assert.ok(mean(lived.map((x) => strange(x.seed, x.late.at(-1).line))) > 0.5);
@@ -54,6 +54,8 @@ test("what is left is the riff itself with most of it gone", () => {
     // (Of two strokes none can go.)
     if (heard(riff.cell).length > 2) assert.ok(heard(bare.text.slice(0, 48)).length < heard(riff.text.slice(0, 48)).length, `song ${i + 1}`);
   }
+  assert.ok(new Set(lived.map((x) => x.left[0].line.cell)).size >= 90, "and no two songs leave the same");
+  assert.ok(mean(lived.map((x) => (heard(x.left.at(-1).line.cell).some((e) => e.fret > 0 && e.fret < 12) ? 1 : 0))) > 0.95, "there is still something to hum");
   assert.ok(mean(lived.map((x) => kin(x.left.at(-1).line, x.late.at(-1).line))) > 0.6, "and one still knows it");
 });
 

@@ -53,7 +53,7 @@ export function played(text) {
 // ---- The riff as a program ----
 
 /** What one hums of a cell: its last fret that is neither the open string nor up the neck. */
-const hummed = (cell) => heard(cell).findLast((e) => e.fret > 0 && e.fret < 12)?.said[0] ?? "1";
+const hummed = (cell) => heard(cell).findLast(hums)?.said[0] ?? "1";
 
 /** Three bars of a cell. It begins anew every `home` sixteenths, and each time round until then has lost `eats` more of its end. */
 function round({ cell, home, eats }) {
@@ -95,16 +95,22 @@ export class Riff {
 }
 
 /** Text as `unlike` hears it: frets and bends stand for degrees. */
-const steps = (text) => ({ len: text.length / 4, events: heard(text).map((e) => ({ at: e.at / 4, degree: e.mute ? -2 : 1 + e.fret + e.bend })) });
+const listened = (text) => ({ len: text.length / 4, events: heard(text).map((e) => ({ at: e.at / 4, degree: e.mute ? -2 : 1 + e.fret + e.bend })) });
 /**
  * How far apart two riffs are. An ear goes by two clocks: where a stroke is in its cell, and
  * where it is in the bar. (The shorter cell goes on from its beginning: said twice it is the same.) A cell that has got longer at its end is all over the bar and
  * still that cell.
  */
 export function strange(x, y) {
-  const long = Math.max(x.cell.length, y.cell.length), [cells, bars] = [[x, y].map((r) => steps(r.cell.padEnd(long, r.cell))), [x, y].map((r) => steps(r.text.slice(0, 64) + r.text.slice(112)))];
-  return (unlike(...cells) + unlike(...bars)) / 2;
+  const long = Math.max(x.cell.length, y.cell.length), cells = [x, y].map((r) => listened(r.cell.padEnd(long, r.cell)));
+  return (unlike(...cells) + unlike(barred(x), barred(y))) / 2;
 }
+/** Its bars, listened to once: a riff is held against many others. */
+function barred(x) {
+  if (!BARS.has(x)) BARS.set(x, listened(x.text.slice(0, 64) + x.text.slice(112)));
+  return BARS.get(x);
+}
+const BARS = new WeakMap();
 
 // ---- Moves ----
 
@@ -136,16 +142,18 @@ const bends = (said, way) => {
 };
 const higher = (said, by) => FRETS[Math.max(0, Math.min(FRETS.length - 1, Math.max(0, FRETS.indexOf(said[0])) + by))] + said.slice(1);
 
-/** What a stroke weighs in its cell: the first is what one counts from, and then what is left to ring, is bent, or is not the open string. */
-const heft = (e) => (e.at === 0 ? 9 : 0) + 0.3 * Math.min(6, e.long) + (e.bend ? 1.2 : 0) + (e.fret ? 1 : 0) - (e.mute ? 2 : 0) + (e.at % 4 === 0 ? 0.4 : 0);
+/** Whether a stroke is one that can be hummed: neither the open string nor up the neck. */
+const hums = (e) => e.fret > 0 && e.fret < 12;
+/** What a stroke weighs in its cell: the first is what one counts from; then what one hums, is left to ring or is bent. A cry up the neck weighs nothing. */
+const heft = (e) => (e.at === 0 ? 9 : 0) + 0.3 * Math.min(6, e.long) + (e.bend ? 1.2 : 0) + (hums(e) ? 2 : 0) - (e.fret > 11 ? 2 : 0) - (e.mute ? 2 : 0) + (e.at % 4 === 0 ? 0.4 : 0);
 /** A stroke made to ring for so long, with its bend. */
 function rung(said, long) {
   const marks = (said.match(/[\^_]/g) ?? []).slice(0, long - 1).join("");
   return (said[0] === "x" ? "0" : said[0]).padEnd(long - marks.length, "-") + marks;
 }
-/** A cell with only its `keep` heaviest strokes, and never more than half of them, each where it was, ringing over what is gone; a short one waits as long again. */
+/** A cell with only its `keep` heaviest strokes, and hardly more than half of them, each where it was, ringing over what is gone; a short one waits as long again. */
 function bared(cell, keep) {
-  const all = heard(cell), stay = all.toSorted((a, b) => heft(b) - heft(a)).slice(0, Math.max(2, Math.min(keep, Math.ceil(all.length / 2)))).sort((a, b) => a.at - b.at), long = cell.length > LONGEST / 2 ? cell.length : 2 * cell.length;
+  const all = heard(cell), stay = all.toSorted((a, b) => heft(b) - heft(a)).slice(0, Math.max(all.length > 3 ? 3 : 2, Math.min(keep, Math.ceil(all.length / 2)))).sort((a, b) => a.at - b.at), long = cell.length > LONGEST / 2 ? cell.length : 2 * cell.length;
   return stay.map((e, i) => { const room = (stay[i + 1]?.at ?? long) - e.at; return rung(e.said, Math.min(6, room)).padEnd(room, "."); }).join("");
 }
 
@@ -183,7 +191,7 @@ export const TURNS = {
 const ANY = ["one of", 1, 2, 3, 4, 5, 6];
 /** What thall does to a riff. A `weight` over 1 is what it is known for: to go on with what was begun. */
 export const STROKES = [
-  { name: "waits one longer", from: "?x", to: ["waits", "?x", ANY], weight: 1.4 },
+  { name: "waits one longer", from: "?x", to: ["waits", "?x", ANY], weight: 1.1 },
   { name: "waits longer still", from: ["waits", "?x", "?i"], to: ["waits", ["waits", "?x", "?i"], "?i"], weight: 1.4 },
   { name: "gives one back", from: "?x", to: ["hurries", "?x", ANY] },
   { name: "pushes an accent", from: "?x", to: ["pushes", "?x", ANY] },
@@ -211,7 +219,7 @@ export const STROKES = [
 const named = (...names) => STROKES.filter((r) => names.includes(r.name));
 /** What only takes away, or makes heavier: the rules of a breakdown, and one that no riff has before it. */
 const FALLS = [
-  ...named("waits one longer", "waits longer still", "eats its own end", "bends", "bends further", "lets one ring", "leaves one out", "slides home", "goes over the bar line", "rubs", "lands later"),
+  ...named("waits one longer", "waits longer still", "eats its own end", "bends", "bends further", "lets one ring", "leaves one out", "slides home", "goes over the bar line", "rubs", "lands later", "pushes an accent", "answers itself"),
   { name: "sinks", from: "?x", to: ["bends", ["bends", "?x", ["one of", 0, 1, 2], -1], ["one of", 0, 1, 2], -1], weight: 1.8 },
 ];
 /** What makes a riff easier to follow. After the breakdown nobody needs it any more. */
@@ -264,13 +272,14 @@ const over = (x, most) => Math.max(0, x - most), outside = (x, low, high) => Mat
  * the three strokes about them that were heard before. Random strokes hardly ever come
  * again. It leans off the beat but not away from it, has long gaps and short ones, holes,
  * one or two places one can hum, and `busy` is how many of its sixteenths are struck. And
- * what is said again has to be worth it: three strokes round and round are a machine.
+ * what is said again has to be worth it: three strokes round and round are a machine, so
+ * `tells` is how many different things there have to be in it.
  */
-export function nods(text, { busy = 0.42 } = {}) {
+export function nods(text, { busy = 0.42, tells = Math.round(12 * busy) } = {}) {
   const all = heard(text.slice(0, 48)), n = all.length;
   if (n < 3) return -4;
   const share = (f) => all.filter(f).length / n, sound = (e) => (e.mute ? "x" : e.bend || e.fret ? `${e.fret}/${e.bend}` : "0");
-  const gaps = all.slice(1).map((e, i) => e.at - all[i].at), kinds = new Set(gaps).size, notes = new Set(all.filter((e) => e.fret).map((e) => e.fret)).size;
+  const gaps = all.slice(1).map((e, i) => e.at - all[i].at), kinds = new Set(gaps).size, notes = new Set(all.filter(hums).map((e) => e.fret)).size;
   const seen = new Set();
   let [again, run, longest] = [0, 0, 0];
   for (let i = 2; i < n; i++) {
@@ -280,9 +289,9 @@ export function nods(text, { busy = 0.42 } = {}) {
   for (const gap of gaps) { run = gap === 1 ? run + 1 : 0; longest = Math.max(longest, run); }
   const silent = 1 - all.reduce((s, e) => s + e.long, 0) / 48, off = share((e) => e.at % 4 !== 0);
   return 2.5 * Math.min(0.7, again / (n - 2)) - (all[0].at ? 1.5 : 0) + (all.some((e) => e.long > 2) ? 0.3 : 0)
-    - 0.3 * over(Math.round(12 * busy), seen.size) - (notes ? 0 : 0.8) - 5 * Math.abs(n / 48 - busy) - 2 * outside(silent, 0.1, 0.75) - 2 * outside(off, 0.3, 0.8)
+    - 0.3 * over(tells, seen.size) - (notes ? 0 : 0.8) - 5 * Math.abs(n / 48 - busy) - 2 * outside(silent, 0.1, 0.75) - 2 * outside(off, 0.3, 0.8)
     - (kinds === 1 ? 1.2 : 0) - 0.3 * over(kinds, 5) - 0.4 * over(longest, 4)
-    - 4 * outside(share((e) => e.fret > 0), 0.06, 0.34) - 0.3 * over(notes, 3) - 3 * over(share((e) => e.fret > 11), 0.15) - 2 * over(share((e) => e.bend), 0.4);
+    - 4 * outside(share(hums), 0.06, 0.34) - 0.3 * over(notes, 3) - 3 * over(share((e) => e.fret > 11), 0.15) - 2 * over(share((e) => e.bend), 0.4);
 }
 /** How much of a riff's cell stands where another's does: 1 is all of it. */
 export const kin = (x, y) => { const there = new Set(heard(y.cell).map((e) => e.at)), all = heard(x.cell); return all.filter((e) => there.has(e.at)).length / all.length; };
@@ -342,19 +351,21 @@ export function echo(cell, way, slow, order = [0, 2, 1]) {
 /**
  * Everything a song is made of, as it grows. The riff goes slowly (`slow`), rushes, breaks,
  * goes on by other rules (`late`), and what is left of it at the very end has a life too.
- * `before` and `after` are how many scenes it has on either side of the break; `ways` the
- * chords before it and after, `fond` the rules this kind of thall leans to.
+ * `before` and `after` are how many scenes it has on either side of the break: before it one
+ * step in each, after it two. `ways` are the chords before it and after, `fond` the rules this
+ * kind of thall leans to. The longer it lives, the more a riff has to tell.
  */
 export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   const habits = new Map(), learnt = [], seed = seeded(rand, { long: rand.pick(longs), busy });
   const rules = STROKES.map((r) => (fond.includes(r.name) ? { ...r, weight: (r.weight ?? 1) + 1 } : r));
-  const riffs = (name, start, more) => grown(rand.fork(name), start, { env: { seed }, moves: TURNS, rules, habits, learnt, apart: strange, falls: 0.7, most: 60, good: (x) => nods(x.text, { busy }), ...more });
+  const riffs = (name, start, more) => grown(rand.fork(name), start, { env: { seed }, moves: TURNS, rules, habits, learnt, apart: strange, falls: 0.7, most: 60, tries: 22, good: (x) => nods(x.text, { busy }), ...more });
+  const tells = Math.round(12 * busy);
   const slow = riffs("slow", "seed", { many: before + 1, near: [0.1, 0.34], reach: 0.45 });
-  const rush = riffs("rush", slow.at(-1).term, { many: 4, near: [0.12, 0.5], reach: 0.55 });
-  const late = riffs("late", rush.at(-1).term, { many: after + 1, near: [0.08, 0.42], reach: 0.5, rules: turned(rules, habits), good: (x) => nods(x.text, { busy }) + 1.5 * strange(x, seed) });
+  const rush = riffs("rush", slow.at(-1).term, { many: 4, near: [0.12, 0.5], reach: 0.55, good: (x) => nods(x.text, { busy, tells: tells + 2 }) });
+  const late = riffs("late", rush.at(-1).term, { many: 2 * after + 1, near: [0.1, 0.46], reach: 0.6, rules: turned(rules, habits), good: (x) => nods(x.text, { busy, tells: tells + 4 }) + 1.5 * strange(x, seed) });
   const became = late.at(-1), left = riffs("left", ["bares", became.term, 3], { many: 4, near: [0.08, 0.5], reach: 0.6, rules: FALLS, learnt: [], good: (x) => nods(x.text, { busy: 0.14 }) + 1.5 * kin(x, became.line) });
 
-  const others = (name, start, env, more) => grown(rand.fork(name), start, { env, habits, falls: 0.5, many: 5, tries: 14, ...more });
+  const others = (name, start, env, more) => grown(rand.fork(name), start, { env, habits, falls: 0.5, many: 5, tries: 10, ...more });
   // (Nobody has all the ideas there are: which, is the song's own.)
   const knows = (rules) => rand.shuffle(rules).slice(0, 7);
   const plates = others("plates", "hand", { hand: hits({ hat: "x".padEnd(every, "-") }).loop(32) }, { rules: knows(PLATES), good: steady, reach: 0.6, near: [0.05, 0.55] });

@@ -93,7 +93,8 @@ export default function thall(rand) {
   let [said, broke] = [0, false];
   const way = () => ways[+broke], plate = () => plates[Math.min(said, plates.length - 1)].line, tune = () => tunes[Math.min(said >> 1, tunes.length - 1)].line;
   const far = () => { const all = echoes[+broke]; return all[Math.min(broke ? said - before : said, all.length - 1)].line; };
-  const steps = [...slow.slice(1), ...late.slice(1)], next = () => steps[said++];
+  // (Before it breaks a scene has one step, and afterwards two: the second in its middle.)
+  const steps = [...slow.slice(1).map((x) => [x, x]), ...Array.from({ length: after }, (_, i) => late.slice(2 * i + 1, 2 * i + 3))], next = () => steps[said++];
   const band = (x, line = x.line, how = {}) => ({ bars: 8, heat: 1, over: way(), ...body(line), drums: drummed(rand, line, { cell: x.cell, plate: plate(), snare, hand, accent: hand === "china" ? "crash" : "china", ...how }) });
   const throb = () => ({ sub: way().roots().map((e) => ({ ...e, vel: 0.5 })), sweep: { sub: [0.3, 0.4] } });
   const quiet = (more) => ({ bars: doom ? 4 : 8, heat: 0.36, over: way(), bed: way(), drums: swell, ...more });
@@ -122,7 +123,10 @@ export default function thall(rand) {
   const both = (name, line, far) => ({ ...band(became, line, { hand: "crash" }), name, far, lead: join(rest(16), tunes.at(-1).line.skip(16)), bed: way(), air: boom, mouth: shouts(line) });
   /** What has only a few strokes left, in half the time. */
   const HEAVY = { snare: HALF, hand: "china", accent: "crash", ghosts: 1 };
-  const says = (how) => { const now = next(); return { ...band(now.line), name: called(now), ...SAYS[how](now.line) }; };
+  const says = (how) => {
+    const [first, then] = next(), x = { cell: then.line.cell, line: join(first.line.line.take(16), then.line.line.skip(16)) };
+    return { ...band(x), name: called(then.by ? then : first), ...SAYS[how](x) };
+  };
 
   const SCENES = {
     fog: () => quiet({ name: "far off", bars: 4, far: far() }),
