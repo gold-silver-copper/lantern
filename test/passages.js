@@ -48,7 +48,7 @@ export async function passages() {
 export function render({ made, start, long, who, name }, { flat = false, without = null, alone = false } = {}) {
   const score = perform(made, RATE, { flat }), p = score.players.indexOf(who);
   const mine = (e) => made.players[score.players[e.p]].can === CAN[name];
-  score.events = score.events.filter((e) => !alone || e.p === p).map((e) => (without && mine(e) && e.how ? { ...e, how: { ...e.how, [without]: undefined } } : e));
+  score.events = score.events.filter((e) => !alone || e.p === p).map((e) => (without && mine(e) && e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).filter(([g]) => g !== without)) } : e));
   const began = performance.now(), it = new Renderer(score, made, start), L = new Float32Array(long), R = new Float32Array(long);
   it.fill(L, R);
   return { L, R, ms: performance.now() - began };
