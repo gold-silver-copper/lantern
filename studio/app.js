@@ -152,6 +152,12 @@ async function turn(tab) {
   lay();
 }
 for (const b of by("tabs").children) b.onclick = () => turn(b.dataset.tab);
+/** The song that the address asks for, or the first there is. */
+const addressed = () => {
+  const [, name, number] = /^#([\w-]+)(?:\/(\d{1,6}))?$/.exec(location.hash) ?? [];
+  return SONGS.some((s) => s.file === name) ? [name, Number(number) || 1] : [SONGS[0].file, 1];
+};
+addEventListener("hashchange", () => go(...addressed()));
 const next = () => go(at.name, at.number + 1);
 
 /** The timer that waits for a hand to stop typing. */
@@ -302,8 +308,7 @@ globalThis.lantern = { host, go, get score() { return score; }, stage };
 try {
   by("play").disabled = true;
   await host.start();
-  const [, name, number] = /^#([\w-]+)(?:\/(\d+))?$/.exec(location.hash) ?? [];
-  await go(SONGS.some((s) => s.file === name) ? name : SONGS[0].file, Number(number) || 1);
+  await go(...addressed());
   ready();
   tick();
 } catch (e) { say(`It could not start: ${e.message}`, true); }

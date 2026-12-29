@@ -165,6 +165,8 @@ try {
   await f.run(() => document.getElementById("revert").click());
   await turn("song");
   check("and so can one of the genre", await showing((x) => x.includes("written out") && x.includes("level: -3.5")));
+  await f.run(() => { location.hash = "#thall/7"; });
+  check("another song in the address is gone to", await showing((x) => x.includes('seed: "thall/7"')));
   if (quick) { await f.run(() => { document.getElementById("editor").scrollTop = 0; }); await f.picture("out/song.png", 1600, 900); }
 
   const wavs = await f.run(async () => { const t = performance.now(); const { chunks, score } = await lantern.host.whole("trap", await (await fetch("songs/trap.js")).text(), "trap/2"); return { frames: chunks.reduce((n, [l]) => n + l.length, 0), want: score.frames, ms: performance.now() - t }; });

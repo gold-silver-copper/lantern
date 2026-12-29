@@ -12,6 +12,7 @@ import { swell } from "./club.js";
 import { cut } from "./cut.js";
 import { follows, strokes } from "./heavy.js";
 import { Phrase, hits, inBars, join, rest, riff, soundsAt, stack, tape } from "./phrase.js";
+import { random } from "./random.js";
 import { q } from "./time.js";
 
 const hundredths = (x) => Math.round(x * 100), whole = (x) => Number.isInteger(x) || Math.abs(x - Math.round(x)) < 1e-9;
@@ -596,8 +597,8 @@ const harmony = (way) => way.map(({ at, dur, chord, src }) => chord && { at, dur
 
 /** A song as the text of a file that plays it. */
 export function written(song) {
-  const { meter } = song, hand = new Hand(meter), names = Object.keys(song.players), form = song.anew?.() ?? song.form;
-  const sections = [...form({ rand: () => cannot("chance") })].map((s) => ({ bars: 4, ...s }));
+  const { meter } = song, hand = new Hand(meter), names = Object.keys(song.players);
+  const sections = [...song.form({ rand: random(`${song.seed}/form`) })].map((s) => ({ bars: 4, ...s }));
   // Who plays what: a line as long as it is ever heard.
   const jobs = sections.flatMap((s, i) => ["over", ...names].filter((who) => s[who]?.events.length).map((who) => ({ i, who, line: who === "over" ? harmony(s[who]) : s[who].plain(), beats: meter * s.bars }))).filter(({ line, beats: long }) => line.loop(long).events.length);
   const longest = new Map();

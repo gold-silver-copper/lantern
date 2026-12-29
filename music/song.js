@@ -4,6 +4,7 @@
 import { ZERO, q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
+import { BEATS, grooved } from "./groove.js";
 import { MEANS, performed, temper } from "./play.js";
 
 const TONICS = { c: 0, "c#": 1, db: 1, d: 2, "d#": 3, eb: 3, e: 4, f: 5, "f#": 6, gb: 6, g: 7, "g#": 8, ab: 8, a: 9, "a#": 10, bb: 10, b: 11 };
@@ -68,7 +69,7 @@ function able(who, { can }, { how, tone, means }) {
   const none = (what, all) => { throw new RangeError(`${who} cannot be asked for ${what} (there ${all.length ? `is ${all.join(", ")}` : "are no gestures"})`); };
   for (const name of Object.keys(how ?? {})) if (!can?.[name] || name === "tone") none(`"${name}"`, Object.keys(can ?? {}).filter((x) => x !== "tone"));
   if (tone && can?.tone && !can.tone.includes(tone)) none(`"@${tone}"`, can.tone);
-  if (means && !MEANS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys(MEANS).join(", ")})`);
+  if (means && !MEANS[means] && !BEATS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys({ ...MEANS, ...BEATS }).join(", ")})`);
 }
 
 /** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. */
@@ -100,9 +101,7 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
     return Math.round(straight(pair + bent / 2));
   };
 
-  // (A form may draw from the chance its song was written with: it is written anew each time, or a second telling would be another.)
-  const form = made.anew?.() ?? made.form;
-  for (const said of form({ rand: random(`${made.seed}/form`) })) {
+  for (const said of made.form({ rand: random(`${made.seed}/form`) })) {
     const { bars = 4, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said, heat = Math.round(100 * (said.heat ?? 0.7)) / 100;
     const key = readKey(said.key ?? made.key);
     const where = `section ${sections.length + 1}${name && ` (${name})`}`;
@@ -132,7 +131,8 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
       const end = player.rings ? len : len.minus(gap);
       const lines = line.loop(len).plain();
       for (const e of lines.events) able(`${where}: ${who}`, player, e);
-      for (const e of performed(lines, { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), flat, still }).events) {
+      const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still };
+      for (const e of grooved(performed(lines, asked), asked).events) {
         if (e.at >= end) continue;
         const at = start.plus(e.at);
         const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;
@@ -182,5 +182,15 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
 export function write(exported, seed) {
   const made = typeof exported === "function" ? exported(random(seed)) : exported;
   if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
-  return typeof exported === "function" ? Object.freeze({ ...made, seed, anew: () => exported(random(seed)).form }) : made;
+  if (typeof exported !== "function") return made;
+  // (A form may draw from the chance its song was written with, and may take long to think of: it is told once, and remembered.)
+  const told = [];
+  let telling = null;
+  return Object.freeze({ ...made, seed, *form() {
+    telling ??= made.form({ rand: random(`${seed}/form`) })[Symbol.iterator]();
+    for (let i = 0; ; i++) {
+      if (i === told.length) { const { done, value } = telling.next(); if (done) return; told.push(value); }
+      yield told[i];
+    }
+  } });
 }

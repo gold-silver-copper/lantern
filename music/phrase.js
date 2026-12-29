@@ -105,8 +105,8 @@ export class Phrase {
   }
   /** Louder or softer, by so many times. */
   loud(k) { return this.map((e) => ({ ...e, vel: Math.min(1, e.vel * k) })); }
-  /** A hit's or a tape's speed, by so many semitones. */
-  pitch(semis) { return this.map((e) => ({ ...e, rate: (e.rate ?? 1) * 2 ** (semis / 12) })); }
+  /** A hit's or a tape's speed, by so many semitones. (A note has none: it goes `up`.) */
+  pitch(semis) { return this.map((e) => (e.hit || e.tape ? { ...e, rate: (e.rate ?? 1) * 2 ** (semis / 12) } : e)); }
   /** A tape heard through too few numbers: every so many samples one. */
   crush(n) { return this.map((e) => (e.tape ? { ...e, crush: n } : e)); }
   /** A tape so many times slower and as high as it was, by grains of so many seconds. */
