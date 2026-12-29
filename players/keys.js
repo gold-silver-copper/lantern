@@ -179,7 +179,7 @@ export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ r
       for (let i = 0; i < n; i++) { L[from + i] += sumL[i]; R[from + i] += sumR[i]; }
     },
   };
-}, { octave: 4, level: -5, trim: worn ? 6.3 : pedal ? 3.6 : 7.1, room: -16, ...strip });
+}, { octave: 4, level: -5, trim: worn ? 5.2 : pedal ? 3.6 : 7.1, room: -16, ...strip });
 
 // ---- Harpsichord ----
 
@@ -205,11 +205,11 @@ const HARPSICHORD = {
 };
 /** Its stops, by their jacks: times the note, where along the string the quill plucks, seconds after the first, how loud. */
 const JACKS = {
-  front: { jacks: [[1, 0.1, 0, 1]], trim: 2.7 },
-  back: { jacks: [[1, 0.17, 0, 1]], trim: 0 },
-  both: { jacks: [[1, 0.17, 0, 0.75], [1, 0.1, 0.004, 0.75]], trim: 1.9 },
-  full: { jacks: [[1, 0.17, 0, 0.7], [1, 0.1, 0.004, 0.7], [2, 0.13, 0.008, 0.5]], trim: 2.2 },
-  lute: { jacks: [[1, 0.1, 0, 1]], trim: 5.1, lute: true },
+  front: { jacks: [[1, 0.1, 0, 1]], trim: 3.9 },
+  back: { jacks: [[1, 0.17, 0, 1]], trim: 1.4 },
+  both: { jacks: [[1, 0.17, 0, 0.75], [1, 0.1, 0.004, 0.75]], trim: 3.3 },
+  full: { jacks: [[1, 0.17, 0, 0.7], [1, 0.1, 0.004, 0.7], [2, 0.13, 0.008, 0.5]], trim: 3.6 },
+  lute: { jacks: [[1, 0.1, 0, 1]], trim: 5.8, lute: true },
 };
 const CASE = [[95, 0.5, 0.7], [142, 0.4, 0.9], [203, 0.35, 1], [275, 0.35, 0.5], [418, 0.3, 0.5], [552, 0.3, 0.6], [711, 0.25, 0.8], [1020, 0.16, 1], [1610, 0.1, 1.2], [2750, 0.05, 1.3]];
 

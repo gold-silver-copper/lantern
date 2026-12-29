@@ -25,11 +25,14 @@ async function iowa(path, old = false) {
  */
 async function commons(name, from, seconds, low) {
   const dir = join(fileURLToPath(new URL("../..", import.meta.url)), "refs", "commons"), file = join(dir, name), cut = join(dir, `${name}-${from}.wav`);
-  if (!existsSync(file)) {
+  // (It is asked once more, when it says; if it still refuses, that recording is left out.)
+  for (let turn = 0; !existsSync(file); turn++) {
     const answer = await fetch(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(name)}`, { headers: { "user-agent": "lantern (measures instruments)" } });
-    if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(file, new Uint8Array(await answer.arrayBuffer()));
+    if (answer.ok) { mkdirSync(dir, { recursive: true }); writeFileSync(file, new Uint8Array(await answer.arrayBuffer())); break; }
+    const wait = Number(answer.headers.get("retry-after") ?? 60);
+    console.log(`${name}: ${answer.status}, asked to wait ${wait} s`);
+    if (turn || !(wait <= 300)) return null;
+    await new Promise((ok) => setTimeout(ok, wait * 1000));
   }
   if (!existsSync(cut)) spawnSync("ffmpeg", ["-v", "error", "-ss", String(from), "-t", String(seconds), "-i", file, "-af", `highpass=f=${low},highpass=f=${low}`, "-ac", "1", cut]);
   return cut;
@@ -43,7 +46,7 @@ const lab = (names, file, vel) => each(names, async (n) => ({ path: await iowa(f
 const tub = (names, file, vel, up) => kit("Tubular Bells 2", names, file, vel, up);
 const hit = async (path, vel, m) => ({ path, hit: "stroke", vel, midi: m });
 
-export default [
+const rows = [
   { name: "marimba", player: play.marimba(), struck: true, refs: [
     ...await kit("Marimba", ["F1", "C2", "F3", "C4", "F5", "C6"], (n) => `Marimba_hit_Outrigger_${n}_loud_01.wav`, 0.9),
     ...await lab(["F2", "C3", "F4", "C5", "F6", "C7"], (n) => `Marimba/Marimba.yarn.ff.${n}.stereo.aif`, 0.95)] },
@@ -72,3 +75,4 @@ export default [
     await hit(await vcsl("Idiophones/Struck Idiophones/Gong 1/gong_p.wav"), 0.25, 49), await hit(await vcsl("Idiophones/Struck Idiophones/Gong 1/gong_2_mp.wav"), 0.4, 49), await hit(await iowa("gongs & tamtams/40tamtam.mf.aif", true), 0.45, 36)] },
   { name: "gong", player: play.gong(), struck: true, refs: [{ path: await iowa("gongs & tamtams/thaigongs/thaigong.C4.ff.aif", true), midi: 60.3, vel: 0.9 }, { path: await iowa("gongs & tamtams/thaigongs/thaigong.C4.mf.aif", true), midi: 60.3, vel: 0.55 }] },
 ];
+export default rows.map((row) => ({ ...row, refs: row.refs.filter((r) => r.path) })).filter((row) => row.refs.length);

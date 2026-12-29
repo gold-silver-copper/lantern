@@ -134,9 +134,6 @@ export class Keys {
     if (!key) this.all.push((key = { ...this.make(e.midi, part, e), m: e.midi, part, off: false }));
     Object.assign(key, { force: force(key), at: 0, left: e.n, held: true });
     key.bank.wake(by, (e.f % 9973) + e.midi + part);
-    // (More than anyone has hands for: the oldest is stopped.)
-    const open = this.all.filter((k) => !k.off);
-    if (open.length > MOST) this.stop(open.find((k) => k !== key), [0.1]);
   }
   stop(key, damper) { key.off = true; key.bank.damp(this.rate, ...damper); }
   fall(key) {
@@ -155,7 +152,6 @@ export class Keys {
     this.all.length = kept;
   }
 }
-const MOST = 40;
 
 /** A thud or a click: noise behind a gate that shuts by `fades` a sample, `open` how much of its top gets through. */
 export class Tap {
@@ -367,6 +363,8 @@ const PLATES = {
     great: { top: 2200, mallet: [0.6, 0.004, 0, 2.4], tuned: [[1, 1, 16], [1.89, 0.75, 11], [2, 0.3, 8], [5.78, 0.22, 5], [9.35, 0.14, 3.5], [12.5, 0.12, 2.6], [13.5, 0.1, 2.4], [14.2, 0.1, 2.2]] }, mallet: [0.6, 0.0012, 0, 2.4], trim: -12.3 },
 };
 const BANDS = 14;
+/** How much of its swing a plate keeps under the beater (an estimate). */
+const BEATER = 0.85;
 /** Below which note a gong is a great one. */
 const GREAT = 48;
 
@@ -410,6 +408,8 @@ class Plate {
     this.strain = 0;
   }
   strike(e, hard) {
+    // (A padded beater lies on it for a moment, and takes some of what it was doing.)
+    this.bank.hush(BEATER);
     this.force = stroke(this.it, 1, e, hard, this.rate);
     this.at = 0;
   }
