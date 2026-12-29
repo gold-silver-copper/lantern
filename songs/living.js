@@ -76,13 +76,13 @@ const KINDS = {
     };
     return { bpm: [162, 178], band: { beat: [drums("break", { level: -3 }), beat], low: [reese({ level: -8 }), (way, i) => (i % 2 ? notes`^1:3/2 ^1:1 ^1':1/2 ^5,:1` : way.roots())] } };
   },
-  // Guitars, and the feet wherever they are: a hole opens in the riff, or it begins elsewhere.
+  // Guitars, and the feet wherever they are: a hole opens in the riff, or it begins elsewhere. (They cost the most: fewer people lie under them.)
   iron: (rand) => {
     const first = riffs(rand, { long: rand.pick(6, 7, 10), air: 0.3 }).events[0].src.text.replaceAll(" ", ""), texts = [first.slice(0, 48)];
     for (let i = 0; i < 6; i++) { const t = texts.at(-1), k = rand.pick(6, 10, 22, 26, 38, 42); texts.push(rand.pick(`0${t.slice(k + 1)}${t.slice(0, k)}`, [16, 32].reduce((x, a) => `${x.slice(0, a - 5)}.....${x.slice(a)}`, t), t.replaceAll("..", ".x"), t.slice(0, 16).repeat(3))); }
     const plays = texts.map((t) => riff((t + first.slice(48)).replace(/(.{16})/g, "$1 ").trim())), line = (way, i) => plays[i];
     const hands = [hits({ snare: "--------X-------", ride: "x---x---x---x---" }), hits({ snare: "--------X------- --------X-----o-", china: "x-------x-------" }), hits({ snare: "----X-------X---", hat: "x-x-x-x-x-x-x-x-" })];
-    return { bpm: [104, 126], mode: ["phrygian", "minor"], band: {
+    return { bpm: [104, 126], mode: ["phrygian", "minor"], people: [2, 4], band: {
       beat: [drums("metal", { level: -4 }), (way, i, t, r) => stack(stomped(plays[i]).loop(32), heard(r, hands[i % 3], t, FILLS.metal))],
       low: [bass({ level: -6 }), line], iron: [guitar("thall", { level: 2 }), line], wall: [guitar("wall", { level: 0 }), (way, i) => (i % 2 ? null : plays[i])],
     } };
@@ -123,7 +123,8 @@ const LEADS = {
   clock: [piano({ level: -2 }), clarinet({ level: -3 }), violin({ level: -3 }), oboe({ level: -4 })],
 };
 const OTHERS = [marimba({ level: -6, octave: 4 }), harp({ level: -5, octave: 4 }), bell("glass", { level: -7 }), clean({ level: -6, octave: 4 }), cello({ level: -5, octave: 3 }), piano({ level: -6 })];
-const BEDS = [haze("warm", { level: -11 }), haze("strings", { level: -11 }), haze("glass", { level: -11 }), choir({ level: -12, singers: 2 }), strings("viola", { level: -11, octave: 3, players: 4 })];
+/** Who may lie under it, with so many singers and so many violas. */
+const beds = (singers, violas) => [haze("warm", { level: -11 }), haze("strings", { level: -11 }), haze("glass", { level: -11 }), choir({ level: -12, singers }), strings("viola", { level: -11, octave: 3, players: violas })];
 
 /** Ways to come to a thought and back. `?` is done by some and left out by others. */
 const WAYS = {
@@ -147,7 +148,7 @@ const counter = (way, t) => {
 };
 
 export default function living(rand) {
-  const kind = rand.pick(Object.keys(KINDS)), { bpm, mode = ["minor", "dorian", "minor", "mixolydian"], band } = KINDS[kind](rand.fork("under")), story = rand.pick(Object.keys(WAYS));
+  const kind = rand.pick(Object.keys(KINDS)), { bpm, mode = ["minor", "dorian", "minor", "mixolydian"], people = [3, 8], band } = KINDS[kind](rand.fork("under")), story = rand.pick(Object.keys(WAYS));
   const begins = `${rand.pick("c", "d", "e", "f", "g", "a")} ${rand.pick(mode)}`, { tonic } = readKey(begins);
   const home = rand.pick(chords`i | VI | III | VII`, chords`i7 | iv7 | VI7 | v7`, chords`VI | VII | i | i`, chords`i | v | VI | iv`, chords`i | VII | iv7 | VI`, chords`VI7 | III | iv7 | i`);
   const theme = hook(rand.fork("tune"), home, { says: SAYS[rand.pick("sung", "sung", "broad", "holes")], middle: tonic > 5 ? 3 : 4, high: tonic > 5 ? 9 : 10 });
@@ -175,7 +176,7 @@ export default function living(rand) {
   const everyone = {
     ...band, tune: [lead, (way, n, t) => sung(t).octave(reach(n))],
     other: [rand.pick(OTHERS), (way, n, t) => answers(rand.fork(`a${n}`), t, way, { step: n % 2 ? 1 / 2 : 1 / 4, up: n % 3 ? 7 : 0 })],
-    bed: [rand.pick(BEDS), (way) => way], second: [strings("violin", { level: -9, players: 3 }), (way, n, t) => counter(way, t)],
+    bed: [rand.pick(beds(...people)), (way) => way], second: [strings("violin", { level: -9, players: 3 }), (way, n, t) => counter(way, t)],
   };
   /** Those who are there, `n` thoughts from home, and what they play. */
   const together = (n, { tune = grown[n].tune, who = arrive.slice(0, n).flat() } = {}) => ({ over: ways[n], key: key(n), ...Object.fromEntries(["tune", ...who].map((w) => [w, everyone[w][1](ways[n], n, tune, rand.fork(`hands${n}`))])) });
