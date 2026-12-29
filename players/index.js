@@ -1,9 +1,8 @@
-export { drums, sweeps } from "./drums.js";
+export { drums } from "./drums.js";
 export { sub808, wobble, reese } from "./bass.js";
-export { bell, pad, lead, pluck } from "./tone.js";
 export { player, Poly } from "./dsp.js";
 export { guitar, bass, clean } from "./guitar.js";
-export { acid, supersaw, haze, stab, siren, drone, Ladder, Ensemble } from "./synth.js";
+export { bell, pad, lead, pluck, acid, supersaw, haze, stab, siren, drone, sweeps } from "./synth.js";
 export { singer, choir, monks, witch, scream, shout, talkbox, theremin, saw, voice } from "./sung.js";
 export { violin, viola, cello, contrabass, erhu, strings } from "./bowed.js";
 export { flute, clarinet, oboe, bassoon, recorder, shakuhachi, ney, bansuri, gaida } from "./winds.js";

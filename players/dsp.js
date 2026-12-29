@@ -42,9 +42,17 @@ export function blep(phase, step) {
   return 0;
 }
 
+/** A saw and a square at a phase (0 to 1) that moves by `step` a sample. */
+export const saw = (phase, step) => 2 * phase - 1 - blep(phase, step);
+export const square = (phase, step) => (phase < 0.5 ? 1 : -1) + blep(phase, step) - blep(phase < 0.5 ? phase + 0.5 : phase - 0.5, step);
+/** A phase one step on. */
+export const on = (phase, step) => { const p = phase + step; return p >= 1 ? p - 1 : p; };
+/** What a bend of so many semitones does to a pitch `x` of the way through its note: it begins at `from` and takes `over`. */
+export const bent = (semis, x, from = 0, over = 1) => (semis ? 2 ** ((semis / 12) * clamp((x - from) / over, 0, 1)) : 1);
+
 /** Low, band and high at once (Zavalishin's state variable filter). */
 export class Svf {
-  constructor(rate) { this.rate = rate; this.a = this.b = this.low = this.band = this.high = 0; this.set(1000, 0.7); }
+  constructor(rate, f = 1000, q = 0.7) { this.rate = rate; this.a = this.b = this.low = this.band = this.high = 0; this.set(f, q); }
   set(f, q = 0.7) {
     this.g = Math.tan(Math.PI * clamp(f / this.rate, 0.0001, 0.45));
     this.k = 1 / q;
@@ -197,6 +205,28 @@ export class Poly {
     for (const v of this.voices) if (v.run(L, R, from, to)) this.voices[kept++] = v;
     this.voices.length = kept;
   }
+}
+
+/**
+ * A note of a `Poly` that swells to `top` while it is held and dies away once it
+ * is let go: `rise` and `end` are the parts of the way it goes each sample.
+ * `each(n, amp, L, R, i)` adds its `n`th sample to both sides at `i`.
+ */
+export function held(e, { rise, end, top = 1 }, each) {
+  let amp = 0, n = 0;
+  return { run(L, R, from, to) {
+    for (let i = from; i < to; i++, n++) {
+      amp += n < e.n ? (top - amp) * rise : -amp * end;
+      each(n, amp, L, R, i);
+    }
+    return n < e.n || amp > 1e-4;
+  } };
+}
+
+/** One of a list of kinds by its name, or an error that says which there are. */
+export function chosen(all, name, what) {
+  if (!Object.hasOwn(all, name)) throw new RangeError(`no ${what} "${name}" (there are ${Object.keys(all).join(", ")})`);
+  return all[name];
 }
 
 /**
