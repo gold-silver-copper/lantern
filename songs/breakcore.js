@@ -58,7 +58,7 @@ const KINDS = {
   melodic: {
     bpm: [168, 184], keys: ["minor", "dorian", "major"], says: ["sung", "sung", "broad"], wild: 0, breaks: ["brother", "thinker", "drummer", "steamer"], guests: ["a waltz, suddenly", "after hours", "evensong", "a polka", "a harpsichord"],
     ways: [chords`VI7 | VII | v7 | i9`, chords`i9 | VI7 | III | VII`, chords`iv7 | v7 | i9 | VI7`, chords`IV7 | V | iii7 | vi7`, chords`i | v7 | VI7 | iv7`, chords`VI9 | i7 | VII | v7`],
-    tune: (r) => r.pick(() => bell("glass", { level: 0 }), () => pluck({ level: -2, octave: 4, bright: 0.7 }), () => supersaw({ level: -4, open: 6500 }), () => piano({ level: -1 }), () => epiano({ level: -1 }))(), low: () => reese({ level: -5, open: 850 }),
+    tune: (r) => r.pick(() => bell("glass", { level: 0 }), () => pluck({ level: -2, octave: 4, bright: 0.85 }), () => supersaw({ level: -4, open: 6500 }), () => piano({ level: -1 }), () => epiano({ level: -1 }))(), low: () => reese({ level: -5, open: 850 }),
   },
   // Sugar at 200: a square wave, major, and no mercy.
   sugar: {
@@ -157,8 +157,8 @@ export default function breakcore(rand) {
     title: rand.pick("paper", "salt", "broken", "pale", "winter", "sugar", "last", "tin", "glass", "lemon", "electric", "tiny", "burnt", "plastic", "satin", "haunted", "wrong", "summer") + " " + rand.pick("cathedral", "knives", "harbour", "orchard", "teeth", "satellites", "ribbon", "aquarium", "carousel", "umbrella", "hospital", "fireworks", "piano", "parade", "sparrow", "telephone", "valentine", "bicycle", "snowglobe"),
     kind, bpm, meter: M, key,
     players: {
-      drums: drums("break", { level: -3, room: -26, press: 0.4 }), stomp: drums("gabber", { level: -9, press: 0 }), low: k.low(rand), tune: k.tune(rand),
-      other: k.skank ? stab(rand.pick("organ", "rave"), { level: -7, echo: -13, octave: 3 }) : M === 7 ? strings("viola", { level: -5, players: 6 }) : rand.pick(() => musicbox({ level: -4 }), () => pluck({ level: -6, bright: 0.85, octave: 3 }), () => lead({ level: -9, shape: "square", voices: 3, open: 3000 }), () => harpsichord({ level: -8 }))(),
+      drums: drums("break", { level: -2.5, room: -26, press: 0.4 }), stomp: drums("gabber", { level: -9, press: 0 }), low: k.low(rand), tune: k.tune(rand),
+      other: k.skank ? stab(rand.pick("organ", "rave"), { level: -7, echo: -13, octave: 3 }) : M === 7 ? strings("viola", { level: -5, players: 6 }) : rand.pick(() => musicbox({ level: -2 }), () => pluck({ level: -4, bright: 0.95, octave: 4 }), () => lead({ level: -8, shape: "square", voices: 3, open: 4200 }), () => harpsichord({ level: -6 }))(),
       bed: M === 7 ? strings("cello", { level: -8, octave: 3 }) : haze(rand.pick("warm", "strings", "air"), { level: -9 }), word: voice(rand.pick("ah", "ee", "oh"), { level: -6 }), air: sweeps({ level: -7 }), toy: musicbox({ level: -3, octave: 5 }), ...cast[0], ...cast[1],
     },
     master: { loud: 0.5, room: 2.6, dark: 0.36, echo: 0.75, again: 0.4 },
