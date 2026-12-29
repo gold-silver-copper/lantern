@@ -188,7 +188,7 @@ export function strayed(rule) {
     if (!Array.isArray(to)) return to;
     if (to[0] !== "one of") return to.map(heard);
     const says = to.slice(1);
-    if (says[0] in WHERE) { how.add("elsewhere"); return any(...Object.keys(WHERE).filter((where) => !says.includes(where))); }
+    if (says[0] in WHERE) { how.add("elsewhere"); return any(...Object.keys(WHERE).filter((where) => where !== "all" && !says.includes(where))); }
     if (says.some((n) => n < 0)) { how.add("further"); return any(Math.max(...says) + 1, Math.min(...says) - 1); }
     return to;
   };
@@ -225,7 +225,7 @@ export function kept({ tune, meter, mode, low = -2, high = 11 }) {
     const d = x.events.map((e) => e.degree);
     if (d.length < 8) return -8;
     const goes = steps(d), all = bars(x), [top, bottom] = [Math.max(...d), Math.min(...d)], much = d.length / x.len;
-    let good = -2 * Math.max(0, top - high) - 2 * Math.max(0, low - bottom) - 0.8 * Math.max(0, top - bottom - 11) - 0.8 * Math.max(0, 5 - top + bottom);
+    let good = -2 * Math.max(0, top - high) - 2 * Math.max(0, low - bottom) - 0.8 * Math.max(0, top - bottom - 11) - 0.8 * Math.max(0, 6 - top + bottom);
     // Leaps: few that are wide, none of three whole tones, and each made good.
     goes.forEach((s, i) => {
       const wide = Math.abs(s);
@@ -358,10 +358,11 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
     const last = life.at(-1), wants = 0.2 + (0.55 * k) / (many - 1), born = [];
     const likes = (x) => good(x) - 3 * Math.abs(unlike(x, first) - wants) - (life.slice(0, -1).some((o) => unlike(o.line, x) < 0.05) ? 1.5 : 0) + (k >= half ? 2 * agrees(x, tune) : 0);
     const tries = (name, more) => grown(rand.fork(`${name} ${k}`), last.term, { ...usual, rules: pool, learnt: born, good: likes, ...more })[1];
-    // (Who has no good idea sleeps on it, and is not so particular in the morning.)
+    // (Who has no good idea sleeps on it, and is not so particular in the morning; and then asks a stranger.)
     let next = tries("telling", { near: [0.14, 0.4], falls: 1 });
     if (!next.by) next = tries("morning", { near: [0.1, 0.45], falls: 3 });
-    const { term, line, by } = next, rule = pool.find((r) => r.name === by), before = did.at(-1);
+    if (!next.by) next = tries("stranger", { rules: Object.values(RULES).filter((rule) => !recent.includes(rule.name)), near: [0.1, 0.45], falls: 3 });
+    const { term, line, by } = next, rule = [...pool, ...Object.values(RULES)].find((r) => r.name === by), before = did.at(-1);
     life.push({ term, line, by });
     if (!rule) continue;
     if (before && !before.both && !rule.both) born.push(joined(before, rule));
