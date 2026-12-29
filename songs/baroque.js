@@ -146,7 +146,7 @@ function concerto(rand, key) {
   plan.push({ name: "all, in the major", bars: 4, heat: 0.85, over: way.take(16), ...Object.fromEntries(Object.entries(band()).map(([w, l]) => [w, l.take(8).up(2).loop(8).and(l.skip(24).events)])), keys: chords`III | III | VII | III` });
   const s2 = [3, 6, 2, 5, 1, 4, 5], w2 = under([...s2, 5]).way;
   plan.push({ name: "alone", bars: 8, heat: 0.6, over: w2, solo: solo(figs(), s2, 7), keys: w2, violins: knocks(w2), low: w2.roots() });
-  plan.push({ name: "all, on the fifth", bars: 8, heat: 0.88, over: way, key: null, shift: 4, ...band(), keys: way });
+  plan.push({ name: "all, on the fifth", bars: 8, heat: 0.88, over: way, shift: 4, ...band(), keys: way });
   const s3 = [1, 6, 4, 2, 5, 5, 5], w3 = under([...s3, 5]).way;
   plan.push({ name: "over a held fifth", bars: 8, heat: 0.72, over: w3, solo: solo([FIGURES[1], FIGURES[7]], s3, 7), keys: w3, violins: knocks(w3), seconds: knocks(w3), low: notes`5,:16 | 5,:16`.take(32) });
   plan.push({ name: "all, home", bars: 8, heat: 1, over: way, ...band({ solo: tutti.octave(1) }), keys: way, pace: [1, 0.94] });
@@ -241,9 +241,12 @@ export default function baroque(rand) {
     const plan = concerto(rand, key);
     return song({ ...about, bpm: rand.int(96, 122), players: {
       solo: rand.pick([violin({ level: -2, octave: 4 }), violin({ level: -2, octave: 4 }), oboe({ level: -3, octave: 4 }), flute({ level: -3, octave: 4 })]),
-      violins: strings("violin", { level: -5, pan: 0.35, octave: 4 }), seconds: strings("violin", { level: -7, pan: -0.35, octave: 4 }), low: strings("cello", { level: -5, octave: 3 }), keys: harpsichord({ level: -11, octave: 3 }),
-    }, master: { room: 2, size: 1, dark: 0.4, top: 0, loud: 2 } }, function* () {
-      for (const { shift, key: _, ...p } of plan) yield shift ? Object.fromEntries(Object.entries(p).map(([w, x]) => [w, x?.up ? x.up(w === "low" ? shift - 7 : shift === 4 ? -3 : shift) : x])) : p;
+      violins: strings("violin", { level: -5, pan: 0.35, octave: 4 }), seconds: strings("violin", { level: -7, pan: -0.35, octave: 4 }), low: strings("cello", { level: -6, octave: 3 }), basses: strings("contrabass", { players: 3, level: -4, octave: 2 }), keys: harpsichord({ level: -13, octave: 3 }),
+    }, master: { room: 2, size: 1, dark: 0.45, top: -3, loud: 2 } }, function* () {
+      for (const { shift, ...p } of plan) {
+        const said = shift ? Object.fromEntries(Object.entries(p).map(([w, x]) => [w, x?.up ? x.up(w === "low" ? shift - 7 : -3) : x])) : p;
+        yield { ...said, basses: said.low };
+      }
     });
   }
   if (kind === "passacaglia") {
