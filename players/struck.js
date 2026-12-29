@@ -4,7 +4,7 @@
 // mallet, long on the bar, cannot ring a high mode, and a harder stroke is
 // brighter: nothing scales a mode by hand.
 
-import { Noise, clamp, hz, keep, player, sine } from "./dsp.js";
+import { Noise, Poly, clamp, hz, keep, player, sine } from "./dsp.js";
 
 /** Read between the points of `[[x, y], ...]`, evenly in ratios. */
 export function along(table, x) {
@@ -291,92 +291,114 @@ export const kempul = of("kempul", { octave: 3, level: -6, room: -14 });
  */
 export const PLATES = {
   // A flat tam-tam with no one pitch: its size is its note.
-  tamtam: { modes: 132, top: 12000, close: 1, feed: 122, rings: 33.9, falls: 0.538, hears: [[60, 2.14], [200, 1.47], [1000, 0.18], [4000, 4.54], [12000, 0.3]], glide: 0, mallet: [1, 0.00425, 0, 2.4], trim: -2.7 },
+  tamtam: { modes: 132, top: 12000, close: 1, feed: 122, rings: 33.9, falls: 0.538, hears: [[60, 2.14], [200, 1.47], [1000, 0.18], [4000, 4.54], [12000, 0.3]], mallet: [1, 0.00425, 0, 2.4], trim: -2.7 },
   // A bossed one: its maker tunes the second to the octave, and two more lie near its twelfth over that (a Thai gong's, measured). It sinks to its note as it calms.
   gong: { tuned: [[1, 1, 22], [1.6, 0.142, 8], [2, 0.47, 6.4], [2.05, 0.87, 1.2], [2.09, 1.2, 3.6], [2.6, 0.11, 8.8], [5.19, 0.26, 5.2], [6, 2.4, 2.4], [6.28, 0.9, 3.3], [6.48, 1.2, 1.5], [6.79, 1.6, 1.5], [7.54, 0.6, 1.5]], modes: 56, top: 9000, close: 4, feed: 3, rings: 8, falls: 0.6, hears: [[60, 1], [1000, 0.5], [9000, 0.3]], glide: 0.012,
     // Under C3 it is the great gong of a gamelan (Hohl's, on 46 Hz): the first two are nearly all of it, nothing over 2 kHz, and its slow beat
     // is the flat second against the octave its own swing makes.
-    deep: [[1, 1, 16], [1.89, 0.75, 11], [2, 0.3, 8], [5.78, 0.22, 5], [9.35, 0.14, 3.5], [12.5, 0.12, 2.6], [13.5, 0.1, 2.4], [14.2, 0.1, 2.2]], mallet: [0.6, 0.0012, 0, 2.4], trim: -12.3 },
+    great: { top: 2200, mallet: [0.6, 0.004, 0, 2.4], tuned: [[1, 1, 16], [1.89, 0.75, 11], [2, 0.3, 8], [5.78, 0.22, 5], [9.35, 0.14, 3.5], [12.5, 0.12, 2.6], [13.5, 0.1, 2.4], [14.2, 0.1, 2.2]] }, mallet: [0.6, 0.0012, 0, 2.4], trim: -12.3 },
 };
 const BANDS = 14;
-class Plate {
-  constructor(it, rate, m, ring, wide) {
-    if (it.deep && m < 48) it = { ...it, tuned: it.deep, top: 2200, mallet: [it.mallet[0], 0.004, 0, 2.4] };
-    const f = hz(m), n = it.modes, first = f * (it.tuned ? 7.8 : 1), bank = new Bank(n + 2 * (it.tuned?.length ?? 0) + 4);
-    this.rate = rate; this.m = m; this.bank = bank; this.it = it; this.at = 0; this.force = null; this.strain = 0;
-    // The bands, each as wide in ratio as the next, and which modes are theirs.
-    this.ends = Float64Array.from({ length: BANDS + 1 }, (_, b) => first * (it.top / first) ** (b / BANDS));
-    this.from = new Int32Array(BANDS + 1); this.w = new Float64Array(BANDS); this.loss = new Float64Array(BANDS); this.flow = new Float64Array(BANDS + 1);
-    const at = [];
-    // (A plate has as many modes in every hundred hertz. Low down all of them are here, up high one stands for many.)
-    for (let k = 0, x = first; k < n; k++) { const left = n - k; at.push(x * (1 + 0.006 * own(k, 11))); x += Math.min(f * it.close * (0.55 + 0.3 * own(k, 12)), 1e9); if (x * 1.02 ** left > it.top * 0.98 || k > n * 0.35) { const rest = n - k - 1; for (let j = 1; j <= rest; j++) at.push(x * (it.top * 0.98 / x) ** ((j - 0.5 + 0.4 * own(j, 13)) / rest)); break; } }
-    at.sort((a, b) => a - b);
-    let b = 0;
-    at.slice(0, n).forEach((g, k) => {
-      while (b < BANDS && g >= this.ends[b]) this.from[b++] = k;
-      const share = Math.min(3, Math.max(1, (at[Math.min(k + 1, n - 1)] - at[Math.max(0, k - 1)]) / (1.2 * f * it.close))), side = 0.7 * own(k, 31) * wide, loud = (along(it.hears, g) * (1 + 0.5 * own(k, 51))) / Math.sqrt(12);
-      bank.add(rate, g, 60, (1 + 0.4 * own(k, 91)) * Math.sqrt(share) * (f / g) ** 0.5, loud * (1 - side), loud * (1 + side));
-    });
-    while (b <= BANDS) this.from[b++] = bank.n;
-    this.crowd = bank.n;
-    for (let i = 0; i < BANDS; i++) this.loss[i] = (13.8 / it.rings / ring) * (Math.sqrt(this.ends[i] * this.ends[i + 1]) / 100) ** it.falls;
-    for (const [k, [ratio, loud, secs]] of (it.tuned ?? []).entries()) for (const s of [-1, 1]) bank.add(rate, f * ratio * (1 + s * 0.0016 * (k ? own(k, 3) : 1)), secs * ring, 1, loud * (0.5 + 0.2 * s), loud * (0.5 - 0.2 * s));
-    this.w0 = Float64Array.from({ length: bank.n }, (_, k) => Math.atan2(bank.s[k], bank.c[k])); this.k0 = Float64Array.from({ length: bank.n }, (_, k) => Math.hypot(bank.s[k], bank.c[k]));
-    this.x0 = this.w0.map(Math.cos); this.y0 = this.w0.map(Math.sin);
+/** Below which note a gong is a great one. */
+const GREAT = 48;
+
+/** Where the modes of a plate lie from `first` up: as many in every hundred hertz. Low down all of them are here, up high one stands for many. */
+function crowd({ modes, top, close }, f, first) {
+  const at = [];
+  let x = first;
+  for (let k = 0, full = false; !full; k++) {
+    at.push(x * (1 + 0.006 * own(k, 11)));
+    x += f * close * (0.55 + 0.3 * own(k, 12));
+    full = x * 1.02 ** (modes - k) > top * 0.98 || k > modes * 0.35;
   }
-  /** Rings on for a block. Whether it still sounds. */
-  run(L, R, from, to) {
-    const { bank, w, flow, loss, from: at, it, crowd, w0, k0, ends } = this, { re, im, c, s } = bank, dt = (to - from) / this.rate;
-    // What each band holds, and what is stirred of the tuned ones.
-    let tuned = 0, all = 0;
-    for (let k = crowd; k < bank.n; k++) tuned += re[k] * re[k] + im[k] * im[k];
-    for (let b = 0; b < BANDS; b++) { let e = 0; for (let k = at[b]; k < at[b + 1]; k++) e += re[k] * re[k] + im[k] * im[k]; w[b] = e; all += e; }
-    const wide = Math.log(ends[1] / ends[0]);
-    flow[0] = 0; flow[BANDS] = 0;
+  const rest = modes - at.length;
+  for (let j = 1; j <= rest; j++) at.push(x * ((top * 0.98) / x) ** ((j - 0.5 + 0.4 * own(j, 13)) / rest));
+  return at.sort((a, b) => a - b);
+}
+
+/** A plate as it hangs: its crowd of modes by bands, and after them in the bank those that are tuned. */
+class Plate {
+  constructor(kind, rate, m, ring, wide) {
+    const it = (this.it = { tuned: [], glide: 0, ...PLATES[kind], ...(m < GREAT ? PLATES[kind].great : {}) });
+    const f = hz(m), first = f * (it.tuned.length ? 7.8 : 1), at = crowd(it, f, first), bank = (this.bank = new Bank(at.length + 2 * it.tuned.length));
+    this.rate = rate; this.m = m;
+    // The bands, each as wide in ratio as the next; which modes are theirs; what they hold, what runs into each from the one before, how soon they lose it.
+    this.ends = Float64Array.from({ length: BANDS + 1 }, (_, b) => first * (it.top / first) ** (b / BANDS));
+    this.from = Int32Array.from(this.ends, (end) => at.filter((g) => g < end).length);
+    this.w = new Float64Array(BANDS); this.flow = new Float64Array(BANDS + 1);
+    this.loss = Float64Array.from({ length: BANDS }, (_, b) => (13.8 / it.rings / ring) * (Math.sqrt(this.ends[b] * this.ends[b + 1]) / 100) ** it.falls);
+    at.forEach((g, k) => {
+      const alone = (at[Math.min(k + 1, at.length - 1)] - at[Math.max(0, k - 1)]) / (1.2 * f * it.close), side = 0.7 * own(k, 31) * wide;
+      const loud = (along(it.hears, g) * (1 + 0.5 * own(k, 51))) / Math.sqrt(12);
+      bank.add(rate, g, 60, (1 + 0.4 * own(k, 91)) * Math.sqrt(clamp(alone, 1, 3)) * (f / g) ** 0.5, loud * (1 - side), loud * (1 + side));
+    });
+    this.crowd = bank.n;
+    it.tuned.forEach(([ratio, loud, secs], k) => {
+      for (const s of [-1, 1]) bank.add(rate, f * ratio * (1 + s * 0.0016 * (k ? own(k, 3) : 1)), secs * ring, 1, loud * (0.5 + 0.2 * s), loud * (0.5 - 0.2 * s));
+    });
+    // How far each mode turns in a sample (and its cosine and sine), how much it keeps; and how far the plate is stretched, which sharpens it.
+    this.turn = Float64Array.from({ length: bank.n }, (_, k) => Math.atan2(bank.s[k], bank.c[k])); this.keeps = Float64Array.from({ length: bank.n }, (_, k) => Math.hypot(bank.s[k], bank.c[k]));
+    this.cos = this.turn.map(Math.cos); this.sin = this.turn.map(Math.sin);
+    this.strain = 0;
+  }
+  strike(e, hard) {
+    const vel = clamp(e.vel, 0.02, 1), [mass, contact, lean, power] = this.it.mallet, { rate } = this;
+    this.force = blow({ ...mallet([mass, (contact / hard) * (1 + 0.1 * own(e.f % 9973, 1)), lean, power], 1, vel), longest: 0.04 }, rate).map((x) => x / (rate * mass * SPEED * 1.8));
+    this.at = 0;
+  }
+  /** What the modes from `a` to `b` hold. */
+  holds(a, b) {
+    const { re, im } = this.bank;
+    let e = 0;
+    for (let k = a; k < b; k++) e += re[k] * re[k] + im[k] * im[k];
+    return e;
+  }
+  /** Energy runs from band to band for a block of `n`, and each loses its own. */
+  feeds(n) {
+    const { bank: { c, s, n: modes }, w, flow, loss, from, it, crowd, turn, keeps, cos, sin, ends } = this, dt = n / this.rate, wide = Math.log(ends[1] / ends[0]);
+    const tuned = this.holds(crowd, modes);
+    let all = 0;
+    for (let b = 0; b < BANDS; b++) all += w[b] = this.holds(from[b], from[b + 1]);
+    // (The tuned ones light the crowd over them.)
+    const lit = Math.min(0.02 * tuned, it.feed * 1000 * tuned * tuned * tuned * dt * 0.05);
+    flow[0] = lit * 0.3;
     for (let b = 1; b < BANDS; b++) {
       // (Energy a hertz, against the lowest band's: what runs over goes by its cube.)
       const x = (w[b - 1] * ends[0]) / ends[b - 1], y = (w[b] * ends[0]) / ends[b], mean = (x + y) * 0.5;
       flow[b] = clamp(it.feed * 1000 * mean * mean * (x - y) / wide * dt, -0.3 * w[b], 0.3 * w[b - 1]);
     }
-    // (The tuned ones light the crowd over them.)
-    if (tuned > 0 && it.tuned) { const give = Math.min(0.02 * tuned, it.feed * 1000 * tuned * tuned * tuned * dt * 0.05); flow[0] = give * 0.3; tuned = give / tuned; }
-    const bent = it.glide ? 1 + it.glide * this.strain : 1;
     for (let b = 0; b < BANDS; b++) {
-      const e = w[b] + 1e-14, to2 = Math.max(1e-16, e + flow[b] - flow[b + 1]) * Math.exp(-loss[b] * dt), by = Math.exp((0.5 * Math.log(to2 / e)) / (to - from));
-      for (let k = at[b]; k < at[b + 1]; k++) { c[k] = by * this.x0[k]; s[k] = by * this.y0[k]; }
+      const was = w[b] + 1e-14, is = Math.max(1e-16, was + flow[b] - flow[b + 1]) * Math.exp(-loss[b] * dt), by = Math.exp((0.5 * Math.log(is / was)) / n);
+      for (let k = from[b]; k < from[b + 1]; k++) { c[k] = by * cos[k]; s[k] = by * sin[k]; }
     }
-    if (it.glide) for (let k = crowd; k < bank.n; k++) { c[k] = k0[k] * Math.cos(w0[k] * bent); s[k] = k0[k] * Math.sin(w0[k] * bent); }
-    this.strain += (Math.min(1.5, (all + tuned) * 0.25) - this.strain) * 0.06;
-    bank.run(this.force, this.at, L, R, from, to);
+    const bent = 1 + it.glide * this.strain;
+    for (let k = crowd; k < modes; k++) { c[k] = keeps[k] * Math.cos(turn[k] * bent); s[k] = keeps[k] * Math.sin(turn[k] * bent); }
+    this.strain += (Math.min(1.5, (all + (tuned ? lit / tuned : 0)) * 0.25) - this.strain) * 0.06;
+  }
+  /** Rings on for a block. Whether it still sounds. */
+  run(L, R, from, to) {
+    const { bank, force } = this, { re, im, l, r, n } = bank;
+    this.feeds(to - from);
+    bank.run(force, this.at, L, R, from, to);
     this.at += to - from;
-    if (this.at < this.force.length) return true;
+    if (this.at < force.length) return true;
     let still = 0;
-    for (let k = 0; k < bank.n; k++) still += (re[k] * re[k] + im[k] * im[k]) * (bank.l[k] * bank.l[k] + bank.r[k] * bank.r[k]);
+    for (let k = 0; k < n; k++) still += (re[k] * re[k] + im[k] * im[k]) * (l[k] * l[k] + r[k] * r[k]);
     return still > 1e-9;
   }
 }
-const plate = (kind, how, fixed) => {
-  const { hard = 1, ring = 1, wide = 1, own: built = {}, ...strip } = how;
-  return player(({ rate }) => {
-    const it = { ...PLATES[kind], ...built }, plates = [];
-    return {
-      note(e) {
-        let one = plates.find((p) => p.m === e.midi);
-        if (!one) plates.push((one = new Plate(it, rate, e.midi, ring, wide)));
-        const vel = clamp(e.vel, 0.02, 1), [mass, contact, lean, power] = one.it.mallet, id = e.f % 9973;
-        const force = blow({ ...mallet([mass, (contact / hard) * (1 + 0.1 * own(id, 1)), lean, power], 1, vel), longest: 0.04 }, rate);
-        for (let i = 0; i < force.length; i++) force[i] /= rate * mass * SPEED * 1.8;
-        one.force = force; one.at = 0;
-      },
-      run(L, R, from, to) {
-        let kept = 0;
-        for (const one of plates) if (one.run(L, R, from, to)) plates[kept++] = one;
-        plates.length = kept;
-      },
-    };
-  }, { trim: PLATES[kind].trim, ...fixed, ...strip });
-};
+const plate = (kind, fixed) => ({ hard = 1, ring = 1, wide = 1, ...strip } = {}) => player(({ rate }) => {
+  const plates = new Poly((e) => new Plate(kind, rate, e.midi, ring, wide), Infinity);
+  return {
+    note(e) {
+      const hangs = (p) => p.m === e.midi;
+      if (!plates.voices.some(hangs)) plates.note(e);
+      plates.voices.find(hangs).strike(e, hard);
+    },
+    run(L, R, from, to) { plates.run(L, R, from, to); },
+  };
+}, { trim: PLATES[kind].trim, ...fixed, ...strip });
 /** A flat gong of no one pitch: the lower its note the bigger it is. */
-export const tamtam = (how = {}) => plate("tamtam", how, { octave: 2, level: -7, room: -9 });
+export const tamtam = plate("tamtam", { octave: 2, level: -7, room: -9 });
 /** A bossed gong, which has one. */
-export const gong = (how = {}) => plate("gong", how, { octave: 2, level: -7, room: -10 });
+export const gong = plate("gong", { octave: 2, level: -7, room: -10 });
