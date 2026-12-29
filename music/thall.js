@@ -46,7 +46,7 @@ export function played(text) {
   const shown = spaced(text);
   return riff(shown.replace(/[\^_~]/g, "-").replaceAll("V", "v")).map((e) => {
     const [said] = cut(shown.slice(e.src.from).replaceAll(" ", "")), bend = bent(said) || e.bend;
-    return { ...e, src: { ...e.src, text: shown }, ...(bend && { bend }), ...(said.endsWith("~") && { slide: true }) };
+    return { ...e, src: { ...e.src, by: "strokes", text: shown }, ...(bend && { bend }), ...(said.endsWith("~") && { slide: true }) };
   });
 }
 
