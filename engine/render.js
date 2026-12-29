@@ -80,13 +80,16 @@ export class Renderer {
     const { rate, bpm } = score;
     const made = song.players;
     // (The drums first: the others make way for them.)
+    const later = this.later = [];
     this.strips = score.players
       .map((name, p) => ({ name, p, of: made[name] }))
       .sort((a, b) => Number(b.of.drums) - Number(a.of.drums))
       .map(({ name, p, of }) => {
         const inst = of.make({ rate, bpm });
         const events = score.events.filter((e) => e.p === p);
-        inst.ready?.(events);
+        // (Whoever has much to make gives it as jobs, for when there is time.)
+        const jobs = inst.ready?.(events, start - BEFORE * rate);
+        if (Array.isArray(jobs)) later.push(...jobs);
         waits?.();
         const cuts = [new Svf(rate), new Svf(rate)];
         for (const f of cuts) f.set(of.cut, 0.7);
@@ -124,6 +127,9 @@ export class Renderer {
     this.a = buffer(); this.b = buffer(); this.have = 0;
     this.position = start;
   }
+
+  /** Does one thing ahead that will be needed. Whether there was one. */
+  prepare() { const job = this.later.shift(); job?.(); return !!job; }
 
   get over() { return this.position >= this.score.frames; }
 
