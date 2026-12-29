@@ -140,15 +140,13 @@ test("in a song the softest first note is heard, of one or of many", () => each(
   }
 }));
 
-test("a gesture does what it says, and only two of them move the pitch", () => {
+test("a gesture does what it says, and only one of them moves the pitch", () => {
   const asked = (make, midi, how) => sound(make(), [[0, 2.2, midi, { how: Object.fromEntries(Object.entries(how).map(([g, v]) => [g, { points: [v].flat(), from: 0, to: 1 }])) }]], 2.4)[0];
-  const sways = (x) => { const all = Array.from({ length: 50 }, (_, i) => rms(x, 0.9 + i * 0.02, 0.94 + i * 0.02)), mean = all.reduce((a, b) => a + b) / 50; return Math.sqrt(all.reduce((a, b) => a + (b - mean) ** 2, 0) / 50) / mean; };
   for (const [make, midi] of [[winds.flute, 74], [winds.clarinet, 62], [winds.oboe, 70], [brass.horn, 58], [brass.trombone, 53]]) {
     const f = 440 * 2 ** ((midi - 69) / 12), [soft, hard] = [-1, 1].map((force) => asked(make, midi, { force })), name = `note ${midi}`;
     assert.ok(rms(hard, 0.8, 2) > 1.5 * rms(soft, 0.8, 2) && bright(hard, 0.8, 2) > bright(soft, 0.8, 2), `${name}: harder is louder and brighter`);
     const grows = asked(make, midi, { force: [-1, 1] });
     assert.ok(rms(grows, 1.6, 2.1) > 1.3 * rms(grows, 0.4, 0.9), `${name} grows while it sounds`);
-    if ("rock" in make().can) assert.ok(sways(asked(make, midi, { rock: 1 })) > 1.5 * sways(asked(make, midi, { rock: -1 })), `${name} is rocked`);
     assert.ok(Math.abs(off(asked(make, midi, { pitch: 1 }), f * 2 ** (2 / 12))) <= 8, `${name} is two semitones up`);
     for (const g of Object.keys(make().can)) if (g !== "tone" && g !== "pitch") for (const v of [-1, 1]) assert.ok(Math.abs(off(asked(make, midi, { [g]: v }), f)) <= 6, `${name}, ${g} ${v}: ${off(asked(make, midi, { [g]: v }), f)} cents off`);
   }

@@ -9,7 +9,7 @@
 // trumpet's lowest notes is 20 dB under its strongest.
 
 import { chosen } from "./dsp.js";
-import { CAN, ROCKS, curve, wind } from "./winds.js";
+import { CAN, curve, wind } from "./winds.js";
 
 /**
  * What a mute does to what the bell lets out, in Hz of a trumpet's and dB: medians over its notes, soft and loud, with it
@@ -19,13 +19,15 @@ const MUTES = {
   straight: [[200, 300, 450, 700, 1000, 1500, 2200, 3200, 4700, 14000], [-18, -8, -8, -5, -3, 5, 11, 13, 17, 13]],
   harmon: [[200, 300, 450, 700, 1000, 1500, 2200, 3200, 4700, 7000, 14000], [7, 5, -3, -13, -18, -12, 9, 12, 18, 23, 26]],
 };
-/** Who blows them has a hand free for the bell, and a growl is heard through it. */
-const HAND = {
-  open: "the hand or a plunger at the bell: -1 shut, hollow; 1 lifted at who listens, all its top",
-  grit: "how much he growls into it",
+/** What all of them have that a woodwind has not: a hand free for the bell, and a growl that is heard through it. */
+const BRASS = {
+  swell: 0.6, octave: 3, trims: [-1.1, 0.7], cut: 60,
+  can: {
+    ...CAN,
+    open: "the hand or a plunger at the bell: -1 shut, hollow; 1 lifted at who listens, all its top",
+    grit: "how much he growls into it",
+  },
 };
-/** What all of them have that a woodwind has not. */
-const BRASS = { swell: 0.6, octave: 3, trims: [-1.1, 0.7], cut: 60, can: { ...CAN, ...HAND } };
 /**
  * A brass instrument by its name and its row, its bell `size` times a trumpet's. All take `mute` ("straight", "harmon") and
  * `ensemble` (true: four of them); `@stac`, `@flutter`, `@fall` and `~` as the woodwinds.
@@ -50,7 +52,7 @@ export const trumpet = brass("trumpet", {
 // Slurred, it is heard to slide.
 export const trombone = brass("trombone", {
   size: 1.7, low: 59, body: [0, -3.1, -3.1, -5.5, -4, -6.4, -13, -26, -38, -52, -64, -75, -87], hard: [-18, -18, -16, -5.9, 13, 21, 15, 9], first: [-9.8, -5.5, -3.8, -1.8, -1.8, -1.2], push: [-18, -16, -13, -8.4], air: [-72, -66, -77, -88, -92, -96, -98, -100, -104],
-  loud: 25, airy: 30, strays: 0.18, speaks: [0.021, 0.3, 1.6], opens: 0.45, chiff: 0.56, scoop: 14, nods: 0.05, lets: 0.045, vibrato: [5, 0.02, 9, 0.6], wavers: [0.008, 2], glides: 0.024, crosses: 30, dips: 0.4, wide: [0.05, 55], can: { ...ROCKS, ...HAND },
+  loud: 25, airy: 30, strays: 0.18, speaks: [0.021, 0.3, 1.6], opens: 0.45, chiff: 0.56, scoop: 14, nods: 0.05, lets: 0.045, vibrato: [5, 0.02, 9, 0.6], wavers: [0.008, 2], glides: 0.024, crosses: 30, dips: 0.4,
 });
 // Twice as much tube again, most of it a cone.
 export const tuba = brass("tuba", {
