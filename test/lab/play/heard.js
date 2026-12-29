@@ -1,0 +1,22 @@
+// node test/lab/play/heard.js: what each gesture is worth. Every passage as it is performed
+// against the same without that gesture, equally loud: how many dB a band they differ, he
+// alone and in the whole. Beside it what is known not to be heard and what is.
+import { passages, render, unlike } from "../../passages.js";
+import { Biquad } from "../../../players/dsp.js";
+
+const shelf = (s, db) => Object.fromEntries(["L", "R"].map((k) => { const q = new Biquad(48000, "shelf", 2000, 0.6, db); return [k, s[k].map((x) => q.run(x))]; }));
+const quiet = (s) => { let a = 1; const r = () => (a = (a * 48271) % 2147483647) / 2147483647 - 0.5; return { L: s.L.map((x) => x + r() * 2e-5), R: s.R.map((x) => x + r() * 2e-5) }; };
+const show = ({ mean, most, louder }) => `${mean.toFixed(2)} (${most.toFixed(1)}) ${louder >= 0 ? "+" : ""}${louder.toFixed(1)}`.padEnd(18), sums = new Map();
+const note = (key, x) => sums.set(key, [...(sums.get(key) ?? []), x.mean]);
+let [spent, plain] = [0, 0];
+for (const p of await passages()) {
+  const can = Object.keys(p.made.players[p.who].can).filter((g) => g !== "tone"), it = render(p, { alone: true }), all = render(p);
+  console.log(`${p.genre} ${p.n} ${p.scene}: ${p.who}, a ${p.name}, from ${(p.start / 48000).toFixed(0)} s, ${(p.long / 48000).toFixed(0)} s; dB a band (the most tenth), and louder by`);
+  const rows = [["all of it", (how) => render(p, { flat: true, ...how })], ...can.map((g) => [g, (how) => render(p, { without: g, ...how })])];
+  for (const [g, f] of rows) { const [a, b] = [unlike(it, f({ alone: true })), unlike(all, f({}))]; note(`${p.name} ${g}, alone`, a); note(`${p.name} ${g}, in the whole`, b); console.log(`   ${g.padEnd(10)} alone ${show(a)} in the whole ${show(b)}`); }
+  for (const [g, x] of [["noise at -100 dB", quiet(it)], ["0.5 dB of treble", shelf(it, 0.5)], ["2 dB of treble", shelf(it, 2)]]) { const a = unlike(it, x); note(`known: ${g}`, a); console.log(`   ${g.padEnd(18)} ${show(a)}`); }
+  for (let i = 0; i < 4; i++) { const order = i % 2 ? [false, true] : [true, false]; for (const flat of order) { const { ms } = render(p, { flat }); if (flat) plain += ms; else spent += ms; } }
+}
+console.log("\nMEANS");
+for (const [key, all] of [...sums].sort()) console.log(`${key.padEnd(36)} ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(2)}  least ${Math.min(...all).toFixed(2)}  of ${all.length}`);
+console.log(`performed against flat: ${(spent / plain).toFixed(3)} of the time`);

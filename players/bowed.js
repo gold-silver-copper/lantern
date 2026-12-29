@@ -12,7 +12,7 @@
 
 import { Body } from "./bowed-body.js";
 import { Bowed, Plucked } from "./bowed-string.js";
-import { Noise, chosen, clamp, hz, keep, player, sine } from "./dsp.js";
+import { Noise, asks, chosen, clamp, hz, keep, player, sine } from "./dsp.js";
 
 /** Samples from one look at the hands to the next. */
 const LOOK = 32;
@@ -78,6 +78,14 @@ const TONES = {
   trem: { ...STROKE, turns: true, louder: 1.1, takes: 0.012 },
   spic: { ...STROKE, bounces: true, bites: 0.5, dulls: 0.6, louder: 1.5, takes: 0.016, scratch: 0.3, rings: 1.5 },
   pizz: { ...STROKE, plucked: true },
+};
+
+/** What a bowed player can be asked for. */
+const CAN = {
+  force: "the weight of the arm: louder and brighter",
+  bright: "where the bow lies: over the fingerboard, dark, to beside the bridge, all edge",
+  rock: "how wide the hand rocks, and a little faster; -1 not at all",
+  tone: Object.keys(TONES),
 };
 
 /** `x` on its way to `to`: 63 parts in 100 of it in `s` seconds, looked at `often` times a second. */
@@ -156,27 +164,28 @@ class Arm {
   strays(x, by) { return x + (this.noise.next() - x) * by; }
   /** The hands, `n` samples on. */
   look(n) {
-    const { rate, kind, who, string, vel, tone, slurred, now: { e, goes } } = this, often = rate / n, part = n / LOOK;
+    const { rate, kind, who, string, vel, tone, slurred, now: { e, goes } } = this, { how = {} } = e, often = rate / n, part = n / LOOK;
     this.t += n;
     const t = this.t / rate, long = e.n / rate, slow = long > 0.7;
+    const force = asks(how.force, t / long), edge = asks(how.bright, t / long), rocking = asks(how.rock, t / long);
     this.drift = this.strays(this.drift, 0.004 * part);
     this.lean = this.strays(this.lean, 0.012 * part);
     this.shake = this.strays(this.shake, 0.05 * part); this.quake += (this.shake - this.quake) * 0.05 * part;
     this.far = this.strays(this.far, 0.006 * part);
-    string.place = 0.115 * (1 - 0.2 * vel) * (1 + clamp(3.5 * this.far, -0.4, 0.4));
+    string.place = 0.115 * 2 ** (-1.1 * edge) * (1 - 0.2 * vel) * (1 + clamp(3.5 * this.far, -0.4, 0.4));
     // Its pitch: where the finger is, how it rocks once it has settled.
     const g = clamp(t / this.glide, 0, 1), [usual, wide] = kind.rock;
     this.pitch = this.from + (e.midi - this.from) * g * g * (3 - 2 * g);
-    this.turn += (e.wob ? e.wob * this.beat : usual * (1 + this.fast) * (0.92 + 0.12 * vel + 0.9 * this.drift)) / often;
+    this.turn += (e.wob ? e.wob * this.beat : usual * (1 + 0.12 * rocking) * (1 + this.fast) * (0.92 + 0.12 * vel + 0.9 * this.drift)) / often;
     const rocks = long > 0.28 && tone.sings ? wide * clamp((t + (slurred && long > 0.3 ? 0.1 : 0) - this.waits) / 0.45, 0, 1) * Math.min(0.45 + 0.65 * vel, 1.1) * clamp(1 + 3 * this.lean, 0.5, 1.5) : 0;
-    const rock = rocks * (1 + this.wide) * (sine(this.turn) + 0.12 * sine(2 * this.turn + 0.2)) * (e.midi > kind.strings.at(-1) + 12 ? 1.15 : 1);
+    const rock = rocks * (1 + rocking) * (1 + this.wide) * (sine(this.turn) + 0.12 * sine(2 * this.turn + 0.2)) * (e.midi > kind.strings.at(-1) + 12 ? 1.15 : 1);
     const bend = e.bend ? e.bend * clamp((t / long - 0.4) / 0.5, 0, 1) : 0;
     string.hz = hz(this.pitch + bend + (this.off * Math.exp(-t / 0.35) + this.true + rock - 0.12 * rocks + 9 * this.drift) / 100);
     // The arm: in, a swell, and away.
     const loud = this.even * vel ** 1.55, bows = t < this.held || (goes && this.t < e.n + 0.05 * rate);
     let to = 0, takes;
     if (bows) {
-      to = loud * tone.louder * clamp(1 + 3.2 * this.lean, 0.5, 1.6);
+      to = loud * 2 ** (1.1 * force) * tone.louder * clamp(1 + 3.2 * this.lean, 0.5, 1.6);
       takes = tone.takes ?? (slurred ? 0.03 : this.rise * 0.55);
       if (!slurred) {
         // (A soft long note is let in: a third of itself at first, all of it after half a second.)
@@ -202,7 +211,7 @@ class Arm {
     this.amp = towards(this.amp, to, takes, often);
     string.loud = this.amp * (1 + 0.5 * this.quake);
     // How sharp the corner is: by the weight, by the string; on a string left alone the top goes first.
-    const weight = 2.3 * (vel - 0.62) + 4 * this.lean + 0.35 * (this.amp / (loud + 1e-9) - 0.9), corner = kind.corner * 2 ** (weight + this.sharp - tone.dulls);
+    const weight = 0.9 * force + 1.2 * edge + 2.3 * (vel - 0.62) + 4 * this.lean + 0.35 * (this.amp / (loud + 1e-9) - 0.9), corner = kind.corner * 2 ** (weight + this.sharp - tone.dulls);
     string.corner = bows ? towards(string.corner, corner, 0.008 + this.rise * 0.6, often) : towards(string.corner, 0.45 * corner, 0.05, often);
     this.scratch *= keep(0.012 + this.settle * 0.5, often);
     string.rough *= bows ? keep(this.settle, often) : 0;
@@ -283,7 +292,7 @@ const bowed = (kind, many, { mute = false, seed = 1, ...strip }) => player(({ ra
       }
     },
   };
-}, strip);
+}, strip, CAN);
 
 const alone = (kind) => (strip) => bowed(kind, 1, { level: -7, room: -12, ...kind.strip, ...strip });
 export const violin = alone(KINDS.violin);

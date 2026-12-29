@@ -87,7 +87,7 @@ export function pitchOf(x, low = 25, high = 4500) {
   return RATE / (best + (a - c) / (2 * (a - 2 * b + c) || 1));
 }
 
-function spectrum(x, at) {
+export function spectrum(x, at) {
   const re = new Float64Array(N), im = new Float64Array(N);
   // (A short look at the stroke, a long one after it.)
   const n = Math.min(N, Math.max(256, Math.round(at * RATE * 1.6)));

@@ -40,7 +40,7 @@ async function player(name, kind) {
   };
   const [a, b] = both(play), i = a.findIndex((x, k) => x !== b[k]);
   for (let again = 0; again < 7; again++) both(play);
-  if (makers.map(({ make, ...strip }) => JSON.stringify(strip)).reduce((x, y) => x !== y)) return "the strips differ";
+  if (makers.map(({ make, can, ...strip }) => JSON.stringify(strip)).reduce((x, y) => x !== y)) return "the strips differ";
   return i >= 0 ? `number ${i}: ${a[i]} and ${b[i]}` : a.every((x) => x === 0) ? "both are silent" : "";
 }
 

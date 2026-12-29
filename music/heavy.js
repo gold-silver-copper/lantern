@@ -270,9 +270,6 @@ export function plaint(rand, way, { rhythms = RHYTHMS.broad, middle = 8, shape =
   return noted(bars, meter);
 }
 
-/** A line under one bow: where it gives in by a step, the finger only slides. */
-export const slurred = (line) => line.map((e, i, all) => (all[i + 1] && all[i + 1].degree - e.degree === -1 && e.dur <= 2 ? { ...e, slide: true } : e));
-
 /** What a second line says in a bar of four, by how many notes the tune has there. */
 const REPLIES = { 1: [[1, 1, 1, 1], [3 / 2, 1 / 2, 1, 1], [1, 1, 2]], 2: [[2, 1, 1], [1, 1, 2]], 3: [[4], [2, 2]] };
 /** A second line of its own to a tune: it moves where the tune holds, holds where that moves, and goes the other way. */

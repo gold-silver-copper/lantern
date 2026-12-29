@@ -1,6 +1,6 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { Half, Svf, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
+import { Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
 
 /** How far over its pitch a loud 808 begins: some 20 cents. */
 const SIGH = 0.012;
@@ -107,8 +107,9 @@ class Throat {
     this.p = 0.13 * k; this.q = 0.37 + 0.2 * k; this.r = 0.71 - 0.3 * k; this.m = 0; this.back = 0;
     this.tune = 2 ** (((k ? 1 : -1) * w.apart) / 2400);
   }
-  shape(mouth, hot) {
+  shape(mouth, hot, grit) {
     const { w } = this;
+    this.drive = w.drive * 2 ** (1.3 * grit); this.fold = clamp(w.fold + 0.4 * grit, 0, 1);
     const at = ([a, b], x) => a * (b / a) ** x;
     const top = 0.55 + 0.45 * hot;
     const c = Math.min(at(w.cut, mouth) * (mouth > 0.3 ? top : 1), 15000);
@@ -132,7 +133,7 @@ class Throat {
       const saws = (2 * (this.p + this.q + this.r) - 3 - blep(this.p, step) - blep(this.q, step * 1.0064) - blep(this.r, step * 0.9937)) * 0.42;
       const z = this.cut[1].run(this.cut[0].run(saws + (pushed - saws) * w.fm));
       body = z;
-      const v = torn(z * w.drive, w.fold);
+      const v = torn(z * this.drive, this.fold);
       k ? (y = v) : (x = v);
     }
     let v = this.half.run(x, y) * 0.72 + this.chest.run(body) * 0.35;
@@ -151,6 +152,14 @@ const GOES = {
   blink: (x) => (x < 0.5 ? 1 : 0.06), bite: (x) => Math.exp(-x * 6),
 };
 
+/** What a wobble can be asked for. */
+const CAN = {
+  open: "how far its mouth opens, over what its turns do",
+  grit: "how hard it is torn",
+  turn: "how fast its mouth goes: twice as fast at 1, half at -1",
+  tone: Object.keys(GOES),
+};
+
 /**
  * The wobble. `*3` on a note is three turns of its mouth a beat; without one it
  * opens once and closes. `goes` is how: `round`, `fall`, `rise`, `blink`, `bite`
@@ -162,7 +171,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
   const low = { turns: 0, amp: 0 };
   const wide = new Svf(rate, 170);
   let [f, to, left, long, amp, vel, t, wob, hot, bend, tied, way] = [50, 50, 0, 1, 0, 0, 0, 0, 0.7, 0, false, usual];
-  let [mouth, eased] = [0, 0];
+  let [mouth, eased, how, ahead] = [0, 0, {}, 0];
   const slide = keep(0.022, rate);
   const seen = { pitch: 0, mouth: 0 };
   return {
@@ -172,7 +181,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
       if (!tied || left <= 0) { f = to; }
       t = 0;
       [left, long, vel, wob, hot, bend, tied] = [e.n, e.n, e.hard ? Math.min(1, e.vel * 1.1) : e.vel, e.wob ?? 0, e.heat, e.bend ?? 0, !!e.slide];
-      way = GOES[e.tone] ?? usual;
+      way = GOES[e.tone] ?? usual; how = e.how ?? {}; ahead = 0;
       seen.pitch = e.midi;
     },
     run(L, R, from, end) {
@@ -180,10 +189,12 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
       for (let i = from; i < end; i++) {
         const s = t / rate;
         if (!(t & 15)) {
-          const turn = (s * wob * bpm) / 60;
+          const x = t / long, open = asks(how.open, x);
+          ahead += ((16 / rate) * wob * bpm * (2 ** asks(how.turn, x) - 1)) / 60;
+          const turn = (s * wob * bpm) / 60 + ahead;
           mouth = wob ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (long / rate) * 0.5));
-          eased += (mouth - eased) * 0.13;
-          for (const x of sides) x.shape(eased, hot);
+          eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;
+          for (const side of sides) side.shape(eased, hot, asks(how.grit, x));
           seen.mouth = eased;
         }
         t++;
@@ -202,7 +213,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
       }
     },
   };
-}, { octave: 1, level: -7, trim: { deep: 1.7, pluck: 1.9, growl: 0.7, bark: -0.6, colour: -1.6 }[kind] ?? 0, room: -30, duck: 0.55, ...strip });
+}, { octave: 1, level: -7, trim: { deep: 1.7, pluck: 1.9, growl: 0.7, bark: -0.6, colour: -1.6 }[kind] ?? 0, room: -30, duck: 0.55, ...strip }, CAN);
 
 /** Three saws that beat against each other under a slow filter. */
 export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...strip } = {}) => player(({ rate }) => {

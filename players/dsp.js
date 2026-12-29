@@ -228,12 +228,21 @@ export function chosen(all, name, what) {
   return all[name];
 }
 
+/** What a gesture asks for `x` of the way through its note: a line from point to point. */
+export function asks(gesture, x) {
+  if (!gesture) return 0;
+  const { points, from, to } = gesture, last = points.length - 1, at = clamp(from + (to - from) * x, 0, 1) * last, i = Math.min(at | 0, last - 1);
+  return last ? points[i] + (points[i + 1] - points[i]) * (at - i) : points[0];
+}
+
 /**
  * A player: how its strip stands (`level` in dB, alike for all: `trim` is what
  * makes them so), and `make({ rate, bpm })`, which gives
- * `{ note(event), run(L, R, from, to) }`. A song may bring one of its own.
+ * `{ note(event), run(L, R, from, to) }`. A song may bring one of its own. `can` is
+ * what it can be asked for, each with what that does: gestures by name, and `tone`,
+ * the words a note may say. Nothing else may be asked of it.
  */
-export function player(make, strip = {}) {
+export function player(make, strip = {}, can) {
   const { level = 0, pan = 0, room = -60, echo = -60, duck = 0, cut = 20, octave = 4, loose = 0, rings = false, drums = false, press = 0, trim = 0 } = strip;
-  return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums, press, trim });
+  return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums, press, trim, can });
 }

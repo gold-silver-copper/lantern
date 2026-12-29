@@ -135,14 +135,15 @@ export default function dubstep(rand) {
 
   // The words. (Where all stay on one note, `^` is the key's own.)
   const all = (kinds) => rand.shuffle([].concat(kinds).flatMap((x) => SAYS[x]));
-  const word = (text) => notes(k.flat ? text.replaceAll("^", "") : text);
-  const [[A, D], [B], [C], [x, y], [z]] = [k.go, "ask", "tell", k.reply, rand.pick("tell", "ask")].map((s) => all(s).map(word));
+  const word = (text, means = "snarls") => notes(k.flat ? text.replaceAll("^", "") : text).means(means), MEANT = { ask: "asks", tell: "tells" };
+  const [[A, D], [B], [C], [x, y], [z]] = [k.go, "ask", "tell", k.reply, rand.pick("tell", "ask")].map((s) => all(s).map((text) => word(text, MEANT[s])));
   const words = { A, D, B, C, x, y, z, "!": word(rand.pick("^1':2>-12", "^1:1/2@blink ^1:1/2@blink ^1':1/2@blink ^1':1/2@blink", "^5:1/3! ^5:1/3! ^5:1/3! ^1':1>12", "^1:2*12@blink")) };
-  // The same back to front: what fell now rises.
-  const upside = Object.fromEntries(Object.entries(words).map(([w, p]) => [w, p.reverse().map((e) => (e.bend ? { ...e, bend: -e.bend, oct: e.bend > 0 ? 1 : Math.max(0, (e.oct ?? 0) - 1) } : e))]));
+  // The same back to front: what fell now rises, and what was told is asked.
+  const other = { asks: "tells", tells: "asks" };
+  const upside = Object.fromEntries(Object.entries(words).map(([w, p]) => [w, p.reverse().map((e) => ({ ...e, means: other[e.means] ?? e.means })).map((e) => (e.bend ? { ...e, bend: -e.bend, oct: e.bend > 0 ? 1 : Math.max(0, (e.oct ?? 0) - 1) } : e))]));
 
   const wobs = rand.pick([3, 2, 4], [2, 4, 3], [4, 3, 6]);
-  const sings = theme.map((e, i) => (e.dur >= 1 ? { ...e, wob: wobs[i % 3] } : { ...e, tone: "bite" }));
+  const sings = theme.map((e, i) => (e.dur >= 1 ? { ...e, wob: wobs[i % 3] } : { ...e, tone: "bite" })).means("snarls");
   /** Eight bars of a drop: what each says, the sub under them, and the feet. */
   const drop = (how, said, [p, q], turn, come = 0) => {
     let says;
@@ -153,7 +154,7 @@ export default function dubstep(rand) {
       says = { [p]: join(t, rest(4), swap ? join(rest(12), said.D) : u).lasting(32), [q]: join(rest(12), said.x, said.y, swap ? u : join(rest(12), said.z)).lasting(32), [three]: join(rest(30), said["!"]) };
     }
     // (The sub goes where the word goes, in its own octave, and has no mouth: a semitone apart down there is mud.)
-    const low = stack(Object.values(says)).map(({ wob, bend, hard, slide, tone, oct, ...e }) => ({ ...e, degree: ((((e.degree - 1) % 7) + 7) % 7) + 1, vel: 0.85 }));
+    const low = stack(Object.values(says)).map(({ wob, bend, hard, slide, tone, oct, means, ...e }) => ({ ...e, degree: ((((e.degree - 1) % 7) + 7) % 7) + 1, vel: 0.85 }));
     const [beat, more] = FEET[how.feet](feet, top, ghost, k.hard);
     // (Every time it comes back there is a little more of it; but in threes, or with four on the floor, there is enough.)
     const plate = /half|nod|double/.test(how.feet) ? [{}, { ride: "x---x---x---x---" }, { open: "--x---x---x---x-" }][Math.min(come, 2)] : {};
