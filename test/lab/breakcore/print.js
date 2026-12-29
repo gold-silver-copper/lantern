@@ -2,13 +2,16 @@
 import { spelled, unlike } from "../../../music/grow.js";
 import { random } from "../../../music/random.js";
 import { differ } from "../../../music/breakcore.js";
-import { decided, lives } from "../../../songs/breakcore.js";
+import breakcore, { decided, lives } from "../../../songs/breakcore.js";
+import { perform, write } from "../../../music/song.js";
 
 const text = (e) => (e.hit ? `${e.hit}${e.dur.is(1 / 2) ? "" : `:${e.dur}`}` : `${e.over ? "^" : ""}${e.degree}${"'".repeat(Math.max(0, e.oct ?? 0))}${",".repeat(Math.max(0, -(e.oct ?? 0)))}:${e.dur}`);
 const line = (x, meter) => x.bars(meter).map((bar) => { let at = 0; return [...bar.events].sort((a, b) => a.at - b.at).map((e) => { const gap = e.at - at; at = Number(e.at.plus(e.dur)); return `${gap > 0.01 ? `-:${gap} ` : ""}${text(e)}`; }).join(" "); }).join(" | ");
 for (const n of process.argv.slice(2)) {
   const rand = random(`breakcore/${n}`), about = decided(rand), t = performance.now(), it = lives(rand.fork("lives"), about);
   console.log(`\n==== ${n}: ${about.kind}, ${about.bpm}, ${about.key}, ${about.guest.name}; ${about.scenes.join(" ")}; lives in ${(performance.now() - t).toFixed(0)} ms, ${it.learnt.length} rules born`);
+  const clock = (f) => `${Math.floor(f / 48000 / 60)}:${String(Math.floor(f / 48000) % 60).padStart(2, "0")}`;
+  console.log(`when  ${perform(write(breakcore, `breakcore/${n}`)).sections.map((x) => `${clock(x.f)} ${x.name}`).join(" / ")}`);
   for (const [i, { beat, kit }] of it.beats.entries()) console.log(`${i ? "the other" : "the break"} (${kit})  ${[...new Map(beat.events.map((e) => [e.hit, e.src.text]))].map(([h, x]) => `${h} ${x}`).join("   ")}`);
   for (const who of ["knives", "tunes", "lows"]) it[who].forEach((x, i) => {
     const far = who === "knives" ? differ(x.heard, it.knives[0].heard) : unlike(x.line, it[who][0].line);

@@ -6,7 +6,7 @@ import { made, rewritten, spelled, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { q } from "../../music/time.js";
-import { DRUMMER, KITS, MADMAN, breakbeat, cutWell, deck, differ, footed, funky, handsOf, hummed, knifeMoves, timed, whole } from "../../music/breakcore.js";
+import { DRUMMER, KITS, MADMAN, breakbeat, cutWell, danced, deck, differ, footed, funky, handsOf, hummed, knifeMoves, timed, whole } from "../../music/breakcore.js";
 import { KITS as DRUMS } from "../../players/drums-kits.js";
 import breakcore, { decided, lives } from "../../songs/breakcore.js";
 
@@ -51,6 +51,8 @@ test("the critic of tunes throws out nagging and shrieking, and that of basses o
   const seed = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 5:3/2 6:1/2 9:2 | 8:3 -:1`, good = hummed(seed, 4), way = {};
   assert.ok(good(notes`5:1/2 5:1/2 5:1/2 5:1/2 5:1/2 5:1/2 5:1 | 5:1 5:1 5:2 | 5:1 5:1 5:2 | 5:4`, way) < good(seed, way) - 1);
   assert.ok(good(notes`1:1 14:1 -3:1 12:1 | 1:1 15:1 -2:1 13:1 | 1:1 14:1 -3:1 12:1 | 1:4`, way) < good(seed, way) - 1);
+  const once = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 5:1 5:1 5:1 5:1 | 8:3 -:1`;
+  assert.ok(good(once, way) < good(seed, way) - 0.5, "one note four times");
   const under = footed(4), bass = notes`^1:3/2 ^1:1/2 ^5,:2 | ^1:1 ^1:3`;
   assert.ok(under(notes`-:7 ^1:1`) < under(bass) - 1);
 });
@@ -110,6 +112,12 @@ test("he who knew the break by its first bar does not know it at the end", () =>
   const far = SONGS.map(({ knives, M }) => differ(first(knives.at(-1), M), first(knives[0], M)));
   assert.ok(mean(far) > 0.5, `the first bar is ${mean(far)} from what it was`);
   assert.ok(far.filter((x) => x < 0.1).length < 8, `${far.filter((x) => x < 0.1).length} songs end with the first bar they began with`);
+});
+
+test("however far it goes, it can be danced to", () => {
+  assert.ok(danced(new Map([[0, new Set(["kick"])]]), 4) < -3, "one foot in four bars is thrown out");
+  const last = SONGS.map(({ knives, M }) => danced(knives.at(-1).heard, M)), lame = last.filter((x) => x < -1).length;
+  assert.ok(lame < 12, `${lame} of a hundred end without hands, or in holes`);
 });
 
 test("a foot finds the floor, whatever is done to the tape", () => {

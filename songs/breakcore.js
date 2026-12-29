@@ -6,7 +6,7 @@
 // from another kind of music walks in with the tune as it is just then, is thrown out,
 // and in the end is let stay, when the tune and what became of it are heard at once.
 import { answers, beneath, chords, hits, inBars, join, notes, readKey, rest, song, stack, under } from "../music/index.js";
-import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, deck, differ, footed, footing, handsOf, handsOn, hummed, knifeMoves, lived, lowMoves, onTwo, reached, recorded, rush, strokes, timed, tuneMoves, whole } from "../music/breakcore.js";
+import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, danced, deck, differ, footed, footing, handsOf, handsOn, hummed, knifeMoves, lived, lowMoves, onTwo, reached, recorded, rush, strokes, timed, tuneMoves, whole } from "../music/breakcore.js";
 import { SAYS, cut, drawn, fits, hook, hush, keyUp, lines, sings, swung, tucked, walk, waltzed } from "../music/cut.js";
 import { rulebook, unlike } from "../music/grow.js";
 import { accordion, acid, bell, cello, choir, churchbell, clarinet, clean, contrabass, drums, epiano, guitar, harpsichord, haze, lead, musicbox, ney, oud, piano, pluck, reese, scream, singer, siren, stab, strings, sub808, supersaw, sweeps, tambura, trombone, trumpet, tuba, vibraphone, violin, voice } from "../players/index.js";
@@ -109,7 +109,7 @@ export function lives(rand, { k, key, scenes }) {
   const tapes = recorded(rand, beats), first = deck(tapes, M), plain = whole(M), begins = first.hear(plain);
   // (No two songs are born with the same rules.)
   const book = (who, rules) => rulebook(rand.fork(`${who}'s rules`), rules, { lost: 2, bent: 2, born: 1 });
-  const knife = ({ hear }, letters) => { const well = cutWell({ meter: M, snares: letters }); return { good: (x, _, wild) => well(x, wild ? 0.6 : 0.3), apart: (a, b) => differ(hear(a), hear(b)), home: (x) => differ(hear(x), begins) }; };
+  const knife = ({ hear }, letters) => { const well = cutWell({ meter: M, snares: letters }); return { good: (x, _, wild) => well(x, wild ? 0.6 : 0.3) + danced(hear(x), M), apart: (a, b) => differ(hear(a), hear(b)), home: (x) => differ(hear(x), begins) }; };
   const voices = {
     knife: { start: "knife", env: { knife: plain }, moves: knifeMoves(M), rules: book("knife", DRUMMER), wilder: book("mad knife", MADMAN), learnt: [], ...knife(first, snares) },
     tune: { start: "tune", env: { tune: theme }, way, moves: tuneMoves(M), rules: book("tune", SINGER), wilder: book("mad tune", POSSESSED), good: hummed(theme, M), learnt: [], apart: unlike, home: (x) => unlike(x, theme) },

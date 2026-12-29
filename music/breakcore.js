@@ -203,7 +203,7 @@ export const RUNNER = [
 export function lived(rand, { start, env, way, moves, rules, wilder, good, learnt, apart, home }, many, { habits, before = [], other = null }) {
   const used = new Set(before.map((x) => x.by)), wild = before.length > 0;
   const now = wild ? [...rules.filter((r) => used.has(r.name)), ...wilder].map((r) => ({ ...r, weight: (r.weight ?? 1) + 0.4 * Math.min(3, habits.get(r.name) ?? 0) })) : rules;
-  const life = grown(rand, start, { env: { ...env, other }, way, moves, rules: now, many: many + 1, reach: wild ? 0.85 : 0.45, near: wild ? [0.1, 0.42] : [0.08, 0.4], habits, learnt, apart, falls: 1.6, tries: 26, most: 40,
+  const life = grown(rand, start, { env: { ...env, other }, way, moves, rules: now, many: many + 1, reach: wild ? 0.85 : 0.45, near: wild ? [0.1, 0.42] : [0.08, 0.4], habits, learnt, apart, falls: 1.6, tries: 20, most: 40,
     good: (x, ctx) => good(x, ctx, wild) + (wild ? 2 * home(x) : 0) });
   return [...before, ...life.slice(wild ? 1 : 0)];
 }
@@ -231,6 +231,8 @@ export const cutWell = ({ meter, snares }) => {
       - (wild > 0.5 ? 1.6 * share(bars, (b, i) => b === taped.slice(i * meter, (i + 1) * meter).join(" ")) : 0) + 0.25 * Math.min(4, count(ways, (w) => w > 0)) - 3 * ways.reduce((n, w) => n + beyond(w, 0.3), 0);
   };
 };
+/** The most times one note is said in a row. */
+const run = (x) => { let [n, most, was] = [0, 0, null]; for (const { degree } of x.events) { n = degree === was ? n + 1 : 1; was = degree; most = Math.max(most, n); } return most; };
 const rests = (x, way) => { const last = x.events.reduce((a, e) => (a && a.at >= e.at ? a : e), null); return last && last.dur >= 1 && (!way || chordAt(way, last.at).some((c) => mod(c - last.degree, 7) === 0)); };
 /** Of a tune that began as `seed`: it can be sung, one bar of it is still said in the rhythm it was known by, it leans on its chords, does not nag, is more than one bar, and has a place to rest at its end. */
 export const hummed = (seed, meter) => {
@@ -238,7 +240,7 @@ export const hummed = (seed, meter) => {
   return (x, { way }) => {
     const strong = x.events.filter((e) => e.dur >= 1), leans = way ? share(strong, (e) => chordAt(way, e.at).some((c) => mod(c - e.degree, 7) === 0)) : 1;
     const nags = share(x.events, (e, i, all) => i > 1 && e.degree === all[i - 1].degree && e.degree === all[i - 2].degree), short = share(x.events, (e) => e.dur < 1 / 2);
-    return singable(x) + 0.5 * Math.min(2, count(x.bars(meter), (b) => beaten(b) === first)) + 1.2 * leans - 4 * beyond(nags, 0.1) - 1.5 * beyond(short, 0.4) - 0.5 * beyond(5, new Set(x.bars(meter).map((b) => b.events.map((e) => `${e.at}${e.degree}`).join())).size * (8 / x.bars(meter).length)) - (x.events.length < 8 ? 3 : 0) + (rests(x, way) ? 0.7 : 0);
+    return singable(x) + 0.5 * Math.min(2, count(x.bars(meter), (b) => beaten(b) === first)) + 1.2 * leans - 4 * beyond(nags, 0.1) - 0.7 * beyond(run(x), 3) - 1.5 * beyond(short, 0.4) - 0.5 * beyond(5, new Set(x.bars(meter).map((b) => b.events.map((e) => `${e.at}${e.degree}`).join())).size * (8 / x.bars(meter).length)) - (x.events.length < 8 ? 3 : 0) + (rests(x, way) ? 0.7 : 0);
   };
 };
 /** Of a bass: it is there on the first beat, and leaves the feet room. */
@@ -290,6 +292,11 @@ export function deck([loop, other], meter) {
 }
 /** How far apart two cuts are to an ear, 0 to 1: `x` and `y` are what is heard of them. */
 export const differ = (x, y) => { const none = new Set(); return mean([...new Set([...x.keys(), ...y.keys()])].map((k) => { const [p, r] = [x.get(k) ?? none, y.get(k) ?? none]; return 1 - count([...p], (v) => r.has(v)) / Math.max(p.size, r.size); })); };
+/** What is left to dance to in a cut once it is on the tape: a hand in every bar, and no half bar in which nobody is struck. */
+export const danced = (x, meter, bars = 4) => {
+  const at = (from, to, who) => [...x].some(([k, what]) => k >= from && k < to && (!who || what.has(who))), halves = Array.from({ length: 2 * bars }, (_, i) => i * 2 * meter);
+  return -1.6 * share([...Array(bars).keys()], (b) => !at(4 * meter * b, 4 * meter * (b + 1), "snare")) - 3 * share(halves, (k) => !at(k, k + 2 * meter));
+};
 /** The letters under which a hand is struck at once, on whatever tape. */
 export const handsOn = ({ hear }, meter) => { const x = hear(whole(meter)), all = whole(meter).events.filter((e) => x.get(4 * e.at)?.has("snare")).map((e) => e.hit); return [...new Set(all)]; };
 /** A line in the rhythm of another, as the tape would be if it were played so. */
