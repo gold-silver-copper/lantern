@@ -29,7 +29,7 @@ for (const root of [process.argv[2], "."]) {
   console.log(`  forms: ${new Set(songs.map((x) => x.scenes.map((s) => s.name).join())).size}`);
 }
 
-const { material } = await import("../../../songs/thall.js");
+const { material, default: thall } = await import("../../../songs/thall.js"), { write } = await import("../../../music/song.js");
 const grid = (line) => { const out = Array(128).fill("-"); for (const e of line.events) out[Math.round(4 * e.at)] = e.hit ? "x" : e.degree < 0 ? "," : e.degree.toString(36); return out.join("").replace(/(.{16})(?=.)/g, "$1 "); };
 const lived = Array.from({ length: MANY }, (_, i) => material(random(`thall/${i + 1}`)));
 const used = new Map(), born = [];
@@ -46,6 +46,7 @@ const scores = lived.map((x) => { const want = { busy: busy[x.kind] }, said = he
 for (let n = 1; n <= 10; n++) {
   const x = lived[n - 1];
   console.log(`\n==== thall ${n}: ${x.kind}, ${x.bpm} bpm, ${x.ways.map((w) => w.events[0].src.text).join(" then ")}`);
-  for (const part of ["slow", "rush", "late", "left"]) for (const { by, line, step, far } of x[part].slice(part === "slow" || part === "left" ? 0 : 1)) console.log(`${part.padEnd(5)} ${two(step)} ${two(far)} ${(by ?? "").slice(-60).padEnd(60)} ${line.cell.padEnd(24)} home ${line.home} eats ${line.eats}\n      ${line.text.replace(/(.{16})(?=.)/g, "$1 ")}`);
+  console.log(`      ${[...write(thall, `thall/${n}`).form()].map((s) => `${s.name} (${s.bars})`).join(", ")}`);
+  for (const part of ["slow", "rush", "late", "left"]) for (const { by, line, step, far } of x[part].slice(part === "slow" || part === "left" ? 0 : 1)) console.log(`${part.padEnd(5)} ${two(step)} ${two(far)} ${(by ?? "").slice(-60).padEnd(60)} ${line.cell.padEnd(24)} home ${line.home} eats ${line.eats}\n      ${line.text.slice(0, 64).replace(/(.{16})(?=.)/g, "$1 ")} | ${line.text.slice(112)}  nods ${two(nods(line.text, { busy: part === "left" ? 0.14 : busy[x.kind] }))}`);
   for (const [what, life] of [["plate", x.plates], ["echo", x.echoes[0]], ["echo'", x.echoes[1]], ["tune", x.tunes]]) for (const { by, line } of life) console.log(`${what.padEnd(5)} ${(by ?? "").slice(-40).padEnd(40)} ${grid(line)}`);
 }

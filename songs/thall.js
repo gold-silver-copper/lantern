@@ -5,8 +5,8 @@
 // everybody knows. Guitars, bass and feet are one; the snare stays where one nods; and
 // far over it a clean guitar plays the same cell, many times slower.
 import { song, chords, hits, join, stack, rest } from "../music/index.js";
-import { feet, follows, gutted, shared } from "../music/heavy.js";
-import { TURNS, body, drummed, lives, played } from "../music/thall.js";
+import { feet, follows, gutted } from "../music/heavy.js";
+import { TURNS, body, drummed, lives, parted, played } from "../music/thall.js";
 import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, sub808, sweeps, vibraphone, voice } from "../players/index.js";
 
 /**
@@ -18,26 +18,41 @@ import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, sub808, sw
 const KINDS = {
   // As it began: space, and something enormous moving about in it.
   void: {
-    bpm: [90, 108], longs: [7, 9, 10, 11, 13], busy: 0.38, keys: ["phrygian", "minor", "hijaz"], dark: ["II", "VI", "iv", "v", "i"],
+    bpm: [90, 108], longs: [9, 10, 11, 13, 15], busy: 0.38, keys: ["phrygian", "minor", "hijaz"], dark: ["II", "VI", "iv", "v", "i"],
     low: 0.8, fond: ["bends", "bends further", "leaves one out", "cries from up the neck"], snares: ["--------X-------"], every: [4, 4, 8],
   },
   // Slower than walking. Every stroke is a door.
   doom: {
-    bpm: [66, 78], longs: [9, 11, 13, 14], busy: 0.22, keys: ["phrygian", "hijaz", "harmonic"], dark: ["II", "VI", "iv", "i"],
+    bpm: [66, 78], longs: [11, 13, 14, 17], busy: 0.22, keys: ["phrygian", "hijaz", "harmonic"], dark: ["II", "VI", "iv", "i"],
     low: 0.8, fond: ["waits one longer", "waits longer still", "bends further", "lets one ring"], snares: ["--------X-------"], every: [8, 4],
   },
   // A great many legs.
   swarm: {
-    bpm: [116, 132], longs: [5, 6, 7, 10, 11], busy: 0.5, keys: ["phrygian", "minor", "dorian"], dark: ["VI", "VII", "iv", "III", "II"],
+    bpm: [116, 132], longs: [9, 10, 11, 13, 14], busy: 0.5, keys: ["phrygian", "minor", "dorian"], dark: ["VI", "VII", "iv", "III", "II"],
     low: 0.5, fond: ["stutters", "eats its own end", "pushes an accent", "answers itself"], snares: ["----X-------X---", "--------X-------"], every: [2, 4],
   },
   // The one with a tune to it.
   ruin: {
-    bpm: [102, 118], longs: [6, 7, 9, 12], busy: 0.42, keys: ["minor", "harmonic", "dorian"], dark: ["VI", "III", "VII", "iv", "v"],
+    bpm: [102, 118], longs: [9, 11, 12, 13, 15], busy: 0.42, keys: ["minor", "harmonic", "dorian"], dark: ["VI", "III", "VII", "iv", "v"],
     low: 0.7, fond: ["learns a note", "climbs further", "slides home", "rubs"], snares: ["--------X-------", "----X-------X---"], every: [4, 2],
   },
 };
 const HALF = "--------X-------";
+/** How a song goes: `+` is scenes in which the riff is rewritten, first those before it breaks and then those after; the rest are scenes, or one of several. */
+const ARCS = [
+  "open seed + rush fall memory + home lower end",
+  "open seed + rush fall + memory home lower end",
+  // What will be left of it is heard first, and nobody knows of what.
+  "open bare seed + rush fall memory + home lower end",
+  // It breaks before anybody saw it coming, and rushes when it has got up again.
+  "open seed + fall memory rush + home lower end",
+  // It gets up a last time.
+  "open seed + rush fall memory + lower home off",
+];
+const ONE_OF = {
+  open: ["fog", "cold", "behind", "count", "bells"], rush: ["rush", "closes"], memory: ["remembers", "undoes", "alone"],
+  home: ["turns", "duel", "under"], end: ["off", "blow", "none"],
+};
 const [WHAT, OF] = [
   "rust pressure bone null slow grey fault marrow blind iron dead deep cold ninth hollow bent sunken vast mute",
   "machine ceiling orbit gate weight mirror spine tide room column engine axis horizon gravity colossus chamber plate shoulder trench monolith sleep",
@@ -57,8 +72,8 @@ const called = ({ by }) => (!by ? "it goes on" : by.endsWith("undone") ? "it thi
 /** What a song is made of, before anybody plays it: its kind, its pace, its chords before and after the break, and the lives of all its lines. */
 export function material(rand) {
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], bpm = rand.int(...k.bpm);
-  // (As many scenes as make about three minutes with what every song has.)
-  const many = Math.max(2, Math.min(6, Math.round(((rand.between(165, 215) * bpm) / 240 - 52) / 8))), before = rand.int(Math.ceil(many / 2), many - 1);
+  // (As many scenes as make about three minutes with the bars that every song has.)
+  const others = kind === "doom" ? 41 : 44 + 8 / k.low, many = Math.max(2, Math.min(6, Math.round(((rand.between(155, 195) * bpm) / 240 - others) / 8))), before = rand.int(Math.ceil(many / 2), many - 1);
   const first = road(rand, k.dark), at = rand.int(1, 3), ways = [first, first.with(at, rand.pick(k.dark.filter((x) => ![first[at - 1], first[at], first[at + 1]].includes(x))))].map((way) => chords(way.join(" | ")));
   return { kind, k, bpm, ways, before, after: many - before, ...lives(rand.fork("life"), { ...k, every: rand.pick(k.every), before, after: many - before, ways }) };
 }
@@ -66,7 +81,10 @@ export function material(rand) {
 export default function thall(rand) {
   const { kind, k, bpm, ways, before, after, seed, slow, rush, late, left, plates, echoes, tunes } = material(rand), doom = kind === "doom";
   const snare = rand.pick(k.snares), hand = rand.pick("ride", "hat", "china"), growls = rand.chance(kind === "void" ? 0.3 : 0.6);
-  const became = late.at(-1).line, fallen = TURNS.bares.make(null, rush.at(-1).line, doom ? 3 : 4);
+  const became = late.at(-1).line, arc = rand.pick(ARCS);
+  // (All that has been heard of it when it breaks: in one arc it has not rushed yet.)
+  const until = arc.indexOf("rush") < arc.indexOf("fall") ? [...slow, ...rush.slice(1)] : slow;
+  const bare = (x, keep) => TURNS.bares.make(null, x, keep), fallen = bare(until.at(-1).line, doom ? 3 : 4);
 
   const swell = join(rest(12), hits({ crash: "x" }, 4).reverse()), boom = hits({ boom: "X" }, 32), slam = hits({ boom: "X", fall: "x" }, 32);
   const shouts = (line) => growls && shouted(line);
@@ -86,14 +104,24 @@ export default function thall(rand) {
     over: () => ({ far: far(), bed: way() }),
     // Two bars of it, and two in which nobody answers but the room.
     asks: (x) => {
-      const b = x.line.bars(), line = join(b[0], b[1], rest(8), b[4], b[7], rest(8)), high = far();
+      const line = join(x.line.take(8), rest(8), x.line.take(4), x.line.skip(28), rest(8)), high = far();
       return { ...band(x, line, { ghosts: 5 }), heat: 0.95, far: join(rest(8), high.take(8), rest(8), high.skip(24)), bed: way() };
     },
     // It goes where the chords go, and somebody sings.
     sings: (x) => ({ ...band(x, follows(x.line, way()), { hand: "ride" }), wall: way().roots(), lead: tune(), bed: way() }),
     // Each guitar plays what the other leaves out: it is whole only between them.
-    twin: (x) => { const [riff, wall] = shared(x.line); return { riff, wall, far: far() }; },
+    twin: (x) => { const [riff, wall] = parted(x.line); return { riff, wall, far: far() }; },
   };
+  /** What is coming: a line of four bars, its other guitar only in the last of them. */
+  const nears = (name, line) => {
+    const drums = stack(feet(line), hits({ hat: "x---" }).loop(16), join(rest(12), hits({ snare: "x-x-xxxx" })));
+    return { ...band(rush[0].line, line), drums, name, bars: 4, heat: 0.75, wall: line.filter((e) => e.at >= 12), sweep: { riff: [0.4, 1], drums: [0.5, 1] }, air: hits({ rise: "x" }, 16), gap: rand.pick(1, 2) };
+  };
+  /** The old riff and the new in one place, once: what the band plays, and what a clean guitar plays high over its second half. */
+  const old = seed.line, now = became.line, high = old.filter((e) => !e.mute);
+  const both = (name, line, far) => ({ ...band(became, line, { hand: "crash" }), name, far, lead: join(rest(16), tunes.at(-1).line.skip(16)), bed: way(), air: boom, mouth: shouts(line) });
+  /** What has only a few strokes left, in half the time. */
+  const HEAVY = { snare: HALF, hand: "china", accent: "crash", ghosts: 1 };
   const says = (how) => { const now = next(); return { ...band(now.line), name: called(now), ...SAYS[how](now.line) }; };
 
   const SCENES = {
@@ -104,28 +132,29 @@ export default function thall(rand) {
     bells: () => quiet({ name: "bells", bars: 4, keys: far(), ...throb() }),
 
     seed: () => ({ ...band(seed), name: "the riff", heat: 0.95, air: boom }),
+    bare: () => { const x = bare(seed, 3); return { ...band(x, x.line, { ...HEAVY, ghosts: 0 }), name: "a thing with no name yet", bars: 4, heat: 0.9, air: slam }; },
     // Four generations, a bar each, and the last is cut off.
-    rush: () => {
-      const line = join(rush.map((x) => x.line.line.take(4)));
-      const hands = stack(feet(line), hits({ hat: "x---" }).loop(16), join(rest(12), hits({ snare: "x-x-xxxx" })));
-      return { ...band(rush[0].line, line), drums: hands, name: "faster than one can follow", bars: 4, heat: 0.75, wall: join(rest(12), line.skip(12)), sweep: { riff: [0.4, 1], drums: [0.5, 1] }, air: hits({ rise: "x" }, 16), gap: rand.pick(1, 2) };
-    },
+    rush: () => nears("faster than one can follow", join(rush.map((x) => x.line.line.take(4)))),
+    // Two of them, and the last broken off sooner and sooner.
+    closes: () => { const last = rush.at(-1).line.line; return nears("sooner and sooner", join(rush.slice(1, 3).map((x) => x.line.line.take(4)), last.take(2).loop(4), last.take(1).loop(4))); },
     fall: () => {
       broke = true;
-      return { ...band(fallen, fallen.line, { snare: HALF, hand: "china", accent: "crash", ghosts: 1 }), name: "it breaks", bars: doom ? 4 : 8, bed: way().octave(1), air: slam, mouth: shouts(fallen.line) };
+      return { ...band(fallen, fallen.line, HEAVY), name: "it breaks", bars: doom ? 4 : 8, bed: way().octave(1), air: slam, mouth: shouts(fallen.line) };
     },
     remembers: () => quiet({ name: "how it was", far: seed.line.octave(-1) }),
+    // Everything that was done to it taken back, a bar for each or two, the last first, and further and further off.
+    undoes: () => {
+      const back = join(until.toReversed().map((x) => x.line.line.take(until.length < 4 ? 8 : 4)));
+      return quiet({ name: "and all of it undone", bars: back.len / 4, heat: 0.4, riff: back, sweep: { riff: [0.7, 0.2] } });
+    },
     hush: () => quiet({ name: "nobody", far: far(), keys: tunes[0].line.fast(1 / 2).take(16), ...throb() }),
     alone: () => quiet({ name: "a voice", lead: tune(), far: rand.chance(0.5) && far() }),
-    // Two bars as it was and two as it is; and then what it has become, with the old one high over it.
-    home: () => {
-      const [old, now] = [seed.line, became.line], line = join(old.take(8), now.take(8), now.skip(16)), high = join(rest(16), old.filter((e) => !e.mute).take(16));
-      return { ...band(became, line, { hand: "crash" }), name: "as it was, and as it is", bars: kind === "swarm" ? 16 : 8, far: high, lead: join(rest(16), tunes.at(-1).line.skip(16)), bed: way(), air: boom, mouth: shouts(line) };
-    },
+    turns: () => both("as it was, and as it is", join(old.take(8), now.take(8), now.skip(16)), join(rest(16), high.take(16))),
+    duel: () => both("bar against bar", join([0, 4].flatMap((at) => [old, now].map((x) => x.slice(at, at + 4))), now.skip(16)), join(rest(16), high.take(16))),
+    under: () => both("it was there all the time", now, high),
     lower: () => {
       const [a, b] = left.slice(-2).map((x) => x.line.line), long = doom ? 8 : 16, line = join(a.take(long), b.skip(32 - long));
-      const how = { snare: HALF, hand: "china", accent: "crash", plate: hits({ hat: "x-------" }), ghosts: 0 };
-      return { ...band(left.at(-1).line, line, how), name: "what is left", bars: long / 2, pace: k.low, air: boom, mouth: growls && line.map(({ semis, bend, tone, ...e }) => e).means("rages") };
+      return { ...band(left.at(-1).line, line, { ...HEAVY, plate: hits({ hat: "x-------" }), ghosts: 0 }), name: "what is left", bars: long / 2, pace: k.low, air: boom, mouth: growls && line.map(({ semis, bend, tone, ...e }) => e).means("rages") };
     },
     off: () => quiet({ name: "far off", bars: 4, heat: 0.3, drums: null, far: echoes[1].at(-1).line, sweep: { bed: [0.7, 0.3], far: [1, 0.5] } }),
     blow: () => { const line = played("V-------".padEnd(32, ".")); return { bars: 2, over: way(), ...body(line), drums: stack(feet(line), hits({ crash: "X", china: "X" }, 8)), name: "one blow", heat: 0.95, bed: way(), air: slam }; },
@@ -135,9 +164,7 @@ export default function thall(rand) {
     const words = rand.shuffle(Object.keys(SAYS)).slice(0, many);
     return many > 2 ? words.toSpliced(rand.int(1, many - 1), 0, rand.pick("hush", "alone")) : words;
   };
-  // (It remembers as soon as it is broken, or only when all is over.)
-  const goes = grows(after), memory = rand.int(0, 1) * goes.length;
-  const plan = [rand.pick("fog", "cold", "behind", "count", "bells"), "seed", ...grows(before), "rush", "fall", ...goes.toSpliced(memory, 0, "remembers"), "home", "lower", rand.pick("off", "blow")];
+  const spans = [before, after], plan = arc.split(" ").flatMap((word) => (word === "+" ? grows(spans.shift()) : rand.pick(ONE_OF[word] ?? [word]))).filter((word) => word !== "none");
   const scenes = plan.map((word) => Object.fromEntries(Object.entries({ bars: 4, ...(word in SAYS ? says(word) : SCENES[word]()) }).filter(([, x]) => x)));
 
   return song({

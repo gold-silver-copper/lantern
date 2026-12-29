@@ -98,11 +98,11 @@ export class Riff {
 const steps = (text) => ({ len: text.length / 4, events: heard(text).map((e) => ({ at: e.at / 4, degree: e.mute ? -2 : 1 + e.fret + e.bend })) });
 /**
  * How far apart two riffs are. An ear goes by two clocks: where a stroke is in its cell, and
- * where it is in the bar. A cell that has got longer at its end is all over the bar and
+ * where it is in the bar. (The shorter cell goes on from its beginning: said twice it is the same.) A cell that has got longer at its end is all over the bar and
  * still that cell.
  */
 export function strange(x, y) {
-  const long = Math.max(x.cell.length, y.cell.length), [cells, bars] = [[x, y].map((r) => steps(r.cell.padEnd(long, "."))), [x, y].map((r) => steps(r.text.slice(0, 64) + r.text.slice(112)))];
+  const long = Math.max(x.cell.length, y.cell.length), [cells, bars] = [[x, y].map((r) => steps(r.cell.padEnd(long, r.cell))), [x, y].map((r) => steps(r.text.slice(0, 64) + r.text.slice(112)))];
   return (unlike(...cells) + unlike(...bars)) / 2;
 }
 
@@ -143,9 +143,9 @@ function rung(said, long) {
   const marks = (said.match(/[\^_]/g) ?? []).slice(0, long - 1).join("");
   return (said[0] === "x" ? "0" : said[0]).padEnd(long - marks.length, "-") + marks;
 }
-/** A cell with only its `keep` heaviest strokes, each where it was, ringing over what is gone; a short one waits as long again. */
+/** A cell with only its `keep` heaviest strokes, and never more than half of them, each where it was, ringing over what is gone; a short one waits as long again. */
 function bared(cell, keep) {
-  const stay = heard(cell).sort((a, b) => heft(b) - heft(a)).slice(0, keep).sort((a, b) => a.at - b.at), long = cell.length > LONGEST / 2 ? cell.length : 2 * cell.length;
+  const all = heard(cell), stay = all.toSorted((a, b) => heft(b) - heft(a)).slice(0, Math.max(2, Math.min(keep, Math.ceil(all.length / 2)))).sort((a, b) => a.at - b.at), long = cell.length > LONGEST / 2 ? cell.length : 2 * cell.length;
   return stay.map((e, i) => { const room = (stay[i + 1]?.at ?? long) - e.at; return rung(e.said, Math.min(6, room)).padEnd(room, "."); }).join("");
 }
 
@@ -184,7 +184,7 @@ const ANY = ["one of", 1, 2, 3, 4, 5, 6];
 /** What thall does to a riff. A `weight` over 1 is what it is known for: to go on with what was begun. */
 export const STROKES = [
   { name: "waits one longer", from: "?x", to: ["waits", "?x", ANY], weight: 1.4 },
-  { name: "waits longer still", from: ["waits", "?x", "?i"], to: ["waits", ["waits", "?x", "?i"], "?i"], weight: 1.8 },
+  { name: "waits longer still", from: ["waits", "?x", "?i"], to: ["waits", ["waits", "?x", "?i"], "?i"], weight: 1.4 },
   { name: "gives one back", from: "?x", to: ["hurries", "?x", ANY] },
   { name: "pushes an accent", from: "?x", to: ["pushes", "?x", ANY] },
   { name: "pulls an accent", from: "?x", to: ["pulls", "?x", ANY] },
@@ -192,9 +192,9 @@ export const STROKES = [
   { name: "loses its tail", from: "?x", to: ["loses", "?x", ["one of", 1, 1, 2]] },
   { name: "begins elsewhere", from: "?x", to: ["begins", "?x", ["one of", 1, 2, 3]] },
   { name: "bends", from: "?x", to: ["bends", "?x", ["one of", 0, 1, 2, 3, 4, 5], ["one of", 1, -1, -1]], weight: 1.3 },
-  { name: "bends further", from: ["bends", "?x", "?i", "?way"], to: ["bends", ["bends", "?x", "?i", "?way"], "?i", "?way"], weight: 2 },
+  { name: "bends further", from: ["bends", "?x", "?i", "?way"], to: ["bends", ["bends", "?x", "?i", "?way"], "?i", "?way"], weight: 1.6 },
   { name: "learns a note", from: "?x", to: ["frets", "?x", ANY, ["one of", 1, 1, 3, 6]] },
-  { name: "climbs further", from: ["frets", "?x", "?i", "?by"], to: ["frets", ["frets", "?x", "?i", "?by"], "?i", "?by"], weight: 1.6 },
+  { name: "climbs further", from: ["frets", "?x", "?i", "?by"], to: ["frets", ["frets", "?x", "?i", "?by"], "?i", "?by"] },
   { name: "cries from up the neck", from: "?x", to: ["frets", "?x", ANY, ["one of", 12, 13, 18]] },
   { name: "slides home", from: "?x", to: ["slides", "?x", ANY] },
   { name: "leaves one out", from: "?x", to: ["rests", "?x", ANY] },
@@ -235,12 +235,14 @@ export const PLATES = [
   { name: "answers itself", from: "?x", to: ["then", "?x", ["late", "?x", 1 / 2]] },
   { name: "stutters", from: "?x", to: ["then", "?x", ["twice", "?x"]] },
   { name: "lets one ring", from: "?x", to: ["half", "?x"] },
+  { name: "learns a note", from: "?x", to: ["both", "?x", ["again", "?x", ["one of", 3 / 4, 3 / 2, 5 / 2]]] },
+  { name: "pushes an accent", from: "?x", to: ["then", "?x", ["again", "?x", ["one of", 3 / 2, 5 / 4]]] },
+  { name: "waits longer still", from: ["again", "?x", "?n"], to: ["again", ["late", "?x", 1 / 2], "?n"] },
 ];
 export const ECHOES = [
   { name: "waits one longer", from: "?x", to: ["late", "?x", ["one of", 1 / 2, 1]] },
   { name: "goes over the bar line", from: "?x", to: ["again", "?x", ["one of", 5 / 2, 7 / 2, 9 / 2, 11 / 2]] },
   { name: "comes home", from: ["again", "?x", "?n"], to: "?x" },
-  { name: "eats its own end", from: "?x", to: ["sticks", "?x", ["one of", 1, 3 / 2]] },
   { name: "begins elsewhere", from: "?x", to: ["swap", "?x"] },
   { name: "bends", from: "?x", to: ["then", "?x", ["up", "?x", -1]] },
   { name: "bends further", from: ["up", "?x", "?n"], to: ["up", ["up", "?x", "?n"], -1] },
@@ -250,8 +252,8 @@ export const ECHOES = [
   { name: "lets one ring", from: "?x", to: ["half", "?x"] },
   { name: "answers itself", from: "?x", to: ["then", "?x", ["turn", "?x"]] },
 ];
-/** Who sings may do what any tune does, and one thing more: he takes the riff's own gaps. */
-const SUNG = [...RULES, { name: "sings the riff's gaps", from: "?x", to: ["sung", "?x", "far"], weight: 1.5 }];
+/** Who sings may do what any tune does, but not stick at its end; and one thing more: he takes the riff's own gaps. */
+const SUNG = [...RULES.filter((r) => r.name !== "changes its end"), { name: "sings the riff's gaps", from: "?x", to: ["sung", "?x", "far"], weight: 2 }];
 
 // ---- Who judges ----
 
@@ -261,7 +263,8 @@ const over = (x, most) => Math.max(0, x - most), outside = (x, low, high) => Mat
  * How well one nods to a riff, from its text. What comes again is a groove: two gaps and
  * the three strokes about them that were heard before. Random strokes hardly ever come
  * again. It leans off the beat but not away from it, has long gaps and short ones, holes,
- * one or two places one can hum, and `busy` is how many of its sixteenths are struck.
+ * one or two places one can hum, and `busy` is how many of its sixteenths are struck. And
+ * what is said again has to be worth it: three strokes round and round are a machine.
  */
 export function nods(text, { busy = 0.42 } = {}) {
   const all = heard(text.slice(0, 48)), n = all.length;
@@ -277,7 +280,7 @@ export function nods(text, { busy = 0.42 } = {}) {
   for (const gap of gaps) { run = gap === 1 ? run + 1 : 0; longest = Math.max(longest, run); }
   const silent = 1 - all.reduce((s, e) => s + e.long, 0) / 48, off = share((e) => e.at % 4 !== 0);
   return 2.5 * Math.min(0.7, again / (n - 2)) - (all[0].at ? 1.5 : 0) + (all.some((e) => e.long > 2) ? 0.3 : 0)
-    - 5 * Math.abs(n / 48 - busy) - 2 * outside(silent, 0.1, 0.75) - 2 * outside(off, 0.3, 0.8)
+    - 0.3 * over(Math.round(12 * busy), seen.size) - (notes ? 0 : 0.8) - 5 * Math.abs(n / 48 - busy) - 2 * outside(silent, 0.1, 0.75) - 2 * outside(off, 0.3, 0.8)
     - (kinds === 1 ? 1.2 : 0) - 0.3 * over(kinds, 5) - 0.4 * over(longest, 4)
     - 4 * outside(share((e) => e.fret > 0), 0.06, 0.34) - 0.3 * over(notes, 3) - 3 * over(share((e) => e.fret > 11), 0.15) - 2 * over(share((e) => e.bend), 0.4);
 }
@@ -289,7 +292,7 @@ export function steady(line) {
   const at = [...new Set(line.events.map((e) => Number(e.at)))].sort((a, b) => a - b), count = new Map();
   if (at.length < 4) return -4;
   for (let i = 1; i < at.length; i++) count.set(at[i] - at[i - 1], (count.get(at[i] - at[i - 1]) ?? 0) + 1);
-  return 2 * Math.min(0.7, Math.max(...count.values()) / at.length) - 2 * outside(at.length / line.len, 0.4, 3) - 0.3 * over(count.size, 3);
+  return 2 * Math.min(0.7, Math.max(...count.values()) / at.length) - 2 * outside(at.length / line.len, 0.4, 2.2) - 0.3 * over(count.size, 3);
 }
 
 /** How much of a line is not of its chords. */
@@ -301,6 +304,9 @@ export function haunts(line, { way }) {
   const [low, high] = [Math.min(...d), Math.max(...d)];
   return -4 * outside(many, 0.25, 1.3) - 4 * outside(rubbing(line, way), 0.12, 0.45) - over(1, low) - over(high, 14) - 0.4 * over(high - low, 10) + 0.12 * Math.min(6, new Set(d).size);
 }
+
+/** How often a line says the note it has just said. */
+const repeated = (line) => line.events.filter((e, i, all) => i && e.degree === all[i - 1].degree).length / line.events.length;
 
 // ---- Seeds ----
 
@@ -318,14 +324,14 @@ export function seeded(rand, { long, busy, air = 0.35 }) {
   return best(40, draw, (x) => nods(x.text, { busy }));
 }
 
-/** A cell on a clean guitar, so many times slower: what is struck goes through the chord there, and what one hums rubs against it, a step over its root. */
-export function echo(cell, way, slow) {
+/** A cell on a clean guitar, so many times slower: what is struck goes through the chord there in its `order`, and what one hums rubs against it, a step over its root. */
+export function echo(cell, way, slow, order = [0, 2, 1]) {
   const each = q(slow).over(4), long = each.times(cell.length), struck = heard(cell), open = struck.filter((e) => !e.mute), all = open.length ? open : struck, events = [];
   for (let from = q(0), k = 0; from < 32; from = from.plus(long)) for (const e of all) {
     const at = from.plus(each.times(e.at));
     if (at >= 32) break;
     const chord = chordAt(way, Number(at)), rubs = e.fret || e.bend;
-    events.push({ at, degree: rubs ? chord[0] + 1 + (e.fret > 11 ? 7 : 0) : chord[[0, 2, 1][k++ % 3]] });
+    events.push({ at, degree: rubs ? chord[0] + 1 + (e.fret > 11 ? 7 : 0) : chord[order[k++ % order.length]] });
   }
   const [first] = events, waits = first.at > 0 ? `-:${first.at} ` : "";
   return notes(waits + events.map((e, i) => `${e.degree}:${(events[i + 1]?.at ?? q(32)).minus(e.at)}`).join(" "));
@@ -342,18 +348,20 @@ export function echo(cell, way, slow) {
 export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   const habits = new Map(), learnt = [], seed = seeded(rand, { long: rand.pick(longs), busy });
   const rules = STROKES.map((r) => (fond.includes(r.name) ? { ...r, weight: (r.weight ?? 1) + 1 } : r));
-  const riffs = (name, start, more) => grown(rand.fork(name), start, { env: { seed }, moves: TURNS, rules, habits, learnt, apart: strange, most: 60, good: (x) => nods(x.text, { busy }), ...more });
-  const slow = riffs("slow", "seed", { many: before + 1, near: [0.05, 0.32], reach: 0.4 });
+  const riffs = (name, start, more) => grown(rand.fork(name), start, { env: { seed }, moves: TURNS, rules, habits, learnt, apart: strange, falls: 0.7, most: 60, good: (x) => nods(x.text, { busy }), ...more });
+  const slow = riffs("slow", "seed", { many: before + 1, near: [0.1, 0.34], reach: 0.45 });
   const rush = riffs("rush", slow.at(-1).term, { many: 4, near: [0.12, 0.5], reach: 0.55 });
   const late = riffs("late", rush.at(-1).term, { many: after + 1, near: [0.08, 0.42], reach: 0.5, rules: turned(rules, habits), good: (x) => nods(x.text, { busy }) + 1.5 * strange(x, seed) });
   const became = late.at(-1), left = riffs("left", ["bares", became.term, 3], { many: 4, near: [0.08, 0.5], reach: 0.6, rules: FALLS, learnt: [], good: (x) => nods(x.text, { busy: 0.14 }) + 1.5 * kin(x, became.line) });
 
-  const others = (name, start, env, more) => grown(rand.fork(name), start, { env, habits, many: 5, tries: 14, ...more });
-  const plates = others("plates", "hand", { hand: hits({ hat: "x".padEnd(every, "-") }).loop(32) }, { rules: PLATES, good: steady, reach: 0.6, near: [0.05, 0.55] });
-  const drawn = rand.pick(2, 3, 4), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn) }, { way, rules: ECHOES, good: haunts, many });
+  const others = (name, start, env, more) => grown(rand.fork(name), start, { env, habits, falls: 0.5, many: 5, tries: 14, ...more });
+  // (Nobody has all the ideas there are: which, is the song's own.)
+  const knows = (rules) => rand.shuffle(rules).slice(0, 7);
+  const plates = others("plates", "hand", { hand: hits({ hat: "x".padEnd(every, "-") }).loop(32) }, { rules: knows(PLATES), good: steady, reach: 0.6, near: [0.05, 0.55] });
+  const drawn = rand.pick(2, 3, 4), order = rand.pick([0, 2, 1], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 0, 1]), ideas = knows(ECHOES), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn, order) }, { way, rules: ideas, good: haunts, many });
   const echoes = [clean("echo", seed, ways[0], before + 1), clean("echoes", became.line, ways[1], after + 1)];
   const tune = plaint(rand.fork("tune"), ways[0], { rhythms: RHYTHMS.broad, middle: 6, leap: 0.4, still: true }).means("aches");
-  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: SUNG, many: 4, near: [0.05, 0.4], good: (x) => singable(x) - x.events.filter((e) => e.degree < -2 || e.degree > 14).length });
+  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: SUNG, many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - x.events.filter((e) => e.degree < -2 || e.degree > 14).length });
   return { habits, learnt, seed, slow, rush, late, left, plates, echoes, tunes };
 }
 
@@ -363,6 +371,9 @@ export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
 export const body = (line) => ({ riff: line, wall: wider(line), bass: floor(line), sub: floor(line) });
 /** What rings in it a fifth wider: the other guitarist's hand. */
 const wider = (line) => line.and(line.events.filter((e) => e.dur >= 1 && !e.semis && !e.bend).map((e) => ({ ...e, semis: 7 })));
+
+/** Two guitars that finish each other's bars: each has every other half of one, and what he strikes there he lets ring. */
+export const parted = (line) => [0, 1].map((k) => line.filter((e) => Math.floor(e.at / 2) % 2 === k));
 
 /** The first sixteenths of a cell said on the skins: what is choked on the snare, what is held on the toms, and down. */
 function spoken(cell, long) {

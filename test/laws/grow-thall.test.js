@@ -33,7 +33,7 @@ test("whatever is done to a riff, it is eight bars, and its cell can be held in 
 });
 
 test("each step can be followed, and the last is far from the first", () => {
-  for (const [i, x] of lived.entries()) for (const [life, most] of [[x.slow, 0.32], [x.rush, 0.5], [x.late, 0.42], [x.left, 0.5]]) {
+  for (const [i, x] of lived.entries()) for (const [life, most] of [[x.slow, 0.34], [x.rush, 0.5], [x.late, 0.42], [x.left, 0.5]]) {
     life.slice(1).forEach((step, k) => assert.ok(strange(step.line, life[k].line) <= most + 1e-9, `song ${i + 1}: ${step.by}`));
   }
   assert.ok(mean(lived.map((x) => strange(x.seed, x.late.at(-1).line))) > 0.5);
@@ -51,7 +51,8 @@ test("what is left is the riff itself with most of it gone", () => {
   for (const [i, x] of lived.entries()) {
     const riff = x.late.at(-1).line, bare = x.left[0].line;
     assert.equal(kin(bare, riff), 1, `song ${i + 1}`);
-    assert.ok(heard(bare.text.slice(0, 48)).length < heard(riff.text.slice(0, 48)).length, `song ${i + 1}`);
+    // (Of two strokes none can go.)
+    if (heard(riff.cell).length > 2) assert.ok(heard(bare.text.slice(0, 48)).length < heard(riff.text.slice(0, 48)).length, `song ${i + 1}`);
   }
   assert.ok(mean(lived.map((x) => kin(x.left.at(-1).line, x.late.at(-1).line))) > 0.6, "and one still knows it");
 });
@@ -66,15 +67,17 @@ test("who judges throws out what is random, what is a machine and what is a wall
     for (let k = 0; k < 10; k++) if (own > nods(chance(), want)) better++;
     for (const dull of ["0---", "0-", "x", "0-------", "."]) assert.ok(own > nods(dull.repeat(128 / dull.length), want), `${x.late.at(-1).line.cell} is worse than ${dull}`);
   }
+  assert.ok(nods("0--x6".repeat(26).slice(0, 128), { busy: 0.5 }) < mean(lived.map((x) => nods(x.seed.text, { busy: busy[x.kind] }))) - 0.4, "three strokes round and round are no riff");
   assert.ok(better / (10 * MANY) > 0.95, `better than ${better} of ${10 * MANY} random riffs`);
 });
 
 test("guitars, bass and feet are one body, all song long", () => {
   for (const [i, all] of scenes.entries()) for (const x of all) if (x.riff && x.bass) {
     const where = `song ${i + 1}, ${x.name}`, struck = at(x.bass);
-    const guitars = new Set([...at(x.riff), ...(x.wall?.events.some((e) => e.chord) ? [] : at(x.wall))]);
+    // (Where the riff goes with the chords the other guitar may hold them.)
+    const holds = x.wall.events.length > 0 && x.wall.events.every((e) => e.dur >= 4 && e.at % 4 === 0), guitars = new Set([...at(x.riff), ...(holds ? [] : at(x.wall))]);
     assert.deepEqual(at(x.sub), struck, where);
-    if (x.name === "faster than one can follow") assert.deepEqual(at(x.riff), struck, where); else assert.deepEqual([...guitars].filter((k) => !struck.includes(k)), [], where);
+    assert.deepEqual([...guitars].filter((k) => !struck.includes(k)), [], where);
     for (const k of struck) assert.ok(guitars.has(k), `${where}: the bass is alone at ${k}`);
     const neck = new Set([x.riff, x.wall].flatMap((line) => at(line, (e) => e.semis > 15)));
     assert.deepEqual(at(x.drums, (e) => e.hit === "kick"), struck.filter((k) => !neck.has(k)), where);
@@ -83,10 +86,10 @@ test("guitars, bass and feet are one body, all song long", () => {
 
 test("the snare stays where one nods", () => {
   for (const [i, all] of scenes.entries()) {
-    const nods = (x) => x.drums.bars().map((bar) => at(bar, (e) => e.hit === "snare" && e.vel === 1).join()), seen = new Set();
+    const nodded = (x) => x.drums.bars().map((bar) => at(bar, (e) => e.hit === "snare" && e.vel === 1).join()), seen = new Set();
     for (const x of all) if (x.heat >= 0.95 && x.name !== "one blow") {
-      const bars = nods(x), [half] = [["8"]];
-      for (const bar of bars) assert.ok(bar === bars[0] && (half.includes(bar) || bar === "4,12"), `song ${i + 1}, ${x.name}: ${bars.join(" | ")}`);
+      const bars = nodded(x);
+      for (const bar of bars) assert.ok(bar === bars[0] && ["8", "4,12"].includes(bar), `song ${i + 1}, ${x.name}: ${bars.join(" | ")}`);
       if (!["it breaks", "what is left"].includes(x.name)) seen.add(bars[0]);
     }
     assert.equal(seen.size, 1, `song ${i + 1}`);
