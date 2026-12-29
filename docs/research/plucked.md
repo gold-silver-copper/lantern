@@ -72,8 +72,15 @@ Only what was opened is here; of the long theses, the chapters named. *Used* is 
 ## Recordings that taught as much as papers
 
 - **Marshall JVM 410H (CC BY 4.0), [Zenodo 7970723](https://zenodo.org/records/7970723).** One guitar's signal, and what the amplifier made of it, at many settings of its knobs (four gains were used).
-  Ours, fed the same, was 5.4 from it (the distance of `test/like.js`); fitted on half the passages it is 2.6 from the other half, with the same crest (9.6 dB), and nearer at gains it was not fitted to (6.0 to 3.9, 5.9 to 4.2). It clips in one place, after 12 dB of lift over 720 Hz, not a little in three.
-  *Still to do:* our rigs.
+  Ours, fed the same, was 5.4 from it (the distance of `test/like.js`); with its valves driven otherwise, so that the second clips
+  alone, and its knobs fitted on half the passages, 2.6 from the other half. That was no fair comparison: the 5.4 was an amp whose
+  knobs nobody had turned to the Marshall. What the other drive is worth by itself on the Marshall was not measured.
+- **FreePats' FSBS through two other rigs (CC0): the two amps fairly.** Each was given the same turns of its knobs on half the notes
+  and was told on the other half: 5.39 the old and 5.25 the new on the first rig, 5.42 and 5.48 on the second, 5.41 and 5.37 in the
+  mean. A draw: the gain above was the tuning. With its rigs turned back to the old balance (within 1.1 dB in every band of three
+  songs) it costs the same (0.98 to 1.01).
+  *Undecided, on the branch `inst/plucked-amp`:* the owner hears the two side by side. If he takes it, `black` stands 1.1 dB too loud
+  and `lead` 0.7.
 - **Guitar-TECHS (CC BY 4.0), [arXiv 2501.03720](https://arxiv.org/abs/2501.03720).** Direct signal and miked box at once: flat to 600 Hz, 5 dB down from 700 to 1600, up again to 5 kHz, then a cliff. Ours has its peak at 2.5 kHz.
   *Still to do:* our box.
 - **FreePats' FSBS and Karoryfer's guitars (CC0).** `clean` had been fitted to two players with the tone turned down and was dull over the ninth fret: 1.38 on two guitars it had never met. Fitted to the bridge pickup alone it is 1.08 on them.
@@ -81,7 +88,7 @@ Only what was opened is here; of the long theses, the chapters named. *Used* is 
 
 ## What our models still leave out, the most audible first
 
-1. The amplifier's one hard knee, and a box as measured.
+1. A box as measured.
 2. The bloom of sitar and tanpura; theirs dies some 2 dB a second too soon still.
 3. The harpist's place and finger, the doubled partial, the glide.
 4. Notes that fall as fast as the body lets them, each its own.
