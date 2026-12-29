@@ -180,7 +180,7 @@ export class Singer {
     this.depth = this.vib.deep * (1 + 0.15 * today(2)); this.waits = this.vib.waits * (1 + 0.3 * today(3)) * rate; this.heat = heat;
     if (!tied) {
       this.turn = (1 + today(6)) / 2;
-      if (!sounds) { this.hz = this.goal; this.going = 0; this.phase = own(this.sang, 9); this.press = this.caught = 0; this.wait = Math.round(this.late * (1 + 0.4 * today(4))); this.deep = 0; }
+      if (!sounds) { this.hz = this.goal; this.going = 0; this.phase = (1 + today(9)) / 2; this.press = this.caught = 0; this.wait = Math.round(this.late * (1 + 0.4 * today(4))); this.deep = 0; }
       else { this.wait = 0; this.caught *= 0.25; this.press *= 0.6; if (Math.abs(this.hz / this.goal - 1) < 0.02 || this.machine) this.hz = this.goal; this.deep *= 0.3; }
       this.under = this.habit.scoop * (1 + 0.6 * today(5)) * (sounds ? 0.3 : 1) * (1.2 - 0.6 * vel);
     } else { this.wait = 0; this.deep *= 0.6; }

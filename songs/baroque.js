@@ -86,7 +86,7 @@ function fugue(rand, key) {
       const own = suspended(rand, against(rand, [line], rhythm, { scale: k.all, chord, from: parts.last[voice], low, high }), [line], 0.8);
       mate = own.map((n) => ({ at: n.at, long: n.long, step: k.all.indexOf(n.midi) - base }));
     }
-    const octaves = [-21, -14, -7, 0, 7, 14, 21].map((o) => mate.map((n) => ({ at: n.at, long: n.long, midi: k.all[base + n.step + o] })));
+    const octaves = [-21, -14, -7, 0, 7, 14, 21].map((o) => mate.map((n) => ({ at: n.at, long: n.long, degree: line[0].degree + n.step, midi: k.all[base + n.step + o] })));
     const fits = octaves.filter((l) => l.every((n) => n.midi >= low - 2 && n.midi <= high + 2)).map((l) => [l, friction(l, [line])]);
     return fits.reduce((a, b) => (b[1] < a[1] ? b : a), [null, 2])[0];
   };
