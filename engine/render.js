@@ -17,8 +17,7 @@ class Master {
     // (Under 110 Hz both sides are one: a floor has no left and right.)
     this.floor = [new Biquad(rate, "high", 110, 0.541), new Biquad(rate, "high", 110, 1.307)];
     this.tops = [new Biquad(rate, "shelf", 6000, 0.6, top), new Biquad(rate, "shelf", 6000, 0.6, top)];
-    this.lows = [new Svf(rate), new Svf(rate)];
-    for (const f of this.lows) f.set(24, 0.7);
+    this.lows = [new Svf(rate, 24), new Svf(rate, 24)];
     this.level = 0; this.limit = 1; this.held = 0;
     this.rise = keep(0.012, rate); this.fall = keep(0.16, rate);
     this.back = keep(0.07, rate);
@@ -69,7 +68,7 @@ const WIDE = TRACE * (BLOCK / THIN);
 class Strip {
   constructor(name, p, of, { rate, bpm, events, sections }) {
     Object.assign(this, { name, p, of, inst: of.make({ rate, bpm }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, quiet: 1e9 });
-    const gain = db(of.level + of.trim), filters = (f) => [0, 1].map(() => { const x = new Svf(rate); x.set(f, 0.7); return x; });
+    const gain = db(of.level + of.trim), filters = (f) => [new Svf(rate, f), new Svf(rate, f)];
     this.left = gain * Math.min(1, 1 - of.pan); this.right = gain * Math.min(1, 1 + of.pan);
     this.room = of.room > -50 ? db(of.room) : 0; this.echo = of.echo > -50 ? db(of.echo) : 0;
     this.cuts = of.cut > 20 ? filters(of.cut) : null; this.lids = filters(1000);
@@ -144,7 +143,7 @@ export class Renderer {
     this.later = this.strips.flatMap((s) => s.inst.ready?.(s.events, start - BEFORE * rate) ?? []);
     for (const s of this.strips) s.seek(this.at);
     this.scope = new Int8Array(players.length * WIDE);
-    this.reverb = new Room(rate, m.room ?? 2.2, m.dark ?? 0.4, m.size ?? 1.1);
+    this.reverb = new Room(rate, m.room ?? 2.2, m.dark ?? 0.4, m.size ?? 1.1, this.at);
     this.echoes = new Echo(rate, (60 / bpm) * (m.echo ?? 0.75), m.again ?? 0.42);
     this.master = new Master(rate, m);
     // The mix, a strip, what goes to the room and to the echo; how hard the drums strike, and how far the others give way.
