@@ -131,6 +131,22 @@ test("a pan is one guitarist, and the one across is another", () => {
   assert.notDeepEqual(A, B, "two takes are wide");
 });
 
+test("a slur goes on: as loud as it would have been, on the new note, with no new stroke", () => {
+  for (const [name, a, b] of [["lead", 64, 66], ["lead", 64, 69], ["nylon", 60, 62], ["steel", 60, 65], ["sitar", 60, 65], ["oud", 55, 57], ["clean", 60, 62]]) {
+    const x = mono(play(ALL[name](), [{ midi: a, long: 0.6, slide: true }, { at: 0.6, midi: b, long: 0.6 }], 1.2));
+    // (Against the same string left to ring: an oud's dies fast by itself.)
+    const rings = mono(play(ALL[name](), [{ midi: a, long: 1.2 }], 1.2));
+    assert.ok(db(rms(x, 0.65, 0.8)) > db(rms(rings, 0.65, 0.8)) - 7, `${name}: ${db(rms(rings, 0.65, 0.8)).toFixed(0)} dB left to ring, ${db(rms(x, 0.65, 0.8)).toFixed(0)} slurred`);
+    const cents = off(x, hz(b), 0.72, name === "lead" ? 0.88 : 1.15);
+    assert.ok(Math.abs(cents) <= 12, `${name} goes to ${b} and is ${cents} cents off`);
+  }
+});
+
+test("crunch cleans up under a soft hand", () => {
+  const [soft, hard] = [0.15, 1].map((vel) => mono(play(guitar("crunch"), [{ midi: 40, vel }], 1)));
+  assert.ok(db(rms(hard, 0.05, 0.5)) > db(rms(soft, 0.05, 0.5)) + 4 && bright(hard, 0.05, 0.5) > 1.2 * bright(soft, 0.05, 0.5), `${bright(soft, 0.05, 0.5).toFixed(0)} Hz soft, ${bright(hard, 0.05, 0.5).toFixed(0)} hard`);
+});
+
 test("a bend gets where it is sent, in tune", () => {
   for (const [kind, midi, bend] of [["lead", 64, 2], ["thall", 40, -5], ["bass", 40, -5], ["sitar", 60, 3]]) {
     const x = mono(play(ALL[kind](kind === "lead" ? { rig: { one: "still" } } : {}), [{ midi, long: 1.6, bend }], 1.6));
