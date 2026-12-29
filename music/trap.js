@@ -21,8 +21,8 @@ import { mod, q } from "./time.js";
 
 /** What begins in each bar. */
 const barred = (x) => Array.from({ length: Math.ceil(x.len / 4) }, (_, b) => x.events.filter((e) => e.at >= 4 * b && e.at < 4 * b + 4));
-/** The last of every so many bars through `f`, which is told where the bar begins; an empty one stays so. */
-const each = (x, every, f) => new Phrase(barred(x).flatMap((own, b) => (own.length && b % every === every - 1 ? f(own, 4 * b) : own)), x.len);
+/** Some bars through `f`, which is told where the bar begins: `which` names them, 24 is the second and the fourth. An empty one stays so. */
+const each = (x, which, f) => new Phrase(barred(x).flatMap((own, b) => (own.length && String(which).includes(b + 1) ? f(own, 4 * b) : own)), x.len);
 const last = (own, f) => own.map((e, i) => (i === own.length - 1 ? f(e) : e));
 /** A note without what it was told of how it goes on: none of that holds for a stroke cut out of it. */
 const bare = ({ slide, bend, hard, how, rev, ...e }) => e;
@@ -42,34 +42,47 @@ function rolls(_, x, at, long, n, lean) {
 /** Those of every genre, and trap's. */
 export const TRAP = {
   ...MOVES,
+  // (What is turned round has its last note first: here all go by who is first.)
+  back: { terms: 1, make: (_, x) => x.reverse().and([]) },
   rolls: { terms: 1, make: rolls },
   // A roll asks; half a line later another answers, thicker or thinner, and leans the other way.
   replies: { terms: 1, make: (_, x, at, long, n, lean) => rolls(_, rolls(_, x, at, long, n, lean), mod(at + 8, 16), long, n === 3 ? 4 : n === 4 ? 6 : 3, -lean) },
   // Half a bar in triplets, round and round what the bar has.
-  threes: { terms: 1, make: (_, x, every) => each(x, every, (own, from) => {
+  threes: { terms: 1, make: (_, x, which) => each(x, which, (own, from) => {
     const six = Array.from({ length: 6 }, (_, i) => ({ ...bare(own[i % own.length]), at: q(from).plus(q(i).over(3)), dur: q(1).over(3), ...(i === 0 && own[0].hard && { hard: true }) }));
     return [...six, ...own.filter((e) => e.at >= from + 2)];
   }) },
-  drops: { terms: 1, make: (_, x, every, nth) => each(x, every, (own) => (own.length > 1 ? own.filter((_, i) => i !== nth % own.length) : own)) },
+  drops: { terms: 1, make: (_, x, which, nth) => each(x, which, (own) => (own.length > 1 ? own.filter((_, i) => i !== nth % own.length) : own)) },
   // A leap of an octave at the end of a bar; of a hat, that it opens.
-  pops: { terms: 1, make: (_, x, every) => each(x, every, (own) => last(own, (e) => (e.hit === "hat" ? { ...e, hit: "open" } : e.hit ? { ...e, rate: 1.5 * (e.rate ?? 1) } : { ...e, degree: e.degree + 7 }))) },
-  ends: { terms: 1, make: (_, x, every, on) => each(x, every, (own) => last(own, (e) => (e.degree === undefined ? e : { ...e, degree: onto(e.degree, [on]) }))) },
-  holds: { terms: 1, make: (_, x, every) => each(x, every, (own, from) => last(own, (e) => ({ ...e, dur: q(from + 4).minus(e.at) }))) },
+  pops: { terms: 1, make: (_, x, which) => each(x, which, (own) => last(own, (e) => (e.hit === "hat" ? { ...e, hit: "open" } : e.hit ? { ...e, rate: 1.5 * (e.rate ?? 1) } : { ...e, degree: e.degree + 7 }))) },
+  ends: { terms: 1, make: (_, x, which, on) => each(x, which, (own) => last(own, (e) => (e.degree === undefined ? e : { ...e, degree: onto(e.degree, [on]) }))) },
+  // Its first beats again and again; or only half of it is said.
+  sticks: { terms: 1, make: (_, x, which, beats) => each(x, which, (own, from) => {
+    const said = own.filter((e) => e.at < from + beats).map((e) => (e.at.plus(e.dur) > from + beats ? { ...e, dur: q(from + beats).minus(e.at) } : e));
+    return said.length ? Array.from({ length: 4 / beats }, (_, k) => said.map((e) => ({ ...e, at: e.at.plus(k * beats) }))).flat() : own;
+  }) },
+  breathes: { terms: 1, make: (_, x, which) => each(x, which, (own, from) => { const said = own.filter((e) => e.at < from + 2); return said.length ? said.map((e) => (e.at.plus(e.dur) > from + 2 ? { ...e, dur: q(from + 2).minus(e.at) } : e)) : own; }) },
+  // Two steps up (`by` 1) or down (-1) to what the next bar begins with, where nothing begins in the last beat.
+  leads: { terms: 1, make: (_, x, which, by) => each(x, which, (own, from) => {
+    const next = x.events.find((e) => e.at >= from + 4) ?? x.events[0], till = from + 3;
+    if (own.some((e) => e.at >= till)) return own;
+    return [...own.map((e) => (e.at.plus(e.dur) > till ? { ...e, dur: q(till).minus(e.at) } : e)), ...[2, 1].map((far, i) => ({ ...bare(next), at: q(till).plus(q(i).over(2)), dur: q(1 / 2), degree: next.degree - by * far, vel: 0.6 + 0.1 * i }))];
+  }) },
   // Onto the chords there are then: `y` has their roots.
   fits: { terms: 2, make: (_, x, y) => x.map((e) => {
     const root = y.events.findLast((r) => r.at <= mod(e.at, y.len))?.degree;
     return root && !e.over && (e.at % 2 === 0 || e.dur >= 1) ? { ...e, degree: onto(e.degree, [root, root + 2, root + 4]) } : e;
   }) },
   // ---- Of an 808 ----
-  slides: { terms: 1, make: (_, x, every) => each(x, every, (own) => own.map((e, i) => (own[i + 1] && own[i + 1].degree !== e.degree ? { ...e, dur: own[i + 1].at.minus(e.at), slide: true } : e))) },
-  falls: { terms: 1, make: (_, x, every, by) => each(x, every, (own, from) => last(own, (e) => ({ ...e, dur: q(from + 4).minus(e.at), bend: by }))) },
+  slides: { terms: 1, make: (_, x, which) => each(x, which, (own) => own.map((e, i) => (own[i + 1] && own[i + 1].degree !== e.degree ? { ...e, dur: own[i + 1].at.minus(e.at), slide: true } : e))) },
+  falls: { terms: 1, make: (_, x, which, by) => each(x, which, (own, from) => last(own, (e) => ({ ...e, dur: q(from + 4).minus(e.at), bend: by }))) },
   // Silent where the other speaks, but for the first of a bar.
   leaves: { terms: 2, make: (_, x, y) => x.filter((e) => e.at % 4 === 0 || !y.events.some((o) => o.at.is(e.at))) },
   // Where the other holds his breath, two notes, the first slid into the second.
   fills: { terms: 2, make: (_, x, y, from, to) => holes(y).filter(([at]) => at % 4 && at % 0.5 === 0)
     .reduce((line, [at]) => cleared(line, at, at + 1).and(notes(`^${from}:1/2~ ^${to}:1/2`).events.map((e) => ({ ...e, at: e.at.plus(at) }))), x) },
-  // Every so manieth bar is the other's own, as low as this one is, each note slid out of the one before.
-  quotes: { terms: 2, make: (_, x, y, every) => each(x, every, (own, from) => {
+  // Some bars are the other's own, as low as this one is, each note slid out of the one before.
+  quotes: { terms: 2, make: (_, x, y, which) => each(x, which, (own, from) => {
     const said = y.slice(from, from + 4).events, down = 7 * Math.floor((Math.min(...said.map((e) => e.degree)) - 1) / 7);
     if (said.length < 2) return own;
     const slid = (e, next) => next?.at.is(e.at.plus(e.dur)) && next.degree !== e.degree;
@@ -86,22 +99,21 @@ export const TRAP = {
 const rule = (who, name, from, to, weight = 1) => ({ who: who.split(" "), name, from, to, weight });
 /** `tune`, `low` and `way` in a rule are what those are when it is used, `tune0` how the tune was at first. */
 export const RULES = [
-  rule("tune", "asks", "?x", ["ends", "?x", 2, ["one of", 2, 4, 5, 7]]),
+  rule("tune", "asks", "?x", ["ends", "?x", ["one of", 24, 13], ["one of", 2, 4, 5, 7]]),
   rule("tune", "comes home", "?x", ["ends", "?x", 4, ["one of", 1, 1, 5]]),
   rule("tune", "says it from elsewhere", "?x", ["then", "?x", ["up", "?x", ["one of", 1, 2, -1, -2, 3]]]),
   rule("tune", "says it upside down", "?x", ["then", "?x", ["turn", "?x"]]),
   rule("tune", "finds its chords", "?x", ["fits", "?x", "way"]),
   rule("tune", "is dressed", "?x", ["dress", "?x"]),
-  rule("tune", "holds its last word", "?x", ["holds", "?x", ["one of", 2, 4]]),
   rule("tune", "remembers", "?x", ["answers", "?x", "tune0", ["one of", 0, 0, 2, 7]]),
   rule("tune", "takes the 808's feet", "?x", ["then", "?x", ["sung", "?x", "low"]]),
 
   rule("low", "leaves the tune its room", "?x", ["leaves", "?x", "tune"]),
   rule("low", "answers the tune", "?x", ["fills", "?x", "tune", ["one of", 8, 5, 3], ["one of", 1, -2]]),
-  rule("low", "sings the tune", "?x", ["quotes", "?x", "tune", ["one of", 4, 4, 2]]),
+  rule("low", "sings the tune", "?x", ["quotes", "?x", "tune", ["one of", 4, 3, 24]]),
   rule("low", "walks as the tune does", "?x", ["then", "?x", ["sung", "?x", "tune"]]),
-  rule("low", "slides", "?x", ["slides", "?x", ["one of", 1, 2, 2]]),
-  rule("low", "falls", "?x", ["falls", "?x", ["one of", 2, 4], ["one of", -12, -7, -5]]),
+  rule("low", "slides", "?x", ["slides", "?x", ["one of", 13, 24, 4, 1234]]),
+  rule("low", "falls", "?x", ["falls", "?x", ["one of", 24, 4, 2], ["one of", -12, -7, -5]]),
 
   rule("hats", "rolls", "?x", ["rolls", "?x", ["one of", 1, 3, 7, 7, 11, 15, 15], ["one of", 1 / 2, 1, 1], ["one of", 3, 4, 6, 8], ["one of", -7, -4, 5, 9]]),
   rule("hats", "holds its breath before the clap", "?x", ["hush", "?x", ["one of", 1, 3 / 2, 5 / 2], ["one of", 1 / 2, 1]]),
@@ -111,11 +123,12 @@ export const RULES = [
 
   rule("tune low talk", "rolls", "?x", ["rolls", "?x", ["one of", 3, 7, 11, 15], ["one of", 1 / 2, 1], ["one of", 3, 4], ["one of", -7, -4, 5, 9]]),
   rule("tune low hats talk", "answers its roll", ["rolls", "?x", "?at", "?long", "?n", "?lean"], ["replies", "?x", "?at", "?long", "?n", "?lean"], 1.6),
-  rule("tune low hats talk", "goes in threes", "?x", ["threes", "?x", ["one of", 2, 4]]),
-  rule("tune low hats talk", "leaves a word out", "?x", ["drops", "?x", ["one of", 1, 2, 4], ["one of", 1, 2, 3]]),
-  rule("tune low hats talk", "leaps", "?x", ["pops", "?x", ["one of", 2, 4]]),
-  rule("tune low hats talk", "changes its end", "?x", ["sticks", "?x", ["one of", 1, 2]]),
-  rule("tune low talk", "holds its breath", "?x", ["breathes", "?x"]),
+  rule("tune low hats talk", "goes in threes", "?x", ["threes", "?x", ["one of", 24, 4, 13, 3]]),
+  rule("tune low hats talk", "leaves a word out", "?x", ["drops", "?x", ["one of", 24, 4, 13, 3], ["one of", 1, 2, 3]], 0.4),
+  rule("tune low hats talk", "leaps", "?x", ["pops", "?x", ["one of", 24, 4, 13, 1]]),
+  rule("tune low hats talk", "changes its end", "?x", ["sticks", "?x", ["one of", 4, 4, 24, 2], ["one of", 1, 2]]),
+  rule("tune low talk", "holds its breath", "?x", ["breathes", "?x", ["one of", 24, 4, 3]], 0.6),
+  rule("tune low", "runs up to it", "?x", ["leads", "?x", ["one of", 4, 2, 24, 13], ["one of", 1, 1, -1]], 1.4),
   rule("tune talk", "comes late", "?x", ["late", "?x", ["one of", 1 / 2, 1, 2]]),
   rule("tune low hats talk way", "changes places", "?x", ["swap", "?x"]),
   rule("tune low hats talk", "is stood on its head", ["then", "?x", "?y"], ["then", "?y", "?x"]),
@@ -140,6 +153,15 @@ const again = (bars) => {
   return said.filter((s, i) => s && said.some((o, k) => k !== i && o === s)).length / said.length;
 };
 
+/** Bars in which next to nothing is left. */
+const worn = (bars) => bars.filter((b) => b.length < 2).length;
+/** The most times on end that one note is said, rolls aside. */
+function hammered(all) {
+  let [run, most] = [0, 0];
+  all.forEach((e, i) => { run = e.dur >= 1 / 3 && e.degree === all[i - 1]?.degree ? run + 1 : 1; most = Math.max(most, run); });
+  return most;
+}
+
 /** For each bar's chord, how badly each step of the key sits on it: a semitone beside one of its notes hurts. */
 export function rubs(way, scale) {
   const apart = (a, b) => { const x = mod(a - b, 12); return Math.min(x, 12 - x); };
@@ -163,11 +185,11 @@ function hummable(x, { hum, sour, kind }) {
   if (all.length < 4) return -20;
   const air = holes(x).reduce((s, [, long]) => s + long, 0) / x.len, quick = all.filter((e) => e.dur < 1 / 3).length, high = Math.max(...d), low = Math.min(...d);
   let good = 3 * Math.min(0.75, again(bars)) + 2 * Math.min(0.75, bars.filter((b) => signed(b, sign)).length / bars.length);
-  good -= 2.5 * hurts(x, sour) + 4 * outside(air, kind.air, 0.7) + 1.5 * outside(all.length / x.len, kind.much - 0.35, kind.much + 0.5) + 0.2 * Math.max(0, quick - 7);
+  good -= 2.5 * hurts(x, sour) + 4 * outside(air, kind.air, 0.7) + 1.5 * outside(all.length / x.len, kind.much - 0.2, kind.much + 0.5) + 0.2 * Math.max(0, quick - 7) + 1.2 * worn(bars);
   good -= 0.5 * outside(high - low, 3, 9) + 0.5 * outside(mean(d), kind.middle - 3, kind.middle + 3) + 2 * Math.max(0, high - kind.middle - 8) + 2 * Math.max(0, kind.middle - 8 - low);
   // (An octave is a leap one can sing.)
   good -= 0.7 * goes.filter((s) => Math.abs(s) > 5 && Math.abs(s) !== 7).length + 0.5 * outside(new Set(d.map((v) => mod(v, 7))).size, 3, 6);
-  good -= 3 * Math.max(0, goes.filter((s, i) => !s && all[i].dur >= 1 / 2).length / goes.length - 0.45);
+  good -= 0.8 * Math.max(0, hammered(all) - 2);
   return good + (sour.at(-1)[mod(d.at(-1) - 1, 7)] === 0 ? 0.5 : 0);
 }
 /** What a trunk asks of an 808: the one, not the clap, a tune of its own, and the other's holes. */
@@ -176,7 +198,7 @@ function heavy(x, { tune, kind: { low } }) {
   if (all.length < 3) return -20;
   const meets = off.filter((e) => tune.events.some((o) => o.at.is(e.at))).length / (off.length || 1), slides = all.filter((e) => e.slide).length / all.length;
   let good = -5 * Math.max(0, 0.75 - hard.filter((e) => e.at % 4 === 0).length / bars.length) - 0.8 * hard.filter((e) => e.at % 4 === 2).length;
-  good -= 0.6 * outside(all.length / bars.length, 1 + 2 * low.busy, 3 + 3 * low.busy) + 0.5 * bars.reduce((s, b) => s + Math.max(0, b.filter((e) => e.hard).length - 3), 0) + bars.filter((b) => !b.length).length;
+  good -= 0.6 * outside(all.length / bars.length, 1 + 2 * low.busy, 3 + 3 * low.busy) + 0.5 * bars.reduce((s, b) => s + Math.max(0, b.filter((e) => e.hard).length - 3), 0) + (low.busy > 0.2 ? 0.8 : 0.3) * worn(bars) + 0.4 * Math.max(0, hammered(all) - 4);
   good -= 2.5 * outside(slides, low.slide - 0.1, low.slide + 0.15) + 0.25 * all.filter((e) => e.dur < 1 / 3).length + 0.8 * outside(Math.max(...d), 3, 13) + 0.8 * outside(Math.min(...d), -3, 2);
   return good + 2 * low.leaves * (1 - meets) + 0.3 * Math.min(5, new Set(d).size) + 1.5 * Math.min(0.5, again(bars)) - 0.2 * steps(d).filter((s) => Math.abs(s) > 7).length;
 }
@@ -184,7 +206,7 @@ function heavy(x, { tune, kind: { low } }) {
 function ticking(x, { kind }) {
   const all = x.events, rolled = all.filter((e) => e.dur < 1 / 4), beats = rolled.reduce((s, e) => s + Number(e.dur), 0), struck = new Set(all.map((e) => Number(e.at)));
   const counts = Array.from({ length: 2 * x.len }, (_, i) => i / 2).filter((at) => struck.has(at)).length / (2 * x.len);
-  let good = -outside(all.length / x.len, kind.ticks - 0.8, kind.ticks + 1.4) - outside(beats, 0.5, 3) - 4 * Math.max(0, kind.counts - counts) - holes(x).filter(([, long]) => long > 3 / 2).length;
+  let good = -outside(all.length / x.len, kind.ticks - 0.8, kind.ticks + 1.4) - outside(beats, 0.5, 3) - 4 * Math.max(0, kind.counts - counts) - holes(x).reduce((s, [, long]) => s + Math.max(0, long - 1), 0);
   for (const half of [0, 8]) good += rolled.some((e) => e.at >= half + 6 && e.at < half + 8) ? 0.6 : 0;
   return good - 0.25 * rolled.filter((e) => e.at % 4 >= 2 && e.at % 4 < 3).length - 0.4 * Math.max(0, all.filter((e) => e.hit === "open").length - 3);
 }
@@ -232,8 +254,10 @@ function apart(a, b) {
   return unlike(a, b) + (0.4 * other) / Math.max(1, a.events.length, b.events.length);
 }
 
+/** How much worse than it was a line may do. */
+const FALLS = 1;
 /** How great a tree may be, how often one tries, and how small and how great a step may be. */
-const MOST = 26, TRIES = 16, NEAR = 0.05, FAR = 0.45;
+const MOST = 32, TRIES = 12, NEAR = 0.05, FAR = 0.45;
 /** Who may be handed whose program at the switch. */
 const HANDED = { tune: "low", low: "tune" };
 
@@ -244,12 +268,13 @@ const HANDED = { tune: "low", low: "tune" };
  * name. `now()` is each as it is, `{ term, line, by, step, far }`, `by` the name of the rule.
  */
 export function band(rand, { env: seeds, voices, about, leans = {} }) {
-  const env = { ...seeds }, ctx = { env, moves: TRAP }, known = new Map(), habits = new Map(), lives = {}, rules = {}, who = Object.keys(voices);
+  const env = { ...seeds }, ctx = { env, moves: TRAP }, known = new Map(), habits = new Map(), lives = {}, rules = {}, most = {}, who = Object.keys(voices);
   const says = (term) => made(term, ctx, known), age = (x) => lives[x].at(-1);
   const hears = (x, one) => { (lives[x] ??= []).push(one); env[`${x}${lives[x].length - 1}`] = one.line; };
   for (const x of who) {
     hears(x, { term: voices[x].term, line: says(voices[x].term), by: null, step: 0, far: 0 });
     rules[x] = RULES.filter((r) => r.who.includes(x));
+    most[x] = MOST;
   }
   const now = () => Object.fromEntries(who.map((x) => [x, age(x)]));
   let sour = rubs(age("way").line, about.scale);
@@ -261,16 +286,19 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
   function step(x, much) {
     const { term, line, by: before } = age(x), first = lives[x][0].line, been = lives[x].slice(0, -1);
     // (To stay as it is, is a choice too, if all else is worse.)
-    let kept = { score: judged(x, line) - 5 * much };
+    const was = judged(x, line);
+    let kept = { score: was - 5 * much };
     for (let i = 0; i < TRIES; i++) {
-      const by = rand.pick(rules[x]), next = rewritten(rand, term, meant(by), TRAP);
-      if (!next || size(next) > MOST) continue;
-      const said = says(next), goes = apart(said, line);
+      const by = rand.pick(rules[x]), next = rewritten(rand, term, meant(by), TRAP), luck = 0.5 * rand();
+      if (!next || size(next) > most[x]) continue;
+      const said = says(next), does = judged(x, said), liked = 0.4 * ((by.weight ?? 1) * (leans[by.name] ?? 1) - 1) + 0.25 * Math.log(1 + (habits.get(by.name) ?? 0));
+      const good = does + liked + luck - 0.03 * size(next);
+      // (What cannot win any more is not measured: `far` is worth 1.2 at the most.)
+      if (does < was - FALLS || good + 1.2 <= kept.score) continue;
+      const goes = apart(said, line);
       if (goes < NEAR || goes > FAR) continue;
-      const far = unlike(said, first), liked = (by.weight ?? 1) * (leans[by.name] ?? 1) - 1;
-      const score = judged(x, said) - 5 * Math.abs(goes - much) + 1.2 * far - (been.some((o) => apart(o.line, said) < NEAR) ? 1.5 : 0) - 0.03 * size(next)
-        + 0.25 * Math.log(1 + (habits.get(by.name) ?? 0)) + 0.4 * liked + 0.5 * rand();
-      if (score > kept.score) kept = { score, by, one: { term: next, line: said, by: by.name, step: unlike(said, line), far } };
+      const far = unlike(said, first), score = good - 5 * Math.abs(goes - much) + 1.2 * far;
+      if (score > kept.score && !been.some((o) => apart(o.line, said) < NEAR)) kept = { score, by, one: { term: next, line: said, by: by.name, step: unlike(said, line), far } };
     }
     const { one, by } = kept;
     if (!one) { hears(x, { ...age(x), by: null, step: 0 }); return; }
@@ -292,6 +320,8 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
       const one = best(all.length, (i) => ({ ...all[i], line: says(all[i].term) }), ({ line }) => judged(x, line) - 3 * Math.abs(unlike(line, before) - 0.65) + rand());
       hears(x, { ...one, step: unlike(one.line, before), far: unlike(one.line, lives[x][0].line) });
       if (x === "way") sour = rubs(one.line, about.scale);
+      // (A program about more is a greater one, and has to have room to go on.)
+      most[x] = Math.max(MOST, size(one.term) + 12);
       rules[x] = rules[x].filter((r) => !tired.includes(r.name));
       if (theirs && size(theirs("?x")) < 9) rules[x].push({ name: `all that the ${other} had learnt`, from: "?x", to: theirs("?x"), weight: 2 });
     }

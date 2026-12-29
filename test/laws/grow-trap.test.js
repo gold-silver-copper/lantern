@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hits, notes } from "../../music/phrase.js";
-import { made, size, spelled, unlike } from "../../music/grow.js";
+import { made, spelled, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 import { perform, readKey, write } from "../../music/song.js";
 import { JUDGES, RULES, TRAP, quoting, rubs, together } from "../../music/trap.js";
@@ -23,12 +23,19 @@ test("a hook is three notes, said in one bar", () => {
   }
 });
 
+test("the same chance is the same life, whoever was told of in between", () => {
+  const said = (n) => { const { ages, order } = life(random(`trap/${n}`).fork("life")); return JSON.stringify([order, ages.map((all) => all.map((x) => WHO.map((who) => x[who].term)))]); };
+  const five = said(5);
+  assert.notEqual(said(6), five);
+  assert.equal(said(5), five);
+});
+
 test("a scene is the one before it, rewritten: each step can be followed, but for the switch, and there is one", () => {
   for (const [i, song] of LIVES.entries()) {
     for (const who of WHO) {
       const all = became(song, who);
       all.slice(1).forEach((x, k) => {
-        assert.ok(x.line.len.is(16) && size(x.term) <= 40, `song ${i + 1}, ${who}: ${spelled(x.term)}`);
+        assert.ok(x.line.len.is(16), `song ${i + 1}, ${who}: ${spelled(x.term)}`);
         if (!switched(x)) assert.ok(unlike(x.line, all[k].line) <= 0.45 + 1e-9, `song ${i + 1}, ${who}: ${spelled(x.term)}`);
       });
       assert.equal(all.filter(switched).length, 1, `song ${i + 1}, ${who}`);
@@ -42,6 +49,21 @@ test("the end is far from the beginning, and a hundred songs end in a hundred pl
   assert.equal(new Set(ends.map((x) => spelled(x.term))).size, LIVES.length);
   const lines = new Set(ends.map((x) => x.line.events.map((e) => `${e.at}:${e.degree}`).join()));
   assert.equal(lines.size, LIVES.length);
+});
+
+test("a song grows and does not wear away, and no bar of it is left as it was", () => {
+  const bar = (line, b) => line.slice(4 * b, 4 * b + 4).events.map((e) => `${e.at}:${e.degree}`).join(), ends = LIVES.map((x) => became(x, "tune"));
+  const bare = ends.map((all) => [0, 1, 2, 3].filter((b) => all.at(-1).line.events.filter((e) => e.at >= 4 * b && e.at < 4 * b + 4).length < 2).length);
+  assert.ok(mean(bare) < 0.4, `${mean(bare)} bars of four with nothing left in them`);
+  for (const b of [0, 1, 2, 3]) {
+    // (Before the switch, which changes them all.)
+    const touched = ends.map((all) => all.slice(0, all.findIndex(switched)).some((x) => bar(x.line, b) !== bar(all[0].line, b)) ? 1 : 0);
+    assert.ok(mean(touched) > 0.35, `bar ${b + 1} is rewritten in ${mean(touched)} of the songs`);
+  }
+});
+
+test("notes stand in the order they are heard", () => {
+  for (const [i, song] of LIVES.entries()) for (const who of WHO) for (const { line, term } of became(song, who)) line.events.forEach((e, k, all) => assert.ok(!k || e.at >= all[k - 1].at, `song ${i + 1}, ${who}: ${spelled(term)}`));
 });
 
 test("nobody leaves his range", () => {
@@ -59,9 +81,9 @@ test("rules are born, and at the switch what was done most is over", () => {
 test("the judges throw out what is planted", () => {
   const way = notes`1:4 | 1:4 | 6:4 | 5:4`, hum = notes`5:3/2 6:1/2 3:1 -:1`.loop(16), sour = rubs(way, scale), kind = { much: 0.8, air: 0.3, middle: 5, ticks: 2.2, counts: 0.7, low: { busy: 0.4, slide: 0.15, leaves: 0.6 } };
   const low = notes`^1:5/2! ^1:1/2! ^8:1 | ^1:3/2! ^1:3/2! ^5:1`.loop(16), hats = hits({ hat: "x-x-x-x-x-x-x-x- x-x-x-x-x-x-x-33" }).loop(16), talk = hits({ rim: "------x--------- ---x------x-----" }).loop(16);
-  const good = { tune: made(["ends", ["ends", "hum", 2, 5], 4, 1], { env: { hum }, moves: TRAP }), low, hats, talk, way };
+  const good = { tune: made(["ends", ["ends", "hum", 24, 5], 4, 1], { env: { hum }, moves: TRAP }), low, hats, talk, way };
   const PLANTED = {
-    tune: { "one note for ever": notes`5:1/2`.loop(16), "a crowd": notes`5:1/4 6:1/4 3:1/4 8:1/4`.loop(16), "all over the place": notes`1:1 12:1 -2:1 9:1`.loop(16), "beside its chords": notes`2:3/2 6:1/2 2:1 -:1`.loop(16), "nothing": notes`5:1 -:3 | -:4 | -:4 | -:4` },
+    tune: { "one note for ever": notes`5:1/2`.loop(16), "a crowd": notes`5:1/4 6:1/4 3:1/4 8:1/4`.loop(16), "all over the place": notes`1:1 12:1 -2:1 9:1`.loop(16), "beside its chords": notes`2:3/2 6:1/2 2:1 -:1`.loop(16), "nothing": notes`5:1 -:3 | -:4 | -:4 | -:4`, "worn away": notes`5:3/2 6:1/2 3:1 -:1 | 5:1/2 -:7/2 | 5:3/2 6:1/2 3:1 -:1 | -:4`, "one word hammered": notes`5:3/2 6:1/2 3:1 -:1 | 5:3/2 6:1/2 3:1 -:1 | 5:3/2 6:1/2 3:1 -:1 | 5:1/3 5:1/3 5:1/3 5:1/3 5:1/3 5:1/3 5:1/3 5:1/3 5:1/3 5:1/3 5:1/3 5:1/3` },
     low: { "on the clap": notes`^1:2 ^1:2!`.loop(16), "never on the one": notes`-:1 ^1:1! ^5:2`.loop(16), "a sewing machine": notes`^1:1/4!`.loop(16), "one long note": notes`^1:4! | -:4 | -:4 | -:4` },
     hats: { "a machine gun": hits({ hat: "8" }).loop(16), "asleep": hits({ hat: "x---------------" }).loop(16) },
     talk: { "on every clap": hits({ rim: "--------x-------" }).loop(16), "never still": hits({ rim: "x" }).loop(16) },

@@ -42,16 +42,17 @@ for (const [name, root] of [["now", "."], ["before", other]]) {
 
 // What only the new ones have: rules, and what they did.
 const { life } = await import("../../../songs/trap.js");
-const WHO = ["tune", "low", "hats", "talk", "way"], used = new Map(), born = [], stood = Object.fromEntries(WHO.map((w) => [w, []])), sizes = [], ends = new Set();
+const WHO = ["tune", "low", "hats", "talk", "way"], used = new Map(), born = [], stood = Object.fromEntries(WHO.map((w) => [w, []])), moved = Object.fromEntries(WHO.map((w) => [w, []])), ends = new Set();
 for (let n = 1; n <= N; n++) {
   const { ages } = life(random(`trap/${n}`).fork("life")), all = ages.flat(), mine = new Set();
   for (const w of WHO) {
     const steps = all.map((x) => x[w]).filter((x, i, l) => x !== l[i - 1]).slice(1);
     for (const { by } of steps) { if (by) used.set(`${w}: ${by}`, (used.get(`${w}: ${by}`) ?? 0) + 1); if (by && /, and |, undone|had learnt/.test(by)) mine.add(`${w}: ${by}`); }
+    moved[w].push(...steps.filter((x) => !/something else|does what the/.test(x.by ?? "")).map((x) => x.step));
     stood[w].push(steps.filter((x) => !x.by).length / (steps.length || 1));
   }
-  born.push(mine.size); sizes.push(JSON.stringify(all.at(-1).tune.term).length); ends.add(JSON.stringify(all.at(-1).tune.term));
+  born.push(mine.size); ends.add(JSON.stringify(all.at(-1).tune.term));
 }
 console.log(`\nborn rules that were used, a song: ${show(born)}; ends: ${ends.size} of ${N}`);
-for (const w of WHO) console.log(`${w} stood still: ${show(stood[w])}`);
+for (const w of WHO) console.log(`${w}, from one age to the next: ${show(moved[w])}; stood still: ${mean(stood[w]).toFixed(3)}`);
 console.log([...used].sort((a, b) => b[1] - a[1]).slice(0, 90).map(([x, n]) => `${String(n).padStart(4)} ${x}`).join("\n"));
