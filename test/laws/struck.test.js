@@ -60,6 +60,13 @@ test("a vibraphone is damped when its key is over, and not with its pedal", () =
   assert.ok(turns(5) > 2 * turns(3) && turns(5) > 2 * turns(8));
 });
 
+test("a tam-tam of any size rings however it is struck, a beater that leaves at once included", () => {
+  for (let midi = 33; midi <= 52; midi++) for (const vel of [0.2, 0.5, 0.8, 1]) {
+    const [x] = heard(play.tamtam(), [{ midi, vel }], 0.5), loud = rms(x, 0.2, 0.5);
+    assert.ok(loud > 0.005 && loud < 3, `${midi} at ${vel}: ${loud}`);
+  }
+});
+
 test("a tam-tam struck hard comes alight after the stroke, and struck softly only hums", () => {
   const top = (vel, a, b) => { const [x] = heard(play.tamtam(), [{ midi: 40, vel }], 1.2); const y = Float64Array.from(x); for (let k = 0; k < 4; k++) { let [was, z] = [0, 0]; for (let i = 0; i < y.length; i++) { z = 0.75 * (z + y[i] - was); was = y[i]; y[i] = z; } } return rms(y, a, b); };
   // (Over 2.5 kHz, and steeply: a little of the loud low modes would hide what is up there.)

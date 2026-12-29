@@ -40,6 +40,7 @@ Touze's gongs, Hibbert's thesis, Gabrielli's clavinet) were not read and are not
 - Chomei-ji's bell (Wikimedia Commons): 146.4 and 345.8 Hz ring for half a minute, the first swelling for three seconds; pairs at 424/428 and 474/476 Hz.
 - A music box (Wikimedia Commons): nearly pure notes, octave and twelfth 18 to 47 dB under; 3 to 4 s at 1 kHz, 0.8 s at 2.2 kHz.
 
+- A Thai gong (Iowa) struck hard and half as hard: 24 partials, fitted within three times what was measured (yardstick 4.6; the two strokes are 4.0 from each other). There is no second gong to hold it against. The energy law tried on it before was far off (10.5) and is now the tam-tam's alone.
 - The upright fitted anew to 28 notes of a Knight and a Yamaha: on 20 notes of that Knight kept back, 9.57 became 8.28. (The kept-back notes are of one of the two fitted instruments.)
 
 ## Left out, the most audible first

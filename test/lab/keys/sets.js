@@ -1,4 +1,4 @@
-// The recordings of the keyboards' exam: none of these is ever fitted to.
+// The recordings of the keyboards' exam: none of these is ever fitted to, but the gong's: there is no other.
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,8 +14,6 @@ const vcsl = (path, m, vel) => ({ file: `vcsl/${path}`, from: VCSL + path, midi:
 const iowa = (path, m, vel = 0.95) => ({ file: `iowa/${path.split("/").at(-1)}`, from: IOWA + path, midi: m, vel });
 const Z = "Chordophones/Zithers/", I = "Idiophones/Struck Idiophones/", A = "Aerophones/Edge-blown Aerophones/Renaissance Organ/", P = "MIS Pitches - 2014/Percussion/", G = "MIS/Percussion/gongs & tamtams/";
 
-/** A Thai gong, struck hard and half as hard: what the gong here was made after. */
-export const THAI = ["ff", "mf"].map((how) => iowa(`${G}thaigongs/thaigong.C4.${how}.aif`, 60.3, how === "ff" ? 0.9 : 0.55));
 /** Each: who plays it (`make` of a version's players), whether it is struck, its recordings. */
 export const EXAM = [
   { name: "piano, Steinway, pedal up", make: (o) => o.piano(), struck: true, refs: many(["E", "G#"], [2, 3, 4, 5], (n, o) => vcsl(`${Z}Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_${n}${o}_vl3_rr1.wav`, midi(n, o + 1), 0.7)) },
@@ -26,6 +24,7 @@ export const EXAM = [
   { name: "organ full, Renaissance", make: (o) => o.organ("full"), refs: many(["E", "G#"], [1, 2, 3, 4], (n, o) => vcsl(`${A}Full/RenOrgan_Full_Room_${n}${o}_rr1.wav`, midi(n, o + 3), 0.75)) },
   { name: "organ flute, Renaissance", make: (o) => o.organ("flute"), refs: many(["E", "G#"], [1, 2, 3, 4], (n, o) => vcsl(`${A}8'/RenOrgan_8foot_Room_${n}${o}_rr1.wav`, midi(n, o + 3), 0.75)) },
   { name: "tamtam, unfitted", make: (o) => o.tamtam(), struck: true, refs: [iowa(`${G}22tamtam.ff.aif`, 43, 0.8), vcsl(`${I}Gong 1/gong_fff.wav`, 49, 0.95), vcsl(`${I}Gong 1/gong_mf.wav`, 49, 0.5), iowa(`${G}20windgong.ff.aif`, 44, 0.8)] },
+  { name: "gong, fitted to these", make: (o) => o.gong(), struck: true, refs: [["ff", 0.9], ["mf", 0.55]].map(([how, vel]) => iowa(`${G}thaigongs/thaigong.C4.${how}.aif`, 60.3, vel)) },
   { name: "marimba, Iowa", make: (o) => o.marimba(), struck: true, refs: [["Gb2", 42], ["F3", 53], ["C4", 60], ["F5", 77], ["C6", 84]].map(([n, m]) => iowa(`${P}Marimba/Marimba.yarn.ff.${n}.stereo.aif`, m)) },
   { name: "vibraphone, Iowa", make: (o) => o.vibraphone({ motor: 0, pedal: true }), struck: true, refs: [["Gb3", 54], ["F4", 65], ["C5", 72], ["Gb5", 78]].map(([n, m]) => iowa(`${P}Vibraphone/Vibraphone.sustain.ff.${n}.stereo.aif`, m)) },
   { name: "xylophone, Iowa", make: (o) => o.xylophone(), struck: true, refs: [["F4", 65], ["F5", 77], ["F6", 89]].map(([n, m]) => iowa(`${P}Xylophone/Xylophone.hardrubber.ff.${n}.stereo.aif`, m)) },

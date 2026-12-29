@@ -1,4 +1,4 @@
-// node test/lab/keys/exam.js: `evening` and now on recordings nothing was fitted to, and what the law tests say in numbers.
+// node test/lab/keys/exam.js: `evening` and now on recordings nothing was fitted to (but the gong's).
 import { distance, plays, real, unfolds } from "../../like.js";
 import { heard, rms } from "../../laws/heard.js";
 import { EXAM, fetched, held, players } from "./sets.js";

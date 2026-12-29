@@ -6,8 +6,8 @@
 // it is how the harmonics come and go: each at its own time, on a wind that is
 // never quite steady, with air rushing over the lip.
 
-import { Noise, clamp, db, hz, keep, player, sine, soft } from "./dsp.js";
-import { Tap, along, block, filter, own } from "./struck.js";
+import { Noise, Svf, chosen, clamp, db, hz, keep, on, player, sine, soft } from "./dsp.js";
+import { Tap, along, block, own } from "./struck.js";
 
 const SIZE = 1024;
 /** Three tables side by side: the note, its next three harmonics, and what is over them. */
@@ -38,7 +38,7 @@ class Pipe {
     this.up = speaks.map((n) => 1 - keep(Math.max(0.004, Math.min(0.12, n / f)), rate));
     this.down = [6, 4, 2.5].map((n) => 1 - keep(clamp(n / f, 0.006, 0.09), rate));
     this.noise = new Noise(seed + 3); this.slow = new Noise(seed + 91);
-    this.lip = filter(rate, Math.min(9000, f * 2.6), 2.2);
+    this.lip = new Svf(rate, Math.min(9000, f * 2.6), 2.2);
     this.fades = keep(clamp(9 / f, 0.012, 0.045), rate);
     this.on = false;
   }
@@ -61,7 +61,7 @@ class Pipe {
     const { lip, noise, fades, chiff } = this;
     this.n += to - i;
     for (; i < to; i++) {
-      p += step; if (p >= 1) p -= 1;
+      p = on(p, step);
       const x = p * SIZE, j = x | 0, e = x - j, q = j * 3;
       a0 += (g0 - a0) * k0; a1 += (g1 - a1) * k1; a2 += (g2 - a2) * k2;
       let y = a0 * (t[q] + (t[q + 3] - t[q]) * e) + a1 * (t[q + 1] + (t[q + 4] - t[q + 1]) * e) + a2 * (t[q + 2] + (t[q + 5] - t[q + 2]) * e);
@@ -119,12 +119,11 @@ function strong(all) {
  * `full`, `pedal`. Its keys know nothing of force. `tremulant` (0 to 1) rocks the wind.
  */
 export const organ = (stop = "principal", { tremulant = 0, chiff = 1, ...strip } = {}) => {
-  if (!STOPS[stop]) throw new RangeError(`no stop "${stop}" (there are ${Object.keys(STOPS).join(", ")})`);
-  const { ranks } = STOPS[stop];
+  const kind = chosen(STOPS, stop, "stop"), { ranks } = kind;
   return player(({ rate }) => {
     // The pipes of each key once it has been played, and those that sound.
     const keys = new Map(), live = [];
-    const gust = new Noise(stop.length * 7 + 1), air = filter(rate, 700, 0.6), hiss = new Noise(5);
+    const gust = new Noise(stop.length * 7 + 1), air = new Svf(rate, 700, 0.6), hiss = new Noise(5);
     let [wind, slow, sag, t, breath] = [1, 0, 0, 0, 0];
     const usual = [48, 53, 58, 63, 68, 73].reduce((s, m) => s + strong(voiced(ranks, m)) / 6, 0);
     const pipes = (m) => {
@@ -165,7 +164,7 @@ export const organ = (stop = "principal", { tremulant = 0, chiff = 1, ...strip }
         for (let i = from; i < to; i++) { breath += (goal - breath) * 0.0004; const y = air.run(hiss.next()) * breath; L[i] += y; R[i] += y; }
       },
     };
-  }, { octave: 4, level: -6, room: -6, ...STOPS[stop], ...strip });
+  }, { octave: 4, level: -6, room: -6, ...kind, ...strip });
 };
 
 // ---- Tonewheels ----
@@ -228,7 +227,7 @@ export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive 
   const loud = drawn.filter((x) => x > db(-9)).length;
   return player(({ rate }) => {
     const keys = [], [mix, low, high] = [block(), block(), block()];
-    const [cross, cross2, voice] = [filter(rate, 800, 0.707), filter(rate, 800, 0.707), filter(rate, 5600, 0.8)], hum = new Noise(9);
+    const [cross, cross2, voice] = [new Svf(rate, 800, 0.707), new Svf(rate, 800, 0.707), new Svf(rate, 5600, 0.8)], hum = new Noise(9);
     const horn = new Rotor(rate, { reach: 0.19, slow: 0.8, fast: 6.8, up: 0.45, down: 0.6, way: 1, behind: 0.5 });
     const drum = new Rotor(rate, { reach: 0.12, slow: 0.67, fast: 5.7, up: 1.9, down: 1.6, way: -1, behind: 0.8 });
     const through = 1 - keep(0.00009 / Math.max(0.05, click), rate), fall = keep(0.9 / 6.9, rate);
@@ -259,9 +258,9 @@ export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive 
           for (const c of key.contacts) {
             let { p, a, loud } = c;
             for (let i = 0; i < n; i++) {
-              const at = key.n + i, on = at >= c.at && at < key.n + key.left + c.off;
-              a += ((on ? loud : 0) - a) * through; loud *= c.fades;
-              p += c.f; if (p >= 1) p -= 1;
+              const at = key.n + i, closed = at >= c.at && at < key.n + key.left + c.off;
+              a += ((closed ? loud : 0) - a) * through; loud *= c.fades;
+              p = on(p, c.f);
               mix[i] += a * sine(p);
             }
             c.p = p; c.a = a; c.loud = loud;
@@ -304,7 +303,7 @@ const BOXES = {
 };
 /** The bellows: a hand that leans in, swells a little, and is never even. */
 const reeds = (box) => ({ shake = 0, ...strip } = {}) => player(({ rate }) => {
-  const keys = [], arm = new Noise(3), tap = new Tap(8, 1, 0.997), wood = filter(rate, 1300, 1.5), seen = { pitch: 0 };
+  const keys = [], arm = new Noise(3), tap = new Tap(8, 1, 0.997), wood = new Svf(rate, 1300, 1.5), seen = { pitch: 0 };
   let [lean, sway, t] = [1, 0, 0];
   return {
     seen,

@@ -4,7 +4,7 @@
 // mallet, long on the bar, cannot ring a high mode, and a harder stroke is
 // brighter: nothing scales a mode by hand.
 
-import { Noise, Poly, Svf, TAU, clamp, hz, keep, player, sine } from "./dsp.js";
+import { Noise, Poly, TAU, clamp, hz, keep, player, sine } from "./dsp.js";
 
 /** Read between the points of `[[x, y], ...]`, evenly in ratios. */
 export function along(table, x) {
@@ -23,9 +23,6 @@ export function strength(force, f, rate) {
   for (const x of force) { a += x * p; b += x * q; const r = p * c - q * s; q = p * s + q * c; p = r; }
   return Math.hypot(a, b);
 }
-
-/** A filter at `f` Hz. */
-export function filter(rate, f, q) { const x = new Svf(rate); x.set(f, q); return x; }
 
 /** Modes that ring together: each a point that turns and shrinks a little every sample. */
 export class Bank {
@@ -250,11 +247,11 @@ export const THINGS = {
   saron: { at: 78, modes: [[1, 1, 14, 0, 0.6, 0.0006], [2, 0.12, 3, 0, 0.6], [2.43, 0.15, 2.2, 0, 0.6], [2.58, 0.8, 2.2, 0, 0.6], [3, 0.08, 1.6, 0, 0.6], [3.23, 0.12, 1.5, 0, 0.6], [4, 0.06, 1.2, 0, 0.5], [4.67, 0.15, 1.2, 0, 0.5], [4.84, 0.6, 1.6, 0, 0.5]], mallet: [0.12, 0.00035, 0, 1.5], body: [[260, 0.06, 0.05], [640, 0.05, 0.04]], stops: 0.1, pair: 5, octave: 5, level: -7, room: -15, trim: -5.8 },
   // A kettle on cords: two more partials within a fifth of the note, the upper one loud at the stroke and soon gone.
   bonang: { at: 78, modes: [[1, 1, 3.2, 0, 0.6, 0.0015], [1.386, 0.3, 2.6, 0, 0.6], [1.508, 0.75, 0.7, 0, 0.6], [3.84, 0.2, 0.6, 0, 0.5], [4.07, 0.15, 0.5, 0, 0.5], [4.24, 0.12, 0.45, 0, 0.5]], mallet: [0.08, 0.0008, -0.3, 2], body: [[400, 0.05, 0.03]], pair: 4, octave: 5, level: -7, room: -15, trim: -1.3 },
-  // A bossed gong, partial by partial as a Thai one was measured struck hard: its maker tunes the second to the octave, and a crowd lies near the
+  // A bossed gong, partial by partial as a Thai one was measured, then fitted to it struck hard and half as hard: its maker tunes the second to the octave, and a crowd lies near the
   // twelfth over that. It neither sinks nor dies otherwise for being struck harder. Under C3 (`low`) it is the great gong of a gamelan (Hohl's, on 46 Hz):
   // the first two are nearly all of it, nothing over 2 kHz, and its slow beat is the flat second against the octave its own swing makes.
-  gong: { at: 60, modes: [[1, 0.79, 10.3, 0, 0, 0.0016], [1.607, 0.09, 5.4, 0, 0], [2.002, 0.89, 5.3, 0, 0], [2.056, 0.71, 2.5, 0, 0], [2.094, 0.5, 4.7, 0, 0], [2.34, 0.04, 5.2, 0, 0], [2.607, 0.16, 5.4, 0, 0], [5.19, 0.11, 4.5, 0, 0], [6, 0.56, 2.7, 0, 0], [6.28, 0.13, 4.2, 0, 0], [6.486, 1, 1.9, 0, 0], [6.786, 0.35, 3.4, 0, 0], [7, 0.09, 2.1, 0, 0], [7.54, 0.18, 2.4, 0, 0], [9.52, 0.07, 1.6, 0, 0], [9.67, 0.03, 2.7, 0, 0], [9.81, 0.06, 1.8, 0, 0], [11.47, 0.05, 2, 0, 0], [11.74, 0.06, 1, 0, 0], [12.48, 0.18, 1.1, 0, 0], [12.74, 0.09, 1.6, 0, 0], [13.78, 0.07, 1, 0, 0], [14.26, 0.04, 1, 0, 0], [14.43, 0.05, 1.2, 0, 0]], mallet: [0.6, 0.0012, 0, 2.4], body: [[500, 0.05, 0.02], [1500, 0.05, 0.02], [4000, 0.04, 0.02]],
-    low: { modes: [[1, 1, 16, 0, 0, 0.0032], [1.89, 0.75, 11, 0, 0], [2, 0.3, 8, 0, 0], [5.78, 0.22, 5, 0, 0], [9.35, 0.14, 3.5, 0, 0], [12.5, 0.12, 2.6, 0, 0], [13.5, 0.1, 2.4, 0, 0], [14.2, 0.1, 2.2, 0, 0]], mallet: [0.6, 0.004, 0, 2.4] }, octave: 2, level: -7, room: -10, trim: -12.3 },
+  gong: { at: 60, modes: [[1, 0.639, 12.3, 0, 0, 0.0016], [1.61, 0.0771, 5.88, 0, 0], [2, 0.947, 1.77, 0, 0], [2.06, 0.275, 5.25, 0, 0], [2.09, 0.167, 2.15, 0, 0], [2.34, 0.0961, 2.11, 0, 0], [2.61, 0.0697, 7.02, 0, 0], [5.19, 0.13, 4.38, 0, 0], [6, 1.07, 2.76, 0, 0], [6.28, 0.27, 4.2, 0, 0], [6.49, 1.05, 1.69, 0, 0], [6.79, 0.602, 1.94, 0, 0], [7, 0.109, 0.741, 0, 0], [7.54, 0.165, 2.09, 0, 0], [9.52, 0.0518, 0.58, 0, 0], [9.67, 0.01, 6.68, 0, 0], [9.81, 0.159, 1.98, 0, 0], [11.5, 0.131, 1.2, 0, 0], [11.7, 0.02, 2.37, 0, 0], [12.5, 0.54, 1.17, 0, 0], [12.7, 0.03, 0.533, 0, 0], [13.8, 0.21, 1.95, 0, 0], [14.3, 0.12, 1.68, 0, 0], [14.4, 0.15, 1.85, 0, 0]], mallet: [0.6, 0.000647, 0, 2.4], body: [[500, 0.0167, 0.00684], [1500, 0.15, 0.0119], [4000, 0.12, 0.06]],
+    low: { modes: [[1, 1, 16, 0, 0, 0.0032], [1.89, 0.75, 11, 0, 0], [2, 0.3, 8, 0, 0], [5.78, 0.22, 5, 0, 0], [9.35, 0.14, 3.5, 0, 0], [12.5, 0.12, 2.6, 0, 0], [13.5, 0.1, 2.4, 0, 0], [14.2, 0.1, 2.2, 0, 0]], mallet: [0.6, 0.004, 0, 2.4] }, octave: 2, level: -7, room: -10, trim: -11.3 },
   // A hanging gong: its second lies flat of the octave, and the octave its own swing makes beats with it.
   kempul: { at: 43, modes: [[1, 1, 9, 0, 0.5, 0.004], [1.917, 0.8, 6, 0, 0.5], [2, 0.22, 4.5, 0, 0.5], [5.8, 0.2, 2.4, 0, 0.5], [6.3, 0.16, 2, 0, 0.5], [6.67, 0.14, 1.8, 0, 0.5], [8.27, 0.1, 0.8, 0, 0.5], [8.85, 0.08, 0.7, 0, 0.5], [10.3, 0.06, 0.6, 0, 0.5]], mallet: [0.25, 0.003, -0.5, 2.5], octave: 3, level: -6, room: -14, trim: -8.6 },
 };
@@ -374,7 +371,7 @@ class Plate {
     this.cos = at.map((g) => Math.cos((TAU * g) / rate)); this.sin = at.map((g) => Math.sin((TAU * g) / rate));
     // The bands, each as wide in ratio as the next; which modes are theirs; what they hold, what runs into each from the one before, how soon they lose it.
     this.ends = Float64Array.from({ length: BANDS + 1 }, (_, b) => f * (it.top / f) ** (b / BANDS));
-    this.from = Int32Array.from(this.ends, (end, b) => (b ? at.filter((g) => g < end).length : 0));
+    this.from = Int32Array.from(this.ends, (end) => at.filter((g) => g < end).length);
     this.w = new Float64Array(BANDS); this.flow = new Float64Array(BANDS + 1);
     this.loss = Float64Array.from({ length: BANDS }, (_, b) => (13.8 / it.rings / ring) * (Math.sqrt(this.ends[b] * this.ends[b + 1]) / 100) ** it.falls);
   }
@@ -399,7 +396,8 @@ class Plate {
     }
     bank.run(force, this.at, L, R, from, to);
     this.at += n;
-    return this.at < force.length || all > 1e-9;
+    // (What it holds was counted before this block: a stroke that fell in it is not in that yet.)
+    return this.at - n < force.length || all > 1e-9;
   }
 }
 /** A tam-tam: the lower its note the bigger it is. */

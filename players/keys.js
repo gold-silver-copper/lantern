@@ -2,8 +2,8 @@
 // piano's tines. A key's string is its partials, each rung by the push that sets
 // it going; when the key comes up a damper falls on it.
 
-import { Noise, TAU, clamp, db, hz, player, sine, soft } from "./dsp.js";
-import { Bank, Case, Keys, Tap, along, block, blow, filter, mallet, own, strength } from "./struck.js";
+import { Noise, Svf, TAU, chosen, clamp, db, hz, player, sine, soft } from "./dsp.js";
+import { Bank, Case, Keys, Tap, along, block, blow, mallet, own, strength } from "./struck.js";
 
 /**
  * A piano as it is built, by the note (MIDI). The hammers' weights (kg), felt
@@ -209,8 +209,7 @@ const CASE = [[95, 0.5, 0.7], [142, 0.4, 0.9], [203, 0.35, 1], [275, 0.35, 0.5],
 
 /** `stop`: `front` (bright), `back` (rounder), `both`, `full` (and one an octave up), or `lute` (leather on the strings). */
 export const harpsichord = ({ stop = "back", ...strip } = {}) => {
-  if (!JACKS[stop]) throw new RangeError(`no stop "${stop}" (there are ${Object.keys(JACKS).join(", ")})`);
-  const { jacks, lute } = JACKS[stop], it = HARPSICHORD;
+  const kind = chosen(JACKS, stop, "stop"), { jacks, lute } = kind, it = HARPSICHORD;
   return player(({ rate }) => {
     const noise = new Noise(31), board = new Case(rate, CASE, { tap: new Tap(32, 0.3, 0.9975) });
     // The quill scrapes along the wire as it bends it, the harder the nearer it is to slipping; then it slips off, a push some twentieth of a millisecond long.
@@ -248,7 +247,7 @@ export const harpsichord = ({ stop = "back", ...strip } = {}) => {
         board.run(L, R, from, to);
       },
     };
-  }, { octave: 4, level: -6, room: -15, ...JACKS[stop], ...strip });
+  }, { octave: 4, level: -6, room: -15, ...kind, ...strip });
 };
 
 // ---- Clavinet ----
@@ -260,7 +259,7 @@ export const harpsichord = ({ stop = "back", ...strip } = {}) => {
  * up, yarn round the string stills it at once.
  */
 export const clavinet = ({ thin = 1, round = 0.5, drive = 0.4, ...strip } = {}) => player(({ rate }) => {
-  const tap = new Tap(14, 0.12, 0.998), [low, peak, out] = [filter(rate, 5200, 0.7), filter(rate, 1700, 0.9), filter(rate, 70, 0.7)], [mix, other] = [block(), block()];
+  const tap = new Tap(14, 0.12, 0.998), [low, peak, out] = [new Svf(rate, 5200, 0.7), new Svf(rate, 1700, 0.9), new Svf(rate, 70, 0.7)], [mix, other] = [block(), block()];
   const make = (m, part, e) => {
     const f = hz(m + 0.02 * own(m, 1)), long = Math.max(0.12, 0.977 - 0.01329 * (m - 29)), b = along([[29, 9e-5], [60, 4e-5], [88, 1e-4]], m);
     const rings = along([[29, 7], [48, 5], [60, 3.6], [72, 2.2], [88, 1.2]], m), sharp = 450 * (9000 / 450) ** clamp(e.vel, 0, 1);
@@ -322,7 +321,7 @@ const field = (w) => 1 / (1 + w * w);
  */
 export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chime = 1, pedal = false, ...strip } = {}) => player(({ rate }) => {
   const it = TINES, harp = new Case(rate, it.harp, { wide: 0 }), tap = new Tap(23, 1, 0.9985), [tip, none, mix] = [block(), block(), block()];
-  const [thud, tone] = [filter(rate, 110, 1.2), filter(rate, 9000, 0.7)];
+  const [thud, tone] = [new Svf(rate, 110, 1.2), new Svf(rate, 9000, 0.7)];
   const make = (m) => {
     const f = hz(m + 0.03 * own(m, 4)), reach = along(it.reach, m) * bark, rests = along(it.rests, m) + 0.28 * own(m, 3) * 0.6;
     // (Struck near its root, the rod's higher ways of swinging: a bell for a moment.)
