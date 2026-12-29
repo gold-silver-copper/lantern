@@ -1,4 +1,4 @@
-// node test/lab/sung/same.js BASE TWIN: whether those who sing here give the samples they give
+// node test/lab/sung/same.js BASE TWIN [NAME]: whether those who sing here give the samples they give
 // in BASE, on what test/same.js does not ask for: words, chords, whispers, long screams, every
 // option. And how long each takes, by turns, here and in TWIN (which is BASE again) against BASE.
 import { resolve } from "node:path";
@@ -51,6 +51,7 @@ function play(of, events) {
 const spent = [0, 0, 0];
 let failed = 0;
 for (const [name, [make, events]] of Object.entries(CASES)) {
+  if (process.argv[4] && name !== process.argv[4]) continue;
   const players = trees.map(make), took = [0, 0, 0], heard = [];
   for (let round = 0; round < ROUNDS; round++) for (let k = 0; k < 3; k++) {
     const i = (round + k) % 3, began = performance.now();

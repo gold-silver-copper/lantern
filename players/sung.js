@@ -6,6 +6,8 @@ import { Biquad, Noise, Svf, TAU, chosen, clamp, hz, keep, on, player, sine, sof
 const LOOK = 32;
 /** `x` a part of its way (0 to 1) nearer to `goal`. */
 const near = (x, goal, part) => x + (goal - x) * part;
+/** Which of a rising list is the last under `x` (the first, if none is). */
+const lastUnder = (list, x) => { let k = list.length - 1; while (k > 0 && list[k] >= x) k--; return k; };
 /** What takes its time to make is made when it is first asked for, and once. */
 const once = (make) => { let made; return () => (made ??= make()); };
 
@@ -159,12 +161,6 @@ function plans(seconds, said, then, { begun, fresh }) {
   return plan.sort((a, b) => a.when - b.when);
 }
 
-/** Over the fifth a throat rings on, a thousand Hz apart, too many to hear one: all of them at once. */
-class Above {
-  constructor(rate, f) { this.part = 1 - Math.exp((-TAU * f) / rate); this.low = this.mid = 0; }
-  run(x) { this.low += (x - this.low) * this.part; const high = x - this.low; this.mid += (high - this.mid) * this.part; return high - this.mid; }
-}
-
 // ---- One who sings ----
 
 /** What is his own: 0 to 1, the same whenever it is asked. */
@@ -182,8 +178,8 @@ const PLAIN = {
   breath: 1, whisper: 0, rough: 1, old: 0, fry: 0, growl: 0, rasp: 0, overtone: false, drive: 0, life: null, machine: false,
 };
 
-/** One look's worth of what the folds give, of what the mouth makes of it, and of noise. (All sing in turn: they share it.) */
-const [blown, sung, white] = [0, 1, 2].map(() => new Float64Array(LOOK));
+/** One look's worth of what a mouth gives, and of noise. (All sing in turn: they share it.) */
+const [sung, white] = [0, 1].map(() => new Float64Array(LOOK));
 
 /**
  * One who sings, one note at a time: a pulse from the folds, through a mouth
@@ -205,11 +201,11 @@ function person(rate, joins, how) {
   const drifts = [0, 1].map((j) => drawn(26 + j, 0.19 + 0.17 * j, 0.05) * seconds);
   const [leftward, rightward] = [Math.min(1, 1 - how.pan), Math.min(1, 1 + how.pan)];
   const [firms, soon, evenly, grows] = [part(0.07), part(0.009), part(0.03), part(0.22)];
-  const [steady, dies] = [1 / (0.004 * rate), 1 / (0.003 * rate)];
+  const over = 1 - Math.exp((-TAU * mouth.top) / how.size / rate), [steady, dies] = [1 / (0.004 * rate), 1 / (0.003 * rate)];
   // Nobody's mouth is another's: each of its rings a little off, and all of them by its length.
   const strays = (which) => 1 + 0.06 * how.spread * (own(id, which) - 0.5);
-  const rings = Array.from({ length: 5 }, (_, k) => ({ shift: strays(10 + k) / (how.size * strays(1)), wide: mouth.wide[k], f: 0, to: 0, g: 0, b: 0, c: 0, y1: 0, y2: 0 }));
-  const collar = new Biquad(rate, "peak", 3000, 1.4), above = new Above(rate, mouth.top / how.size), nasal = new Biquad(rate, "peak", 900, 1.6), hiss = new Svf(rate);
+  const rings = Array.from({ length: 5 }, (_, k) => ({ shift: strays(10 + k) / (how.size * strays(1)), wide: mouth.wide[k], aim: 0, f: 0, to: 0, g: 0, b: 0, c: 0, y1: 0, y2: 0 }));
+  const collar = new Biquad(rate, "peak", 3000, 1.4), nasal = new Biquad(rate, "peak", 900, 1.6), hiss = new Svf(rate);
   const noise = new Noise(id * 97 + 5), luck = new Noise(id * 31 + 11);
 
   // ---- What he is at ----
@@ -226,15 +222,14 @@ function person(rate, joins, how) {
   // How far under the note he still is, his unrest and slow wandering, two slow turns, the pitch it comes to, the partial he picks.
   let under = 0, unrest = 0, wander = 0, f0 = 0, pick = 0;
   const drift = [own(id, 24), own(id, 25)];
-  // The folds: two tables, how much of the second, the part of a period they are open; where in it they are, how loud, the low of their noise, where the rasp is.
-  const folds = { one: null, two: null, part: 0, open: 0, phase: 0, level: 0, dull: 0, scrape: 0 };
+  // The folds: two tables, how much of the second, the part of a period they are open; where in it they are, how loud, the low of their noise, where the rasp is, and what of them is under the throat's top.
+  const folds = { one: null, two: null, part: 0, open: 0, phase: 0, level: 0, dull: 0, scrape: 0, low: 0, mid: 0 };
   // This pulse: every other one, how strong, how long.
   let odd = 0, pulse = 1, stray = 1;
   // A scream: how alive and how spent it is, how it rasps, seconds of a crack and how far it jumps. And how loud that is now, and what was heard last.
   let live = 1, spent = 0, rasped = 0, crack = 0, jump = 0, gain = 1, peak = 0;
 
   const follows = (e) => busy && Math.abs(last.f + last.n - e.f) <= joins;
-  const aim = (ring, k) => (want.to[k] || mouth[want.vowel][k]) * ring.shift;
 
   /** What makes a vowel as loud as another on this pitch: singers even them, though not wholly. */
   function evens(vowel) {
@@ -252,6 +247,7 @@ function person(rate, joins, how) {
       if (want.at) hiss.set(want.at, want.q);
       if (want.burst) now.burst = want.burst;
       want.even = evens(want.vowel);
+      rings.forEach((ring, k) => { ring.aim = (want.to[k] || mouth[want.vowel][k]) * ring.shift; });
       want.quick ||= t > 0.12 * rate ? 0.045 : 0.022;
     }
   }
@@ -276,12 +272,12 @@ function person(rate, joins, how) {
       if (fresh || how.machine || Math.abs(glide.hz / glide.goal - 1) < 0.02) glide.hz = glide.goal;
     }
     if (fresh) {
-      glide.going = 0; folds.phase = own(count, 9); now.hiss = now.burst = 0; above.low = above.mid = 0;
+      glide.going = 0; folds.phase = own(count, 9); now.hiss = now.burst = 0; folds.low = folds.mid = 0;
       [strength, gain, peak, look] = [note.force, life ? 0.5 : 1, 0, 0];
     }
     plan = plans(e.n / rate, tied && e.slide ? [] : said, then, { begun: joined && begun, fresh });
     speaks();
-    if (fresh) { even = want.even; rings.forEach((ring, k) => { ring.f = ring.to = aim(ring, k); ring.y1 = ring.y2 = 0; }); }
+    if (fresh) { even = want.even; for (const ring of rings) { ring.f = ring.to = ring.aim; ring.y1 = ring.y2 = 0; } }
     last = e; begun = !!then?.[0].on.length; busy = true;
   }
 
@@ -327,7 +323,7 @@ function person(rate, joins, how) {
     opens(strong);
     // Pressed harder, the folds shut faster and stay shut longer; before they catch and as they let go they only flutter.
     const rd = clamp(mouth.folds[0] - mouth.folds[1] * strong - (how.overtone ? 0.6 : 0) + 1.6 * (1 - caught) + 0.5 * now.breath, 0.4, 2.7);
-    const q = clamp(SHAPES.findLastIndex((shape) => rd > shape), 0, SHAPES.length - 2), reach = Math.max(0, PARTIALS.findLastIndex((most) => most * f0 < rate * 0.46));
+    const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
     folds.one = waves[q][reach]; folds.two = waves[q + 1][reach]; folds.part = clamp((rd - SHAPES[q]) / (SHAPES[q + 1] - SHAPES[q]), 0, 1); folds.open = 0.35 + 0.18 * rd;
     loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep));
   }
@@ -335,7 +331,7 @@ function person(rate, joins, how) {
   /** The mouth: it sets off gently and arrives gently. Sung high, it opens until it rings no lower than the note (Garnier and others 2010; Henrich and others 2011). */
   function opens(strong) {
     const goes = part(want.quick), tuned = how.tune * f0 * 0.98, slack = 1 + 0.5 * (1 - caught);
-    for (let k = 0; k < rings.length; k++) { const ring = rings[k]; ring.to = near(ring.to, aim(ring, k), goes); ring.f = near(ring.f, ring.to, goes); }
+    for (const ring of rings) { ring.to = near(ring.to, ring.aim, goes); ring.f = near(ring.f, ring.to, goes); }
     const first = rings[0].f, lift = Math.max(0, tuned - first);
     // (Who sings overtones brings the second and the third ring together on one partial, and presses hard: Bergevin and others 2020.)
     if (how.overtone) { const partial = Math.round(clamp((rings[1].f * (1.05 + 0.3 * sine(drift[0]))) / f0, 6, 12)) * f0; pick = pick ? near(pick, partial, 0.03) : partial; }
@@ -364,16 +360,18 @@ function person(rate, joins, how) {
     stray = 1 + (0.004 * uneasy + 0.02 * growl + 0.22 * how.fry) * luck.next();
   }
 
-  /** `n` frames of what the folds give: into `blown` and `sung`. */
+  /** `n` frames of the folds and what the mouth makes of them, into `sung`. (One loop, its numbers all at hand: ring after ring took a third longer.) */
   function blows(n) {
     const { one, two, part, open } = folds, { whisper } = note, { machine } = how, step = f0 / rate, target = loud * now.voice, rasp = clamp(rasped, 0, 0.9), evened = even;
     // (It hisses less the less it is pressed, as the voice does; a whisper is all there is of it.)
     const airy = (0.03 * how.breath * (1.6 - strength) + 0.1 * now.breath + 0.035 * spent + 0.02 * (1 - caught)) * (1 - whisper) + 0.12 * whisper;
     const breath = airy * press * (0.1 + 0.9 * Math.min(1, strength) ** (2.2 - 1.2 * whisper));
-    let { phase, level, dull } = folds;
+    const [r0, r1, r2, r3, r4] = rings, { g: g0, b: b0, c: c0 } = r0, { g: g1, b: b1, c: c1 } = r1, { g: g2, b: b2, c: c2 } = r2, { g: g3, b: b3, c: c3 } = r3, { g: g4, b: b4, c: c4 } = r4, { air } = mouth;
+    let { y1: p0, y2: q0 } = r0, { y1: p1, y2: q1 } = r1, { y1: p2, y2: q2 } = r2, { y1: p3, y2: q3 } = r3, { y1: p4, y2: q4 } = r4;
+    let { phase, level, dull, low, mid } = folds, strong = pulse, long = stray;
     for (let i = 0; i < n; i++) {
-      phase += step * stray;
-      if (phase >= 1) { phase -= 1; if (!machine) begins(); }
+      phase += step * long;
+      if (phase >= 1) { phase -= 1; if (!machine) { begins(); strong = pulse; long = stray; } }
       level += (target - level) * steady;
       let torn = 1;
       if (rasp > 0) { folds.scrape = on(folds.scrape, (78 / rate) * (1 + 0.6 * dull)); torn = 1 - rasp * (0.5 + 0.5 * sine(folds.scrape)); }
@@ -382,20 +380,24 @@ function person(rate, joins, how) {
       const w = (white[i] = noise.next());
       dull += (w - dull) * 0.45;
       // (The breath hisses in the gap: while the folds are open.)
-      blown[i] = sung[i] = (u + (v - u) * part) * level * pulse * (1 - whisper) * torn + (w - 0.6 * dull) * breath * evened * (whisper || phase < open ? 1 : 0.3);
+      const y = (u + (v - u) * part) * level * strong * (1 - whisper) * torn + (w - 0.6 * dull) * breath * evened * (whisper || phase < open ? 1 : 0.3);
+      let z = g0 * y + b0 * p0 + c0 * q0; q0 = p0; p0 = z;
+      z = g1 * z + b1 * p1 + c1 * q1; q1 = p1; p1 = z;
+      z = g2 * z + b2 * p2 + c2 * q2; q2 = p2; p2 = z;
+      z = g3 * z + b3 * p3 + c3 * q3; q3 = p3; p3 = z;
+      z = g4 * z + b4 * p4 + c4 * q4; q4 = p4; p4 = z;
+      // (Over the fifth a throat rings on, a thousand Hz apart, too many to hear one: all of them at once.)
+      low += (y - low) * over;
+      const high = y - low;
+      mid += (high - mid) * over;
+      sung[i] = collar.run(z) + (high - mid) * air;
     }
-    folds.phase = phase; folds.level = level; folds.dull = dull;
+    r0.y1 = p0; r0.y2 = q0; r1.y1 = p1; r1.y2 = q1; r2.y1 = p2; r2.y2 = q2; r3.y1 = p3; r3.y2 = q3; r4.y1 = p4; r4.y2 = q4;
+    folds.phase = phase; folds.level = level; folds.dull = dull; folds.low = low; folds.mid = mid;
   }
 
-  /** What the mouth makes of them, a part of it after another: each has all `n` before the next. */
-  function sounds(n) {
-    for (let k = 0; k < rings.length; k++) {
-      const ring = rings[k], { g, b, c } = ring;
-      let { y1, y2 } = ring;
-      for (let i = 0; i < n; i++) { const y = g * sung[i] + b * y1 + c * y2; y2 = y1; y1 = y; sung[i] = y; }
-      ring.y1 = y1; ring.y2 = y2;
-    }
-    for (let i = 0; i < n; i++) sung[i] = collar.run(sung[i]) + above.run(blown[i]) * mouth.air;
+  /** What is there only now and then, one after another: the nose, a hiss, a torn throat, a scream's life. */
+  function adds(n) {
     if (now.nose > 0.01) { nasal.set(900, 1.6, -16 * now.nose); for (let i = 0; i < n; i++) sung[i] = nasal.run(sung[i]); }
     const fizz = now.hiss * press * (0.2 + 0.5 * strength);
     for (let i = 0; i < n && (fizz > 1e-5 || now.burst > 1e-4); i++) { hiss.run(white[i] * (fizz + now.burst * strength)); now.burst -= now.burst * dies; sung[i] += hiss.band; }
@@ -413,9 +415,9 @@ function person(rate, joins, how) {
       for (let i = from; i < to;) {
         if (look === 0) { looks(); look = LOOK; }
         const n = Math.min(look, to - i);
-        blows(n); sounds(n);
+        blows(n); adds(n);
         let high = peak;
-        for (let k = 0; k < n; k++, i++) { const y = Math.fround(sung[k]) * times; high = Math.max(high, Math.abs(sung[k])); L[i] += y * leftward; R[i] += y * rightward; }
+        for (let k = 0; k < n; k++, i++) { const z = sung[k], y = Math.fround(z) * times; if (z > high) high = z; else if (-z > high) high = -z; L[i] += y * leftward; R[i] += y * rightward; }
         peak = high * 0.995;
         look -= n; t += n;
         if (wait > 0) { wait -= n; t = 0; } else if (left > 0) left -= n;
