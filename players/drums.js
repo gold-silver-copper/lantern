@@ -62,19 +62,21 @@ function sound(kit, hit, vel, take, rate, midi) {
  * A recording being played: from a sample `at`, any speed and either way round,
  * for so many `frames`, let in over `into` of them and out over `edge`, after
  * `wait`. A tape may be crushed (every so many samples one) or slowed at the
- * same pitch. No two strokes are quite as bright (`tint`).
+ * same pitch.
  */
 class Playing {
   constructor([l, r = l], { at, step, gain, side = 0, frames, into = 0, edge, crush = 1, slow = 1, grain, wait = 0, tint = 0, send = 0 }) {
     Object.assign(this, { l, r, at, step, gl: gain * Math.min(1, 1 - side), gr: gain * Math.min(1, 1 + side), frames, into, edge, crush, slow, grain, tint, send });
-    // Its samples so far, what of its top is behind it on either side, and how much a hand on it has left of it, and leaves each sample.
+    // Its samples so far; what lies under its top on either side; how much a hand on it has left of it, and leaves each sample.
     this.i = -wait; this.a = this.b = 0; this.left = this.leaves = 1;
   }
   /** Adds itself to L and R, and what the room hears of it to `x`, `y`. Says whether there is more. */
   run(L, R, from, to, x, y) {
-    const { l, r, step, gl, gr, frames, into, edge, crush, slow, grain, tint, send, leaves } = this, last = l.length - 2;
     const silent = clamp(-this.i, 0, to - from);
-    let { at, a, b, left } = this, i = this.i + silent;
+    this.i += silent;
+    if (this.step === 1 && this.crush === 1 && this.slow === 1) return this.plain(L, R, from + silent, to, x, y);
+    const { l, r, step, gl, gr, frames, into, edge, crush, slow, grain, send, leaves } = this, last = l.length - 2;
+    let { at, i, left } = this;
     for (let n = from + silent; n < to; n++, i++) {
       if (i >= frames || at < 0 || at > last) return false;
       let [u, v] = [0, 0];
@@ -90,17 +92,29 @@ class Playing {
       } else {
         const k = crush > 1 ? Math.floor(at / crush) * crush : at | 0;
         // (Between two samples by four: by those two alone a cymbal would lose its top.)
-        if (crush > 1 || step === 1) { u = l[k]; v = r[k]; } else { u = between(l, k, at - k); v = between(r, k, at - k); }
+        if (crush > 1) { u = l[k]; v = r[k]; } else { u = between(l, k, at - k); v = between(r, k, at - k); }
         at += step;
       }
-      a += (u - a) * 0.35; b += (v - b) * 0.35; left *= leaves;
-      const e = i < into ? i / into : frames - i < edge ? (frames - i) / edge : 1;
-      u = (u + tint * (u - a)) * gl * left * e; v = (v + tint * (v - b)) * gr * left * e;
+      const e = (left *= leaves) * (i < into ? i / into : frames - i < edge ? (frames - i) / edge : 1);
+      u *= gl * e; v *= gr * e;
       L[n] += u; R[n] += v;
       if (send) { x[n] += u * send; y[n] += v * send; }
     }
-    this.at = at; this.i = i; this.a = a; this.b = b; this.left = left;
-    return at < l.length && left > 1e-4 && i < frames;
+    this.at = at; this.i = i; this.left = left;
+    return left > 1e-4 && i < frames;
+  }
+  /** As it was made, which most are: it begins with its own attack, and no two are quite as bright (`tint`). Nearly all the work there is, so nothing else is asked. */
+  plain(L, R, from, to, x, y) {
+    const { l, r, gl, gr, frames, edge, tint, send, leaves } = this, end = Math.min(to, from + l.length - this.at, from + frames - this.i), out = frames - this.i - edge;
+    let { at, a, b, left } = this;
+    for (let n = from; n < end; n++, at++) {
+      a += (l[at] - a) * 0.35; b += (r[at] - b) * 0.35; left *= leaves;
+      const e = n - from > out ? (left * (out + edge - n + from)) / edge : left, u = (l[at] + tint * (l[at] - a)) * gl * e, v = (r[at] + tint * (r[at] - b)) * gr * e;
+      L[n] += u; R[n] += v;
+      if (send) { x[n] += u * send; y[n] += v * send; }
+    }
+    this.at = at; this.a = a; this.b = b; this.left = left; this.i += to - from;
+    return at < l.length && left > 1e-4 && this.i < frames;
   }
   /** A hand, a pedal or a beater on it: out of the way in `s` seconds. */
   stop(rate, s) { this.leaves = Math.min(this.leaves, keep(s / 3, rate)); }
@@ -180,9 +194,7 @@ class Band {
     const force = clamp(e.vel * (1 + 0.07 * (die() - 0.5)), 0.02, 1), midi = this.noteOf(drum, e.midi), heard = sound(this.name, which, nearest(e.vel, drum.forces), take, rate, midi), tint = steady ? 0 : 0.22 * (die() - 0.5);
     const step = (e.rate ?? 1) * (midi && e.midi !== undefined ? 2 ** ((e.midi - midi) / 12) : 1), end = heard[0].length - 2;
     const p = new Playing(heard, {
-      wait, side, send: drum.d.send, gain: loud(steady ? e.vel : force),
-      // (Only what is played as it was made is heard a shade brighter or darker.)
-      tint: !e.rev && step === 1 ? tint : 0,
+      wait, side, tint, send: drum.d.send, gain: loud(steady ? e.vel : force),
       ...(e.rev ? { at: Math.min(end, Math.round(e.n * step)), step: -step, frames: Math.min(e.n, end), into: 96, edge: 96 }
         : { at: 0, step, frames: choked ? e.n : Infinity, edge: Math.round(0.05 * rate) }),
     });
@@ -279,8 +291,7 @@ export const drums = (kit = "break", strip = {}) => player(({ rate, bpm }) => {
       const { sides, len, perBeat } = reel(e.tape), { crush = 1, slow = 1, grain = 0.05 } = e;
       const speed = e.rate * ((bpm * perBeat) / (60 * rate)), from = e.from * perBeat + (e.rev ? (e.n * speed) / slow : 0), step = e.rev ? -speed : speed;
       const edge = Math.min(e.n >> 1, Math.round(0.0012 * rate)) || 1;
-      // (Cut out as it was played, it begins with its own attack.)
-      playing.push(new Playing(sides, { at: Math.round(clamp(from, 0, len)), step, gain: e.vel, frames: e.n, into: step === 1 && crush === 1 && slow === 1 ? 0 : edge, edge, crush, slow, grain: Math.round(grain * rate) }));
+      playing.push(new Playing(sides, { at: Math.round(clamp(from, 0, len)), step, gain: e.vel, frames: e.n, into: edge, edge, crush, slow, grain: Math.round(grain * rate) }));
     },
     run(L, R, from, to) {
       playing = playing.filter((p) => p.run(L, R, from, to));

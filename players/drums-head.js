@@ -55,11 +55,11 @@ function head(rate, d, vel, seed) {
     const f = (pitch * r) / load;
     modes.push(mode(f, 0.12 * more * (die() < 0.5 ? -1 : 1) * (0.5 + die()) * pushed(f, long) * (r / 7.9) ** 0.5 * r ** (tilt / 6.02), 0, Math.max(LEAST, ring * r ** -damp * (0.7 + 0.6 * die())), 0.05 * die()));
   }
-  const [x, not] = pair(n);
-  ringing(x, not, rate, modes);
+  const x = new Float32Array(n);
+  ringing(x, x, rate, modes);
   const y = slackened(x, rate, bend * vel * vel * (0.85 + 0.3 * die()), settle);
-  [d.stick, d.chest].forEach(([gain, low, high, t60], k) => burst(y, y, rate, seed * 7 + k * 31, {
-    low, high: high * (0.6 + 0.5 * vel), t60: t60 * (0.92 + 0.16 * die()), rise: k ? 0.003 : 0.0005, gain: 0.5 * gain * (1 + 0.1 * near(die)),
+  [d.stick, d.chest].forEach(([gain, low, high, t60], k) => burst([y], rate, seed * 7 + k * 31, {
+    low, high: high * (0.6 + 0.5 * vel), t60: t60 * (0.92 + 0.16 * die()), rise: k ? 0.003 : 0.0005, gain: gain * (1 + 0.1 * near(die)),
   }));
   return y;
 }
@@ -90,16 +90,14 @@ function wires(x, rate, { loud, slack, spring, keeps, even, low, high, lift, bod
       z += v * dt;
       if (z <= now) {
         const hit = up - v;
-        if (hit > 0) { if (hit > 0.5) { sign = -sign; out[i] += sign * hit ** even; } v = up + back * hit; }
+        if (hit > 0) { if (hit > 0.5) { sign = -sign; out[i] += sign * hit ** even * loud * 0.0009; } v = up + back * hit; }
         z = now;
       }
       was = now;
     }
   }
   // Each tick is heard through the coil's own band.
-  const ears = [new Biquad(rate, "high", low, 0.6), new Biquad(rate, "low", high, 0.65), new Biquad(rate, "peak", 4600, 0.7, body)];
-  for (let i = 0; i < n; i++) out[i] = ears[2].run(ears[1].run(ears[0].run(out[i]))) * loud * 0.0009;
-  return out;
+  return heard(out, rate, [["high", low, 0.6], ["low", high, 0.65], ["peak", 4600, 0.7, body]]);
 }
 
 /** A drum with a skin, and with wires if it has them. */
@@ -129,23 +127,22 @@ export function kettle(rate, d, vel, seed, midi) {
   for (const [r, a, t] of KETTLE) add(r, a, own * t);
   for (const [r, a, t] of THUMP) add(r, a * thump, t * (150 / hz) ** 0.5);
   for (let r = 4.3; hz * r < 7000; r *= 1.035 + 0.05 * die()) add(r, sheen * (4 / r) ** high, Math.max(0.05, own * 0.8 * (4 / r) ** 1.1));
-  const [x, not] = pair(Math.round(Math.min(7, own * 1.9) * rate));
-  ringing(x, not, rate, modes);
+  const x = new Float32Array(Math.round(Math.min(7, own * 1.9) * rate));
+  ringing(x, x, rate, modes);
   const y = slackened(x, rate, bend * vel * vel, 0.12);
-  burst(y, y, rate, seed, { low, high: over * (0.5 + 0.6 * vel), t60, gain: 0.5 * gain * vel ** 0.6 });
+  burst([y], rate, seed, { low, high: over * (0.5 + 0.6 * vel), t60, gain: gain * vel ** 0.6 });
   return sides(recorded(y, rate, d), rate, 0.1, seed);
 }
 
 /** A crowd's hands: each a hollow between two palms that rings once (from 700 to 2200 Hz here, by how they are held: a guess, then fitted). */
 export function clapping(rate, { many, spread, dull, t60 }, vel, seed) {
-  const die = dice(seed), n = Math.round(0.45 * rate), [L, R] = pair(n);
+  const die = dice(seed), both = pair(Math.round(0.45 * rate));
   for (let k = 0; k < many; k++) {
-    const x = new Float32Array(n), side = 2 * die() - 1, at = 0.002 + spread * die() * (0.6 + 0.8 * die()), hz = 700 * 3.1 ** die(), g = (0.5 + 0.8 * die()) / Math.sqrt(many);
-    burst(x, x, rate, seed * 31 + k, { low: hz * 0.75, high: hz * 1.5, t60: t60 * (0.7 + 0.6 * die()), gain: g, at });
-    burst(x, x, rate, seed * 37 + k, { low: 1800, high: 9000 * dull, t60: 0.011, gain: g * (0.35 + 0.5 * vel), at });
-    for (let i = 0; i < n; i++) { L[i] += x[i] * (1 - 0.7 * side); R[i] += x[i] * (1 + 0.7 * side); }
+    const pan = 0.7 * (2 * die() - 1), at = 0.002 + spread * die() * (0.6 + 0.8 * die()), hz = 700 * 3.1 ** die(), gain = (1 + 1.6 * die()) / Math.sqrt(many);
+    burst(both, rate, seed * 31 + k, { low: hz * 0.75, high: hz * 1.5, t60: t60 * (0.7 + 0.6 * die()), gain, at, pan });
+    burst(both, rate, seed * 37 + k, { low: 1800, high: 9000 * dull, t60: 0.011, gain: gain * (0.35 + 0.5 * vel), at, pan });
   }
-  return [L, R];
+  return both;
 }
 
 /** Seeds in a box, thrown at its wall: they come over a tenth of a second and each is a tick. */

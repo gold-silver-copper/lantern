@@ -70,17 +70,17 @@ function plate(rate, d, vel, seed) {
   }
   const longest = (modes) => modes.reduce((t, m) => Math.max(t, m.t60), 0);
   const n = Math.round(Math.min(d.lasts ?? 6, longest([...lows, ...highs.flat()]) * 1.3 + 0.05) * rate), [L, R] = pair(n);
-  const b = wild * vel ** 0.4, a = Math.sqrt(1 - b * b);
+  const b = wild * vel ** 0.4, a = Math.sqrt(1 - b * b), part = pair(n);
   highs.forEach((some, k) => {
     if (!b) { ringing(L, R, rate, some); return; }
-    const end = Math.min(n, Math.round(longest(some) * 1.35 * rate)), [x, y] = pair(end), g = unrest(end, rate, wide, seed + 41 + 7 * k);
+    const end = Math.min(n, Math.round(longest(some) * 1.35 * rate)), [x, y] = part.map((v) => v.subarray(0, end).fill(0)), g = unrest(end, rate, wide, seed + 41 + 7 * k);
     ringing(x, y, rate, some, 72);
     // (Each side hears it a moment apart.)
     const late = 23 + 5 * k;
     for (let i = 0; i < end; i++) { L[i] += x[i] * (a + b * g[i]); R[i] += y[i] * (a + b * g[i < late ? i : i - late]); }
   });
   ringing(L, R, rate, lows);
-  burst(L, R, rate, seed, { low: from, high: Math.max(from * 1.5, to * vel ** 1.2), t60, gain: gain * (0.35 + 0.65 * vel), side: 0.4 });
+  burst([L, R], rate, seed, { low: from, high: Math.max(from * 1.5, to * vel ** 1.2), t60, gain: gain * (0.35 + 0.65 * vel), side: 0.4 });
   // (What still rings where the recording ends is let go slowly; and metal is not still in no time: the stick is on it for a fraction of a millisecond.)
   const end = Math.round(n * 0.18), start = Math.round(0.0004 * rate);
   for (const x of [L, R]) {
@@ -109,11 +109,7 @@ function chatter(L, R, rate, seed, { gain, t60, tight, low, at }) {
 export function metal(rate, d, vel, seed) {
   const [L, R] = plate(rate, d, vel, seed);
   if (d.touching) chatter(L, R, rate, seed, { ...d.touching, gain: d.touching.gain * vel ** 0.5 });
-  if (d.air) {
-    const [gain, hz, t60, at] = d.air, y = new Float32Array(L.length);
-    burst(y, y, rate, seed * 3, { low: hz * 0.7, high: hz * 1.5, t60, rise: 0.002, gain: gain * 0.5, at });
-    for (let i = 0; i < y.length; i++) { L[i] += y[i]; R[i] += y[i]; }
-  }
+  if (d.air) { const [gain, hz, t60, at] = d.air; burst([L, R], rate, seed * 3, { low: hz * 0.7, high: hz * 1.5, t60, rise: 0.002, gain, at }); }
   for (const x of [L, R]) {
     if (d.trash) for (let i = 0; i < x.length; i++) x[i] = soft(x[i] * d.trash * vel) / (d.trash * vel) ** 0.7;
     heard(x, rate, [["high", d.cut ?? 60, 0.7], ["shelf", 9000, 0.7, d.top ?? 0]]);
@@ -146,7 +142,7 @@ export function tambourine(rate, { pairs, bounce, first, wait, long, dark, skin,
       ring(i + Math.round(t60 * 1.2 * rate));
     }
   }
-  burst(L, R, rate, seed, { low: skinHz, high: skinHz * 7, t60: 0.035, gain: skin * vel });
+  burst([L, R], rate, seed, { low: skinHz, high: skinHz * 7, t60: 0.035, gain: skin * vel });
   return [L, R];
 }
 
@@ -161,6 +157,6 @@ export function triangle(rate, { hush, tilt, low, bright, tick }, vel, seed) {
   }
   const [L, R] = pair(Math.round(7 * Math.min(1, hush * 1.2) * rate));
   ringing(L, R, rate, modes, 74);
-  burst(L, R, rate, seed, { low: 5000, high: 17000, t60: 0.006, gain: tick * vel, side: 0.3 });
+  burst([L, R], rate, seed, { low: 5000, high: 17000, t60: 0.006, gain: tick * vel, side: 0.3 });
   return [L, R];
 }

@@ -108,16 +108,17 @@ export function slackened(x, rate, far, s) {
   return out;
 }
 
-/** Noise between two pitches that rises in `rise` and falls to -60 dB in `t60`, onto L and R. */
-export function burst(L, R, rate, seed, { low, high, t60, rise = 0, gain, at = 0, side = 0 }) {
-  const band = (s) => { const n = new Noise(s), under = new Biquad(rate, "high", low, 0.6), over = new Biquad(rate, "low", high, 0.6); return () => over.run(under.run(n.next())); };
-  const mid = band(seed), apart = band(seed + 77), fall = falls(t60, rate), up = rise ? keep(rise, rate) : 0;
+/** Noise between two pitches that rises in `rise` and falls to -60 dB in `t60`, onto one channel or two: these `pan` apart (-1 to 1), or by so much of another noise (`side`). */
+export function burst([L, R], rate, seed, { low, high, t60, rise = 0, gain, at = 0, side = 0, pan = 0 }) {
+  const [[n, under, over], [m, below, above]] = [seed, seed + 77].map((s) => [new Noise(s), new Biquad(rate, "high", low, 0.6), new Biquad(rate, "low", high, 0.6)]);
+  const fall = falls(t60, rate), up = rise ? keep(rise, rate) : 0;
   let e = gain, u = 1;
   const from = Math.round(at * rate), end = Math.min(L.length, from + Math.round(t60 * 1.35 * rate));
   for (let i = from; i < end; i++) {
     e *= fall; u *= up;
-    const v = e * (1 - u), x = mid() * v, y = side ? apart() * v : 0;
-    L[i] += x + side * y; R[i] += x - side * y;
+    const v = e * (1 - u), x = over.run(under.run(n.next())) * v, y = side ? side * above.run(below.run(m.next())) * v : -pan * x;
+    L[i] += x + y;
+    if (R) R[i] += x - y;
   }
 }
 
