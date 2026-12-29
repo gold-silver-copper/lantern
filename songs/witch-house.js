@@ -68,7 +68,7 @@ const KINDS = {
     return {
       bpm: rand.int(60, 76),
       who: {
-        sung: rand.pick(HOOKS.chapel)(), other: strings(rand.pick("viola", "cello"), { players: 4, level: -5, octave: 4 }),
+        sung: rand.pick(HOOKS.chapel)(), other: strings(rand.pick("viola", "cello"), { level: -8, octave: 4 }),
         pipes: organ(rand.pick("full", "flute", "principal"), { level: -9, octave: 3 }),
         bell: rand.pick(() => churchbell({ level: -7, octave: 3 }), () => tubular({ level: -9, octave: 4 }))(), haze: haze("dark", { level: -15, room: -3 }),
       },
@@ -104,7 +104,7 @@ const KINDS = {
       who: {
         hook: rand.pick(HOOKS.drag)(), tape: drums("break", { level: -9, room: -10 }),
         haze: rand.pick(() => choir({ level: -13, room: -3 }), () => haze(rand.pick("dark", "air", "glass"), { level: -12, room: -3 }))(),
-        other: rand.pick(() => strings("cello", { players: 4, level: -4, octave: 3 }), () => horn({ level: -6, octave: 3 }), () => lead({ level: -11, shape: "square", voices: 2, open: 1200, room: -4 }))(),
+        other: rand.pick(() => strings("cello", { level: -7, octave: 3 }), () => horn({ level: -6, octave: 3 }), () => lead({ level: -11, shape: "square", voices: 2, open: 1200, room: -4 }))(),
       },
       low: { drive: 3, ring: 2.6, grit: 1.2, glide: 0.14 },
       route: rand.pick(
@@ -178,7 +178,7 @@ const KINDS = {
       bpm: rand.int(68, 86),
       who: {
         hook: rand.pick(HOOKS.static)(),
-        ghost: rand.pick(() => bell("glass", { level: -8, room: -5, echo: -9 }), () => musicbox({ level: -9, octave: 5, room: -5 }), () => strings("violin", { players: 4, level: -7, octave: 5, room: -4 }))(),
+        ghost: rand.pick(() => bell("glass", { level: -8, room: -5, echo: -9 }), () => musicbox({ level: -9, octave: 5, room: -5 }), () => strings("violin", { level: -10, octave: 5, room: -4 }))(),
         haze: haze(rand.pick("air", "glass", "dark"), { level: -10, room: -4 }), hiss: drums("break", { level: -12 }),
       },
       press: 0.7, low: { drive: 5, ring: 1.4, grit: 1.6 },
