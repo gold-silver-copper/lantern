@@ -324,7 +324,8 @@ function person(rate, joins, how) {
     // (One note's gesture may end where the next one's does not begin.)
     for (const name in note.how) ask[name] = near(ask[name], asks(note.how[name], (t - behind) / note.n), swift);
     const { force, rock, grit } = ask, hum = up(-ask.open);
-    strength = near(strength, clamp(note.force + 0.3 * force, 0, 1.15), firms);
+    // (Less is a share of what there is: who sings softly already would be left with nothing.)
+    strength = near(strength, clamp(note.force + 0.3 * force * (force < 0 ? Math.min(1, note.force / 0.8) : 1), 0, 1.15), firms);
     closes = grit > 0 ? how.closes + grit * up(0.9 - how.closes) : how.closes * (1 + grit);
     const firm = Math.min(1, strength), [first, slow] = mouth.swell, [rise, softly] = mouth.rise;
     // The breath comes up, and the folds catch in it; a strong one is there sooner. Then it still grows a while.
