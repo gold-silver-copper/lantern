@@ -1,0 +1,107 @@
+// The life of a black metal tune: each step can be followed, it wears and grows back as another, and the two belong together.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chords, notes, random, unlike } from "../../music/index.js";
+import { GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, moves, pounding, spelt } from "../../music/black-metal.js";
+import { hits, inBars } from "../../music/phrase.js";
+
+const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
+const LIVES = Array.from({ length: 100 }, (_, i) => life(random(`black-metal/${i + 1}`)));
+const of = (it, ...acts) => it.scenes.filter((s) => acts.includes(s.act)).flatMap((s) => s.passes);
+const text = (line) => line.events.map((e) => `${e.at}:${e.degree}/${e.dur}`).join(" ");
+
+test("a tune is eight whole bars whatever is done to it, and no note lies over a bar line", () => {
+  for (const meter of [3, 4]) {
+    const it = moves(meter), rand = random(`moves/${meter}`), way = inBars(meter).chords("i | VI | iv | v | i | III | VII | i");
+    let line = inBars(meter).notes(meter === 3 ? "5:2 6:1 | 8:3 | 7:1 6:1 5:1 | 4:3/2 5:1/2 6:1 | 5:2 6:1 | 9:3 | 8:1 7:2 | 2:1 1:2" : "5:3 6:1 | 8:4 | 7:1 6:1 5:2 | 4:3/2 5:1/2 6:2 | 5:3 6:1 | 9:4 | 8:2 7:2 | 2:1 1:3");
+    const first = line;
+    for (let i = 0; i < 600; i++) {
+      const [name, { terms, make }] = rand.pick(Object.entries(it)), k = rand.int(0, 7);
+      line = terms === 2 ? make({ way }, line, first, k) : make({ way }, line, k, name === "takes" ? rand.pick(1, 2, 4) : rand.pick(-2, -1, 1, 2));
+      assert.ok(line.len.is(8 * meter), name);
+      line.events.forEach((e, j, all) => {
+        assert.ok(e.dur > 0 && Number.isInteger(e.degree) && Math.floor(e.at / meter) === Math.ceil((e.at + e.dur) / meter) - 1, `${name}: ${text(line)}`);
+        if (j) assert.ok(e.at >= all[j - 1].at + all[j - 1].dur, `${name} says two at once: ${text(line)}`);
+      });
+      assert.equal(text(spelt(line, meter)), text(line), "written down it is the same");
+    }
+  }
+});
+
+test("each step can be followed, and the last is far from the first", () => {
+  const steps = [];
+  for (const it of LIVES) {
+    const all = [{ tune: it.first }, ...of(it, "WEAR"), of(it, "RUIN")[0], ...of(it, "GROW")];
+    all.slice(1).forEach((p, i) => { const step = unlike(p.tune, all[i].tune); steps.push(step); assert.ok(step <= 0.62, `${it.kind}: a step of ${step}, by ${p.by}`); });
+    assert.ok(unlike(it.first, it.last) > 0.45, `${it.kind} ends ${unlike(it.first, it.last)} from its beginning`);
+  }
+  assert.ok(mean(steps) > 0.12 && mean(steps) < 0.42, `steps of ${mean(steps)}`);
+  assert.ok(steps.filter((s) => s === 0).length < steps.length / 25, "it does not stand still");
+});
+
+test("it wears to a ruin, others have what it lost, and it grows back", () => {
+  for (const it of LIVES) {
+    const full = it.first.events.length, [ruin] = of(it, "RUIN");
+    assert.ok(ruin.tune.events.length < 0.72 * full, `${it.kind}: ${ruin.tune.events.length} of ${full} notes stand`);
+    assert.ok(it.last.events.length > ruin.tune.events.length + 3, `${it.kind}: ${it.last.events.length} after ${ruin.tune.events.length}`);
+    assert.ok(ruin.lost.events.length >= 6);
+    // (What stands and what is lost are all of it, and nothing is in both.)
+    for (const p of of(it, "WEAR")) for (const e of it.first.events) assert.equal(p.tune.events.some((n) => n.at.is(e.at) && n.degree === e.degree), !p.lost.events.includes(e));
+  }
+});
+
+test("what it became belongs to what it was, as no other song's does", () => {
+  const own = LIVES.map((it) => concord(it.last, it.first, it.meter)), others = LIVES.flatMap((it, i) => LIVES.filter((o, j) => j !== i && o.meter === it.meter).slice(0, 8).map((o) => concord(o.last, it.first, it.meter)));
+  assert.ok(mean(own) > mean(others) + 0.25, `${mean(own)} against ${mean(others)}`);
+  assert.ok(own.filter((x) => x > 0.2).length >= 90, `${own.filter((x) => x <= 0.2).length} songs end in a quarrel`);
+});
+
+test("a hundred songs end in a hundred places, by rules of their own", () => {
+  assert.equal(new Set(LIVES.map((it) => text(it.last))).size, 100);
+  const far = LIVES.flatMap((it, i) => LIVES.slice(i + 1, i + 12).filter((o) => o.meter === it.meter).map((o) => unlike(it.last, o.last)));
+  assert.ok(mean(far) > 0.6, `ends are ${mean(far)} apart`);
+  assert.ok(new Set(LIVES.flatMap((it) => Object.values(it.learnt).flat().map((r) => r.name))).size > 60);
+  const used = new Set(LIVES.flatMap((it) => it.scenes.flatMap((s) => s.passes.flatMap((p) => p.by))));
+  for (const { name } of [...WEARS, ...GROWS]) assert.ok(used.has(name), name);
+  assert.ok([...used].some((name) => /remembered, and /.test(name)), "what was born at the turn is used");
+});
+
+test("the critic throws out what is planted", () => {
+  const way = chords`i | i | VI | VII | i | i | VI | VII`, it = { way, meter: 4, wants: 2.3 };
+  const tune = notes`5:3 4:1 | 3:2 1:2 | 6:3 5:1 | 4:2 2:2 | 5:3 6:1 | 8:2 10:2 | 8:3 6:1 | 2:1 1:3`, good = aching(tune, it);
+  const bad = {
+    "one note": tune.map((e) => ({ ...e, degree: 5 })), "wild leaps": tune.map((e, i) => ({ ...e, degree: e.degree + (i % 2 ? 7 : -2) })), "off its ground": tune.up(-1), "too high": tune.up(9),
+    crowded: tune.map((e) => ({ ...e, dur: e.dur.over(2) })).and(tune.events.map((e) => ({ ...e, at: e.at.plus(e.dur.over(2)), dur: e.dur.over(2) }))), "hardly there": tune.filter((_, i) => i % 5 === 0),
+  };
+  for (const [what, line] of Object.entries(bad)) assert.ok(aching(line, it) < good - 1, `${what}: ${aching(line, it)} against ${good}`);
+  const roots = (text) => inBars(4).notes(text), on = roots("1:4 | 1:4 | 6:4 | 7:4 | 1:4 | 6:4 | 4:4 | 7:4");
+  for (const worse of ["1:4 | 1:4 | 1:4 | 1:4 | 1:4 | 1:4 | 1:4 | 1:4", "2:4 | 3:4 | 2:4 | 5:4 | 7:4 | 5:4 | 2:4 | 2:4"]) assert.ok(footing(roots(worse), tune, 4) < footing(on, tune, 4), worse);
+  const storm = hits({ kick: "x-x-x-x-x-x-x-x-", snare: "-x-x-x-x-x-x-x-x", ride: "x---x---x---x---" }).loop(8);
+  for (const [what, line] of Object.entries({ "nobody on the snare": storm.without("snare"), "three hands": storm.and(hits({ tom: "xxxxxxxxxxxxxxxx", floor: "xxxxxxxxxxxxxxxx" }).loop(8)), "half of it": storm.filter((_, i) => i % 2) })) assert.ok(pounding(line, 5) < pounding(storm, 5) - 1, what);
+  assert.ok(concord(tune.up(-2), tune, 4) > concord(tune.up(-1), tune, 4) + 1);
+});
+
+test("nobody leaves his range, no hand lies on a sour chord, and the drummer has two hands", () => {
+  for (const it of LIVES) for (const { passes } of it.scenes) for (const p of passes) {
+    for (const e of p.tune.events) assert.ok(e.degree >= 0 && e.degree <= 16, `${it.kind}: ${e.degree}`);
+    for (const e of p.second.events) assert.ok(e.degree >= -6 && e.degree <= 16, `${it.kind}, the second: ${e.degree}`);
+    const all = drummed(p.beat, p.tune, it.meter, 2), at = new Map();
+    assert.ok(all.len.is(8 * it.meter));
+    for (const e of all.events) if (e.hit !== "kick") at.set(String(e.at), (at.get(String(e.at)) ?? 0) + 1);
+    assert.ok(Math.max(...at.values()) <= 2, `${it.kind}: ${Math.max(...at.values())} hands`);
+  }
+  for (const wrong of [[2], [5], [6], [2, 3, 7]]) for (const [name, { terms, make }] of Object.entries(groundMoves(wrong))) for (let k = 1; k < 7; k++) {
+    const x = notes`1:4 | 4:4 | 1:4 | 4:4 | 1:4 | 4:4 | 1:4 | 4:4`;
+    for (const n of [-2, -1, 1, 2]) for (const e of (terms === 2 ? make(null, x, x, k) : make(null, x, k, n)).events) assert.ok(!wrong.includes(e.degree) && e.degree >= 1 && e.degree <= 7, `${name}: ${e.degree}`);
+  }
+});
+
+test("the feet learn the tune", () => {
+  let [own, other] = [0, 0];
+  LIVES.forEach((it, i) => {
+    const p = of(it, "WEAR").at(-1), o = of(LIVES[(i + 1) % 100], "WEAR").at(-1), feet = p.beat.events.filter((e) => e.hit === "kick").map((e) => Number(e.at));
+    const share = (tune) => { const on = tune.events.filter((e) => e.at < 2 * it.meter); return on.filter((e) => feet.includes(Number(e.at))).length / on.length; };
+    own += share(p.tune) / 100; other += share(o.tune) / 100;
+  });
+  assert.ok(own > 0.6, `${own} of the tune's notes have a foot under them (${other} of another's)`);
+});
