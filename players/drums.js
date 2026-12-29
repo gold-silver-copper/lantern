@@ -4,7 +4,7 @@
 // costs next to nothing. The room they all stand in is played live. A tape is
 // a whole beat by a kit, through a tired compressor.
 
-import { Noise, Room, Svf, clamp, keep, player, sine, soft } from "./dsp.js";
+import { Noise, Room, Svf, chosen, clamp, keep, player, sine, soft } from "./dsp.js";
 import { KITS } from "./drums-kits.js";
 import { between, dice, pair, trimmed } from "./drums-ring.js";
 
@@ -14,9 +14,11 @@ const nearest = (vel, all = FORCES) => all.reduce((a, b) => (Math.abs(b - vel) <
 /** Loudness goes by force: 40 dB from the softest to the hardest that is played. */
 const loud = (vel) => vel ** 1.55;
 
-const chosen = (all, name, no, have) => { if (!all[name]) throw new RangeError(`${no} "${name}" (${have} ${Object.keys(all).join(", ")})`); return all[name]; };
-const kitOf = (name) => chosen(KITS, name, "no kit", "there are");
-const drumOf = (name, hit) => chosen(kitOf(name).hits, hit, `the ${name} kit has no`, "it has");
+function drumOf(kit, hit) {
+  const { hits } = KITS[kit];
+  if (!hits[hit]) throw new RangeError(`the ${kit} kit has no "${hit}" (it has ${Object.keys(hits).join(", ")})`);
+  return hits[hit];
+}
 
 /** How loud a stroke is: its loudest 40 ms, its lows for less, as they are to an ear. */
 function weight(l, r, rate) {
@@ -144,7 +146,7 @@ const PART = 512;
 /** A kit with somebody at it, in its room. */
 class Band {
   constructor(name, rate) {
-    const { room: { seconds, dark, size } } = this.kit = kitOf(name);
+    const { room: { seconds, dark, size } } = this.kit = chosen(KITS, name, "kit");
     this.name = name; this.rate = rate;
     this.die = dice(7);
     this.playing = []; this.rolls = [];
@@ -260,7 +262,7 @@ function record({ beat, kit, bpm, worn, room }, songBpm, rate) {
   band.run(L, R, at, 2 * len);
   new Room(rate, 0.42, 0.35, 0.34).run(L, R, wl, wr, 0, 2 * len);
   const [fall, rise] = [keep(0.09, rate), keep(0.002, rate)], hiss = new Noise(9);
-  const [tl, tr] = [0, 1].map(() => { const lid = new Svf(rate); lid.set(17000 - 8500 * worn, 0.7); return lid; });
+  const [tl, tr] = [0, 1].map(() => new Svf(rate, 17000 - 8500 * worn, 0.7));
   let level = 0;
   for (let i = 0; i < 2 * len; i++) {
     const [a, b] = [L[i] + wl[i] * room, R[i] + wr[i] * room], x = Math.max(Math.abs(a), Math.abs(b));

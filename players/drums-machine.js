@@ -8,7 +8,7 @@
 // Each takes the rate, its knobs, how hard (0 to 1) and a seed, and gives one
 // channel; `boxed` makes a drum of one or more.
 
-import { Noise, Svf, blep, clamp, keep, soft } from "./dsp.js";
+import { Noise, Svf, clamp, keep, on, saw, soft, square } from "./dsp.js";
 import { dice, falls, heard, sides } from "./drums-ring.js";
 
 const made = (rate, seconds, f) => {
@@ -20,8 +20,8 @@ const made = (rate, seconds, f) => {
 const fading = (rate, s, level = 1) => { const fall = falls(s, rate); return () => (level *= fall); };
 /** A resistor into a capacitor: what lies over `hz` is lost. */
 const smooth = (rate, hz) => { const a = 1 - Math.exp((-2 * Math.PI * Math.min(hz, rate * 0.45)) / rate); let y = 0; return (x) => (y += a * (x - y)); };
-/** A filter that rings. */
-const tuned = (rate, f, q) => { const s = new Svf(rate); s.set(f, q); return s; };
+/** An oscillator that never stops: `wave` at a phase that moves by `step`, begun at `p`. */
+const turning = (wave, step, p) => () => wave((p = on(p, step)), step);
 
 // The bridged T: C41 = C42 = 15 nF, R167 1M, R165 47k, R166 6.8k, R170 470k,
 // R161 1M; each conductance over that capacitance, with the attack's transistor
@@ -67,37 +67,30 @@ const swing = (x, gain) => { x *= x > 0 ? 4 : 0.1; return (x / (1 + Math.abs(x))
 const SQUARES = [205.3, 304.4, 369.6, 522.7, 540, 800];
 /** Six Schmitt triggers that share no pitch and never stop: no two strokes catch them alike. */
 function squares(rate, seed, pitches, tune) {
-  const die = dice(seed), at = pitches.map(() => die());
-  return () => {
-    let s = 0;
-    for (let i = 0; i < pitches.length; i++) {
-      const step = (pitches[i] * tune) / rate, p = (at[i] = (at[i] + step) % 1);
-      s += (p < 0.5 ? 1 : -1) + blep(p, step) - blep((p + 0.5) % 1, step);
-    }
-    return s / pitches.length;
-  };
+  const die = dice(seed), all = pitches.map((f) => turning(square, (f * tune) / rate, die()));
+  return () => { let s = 0; for (const next of all) s += next(); return s / all.length; };
 }
 
 /** Its hats: the squares through a band that rings, an amplifier that swings one way, and what is above. No noise. */
 export function hat808(rate, { decay, tone = 7100 }, vel, seed) {
-  const metal = squares(rate, seed, SQUARES, 1), band = tuned(rate, tone, 4.5), high = tuned(rate, tone, 0.6), e = fading(rate, decay, 1.3);
+  const metal = squares(rate, seed, SQUARES, 1), band = new Svf(rate, tone, 4.5), high = new Svf(rate, tone, 0.6), e = fading(rate, decay, 1.3);
   return made(rate, decay * 1.15, () => { band.run(metal()); high.run(swing(band.band / 4.5, e())); return high.high * 1.8; });
 }
 /** Its cymbal: the same squares, a low band that rings on and a high one that does not. */
 export function cymbal808(rate, { decay, tone }, vel, seed) {
-  const metal = squares(rate, seed, SQUARES, 1), low = tuned(rate, 3440, 3), up = tuned(rate, 7100, 3.5), high = tuned(rate, 2600, 0.6);
+  const metal = squares(rate, seed, SQUARES, 1), low = new Svf(rate, 3440, 3), up = new Svf(rate, 7100, 3.5), high = new Svf(rate, 2600, 0.6);
   const long = fading(rate, decay, 1.3 * (1 - 0.5 * tone)), short = fading(rate, decay * 0.4, 1.3 * (0.5 + 0.5 * tone));
   return made(rate, decay * 1.1, () => { const m = metal(); low.run(m); up.run(m); high.run(swing(low.band / 3, long()) + swing(up.band / 3.5, short())); return high.high; });
 }
 /** Its cowbell: two of the squares, a knock and a ring. */
 export function cow808(rate, { decay = 0.45, tune = 1 }, vel, seed) {
-  const metal = squares(rate, seed, SQUARES.slice(4), tune), band = tuned(rate, 2640 * tune ** 0.5, 1.6), knock = fading(rate, 0.03, 0.65), ring = fading(rate, decay, 0.35);
+  const metal = squares(rate, seed, SQUARES.slice(4), tune), band = new Svf(rate, 2640 * tune ** 0.5, 1.6), knock = fading(rate, 0.03, 0.65), ring = fading(rate, decay, 0.35);
   return made(rate, decay, () => { band.run(metal()); return (band.band / 1.6) * (knock() + ring()) * 1.4; });
 }
 /** Its snare: two Ts (180 and 330 Hz) and a snappy that is noise cut one way. */
 export function snare808(rate, { hz, tone = 0.5, decay, snappy }, vel, seed) {
-  const noise = new Noise(seed + 40), shell = (f, s) => tuned(rate, f, Math.max(0.5, (Math.PI * f * s) / 6.9)), low = shell(hz, decay), high = shell(hz * 1.833, decay * 0.3);
-  const hiss = tuned(rate, hz * 10, 1.1), air = smooth(rate, 9000), long = 6.9 * decay * (0.16 + 0.08 * snappy), e = fading(rate, long);
+  const noise = new Noise(seed + 40), shell = (f, s) => new Svf(rate, f, Math.max(0.5, (Math.PI * f * s) / 6.9)), low = shell(hz, decay), high = shell(hz * 1.833, decay * 0.3);
+  const hiss = new Svf(rate, hz * 10, 1.1), air = smooth(rate, 9000), long = 6.9 * decay * (0.16 + 0.08 * snappy), e = fading(rate, long);
   return made(rate, Math.max(decay, long) * 1.1, (t) => {
     const pulse = t < 0.001 ? 1 : t < 0.0011 ? -0.5 : 0;
     low.run(pulse); high.run(pulse); hiss.run(Math.max(0, noise.next()));
@@ -107,7 +100,7 @@ export function snare808(rate, { hz, tone = 0.5, decay, snappy }, vel, seed) {
 }
 /** Hands: bursts of noise a hundredth of a second apart through one band, and one that rings on. */
 export function claps808(rate, { tone = 1200, decay, gap = 0.0105, bursts = 4, q = 2, drive = 1.6 }, vel, seed) {
-  const noise = new Noise(seed + 80), band = tuned(rate, tone, q), top = tuned(rate, tone * 3.2, 0.7), die = dice(seed);
+  const noise = new Noise(seed + 80), band = new Svf(rate, tone, q), top = new Svf(rate, tone * 3.2, 0.7), die = dice(seed);
   // (How loud since each clap: the last rings on, and is never under what is left of those before.)
   const at = Array.from({ length: bursts }, (_, i) => i * gap * (1 + 0.06 * (die() - 0.5))), since = (t, long) => 10 ** ((-3 * t) / long);
   return made(rate, decay * 1.1 + bursts * gap, (t) => {
@@ -136,7 +129,7 @@ export function kick909(rate, { hz, decay, punch, click, drive = 0.3 }, vel, see
 /** Its snare. */
 export function snare909(rate, { hz, tone, snappy }, vel, seed) {
   const long = 0.14 + 0.12 * tone, low = swept(rate, hz, 0.6, 0.03, 0.16), high = swept(rate, hz * 1.62, 0.6, 0.03, 0.09);
-  const noise = new Noise(seed + 9), dull = smooth(rate, 7000), bright = tuned(rate, 2800, 0.8), short = fading(rate, 0.7 * long), e = fading(rate, long);
+  const noise = new Noise(seed + 9), dull = smooth(rate, 7000), bright = new Svf(rate, 2800, 0.8), short = fading(rate, 0.7 * long), e = fading(rate, long);
   return made(rate, long * 1.15, () => {
     const n = noise.next();
     bright.run(n);
@@ -145,15 +138,12 @@ export function snare909(rate, { hz, tone, snappy }, vel, seed) {
 }
 /** Its metal: three squares, each times a saw far above it: a field of partials with no pitch. (The machine plays six bits of a real one.) */
 export function metal909(rate, { decay, cut = 6000, ring = 9500, tune = 1 }, vel, seed) {
-  const die = dice(seed), at = [[200, 7530], [510, 8075], [730, 10500]].map(([a, b]) => [die(), die(), (a * tune) / rate, (b * tune) / rate]);
-  const [high, bell] = [tuned(rate, cut * (1 + 0.5 * vel), 1.2), tuned(rate, ring, 5)], [f, g] = [falls(0.6 * decay, rate), falls(decay, rate)];
+  const die = dice(seed), pairs = [[200, 7530], [510, 8075], [730, 10500]].map(([a, b]) => [turning(square, (a * tune) / rate, die()), turning(saw, (b * tune) / rate, die())]);
+  const [high, bell] = [new Svf(rate, cut * (1 + 0.5 * vel), 1.2), new Svf(rate, ring, 5)], [f, g] = [falls(0.6 * decay, rate), falls(decay, rate)];
   let e = 1;
   return made(rate, decay * 1.1, () => {
     let m = 0;
-    for (const s of at) {
-      s[0] = (s[0] + s[2]) % 1; s[1] = (s[1] + s[3]) % 1;
-      m += ((s[0] < 0.5 ? 1 : -1) + blep(s[0], s[2]) - blep((s[0] + 0.5) % 1, s[2])) * (2 * s[1] - 1 - blep(s[1], s[3]));
-    }
+    for (const [low, up] of pairs) m += low() * up();
     high.run(m / 3); bell.run(high.high);
     e *= e > 0.5 ? f : g;
     return clamp((high.high + 0.05 * vel * bell.band) * e * 0.9, -1, 1);
