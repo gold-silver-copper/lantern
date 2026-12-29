@@ -59,6 +59,13 @@ test("a rule that is taken away is never used, and one that is changed is heard"
   }
 });
 
+test("what a song made of its rules by itself is told too", async () => {
+  for (const genre of SHOWN) for (let n = 1; n <= 3; n++) {
+    const { made: { book }, rules } = await song(genre, n);
+    for (const { rule } of book.lives) if (book.rules.has(rule.voice)) assert.ok(rules.includes(rule.name) || rules.includes(JSON.stringify(rule.name).slice(1, -1)), `${genre} ${n}: "${rule.name}" was used and is not told`);
+  }
+});
+
 test("a voice without any rule stays as it is, and nothing breaks", async () => {
   for (const genre of SHOWN) {
     const own = await song(genre, 2), rules = await file(own.rules);
