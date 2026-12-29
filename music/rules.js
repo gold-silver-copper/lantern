@@ -112,7 +112,7 @@ export function ruled(song) {
     });
     // (What it made of these by itself is told; to change it is to change what it was made of.)
     const made = lives.map(({ rule }) => rule).filter((r, i, them) => r.voice === who && !once.some((o) => o.name === r.name) && them.findIndex((o) => o.name === r.name) === i);
-    if (made.length) said.push("    // Born while it went, of what it had done:", ...made.map((r) => `    //   ${r.name}: ${spelledRule(r)}`));
+    if (made.length) said.push("    // Come to it while it went, of what it had done or from elsewhere:", ...made.map((r) => `    //   ${r.name}: ${spelledRule(r)}`));
     return `  ${plain(who)}: {\n${said.join("\n")}\n  },`;
   });
   const told = [...rules.keys()].map((who) => [who, lives.filter(({ rule }) => within(rule).some((u) => u.voice === who)).map(({ rule }) => rule.name)]).filter(([, names]) => names.length);

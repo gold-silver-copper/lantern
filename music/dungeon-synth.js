@@ -12,7 +12,7 @@
 import { best, steps } from "./compose.js";
 import { rows } from "./counterpoint.js";
 import { grown, joined, made, rulebook, unlike } from "./grow.js";
-import { ownRules } from "./rules.js";
+import { ownRules, stillThere } from "./rules.js";
 import { ground, journey, transposed } from "./old.js";
 import { Phrase, chordAt, inBars, join, soundsAt, stack } from "./phrase.js";
 import { readKey } from "./song.js";
@@ -345,7 +345,7 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
   const usual = { env: { tune }, moves: MOVES[meter], most: 44, tries: 40, habits, many: 2, reach: 0.27 };
   const first = made(start, usual), good = kept({ tune: first, meter, mode, low: deep, high }), half = Math.min(many - 1, Math.max(2, turn));
   const book = ownRules(rand, "those who sang it", () => rulebook(rand.fork("book"), ruled(rules.first), { lost: 1, bent: 2, born: 1, keep: [RULES.settled.name, RULES.hymn.name] }));
-  const life = [{ term: start, line: first, by: null }], did = [];
+  const life = [{ term: start, line: first, by: null }], did = [], voice = book[0]?.voice, strangers = stillThere(rand, voice, Object.values(RULES)).map((r) => ({ ...r, voice }));
   let ways = book;
   for (let k = 1; k < many; k++) {
     if (k === half) {
@@ -361,8 +361,8 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
     // (Who has no good idea sleeps on it, and is not so particular in the morning; and then asks a stranger.)
     let next = tries("telling", { near: [0.14, 0.4], falls: 1 });
     if (!next.by) next = tries("morning", { near: [0.1, 0.45], falls: 3 });
-    if (!next.by) next = tries("stranger", { rules: Object.values(RULES).filter((rule) => !recent.includes(rule.name)), near: [0.1, 0.45], falls: 3 });
-    const { term, line, by } = next, rule = [...pool, ...Object.values(RULES)].find((r) => r.name === by), before = did.at(-1);
+    if (!next.by) next = tries("stranger", { rules: strangers.filter((rule) => !recent.includes(rule.name)), near: [0.1, 0.45], falls: 3 });
+    const { term, line, by } = next, rule = [...pool, ...strangers].find((r) => r.name === by), before = did.at(-1);
     life.push({ term, line, by });
     if (!rule) continue;
     if (before && !before.both && !rule.both) born.push(joined(before, rule));
