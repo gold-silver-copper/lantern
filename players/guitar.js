@@ -24,11 +24,14 @@ export const HANDS = {
 };
 /** A finger's vibrato `s` seconds in, `often` a second: uneven, and mostly upward, for it can only stretch the string. */
 const rocked = (s, wide, often = 5.2) => 1 + wide * (0.35 + sine(s * often + 0.04 * sine(s * 0.9) + 0.75));
-/** What a finger asked for `pitch` and `rock` does to a note `n` frames in. */
-export function fingered({ how, n: long }, n, rate) {
+/**
+ * What a finger asked for `pitch` and `rock` does to a note `n` frames in; `sways` is how wide it can rock.
+ * (A plucked note is loudest at once: a finger that waits rocks what is no longer heard. Half asked is three quarters done.)
+ */
+export function fingered({ how, n: long }, n, rate, sways) {
   if (!how) return 1;
-  const x = n / long, s = n / rate;
-  return 2 ** (asks(how.pitch, x) / 6) * rocked(s, 0.016 * Math.max(0, asks(how.rock, x)) * clamp((s - 0.12) * 4, 0, 1));
+  const x = n / long, s = n / rate, rock = Math.max(0, asks(how.rock, x));
+  return 2 ** (asks(how.pitch, x) / 6) * rocked(s, sways * rock * (2 - rock) * Math.min(1, s * 8));
 }
 /** How much of a hand lies on a string struck `x` of the way through its note, and how many times longer it rings when that is over. */
 export const muted = ({ mute, how }, x) => (mute ? 1 : Math.max(0, -asks(how?.rings, x)));
@@ -574,7 +577,7 @@ export const clean = ({ bright = 0.5, ...strip } = {}) => player(({ rate }) => {
         const { string, e, pan } = v;
         if (v.gain < 1e-4 || !string.on) continue;
         const lets = v.n + m > e.n ? keep(0.09 * rings(e), rate) : 1;
-        string.move(m, 0.04, pulled(e, v.n + m, 0.5, 0.2) * fingered(e, v.n, rate));
+        string.move(m, 0.04, pulled(e, v.n + m, 0.5, 0.2) * fingered(e, v.n, rate, 0.028));
         x.fill(0); string.add(x, 0, m);
         for (let i = 0; i < m; i++) { if (v.n++ >= e.n) v.gain *= lets; l.x[i] += x[i] * v.gain * (1 - pan); r.x[i] += x[i] * v.gain * pan; }
       }

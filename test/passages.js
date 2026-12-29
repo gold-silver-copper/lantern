@@ -20,6 +20,7 @@ const WHERE = [
   ["dubstep", "wobble", (who) => !/drums|low/.test(who), /^drop$|turned about|all of it/, 6],
   ["black-metal", "guitar", (who, made) => solo(who) && made.players[who].trim === LEAD, /one alone|rain/, 4],
   ["black-metal", "riff", (who) => who === "left", /^wind$|all of it|the tune/, 2],
+  ["breakcore", "riff", (who) => /^axe/.test(who), /metal|all of it/, 2],
 ];
 
 /** The passages, from songs of number `first` on: each from another song, `{ genre, n, name, who, start, made }`. */
