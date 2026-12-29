@@ -106,6 +106,11 @@ and their terms forbid copies.
 **A real fall** is three semitones in 0.3 s, slowly at first, and by then 20 to 30 dB down.
 Ours is set by ten and held to twelve others: 1.43 to 0.44 semitones off, 10.7 to 4.1 dB, likeness 12.9 to 12.5.
 
+**The gaida rests on one player and one recording,** a street in Sofia. Its chanter is fitted to 21 notes of one tune and was held
+to 12 others of the same tune: harmonics 6.69 to 4.38 dB off, likeness 17.60 to 16.44, nearer in all twelve. That says it is like this gaida, not
+that it is like gaidas: the twelve have the pitches of the 21, and no second player was to be had. It went in because what it replaced was a
+formula held to no recording at all. Its air and its drone are still set by reason.
+
 **A note's own colour**, beside the smooth body of its instrument, is 4.4 dB on reeds and the same soft
 and loud (correlation 0.5 to 0.7), so it is the fingering; 2.8 dB on a flute and another every time (0.0), so it
 is the lips; 1.4 to 2.9 dB on brass and much the same for neighbours (0.8 to 0.9). It is not the same for
