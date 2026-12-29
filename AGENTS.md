@@ -1,0 +1,57 @@
+# Working on lantern
+
+Songs are JavaScript, played by JavaScript. **Every sound is mathematics**: no
+recording is ever in this repository or in a song. Recordings are only measured
+against (`test/like.js`; they are fetched into `refs/`, which is ignored).
+No runtime dependency, no build step, no framework, no WASM.
+
+## How it hangs together
+
+- `music/` notation, phrases, songs, writers. `players/` instruments.
+  `engine/` renderer, worker, worklet. `studio/` the page. `songs/` one file each.
+- The renderer works on blocks of 128 frames at 48 kHz, in a worker, seconds
+  ahead of what is heard. A block may take long now and then; the mean may not.
+
+## A player
+
+    export const flute = ({ breath = 0.3, ...strip } = {}) => player(({ rate, bpm }) => ({
+      seen,                       // optional { pitch, on, mouth }: what a page may show
+      ready(events) {},           // optional: all its events, before the first
+      note(event) {},             // now
+      run(L, R, from, to) {},     // adds to both
+    }), { octave: 5, level: -5, trim: 3, room: -14, ...strip });
+
+An event: `f` and `n` (its frame and frames), `midi` (may be fractional),
+`vel` 0..1, `heat` 0..1 (how hot the section is), and maybe `hard`, `slide` (it
+goes on to the next note without a new attack), `bend` (semitones by its end),
+`mute`, `tone` (a word: how it is played, `@pizz` in notation), `wob`, `hit`.
+`level` means the same for all: `trim` makes it so (`node test/level.js NAME`
+gives -17 within 1.5). `Poly` in `players/dsp.js` gives each note a voice.
+
+What makes one good:
+1. It is a model of what happens in the real thing, not a spectrum painted on.
+   Say in a comment what each part is. A number comes from physics, from a
+   measurement or from fitting to one, and says which.
+2. `node test/like.js FAMILY` puts it within 1.5 of the distance between two
+   real ones (different instruments of the kind, not two takes of one), across
+   its range and from soft to hard. Where no recording is to be had, published
+   measurements are the yardstick, named in the comment.
+3. It is played, not triggered: harder is brighter and speaks sooner; no two
+   notes are the same (from their own seed, never `Math.random`); a legato note
+   is no new attack; vibrato comes late and is uneven; it lets go as it should.
+4. In tune within 6 cents over its range. No click, no NaN, silent when done.
+5. Cheap: a sounding voice at most 8 ms of work a second on this machine's fast
+   cores, a full chord or section at most 50. Reuse `players/dsp.js`; no
+   allocation in `run`.
+
+Its laws are in `test/laws/FAMILY.test.js`: invariants, never frozen output.
+
+## Style
+
+Two spaces, double quotes, semicolons, long lines are fine. Comments are short
+plain sentences on why. Names are what a musician would say. Delete what is no
+longer used; no compatibility layers. Commit as the configured git user, with
+no AI credits or trailers.
+
+CI (`.github/workflows/ci.yml`) runs the laws and a Firefox. While working run
+only your own laws and measurements, not the whole suite.

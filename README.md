@@ -55,6 +55,7 @@ of whoever holds it. On the right is the song's own file, to be changed.
 ## Checking
 
     npm test              # what has to be true of every song and player
+    npm run like bowed    # how near an instrument is to recordings of real ones
     npm run test:browser  # in a Firefox without a window
     npm run bench         # work for each second of music, in Node
     npm run render trap 3 # out/trap-3.wav
