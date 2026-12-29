@@ -54,12 +54,14 @@ function player(who, p) {
 
 // ---- When two lines are the same ----
 
-const keys = new WeakMap(), reels = new WeakMap();
+/** What is asked of a phrase again and again is worked out once. */
+const once = (f) => { const known = new WeakMap(); return (x) => { if (!known.has(x)) known.set(x, f(x)); return known.get(x); }; };
+const plain = once((p) => p.plain());
 const said = (e, ...names) => names.map((k) => (e[k] ? `${k}${e[k] === true ? "" : e[k]}` : "")).join("");
 const drawn = (how) => (how ? JSON.stringify(Object.entries(how).sort()) : "");
 const pointsOf = (e) => Object.fromEntries(Object.entries(e.how).map(([name, { points }]) => [name, points]));
 const cents = (e) => Math.round(1200 * Math.log2(e.rate ?? 1));
-const reelOf = (reel) => { if (!reels.has(reel)) reels.set(reel, `${keyOf(reel.beat)}/${reel.kit}/${reel.bpm}/${reel.worn}/${reel.room}`); return reels.get(reel); };
+const reelOf = once((reel) => `${keyOf(reel.beat)}/${reel.kit}/${reel.bpm}/${reel.worn}/${reel.room}`);
 /** All of an event that can be heard, but for its time, its place in the key and how hard it is. */
 const manner = (e) => (e.tape ? `tape${reelOf(e.tape)}@${e.from}x${cents(e)}${said(e, "rev", "crush")}${e.slow && e.slow !== 1 ? `slow${e.slow}/${e.grain}` : ""}`
   : e.hit ? `${e.hit}x${cents(e)}${said(e, "rev", "tone")}`
@@ -69,20 +71,17 @@ const meant = (e) => (e.tape ? "" : `${e.hit ? "" : said(e, "tone", "wob")}${sai
 /** What may be said of all of a line at once: what it means, and the gestures drawn over it. */
 const wordOf = (e) => `${e.means ?? ""} ${e.how ? JSON.stringify(pointsOf(e)) : ""}`;
 const place = (e) => e.degree ?? e.chord?.[0] ?? 0;
-function keyOf(p) {
-  if (!keys.has(p)) keys.set(p, `${p.len}: ${p.plain().events.map((e) => `${e.at}+${e.dur} ${e.chord || !e.hit && !e.tape ? `${place(e)}^${e.oct ?? 0}` : ""}${manner(e)}${meant(e)}%${hundredths(e.vel)}`).join(" ")}`);
-  return keys.get(p);
-}
+const keyOf = once((p) => `${p.len}: ${plain(p).events.map((e) => `${e.at}+${e.dur} ${e.chord || !e.hit && !e.tape ? `${place(e)}^${e.oct ?? 0}` : ""}${manner(e)}${meant(e)}%${hundredths(e.vel)}`).join(" ")}`);
 const alike = (a, b) => keyOf(a) === keyOf(b);
 /** The same for two lines of which one is the other higher, louder or otherwise meant. */
-const shapeOf = (p) => { const { events } = p.plain(), [first] = events; return `${p.len}: ${events.map((e) => `${e.at}+${e.dur} ${place(e) - place(first)}^${(e.oct ?? 0) - (first.oct ?? 0)}${manner(e)}`).join(" ")}`; };
+const shapeOf = once((p) => { const { events } = plain(p), [first] = events; return `${p.len}: ${events.map((e) => `${e.at}+${e.dur} ${place(e) - place(first)}^${(e.oct ?? 0) - (first.oct ?? 0)}${manner(e)}`).join(" ")}`; });
 
 /**
  * What changes one line into another of the same shape, as it is written after it:
- * `.octave(1).loud(0.5)`; or nothing if that cannot be.
+ * `.octave(1).loud(0.5)`, and that line; or nothing if that cannot be.
  */
 function change(from, to) {
-  const [a, b] = [from, to].map((p) => p.plain().events), [x, y] = [a[0], b[0]];
+  const [a, b] = [from, to].map((p) => plain(p).events), [x, y] = [a[0], b[0]];
   let line = from, text = "";
   const then = (name, ...given) => { line = line[name](...given); text += `.${name}(${given.map(literal).join(", ")})`; };
   const oct = (y.oct ?? 0) - (x.oct ?? 0), up = x.chord ? 0 : place(y) - place(x);
@@ -92,8 +91,7 @@ function change(from, to) {
   if (own.length && !y.hit && !y.tape) then("with", Object.fromEntries(own.map((k) => [k, y[k]])));
   if (y.means && y.means !== x.means) then("means", y.means);
   const at = b.findIndex((e) => e.vel < 1), i = at < 0 ? 0 : at, k = hundredths(b[i].vel / a[i].vel);
-  if (alike(line, to)) return text;
-  for (const near of [k, k - 1, k + 1]) if (alike(line.loud(near / 100), to)) return `${text}.loud(${near / 100})`;
+  for (const near of [100, k, k - 1, k + 1]) { const said = near === 100 ? line : line.loud(near / 100); if (alike(said, to)) return { line: said, text: near === 100 ? text : `${text}.loud(${near / 100})` }; }
   return null;
 }
 
@@ -144,7 +142,7 @@ class Hand {
   constructor(meter) {
     this.meter = meter; this.read = inBars(meter);
     /** Everything written, by what it sounds like. */
-    this.known = new Map();
+    this.known = new Map(); this.bars = new Map(); this.barred = new WeakMap(); this.touches = new Map();
     /** What others are said by: whole lines, their bars, and by shape what is made of them. */
     this.lines = []; this.shapes = new Map(); this.ways = [];
   }
@@ -163,7 +161,7 @@ class Hand {
   /** The shortest way there is to say a phrase. */
   say(p) {
     const key = keyOf(p);
-    if (!this.known.has(key)) this.known.set(key, this.best(p.plain()));
+    if (!this.known.has(key)) this.known.set(key, this.best(plain(p)));
     return this.known.get(key);
   }
   best(p) {
@@ -184,7 +182,7 @@ class Hand {
     if (value.events.every((e) => e.chord)) { this.ways.push(node); as(value.roots(), (x) => `${x}.roots()`); }
     if (notes) { as(value.fast(1 / 2), (x) => `${x}.fast(1 / 2)`); as(value.fast(2), (x) => `${x}.fast(2)`); }
     // (What it is put together from may be said again too.)
-    for (const kid of node.kids) if (!kid.value.len.is(value.len) && !kid.kids.length && kid.value.events.length && kid.value.len >= 2 * this.meter) this.keep(kid);
+    for (const kid of node.kids) if (kid.value && !kid.value.len.is(value.len) && !kid.kids.length && kid.value.events.length && kid.value.len >= 2 * this.meter) this.keep(kid);
     return node;
   }
 
@@ -194,8 +192,8 @@ class Hand {
     const known = (line, more = (x) => x, back = "") => {
       const found = this.shapes.get(shapeOf(line));
       if (!found) return null;
-      const value = more(found.value), text = change(value, p);
-      return text === null ? null : this.node(p, [found.node], (x) => `${found.code(x)}${back}${text}`, `    ${found.code("")}${back}${text}`);
+      const is = change(more(found.value), p);
+      return is && this.node(is.line, [found.node], (x) => `${found.code(x)}${back}${is.text}`, `    ${found.code("")}${back}${is.text}`);
     };
     yield known(p);
     if (notes) {
@@ -209,7 +207,7 @@ class Hand {
   /** What a hand makes of chords: a rhythm, or one note after another. */
   *overs(p, way, notes) {
     const { events } = p, { value } = way, chords = value.loop(p.len);
-    const made = (line, text) => { const more = line && shapeOf(line) === shapeOf(p) ? change(line, p) : null; return more === null ? null : this.node(p, [way], (x) => `${x}${text}${more}`); };
+    const made = (line, text) => { const is = shapeOf(line) === shapeOf(p) ? change(line, p) : null; return is && this.node(is.line, [way], (x) => `${x}${text}${is.text}`); };
     const [{ dur }] = events, even = events.every((e) => e.dur.is(dur)), under = events.map((e) => soundsAt(chords, e.at)?.chord);
     if (!even || under.includes(undefined) || !value.len.is(p.len)) return;
     if (events.every((e) => whole(e.at * 4)) && dur <= 1 / 4 && events.every((e, i) => (notes ? e.degree === under[i][0] : `${e.chord}` === `${under[i]}`))) {
@@ -234,7 +232,11 @@ class Hand {
   }
 
   // ---- As parts ----
-  barsOf(p) { return p.bars(this.meter).map((bar) => (bar.events.length ? keyOf(bar) : "")); }
+  /** What each bar is, as a number: 0 is silence. */
+  barsOf(p) {
+    if (!this.barred.has(p)) this.barred.set(p, p.bars(this.meter).map((bar) => { if (!bar.events.length) return 0; const key = keyOf(bar); if (!this.bars.has(key)) this.bars.set(key, this.bars.size + 1); return this.bars.get(key); }));
+    return this.barred.get(p);
+  }
   /** As some bars of a line that is known, or as that going round. */
   *places(p) {
     const { meter } = this, bars = this.barsOf(p), n = bars.length;
@@ -242,8 +244,8 @@ class Hand {
     for (const { node, bars: theirs } of this.lines) for (let c = 0; c < theirs.length; c++) {
       if (theirs[c] !== bars[0] || (c && c + n > theirs.length) || !bars.every((bar, i) => bar === theirs[(c + i) % theirs.length])) continue;
       const [from, to] = [c * meter, (c + n) * meter], round = n > theirs.length;
-      if (!alike(round ? node.value.loop(p.len) : node.value.slice(from, to), p)) continue;
-      yield this.node(p, [node], (x) => (round ? `${x}.loop(${to})` : c === 0 ? (n === theirs.length ? x : `${x}.take(${to})`) : c + n === theirs.length ? `${x}.skip(${from})` : `${x}.slice(${from}, ${to})`));
+      const value = round ? node.value.loop(p.len) : node.value.slice(from, to);
+      if (alike(value, p)) yield this.node(value, [node], (x) => (round ? `${x}.loop(${to})` : c === 0 ? (n === theirs.length ? x : `${x}.take(${to})`) : c + n === theirs.length ? `${x}.skip(${from})` : `${x}.slice(${from}, ${to})`));
     }
   }
 
@@ -252,8 +254,12 @@ class Hand {
     const { meter } = this, bars = this.barsOf(p);
     for (let n = 1; 2 * n * meter <= p.len; n++) {
       if (bars.some((bar, i) => i >= n && bar !== bars[i - n] && (i + 1) * meter <= p.len)) continue;
-      const once = p.take(n * meter);
-      if (alike(once.loop(p.len), p)) return this.told(p, once.loop(p.len), [this.say(once)], (x) => `${x}.loop(${beats(p.len)})`);
+      const lap = p.take(n * meter);
+      if (!alike(lap.loop(p.len), p)) continue;
+      const node = this.say(lap);
+      // (Another voice may be this one, higher.)
+      if (n > 1 && lap.events.every((e) => !e.hit && !e.tape)) this.keep(node);
+      return this.told(p, node.value.loop(p.len), [node], (x) => `${x}.loop(${beats(p.len)})`);
     }
     return null;
   }
@@ -285,10 +291,10 @@ class Hand {
     flush();
     return out.length < 2 ? null : this.joined(p, out);
   }
-  /** One after another; what is itself so joined, and has no name, is laid open. */
-  joined(p, all) {
-    const out = all.flatMap((x) => (x.joins && !x.named ? x.kids : [x])), node = this.told(p, join(out.map((x) => x.value)), out, (...texts) => listed("join(", texts, ")"));
-    if (node) node.joins = true;
+  /** One after another, or at once: `join` or `stack`. What is itself so put together, and has no name, is laid open. */
+  joined(p, all, how = join) {
+    const out = all.flatMap((x) => (x.how === how && !x.named ? x.kids : [x])), node = this.told(p, how(out.map((x) => x.value)), out, (...texts) => listed(`${how.name}(`, texts, ")"));
+    if (node) node.how = how;
     return node;
   }
   /** What no other way can say: its two halves, or if nothing is left to halve, nothing. */
@@ -300,7 +306,7 @@ class Hand {
 
   // ---- Note for note ----
   straight(p) {
-    const { events } = p.plain(), each = events.map(layered(events)), kindOf = new Map(events.map((e, i) => [e, each[i][0]])), rowOf = (e) => `${kindOf.get(e)}/${e.hit ?? ""}`;
+    const { events } = plain(p), each = events.map(layered(events)), kindOf = new Map(events.map((e, i) => [e, each[i][0]])), rowOf = (e) => `${kindOf.get(e)}/${e.hit ?? ""}`;
     const rows = ranked(events, rowOf, (row, last = "") => (row.slice(0, row.lastIndexOf("/")) === last.slice(0, last.lastIndexOf("/")) ? 1 : 0));
     if (!rows) return null;
     // Rows of one kind that may stand together are one text.
@@ -308,7 +314,7 @@ class Hand {
     for (const row of rows) { const kind = row.slice(0, row.lastIndexOf("/")); if (layers.at(-1)?.kind === kind) layers.at(-1).rows.push(row); else layers.push({ kind, rows: [row] }); }
     if (layers.length > 1) {
       const all = layers.map((layer) => this.say(new Phrase(events.filter((e) => layer.rows.includes(rowOf(e))), p.len)));
-      return this.told(p, stack(all.map((x) => x.value)), all, (...texts) => listed("stack(", texts, ")"));
+      return this.joined(p, all, stack);
     }
     const [e] = events;
     if (e.tape) return this.taped(p);
@@ -361,10 +367,13 @@ class Hand {
     if (!same(events.map((e) => e.degree))) {
       if (!struck) return null;
       const line = p.map((e) => ({ ...e, degree: 1 })), way = this.ways.find(({ value }) => alike(follows(line, value), p));
-      return way ? this.told(p, p, [this.say(line), way], (a, b) => `follows(${a}, ${b})`) : null;
+      if (!way) return null;
+      const riffed = this.say(line);
+      return this.told(p, follows(riffed.value, way.value), [riffed, way], (a, b) => `follows(${a}, ${b})`);
     }
     const [{ degree, oct = 0 }] = events;
-    if (degree !== 1 || oct) return struck ? this.told(p, p, [this.say(p.map((e) => ({ ...e, degree: 1, oct: 0 })))], (x) => `${x}${oct ? `.octave(${oct})` : ""}${degree !== 1 ? `.up(${degree - 1})` : ""}`) : null;
+    if ((degree !== 1 || oct) && !struck) return null;
+    if (degree !== 1 || oct) { const low = this.say(p.map((e) => ({ ...e, degree: 1, oct: 0 }))); return this.told(p, low.value.octave(oct).up(degree - 1), [low], (x) => `${x}${oct ? `.octave(${oct})` : ""}${degree !== 1 ? `.up(${degree - 1})` : ""}`); }
     for (const k of [1, ...new Set(events.map((e) => Math.round(hundredths(e.vel) / (e.mute ? 0.7 : 0.9)) / 100)), 1.12]) {
       const cells = Array(Math.round(p.len * 4)).fill(".");
       let fits = true, bent = false;
@@ -430,11 +439,18 @@ class Hand {
     // (More than four bars are not taken in at a glance.)
     if (bar >= 12 && own.size < 3 && texts.some(([, text]) => text.replaceAll(" ", "").length > 4 * bar)) return null;
     const letters = Object.fromEntries([...own].map(([text, c]) => [c, /^\d+$/.test(text) ? Number(text) : text])), loud = k === 1 ? "" : `.loud(${k})`;
-    const more = `${step === 1 / 4 && !own.size ? "" : `, ${beats(step)}`}${own.size ? `, ${literal(letters)}` : ""}`, wide = Math.max(...texts.map(([hit]) => hit.length)) + 2;
+    const more = `${step === 1 / 4 && !own.size ? "" : `, ${beats(step)}`}`, wide = Math.max(...texts.map(([hit]) => hit.length)) + 2;
     const value = hits(Object.fromEntries(texts), step, letters);
     const inside = texts.map(([hit, text]) => `${hit}: "${text}"`).join(", ");
-    const code = texts.length === 1 || inside.length < 60 ? `hits({ ${inside} }${more})${loud}` : `hits({\n${texts.map(([hit, text]) => `  ${`${hit}:`.padEnd(wide)}"${text}",\n`).join("")}}${more})${loud}`;
-    return this.told(p, loud ? value.loud(k) : value, [], () => code);
+    // (Whose hand it is, is said once for all he plays.)
+    const hand = own.size ? [this.touch(literal(letters))] : [], touch = (x) => (hand.length ? `, ${x}` : "");
+    const code = (x = "") => texts.length === 1 || inside.length < 60 ? `hits({ ${inside} }${more}${touch(x)})${loud}` : `hits({\n${texts.map(([hit, text]) => `  ${`${hit}:`.padEnd(wide)}"${text}",\n`).join("")}}${more}${touch(x)})${loud}`;
+    return this.told(p, loud ? value.loud(k) : value, hand, code);
+  }
+
+  touch(text) {
+    if (!this.touches.has(text)) this.touches.set(text, { ...this.node(null, [], () => text), touch: true });
+    return this.touches.get(text);
   }
 
   /** Those strokes that grow evenly louder and higher, by how much; and the others beside them. */
@@ -450,7 +466,7 @@ class Hand {
       const node = this.told(p.filter((e) => those.includes(e)), grown(plainly.value), [plainly], (x) => `swell(${x}, ${loud}, ${slow}${from === 1 ? "" : `, ${from}`})`), others = p.filter((e) => !those.includes(e));
       if (!node || !others.events.length) { if (node) return node; continue; }
       const beside = this.say(others);
-      return this.told(p, stack(node.value, beside.value), [node, beside], (...texts) => listed("stack(", texts, ")")) ?? this.told(p, stack(beside.value, node.value), [beside, node], (...texts) => listed("stack(", texts, ")"));
+      return this.joined(p, [node, beside], stack) ?? this.joined(p, [beside, node], stack);
     }
     return null;
   }
@@ -587,8 +603,8 @@ export function written(song) {
   for (const job of jobs) { job.often = often.get(keyOf(job.line)).length; job.all = job.line; job.line = heard(job.line, longest.get(keyOf(job.line))); }
   // Chords first, then what is played most often, then the longest: the others are said by them.
   for (const job of [...jobs].sort((a, b) => (b.who === "over") - (a.who === "over") || b.often - a.often || b.line.len - a.line.len)) {
-    const all = loop(job.line, job.beats);
-    job.node = hand.lines.find(({ node }) => alike(loop(node.value, job.beats), all))?.node;
+    const all = loop(job.line, job.beats), [first] = hand.barsOf(all);
+    job.node = hand.lines.find(({ node, bars }) => bars[0] === first && alike(loop(node.value, job.beats), all))?.node;
     if (job.node) continue;
     let { line } = job;
     for (let n = meter; 2 * n <= line.len; n += meter) if (whole(line.len / n) && alike(line.take(n).loop(line.len), line)) { line = line.take(n); break; }
@@ -604,7 +620,7 @@ export function written(song) {
   const visit = (node, who) => {
     uses.set(node, (uses.get(node) ?? 0) + 1);
     if (uses.get(node) > 1) return;
-    node.who = node.reel ? "loop" : who;
+    node.who = node.reel ? "loop" : node.touch ? "touch" : who;
     for (const kid of node.kids) visit(kid, node.who === "loop" ? "taped" : who);
     order.push(node);
   };

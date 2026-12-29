@@ -16,7 +16,7 @@ const SETTING = "Setting up the players.";
 
 /** The texts as they were, and what a visitor made of them, kept while they look at another: a genre by its name, a song by `name/number`. */
 const originals = new Map(), drafts = new Map();
-/** The program each song was written out by. */
+/** For each song the program that wrote it out, and whether it has: `{ program, done }`. */
 const writers = new Map();
 /** What is looked at; and which of the texts it is that is heard. */
 let at = { name: SONGS[0].file, number: 1, tab: "song" }, heard = "";
@@ -33,7 +33,7 @@ const host = new Host((m) => {
   if (m.written) { mark(null); if (!host.now) show(m.written); }
   if (m.from) say(`Heard from bar ${m.from}.`);
   if (m.playing) {
-    show(m.playing); ready();
+    show(m.playing); ready(); ahead();
     by("play").textContent = "Pause";
     if (by("say").textContent === SETTING || by("say").className === "bad") say(edited() ? "Your version plays." : HINT);
   }
@@ -90,7 +90,13 @@ async function fetched(which) {
   if (which !== name) {
     await fetched(name);
     const program = code(name);
-    if (writers.get(which) !== program) { originals.set(which, await host.write(name, program, which)); writers.set(which, program); }
+    let w = writers.get(which);
+    if (w?.program !== program) {
+      w = { program };
+      w.done = host.write(name, program, which).then((text) => { if (writers.get(which) === w) originals.set(which, text); });
+      writers.set(which, w);
+    }
+    try { await w.done; } catch (e) { writers.delete(which); throw e; }
     return;
   }
   if (originals.has(which)) return;
@@ -134,6 +140,8 @@ async function go(name, number = 1, tab = at.tab) {
   open(shows());
   if (why) say(`This song cannot be written out: ${why}`, true);
 }
+/** Writes the next song out while this one plays, so that nobody waits for it. */
+const ahead = () => { if (numbered(at.name)) fetched(shows({ ...at, number: at.number + 1 })).catch(() => {}); };
 /** Shows the other text. What is heard goes on until one of them is changed. */
 async function turn(tab) {
   if (typing) change();

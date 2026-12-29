@@ -32,8 +32,8 @@ test("and the same samples, from the beginning and from the middle", async () =>
   }
 });
 
-test("a text written out from a text is that text", async () => {
-  for (const { file } of SONGS) { const text = written(await of(file, 1)); assert.equal(written(await read(text)), text, file); }
+test("what is written out from a text is still that song", async () => {
+  for (const { file } of SONGS) { const made = await of(file, 1); assert.equal(differ(perform(made), perform(await read(written(await read(written(made)))))), "", file); }
 });
 
 test("what no song says yet can be written too", async () => {
