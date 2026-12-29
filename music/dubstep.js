@@ -236,8 +236,9 @@ const taught = (rules, life) => { const said = new Set(life.map((x) => x.by).fil
 function lessons(life, known, moves) {
   const pieces = (t) => (Array.isArray(t) ? [t, ...t.slice(1, 1 + SPEECH[t[0]].terms).flatMap(pieces)] : []), hollow = (t) => (Array.isArray(t) ? t.map((x, i) => (i ? hollow(x) : x)) : typeof t === "string" && WORDS.has(t) ? "?x" : t);
   const all = new Map(life.slice(1).flatMap(({ term }) => pieces(term)).filter((t) => size(t) >= 3 && size(t) <= 10).map(hollow).map((to) => [spelled(to), to]));
-  // (A rule of the first day writes one move, or one move on another: what is more than that is the song's own.)
-  return [...all].filter(([, to]) => new Set(names(to)).size > 2 && names(to).every((m) => moves.has(m))).slice(-4).map(([text, to]) => ({ name: `its own: ${text}`, from: "?x", to, weight: 2 })).filter((r) => !known.some((k) => k.name === r.name));
+  // (What some rule would have written anyway, whatever its numbers, is no lesson.)
+  const shape = (to) => names(to).join(), given = new Set(known.filter((r) => r.to).map((r) => shape(r.to)));
+  return [...all].filter(([, to]) => names(to).length > 1 && !given.has(shape(to)) && names(to).every((m) => moves.has(m))).slice(-5).map(([text, to]) => ({ name: `its own: ${text}`, from: "?x", to, weight: 2.4 })).filter((r) => !known.some((k) => k.name === r.name));
 }
 const WORDS = new Set(["say", "unsaid", "beat"]), names = (t) => (Array.isArray(t) ? [t[0], ...t.slice(1).flatMap(names)] : []);
 /** Moves that feet can make as well as mouths. */
@@ -273,9 +274,11 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
   const own = lessons(early, TALK, new Set(Object.keys(SPEECH))), steps = [...lessons(feet, TREAD, BOTH), ...lessons(early, TREAD, BOTH)];
   const thrice = (rules) => [...rules, ...rules, ...rules];
   const late = grown(rand.fork("turned"), turned, { ...mouth, env: after, good: eloquent, rules: [...changed(TALK, habits), ...LATER, ...thrice(own), ...learnt[0]], learnt: learnt[0], many: turns + 1, reach: 0.6, most: 32, tries: 18 });
-  const treads = grown(rand.fork("steps"), feet.at(-1).term, { ...foot, good: dances, env: { beat, word: late[0].line }, rules: [...taught(changed(TREAD, habits), late), ...thrice(steps)], learnt: learnt[1], many: turns + 1, most: 26, tries: 12 });
+  const treads = grown(rand.fork("steps"), feet.at(-1).term, { ...foot, good: dances, env: { beat, word: late[0].line }, rules: [...taught(changed(TREAD, habits), late).filter((r) => !(r.name in EMPTIES)), ...thrice(steps)], learnt: learnt[1], many: turns + 1, most: 26, tries: 12 });
   // And home: the sentence it has learnt to make, and in it the word it began with, the right way round.
-  const back = JSON.parse(JSON.stringify(late.at(-1).term).replaceAll('"unsaid"', '"say"')), homeward = made(back, { env: after, moves: SPEECH });
+  // (Where that has put all of it into one mouth, the other has every second bar.)
+  const found = JSON.parse(JSON.stringify(late.at(-1).term).replaceAll('"unsaid"', '"say"')), alone = new Set(made(found, { env: after, moves: SPEECH }).events.map((e) => e.m % 2)).size < 2;
+  const back = alone ? ["trade", found, ["mouth", found], 4] : found, homeward = made(back, { env: after, moves: SPEECH });
   const home = { term: back, line: homeward, by: "comes home with it", step: misheard(late.at(-1).line, homeward), far: misheard(early[0].line, homeward) };
   // (Neither the turn nor the way home is a step like the others: how far they go is told all the same.)
   const begun = (life, last, apart) => [{ ...life[0], by: "is turned about", step: apart(last.line, life[0].line) }, ...life.slice(1)];

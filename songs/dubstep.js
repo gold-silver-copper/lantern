@@ -59,8 +59,15 @@ const LIVES = {
 const HOT = /drop|turned|fold|sings|feint/;
 const CRIES = ["1:1/2@come 1:1/2@on", "1:1/2@go 1:1/2@go", "1:1@bass", "1:1/2@fire 1:1/2@fire", "1:1/3@what 1:1/3@what 1:1/3@what", "1:1/2@drop 3:1/2@low"];
 
+/** The life last told. A song is written twice, once to be known and once to be played, and from the same chance comes the same life. */
+let latest = { by: null };
 /** What a song is made of before it begins, and all that will become of it. */
 export function material(rand) {
+  const by = rand.fork("life")();
+  if (latest.by !== by) latest = { by, life: begun(rand) };
+  return latest.life;
+}
+function begun(rand) {
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], life = [...told(LIVES[rand.pick(Object.keys(LIVES))], rand)].map((x) => ({ name: x.replace(/\d+$/, ""), bars: Number(/\d*$/.exec(x)[0]) })), often = (...names) => life.filter((s) => names.includes(s.name)).length;
   const mode = k.bright ? rand.pick("minor", "major", "lydian") : rand.pick("minor", "phrygian", "minor", "harmonic");
   const { hook: tune, way } = hook(rand, k.ways, { cells: k.sparse ? SPARSE : CELLS, plan: rand.pick("abacabph", "aeabaeph", "aiaeaiph", "abahpbah", "aabpaabh", "paeapaeh", "aiapbbih", "oaieoaph"), key: mode });
@@ -68,8 +75,8 @@ export function material(rand) {
   return { kind, k, mode, life, tune, way, text, ...lived(rand, { text, beat, tune, way, flat: k.says.flat, drops: often("drop"), turns: often("turned"), tunes: Math.max(3, often("climb", "calm", "bare") + 1) }) };
 }
 
-export default function dubstep(rand) {
-  const { kind, k, mode, life, tune: theme, way, talk, feet, low, tunes, turn } = material(rand);
+export default function dubstep(chance) {
+  const { kind, k, mode, life, tune: theme, way, talk, feet, low, tunes, turn } = material(chance), rand = chance.fork("stage");
   const [one, two, three] = [rand.pick(k.one), rand.pick(k.two), rand.pick(k.third)], last = talk.length - 1;
   /** A sentence, to each mouth what is his. */
   const throats = (line) => Object.fromEntries([one, two, three].map((who, m) => [who, line.filter((e) => e.m === m)]));

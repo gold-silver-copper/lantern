@@ -43,6 +43,8 @@ const pitches = (line) => line.events.map((e) => `${e.degree}${e.wob ? `*${+e.wo
 for (const n of asked) {
   const { kind, text, life, talk, feet, tunes, turn, born } = material(random(`dubstep/${n}`));
   console.log(`\n## ${n} ${kind}: ${text}\n   ${life.map((x) => x.name + (x.bars || "")).join(" ")}\n   born: ${born.join("; ")}`);
+  const { default: dubstep } = await import("../../../songs/dubstep.js"), { perform, write } = await import("../../../music/song.js"), score = perform(write(dubstep, `dubstep/${n}`));
+  console.log(`   "${score.title}", ${score.bpm} bpm, ${score.key}: ${score.sections.map((x) => `${x.name} ${Math.floor(x.f / score.rate / 60)}:${String(Math.floor(x.f / score.rate) % 60).padStart(2, "0")}`).join(", ")}`);
   talk.forEach((x, k) => console.log(`${k === turn ? "   ---- the same program, every word from its end ----\n" : ""}${String(k).padStart(2)} ${x.by ?? "as it is"} (${x.step.toFixed(2)}, says ${telling(x.line).toFixed(1)})\n   ${spelled(x.term)}\n   ${drawn(x.line)}\n   ${pitches(x.line)}\n   feet: ${feet[k].by ?? "-"} (${nods(feet[k].line).toFixed(1)})\n   k ${beaten(feet[k].line, "kick")}\n   s ${beaten(feet[k].line, "snare")}`));
   tunes.forEach((x, k) => console.log(` tune ${k} ${x.by ?? ""}: ${spelled(x.term)}\n   ${x.line.events.map((e) => `${e.degree}@${+Number(e.at).toFixed(2)}`).join(" ")}`));
 }
