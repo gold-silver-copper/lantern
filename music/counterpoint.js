@@ -399,7 +399,8 @@ export function loom(rand, seats, meter = 4) {
     spun(k, cell, roots, { each, span = 2, voices, given = {} }) {
       const { chord } = over(k, roots, span), beats = span * roots.length, lines = { ...given };
       voices.forEach((name, i) => {
-        lines[name] = until(sequence(rand, cell, Object.values(lines), { ...place(name, k, chord, lines), times: beats / each, each, late: (i * each) / 2 }), beats);
+        const line = sequence(rand, cell, Object.values(lines), { ...place(name, k, chord, lines), times: beats / each, each, late: (i * each) / 2 });
+        lines[name] = until(line, beats).map((n) => ({ ...n, degree: k.scale.indexOf(mod(n.midi - k.tonic, 12)) + 1 }));
       });
       return lines;
     },
