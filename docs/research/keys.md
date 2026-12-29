@@ -8,9 +8,9 @@ Touze's gongs, Hibbert's thesis, Gabrielli's clavinet) were not read and are not
 ## Read
 
 **Gongs and plates**
-- A. Chaigne, C. Touze, O. Thomas, *Nonlinear vibrations and chaos in gongs and cymbals* (2005), Acoust. Sci. & Tech. 26(5), doi 10.1250/ast.26.403. Driven harder, a gong goes from its own modes to combinations of them to chaos; a flat one sinks in pitch as it dies (up to three semitones), a small domed one rises. Used: why energy climbs, and which way a gong glides.
+- A. Chaigne, C. Touze, O. Thomas, *Nonlinear vibrations and chaos in gongs and cymbals* (2005), Acoust. Sci. & Tech. 26(5), doi 10.1250/ast.26.403. Driven harder, a gong goes from its own modes to combinations of them to chaos; a flat one sinks in pitch as it dies (up to three semitones), a small domed one rises. Used: why energy climbs, and which way a gong glides (ours had stopped gliding by a slip in the code; mended, some 30 cents at the hardest, an estimate).
 - T. Humbert, C. Josserand, C. Touze, O. Cadot, *Phenomenological model for ... wave turbulence in vibrating plates* (2017), arXiv 1709.09884, most of it. One equation for energy moving up through the bands by its own cube; after a stroke the front rises as time to the 1/3. Used: `Plate` in struck.js is this equation on 14 bands.
-- T. Humbert and others, *Wave turbulence in vibrating plates: the effect of damping*, arXiv 1709.09438, in part. Losses grow as frequency to 0.6 +- 0.05. Used as the start of the fit (it settled on 0.54).
+- T. Humbert and others, *Wave turbulence in vibrating plates: the effect of damping*, arXiv 1709.09438, in part. Losses grow as frequency to 0.6 +- 0.05. Used as the start of the fit (it settled on 0.54). Four more fits of 2,280 turns each were nearer to the seven tam-tams fitted and none nearer to the four that were not (10.7 to 11.0 against 10.7): dropped.
 - M. I. Auliel, B. Miquel, N. Mordant, *Wave turbulence buildup in a vibrating plate* (2015), arXiv 1509.02737, in part. The front measured on a steel plate: a short linear stage, then the climb, then losses win. Confirms the above.
 - T. D. Rossing, *Acoustics of percussion instruments: recent progress* (2001), AST 22(3); *An update* (2004), AST 25(6), the second in part. Xylophone bars at 1:3, marimba 1:4 with the third best near 9.88; a pan's second and third modes at 2 and 3; a Chinese opera gong at 118, 178, 362, 504, 546 Hz. Agree with what the bars have.
 
@@ -23,7 +23,7 @@ Touze's gongs, Hibbert's thesis, Gabrielli's clavinet) were not read and are not
 **Strings**
 - J. O. Smith, *Physical Audio Signal Processing*, ccrma.stanford.edu/~jos/pasp, the piano and coupled string pages. A string's stretching drives waves along it: partials at the sums of others, heard in the lowest three octaves played hard. Used: `along`, `phantom`, their levels then measured (below).
 - K. Ege, X. Boutillon, arXiv 1210.5688 (2012), and X. Boutillon, K. Ege, arXiv 1305.3057 (2013), both in part. A piano's board loses about 2% a radian, and over 1.1 kHz moves only between its ribs. Agrees with the board's resonances here.
-- M. Ducceschi, *A modal model of the 1547 Trasuntino harpsichord* (2026), arXiv 2612.14918. The quill bends the string for 15 to 20 ms and slips in 50 us; the second string of a pair rings with the first; a dead key's noise matters. Slip already so; the loading's noise is not in yet.
+- M. Ducceschi, *A modal model of the 1547 Trasuntino harpsichord* (2026), arXiv 2612.14918. The quill bends the string for 15 to 20 ms and slips in 50 us; the second string of a pair rings with the first; a dead key's noise matters. Slip already so. The scrape before it was tried at six levels: 0.2 was best on the two makers fitted, and brought a third, never fitted, from 8.33 to 7.95. In.
 
 **The rest**
 - K. J. Werner, J. S. Abel, *Modal processor effects inspired by Hammond tonewheel organs* (2016), Appl. Sci. 6(7) 185. Drawbars 3 dB a step; the lowest twelve wheels nearly square; neighbours leak. Steps as here; leaking not in yet.
@@ -40,10 +40,12 @@ Touze's gongs, Hibbert's thesis, Gabrielli's clavinet) were not read and are not
 - Chomei-ji's bell (Wikimedia Commons): 146.4 and 345.8 Hz ring for half a minute, the first swelling for three seconds; pairs at 424/428 and 474/476 Hz.
 - A music box (Wikimedia Commons): nearly pure notes, octave and twelfth 18 to 47 dB under; 3 to 4 s at 1 kHz, 0.8 s at 2.2 kHz.
 
+- The upright fitted anew to 28 notes of a Knight and a Yamaha: on 20 notes of that Knight kept back, 9.57 became 8.28. (The kept-back notes are of one of the two fitted instruments.)
+
 ## Left out, the most audible first
 1. Tonewheels: leaking wheels, the scanner's vibrato, the horn's still part.
 2. A tam-tam's climb where it is small: the 22 inch one is further off than before.
 3. Steel pan: its octave should grow with the force.
-4. Harpsichord: the quill's scrape before it slips; the free second string.
+4. Harpsichord: the free second string.
 5. Piano: the pedal's strings under 250 Hz; half pedal; the dampers' own sound.
 6. Church bell, bowl, clavinet, accordion, bandoneon, steel pan: never held against a recording.

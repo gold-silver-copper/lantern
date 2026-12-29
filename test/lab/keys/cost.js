@@ -19,5 +19,5 @@ for (const [name, [make, notes]] of Object.entries(what)) {
 const o = versions.now, all = { piano: o.piano(), "piano worn": o.piano({ worn: 0.5 }), "piano pedal": o.piano({ pedal: true }), clavinet: o.clavinet(), epiano: o.epiano(), tonewheels: o.tonewheels(), accordion: o.accordion(), bandoneon: o.bandoneon() };
 for (const s of ["front", "back", "both", "full", "lute"]) all[`harpsichord ${s}`] = o.harpsichord({ stop: s });
 for (const s of ["principal", "flute", "reed", "full", "pedal"]) all[`organ ${s}`] = o.organ(s);
-for (const k of [...Object.keys(o.THINGS), ...Object.keys(o.PLATES)]) all[k] = o[k]();
+for (const k of ["marimba", "vibraphone", "glockenspiel", "xylophone", "balafon", "musicbox", "steelpan", "tubular", "churchbell", "templebell", "bowl", "saron", "bonang", "kempul", "tamtam", "gong"]) all[k] = o[k]();
 for (const [name, p] of Object.entries(all)) { const l = level(p); console.log(`level ${name.padEnd(20)} ${l.toFixed(1)}${Math.abs(l + 17) > 0.7 ? `   its trim: ${(p.trim - 17 - l).toFixed(1)}` : ""}`); }

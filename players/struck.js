@@ -51,7 +51,7 @@ export class Bank {
     }
   }
   /** Lays the modes too faint to be heard to sleep, behind the ones that ring. Whether any rings. */
-  rest(still = 2e-10) {
+  rest(still = 1e-9) {
     const { re, im, l, r, sets } = this;
     for (let k = this.n - 1; k >= 0; k--) {
       if ((re[k] * re[k] + im[k] * im[k]) * (l[k] * l[k] + r[k] * r[k]) > still) continue;
@@ -61,6 +61,8 @@ export class Bank {
     }
     return this.n > 0;
   }
+  /** What rings, `by` times as much. */
+  hush(by) { for (let k = 0; k < this.n; k++) { this.re[k] *= by; this.im[k] *= by; } }
   /** Struck: what slept can ring again. No stroke lands where the last did: each mode is moved up to `by` more or less. */
   wake(by, id) {
     this.n = this.all;
@@ -74,15 +76,17 @@ export class Bank {
   // (Four at a time: the machine does them side by side. Past the last are only sleepers, or nothing.)
   driven(x, o, L, R, from, to) {
     const { c, s, re, im, push, l, r, n } = this;
-    for (let k = 0; k < n; k += 2) {
+    for (let k = 0; k < n; k += 4) {
       const c0 = c[k], s0 = s[k], p0 = push[k], l0 = l[k], r0 = r[k], c1 = c[k + 1], s1 = s[k + 1], p1 = push[k + 1], l1 = l[k + 1], r1 = r[k + 1];
-      let a0 = re[k], b0 = im[k], a1 = re[k + 1], b1 = im[k + 1];
+      const c2 = c[k + 2], s2 = s[k + 2], p2 = push[k + 2], l2 = l[k + 2], r2 = r[k + 2], c3 = c[k + 3], s3 = s[k + 3], p3 = push[k + 3], l3 = l[k + 3], r3 = r[k + 3];
+      let a0 = re[k], b0 = im[k], a1 = re[k + 1], b1 = im[k + 1], a2 = re[k + 2], b2 = im[k + 2], a3 = re[k + 3], b3 = im[k + 3];
       for (let i = from; i < to; i++) {
-        const v = x[i + o], x0 = c0 * a0 - s0 * b0 + p0 * v, x1 = c1 * a1 - s1 * b1 + p1 * v;
-        b0 = s0 * a0 + c0 * b0; b1 = s1 * a1 + c1 * b1; a0 = x0; a1 = x1;
-        L[i] += b0 * l0 + b1 * l1; R[i] += b0 * r0 + b1 * r1;
+        const v = x[i + o], x0 = c0 * a0 - s0 * b0 + p0 * v, x1 = c1 * a1 - s1 * b1 + p1 * v, x2 = c2 * a2 - s2 * b2 + p2 * v, x3 = c3 * a3 - s3 * b3 + p3 * v;
+        b0 = s0 * a0 + c0 * b0; b1 = s1 * a1 + c1 * b1; b2 = s2 * a2 + c2 * b2; b3 = s3 * a3 + c3 * b3;
+        a0 = x0; a1 = x1; a2 = x2; a3 = x3;
+        L[i] += b0 * l0 + b1 * l1 + b2 * l2 + b3 * l3; R[i] += b0 * r0 + b1 * r1 + b2 * r2 + b3 * r3;
       }
-      re[k] = a0; im[k] = b0; re[k + 1] = a1; im[k + 1] = b1;
+      re[k] = a0; im[k] = b0; re[k + 1] = a1; im[k + 1] = b1; re[k + 2] = a2; im[k + 2] = b2; re[k + 3] = a3; im[k + 3] = b3;
     }
   }
   free(L, R, from, to) {
@@ -102,6 +106,89 @@ export class Bank {
   }
 }
 
+/** A place for one block of sound (the engine asks for no more than 128 frames at once). */
+export const block = () => new Float64Array(128);
+
+/**
+ * The keys, bars or strings of an instrument that sound: each a bank of modes, the push of its last
+ * stroke, and whether it is still held. A note may be several (`part`): a harpsichord's strings, a
+ * vibraphone's bar and what its tube hears. `make(m, part, event)` gives one, still: `{ bank, ... }`.
+ * `damper(m)` says how soon it dies once let go of: seconds to -60 dB, and the pitch (Hz) over which
+ * sooner; or nothing, if it has none. `lands()` is told when one falls. With `pedal` they wait for the next chord.
+ */
+export class Keys {
+  constructor(rate, { make, damper = () => null, lands = () => {}, pedal = false }) {
+    Object.assign(this, { rate, make, damper, lands, pedal });
+    this.all = []; this.last = -Infinity;
+  }
+  /** Before the strokes of a chord at frame `f`: the pedal comes up for a moment. Whether it did. */
+  chord(f) {
+    const up = this.pedal && f - this.last > 0.03 * this.rate;
+    this.last = f;
+    if (up) for (const key of this.all) if (!key.held) this.fall(key);
+    return up;
+  }
+  /** Strikes a note with the push that `force(key)` gives; no mode is met twice alike, but `by` more or less. */
+  strike(e, force, by, part = 0) {
+    let key = this.all.find((k) => k.m === e.midi && k.part === part && !k.off);
+    if (!key) this.all.push((key = { ...this.make(e.midi, part, e), m: e.midi, part, off: false }));
+    Object.assign(key, { force: force(key), at: 0, left: e.n, held: true });
+    key.bank.wake(by, (e.f % 9973) + e.midi + part);
+    // (More than anyone has hands for: the oldest is stopped.)
+    const open = this.all.filter((k) => !k.off);
+    if (open.length > MOST) this.stop(open.find((k) => k !== key), [0.1]);
+  }
+  stop(key, damper) { key.off = true; key.bank.damp(this.rate, ...damper); }
+  fall(key) {
+    const damper = !key.off && this.damper(key.m);
+    if (damper) { this.stop(key, damper); this.lands(); }
+  }
+  /** `n` frames have been played: who was held long enough is let go of, and who is silent is forgotten. */
+  pass(n) {
+    let kept = 0;
+    for (const key of this.all) {
+      key.at += n;
+      if (key.held && (key.left -= n) <= 0) { key.held = false; if (!this.pedal) this.fall(key); }
+      if (key.at >= key.force.length && (key.at & 1023) < n) key.bank.rest();
+      if (key.bank.n) this.all[kept++] = key;
+    }
+    this.all.length = kept;
+  }
+}
+const MOST = 40;
+
+/** A thud or a click: noise behind a gate that shuts by `fades` a sample, `open` how much of its top gets through. */
+export class Tap {
+  constructor(seed, open, fades) { this.noise = new Noise(seed); this.open = open; this.fades = fades; this.level = this.y = 0; }
+  hit(level) { this.level = Math.max(this.level, level); }
+  next() { this.y += (this.noise.next() * this.level - this.y) * this.open; this.level *= this.fades; return this.y; }
+}
+
+/** What is knocked along: a board, a case, a frame. Resonances (Hz, seconds to -60 dB, level), `wide` how unlike its sides are; it sleeps once a knock is 90 dB down. */
+export class Case {
+  constructor(rate, modes, { wide = 0.3, tap = null } = {}) {
+    this.bank = new Bank(modes.length); this.knocks = block(); this.tap = tap;
+    for (const [f, t, a] of modes) this.bank.add(rate, f, t, 1, a * (1 + wide * own(f)), a * (1 - wide * own(f)));
+    this.long = 1.5 * rate * Math.max(0, ...modes.map(([, t]) => t)); this.since = Infinity;
+  }
+  /** A stroke's push reaches it, `by` times as hard; with `grain`, roughly. */
+  knock({ force, at }, n, by, grain = null) {
+    if (at >= force.length) return;
+    this.since = 0;
+    for (let i = 0, k = Math.min(n, force.length - at); i < k; i++) this.knocks[i] += force[at + i] * by * (grain ? 1 + 0.8 * grain.next() : 1);
+  }
+  run(L, R, from, to) {
+    const { knocks, tap } = this;
+    if (tap?.level > 1e-7) { this.since = 0; for (let i = 0; i < to - from; i++) knocks[i] += tap.next(); }
+    if (this.since > this.long) return;
+    this.since += to - from;
+    this.bank.run(knocks, 0, L, R, from, to);
+    knocks.fill(0);
+  }
+}
+
+/** The longest a mallet stays (s). */
+const LONGEST = 0.03;
 /**
  * The push of a mallet (N, a sample each) that comes at `speed` m/s: `mass` kg
  * on a spring of `stiff` N/m^power (Hertz) that keeps some of what squeezes it
@@ -109,8 +196,8 @@ export class Bank {
  * the push runs off both ways and comes back turned over from the near end after
  * `near` samples and from the far one after `far`.
  */
-export function blow({ speed, mass, stiff, power, keeps = 0.1, gives = 0, near = 0, far = 0, longest = 0.03 }, rate) {
-  const n = Math.ceil(longest * rate), force = new Float64Array(n), steps = 24, dt = 1 / (rate * steps);
+export function blow({ speed, mass, stiff, power, keeps = 0.1, gives = 0, near = 0, far = 0 }, rate) {
+  const n = Math.ceil(LONGEST * rate), force = new Float64Array(n), steps = 24, dt = 1 / (rate * steps);
   const [left, right] = [new Float64Array(n), new Float64Array(n)];
   let [squeeze, v, closing, end] = [0, speed, speed, n];
   for (let i = 0; i < n; i++) {
@@ -137,7 +224,7 @@ export function blow({ speed, mass, stiff, power, keeps = 0.1, gives = 0, near =
  * head's kg, the seconds it lies on a rigid thing at 1 m/s and how that leans with the
  * pitch, and Hertz's power. `even` is how much harder a player strikes what is higher (a power). `body` is what is knocked along with it: Hz, seconds, level.
  */
-export const THINGS = {
+const THINGS = {
   // Rosewood arched until its overtones are two octaves and a third over that up, a tube under each bar.
   marimba: { at: 60, even: 0.6, modes: [[1, 1, 3.81, 0, 1.24], [3.95, 0.582, 0.525, 0.263, 1.04], [9.8, 2.94, 0.194, -0.566, 0.552], [16.5, 1.66, 0.109, 0.163, 0.901]], mallet: [0.03, 0.00101, 0.06, 2.3], body: [[180, 0.163, 0.0105], [420, 0.179, 0.00641], [950, 0.145, 0.0356]], trim: -7.5 },
   // Aluminium, the same arch; a disc turns in the mouth of each tube and lets the note out twice a turn.
@@ -173,109 +260,90 @@ export const THINGS = {
 /** How hard a mallet comes at full loudness (m/s). */
 const SPEED = 3;
 
-function mallet([mass, contact, lean, power], times, vel) {
+/** A mallet as `blow` wants it: how stiff it is follows from the seconds it lies on a rigid thing at 1 m/s. */
+export function mallet([mass, contact, lean, power], times, vel) {
   const lies = contact * times ** lean;
-  return { speed: SPEED * vel, mass, power, stiff: ((power + 1) * mass) / (2 * (lies / 2.9) ** (power + 1)), keeps: 0.2, longest: 0.02 };
+  return { speed: SPEED * vel, mass, power, stiff: ((power + 1) * mass) / (2 * (lies / 2.9) ** (power + 1)), keeps: 0.2 };
+}
+/** What a stroke gives a thing `times` as high as the one its mallet is said for, against a full one. No two lie there as long. */
+function stroke({ mallet: [mass, contact, lean, power], even = 0 }, times, e, hard, rate) {
+  const lies = (contact / hard) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
+  // (What rings short is struck a little harder, that no end of the keys is lost: `even`.)
+  const by = times ** even / (rate * mass * SPEED * 1.8);
+  return blow(mallet([mass, lies, lean, power], times, clamp(e.vel, 0.02, 1)), rate).map((x) => x * by);
 }
 
-/** One of `THINGS`, a bar a note: struck again it is the same bar, and what rings goes on. */
-const struck = (kind, how, fixed) => {
-  const { ring = 1, hard = 1, motor = 5.2, pedal = false, wide = 0.5, own: built = {}, ...strip } = how;
-  return player(({ rate }) => {
-    const it = { ...THINGS[kind], ...built }, bars = [], body = new Bank(8), knocks = new Float64Array(4096), grain = new Noise(kind.length);
-    const [a, b] = [new Float64Array(4096), new Float64Array(4096)];
-    for (const [f, t, loud] of it.body ?? []) body.add(rate, f, t, 1, loud * (1 + 0.3 * own(f)), loud * (1 - 0.3 * own(f)));
-    const base = hz(it.at), damped = pedal ? 0 : it.stops;
-    let [turns, quiet] = [0, 1e9];
-    const make = (m) => {
-      const f = hz(m), times = f / base, pan = clamp((m - it.at) / 40, -0.6, 0.6) * wide, tube = it.motor ? new Bank(4) : null, bank = new Bank(40);
-      it.modes.forEach(([ratio, loud, secs, gl, rl, apart = 0], k) => {
-        const side = clamp(pan + 0.25 * wide * own(m, k + 3), -0.8, 0.8), gain = loud * times ** gl * (1 + 0.15 * own(m, k + 20));
-        const at = f * ratio * (k && !apart ? 1 + 0.004 * own(m, k + 40) : 1), rings = secs * times ** -rl * ring * (1 + 0.12 * own(m, k + 60));
-        const to = k === 0 && tube ? tube : bank;
-        const pair = (at, gain) => {
-          if (!apart) to.add(rate, at, rings, 1, gain * (1 - side), gain * (1 + side));
-          else if (apart < 0) { to.add(rate, at * (1 + apart * 0.5), rings, 1, gain * 0.5 * (1 - side), gain * 0.5 * (1 + side)); to.add(rate, at * (1 - apart * 0.5), rings * 0.93, -0.88, gain * 0.5 * (1 + side), gain * 0.5 * (1 - side)); }
-          else { to.add(rate, at * (1 - apart * 0.3), rings, 1, gain * 0.68 * (1 - side), gain * 0.68 * (1 + side)); to.add(rate, at * (1 + apart * 0.7), rings * 0.85, 1, gain * 0.32 * (1 + side), gain * 0.32 * (1 - side)); }
-          // (What comes into a mode from another grows before it dies.)
-          if (it.late?.[k]) to.add(rate, at, it.late[k] * 6.9, -1, gain * 0.9 * (1 - side), gain * 0.9 * (1 + side));
-        };
-        if (it.pair) { pair(at - it.pair / 2, gain * 0.55); pair(at + it.pair / 2, gain * 0.45); } else pair(at, gain);
-      });
-      return { m, bank, tube, times, damped: false, force: null, at: 0, left: 0, held: false };
-    };
-    return {
-      note(e) {
-        const vel = clamp(e.vel, 0.02, 1);
-        // (One a hand was laid on dies away by itself, and its bar is taken anew.)
-        let bar = bars.find((b) => b.m === e.midi && !b.damped);
-        if (!bar) bars.push((bar = make(e.midi)));
-        const id = (e.f % 9973) + e.midi;
-        const [mass, contact, lean, power] = it.mallet;
-        const force = blow(mallet([mass, (contact / hard) * (1 + 0.12 * own(id, 1)), lean, power], bar.times, vel), rate);
-        // (What rings short is struck a little harder, that no end of the keys is lost: `even`.)
-        const by = bar.times ** (it.even ?? 0) / (rate * mass * SPEED * 1.8);
-        for (let i = 0; i < force.length; i++) force[i] *= by;
-        bar.bank.wake(0.22, id); bar.tube?.wake(0.05, id);
-        Object.assign(bar, { force, at: 0, left: e.n, held: true });
-        if (bars.length > 28) { const old = bars.find((b) => !b.damped); if (old && old !== bar) { old.damped = true; old.bank.damp(rate, 0.15); old.tube?.damp(rate, 0.15); } }
-      },
-      run(L, R, from, to) {
-        const n = to - from;
-        let [any, kept] = [false, 0];
-        turns = (turns + (motor * n) / rate) % 1;
-        for (const bar of bars) {
-          const { force, bank, tube } = bar;
-          if (bar.at < force.length) { any = true; const k = Math.min(n, force.length - bar.at); for (let i = 0; i < k; i++) knocks[i] += force[bar.at + i] * (1 + 0.8 * grain.next()); }
-          bank.run(force, bar.at, L, R, from, to);
-          if (tube) {
-            a.fill(0, 0, n); b.fill(0, 0, n);
-            tube.run(force, bar.at, a, b, 0, n);
-            const g0 = 1 - it.motor * (1 + sine(turns + 1 - (motor * n) / rate)), g1 = 1 - it.motor * (1 + sine(turns));
-            for (let i = 0; i < n; i++) { const g = g0 + ((g1 - g0) * i) / n; L[from + i] += a[i] * g; R[from + i] += b[i] * g; }
-          }
-          if (it.buzz) this.slaps(bar, L, R, from, to);
-          bar.at += n;
-          if (bar.held && (bar.left -= n) <= 0) { bar.held = false; if (damped) { bar.damped = true; bank.damp(rate, damped, 3000); tube?.damp(rate, damped); } }
-          if ((bar.at & 2047) < n && bar.at > force.length) { bank.rest(); tube?.rest(); }
-          if (bank.n || tube?.n) bars[kept++] = bar;
-        }
-        bars.length = kept;
-        if (body.n && (any || quiet < rate * 0.6)) { quiet = any ? 0 : quiet + n; body.run(knocks, 0, L, R, from, to); knocks.fill(0, 0, n); }
-      },
-      /** A web over a hole in the gourd: lifted by its sound, it slaps back on the wood. */
-      slaps(bar, L, R, from, to) {
-        const { re, im } = bar.bank, [c, s] = [bar.bank.c[0], bar.bank.s[0]];
-        if (!bar.bank.n) return;
-        // (It hears the bar's lowest mode: where that was in this stretch is worked back from where it is.)
-        let [x, y] = [re[0], im[0]];
-        for (let i = to - 1; i >= from; i--) {
-          const over = Math.abs(y) - 0.16, z = over > 0 ? Math.min(over, 0.5) * it.buzz * (0.6 + 0.4 * grain.next()) * (y > 0 ? 1 : -0.4) : 0;
-          L[i] += z; R[i] += z;
-          const m = c * c + s * s, u = (c * x + s * y) / m;
-          y = (c * y - s * x) / m; x = u;
-        }
-      },
-    };
-  }, { trim: THINGS[kind].trim, ...fixed, ...strip });
-};
+/**
+ * The sines a mode is made of: how far off its pitch (of `apart`), how much of it, how long, and which way it sets out.
+ * One; a pair that beats, as nothing is round; or a pair that sets out against each other, so that the mode swells before it dies.
+ */
+const [ONE, BEATS, SWELLS] = [[[0, 1, 1, 1]], [[-0.3, 0.68, 1, 1], [0.7, 0.32, 0.85, 1]], [[-0.5, 0.5, 1, 1], [0.5, 0.5, 0.93, -0.88]]];
 
-const of = (kind, fixed) => (how = {}) => struck(kind, how, fixed);
-export const marimba = of("marimba", { octave: 4, level: -5, room: -15 });
-/** Its motor turns `motor` times a second (0: the discs stand open). With `pedal` nothing is damped. */
-export const vibraphone = ({ motor = 5.2, ...how } = {}) => struck("vibraphone", { motor, ...how, ...(motor ? {} : { own: { motor: 0, ...how.own } }) }, { octave: 4, level: -6, room: -13 });
-export const glockenspiel = of("glockenspiel", { octave: 6, level: -9, room: -14 });
-export const xylophone = of("xylophone", { octave: 5, level: -7, room: -15 });
-export const balafon = of("balafon", { octave: 4, level: -6, room: -16 });
-export const musicbox = of("musicbox", { octave: 6, level: -7, room: -14, loose: 0.006 });
-export const steelpan = of("steelpan", { octave: 5, level: -6, room: -15 });
-export const tubular = of("tubular", { octave: 4, level: -8, room: -11 });
-export const churchbell = of("churchbell", { octave: 3, level: -7, room: -9 });
-export const templebell = of("templebell", { octave: 3, level: -7, room: -9 });
-export const bowl = of("bowl", { octave: 4, level: -7, room: -12 });
-export const saron = of("saron", { octave: 5, level: -7, room: -15 });
-export const bonang = of("bonang", { octave: 5, level: -7, room: -15 });
-export const kempul = of("kempul", { octave: 3, level: -6, room: -14 });
+/**
+ * One of `THINGS`, a bar a note: struck again it is the same bar, and what rings goes on. With `pedal` nothing is damped;
+ * a `motor` turns so many times a second (0: its discs stand open).
+ */
+const struck = (kind, fixed) => ({ ring = 1, hard = 1, motor = 5.2, pedal = false, wide = 0.5, ...strip } = {}) => player(({ rate }) => {
+  const it = THINGS[kind], swings = motor ? it.motor ?? 0 : 0, base = hz(it.at), pairs = it.pair ? [[-it.pair / 2, 0.55], [it.pair / 2, 0.45]] : [[0, 1]];
+  const box = new Case(rate, it.body ?? []), grain = new Noise(kind.length), web = new Noise(kind.length + 1), [a, b] = [block(), block()];
+  // (What hangs under a bar, a tube or a gourd, hears its lowest mode alone: that is then a part of its own.)
+  const parts = swings || it.buzz ? [0, 1] : [0];
+  const make = (m, part) => {
+    const f = hz(m), times = f / base, pan = clamp((m - it.at) / 40, -0.6, 0.6) * wide, bank = new Bank(40);
+    it.modes.forEach(([ratio, loud, secs, gl, rl, apart = 0], k) => {
+      if (parts.length > 1 && (k === 0) !== (part === 1)) return;
+      const side = clamp(pan + 0.25 * wide * own(m, k + 3), -0.8, 0.8), gain = loud * times ** gl * (1 + 0.15 * own(m, k + 20));
+      const at = f * ratio * (k && !apart ? 1 + 0.004 * own(m, k + 40) : 1), rings = secs * times ** -rl * ring * (1 + 0.12 * own(m, k + 60));
+      const sines = !apart ? ONE : apart > 0 ? BEATS : SWELLS, late = it.late?.[k];
+      const add = (f, t60, push, gain, side) => bank.add(rate, f, t60, push, gain * (1 - side), gain * (1 + side));
+      for (const [way, share] of pairs) {
+        sines.forEach(([off, much, long, push], j) => add((at + way) * (1 + Math.abs(apart) * off), rings * long, push, gain * share * much, j ? -side : side));
+        // (What comes into a mode from another grows before it dies.)
+        if (late) add(at + way, late * 6.9, -1, gain * share * 0.9, side);
+      }
+    });
+    return { bank, times };
+  };
+  const bars = new Keys(rate, { make, damper: () => it.stops && !pedal && [it.stops, 3000] });
+  let turns = 0;
+  return {
+    note(e) { for (const part of parts) bars.strike(e, ({ times }) => stroke(it, times, e, hard, rate), part ? 0.05 : 0.22, part); },
+    run(L, R, from, to) {
+      const n = to - from, was = turns;
+      turns = (turns + (motor * n) / rate) % 1;
+      const g0 = 1 - swings * (1 + sine(was)), g1 = 1 - swings * (1 + sine(turns));
+      for (const bar of bars.all) {
+        const { bank, force, at, part } = bar;
+        if (!part) { box.knock(bar, n, 1, grain); bank.run(force, at, L, R, from, to); continue; }
+        a.fill(0); b.fill(0);
+        bank.run(force, at, a, b, 0, n);
+        for (let i = 0; i < n; i++) {
+          const g = g0 + ((g1 - g0) * i) / n, y = (a[i] + b[i]) / 2, over = it.buzz ? Math.min(Math.abs(y) - 0.16, 0.5) : 0;
+          // A web over a hole in the gourd: lifted by its sound, it slaps back on the wood.
+          const slap = over > 0 ? over * it.buzz * (0.6 + 0.4 * web.next()) * (y > 0 ? 1 : -0.4) : 0;
+          L[from + i] += a[i] * g + slap; R[from + i] += b[i] * g + slap;
+        }
+      }
+      bars.pass(n);
+      box.run(L, R, from, to);
+    },
+  };
+}, { trim: THINGS[kind].trim, ...fixed, ...strip });
+
+export const marimba = struck("marimba", { octave: 4, level: -5, room: -15 });
+export const vibraphone = struck("vibraphone", { octave: 4, level: -6, room: -13 });
+export const glockenspiel = struck("glockenspiel", { octave: 6, level: -9, room: -14 });
+export const xylophone = struck("xylophone", { octave: 5, level: -7, room: -15 });
+export const balafon = struck("balafon", { octave: 4, level: -6, room: -16 });
+export const musicbox = struck("musicbox", { octave: 6, level: -7, room: -14, loose: 0.006 });
+export const steelpan = struck("steelpan", { octave: 5, level: -6, room: -15 });
+export const tubular = struck("tubular", { octave: 4, level: -8, room: -11 });
+export const churchbell = struck("churchbell", { octave: 3, level: -7, room: -9 });
+export const templebell = struck("templebell", { octave: 3, level: -7, room: -9 });
+export const bowl = struck("bowl", { octave: 4, level: -7, room: -12 });
+export const saron = struck("saron", { octave: 5, level: -7, room: -15 });
+export const bonang = struck("bonang", { octave: 5, level: -7, room: -15 });
+export const kempul = struck("kempul", { octave: 3, level: -6, room: -14 });
 
 // ---- Gongs ----
 
@@ -289,7 +357,7 @@ export const kempul = of("kempul", { octave: 3, level: -6, room: -14 });
  * frequency to the power 0.6 (the same authors' steel plates): `rings` is seconds to
  * -60 dB at 100 Hz. `hears` is how well the air takes each pitch (Hz).
  */
-export const PLATES = {
+const PLATES = {
   // A flat tam-tam with no one pitch: its size is its note.
   tamtam: { modes: 132, top: 12000, close: 1, feed: 122, rings: 33.9, falls: 0.538, hears: [[60, 2.14], [200, 1.47], [1000, 0.18], [4000, 4.54], [12000, 0.3]], mallet: [1, 0.00425, 0, 2.4], trim: -2.7 },
   // A bossed one: its maker tunes the second to the octave, and two more lie near its twelfth over that (a Thai gong's, measured). It sinks to its note as it calms.
@@ -342,8 +410,7 @@ class Plate {
     this.strain = 0;
   }
   strike(e, hard) {
-    const vel = clamp(e.vel, 0.02, 1), [mass, contact, lean, power] = this.it.mallet, { rate } = this;
-    this.force = blow({ ...mallet([mass, (contact / hard) * (1 + 0.1 * own(e.f % 9973, 1)), lean, power], 1, vel), longest: 0.04 }, rate).map((x) => x / (rate * mass * SPEED * 1.8));
+    this.force = stroke(this.it, 1, e, hard, this.rate);
     this.at = 0;
   }
   /** What the modes from `a` to `b` hold. */
@@ -373,7 +440,8 @@ class Plate {
     }
     const bent = 1 + it.glide * this.strain;
     for (let k = crowd; k < modes; k++) { c[k] = keeps[k] * Math.cos(turn[k] * bent); s[k] = keeps[k] * Math.sin(turn[k] * bent); }
-    this.strain += (Math.min(1.5, (all + (tuned ? lit / tuned : 0)) * 0.25) - this.strain) * 0.06;
+    // (A full stroke stretches it by some quarter of a semitone.)
+    this.strain += (Math.min(1.5, (all + tuned) * 0.1) - this.strain) * 0.06;
   }
   /** Rings on for a block. Whether it still sounds. */
   run(L, R, from, to) {

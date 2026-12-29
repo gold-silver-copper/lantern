@@ -1,4 +1,4 @@
-// The recordings of the keyboards' exam: none of these is ever fitted to. And those the fits here use.
+// The recordings of the keyboards' exam: none of these is ever fitted to.
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,13 +30,6 @@ export const EXAM = [
   { name: "glockenspiel, Iowa brass", make: (o) => o.glockenspiel(), struck: true, refs: [["F5", 77], ["C6", 84], ["F6", 89], ["C7", 96]].map(([n, m]) => iowa(`${P}Bells/bells.brass.ff.${n}.stereo.aif`, m)) },
   { name: "tubular, D F B", make: (o) => o.tubular(), struck: true, refs: [["D4_v4_2", 62], ["F4_v4_1", 65], ["B4_v4_1", 71]].map(([n, m]) => vcsl(`${I}Tubular Bells 2/TB_hit_${n}.wav`, m, 0.9)) },
 ];
-
-export const FITS = {
-  worn: [...many([1, 2], [0, 1, 2, 3, 4, 5, 6], (l, o) => vcsl(`${Z}Upright Piano, Knight/Sustains/Player_vl${l}_rr1_C#${o}.wav`, midi("C#", o + 2), l === 1 ? 0.5 : 0.85)),
-    ...many([1, 3], [0, 1, 2, 3, 4, 5], (l, o) => vcsl(`${Z}Upright Piano, Yamaha/Sustains/Upright1_Sus_C${o}_vl${l}_rr1.wav`, midi("C", o + 2), l === 1 ? 0.3 : 0.9))],
-  tamtam: [vcsl(`${I}Gong 1/gong_f.wav`, 49, 0.75), vcsl(`${I}Gong 1/gong_2_f.wav`, 49, 0.75), iowa(`${G}28tamtam.ff.aif`, 40, 0.8), iowa(`${G}40tamtam.ff.aif`, 36, 0.8), vcsl(`${I}Gong 1/gong_p.wav`, 49, 0.25), vcsl(`${I}Gong 1/gong_2_mp.wav`, 49, 0.4), iowa(`${G}40tamtam.mf.aif`, 36, 0.45)],
-  harpsichord: many([1, 2, 3, 4, 5], [0], (o) => [vcsl(`${Z}Harpsichord, Flemish/Sustains/Low/HarpsiRH_Low_Far_C${o}_rr1.wav`, midi("C", o + 2), 0.75), vcsl(`${Z}Harpsichord, French/Sustains/Harpsi2_Normal_C${o}_rr1_Main.wav`, midi("C", o + 2), 0.75)]).flat(),
-};
 
 /** Brings a recording into refs/ if it is not there. Its path, or nothing if it is not to be had. */
 export async function fetched({ file, from }) {

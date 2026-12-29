@@ -61,6 +61,12 @@ test("a vibraphone is damped when its key is over, and not with its pedal", () =
   assert.ok(turns(5) > 2 * turns(3) && turns(5) > 2 * turns(8));
 });
 
+test("a gong is sharp while it swings wide, and sinks to its note", () => {
+  const sinks = (vel) => { const x = heard(play.gong(), [{ midi: 60, vel }], 4)[0]; return off(x, hz(60), 0.05, 0.55) - off(x, hz(60), 3, 4); };
+  assert.ok(sinks(1) > 4, `struck hard it sinks by ${sinks(1)} cents`);
+  assert.ok(Math.abs(sinks(0.2)) <= 3, `struck softly by ${sinks(0.2)}`);
+});
+
 test("a tam-tam struck hard comes alight after the stroke, and struck softly only hums", () => {
   const top = (vel, a, b) => { const [x] = heard(play.tamtam(), [{ midi: 40, vel }], 1.2); const y = Float64Array.from(x); for (let k = 0; k < 4; k++) { let [was, z] = [0, 0]; for (let i = 0; i < y.length; i++) { z = 0.75 * (z + y[i] - was); was = y[i]; y[i] = z; } } return rms(y, a, b); };
   // (Over 2.5 kHz, and steeply: a little of the loud low modes would hide what is up there.)

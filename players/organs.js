@@ -7,10 +7,8 @@
 // never quite steady, with air rushing over the lip.
 
 import { Noise, Svf, clamp, hz, keep, player, sine, soft } from "./dsp.js";
-import { along, own } from "./struck.js";
+import { along, block, own } from "./struck.js";
 
-/** The most frames a player is asked for at once. */
-const BLOCK = 128;
 const SIZE = 1024;
 /** Three tables side by side: the note, its next three harmonics, and what is over them. */
 function tables(rate, f, loud, times) {
@@ -231,7 +229,7 @@ export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive 
   if (drawn.length !== 9 || drawn.some((x) => !Number.isFinite(x) || x > 1)) throw new RangeError(`drawbars "${bars}" (nine digits, 0 to 8)`);
   const loud = drawn.filter((x) => x > dB(-9)).length;
   return player(({ rate }) => {
-    const keys = [], [mix, low, high] = [0, 1, 2].map(() => new Float64Array(BLOCK));
+    const keys = [], [mix, low, high] = [block(), block(), block()];
     const [cross, cross2, voice] = [[800, 0.707], [800, 0.707], [5600, 0.8]].map(([f, q]) => { const x = new Svf(rate); x.set(f, q); return x; }), hum = new Noise(9);
     const horn = new Rotor(rate, { reach: 0.19, slow: 0.8, fast: 6.8, up: 0.45, down: 0.6, way: 1, behind: 0.5 });
     const drum = new Rotor(rate, { reach: 0.12, slow: 0.67, fast: 5.7, up: 1.9, down: 1.6, way: -1, behind: 0.8 });
@@ -246,8 +244,11 @@ export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive 
         const slow = 0.0015 + 0.005 * (1 - e.vel);
         const contacts = AWAY.map((away, k) => ({
           ...turning(e.midi + away, e.f), loud: drawn[k], at: Math.round(((k * slow) / 9 + (slow / 9) * (own(e.midi, k) + 1) * 0.5) * rate), off: Math.round(own(e.midi, k + 9) * 0.001 * rate + 0.001 * rate),
-        })).filter((c) => c.loud);
-        keys.push({ contacts, left: e.n, n: 0, ping: { ...turning(e.midi + 19, e.f), loud: full ? ping * 0.8 : 0 } });
+          fades: 1,
+        }));
+        // (The percussion is one contact more, on a condenser that runs empty.)
+        contacts.push({ ...turning(e.midi + 19, e.f), loud: full ? ping * 0.8 : 0, at: 0, off: 0, fades: fall });
+        keys.push({ contacts: contacts.filter((c) => c.loud), left: e.n, n: 0 });
         full = false; hot = e.heat ?? 0.5; quiet = 0;
       },
       run(L, R, from, to) {
@@ -260,22 +261,15 @@ export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive 
         for (const key of keys) {
           let sounds = key.left > 0;
           for (const c of key.contacts) {
-            let { p, a } = c;
+            let { p, a, loud } = c;
             for (let i = 0; i < n; i++) {
               const at = key.n + i, on = at >= c.at && at < key.n + key.left + c.off;
-              a += ((on ? c.loud : 0) - a) * through;
+              a += ((on ? loud : 0) - a) * through; loud *= c.fades;
               p += c.f; if (p >= 1) p -= 1;
               mix[i] += a * sine(p);
             }
-            c.p = p; c.a = a;
+            c.p = p; c.a = a; c.loud = loud;
             if (a > 1e-5) sounds = true;
-          }
-          const c = key.ping;
-          if (c.loud > 1e-4) for (let i = 0; i < n; i++) {
-            c.p += c.f; if (c.p >= 1) c.p -= 1;
-            c.a += (c.loud - c.a) * through;
-            c.loud *= key.left > i ? fall : 0.99;
-            mix[i] += c.a * sine(c.p);
           }
           key.n += n; key.left -= n;
           if (sounds) { keys[kept++] = key; quiet = 0; }
@@ -334,7 +328,7 @@ const reeds = (box) => ({ shake = 0, ...strip } = {}) => player(({ rate }) => {
         return pipe;
       });
       keys.push({ all, n: 0, len: e.n });
-      if (keys.length > 14) keys.shift();
+      if (keys.length > 14) for (const pipe of keys.at(-15).all) pipe.left = 0;
       tap = Math.max(tap, 0.02 + 0.03 * e.vel); seen.pitch = e.midi; seen.on = 1;
     },
     run(L, R, from, to) {
