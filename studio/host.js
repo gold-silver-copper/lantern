@@ -4,7 +4,7 @@
 import { RATE, barOf } from "../engine/bars.js";
 
 /** What a song's thread begins with, and what a song may import: the rest is what they import. */
-const ROOTS = ["engine/worker.js", "music/index.js", "music/club.js", "music/counterpoint.js", "music/cut.js", "music/heavy.js", "music/old.js", "players/index.js"];
+const ROOTS = ["engine/worker.js", "music/index.js", "music/club.js", "music/cut.js", "music/heavy.js", "music/old.js", "players/index.js"];
 
 const load = async (path) => {
   const answer = await fetch(path);
