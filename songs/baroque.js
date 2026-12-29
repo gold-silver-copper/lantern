@@ -5,9 +5,9 @@
 import { song, best, chords, inBars, notes, phrase, parallels, subject, against, harmonise } from "../music/index.js";
 import { around, ends, free, friction, heels, later, loom, numbered, ornate, rows, spelt, suspended, until } from "../music/counterpoint.js";
 import { air, routed, transposed } from "../music/old.js";
+import { mod } from "../music/time.js";
 import { bassoon, cello, contrabass, flute, harpsichord, horn, lute, oboe, organ, recorder, singer, strings, trombone, trumpet, viola, violin } from "../players/index.js";
 
-const mod = (x, n) => ((x % n) + n) % n;
 const KEYS = ["c", "d", "eb", "e", "f", "g", "a", "bb", "b"];
 const other = (k) => (k.minor ? "major" : "minor"), same = (k) => (k.minor ? "minor" : "major");
 /** A key so many semitones over another, in a mode; and the one whose notes are the same. */

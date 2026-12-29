@@ -1,13 +1,12 @@
 // What the old genres share: tunes for a voice, how they are told again, how
 // they are played, and how one scene of a song becomes the next.
 
-import { best } from "./compose.js";
-import { against, around, chordAt, rows, under, written } from "./counterpoint.js";
-import { Phrase, hits, inBars, join, phrase, rest } from "./phrase.js";
+import { best, steps } from "./compose.js";
+import { against, around, rows, under, written } from "./counterpoint.js";
+import { Phrase, chordAt, hits, inBars, join, noted, phrase, rest } from "./phrase.js";
 import { readKey } from "./song.js";
-import { q } from "./time.js";
+import { mod, q } from "./time.js";
 
-const mod = (x, n) => ((x % n) + n) % n;
 const sum = (all) => all.reduce((a, b) => a + b, 0);
 
 /** Rhythms of a tune: the bar it is known by, the bar that answers, and the one that runs up to its top. A minus is a rest. */
@@ -40,26 +39,25 @@ export function air(rand, { meter = 4, rhythm = rand.pick(AIRS[meter]), from = [
     const back = answer.map(() => rand.pick(-1, -1, 1, -2)), up = climb.map(() => rand.pick(1, 1, 2, -1)), down = Array.from({ length: 8 }, () => rand.pick(-1, -1, -2, 1));
     const a = rand.pick(from), b = a + sum(way.slice(1)) + rand.pick(-1, 1, 1, -2, 0), high = rand.pick(8, 8, 9, 10, 7);
     /** A bar in a rhythm: from a degree, its own way. */
-    const bar = (said, from, goes) => { let d = null; return said.map((long, i) => (long < 0 ? [null, -long] : [(d = d === null ? from : d + goes[i]), long])); };
-    return [bar(known, a, way), bar(answer, b, back), bar(known, a + again, way), [[open, meter - 1], [null, 1]],
-      bar(known, a + lift, way), bar(climb, Math.min(high, a + lift + 2), up), bar(rand.chance(0.5) ? answer : climb, high - rand.pick(0, 1, 2), down), [[1, meter]]];
+    const bar = (said, from, goes) => { let d = null; return said.map((long, i) => (long < 0 ? { long: -long } : { long, degree: (d = d === null ? from : d + goes[i]) })); };
+    return [bar(known, a, way), bar(answer, b, back), bar(known, a + again, way), [{ long: meter - 1, degree: open }, { long: 1 }],
+      bar(known, a + lift, way), bar(climb, Math.min(high, a + lift + 2), up), bar(rand.chance(0.5) ? answer : climb, high - rand.pick(0, 1, 2), down), [{ long: meter, degree: 1 }]];
   };
   const good = (bars) => {
-    const said = bars.flat().filter(([d]) => d !== null), d = said.map(([x]) => x), steps = d.slice(1).map((x, i) => x - d[i]);
-    const most = Math.max(...d), least = Math.min(...d), at = bars.findIndex((b) => b.some(([x]) => x === most));
+    const sung = (bar) => bar.filter((n) => n.degree !== undefined).map((n) => n.degree), d = bars.flatMap(sung), goes = steps(d);
+    const most = Math.max(...d), least = Math.min(...d), at = bars.findIndex((b) => sung(b).includes(most));
     let x = -2.5 * Math.max(0, most - top) - 2.5 * Math.max(0, low - least) - 1.5 * Math.max(0, 6 - (most - least)) - 2 * Math.max(0, most - least - 10);
     x += at === 5 || at === 6 ? 4 : at === 4 ? 1 : -4;
     x -= 1.5 * (d.filter((v) => v === most).length - 1);
-    x -= 1.6 * steps.filter((s) => s === 0).length + 2 * steps.filter((s) => Math.abs(s) > 5).length;
-    steps.forEach((s, i) => { if (Math.abs(s) > 2 && i + 1 < steps.length) x += Math.sign(steps[i + 1]) === -Math.sign(s) && Math.abs(steps[i + 1]) < 3 ? 0.8 : -1.8; });
+    x -= 1.6 * goes.filter((s) => s === 0).length + 2 * goes.filter((s) => Math.abs(s) > 5).length;
+    goes.forEach((s, i) => { if (Math.abs(s) > 2 && i + 1 < goes.length) x += Math.sign(goes[i + 1]) === -Math.sign(s) && Math.abs(goes[i + 1]) < 3 ? 0.8 : -1.8; });
     // It comes home by step, and from over it or from just under.
-    x += Math.abs(steps.at(-1)) === 1 ? 4 : -4;
+    x += Math.abs(goes.at(-1)) === 1 ? 4 : -4;
     // What a bar leans on is what a chord is made of: the tune says its own harmony.
-    x += bars.filter((b) => [1, 3, 5].includes(mod((b.find(([v]) => v !== null) ?? [2])[0] - 1, 7) + 1)).length * 0.7;
+    x += bars.filter((b) => [1, 3, 5].includes(mod(sung(b)[0] - 1, 7) + 1)).length * 0.7;
     return x;
   };
-  const text = best(160, line, good).map((bar) => bar.map(([d, long]) => `${d ?? "-"}:${q(long)}`).join(" "));
-  return inBars(meter).notes(text.join(" | "));
+  return noted(best(160, line, good), meter);
 }
 
 /** What few notes lean on: a step over home, over the fifth, or a fall past where one would stop. */
@@ -130,7 +128,7 @@ export function counter(rand, line, way, mode, { up = false, meter = 4, busy = 0
   }
   rhythm.push({ at: beats - meter, long: meter });
   const range = up ? { from: home + 12, low: home + 5, high: home + 21, lower: [sung] } : { from: home - 5, low: home - 14, high: home + 5, higher: [sung] };
-  const chord = (at) => chordAt(way, at % Number(way.len)).map((d) => k.midi(d, 0) % 12);
+  const chord = (at) => chordAt(way, at).map((d) => k.midi(d, 0) % 12);
   return inBars(meter).notes(written(against(rand, [sung], rhythm, { scale: k.all, chord, ...range }), k, 4, { meter, beats }));
 }
 
@@ -165,7 +163,7 @@ export function ground(tune, mode, meter, { more = {}, each = meter, last = [1] 
  */
 export function stepped(way, says, meter) {
   const step = q(meter).over(says.length), len = Number(way.len);
-  const root = (at) => { const [r] = chordAt(way, at % len); return r > 6 ? r - 7 : r; };
+  const root = (at) => { const [r] = chordAt(way, at); return r > 6 ? r - 7 : r; };
   const events = [];
   let last = null;
   for (let k = 0; k < (len / meter) * says.length; k++) {

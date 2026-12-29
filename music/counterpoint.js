@@ -2,12 +2,11 @@
 // a list of `{ at, long, midi }` in beats; each is looked for note by note
 // against all that is there already, keeping the few best ways so far.
 
-import { best } from "./compose.js";
-import { inBars } from "./phrase.js";
+import { best, steps } from "./compose.js";
+import { chordAt, inBars } from "./phrase.js";
 import { readKey } from "./song.js";
-import { q } from "./time.js";
+import { mod, q } from "./time.js";
 
-const mod = (x, n) => ((x % n) + n) % n;
 /** Semitones that sound together at rest: thirds, fifths, sixths, octaves. */
 const RESTS = new Set([0, 3, 4, 7, 8, 9]);
 const PERFECT = new Set([0, 7]);
@@ -223,11 +222,11 @@ export function subject(rand, { threes = false, minor = true } = {}) {
     say(other, degree + rand.pick(-1, -1, 1), again ? goes : other.map(() => rand.pick(-1, -1, 1)));
     return out;
   }, (s) => {
-    const d = s.map((n) => n.degree), tail = d.slice(face.length - 1), steps = tail.slice(1).map((x, i) => x - tail[i]), high = Math.max(...d);
-    let x = -1.5 * Math.max(0, high - Math.min(...d) - 8) - 5 * steps.filter((v) => v === 0).length;
+    const d = s.map((n) => n.degree), tail = d.slice(face.length - 1), goes = steps(tail), high = Math.max(...d);
+    let x = -1.5 * Math.max(0, high - Math.min(...d) - 8) - 5 * goes.filter((v) => v === 0).length;
     x += [3, 1].includes(mod(d.at(-1) - 1, 7) + 1) ? 4 : -6;
-    x += Math.abs(steps.at(-1)) === 1 ? 1.5 : -2;
-    x -= 2 * (d.filter((v, i) => v === high && i >= face.length).length) + 1.5 * steps.filter((v, i) => i && Math.abs(v) === 2 && Math.abs(steps[i - 1]) === 2 && v === steps[i - 1]).length;
+    x += Math.abs(goes.at(-1)) === 1 ? 1.5 : -2;
+    x -= 2 * (d.filter((v, i) => v === high && i >= face.length).length) + 1.5 * goes.filter((v, i) => Math.abs(v) === 2 && v === goes[i - 1]).length;
     x += Math.min(4, new Set(tail).size) + (Math.min(...tail) < Math.min(...d.slice(0, face.length)) ? -0.5 : 0.5);
     return x;
   });
@@ -323,16 +322,11 @@ export function under(line, { each = 4, meter = 4, last = [1, 6, 4], taste = {} 
   const sung = line.events.filter((e) => e.degree !== undefined).map((e) => ({ at: Number(e.at), long: Number(e.dur), degree: e.degree }));
   return numbered(harmonise(sung, { beats: Number(line.len), each, last, used: taste }), { each, meter });
 }
-/** The chord of a phrase of chords at a beat. */
-export const chordAt = (way, at) => way.events.find((c) => c.at <= at && at < c.at.plus(c.dur))?.chord ?? [1, 3, 5];
 /** A line's companion under it: a third, fourth or sixth off, whichever is of the chord. */
-export const beneath = (line, way, steps = [-2, -3, -4, -5]) => {
-  const ground = way.loop(line.len);
-  return line.map((e) => {
-    const chord = chordAt(ground, e.at);
-    return { ...e, degree: e.degree + (steps.find((d) => chord.some((c) => (c - e.degree - d) % 7 === 0)) ?? steps[0]) };
-  });
-};
+export const beneath = (line, way, off = [-2, -3, -4, -5]) => line.map((e) => {
+  const chord = chordAt(way, e.at);
+  return { ...e, degree: e.degree + (off.find((d) => chord.some((c) => (c - e.degree - d) % 7 === 0)) ?? off[0]) };
+});
 
 // ---- Voices together ----
 
