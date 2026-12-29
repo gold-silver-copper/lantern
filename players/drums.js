@@ -4,7 +4,7 @@
 // costs next to nothing. The room they all stand in is played live. A tape is
 // a whole beat by a kit, through a tired compressor.
 
-import { Noise, Room, Svf, chosen, clamp, keep, player, sine, soft } from "./dsp.js";
+import { Noise, Room, Svf, asks, chosen, clamp, keep, player, sine, soft } from "./dsp.js";
 import { KITS } from "./drums-kits.js";
 import { between, dice, pair, trimmed } from "./drums-ring.js";
 
@@ -13,6 +13,11 @@ const FORCES = [0.12, 0.24, 0.36, 0.5, 0.66, 0.82, 1];
 const nearest = (vel, all = FORCES) => all.reduce((a, b) => (Math.abs(b - vel) < Math.abs(a - vel) ? b : a));
 /** Loudness goes by force: 40 dB from the softest to the hardest that is played. */
 const loud = (vel) => vel ** 1.55;
+
+/** What a drummer can be asked for, at the stroke: after it the drum is on its own. */
+const CAN = { open: "how far the foot lets the hats part under a stroke on them: pressed shut at -1, all but open at 1" };
+/** Who can do less than that: two are people without hats, and in a circuit there is nobody. */
+const LESS = { march: {}, hand: {}, machine: undefined, gabber: undefined };
 
 function drumOf(kit, hit) {
   const { hits } = KITS[kit];
@@ -163,8 +168,12 @@ class Band {
     const hit = e.hit ?? (e.midi !== undefined && this.kit.hits.timpani ? "timpani" : undefined);
     return [hit, drumOf(this.name, hit).roll ?? (e.tone === "roll" ? { of: hit, ...ROLLED } : null)];
   }
-  /** A hand drum has several voices: which, by a word (`.with({ tone: "tek" })`) or else by how hard. */
-  spoken(hit, { tone, vel }) { const { hits } = this.kit, { voices } = hits[hit]; return !voices ? hit : hits[tone] ? tone : voices(vel); }
+  /** A hand drum has several voices: which, by a word (`.with({ tone: "tek" })`) or else by how hard. Hats that the foot lets part are open ones, let ring for less. */
+  spoken(hit, { tone, vel, how }) {
+    if (hit === "hat" && asks(how?.open, 0) > 0) return "open";
+    const { hits } = this.kit, { voices } = hits[hit];
+    return !voices ? hit : hits[tone] ? tone : voices(vel);
+  }
   /** The note a drum is made on, if it has one. (To the half semitone: the rest is the speed it is played at.) */
   noteOf({ pitch }, midi = pitch) { return pitch ? Math.round(2 * clamp(midi, 31, 64)) / 2 : 0; }
   /** What these events will need, as jobs in the order it is heard: who is not made by then is made when he is struck. */
@@ -189,6 +198,7 @@ class Band {
   strike(hit, e, wait) {
     const { rate, die, kit, playing, last } = this, which = this.spoken(hit, e), drum = kit.hits[which];
     const { takes = 4, steady, side, group, stops, most = 9 } = drum, choked = e.tone === "choke";
+    const foot = hit === "hat" ? asks(e.how?.open, 0) : 0;
     // (Never the take that was just heard.)
     let take = Math.floor(die() * takes);
     if (take === last.get(which)) take = (take + 1) % takes;
@@ -196,12 +206,13 @@ class Band {
     const force = clamp(e.vel * (1 + 0.07 * (die() - 0.5)), 0.02, 1), midi = this.noteOf(drum, e.midi), heard = sound(this.name, which, nearest(e.vel, drum.forces), take, rate, midi), tint = steady ? 0 : 0.22 * (die() - 0.5);
     const step = (e.rate ?? 1) * (midi && e.midi !== undefined ? 2 ** ((e.midi - midi) / 12) : 1), end = heard[0].length - 2;
     const p = new Playing(heard, {
-      wait, side, tint, send: drum.d.send, gain: loud(steady ? e.vel : force),
+      wait, side, tint, send: drum.d.send, gain: loud(steady ? e.vel : force) * (foot > 0 ? kit.hits.hat.gain / drum.gain : 1),
       ...(e.rev ? { at: Math.min(end, Math.round(e.n * step)), step: -step, frames: Math.min(e.n, end), into: 96, edge: 96 }
         : { at: 0, step, frames: choked ? e.n : Infinity, edge: Math.round(0.05 * rate) }),
     });
+    if (foot) p.stop(rate, foot > 0 ? 0.15 + 0.7 * foot : 0.06 / -foot);
     // The pedal shuts what is open; the beater comes back onto its own head; of many strokes on a plate only the last ones count.
-    if (group) for (const o of playing) if (o.drum.group === group && o.i >= 0) o.stop(rate, stops);
+    if (group && !(foot > 0)) for (const o of playing) if (o.drum.group === group && o.i >= 0) o.stop(rate, stops);
     playing.filter((o) => o.drum === drum).reverse().slice(most - 1).forEach((o) => o.stop(rate, 0.12));
     playing.push(Object.assign(p, { drum }));
     if (drum.gated && kit.room.gate) this.open = wait + Math.round(kit.room.gate * rate);
@@ -300,4 +311,4 @@ export const drums = (kit = "break", strip = {}) => player(({ rate, bpm }) => {
       band.run(L, R, from, to);
     },
   };
-}, { level: -5, drums: true, room: -26, press: 0.35, ...strip });
+}, { level: -5, drums: true, room: -26, press: 0.35, ...strip }, kit in LESS ? LESS[kit] : CAN);
