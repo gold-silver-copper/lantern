@@ -248,4 +248,4 @@ export const contrabass = (strip = {}) => bowed("contrabass", 1, strip, { octave
 /** Two strings, a skin, and the bow between them. */
 export const erhu = (strip = {}) => bowed("erhu", 1, strip, { octave: 5, level: -7, trim: -5, room: -12, cut: 180 });
 /** A section of `violin`, `viola`, `cello` or `contrabass`: `players` of them. */
-export const strings = (kind = "violin", { players = 8, ...strip } = {}) => bowed(kind, players, strip, { octave: { violin: 4, viola: 4, cello: 3, contrabass: 2 }[kind] ?? 4, level: -9, trim: { violin: -9, viola: -9.5, cello: -7, contrabass: -19 }[kind], room: -9, cut: 30 });
+export const strings = (kind = "violin", { players = 8, ...strip } = {}) => bowed(kind, players, strip, { octave: { violin: 4, viola: 4, cello: 3, contrabass: 2 }[kind] ?? 4, level: -9, trim: { violin: -9, viola: -9.5, cello: -7, contrabass: -19 }[kind] - 10 * Math.log10(players / 8), room: -9, cut: 30 });

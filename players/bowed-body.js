@@ -26,6 +26,19 @@ const HEARD = {
 };
 const APART = 1.115;
 
+/** The hundreds of small modes over those: they take a corner apart in time and leave what is heard of each partial as it was (allpasses, `ms` long). */
+class Smear {
+  constructor(rate, ms) { this.lines = ms.map((m) => new Float64Array(Math.max(1, Math.round((m * rate) / 1000)))); this.at = new Int32Array(ms.length); }
+  run(x, n) {
+    for (let k = 0; k < this.lines.length; k++) {
+      const line = this.lines[k], size = line.length;
+      let at = this.at[k];
+      for (let i = 0; i < n; i++) { const y = line[at], v = x[i] - 0.6 * y; line[at] = v + 1e-20; x[i] = y + 0.6 * v; if (++at === size) at = 0; }
+      this.at[k] = at;
+    }
+  }
+}
+
 export class Body {
   constructor(rate, kind, seed = 1, { mute = false, wide = 0.5, pan = 0 } = {}) {
     const { low, db, corner } = HEARD[kind], noise = new Noise(seed * 7 + 3), at = [], qs = [];
@@ -58,6 +71,9 @@ export class Body {
       const lobe = wide * clamp(Math.log2(f / (low * 2)) / 3, 0, 1) * noise.next() * 1.7, g = gain[k] * signs[k] * heavy;
       this.l[k] = g * (1 + lobe) * Math.min(1, 1 - pan); this.r[k] = g * (1 - lobe) * Math.min(1, 1 + pan);
     }
+    // (As long as the box is large: over some 6 ms in a violin, 25 in a contrabass.)
+    const size = (180 / low) ** 0.9;
+    this.smear = new Smear(rate, [0.53, 0.87, 1.37].map((m) => m * size * (1 + 0.08 * noise.next())));
     this.floor = new Biquad(rate, "high", low * 0.75, 0.7);
     this.u = new Float64Array(128); this.quiet = 1e9;
     this.rate = rate; this.usual = 0;
@@ -86,6 +102,7 @@ export class Body {
   run(x, L, R, from, to) {
     const { n, b, c, d, l, r, s, t, floor, u } = this;
     for (let i = from; i < to; i++) u[i - from] = floor.run(x[i - from]);
+    this.smear.run(u, to - from);
     // (Four modes at a time over the whole stretch: three times as quick as mode by mode.)
     for (let k = 0; k < n; k += 4) {
       const b0 = b[k], b1 = b[k + 1], b2 = b[k + 2], b3 = b[k + 3], c0 = c[k], c1 = c[k + 1], c2 = c[k + 2], c3 = c[k + 3], d0 = d[k], d1 = d[k + 1], d2 = d[k + 2], d3 = d[k + 3];
