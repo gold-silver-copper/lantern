@@ -2,7 +2,7 @@
 // they are played, and how one scene of a song becomes the next.
 
 import { best } from "./compose.js";
-import { against, around, chordAt, under, written } from "./counterpoint.js";
+import { against, around, chordAt, rows, under, written } from "./counterpoint.js";
 import { Phrase, hits, inBars, join, phrase, rest } from "./phrase.js";
 import { readKey } from "./song.js";
 import { q } from "./time.js";
@@ -13,16 +13,16 @@ const sum = (all) => all.reduce((a, b) => a + b, 0);
 /** Rhythms of a tune: the bar it is known by, the bar that answers, and the one that runs up to its top. A minus is a rest. */
 export const AIRS = {
   4: [
-    [[3 / 2, 1 / 2, 1, 1], [3, 1], [1, 1, 1, 1]], [[1, 1 / 2, 1 / 2, 1, 1], [3 / 2, 1 / 2, 2], [3 / 2, 1 / 2, 1, 1]], [[1, 1, 1, 1], [2, 2], [1, 1, 3 / 2, 1 / 2]],
-    [[2, 1, 1], [3, 1], [3 / 2, 1 / 2, 1, 1]], [[1 / 2, 1 / 2, 1 / 2, 1 / 2, 1, 1], [2, 1, 1], [1, 1 / 2, 1 / 2, 2]], [[3 / 2, 1 / 2, 3 / 2, 1 / 2], [3, 1], [1, 1 / 2, 1 / 2, 1, 1]],
-    [[-1, 1, 1, 1], [3, 1], [1, 1, 1, 1]], [[1, 3 / 2, 1 / 2, 1], [3, 1], [3 / 2, 1 / 2, 3 / 2, 1 / 2]], [[2, 3 / 2, 1 / 2], [2, 2], [1, 1, 1, 1]], [[3 / 2, 3 / 2, 1], [3 / 2, 5 / 2], [1, 1, 1, 1]],
+    rows("3/2 1/2 1 1 | 3 1 | 1 1 1 1"), rows("1 1/2 1/2 1 1 | 3/2 1/2 2 | 3/2 1/2 1 1"), rows("1 1 1 1 | 2 2 | 1 1 3/2 1/2"),
+    rows("2 1 1 | 3 1 | 3/2 1/2 1 1"), rows("1/2 1/2 1/2 1/2 1 1 | 2 1 1 | 1 1/2 1/2 2"), rows("3/2 1/2 3/2 1/2 | 3 1 | 1 1/2 1/2 1 1"),
+    rows("-1 1 1 1 | 3 1 | 1 1 1 1"), rows("1 3/2 1/2 1 | 3 1 | 3/2 1/2 3/2 1/2"), rows("2 3/2 1/2 | 2 2 | 1 1 1 1"), rows("3/2 3/2 1 | 3/2 5/2 | 1 1 1 1"),
   ],
   3: [
-    [[2, 1], [2, 1], [1, 1, 1]], [[3 / 2, 1 / 2, 1], [2, 1], [1, 1 / 2, 1 / 2, 1]], [[1, 1, 1], [2, 1], [3 / 2, 1 / 2, 1]], [[1, 1 / 2, 1 / 2, 1], [2, 1], [1, 1, 1]],
-    [[1, 2], [1, 2], [1, 1, 1]], [[3 / 2, 1 / 2, 1 / 2, 1 / 2], [2, 1], [1, 1, 1]], [[2, 1 / 2, 1 / 2], [2, 1], [3 / 2, 1 / 2, 1]], [[1 / 2, 1 / 2, 1, 1], [5 / 2, 1 / 2], [1, 1 / 2, 1 / 2, 1]],
+    rows("2 1 | 2 1 | 1 1 1"), rows("3/2 1/2 1 | 2 1 | 1 1/2 1/2 1"), rows("1 1 1 | 2 1 | 3/2 1/2 1"), rows("1 1/2 1/2 1 | 2 1 | 1 1 1"),
+    rows("1 2 | 1 2 | 1 1 1"), rows("3/2 1/2 1/2 1/2 | 2 1 | 1 1 1"), rows("2 1/2 1/2 | 2 1 | 3/2 1/2 1"), rows("1/2 1/2 1 1 | 5/2 1/2 | 1 1/2 1/2 1"),
   ],
   // Few notes and long, for whoever chants.
-  chant: [[[1, 1, 2], [4], [2, 1, 1]], [[2, 1, 1], [2, 2], [1, 1, 1, 1]], [[3 / 2, 1 / 2, 2], [3, 1], [1, 1, 2]], [[1, 1, 1, 1], [4], [2, 2]], [[2, 2], [1, 1, 2], [2, 1, 1]]],
+  chant: [rows("1 1 2 | 4 | 2 1 1"), rows("2 1 1 | 2 2 | 1 1 1 1"), rows("3/2 1/2 2 | 3 1 | 1 1 2"), rows("1 1 1 1 | 4 | 2 2"), rows("2 2 | 1 1 2 | 2 1 1")],
 };
 
 /**
@@ -63,8 +63,8 @@ export function air(rand, { meter = 4, rhythm = rand.pick(AIRS[meter]), from = [
 }
 
 /** What few notes lean on: a step over home, over the fifth, or a fall past where one would stop. */
-const OMENS = [[1, 2, 1], [5, 6, 5], [8, 9, 5], [3, 2, 1], [5, 4, 2], [1, 5, 6], [6, 5, 2], [8, 7, 6], [1, 3, 2], [5, 1, 2], [3, 6, 5], [8, 5, 6], [1, 6, 5], [5, 6, 3, 2], [8, 6, 5, 2], [1, 2, 5, 4], [5, 8, 6, 5], [3, 2, 0, 1], [6, 8, 5, 6]];
-const DRAGGED = { 3: [[3 / 2, 1 / 2, 2], [1, 1, 2], [2, 1, 1], [3 / 2, 3 / 2, 1], [1 / 2, 3 / 2, 2], [1 / 2, 1 / 2, 3]], 4: [[1, 1, 1, 1], [3 / 2, 1 / 2, 1, 1], [1 / 2, 1 / 2, 1, 2], [1, 1 / 2, 3 / 2, 1], [3 / 2, 3 / 2, 1 / 2, 1 / 2]] };
+const OMENS = rows("1 2 1 | 5 6 5 | 8 9 5 | 3 2 1 | 5 4 2 | 1 5 6 | 6 5 2 | 8 7 6 | 1 3 2 | 5 1 2 | 3 6 5 | 8 5 6 | 1 6 5 | 5 6 3 2 | 8 6 5 2 | 1 2 5 4 | 5 8 6 5 | 3 2 0 1 | 6 8 5 6");
+const DRAGGED = { 3: rows("3/2 1/2 2 | 1 1 2 | 2 1 1 | 3/2 3/2 1 | 1/2 3/2 2 | 1/2 1/2 3"), 4: rows("1 1 1 1 | 3/2 1/2 1 1 | 1/2 1/2 1 2 | 1 1/2 3/2 1 | 3/2 3/2 1/2 1/2") };
 /**
  * Eight bars that are one idea: a few notes that lean, the same rhythm leaning
  * elsewhere, the first again, and a long note, with a silence after it; then all
@@ -226,11 +226,11 @@ export function routed(rand, route) {
 }
 /**
  * Scenes in the order of a route. Each is asked for by how often it has been and
- * says who `sings`. Between two of them stands one of `ways`,
+ * says who `sings`, and what is not as `usual`. Between two of them stands one of `ways`,
  * `(from, to) => section`, or nothing: none twice until all are gone.
  */
-export function journey(rand, route, scenes, ways) {
-  const all = routed(rand, route).map(([name, n]) => scenes[name](n));
+export function journey(rand, route, scenes, ways, usual) {
+  const all = routed(rand, route).map(([name, n]) => ({ ...usual, ...scenes[name](n) }));
   let left = rand.shuffle(ways);
   return all.map((from, i) => {
     const to = all[i + 1];

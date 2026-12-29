@@ -5,6 +5,7 @@
 import { best } from "./compose.js";
 import { inBars } from "./phrase.js";
 import { readKey } from "./song.js";
+import { q } from "./time.js";
 
 const mod = (x, n) => ((x % n) + n) % n;
 /** Semitones that sound together at rest: thirds, fifths, sixths, octaves. */
@@ -12,6 +13,9 @@ const RESTS = new Set([0, 3, 4, 7, 8, 9]);
 const PERFECT = new Set([0, 7]);
 /** (A third of a beat three times is not quite one.) */
 const onBeat = (at) => Math.abs(at - Math.round(at)) < 1e-6;
+
+/** Rows of numbers as one would write them down: `rows("3/2 1/2 2 | 4")`. */
+export const rows = (text) => text.split(" | ").map((row) => row.split(" ").map((x) => Number(q(x))));
 
 /** What sounds of a line at a beat. */
 export const sounding = (line, at) => line.find((n) => n.at <= at + 1e-6 && at < n.at + n.long - 1e-6);
@@ -191,8 +195,8 @@ const FACES = {
   climbs: "-:1/4 1:1/4 2:1/4 3:1/4 1:1/4 3:1/4 5:1/2 4:1/2 6:1/2 5:1", asks: "1:3/2 2:1/2 3:1 -1:1", drums: "1:1/2 1:1/4 1:1/4 5:1/2 5:1/4 5:1/4 8:1/2 7:1/2 5:1", stands: "1:2 5:3/2 6:1/2",
 };
 const GIGUES = ["5:2/3 3:1/3 1:2/3 5:1/3 8:1 7:2/3 6:1/3", "1:1/3 2:1/3 3:1/3 4:2/3 2:1/3 5:1 5:2/3 1:1/3", "5:1/3 6:1/3 5:1/3 5:1/3 3:1/3 1:1/3 8:2/3 7:1/3 8:2/3 5:1/3", "1:2/3 1:1/3 5:2/3 5:1/3 6:2/3 4:1/3 5:1", "-:2/3 5:1/3 8:2/3 5:1/3 6:1/3 5:1/3 4:1/3 3:1"];
-const CELLS = [[1 / 2, 1 / 4, 1 / 4, 1 / 2, 1 / 2], [1 / 4, 1 / 4, 1 / 4, 1 / 4, 1 / 2, 1 / 2], [3 / 4, 1 / 4, 1 / 2, 1 / 2], [1 / 2, 1 / 2, 1 / 4, 1 / 4, 1 / 4, 1 / 4], [1, 1 / 2, 1 / 2], [1 / 2, 1 / 2, 1 / 2, 1 / 2]];
-const JIGS = [[1 / 3, 1 / 3, 1 / 3, 2 / 3, 1 / 3], [1 / 3, 1 / 3, 1 / 3, 1 / 3, 1 / 3, 1 / 3], [2 / 3, 1 / 3, 1 / 3, 1 / 3, 1 / 3]];
+const CELLS = rows("1/2 1/4 1/4 1/2 1/2 | 1/4 1/4 1/4 1/4 1/2 1/2 | 3/4 1/4 1/2 1/2 | 1/2 1/2 1/4 1/4 1/4 1/4 | 1 1/2 1/2 | 1/2 1/2 1/2 1/2");
+const JIGS = rows("1/3 1/3 1/3 2/3 1/3 | 1/3 1/3 1/3 1/3 1/3 1/3 | 2/3 1/3 1/3 1/3 1/3");
 
 /** Degrees and beats (`usual` where it says none) as `{ at, long, degree, sharp? }`: `5:3/2 -:1/2 7#`. */
 export function spelt(text, usual = 1) {
@@ -358,14 +362,14 @@ export const ends = (line) => line.at(-1).at + line.at(-1).long;
 /** A line so many beats later. */
 export const later = (line, beats) => line.map((n) => ({ ...n, at: n.at + beats }));
 
+const BY_TWO = rows("1/2 1/2 | 1/2 1/2 | 1/2 1/4 1/4 | 1/4 1/4 1/2"), BY_THREE = rows("2/3 1/3 | 2/3 1/3 | 1/3 1/3 1/3");
 /** A rhythm for whoever is free: he moves where the others hold. */
 export function free(rand, beats, others, { busy = 0.5, from = 0, threes = false } = {}) {
-  const quick = threes ? [[2 / 3, 1 / 3], [2 / 3, 1 / 3], [1 / 3, 1 / 3, 1 / 3]] : [[1 / 2, 1 / 2], [1 / 2, 1 / 2], [1 / 2, 1 / 4, 1 / 4], [1 / 4, 1 / 4, 1 / 2]];
   const out = [];
   for (let at = from; at < beats - 1e-6;) {
     const moving = others.some((o) => o.filter((n) => n.at >= at - 1e-6 && n.at < at + 1 - 1e-6).length > 1);
     let said = [1];
-    if (rand.chance(moving ? busy * 0.45 : busy + 0.25)) said = rand.pick(quick);
+    if (rand.chance(moving ? busy * 0.45 : busy + 0.25)) said = rand.pick(threes ? BY_THREE : BY_TWO);
     else if (beats - at >= 2 && rand.chance(0.35)) said = threes ? [2] : rand.pick([2], [3 / 2, 1 / 2]);
     for (const long of said) { out.push({ at, long }); at += long; }
   }
@@ -389,10 +393,10 @@ export function loom(rand, seats, meter = 4) {
   return {
     last,
     /** Degrees as pitches where a voice has them: most of them in its range, the first near to where it was. */
-    put: (name, k, line, near = last[name]) => {
+    put: (name, k, line) => {
       const [low, high] = seats[name].range;
       return best(6, (i) => line.map((n) => ({ ...n, midi: k.midi(n.degree, i) + (n.sharp ?? 0) })),
-        (l) => -l.reduce((s, n) => s + 10 * Math.max(0, low - n.midi, n.midi - high), 0) - Math.abs(l[0].midi - near) / 4 - Math.abs(l[0].midi - (low + high) / 2) / 20);
+        (l) => -l.reduce((s, n) => s + 10 * Math.max(0, low - n.midi, n.midi - high), 0) - Math.abs(l[0].midi - last[name]) / 4 - Math.abs(l[0].midi - (low + high) / 2) / 20);
     },
     /**
      * What is `given`, and a `cell` on chord after chord (a root lasts `span` beats) in

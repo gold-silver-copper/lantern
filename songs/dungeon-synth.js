@@ -4,11 +4,12 @@
 // keyboard. Each is a place with rooms, and every song takes its own way
 // through them.
 import { song, hits, join, rest, stack, beneath } from "../music/index.js";
+import { rows } from "../music/counterpoint.js";
 import { AIRS, air, bones, counted, counter, every, graced, ground, journey, leading, long, phrased, round, stepped, transposed, ways } from "../music/old.js";
 import { accordion, bassoon, bowl, cello, choir, churchbell, contrabass, drums, flute, gaida, glockenspiel, gong, harp, harpsichord, haze, horn, kanun, lead, lute, monks, musicbox, ney, nylon, oboe, organ, oud, recorder, singer, strings, tamtam, trombone, trumpet, tubular, viola, violin } from "../players/index.js";
 
 /** Notes of the chord by the hand, one after another. */
-const HANDS = { 4: [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 2, 3, 2, 1, 2], [0, 2, 3, 2, 4, 2, 3, 2], [0, 1, 2, 4, 3, 2, 1, 2]], 3: [[0, 1, 2, 3, 2, 1], [0, 2, 1, 2, 3, 2], [0, 2, 3, 4, 3, 2], [0, 3, 2, 1, 2, 3]] };
+const HANDS = { 4: rows("0 1 2 3 4 3 2 1 | 0 2 1 2 3 2 1 2 | 0 2 3 2 4 2 3 2 | 0 1 2 4 3 2 1 2"), 3: rows("0 1 2 3 2 1 | 0 2 1 2 3 2 | 0 2 3 4 3 2 | 0 3 2 1 2 3") };
 const modeOf = (key) => key.split(" ")[1];
 /** The key with its third raised: the same tune by day. */
 const byDay = (key) => transposed(key, 0, /minor|harmonic/.test(key) ? "major" : "mixolydian");
@@ -67,20 +68,20 @@ const KINDS = {
     const [bass, side] = rand.pick(TREADS[meter]), one = "X" + "-".repeat(4 * meter - 1);
     const beat = { thin: hits({ bass }), march: hits({ bass, snare: side }), loud: hits({ bass, snare: side.replaceAll("o", "x"), cymbal: one, tambourine: "--x-".repeat(meter) }) };
     const turned = stack(hits({ bass: "X--- ".repeat(meter) }), long("roll", meter)), told = tellings(rand, hymn, way, mode, meter), hand = way.arp(1 / 2, rand.pick(HANDS[meter]));
-    const [first, second] = two(rand, "recorder", "horn", "shawm", "sackbut", "trumpet", "bagpipe", "viol"), low = way.roots(), walk = stepped(way, rand.pick(T ? ["1->", "1-5", "15>"] : ["1-5>", "1-1-5-5>", "1-5-"]), meter), bars = 8, over = way;
+    const [first, second] = two(rand, "recorder", "horn", "shawm", "sackbut", "trumpet", "bagpipe", "viol"), low = way.roots(), walk = stepped(way, rand.pick(T ? ["1->", "1-5", "15>"] : ["1-5>", "1-1-5-5>", "1-5-"]), meter);
     const own = ways(meter), beaten = (b) => counted(b, turn, meter), turn = hits(rand.pick({ bass: "X---", snare: "xxXx" }, { bass: "X-X-", snare: "oxX-" }, { bass: "X---", snare: "33X-" }));
     const scenes = {
-      bell: () => ({ name: "before anybody comes", bars: 4, heat: 0.36, over, bell: every(way, 2), pipes: way }),
-      far: (n) => ({ name: n ? "from the next street" : "far off", bars, heat: 0.4, over, sings: "first", march: beat.thin, first: hymn, sweep: { march: [0.35, 0.6], first: [0.45, 0.8] } }),
-      near: (n) => ({ name: n ? "nearer again" : "nearer", bars, heat: 0.6, over, sings: n ? "second" : "first", march: beaten(beat.march), ...(n ? { second: hymn, first: told[2]().other } : { first: hymn }), low: walk, pipes: way }),
-      gate: () => { const { one, other } = told[0](); return { name: "at the gate", bars, heat: 0.9, over, sings: "second", march: beaten(beat.loud), second: one, first: other, choir: way, low: walk, bell: every(way, 4) }; },
-      chapel: (n) => ({ name: n ? "a candle" : "in the chapel", bars, heat: 0.4, over, sings: "harp", harp: n ? graced(rand, hymn, 0.8) : hand, choir: n ? null : bones(hymn, meter), pipes: way }),
-      answer: () => ({ name: "one asks, one answers", bars, heat: 0.7, over, sings: "second", march: beaten(beat.march), first: join(hymn.take(2 * meter), rest(2 * meter)), second: join(rest(2 * meter), hymn.slice(2 * meter, 4 * meter).octave(0), rest(2 * meter), hymn.skip(6 * meter)), low: walk, harp: hand }),
-      trio: () => ({ name: "the horns alone", bars, heat: 0.62, over: light, key: third, sings: "second", second: trio, first: beneath(trio, light), low: stepped(light, T ? "1.5" : "1.5.", meter), march: beat.march.only("snare").loud(0.6), harp: light.arp(1 / 2, rand.pick(HANDS[meter])) }),
-      lament: () => ({ name: "for those who are not here", bars, heat: 0.46, over, sings: "second", second: graced(rand, hymn, 0.9), low: low.with({ slide: true }), march: hits({ bass: one }), pace: 0.8 }),
+      bell: () => ({ name: "before anybody comes", bars: 4, heat: 0.36, bell: every(way, 2), pipes: way }),
+      far: (n) => ({ name: n ? "from the next street" : "far off", heat: 0.4, sings: "first", march: beat.thin, first: hymn, sweep: { march: [0.35, 0.6], first: [0.45, 0.8] } }),
+      near: (n) => ({ name: n ? "nearer again" : "nearer", heat: 0.6, sings: n ? "second" : "first", march: beaten(beat.march), ...(n ? { second: hymn, first: told[2]().other } : { first: hymn }), low: walk, pipes: way }),
+      gate: () => { const { one, other } = told[0](); return { name: "at the gate", heat: 0.9, sings: "second", march: beaten(beat.loud), second: one, first: other, choir: way, low: walk, bell: every(way, 4) }; },
+      chapel: (n) => ({ name: n ? "a candle" : "in the chapel", heat: 0.4, sings: "harp", harp: n ? graced(rand, hymn, 0.8) : hand, choir: n ? null : bones(hymn, meter), pipes: way }),
+      answer: () => ({ name: "one asks, one answers", heat: 0.7, sings: "second", march: beaten(beat.march), first: join(hymn.take(2 * meter), rest(2 * meter)), second: join(rest(2 * meter), hymn.slice(2 * meter, 4 * meter).octave(0), rest(2 * meter), hymn.skip(6 * meter)), low: walk, harp: hand }),
+      trio: () => ({ name: "the horns alone", heat: 0.62, over: light, key: third, sings: "second", second: trio, first: beneath(trio, light), low: stepped(light, T ? "1.5" : "1.5.", meter), march: beat.march.only("snare").loud(0.6), harp: light.arp(1 / 2, rand.pick(HANDS[meter])) }),
+      lament: () => ({ name: "for those who are not here", heat: 0.46, sings: "second", second: graced(rand, hymn, 0.9), low: low.with({ slide: true }), march: hits({ bass: one }), pace: 0.8 }),
       all: () => { const { one, other } = tellings(rand, hymn, full, modeOf(last), meter)[0](); return { name: "all of them", bars: 16, heat: 1, over: full, key: last, sings: "first", march: beaten(beat.loud), first: join(hymn, one), second: join(beneath(hymn, full), other), choir: full, pipes: full, low: stepped(full, T ? "1->" : "1-1>", meter), bell: every(full, T ? 2 : 4), harp: full.arp(1 / 2, rand.pick(HANDS[meter])) }; },
-      going: () => ({ name: "going by", bars, heat: 0.4, over, march: beat.thin, first: hymn, low, sweep: { march: [0.8, 0.3], first: [0.8, 0.35], low: [0.8, 0.4] }, pace: [1, 0.86] }),
-      door: () => ({ name: "the door is shut", bars: 4, heat: 0.36, over, bell: every(way, 4), pipes: way.take(3 * meter).lasting(4 * meter), harp: hymn.skip(4 * meter), march: hits({ tamtam: "X" }, 4 * meter), pace: [0.9, 0.6] }),
+      going: () => ({ name: "going by", heat: 0.4, march: beat.thin, first: hymn, low, sweep: { march: [0.8, 0.3], first: [0.8, 0.35], low: [0.8, 0.4] }, pace: [1, 0.86] }),
+      door: () => ({ name: "the door is shut", bars: 4, heat: 0.36, bell: every(way, 4), pipes: way.take(3 * meter).lasting(4 * meter), harp: hymn.skip(4 * meter), march: hits({ tamtam: "X" }, 4 * meter), pace: [0.9, 0.6] }),
     };
     return {
       meter, bpm: rand.int(...(meter === 3 ? [88, 116] : [76, 100])),
@@ -98,13 +99,13 @@ const KINDS = {
         "gate going chapel near trio all door",
         "bell chapel far near? gate lament all going",
         "all lament far near? trio gate door",
-      ), scenes, [own.calls, own.hole, own.breath, (from, to) => to.heat > from.heat && leading(from, meter, { march: turned }), (from, to) => to.heat >= 0.9 && leading(from, meter, { march: turned }, meter)]),
+      ), scenes, [own.calls, own.hole, own.breath, (from, to) => to.heat > from.heat && leading(from, meter, { march: turned }), (from, to) => to.heat >= 0.9 && leading(from, meter, { march: turned }, meter)], { bars: 8, over: way }),
     };
   },
   // A chant on few notes, and a bell that counts its verses.
   crypt(rand, key, mode) {
     const chant = phrased(air(rand, { rhythm: rand.pick(AIRS.chant), from: [1, 1, 3], top: 7, low: -2, leap: 0.3 }), { bars: 2 });
-    const way = ground(chant, mode, 4, { each: 8, more: { 5: 0.5 } }), light = ground(chant, modeOf(byDay(key)), 4, { more: { 5: 0.5 } }), hollow = chant.up(-3), low = way.roots(), over = way, bars = 8;
+    const way = ground(chant, mode, 4, { each: 8, more: { 5: 0.5 } }), light = ground(chant, modeOf(byDay(key)), 4, { more: { 5: 0.5 } }), hollow = chant.up(-3), low = way.roots();
     const drip = way.arp(1 / 2, rand.pick([0, 4, 2, 5], [3, 2, 4, 1, 3, 0], [5, 3, 1])).filter(() => rand.chance(0.6)), told = tellings(rand, chant, way, mode, 4), own = ways(4);
     let verse = 0;
     /** Blows on the first degree. */
@@ -113,17 +114,17 @@ const KINDS = {
     const count = () => { verse++; return home(hits({ x: "X-------".repeat(Math.min(6, verse)).padEnd(128, "-") }).short(6)); };
     const heart = hits({ davul: "X--x------------" });
     const scenes = {
-      bell: (n) => ({ name: n ? "nobody" : "one bell", bars: 4, heat: 0.38, over, bell: every(way, 4), drone: low, ...(n && { monks: chant.skip(16), pace: [0.9, 0.7] }) }),
-      chant: () => ({ name: "the chant", bars, heat: 0.5, over, sings: "monks", monks: chant, bell: count(), drone: low }),
-      hollow: () => ({ name: "hollow", bars, heat: 0.58, over, sings: "above", above: chant, monks: hollow, drone: low, bell: count() }),
-      room: (n) => ({ name: n ? "the same room" : "a small room", bars, heat: 0.4, over, sings: "hand", hand: graced(rand, chant.octave(n ? 0 : 1), 0.8), pipes: n ? null : way, drone: n ? low : null }),
-      she: () => ({ name: "she sings it", bars, heat: 0.62, over, sings: "song", song: graced(rand, chant, 0.3), pipes: way, bell: count() }),
-      alone: () => ({ name: "somebody, alone", bars: 4, heat: 0.38, over, sings: "song", song: chant.take(16) }),
-      answered: () => ({ name: "asked and answered", bars, heat: 0.6, over, sings: "song", song: join(chant.take(8), rest(8), chant.slice(16, 24), rest(8)), monks: join(rest(8), chant.slice(8, 16), rest(8), chant.skip(24)), drone: low, bell: count() }),
-      water: () => ({ name: "water", bars, heat: 0.44, over, sings: "breath", hand: drip.octave(1), breath: bones(chant, 4), drone: low }),
-      below: () => ({ name: "something below", bars, heat: 0.66, over, sings: "above", drum: heart, drone: low, monks: low, above: chant.mirror(3), pace: [0.9, 1.08] }),
-      stairs: () => { const { one, other } = told[0](); return { name: "down the stairs", bars, heat: 0.64, over, sings: "above", above: one, breath: other.octave(0), monks: low, hand: way.arp(1, [3, 2, 1, 0]), bell: count() }; },
-      vault: (n) => { const way = n ? light : over; return { name: n ? "the vault, open" : "the vault", bars, heat: n ? 1 : 0.92, over: way, key: n ? byDay(key) : key, sings: "song", song: chant, breath: chant.octave(1).loud(0.7), above: chant, monks: hollow, pipes: way, drone: way.roots(), bell: every(way, 1), hand: way.arp(1 / 2, [0, 2, 4, 2]), drum: stack(heart, hits({ davul: "--------X-----x-" })), great: home(hits({ x: "X" }, 32)) }; },
+      bell: (n) => ({ name: n ? "nobody" : "one bell", bars: 4, heat: 0.38, bell: every(way, 4), drone: low, ...(n && { monks: chant.skip(16), pace: [0.9, 0.7] }) }),
+      chant: () => ({ name: "the chant", heat: 0.5, sings: "monks", monks: chant, bell: count(), drone: low }),
+      hollow: () => ({ name: "hollow", heat: 0.58, sings: "above", above: chant, monks: hollow, drone: low, bell: count() }),
+      room: (n) => ({ name: n ? "the same room" : "a small room", heat: 0.4, sings: "hand", hand: graced(rand, chant.octave(n ? 0 : 1), 0.8), pipes: n ? null : way, drone: n ? low : null }),
+      she: () => ({ name: "she sings it", heat: 0.62, sings: "song", song: graced(rand, chant, 0.3), pipes: way, bell: count() }),
+      alone: () => ({ name: "somebody, alone", bars: 4, heat: 0.38, sings: "song", song: chant.take(16) }),
+      answered: () => ({ name: "asked and answered", heat: 0.6, sings: "song", song: join(chant.take(8), rest(8), chant.slice(16, 24), rest(8)), monks: join(rest(8), chant.slice(8, 16), rest(8), chant.skip(24)), drone: low, bell: count() }),
+      water: () => ({ name: "water", heat: 0.44, sings: "breath", hand: drip.octave(1), breath: bones(chant, 4), drone: low }),
+      below: () => ({ name: "something below", heat: 0.66, sings: "above", drum: heart, drone: low, monks: low, above: chant.mirror(3), pace: [0.9, 1.08] }),
+      stairs: () => { const { one, other } = told[0](); return { name: "down the stairs", heat: 0.64, sings: "above", above: one, breath: other.octave(0), monks: low, hand: way.arp(1, [3, 2, 1, 0]), bell: count() }; },
+      vault: (n) => { const floor = n ? light : way; return { name: n ? "the vault, open" : "the vault", heat: n ? 1 : 0.92, over: floor, key: n ? byDay(key) : key, sings: "song", song: chant, breath: chant.octave(1).loud(0.7), above: chant, monks: hollow, pipes: floor, drone: floor.roots(), bell: every(floor, 1), hand: floor.arp(1 / 2, [0, 2, 4, 2]), drum: stack(heart, hits({ davul: "--------X-----x-" })), great: home(hits({ x: "X" }, 32)) }; },
     };
     return {
       bpm: rand.int(58, 74),
@@ -144,35 +145,35 @@ const KINDS = {
         "chant room answered/hollow stairs vault alone vault? bell",
         "alone chant hollow? below she? vault room bell",
         "bell she room? answered below water vault bell",
-      ), scenes, [own.calls, own.hole, own.breath, own.alone]),
+      ), scenes, [own.calls, own.hole, own.breath, own.alone], { bars: 8, over: way }),
     };
   },
   // A song and a dance, a table and whoever comes in.
   hearth(rand, key, mode) {
-    const meter = rand.pick(3, 3, 4), T = meter === 3, bars = 8;
-    const tale = phrased(air(rand, { meter, from: [1, 3, 5] }), { slur: true }), way = ground(tale, mode, meter), over = way;
-    const quick = T ? rand.pick([[1 / 2, 1 / 2, 1 / 2, 1 / 2, 1 / 2, 1 / 2], [1, 1 / 2, 1 / 2, 1], [1 / 2, 1 / 2, 1, 1 / 2, 1 / 2]], [[1, 1 / 2, 1 / 2, 1 / 2, 1 / 2], [1 / 2, 1 / 2, 2], [1 / 2, 1 / 2, 1 / 2, 1 / 2, 1]]) : rand.pick([[1 / 2, 1 / 2, 1 / 2, 1 / 2, 1, 1], [1, 1 / 2, 1 / 2, 2], [1 / 2, 1 / 2, 1, 1 / 2, 1 / 2, 1]], [[3 / 4, 1 / 4, 3 / 4, 1 / 4, 1, 1], [3 / 4, 1 / 4, 1, 2], [3 / 4, 1 / 4, 3 / 4, 1 / 4, 3 / 4, 1 / 4, 1]]);
+    const meter = rand.pick(3, 3, 4), T = meter === 3;
+    const tale = phrased(air(rand, { meter, from: [1, 3, 5] }), { slur: true }), way = ground(tale, mode, meter);
+    const quick = T ? rand.pick(rows("1/2 1/2 1/2 1/2 1/2 1/2 | 1 1/2 1/2 1 | 1/2 1/2 1 1/2 1/2"), rows("1 1/2 1/2 1/2 1/2 | 1/2 1/2 2 | 1/2 1/2 1/2 1/2 1")) : rand.pick(rows("1/2 1/2 1/2 1/2 1 1 | 1 1/2 1/2 2 | 1/2 1/2 1 1/2 1/2 1"), rows("3/4 1/4 3/4 1/4 1 1 | 3/4 1/4 1 2 | 3/4 1/4 3/4 1/4 3/4 1/4 1"));
     const jig = phrased(air(rand.fork("jig"), { meter, rhythm: quick, from: [5, 8, 3], top: 12, low: 0 })), step = ground(jig, mode, meter, { more: { 5: -0.4 } });
     const pick = (w) => w.arp(1 / 2, picked), picked = rand.pick(HANDS[meter]), strum = (w) => w.struck(T ? "X---x-x---x-" : "X---x-x-X-x-x-x-").short(0.7);
     const drum = hits(T ? { frame: rand.pick("X---o-x-o-x-", "X-x-o-x-oox-"), shaker: "x-o-x-o-x-o-" } : { frame: rand.pick("X--ox-o-X-o-x-oo", "X-o-x--xX-o-x-o-"), shaker: "x-o-x-o-x-o-x-o-" }), clap = hits(T ? { claps: "----x---x---" } : { claps: "----X-------X---" });
     const turns = (beat) => counted(beat, hits({ frame: rand.pick("xoxX", "ooxX", "x-X-", "33X-") }), meter);
     const told = tellings(rand, tale, way, mode, meter), own = ways(meter), pipe = rand.pick(() => recorder({ level: -4, octave: 4 }), () => flute({ level: -4, octave: 4 }), () => oboe({ level: -5, octave: 4 }))();
     const scenes = {
-      light: () => ({ name: "a light", bars: 4, heat: 0.38, over, lute: pick(way) }),
-      last: () => ({ name: "the last light", bars, heat: 0.36, over, sings: "lute", lute: stack(tale, way.roots().octave(-1)), pace: [0.96, 0.68] }),
-      tale: (n) => ({ name: n ? "the tale goes on" : "a tale", bars, heat: 0.54, over, sings: n ? "fiddle" : "pipe", lute: pick(way), [n ? "fiddle" : "pipe"]: n ? graced(rand, tale) : tale, ...(n && { low: way.roots() }) }),
-      hum: () => ({ name: "somebody hums it", bars, heat: 0.42, over, sings: "voice", voice: tale, lute: way.arp(1, [0, 2, 1]) }),
-      joins: () => { const { one, other } = told[0](); return { name: "somebody joins", bars, heat: 0.7, over, sings: "fiddle", lute: pick(way), fiddle: one, pipe: other, low: stepped(way, T ? "1.5" : "1.5>", meter), drum }; },
+      light: () => ({ name: "a light", bars: 4, heat: 0.38, lute: pick(way) }),
+      last: () => ({ name: "the last light", heat: 0.36, sings: "lute", lute: stack(tale, way.roots().octave(-1)), pace: [0.96, 0.68] }),
+      tale: (n) => ({ name: n ? "the tale goes on" : "a tale", heat: 0.54, sings: n ? "fiddle" : "pipe", lute: pick(way), [n ? "fiddle" : "pipe"]: n ? graced(rand, tale) : tale, ...(n && { low: way.roots() }) }),
+      hum: () => ({ name: "somebody hums it", heat: 0.42, sings: "voice", voice: tale, lute: way.arp(1, [0, 2, 1]) }),
+      joins: () => { const { one, other } = told[0](); return { name: "somebody joins", heat: 0.7, sings: "fiddle", lute: pick(way), fiddle: one, pipe: other, low: stepped(way, T ? "1.5" : "1.5>", meter), drum }; },
       dance: (n) => ({ name: n ? "once more, faster" : "they dance", bars: n ? 8 : 16, heat: n ? 1 : 0.9, over: step, sings: "reed", lute: strum(step), reed: jig, ...(!n && { pipe: join(rest(8 * meter), beneath(jig, step)) }), ...(n && { fiddle: beneath(jig, step), box: jig }), low: stepped(step, T ? "1-5" : "1.5.1.5>", meter), drum: turns(stack(drum, clap)), harp: strum(step), pace: n ? [1.05, 1.22] : 1 }),
-      embers: () => ({ name: "embers", bars, heat: 0.38, over, sings: "box", box: tale, harp: way.arp(1, T ? [0, 1, 2] : [0, 2, 1, 3]) }),
+      embers: () => ({ name: "embers", heat: 0.38, sings: "box", box: tale, harp: way.arp(1, T ? [0, 1, 2] : [0, 2, 1, 3]) }),
       outside: () => ({ name: "the wind outside", bars: 4, heat: 0.4, over: step, fiddle: step.roots().octave(1).with({ tone: "trem" }), low: step.roots(), box: tale.take(2 * meter).lasting(4 * meter) }),
-      sing: () => { const again = round(tale, meter); return { name: "all sing", bars: 16, heat: 0.96, over, key: rand.pick(key, transposed(key, 2)), sings: "voice", lute: strum(way), voice: tale, pipe: join(again ? rest(8 * meter) : beneath(tale, way), again ?? graced(rand, tale)), fiddle: counter(rand, tale, way, mode, { meter }), low: stepped(way, T ? "1->" : "1-5>", meter), drum: turns(stack(drum, clap)), harp: strum(way) }; },
-      both: () => ({ name: "the tale and the dance", bars: 16, heat: 1, over, sings: "voice", lute: strum(way), voice: join(tale, beneath(tale, way)), reed: join(rest(8 * meter), tale), fiddle: graced(rand, tale, 0.8), low: stepped(way, T ? "15>" : "1.5.1.5>", meter), drum: turns(stack(drum, clap)), harp: pick(way) }),
+      sing: () => { const again = round(tale, meter); return { name: "all sing", bars: 16, heat: 0.96, key: rand.pick(key, transposed(key, 2)), sings: "voice", lute: strum(way), voice: tale, pipe: join(again ? rest(8 * meter) : beneath(tale, way), again ?? graced(rand, tale)), fiddle: counter(rand, tale, way, mode, { meter }), low: stepped(way, T ? "1->" : "1-5>", meter), drum: turns(stack(drum, clap)), harp: strum(way) }; },
+      both: () => ({ name: "the tale and the dance", bars: 16, heat: 1, sings: "voice", lute: strum(way), voice: join(tale, beneath(tale, way)), reed: join(rest(8 * meter), tale), fiddle: graced(rand, tale, 0.8), low: stepped(way, T ? "15>" : "1.5.1.5>", meter), drum: turns(stack(drum, clap)), harp: pick(way) }),
     };
     return {
       meter, bpm: rand.int(...(T ? [108, 144] : [92, 116])),
       players: {
-        lute: rand.pick(() => lute({ level: -4, octave: 3, pan: -0.25 }), () => nylon({ level: -4, octave: 3, pan: -0.25 }), () => oud({ level: -4, octave: 3, pan: -0.25 }))(),
+        lute: rand.pick(lute, nylon, oud)({ level: -4, octave: 3, pan: -0.25 }),
         pipe, reed: rand.pick(() => gaida({ level: -7, octave: 4 }), () => accordion({ level: -6, octave: 4 }), () => violin({ level: -4, octave: 4 }))(),
         fiddle: viola({ level: -4, octave: 4, pan: 0.3 }),
         voice: rand.pick(() => singer("alto", { level: -5, octave: 4, vowel: "u" }), () => singer("tenor", { level: -5, octave: 3, vowel: "o" }), () => singer("bass", { level: -4, octave: 3, vowel: "u" }))(),
@@ -186,13 +187,13 @@ const KINDS = {
         "tale dance outside/embers tale sing dance last",
         "light tale outside joins? dance hum both last",
         "dance hum joins embers tale? both last",
-      ), scenes, [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)]),
+      ), scenes, [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)], { bars: 8, over: way }),
     };
   },
   // A call and a doubt.
   quest(rand, key, mode) {
-    const { meter, bpm, hooves, says, routes } = QUESTS[rand.pick(Object.keys(QUESTS))], T = meter === 3, bars = 8;
-    const call = phrased(air(rand, { meter, from: [1, 5, 1], leap: 1, top: 10 })), way = ground(call, mode, meter), over = way;
+    const { meter, bpm, hooves, says, routes } = QUESTS[rand.pick(Object.keys(QUESTS))], T = meter === 3;
+    const call = phrased(air(rand, { meter, from: [1, 5, 1], leap: 1, top: 10 })), way = ground(call, mode, meter);
     const doubt = phrased(air(rand.fork("doubt"), { meter, from: [3, 5, 6], leap: 0.4, top: 8 }), { slur: true }), dark = ground(doubt, mode, meter, { more: { 1: 0.5, 4: -0.3 } }), day = rand.chance(0.5) ? byDay(key) : transposed(key, 2), full = ground(call, modeOf(day), meter, { each: T ? 3 : 2, more: { 1: 0.8 } });
     const hoof = rand.pick(hooves), foot = T ? "X-------x---" : rand.pick("X-------X---X---", "X-----X-X-------");
     const beaten = (b) => counted(b, hits(rand.pick({ frame: "xxXx", davul: "X-X-" }, { davul: "X-XX" }, { frame: "x-4-", davul: "X---" })), meter), ride = beaten(hits({ frame: hoof, davul: foot })), storm = hits({ davul: T ? "X-----X-x-x-" : "X-----X-X---X-X-", frame: T ? "x-xxx-xxxxx4" : "xxx-xxx-xxxxxx46" });
@@ -201,15 +202,15 @@ const KINDS = {
     /** The head of the call from one to another, further and further off. */
     const signal = (n) => call.take(meter * n);
     const scenes = {
-      map: (n) => ({ name: n ? "the map, folded" : says.map, bars, heat: 0.4, over, sings: "keys", keys: call, harp: way.arp(1 / 2, hand), ...(n && { choir: way, pace: [1, 0.72] }) }),
-      out: () => ({ name: says.out, bars, heat: 0.7, over, sings: "horns", horns: call, mid: bow(way), low: walk, drums: ride }),
-      wide: () => { const { one, other } = told[0](); return { name: says.wide, bars, heat: 0.88, over, sings: "high", high: one, horns: other, mid: bow(way), low: walk, drums: ride, kettle: strike(way) }; },
-      doubt: (n) => ({ name: n ? "doubt again" : "doubt", bars, heat: 0.42, over: dark, sings: n ? "pipe" : "high", [n ? "pipe" : "high"]: doubt, harp: dark.arp(1, hand), choir: n ? null : dark }),
-      signal: () => ({ name: "a signal, and one far off", bars: 4, heat: 0.5, over, sings: "trumpets", trumpets: join(signal(1), rest(3 * meter)), horns: join(rest(meter), signal(1).loud(0.7), rest(2 * meter)), pipe: join(rest(2 * meter), signal(1).loud(0.5), rest(meter)), low: shake(way.roots()) }),
-      storm: () => ({ name: says.storm, bars, heat: 0.92, over: dark, sings: "horns", high: shake(dark.roots().octave(1)), horns: doubt, trumpets: join(rest(6 * meter), signal(2)), mid: shake(dark), low: dark.roots(), drums: storm, kettle: strike(dark) }),
-      calm: () => ({ name: says.calm, bars, heat: 0.38, over, sings: "pipe", pipe: graced(rand, bones(call, meter), 0.5), high: way.roots().octave(1), harp: way.arp(1, hand).filter((e, i) => i % 4 !== 3) }),
+      map: (n) => ({ name: n ? "the map, folded" : says.map, heat: 0.4, sings: "keys", keys: call, harp: way.arp(1 / 2, hand), ...(n && { choir: way, pace: [1, 0.72] }) }),
+      out: () => ({ name: says.out, heat: 0.7, sings: "horns", horns: call, mid: bow(way), low: walk, drums: ride }),
+      wide: () => { const { one, other } = told[0](); return { name: says.wide, heat: 0.88, sings: "high", high: one, horns: other, mid: bow(way), low: walk, drums: ride, kettle: strike(way) }; },
+      doubt: (n) => ({ name: n ? "doubt again" : "doubt", heat: 0.42, over: dark, sings: n ? "pipe" : "high", [n ? "pipe" : "high"]: doubt, harp: dark.arp(1, hand), choir: n ? null : dark }),
+      signal: () => ({ name: "a signal, and one far off", bars: 4, heat: 0.5, sings: "trumpets", trumpets: join(signal(1), rest(3 * meter)), horns: join(rest(meter), signal(1).loud(0.7), rest(2 * meter)), pipe: join(rest(2 * meter), signal(1).loud(0.5), rest(meter)), low: shake(way.roots()) }),
+      storm: () => ({ name: says.storm, heat: 0.92, over: dark, sings: "horns", high: shake(dark.roots().octave(1)), horns: doubt, trumpets: join(rest(6 * meter), signal(2)), mid: shake(dark), low: dark.roots(), drums: storm, kettle: strike(dark) }),
+      calm: () => ({ name: says.calm, heat: 0.38, sings: "pipe", pipe: graced(rand, bones(call, meter), 0.5), high: way.roots().octave(1), harp: way.arp(1, hand).filter((e, i) => i % 4 !== 3) }),
       crown: () => { const { one } = tellings(rand, call, full, modeOf(day), meter)[0](); return { name: says.crown, bars: 16, heat: 1, over: full, key: day, sings: "trumpets", trumpets: join(call, one), high: join(call.octave(1), counter(rand, call, full, modeOf(day), { meter, up: true })), horns: join(beneath(call, full), counter(rand, call, full, modeOf(day), { meter })), choir: full, mid: bow(full), low: stepped(full, T ? "1->" : "1-1>", meter), drums: storm, kettle: strike(full).loop(8 * meter).and(clash.events), bells: every(full, T ? 2 : 4) }; },
-      home: () => ({ name: says.home, bars, heat: 0.36, over, sings: "pipe", pipe: call, harp: way.arp(1 / 2, hand), choir: way, pace: [1, 0.68] }),
+      home: () => ({ name: says.home, heat: 0.36, sings: "pipe", pipe: call, harp: way.arp(1 / 2, hand), choir: way, pace: [1, 0.68] }),
     };
     return {
       meter, bpm: rand.int(...bpm),
@@ -221,24 +222,24 @@ const KINDS = {
         choir: choir({ level: -7, octave: 3 }), harp: harp({ level: -6, octave: 3 }), bells: tubular({ level: -10, octave: 4 }),
         keys: rand.pick(() => harpsichord({ level: -8, octave: 3 }), () => lute({ level: -4, octave: 3 }), () => organ("flute", { level: -8, octave: 4 }))(),
       },
-      sections: journey(rand, rand.pick(routes), scenes, [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll }), (from, to) => to.heat >= 0.9 && from.heat > 0.45 && leading(from, meter, { kettle: roll, high: true }, meter)]),
+      sections: journey(rand, rand.pick(routes), scenes, [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll }), (from, to) => to.heat >= 0.9 && from.heat > 0.45 && leading(from, meter, { kettle: roll, high: true }, meter)], { bars: 8, over: way }),
     };
   },
   // One old keyboard in a cold room, and one theme: it is let go on until it is a place.
   vigil(rand, key, mode) {
-    const meter = rand.pick(4, 4, 3), bars = 8;
-    const theme = phrased(air(rand, { meter, from: [1, 5, 3], top: 8 }), { slur: true }), way = ground(theme, mode, meter, { more: { 5: 0.3 } }), over = way, low = way.roots();
+    const meter = rand.pick(4, 4, 3);
+    const theme = phrased(air(rand, { meter, from: [1, 5, 3], top: 8 }), { slur: true }), way = ground(theme, mode, meter, { more: { 5: 0.3 } }), low = way.roots();
     const dream = ground(theme, mode, meter, { more: { 1: 1.6, 3: -0.4 }, last: [6, 4] }), own = ways(meter), walk = stepped(way, rand.pick(meter === 3 ? ["1->", "1-5"] : ["1--5", "1-5>", "1---1->-"]), meter), turn = way.arp(1 / 2, rand.pick(HANDS[meter]));
     const toll = way.struck(meter === 3 ? "X-------x---" : "X-----------x-x-").roots(), second = counter(rand, theme, way, mode, { meter }), over_ = counter(rand, theme, way, mode, { meter, up: true });
     const scenes = {
-      snow: () => ({ name: "snow", bars: 4, heat: 0.36, over, pad: way, wind: way.roots() }),
-      theme: (n) => ({ name: n ? "the theme, by hand" : "the theme", bars, heat: n ? 0.4 : 0.5, over, sings: n ? "box" : "lead", [n ? "box" : "lead"]: theme, pad: n ? null : way, turn: n ? turn : null }),
-      floor: () => ({ name: "it has a floor", bars, heat: 0.66, over, sings: "lead", lead: theme, pad: way, low: walk, turn, kettle: toll }),
-      second: () => ({ name: "a second hand", bars, heat: 0.76, over, sings: "brass", brass: theme, lead: over_, pad: way, low: walk, kettle: toll }),
-      dream: () => ({ name: "the same, under other stars", bars, heat: 0.46, over: dream, sings: "lead", lead: theme.octave(1).loud(0.8), pad: dream, choir: dream, low: dream.roots() }),
-      under: () => ({ name: "under the floor", bars, heat: 0.44, over, sings: "brass", brass: theme.octave(-1), wind: way.roots(), box: turn.filter((e, i) => i % 3 === 0) }),
-      wall: (n) => ({ name: n ? "all the windows" : "the hall", bars: n ? 16 : 8, heat: n ? 1 : 0.92, over, key: n ? transposed(key, 2) : key, sings: "lead", lead: n ? join(theme, theme.octave(1)) : theme, brass: second, choir: way, pad: way, low: walk, turn, kettle: stack(toll, hits({ snare: rand.pick(meter === 3 ? ["----x---x---", "----x-xxx-x-"] : ["----X-------X---", "--------X-----xx", "----X--x----X-xx"]) }).loop(8 * meter), hits({ cymbal: "X" }, 8 * meter)), bell: every(way, 2) }),
-      bare: () => ({ name: "one hand", bars, heat: 0.36, over, sings: "box", box: theme, wind: way.roots(), pace: [0.95, 0.65] }),
+      snow: () => ({ name: "snow", bars: 4, heat: 0.36, pad: way, wind: way.roots() }),
+      theme: (n) => ({ name: n ? "the theme, by hand" : "the theme", heat: n ? 0.4 : 0.5, sings: n ? "box" : "lead", [n ? "box" : "lead"]: theme, pad: n ? null : way, turn: n ? turn : null }),
+      floor: () => ({ name: "it has a floor", heat: 0.66, sings: "lead", lead: theme, pad: way, low: walk, turn, kettle: toll }),
+      second: () => ({ name: "a second hand", heat: 0.76, sings: "brass", brass: theme, lead: over_, pad: way, low: walk, kettle: toll }),
+      dream: () => ({ name: "the same, under other stars", heat: 0.46, over: dream, sings: "lead", lead: theme.octave(1).loud(0.8), pad: dream, choir: dream, low: dream.roots() }),
+      under: () => ({ name: "under the floor", heat: 0.44, sings: "brass", brass: theme.octave(-1), wind: way.roots(), box: turn.filter((e, i) => i % 3 === 0) }),
+      wall: (n) => ({ name: n ? "all the windows" : "the hall", bars: n ? 16 : 8, heat: n ? 1 : 0.92, key: n ? transposed(key, 2) : key, sings: "lead", lead: n ? join(theme, theme.octave(1)) : theme, brass: second, choir: way, pad: way, low: walk, turn, kettle: stack(toll, hits({ snare: rand.pick(meter === 3 ? ["----x---x---", "----x-xxx-x-"] : ["----X-------X---", "--------X-----xx", "----X--x----X-xx"]) }).loop(8 * meter), hits({ cymbal: "X" }, 8 * meter)), bell: every(way, 2) }),
+      bare: () => ({ name: "one hand", heat: 0.36, sings: "box", box: theme, wind: way.roots(), pace: [0.95, 0.65] }),
     };
     return {
       meter, bpm: rand.int(...(meter === 3 ? [84, 104] : [66, 86])),
@@ -258,7 +259,7 @@ const KINDS = {
         "snow under theme second? dream floor wall bare",
         "wall snow theme floor? dream second wall bare",
         "theme dream floor theme second? wall bare",
-      ), scenes, [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.6 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })]),
+      ), scenes, [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.6 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })], { bars: 8, over: way }),
     };
   },
 };

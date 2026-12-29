@@ -3,7 +3,7 @@
 // for two hands, and an air. Each song has a route of its own through the rooms
 // of its kind: what becomes of its idea, in which order, and who is there.
 import { song, best, chords, inBars, notes, phrase, parallels, subject, against, harmonise } from "../music/index.js";
-import { around, ends, free, friction, heels, later, loom, numbered, ornate, spelt, suspended, until } from "../music/counterpoint.js";
+import { around, ends, free, friction, heels, later, loom, numbered, ornate, rows, spelt, suspended, until } from "../music/counterpoint.js";
 import { air, routed, transposed } from "../music/old.js";
 import { bassoon, cello, contrabass, flute, harpsichord, horn, lute, oboe, organ, recorder, singer, strings, trombone, trumpet, viola, violin } from "../players/index.js";
 
@@ -168,7 +168,7 @@ function fugue(rand, key) {
     },
     close() {
       const roots = rand.pick([4, 2, 5, 5], [6, 4, 5, 5], [2, 5, 5, 5]), bass = roots.map((d, i) => ({ at: 2 * i, long: 2, midi: deep(k, d) }));
-      const lines = parts.weave(k, { roots, each: 2, given: { bass }, free: upper, rhythm: () => paced(4, [[1, 1, 3 / 2, 1 / 2], [2, 2]]), held: 0.9 });
+      const lines = parts.weave(k, { roots, each: 2, given: { bass }, free: upper, rhythm: () => paced(4, rows("1 1 3/2 1/2 | 2 2")), held: 0.9 });
       // (Home at the bottom, home or its third on top, and somebody has the third: great, whatever came before.)
       const [first, third, fifth] = k.chord(1).map((p, i) => (i === 1 && k.minor ? (p + 1) % 12 : p)), taken = new Set();
       lines.bass.push({ at: 8, long: 4, midi: deep(k, 1) });
@@ -189,8 +189,8 @@ function fugue(rand, key) {
 // ---- Concerto ----
 /** Rhythms of a melody that has all the time there is. */
 const LONGS = {
-  4: [[[3, 1 / 2, 1 / 2], [3 / 2, 1 / 2, 1, 1], [1, 1 / 2, 1 / 2, 1, 1]], [[2, 1, 1], [3 / 2, 1 / 2, 2], [3 / 2, 1 / 2, 1, 1]], [[5 / 2, 1 / 2, 1], [2, 2], [1, 1, 1 / 2, 1 / 2, 1]], [[-1, 1, 3 / 2, 1 / 2], [2, 2], [1, 1, 1, 1]]],
-  3: [[[1, 2], [3 / 2, 1 / 2, 1], [1, 1, 1]], [[1, 3 / 2, 1 / 2], [1, 2], [1 / 2, 1 / 2, 1, 1]], [[2, 1 / 2, 1 / 2], [1, 2], [1, 1, 1]], [[2 / 3, 1 / 3, 1, 1], [2, 1], [2 / 3, 1 / 3, 1, 1]]],
+  4: [rows("3 1/2 1/2 | 3/2 1/2 1 1 | 1 1/2 1/2 1 1"), rows("2 1 1 | 3/2 1/2 2 | 3/2 1/2 1 1"), rows("5/2 1/2 1 | 2 2 | 1 1 1/2 1/2 1"), rows("-1 1 3/2 1/2 | 2 2 | 1 1 1 1")],
+  3: [rows("1 2 | 3/2 1/2 1 | 1 1 1"), rows("1 3/2 1/2 | 1 2 | 1/2 1/2 1 1"), rows("2 1/2 1/2 | 1 2 | 1 1 1"), rows("2/3 1/3 1 1 | 2 1 | 2/3 1/3 1 1")],
 };
 /** The ritornello's three limbs: a head, two beats that go down the circle of fifths, a close. */
 const HEADS = ["1:1/2 1:1/2 5:1/2 5:1/2 8 5:1/2 3:1/2", "8 5:1/2 8:1/2 10 8:1/2 5:1/2", "1:1/2 3:1/4 5:1/4 8:1/2 5:1/2 10:1/2 8:1/2 5", "5:1/2 8:1/2 8:1/4 7:1/4 8:1/2 5:1/2 8:1/2 9:1/2 10:1/2", "8:1/2 8:1/4 8:1/4 8:1/2 7:1/4 6:1/4 5:1/2 5:1/2 3", "1:3/4 2:1/4 3:1/2 1:1/2 5:3/4 6:1/4 5", "-:1/2 5:1/2 8:1/2 9:1/2 10:3/2 9:1/4 8:1/4", "10 9:1/2 8:1/2 7:1/2 8:1/2 5", "8:1/4 7:1/4 8:1/2 5:1/2 3:1/2 1:1/2 3:1/2 5"];
@@ -204,7 +204,7 @@ const FEATS = {
 };
 /** How he hands back, over the chord of the fifth. */
 const TURNS = { run: "16 15 14 13 12 11 10 9 8 9 10 11 12 11 10 9", climb: "2 3 4 5 6 7 8 9 7 8 9 10 11 12 13 14", shake: `5:1/2 7:1/2 9:1/2 11:1/2 ${"10:1/8 9:1/8 ".repeat(6)}8 9` };
-const ROUNDS = [[1, 4, 7, 3, 6, 2, 5], [6, 2, 5, 1, 4, 2, 5], [1, 6, 4, 2, 7, 3, 5]];
+const ROUNDS = rows("1 4 7 3 6 2 5 | 6 2 5 1 4 2 5 | 1 6 4 2 7 3 5");
 const CONCERTOS = ["all first major there fifth back held? home close", "bare all there fourth? two home close", "start first fifth largo short back home close", "all two major largo held home close", "start first major there fourth cadenza home close", "bare start back major? largo fifth held home close", "all first fifth two cadenza short close"];
 
 /** The chords under the right hand in a rhythm, each held until the next; the fifth's as it should be: great. */
@@ -335,7 +335,7 @@ const QUICK = {
   "over and across": "1:1/4 5:1/4 3:1/4 5:1/4 1:1/4 5:1/4 3:1/4 5:1/4 2:1/4 5:1/4 3:1/4 5:1/4",
 };
 /** Or it holds, or walks: rhythms of a bar for who is free. */
-const HOLDS = { long: [[2, 1], [3], [1, 2]], walk: [[1, 1, 1], [3 / 2, 1 / 2, 1]], still: [[3]] };
+const HOLDS = { long: rows("2 1 | 3 | 1 2"), walk: rows("1 1 1 | 3/2 1/2 1"), still: rows("3") };
 const PASSACAGLIAS = ["bass tune one under? quick hush both light deep again all close", "tune one both hush quick deep light one? all again close", "bass slow one under both? high quick light all again close", "tune under one quick light hush deep both all close", "slow tune one deep high both light quick again all close", "bass one under both quick deep? hush tune light all again close", "bass tune high under quick both hush all light? again close"];
 
 function passacaglia(rand, key) {
