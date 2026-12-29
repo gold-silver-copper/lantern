@@ -32,13 +32,13 @@ for (const root of [process.argv[2], "."]) {
 const { material, default: thall } = await import("../../../songs/thall.js"), { write } = await import("../../../music/song.js");
 const grid = (line) => { const out = Array(128).fill("-"); for (const e of line.events) out[Math.round(4 * e.at)] = e.hit ? "x" : e.degree < 0 ? "," : e.degree.toString(36); return out.join("").replace(/(.{16})(?=.)/g, "$1 "); };
 const lived = Array.from({ length: MANY }, (_, i) => material(random(`thall/${i + 1}`)));
-const used = new Map(), born = [];
+const used = new Map(), born = [], given = (by) => !by || !by.includes(", ") || by.endsWith("undone");
 for (const x of lived) {
-  let n = 0;
-  for (const life of [x.slow, x.rush, x.late, x.left]) for (const { by } of life.slice(1)) { used.set(by, (used.get(by) ?? 0) + 1); if (by?.includes(", ")) n++; }
-  born.push([x.learnt.length, n]);
+  const after = [...x.late.slice(1), ...x.left.slice(1)], n = after.filter(({ by }) => !given(by)).length;
+  for (const life of [x.slow, x.rush, x.late, x.left]) for (const { by } of life.slice(1)) { used.set(by, (used.get(by) ?? 0) + 1); }
+  born.push([x.learnt.length, n, after.length]);
 }
-console.log(`\nrules born a song: ${two(mean(born.map(([a]) => a)))}, steps by one of them ${two(mean(born.map(([, b]) => b)))}`);
+console.log(`\nrules born a song: ${two(mean(born.map(([a]) => a)))}; after the break ${two(mean(born.map(([, , c]) => c)))} steps a song, ${two(mean(born.map(([, b]) => b)))} of them by its own rules (${Math.round((100 * mean(born.map(([, b]) => b))) / mean(born.map(([, , c]) => c)))} of 100; the least in a song: ${Math.min(...born.map(([, b]) => b))})`);
 console.log([...used].filter(([by]) => !by?.includes(", ")).sort((a, b) => b[1] - a[1]).map(([by, n]) => `${by}: ${n}`).join("; "));
 const rand = random("planted"), busy = { void: 0.38, doom: 0.22, swarm: 0.5, ruin: 0.42 };
 const scores = lived.map((x) => { const want = { busy: busy[x.kind] }, said = heard(x.seed.text.slice(0, 48)).map((e) => e.said), all = [...said, ...Array(48 - said.join("").length).fill(".")]; return [nods(x.seed.text, want), nods(x.late.at(-1).line.text, want), nods(rand.shuffle(all).join("").padEnd(128, "."), want)]; });

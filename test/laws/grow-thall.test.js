@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
-import { REACH, STROKES, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
+import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import thall, { material } from "../../songs/thall.js";
@@ -117,9 +117,23 @@ test("nobody leaves his range, and a song is as long as one", () => {
   }
 });
 
+test("what was done to a riff can be done again, elsewhere, twice, and two at once", () => {
+  const life = ["seed", ["waits", "seed", 2], ["bends", ["waits", "seed", 2], 1, -1]].map((term, k) => ({ term, by: [null, "waits one longer", "bends"][k] }));
+  const rules = reworked(life), of = (name) => rules.filter((r) => r.name === name).map((r) => r.to);
+  assert.deepEqual(of("waits one longer, again"), [["waits", "?x", 2]]);
+  assert.deepEqual(of("waits one longer, elsewhere"), [["waits", "?x", 3], ["waits", "?x", 4]]);
+  assert.deepEqual(of("bends, twice over"), [["bends", ["bends", "?x", 1, -1], 1, -1]]);
+  assert.deepEqual(of("waits one longer, and bends, in one breath"), [["bends", ["waits", "?x", 2], 1, -1]]);
+  // Deep down in the program too; and what was only taken back is no rule.
+  assert.deepEqual(reworked([{ term: ["eats", "seed", 1] }, { term: ["eats", ["rests", "seed", 3], 1], by: "leaves one out" }])[0].to, ["rests", "?x", 3]);
+  assert.deepEqual(reworked([{ term: ["waits", "seed", 1] }, { term: "seed", by: "waits one longer, undone" }]), []);
+});
+
 test("rules are born, and what the riff has learnt the other hands do too", () => {
   const own = new Set(STROKES.map((r) => r.name)), shared = (life) => life.filter((x) => x.by && own.has(x.by)).length;
   assert.ok(mean(lived.map((x) => x.learnt.length)) > 2);
   assert.ok(mean(lived.map((x) => shared(x.plates) + shared(x.echoes.flat()))) > 3);
-  assert.ok(lived.some((x) => x.late.some((step) => step.by?.includes(", and "))), "a rule that was born is used");
+  // After it breaks what the song has made itself leads. (What was only taken back is not counted.)
+  const after = lived.map((x) => [...x.late.slice(1), ...x.left.slice(1)]), mine = after.map((all) => all.filter(({ by }) => by && !own.has(by) && by !== "sinks" && !by.endsWith("undone")).length);
+  assert.ok(mean(mine) >= 2.5, `${mean(mine)} steps a song by rules of its own`);
 });

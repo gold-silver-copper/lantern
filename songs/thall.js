@@ -1,7 +1,7 @@
 // Thall. One riff, and what becomes of it. It is a program over sixteenths, and with
 // each scene one rule has rewritten it: it waits a sixteenth longer, bends further,
 // eats its own end. At first one can follow it, then it rushes, and breaks; after that it
-// goes by other rules, and what is left of it at the end nobody has heard before, and
+// goes by rules it has made of what was done to it, and what is left of it at the end nobody has heard before, and
 // everybody knows. Guitars, bass and feet are one; the snare stays where one nods; and
 // far over it a clean guitar plays the same cell, many times slower.
 import { song, chords, hits, join, stack, rest } from "../music/index.js";
@@ -67,7 +67,7 @@ function road(rand, dark) {
   return way;
 }
 /** What a step in a life is called: the last of what was done, in a few words. */
-const called = ({ by }) => (!by ? "it goes on" : by.endsWith("undone") ? "it thinks better of it" : `it ${by.split(", and ").at(-1)}`);
+const called = ({ by }) => (!by ? "it goes on" : by.endsWith("undone") ? "it thinks better of it" : `it ${by.split(", and ").at(-1).replace(", in one breath", "")}`);
 
 /** What a song is made of, before anybody plays it: its kind, its pace, its chords before and after the break, and the lives of all its lines. */
 export function material(rand) {
