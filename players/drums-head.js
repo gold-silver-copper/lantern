@@ -58,8 +58,9 @@ function head(rate, d, vel, seed) {
   const x = new Float32Array(n);
   ringing(x, x, rate, modes);
   const y = slackened(x, rate, bend * vel * vel * (0.85 + 0.3 * die()), settle);
-  [d.stick, d.chest].forEach(([gain, low, high, t60], k) => burst([y], rate, seed * 7 + k * 31, {
-    low, high: high * (0.6 + 0.5 * vel), t60: t60 * (0.92 + 0.16 * die()), rise: k ? 0.003 : 0.0005, gain: gain * (1 + 0.1 * near(die)),
+  // (Added in two halves, and to stay so: wires bounce on this, and the last bit of it decides which way each of them goes.)
+  [d.stick, d.chest].forEach(([gain, low, high, t60], k) => burst([y, y], rate, seed * 7 + k * 31, {
+    low, high: high * (0.6 + 0.5 * vel), t60: t60 * (0.92 + 0.16 * die()), rise: k ? 0.003 : 0.0005, gain: 0.5 * gain * (1 + 0.1 * near(die)),
   }));
   return y;
 }
