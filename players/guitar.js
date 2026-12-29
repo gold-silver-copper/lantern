@@ -214,14 +214,14 @@ const WIDE = 1.3;
 
 /**
  * Three valves at twice the rate, a tone stack, a power amp that sags, and a speaker in a box.
- * What is under `tight` never gets to them: a low string that does chokes them at every turn. `chokes` is how much they let it.
+ * What is under `tight` never gets to them: a low string would be all mud.
  */
 class Amp {
-  constructor(rate, { gain, tight, chokes = 0.5, boost = 0, mids = 0, bite = 0, body = 1, box = 84, thump = 3.5, honk = 0, cone = 1.5, top = 4400, master = 1.15 }) {
+  constructor(rate, { gain, tight, boost = 0, mids = 0, bite = 0, body = 1, box = 84, thump = 3.5, honk = 0, cone = 1.5, top = 4400, master = 1.15 }) {
     this.gain = gain / WIDE; this.body = body; this.master = master;
     // A pedal before it lifts what is over 720 Hz: the pick reaches the valves over the string's weight.
     this.front = filters(rate, ["high", tight, 0.75], ["peak", 820, 0.6, 7], boost && ["shelf", 720, 0.6, boost]);
-    this.valves = [[1, -0.1], [4.2, -0.3, chokes], [2.6, 0.1]].map((how) => new Valve(rate * 2, tight, ...how));
+    this.valves = [[1, -0.1], [4.2, -0.3, 0.5], [2.6, 0.1]].map((how) => new Valve(rate * 2, tight, ...how));
     this.half = new Half(); this.past = 0;
     this.stack = filters(rate, ["peak", 480, 0.8, mids], ["peak", 1500, 0.8, bite]);
     this.under = new Biquad(rate, "low", 200, 0.7);
@@ -298,9 +298,9 @@ class Hold {
 const PLAIN = { takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
-  thall: { gain: 20, tight: 190, chokes: 0.1, boost: 6, mids: 1.5, bite: 0.5, body: 0.4, thump: 0, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065, trim: -10 },
+  thall: { gain: 20, tight: 190, boost: 6, mids: 1.5, bite: 0.5, body: 0.4, thump: 0, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065, trim: -10 },
   // The other guitarist, bigger and scooped.
-  wall: { gain: 24, tight: 150, chokes: 0.15, boost: 4, mids: -1, bite: -1, body: 0.55, thump: 0.5, honk: -1, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, thud: 0.6, place: 0.065, trim: -9 },
+  wall: { gain: 24, tight: 150, boost: 4, mids: -1, bite: -1, body: 0.55, thump: 0.5, honk: -1, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, thud: 0.6, place: 0.065, trim: -9 },
   // Black metal: thin, cold, much top and no floor.
   black: { gain: 12, tight: 210, boost: 5, mids: -5, bite: 1, body: 0.3, box: 130, thump: -3, honk: -2, cone: 4, top: 6200, palm: 0.4, bright: 0.95, ring: 7, shut: 0.04, thud: 0.1, place: 0.06, trim: -7, cut: 110 },
   // Sludge: a dark string into all the gain there is, slow to stop.
@@ -480,7 +480,7 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
  */
 export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player((desk) => {
   const { rate } = desk, hold = new Hold(desk, 0.4), string = new String_(rate, 5), hand = new Noise(77), gate = new Gate(rate, 0.0008, 0.03);
-  const amp = grit > 0 ? new Amp(rate, { gain: 22, tight: 200, chokes: 0.15, mids: 2, top: 4200 }) : null;
+  const amp = grit > 0 ? new Amp(rate, { gain: 22, tight: 200, mids: 2, top: 4200 }) : null;
   const [low, floor] = filters(rate, ["low", 240, 0.7], ["high", 28, 0.8]), coil = filters(rate, ["low", 3600, 1.1]), air = new Svf(rate);
   const [x, torn] = [new Float64Array(PIECE), new Float64Array(PIECE)], quick = keep(0.004, rate), seen = { pitch: 0 };
   let scrape = 0;

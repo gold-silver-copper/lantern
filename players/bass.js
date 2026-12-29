@@ -1,6 +1,6 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { Half, Svf, TAU, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
+import { Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
 
 /** How far over its pitch a loud 808 begins: some 20 cents. */
 const SIGH = 0.012;
@@ -58,11 +58,11 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
  * What a wobble is made of: how much of it is pushed sine (`fm`) or saw, how far
  * and how rough the push, the mouth's filter shut and open, the drive and how
  * much of that folds over, the vowel shut and open, and the filter that closes
- * on it all.
+ * on it all. (`octave`: over its sub. Under some 70 Hz a buzz is no note any more, but puffs.)
  */
 const WUBS = {
   // Round and low: the filter does the talking.
-  deep: { fm: 0.1, ratio: 1, back: 0, push: [0, 0.8], cut: [95, 1500], res: 1.9, drive: 1.8, fold: 0, talk: 0.15, vowel: [[320, 520], [760, 1100]], shut: [140, 3200], ring: 1, octave: 0, apart: 9, open: 0.6 },
+  deep: { fm: 0.1, ratio: 1, back: 0, push: [0, 0.8], cut: [95, 1500], res: 1.9, drive: 1.8, fold: 0, talk: 0.15, vowel: [[320, 520], [760, 1100]], shut: [140, 3200], ring: 1, octave: 1, apart: 9, open: 0.6 },
   // A wub as one hums it.
   wub: { fm: 0.05, ratio: 1, back: 0, push: [0, 1], cut: [130, 4200], res: 2.3, drive: 2.6, fold: 0.05, talk: 0.45, vowel: [[320, 740], [780, 1300]], shut: [140, 9000], ring: 1.4, octave: 1, apart: 14, open: 0.9 },
   // It says "yoi": the second resonance runs up while the first stays.
@@ -86,7 +86,7 @@ const WUBS = {
   // A grinder that has met something hard.
   grind: { fm: 0.75, ratio: 1, back: 1.5, push: [1.2, 5], cut: [300, 7800], res: 1, drive: 5.4, fold: 0.85, talk: 0.5, vowel: [[500, 760], [1300, 2000]], shut: [260, 10000], ring: 1.6, octave: 1, apart: 15, open: 1.2 },
   // Short and round: a bass that is plucked.
-  pluck: { fm: 0.4, ratio: 1, back: 0.3, push: [0.1, 3], cut: [120, 3800], res: 1.6, drive: 2, fold: 0, talk: 0.2, vowel: [[380, 700], [900, 1400]], shut: [140, 6000], ring: 1.2, octave: 0, apart: 8, open: 1.2 },
+  pluck: { fm: 0.4, ratio: 1, back: 0.3, push: [0.1, 3], cut: [120, 3800], res: 1.6, drive: 2, fold: 0, talk: 0.2, vowel: [[380, 700], [900, 1400]], shut: [140, 6000], ring: 1.2, octave: 1, apart: 8, open: 1.2 },
   // Wide and slow: many colours of one chord.
   colour: { fm: 0.55, ratio: 2, back: 0.35, push: [0.3, 2.6], cut: [400, 8200], res: 1.4, drive: 2.2, fold: 0.12, talk: 0.9, vowel: [[420, 850], [1300, 2300]], shut: [380, 11000], ring: 1.6, octave: 2, apart: 22, open: 0.8 },
   // Everything at once.
@@ -105,8 +105,6 @@ class Throat {
     this.vowel = [new Svf(rate), new Svf(rate)]; this.shut = [new Svf(rate), new Svf(rate)];
     this.chest = new Svf(rate, 600, 0.6); this.floor = new Svf(rate, 105);
     this.p = 0.13 * k; this.q = 0.37 + 0.2 * k; this.r = 0.71 - 0.3 * k; this.m = 0; this.back = 0;
-    // (Its floor is not torn with the rest: it would be heard flapping.)
-    this.under = 0; this.lean = 1 - keep(1 / (TAU * 130), this.over);
     this.tune = 2 ** (((k ? 1 : -1) * w.apart) / 2400);
   }
   shape(mouth, hot, grit) {
@@ -135,8 +133,7 @@ class Throat {
       const saws = (2 * (this.p + this.q + this.r) - 3 - blep(this.p, step) - blep(this.q, step * 1.0064) - blep(this.r, step * 0.9937)) * 0.42;
       const z = this.cut[1].run(this.cut[0].run(saws + (pushed - saws) * w.fm));
       body = z;
-      this.under += (z - this.under) * this.lean;
-      const v = torn((z - this.under) * this.drive, this.fold);
+      const v = torn(z * this.drive, this.fold);
       k ? (y = v) : (x = v);
     }
     let v = this.half.run(x, y) * 0.72 + this.chest.run(body) * 0.35;
