@@ -27,6 +27,12 @@ for (const root of [was, "."]) {
 const all = Array.from({ length: 100 }, (_, i) => material(random(`dubstep/${i + 1}`))), halves = (x, turn) => x.filter((_, k) => k && k !== turn);
 console.log(`\nof this one: a step ${show(mean(all.flatMap(({ talk, turn }) => halves(talk, turn).map((x) => x.step))))} (feet ${show(mean(all.flatMap(({ feet, turn }) => halves(feet, turn).map((x) => x.step))))}), the turn ${show(mean(all.map(({ talk, turn }) => misheard(talk[turn - 1].line, talk[turn].line))))}, the end from the beginning ${show(mean(all.map(({ talk }) => misheard(talk[0].line, talk.at(-1).line))))}; stood still ${show(mean(all.map(({ talk, turn }) => halves(talk, turn).filter((x) => !x.by).length)))} times`);
 console.log(`  the critic says ${show(mean(all.map(({ talk }) => telling(talk[0].line))))} of the first, ${show(mean(all.map(({ talk }) => telling(talk.at(-1).line))))} of the last; of feet ${show(mean(all.map(({ feet }) => nods(feet[0].line))))} and ${show(mean(all.map(({ feet }) => nods(feet.at(-1).line))))}`);
+/** Of the words of a sentence, how many have the rhythm of the first word of all, said forwards; and how many from its end. */
+const beats = (w) => w.events.map((e) => Math.round(12 * e.at)).sort((x, y) => x - y).join(), known = (line, word) => mean(line.bars(2).map((w) => Number(beats(w) === beats(word))));
+for (const [name, k] of [["first", () => 0], ["one after the turn", ({ turn }) => turn], ["last", ({ talk }) => talk.length - 1]]) {
+  const share = (f) => mean(all.map((x) => known(x.talk[k(x)].line, f(x.talk[0].line.take(2)))));
+  console.log(`  of the words in the ${name}: ${show(share((w) => w))} go as the very first did, ${show(share((w) => w.reverse()))} so from their end; ${show(mean(all.map((x) => x.talk[k(x)].line.events.length)))} notes`);
+}
 const count = new Map();
 for (const { talk, feet } of all) for (const [who, x] of [["mouth", talk], ["feet", feet]]) for (const { by } of x) if (by) count.set(`${who} ${by}`, (count.get(`${who} ${by}`) ?? 0) + 1);
 console.log(`  ${[...count.keys()].filter((x) => /, and |undone/.test(x)).length} rules were born and used\n${[...count].sort((a, b) => b[1] - a[1]).slice(0, 70).map(([x, n]) => `  ${String(n).padStart(3)} ${x}`).join("\n")}`);

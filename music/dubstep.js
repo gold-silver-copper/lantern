@@ -17,7 +17,7 @@ export const SENTENCE = 16, WORD = 2;
 
 /** How so many beats fall apart: evenly, or in threes. */
 const PARTS = {
-  2: [[1, 1], [3 / 2, 1 / 2], [1 / 2, 3 / 2], [3 / 4, 3 / 4, 1 / 2], [1 / 2, 1, 1 / 2]],
+  2: [[1, 1], [3 / 2, 1 / 2], [1 / 2, 3 / 2], [3 / 4, 3 / 4, 1 / 2], [1 / 2, 1, 1 / 2], [3 / 4, 5 / 4], [5 / 4, 3 / 4], [1 / 4, 3 / 4, 1], [1 / 2, 3 / 4, 3 / 4]],
   1.5: [[1, 1 / 2], [1 / 2, 1], [3 / 4, 3 / 4]], 1: [[1 / 2, 1 / 2], [3 / 4, 1 / 4], [1 / 4, 3 / 4]], 0.75: [[1 / 2, 1 / 4], [1 / 4, 1 / 2]], 0.5: [[1 / 4, 1 / 4]],
 };
 const THIRDS = { 2: [[2 / 3, 2 / 3, 2 / 3], [1, 1]], 1: [[1 / 3, 1 / 3, 1 / 3], [2 / 3, 1 / 3]] };
@@ -28,15 +28,17 @@ function spans(rand, beats, { teeth, threes }, deep = 0) {
 }
 /** A word of two beats as text. What is long wobbles, what is short bites; one note of it leaps. `flat`: it counts from the key and not from the chord. */
 export function word(rand, { teeth = 0.4, threes = 0, air = 0.1, wobs = [2, 3, 4], flat = false }) {
-  const { lengths, silent } = best(30, () => { const lengths = spans(rand, WORD, { teeth, threes }); return { lengths, silent: lengths.map((_, i) => i > 0 && rand.chance(air)) }; }, ({ lengths, silent }) => {
+  // (How many notes it is to have is chance too, or every word would be the same good one. And said from its end it has to be another.)
+  const many = 2 + rand.int(0, 1) + Math.round(3 * teeth * rand());
+  const { lengths, silent } = best(12, () => { const lengths = spans(rand, WORD, { teeth, threes }); return { lengths, silent: lengths.map((_, i) => i > 0 && rand.chance(air)) }; }, ({ lengths, silent }) => {
     const heard = lengths.filter((_, i) => !silent[i]);
-    return -Math.abs(heard.length - 2 - 3 * teeth) + 1.5 * Math.min(2, new Set(heard).size) - 2 * silent.filter(Boolean).length + (heard[0] >= 1 / 2 ? 0.3 : 0);
+    return -Math.abs(heard.length - many) - (lengths.join() === [...lengths].reverse().join() ? 1.5 : 0) + 1.5 * Math.min(2, new Set(heard).size) - 2 * silent.filter(Boolean).length + (heard[0] >= 1 / 2 ? 0.3 : 0);
   });
   const sung = lengths.map((_, i) => i).filter((i) => i && !silent[i]), leaps = rand.pick(sung.length ? sung : [-1]), home = flat ? "" : "^";
   return lengths.map((long, i) => {
     if (silent[i]) return `-:${q(long)}`;
     const mark = long >= 1 ? `*${rand.pick(wobs)}` : long >= 1 / 2 && rand.chance(0.35) ? `*${q(1 / long)}@fall` : "@bite";
-    return `${home}${i === leaps ? rand.pick("3", "5", "1'", "5", "2") : 1}:${q(long)}${mark}`;
+    return `${home}${i === leaps ? rand.pick("3", "5", "1'", "5", "2", "4", "7,") : 1}:${q(long)}${mark}`;
   }).join(" ");
 }
 
@@ -49,6 +51,9 @@ const lastly = (x, f) => x.map((e, i, all) => (i === all.length - 1 ? f(e) : e))
 const slowly = (e, tone) => ({ ...e, tone, wob: 1 / Number(e.dur) });
 const degrees = (semitones) => Math.round((7 * semitones) / 12);
 const ANSWER = { asks: "tells", tells: "asks" }, OTHER = { rise: "fall", fall: "rise" };
+const ONE = hits({ kick: "X" }, 4), BACK = hits({ snare: "--------X-------" });
+/** Feet with their one and their snare, where they had lost them; a sentence as it is. */
+const stands = (x) => (x.events[0]?.hit ? join(x.bars().map((b) => stack(b, ...(b.events.some((e) => e.hit === "kick" && e.at.is(0)) ? [] : [ONE]), ...(b.events.some((e) => e.hit === "snare") ? [] : [BACK])))) : x);
 /** Where a stroke stands when a beat has three places and not four. */
 const inThrees = (at) => { const beat = Math.floor(at), x = at - beat; return q(beat).plus(x < 0.2 ? 0 : x < 0.45 ? 1 / 3 : 2 / 3); };
 
@@ -56,7 +61,7 @@ export const SPEECH = {
   ...MOVES,
   // ---- Of a word ----
   // Its voice goes up at the end, and its mouth stays open.
-  ask: { terms: 1, make: (_, x, by) => each(x, WORD, (w) => lastly(w, (e) => ({ ...slowly(e, "rise"), bend: by })).means("asks")) },
+  ask: { terms: 1, make: (_, x, by) => each(x, WORD, (w) => lastly(w, (e) => ({ ...slowly(e, "rise"), degree: e.degree < 6 ? e.degree + 2 : e.degree, bend: by })).means("asks")) },
   // It begins on top and comes down, and that is that.
   tell: { terms: 1, make: (_, x, by) => each(x, WORD, (w) => lastly(w.map((e, i) => (i ? e : { ...e, degree: e.degree < 6 ? e.degree + 7 : e.degree })), (e) => ({ ...slowly(e, "fall"), bend: by })).means("tells")) },
   // Teeth: what was held is bitten off again and again.
@@ -87,6 +92,8 @@ export const SPEECH = {
     return phrase(moved.map((e, i) => (e.hit ? e : { ...e, dur: least(e.dur < 1 / 3 ? q(1 / 3) : e.dur, (moved[i + 1]?.at ?? x.len).minus(e.at)) })), x.len);
   } },
   // ---- Of feet ----
+  // (Whatever a bar of feet has been through, one knows where the one is and where the snare will be.)
+  ...Object.fromEntries(["late", "breathes", "again", "sticks"].map((name) => [name, { ...MOVES[name], make: (...given) => stands(MOVES[name].make(...given)) }])),
   // The kick comes down where the mouth does, and leaves the snare alone.
   locks: { terms: 2, make: (_, x, y) => {
     const taken = x.events.filter((e) => e.hit === "snare"), free = (at) => !taken.some((s) => Math.abs(s.at - at) < 1 / 4);
@@ -98,12 +105,14 @@ export const SPEECH = {
 // ---- What a sentence may become ----
 
 /** Of a mouth and of feet alike: what one does the others learn, for it goes by one name. */
+const EMPTIES = { "is laid bare": 0.3, "holds its breath": 0.7, "comes late": 0.6 };
 const SHARED = [
-  ...BEATEN,
+  // (What takes away is soon done, and seldom the better idea.)
+  ...BEATEN.map((r) => ({ ...r, weight: EMPTIES[r.name] ?? r.weight })),
   { name: "stammers", from: "?x", to: ["ends", "?x", ["again", "?x", ["one of", 1 / 2, 1]], ["one of", 8, 16]] },
   { name: "gallops", from: "?x", to: ["ends", "?x", ["threes", "?x"], ["one of", 4, 8]] },
   { name: "takes turns with what it was", from: "?x", to: ["trade", "?x", ["swap", "?x"], ["one of", 2, 4]] },
-  { name: "lets the other begin", from: ["trade", "?x", "?y", "?n"], to: ["trade", "?y", "?x", "?n"] },
+  { name: "lets the other begin", from: ["trade", "?x", "?y", "?n"], to: ["trade", "?y", "?x", "?n"], weight: 0.5 },
   { name: "interrupts sooner", from: ["trade", "?x", "?y", 8], to: ["trade", "?x", "?y", 4] },
   { name: "interrupts at once", from: ["trade", "?x", "?y", 4], to: ["trade", "?x", "?y", 2] },
   { name: "says it oftener", from: ["ends", "?x", "?y", 16], to: ["ends", "?x", "?y", 8] },
@@ -115,6 +124,7 @@ export const TALK = [
   { name: "asks", from: "?x", to: ["ends", "?x", ["ask", "?x", ["one of", 5, 7, 12]], ["one of", 8, 16]], weight: 1.4 },
   { name: "has the answer", from: "?x", to: ["ends", "?x", ["tell", "?x", ["one of", -12, -7, -5]], 16], weight: 1.4 },
   { name: "is contradicted", from: "?x", to: ["trade", "?x", ["mouth", "?x"], ["one of", 4, 8]], weight: 1.3 },
+  { name: "raises its voice", from: "?x", to: ["ends", "?x", ["up", "?x", ["one of", 2, 4, -1]], ["one of", 4, 8]] },
   { name: "is told, and asks back", from: ["tell", "?x", "?n"], to: ["ask", "?x", 7] },
   { name: "is asked, and tells", from: ["ask", "?x", "?n"], to: ["tell", "?x", -12] },
   { name: "shows its teeth", from: "?x", to: ["ends", "?x", ["chop", "?x", ["one of", 1 / 2, 3 / 4]], ["one of", 4, 8]] },
@@ -125,8 +135,11 @@ export const TALK = [
   { name: "is barked at", from: "?x", to: ["ends", "?x", ["bark", "?x"], 16], weight: 0.9 },
   { name: "goes backwards at the end", from: "?x", to: ["then", "?x", ["back", "?x"]] },
 ];
-/** Only when it has turned about does it listen. */
-const LISTENS = { name: "hears the tune", from: "?x", to: ["ends", "?x", ["hears", "?x", "tune"], ["one of", 4, 8]], weight: 1.8 };
+/** Only when it has turned about does it listen; and one after another it finds its words again the way they were. */
+const LATER = [
+  { name: "hears the tune", from: "?x", to: ["ends", "?x", ["hears", "?x", "tune"], ["one of", 4, 8]], weight: 1.8 },
+  { name: "finds its word again", from: "unsaid", to: "say", weight: 2.6 }, { name: "finds its word again", from: "unsaid", to: "say", weight: 2.6 },
+];
 export const TREAD = [
   ...SHARED,
   { name: "goes where the mouth goes", from: "?x", to: ["trade", "?x", ["locks", "?x", "word"], ["one of", 4, 8]], weight: 1.4 },
@@ -138,19 +151,34 @@ export const TREAD = [
 
 // ---- What the floor would say of it ----
 
+/** What is asked of one line again and again is worked out once. */
+const once = (f) => { const known = new WeakMap(); return (x) => { if (!known.has(x)) known.set(x, f(x)); return known.get(x); }; };
+const way = (e) => `${e.tone ?? ""}${e.wob ? Math.round(2 * Math.log2(e.wob)) : ""}${Math.sign(e.bend ?? 0)}`;
+/** The notes of a sentence by the sixteenth they begin on. (What is held is heard more than what is bitten.) */
+const spoken = once((x) => new Map(x.events.map((e) => [Math.round(4 * e.at), { m: e.m, degree: e.degree, way: way(e), much: 0.4 + Number(e.dur) }])));
 /** How far one sentence is from another: when it is said, but also by whom, how high and with what mouth. */
 export function misheard(a, b) {
-  const by = (x) => new Map(x.events.map((e) => [Math.round(4 * e.at), e])), [x, y] = [by(a), by(b)], all = new Set([...x.keys(), ...y.keys()]);
-  const way = (e) => `${e.tone ?? ""}${e.wob ? Math.round(2 * Math.log2(e.wob)) : ""}`;
-  let sum = 0;
-  for (const k of all) { const [p, r] = [x.get(k), y.get(k)]; sum += !p || !r ? 1 : 0.45 * (p.m !== r.m) + 0.3 * (p.degree !== r.degree) + 0.25 * (way(p) !== way(r)); }
-  return all.size ? sum / all.size : 0;
+  const [x, y] = [spoken(a), spoken(b)];
+  let [sum, all] = [0, 0];
+  for (const k of new Set([...x.keys(), ...y.keys()])) {
+    const [p, r] = [x.get(k), y.get(k)], much = Math.max(p?.much ?? 0, r?.much ?? 0);
+    all += much; sum += much * (!p || !r ? 1 : 0.45 * (p.m !== r.m) + 0.3 * (p.degree !== r.degree) + 0.25 * (p.way !== r.way));
+  }
+  return all ? sum / all : 0;
+}
+const struck = once((x) => new Map(x.events.map((e) => [`${e.hit}@${Math.round(12 * e.at)}`, e.hit === "kick" || e.hit === "snare" ? 3 : 1])));
+/** How far some feet are from others: how much of all that is struck is struck by one of them alone; kick and snare count for more. */
+export function stumbled(a, b) {
+  const [x, y] = [struck(a), struck(b)];
+  let [apart, all] = [0, 0];
+  for (const k of new Set([...x.keys(), ...y.keys()])) { const much = x.get(k) ?? y.get(k); all += much; if (!x.has(k) || !y.has(k)) apart += much; }
+  return all ? apart / all : 0;
 }
 const over = (x, most) => Math.max(0, x - most);
 /** How different the bars of a line are: 1, all the same, to as many as there are. */
 const kinds = (x) => new Set(x.bars().map((b) => b.events.map((e) => `${e.at}${e.hit ?? `${e.m}${e.degree}`}`).join())).size;
 /** A sentence is one if something in it comes back, somebody answers, there is air in it, and it goes somewhere from home. */
-export function telling(x) {
+export const telling = once((x) => {
   const all = x.events, n = all.length, share = (f) => all.filter(f).length / (n || 1);
   if (n < 4) return -8;
   const air = 1 - all.reduce((s, e) => s + Number(e.dur), 0) / x.len, much = n / (x.len / 4), d = all.map((e) => e.degree);
@@ -159,15 +187,17 @@ export function telling(x) {
   return -3 * over(0.1, air) - 5 * over(air, 0.5) - 0.6 * over(3, much) - 0.4 * over(much, 9) - 0.4 * over(longest, 5)
     - (kinds(x) === 1 ? 1.2 : kinds(x) === 4 ? 0.8 : 0) - (all.some((e) => e.m === 1) && all.some((e) => e.m === 0) ? 0 : 6) - 3 * over(Math.abs(share((e) => e.m === 1) - 0.42), 0.25) - 5 * over(share((e) => e.m === 2), 0.15)
     - 2.5 * over(0.5, share((e) => mod(e.degree - 1, 7) === 0)) - 0.4 * over(Math.max(...d) - Math.min(...d), 11) - (all[0].at > 0 ? 2 : 0)
-    + 0.3 * Math.min(3, new Set(all.map((e) => String(e.dur))).size) + (share((e) => e.dur >= 3 / 4) > 0.15 ? 0.5 : -0.8) + (all.at(-1).means === "tells" ? 0.5 : 0) + (all.some((e) => e.means === "asks") ? 0.3 : 0);
-}
+    + 0.3 * Math.min(3, new Set(all.map((e) => String(e.dur))).size) + (share((e) => e.dur >= 3 / 4) > 0.15 ? 0.5 : -0.8) + (all.at(-1).means === "tells" ? 0.5 : 0) + (all.some((e) => e.means === "asks") ? 0.4 : 0) + (all.some((e) => e.m === 2) ? 0.3 : 0);
+});
+/** Who has learnt to talk has more than one way to say a thing, and more to say: what is asked of the second half besides. */
+const eloquent = once((x) => telling(x) + 0.15 * Math.min(9, new Set(x.events.map((e) => `${way(e)}${e.dur}`)).size) - 0.4 * over(4, x.events.length / 4));
 /** Feet are feet if one knows where the one is and where the snare will be. */
-export function nods(x) {
+export const nods = once((x) => {
   const bars = x.bars(), on = (b, hit, at) => b.events.some((e) => e.hit === hit && Math.abs(e.at - at) < 0.01), much = x.events.length / bars.length;
   const lost = bars.filter((b) => !on(b, "kick", 0)).length, bare = bars.filter((b) => !on(b, "snare", 2) && !(on(b, "snare", 1) && on(b, "snare", 3))).length;
-  const both = x.events.filter((e) => e.hit === "kick" && x.events.some((s) => s.hit === "snare" && s.at.is(e.at))).length, feet = x.only("kick").events.length / bars.length;
+  const snares = new Set(x.only("snare").events.map((e) => String(e.at))), both = x.only("kick").events.filter((e) => snares.has(String(e.at))).length, feet = x.only("kick").events.length / bars.length;
   return -1.5 * lost - 2 * bare - 0.5 * both - 0.15 * over(much, 22) - 0.3 * over(7, much) - 0.4 * over(feet, 6) - 0.8 * over(1.5, feet) - (kinds(x) === 4 ? 0.3 : 0);
-}
+});
 
 // ---- Feet, and what is under them ----
 
@@ -194,6 +224,8 @@ export const beneath = (own, mouth, flat) => own.map(({ at, dur, src }) => {
 export const turnedAbout = (term) => (term === "say" ? "unsaid" : !Array.isArray(term) ? term
   : term[0] === "ask" || term[0] === "tell" ? [term[0] === "ask" ? "tell" : "ask", turnedAbout(term[1]), -term[2]] : term.map((x, i) => (i ? turnedAbout(x) : x)));
 
+/** What the mouth got used to is thought of three times as often, and liked the better. */
+const taught = (rules, life) => { const said = new Set(life.map((x) => x.by)), more = rules.filter((r) => said.has(r.name)).map((r) => ({ ...r, weight: (r.weight ?? 1) + 1.5 })); return [...rules.filter((r) => !said.has(r.name)), ...more, ...more, ...more]; };
 /** Those rules that were used the most, the first first. */
 const used = (rules, habits) => rules.filter((r, i) => habits.get(r.name) && rules.findIndex((x) => x.name === r.name) === i && !/^forgets/.test(r.name)).sort((a, b) => habits.get(b.name) - habits.get(a.name));
 /** Rules for the second half: what it did the most it does no more by itself, but in one breath with what it did next most. */
@@ -210,20 +242,19 @@ function changed(rules, habits) {
  */
 export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }) {
   const habits = new Map(), learnt = [[], []], say = notes(text).means("snarls").with({ m: 0 }).loop(SENTENCE), env = { say, unsaid: SPEECH.back.make({}, SPEECH.mouth.make({}, say)), tune };
-  const first = rand.pick(
-    ["ends", "say", ["mouth", ["ask", "say", 5]], 8],
-    ["trade", "say", ["mouth", "say"], 8],
-    ["ends", ["trade", "say", ["mouth", "say"], 4], ["tell", "say", -12], 16],
-    ["ends", "say", ["mouth", "say"], 4],
-  );
+  // One of them says it and the other answers, sooner or later; some ask at the end, and some know.
+  const pair = rand.pick(["trade", "say", ["mouth", "say"], rand.pick(4, 8)], ["ends", "say", ["mouth", "say"], rand.pick(4, 8)], ["trade", ["breathes", "say"], ["mouth", "say"], 4], ["ends", ["trade", "say", ["drawl", "say"], 8], ["mouth", "say"], 8]);
+  const first = rand.pick(pair, ["ends", pair, ["mouth", ["ask", "say", rand.pick(5, 7)]], rand.pick(8, 16)], ["ends", pair, ["tell", "say", rand.pick(-12, -7)], 16]);
   const song = grown(rand.fork("tune"), "tune", { env: { tune }, way, rules: RULES, many: tunes, near: [0.08, 0.5], reach: 0.6, tries: 16, habits });
-  const mouth = { env, moves: SPEECH, near: [0.06, 0.5], good: telling, apart: misheard, tries: 16, habits }, foot = { moves: SPEECH, near: [0.05, 0.45], good: nods, tries: 12, reach: 0.6, habits };
-  const early = grown(rand.fork("talk"), first, { ...mouth, rules: TALK, learnt: learnt[0], many: drops + 1, reach: 0.55, most: 16 });
-  const feet = grown(rand.fork("feet"), "beat", { ...foot, env: { beat, word: early[0].line }, rules: TREAD, learnt: learnt[1], many: drops + 1, most: 14 });
+  const mouth = { moves: SPEECH, near: [0.04, 0.5], apart: misheard, tries: 14, falls: 1, habits }, foot = { moves: SPEECH, near: [0.05, 0.45], good: nods, apart: stumbled, tries: 9, reach: 0.6, falls: 1, habits };
+  const early = grown(rand.fork("talk"), first, { ...mouth, env, good: telling, rules: TALK, learnt: learnt[0], many: drops + 1, reach: 0.55, most: 16 });
+  const feet = grown(rand.fork("feet"), "beat", { ...foot, env: { beat, word: early[0].line }, rules: taught(TREAD, early), learnt: learnt[1], many: drops + 1, most: 14 });
   // It turns about: the program is rewritten, and so are the rules it is rewritten by.
-  const turned = turnedAbout(early.at(-1).term), [saying, treading] = [changed(TALK, habits), changed(TREAD, habits)];
-  const late = grown(rand.fork("turned"), turned, { ...mouth, rules: [...saying.rules, LISTENS], learnt: learnt[0], many: turns + 1, reach: 0.6, most: 24 });
-  const treads = grown(rand.fork("steps"), feet.at(-1).term, { ...foot, env: { beat, word: late[0].line }, rules: treading.rules, learnt: learnt[1], many: turns + 1, most: 20 });
+  // (Out of the other mouth, unless by now that is where it was at first: whichever is further from there.)
+  const turned = turnedAbout(early.at(-1).term), other = { ...env, unsaid: SPEECH.back.make({}, say) }, [after] = [env, other].sort((a, b) => { const [x, y] = [a, b].map((e) => misheard(made(turned, { env: e, moves: SPEECH }), early[0].line)); return y - x; });
+  const [saying, treading] = [changed(TALK, habits), changed(TREAD, habits)];
+  const late = grown(rand.fork("turned"), turned, { ...mouth, env: after, good: eloquent, rules: [...saying.rules, ...LATER], learnt: learnt[0], many: turns + 1, reach: 0.6, most: 24 });
+  const treads = grown(rand.fork("steps"), feet.at(-1).term, { ...foot, env: { beat, word: late[0].line }, rules: taught(treading.rules, late), learnt: learnt[1], many: turns + 1, most: 20 });
   // (The kick keeps to the word it had, until it has turned about.)
   const talk = [...early, ...late], sub = { say: notes(flat ? "1:2" : "^1:2").with({ m: 0 }).loop(SENTENCE), tune };
   const low = talk.map(({ line }, k) => beneath(made(talk[Math.max(0, k - 1)].term, { env: { ...sub, unsaid: sub.say }, moves: SPEECH }), line, flat));

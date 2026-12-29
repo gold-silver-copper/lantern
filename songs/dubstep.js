@@ -50,6 +50,9 @@ const LIVES = {
   "the sub knew": "bare fog climb drop drop calm4? feint turned turned bare fold sings ash",
   "it takes it back": "fog climb drop drop remembers calm climb4 turned turned turned? fold sings ash",
   "it argues": "fog climb4? feint drop calm4 drop drop climb4 turned feint turned fold sings ash",
+  "straight to it": "climb drop drop calm drop4 bare turned4 turned climb4 turned fold ash",
+  "from out of nothing": "bare climb4 drop bare drop calm4? climb4 drop turned remembers4? turned sings fold ash",
+  "two parts of one song": "fog4 climb drop drop drop4 calm feint turned turned4 turned remembers? fold4 sings ash",
 };
 /** What comes down hard. */
 const HOT = /drop|turned|fold|sings|feint/;
@@ -139,7 +142,7 @@ export default function dubstep(rand) {
     players: {
       drums: drums("heavy", { level: -2.5, press: 0.4 }),
       ...Object.fromEntries([one, two, three].map((w) => [w, wobble(w, { level: { deep: -2.5, wub: -3.5, tear: -7 }[w] ?? -5, sub: 0, goes: k.goes })])),
-      low: sub808({ level: -10, drive: 1.2, ring: 8, grit: 0.35, duck: 0.7 }),
+      low: sub808({ level: -9, drive: 1.2, ring: 8, grit: 0.35, duck: 0.7 }),
       tune: rand.pick(k.sparse
         ? [epiano({ level: -3 }), flute({ level: -5, octave: 4, echo: -10 }), clean({ level: -4, echo: -12 }), voice("oo", { level: -6, echo: -10 })]
         : [supersaw({ level: -6, open: 5200 }), clean({ level: -4 }), voice("ah", { level: -6 }), piano({ level: -4 }), strings("violin", { level: -6, players: 4 }), epiano({ level: -3 })]),
