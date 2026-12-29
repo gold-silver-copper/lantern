@@ -34,9 +34,11 @@ const steps = (e, next) => next.at % 4 !== 0 && Math.abs(next.degree - e.degree)
  */
 export const MEANS = {
   // Out over everybody, in one breath.
-  sings: { loud: [0.8, 1.2], joins: steps, waits: 0.07, lingers: 0.12, clips: 0.95, force: [-0.35, 1, "swells"], rock: [-0.7, 1, "blooms"], bright: [-0.35, 0.6, "holds"], pitch: [0, -0.5, "scoops"] },
+  sings: { loud: [0.8, 1.2], joins: steps, waits: 0.07, lingers: 0.12, clips: 0.95, force: [-0.35, 1, "swells"], rock: [-0.7, 1, "blooms"], bright: [-0.35, 0.6, "holds"], pitch: [0, -0.5, "scoops"], air: [0.35, -0.5, "holds"], open: [-0.3, 0.6, "swells"] },
   // It leans on what hurts, and gives in.
-  aches: { loud: [0.72, 1.2], joins: sighs, waits: 0.13, lingers: 0.18, clips: 0.9, force: [-0.5, 1, "swells"], rock: [-1, 1, "blooms"], bright: [-0.6, 0.6, "falls"], pitch: [0, -1, "scoops"] },
+  aches: { loud: [0.72, 1.2], joins: sighs, waits: 0.13, lingers: 0.18, clips: 0.9, force: [-0.5, 1, "swells"], rock: [-1, 1, "blooms"], bright: [-0.6, 0.6, "falls"], pitch: [0, -1, "scoops"], air: [0.6, -0.3, "falls"], open: [-0.7, 0.5, "swells"] },
+  // At the top of one's lungs, until there is nothing left.
+  rages: { loud: [0.9, 1.15], waits: 0.05, lingers: 0.08, force: [-0.2, 1, "falls"], grit: [-0.2, 1, "grows"], open: [-0.3, 1, "falls"], pitch: [0, -1, "scoops"], air: [0, 0.8, "grows"] },
   // Look what I can do.
   shines: { loud: [0.76, 1.24], waits: 0.04, lingers: 0.07, clips: 0.6, force: [-0.25, 0.8, "holds"], rock: [-0.5, 0.7, "holds"], bright: [-0.1, 1, "holds"], pitch: [0, -0.4, "scoops"] },
   // One of several who talk: every note its weight, and nobody waits for anybody.

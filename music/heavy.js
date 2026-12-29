@@ -318,5 +318,5 @@ export function cries(rand, { meter = 4, sparse = false } = {}) {
     const words = bar.split(" "), up = 5 + rand.pick(0, 0, -2), left = (bar.endsWith("L") ? 2 : 1) * meter - words.filter((w) => w === "s").length / 2;
     const breath = { s: left, l: 1 / 2, L: 3 / 2 }[words.at(-1)];
     return [...words.map((w, i) => (w === "s" ? `${up - (i % 2)}:1/2` : `${up + 1}:${q(left - breath)}`)), `-:${q(breath)}`].join(" ");
-  }).join(" | "));
+  }).join(" | ")).means("rages");
 }
