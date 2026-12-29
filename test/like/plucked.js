@@ -37,10 +37,12 @@ const refs = fileURLToPath(new URL("../../refs/", import.meta.url));
 const run = (what, ...how) => { const { status, stderr } = spawnSync(what, how, { maxBuffer: 2 ** 28 }); if (status !== 0) throw new Error(`${what} ${how.join(" ")}: ${stderr}`); };
 async function fetched(url, file) {
   if (existsSync(file)) return file;
-  const answer = await fetch(url);
+  const get = async () => { const answer = await fetch(url); return [answer, answer.ok && new Uint8Array(await answer.arrayBuffer())]; };
+  // (A broken connection is tried once more; a refusal is not.)
+  const [answer, bytes] = await get().catch(async () => { await new Promise((go) => setTimeout(go, 5000)); return get(); });
   if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, new Uint8Array(await answer.arrayBuffer()));
+  writeFileSync(file, bytes);
   return file;
 }
 /** An archive opened in a folder of its own; the folder in it that `has` such a file. */
