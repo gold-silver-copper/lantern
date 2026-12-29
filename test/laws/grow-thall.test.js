@@ -1,0 +1,109 @@
+// Thall that rewrites itself: a riff is a program, each step of it can be followed, and the band is one body.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { rewritten } from "../../music/grow.js";
+import { STROKES, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
+import { random } from "../../music/random.js";
+import { perform, write } from "../../music/song.js";
+import thall, { material } from "../../songs/thall.js";
+
+const MANY = 100, numbers = Array.from({ length: MANY }, (_, i) => i + 1);
+const lived = numbers.map((n) => material(random(`thall/${n}`))), scenes = numbers.map((n) => [...write(thall, `thall/${n}`).form()]);
+const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
+const at = (line, test = () => true) => [...new Set(line.events.filter(test).map((e) => Math.round(4 * e.at)))].sort((a, b) => a - b);
+
+test("text says how far a string goes", () => {
+  assert.deepEqual(played("0-^^3-__6~0.V---").events.map((e) => [Number(e.at), Number(e.dur), e.semis, e.bend, !!e.slide]), [[0, 1, 0, 2, false], [1, 1, 3, -4, false], [2, 0.5, 6, undefined, true], [2.5, 0.25, 0, undefined, false], [3, 1, 0, -12, false]]);
+  assert.deepEqual(heard("0-x.3--^").map((e) => [e.at, e.long, e.fret, e.mute, e.bend]), [[0, 2, 0, false, 0], [2, 1, 0, true, 0], [4, 4, 3, false, 1]]);
+});
+
+test("whatever is done to a riff, it is eight bars, and its cell can be held in the head", () => {
+  const rand = random("programs");
+  for (let i = 0; i < 1500; i++) {
+    let term = "seed";
+    const seed = seeded(rand.fork(i % 30), { long: 5 + (i % 9), busy: i % 2 ? 0.42 : 0.22 });
+    for (let k = 0; k < 7; k++) term = rewritten(rand, term, rand.pick(STROKES), TURNS) ?? term;
+    const make = (t) => (typeof t === "string" ? seed : TURNS[t[0]].make(null, ...t.slice(1).map((x, k) => (k < TURNS[t[0]].terms ? make(x) : x))));
+    const x = make(term), said = JSON.stringify([seed.cell, term]);
+    assert.equal(x.text.length, 128, said);
+    assert.ok(x.cell.length >= 4 && x.cell.length <= 24 && heard(x.cell)[0].at === 0, said);
+    assert.match(x.text, /^[0-9a-nsxV][-0-9a-nsxV.^_~]*$/, said);
+    for (const e of heard(x.text)) assert.ok(Math.abs(e.bend) <= 12 && e.fret <= 24, said);
+  }
+});
+
+test("each step can be followed, and the last is far from the first", () => {
+  for (const [i, x] of lived.entries()) for (const [life, most] of [[x.slow, 0.32], [x.rush, 0.5], [x.late, 0.42], [x.left, 0.5]]) {
+    life.slice(1).forEach((step, k) => assert.ok(strange(step.line, life[k].line) <= most + 1e-9, `song ${i + 1}: ${step.by}`));
+  }
+  assert.ok(mean(lived.map((x) => strange(x.seed, x.late.at(-1).line))) > 0.5);
+  const still = lived.flatMap((x) => [x.slow, x.rush, x.late, x.left].flatMap((life) => life.slice(1)));
+  assert.ok(mean(still.map((x) => (x.by ? 0 : 1))) < 0.08, "it seldom stands still");
+});
+
+test("a hundred songs end in a hundred places", () => {
+  const last = lived.map((x) => x.left.at(-1).line), became = lived.map((x) => x.late.at(-1).line);
+  assert.ok(new Set(became.map((x) => x.text)).size === MANY && new Set(last.map((x) => x.text)).size >= 98);
+  assert.ok(mean(became.map((x, i) => strange(x, became[(i + 1) % MANY]))) > 0.6);
+});
+
+test("what is left is the riff itself with most of it gone", () => {
+  for (const [i, x] of lived.entries()) {
+    const riff = x.late.at(-1).line, bare = x.left[0].line;
+    assert.equal(kin(bare, riff), 1, `song ${i + 1}`);
+    assert.ok(heard(bare.text.slice(0, 48)).length < heard(riff.text.slice(0, 48)).length, `song ${i + 1}`);
+  }
+  assert.ok(mean(lived.map((x) => kin(x.left.at(-1).line, x.late.at(-1).line))) > 0.6, "and one still knows it");
+});
+
+test("who judges throws out what is random, what is a machine and what is a wall", () => {
+  const rand = random("planted"), busy = { void: 0.38, doom: 0.22, swarm: 0.5, ruin: 0.42 };
+  let better = 0;
+  for (const x of lived) {
+    const want = { busy: busy[x.kind] }, own = nods(x.late.at(-1).line.text, want);
+    // As many strokes of the same kinds, anywhere.
+    const said = heard(x.seed.text.slice(0, 48)).map((e) => e.said), chance = () => { const all = [...said, ...Array(48 - said.join("").length).fill(".")]; return rand.shuffle(all).join("") + rand.shuffle(all).join("").padEnd(80, "."); };
+    for (let k = 0; k < 10; k++) if (own > nods(chance(), want)) better++;
+    for (const dull of ["0---", "0-", "x", "0-------", "."]) assert.ok(own > nods(dull.repeat(128 / dull.length), want), `${x.late.at(-1).line.cell} is worse than ${dull}`);
+  }
+  assert.ok(better / (10 * MANY) > 0.95, `better than ${better} of ${10 * MANY} random riffs`);
+});
+
+test("guitars, bass and feet are one body, all song long", () => {
+  for (const [i, all] of scenes.entries()) for (const x of all) if (x.riff && x.bass) {
+    const where = `song ${i + 1}, ${x.name}`, struck = at(x.bass);
+    const guitars = new Set([...at(x.riff), ...(x.wall?.events.some((e) => e.chord) ? [] : at(x.wall))]);
+    assert.deepEqual(at(x.sub), struck, where);
+    if (x.name === "faster than one can follow") assert.deepEqual(at(x.riff), struck, where); else assert.deepEqual([...guitars].filter((k) => !struck.includes(k)), [], where);
+    for (const k of struck) assert.ok(guitars.has(k), `${where}: the bass is alone at ${k}`);
+    const neck = new Set([x.riff, x.wall].flatMap((line) => at(line, (e) => e.semis > 15)));
+    assert.deepEqual(at(x.drums, (e) => e.hit === "kick"), struck.filter((k) => !neck.has(k)), where);
+  }
+});
+
+test("the snare stays where one nods", () => {
+  for (const [i, all] of scenes.entries()) {
+    const nods = (x) => x.drums.bars().map((bar) => at(bar, (e) => e.hit === "snare" && e.vel === 1).join()), seen = new Set();
+    for (const x of all) if (x.heat >= 0.95 && x.name !== "one blow") {
+      const bars = nods(x), [half] = [["8"]];
+      for (const bar of bars) assert.ok(bar === bars[0] && (half.includes(bar) || bar === "4,12"), `song ${i + 1}, ${x.name}: ${bars.join(" | ")}`);
+      if (!["it breaks", "what is left"].includes(x.name)) seen.add(bars[0]);
+    }
+    assert.equal(seen.size, 1, `song ${i + 1}`);
+  }
+});
+
+test("nobody leaves his range, and a song is as long as one", () => {
+  for (const [i, all] of scenes.entries()) {
+    for (const x of all) for (const who of ["far", "lead"]) for (const e of x[who]?.events ?? []) assert.ok(e.degree >= -3 && e.degree <= 16, `song ${i + 1}, ${x.name}: ${who} at ${e.degree}`);
+    const s = perform(write(thall, `thall/${i + 1}`)), seconds = s.sounding / s.rate;
+    assert.ok(seconds >= 80 && seconds <= 240, `song ${i + 1} lasts ${seconds} s`);
+  }
+});
+
+test("rules are born, and what the riff has learnt the other hands do too", () => {
+  const own = new Set(STROKES.map((r) => r.name)), shared = (life) => life.filter((x) => x.by && own.has(x.by)).length;
+  assert.ok(mean(lived.map((x) => x.learnt.length)) > 2);
+  assert.ok(mean(lived.map((x) => shared(x.plates) + shared(x.echoes.flat()))) > 3);
+  assert.ok(lived.some((x) => x.late.some((step) => step.by?.includes(", and "))), "a rule that was born is used");
+});
