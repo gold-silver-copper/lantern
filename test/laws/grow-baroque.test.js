@@ -68,7 +68,7 @@ test("a hundred songs end in a hundred places, clean, and are written soon", () 
   for (let n = 1; n <= 100; n++) {
     const from = performance.now(), s = perform(write(baroque, `baroque/${n}`));
     times.push(performance.now() - from);
-    const last = s.sections.at(-2), own = s.events.filter((e) => e.f >= last.f && e.f < last.f + last.n);
+    const last = s.sections.findLast((x) => x.heat === 1 && x.name !== "close") ?? s.sections.at(-2), own = s.events.filter((e) => e.f >= last.f && e.f < last.f + last.n);
     ways.add(own.map((e) => `${e.p}:${e.midi}`).join(" "));
     if (s.kind === "concerto") continue;
     const beat = (f) => { let b = 0; while (b + 1 < s.at.length - 1 && s.at[b + 1] <= f + 400) b++; return Math.round(12 * s.meter * (b + (f - s.at[b]) / (s.at[b + 1] - s.at[b]))) / 12; };

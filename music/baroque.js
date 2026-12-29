@@ -26,12 +26,14 @@ export const FIGURES = {
 const over = (x) => x.map(({ semis, ...e }) => ({ ...e, degree: 6 - e.degree }));
 /** What a beat of a line is made of, quarters or thirds: a note that is no whole number of them limps. */
 const grid = (events) => (events.some((e) => e.dur.d === 3) ? 3 : 4);
+/** How many of them a note may last that is cut out of another: five would limp too. */
+const LENGTHS = new Set([1, 2, 3, 4, 6, 8]);
 /** The notes that last `least` beats or more, cut as a figure says. What a phrase ends on is left whole; a bar goes on into itself. */
 const divided = (x, name, least) => new Phrase(x.events.flatMap((e, i, all) => {
   const fine = grid(all), next = all[i + 1] ?? (x.len < 8 ? all[0] : null), gap = next ? next.degree - e.degree : 0, parts = next && e.dur >= least && FIGURES[name](Math.abs(gap));
   if (!parts) return [e];
   const whole = parts.reduce((n, p) => n + p.long, 0), way = Math.sign(gap) || 1;
-  if (parts.some((p) => !Number.isInteger(Number(e.dur.times(p.long * fine).over(whole))))) return [e];
+  if (parts.some((p) => !LENGTHS.has(Number(e.dur.times(p.long * fine).over(whole))))) return [e];
   let at = e.at;
   return parts.map((p, k) => {
     const dur = e.dur.times(p.long).over(whole), { semis, ...plain } = e, cut = { ...(p.step ? plain : e), at, dur, degree: e.degree + way * p.step, vel: k ? e.vel * 0.9 : e.vel };
@@ -64,12 +66,12 @@ export const DIMINUTIONS = [
 ];
 /** For what goes in threes. */
 export const GIGUED = [
-  cut("walks its leaps", "passes", ["one of", 1, 2 / 3], 1.2), cut("rolls", "rolls", 1, 1.2), cut("nods", "nods", 2 / 3), cut("steps on", "steps", 2 / 3), cut("takes its third along", "shares", 2 / 3),
+  cut("walks its leaps", "passes", ["one of", 1, 2 / 3], 1.2), cut("rolls", "rolls", 1, 1.2), cut("nods", "nods", 2 / 3), cut("steps on", "steps", 2 / 3), cut("takes its third along", "shares", 2 / 3), cut("knocks", "knocks", 2 / 3, 0.8), cut("leaps the octave", "leaps", 2 / 3, 0.8),
   { name: "reaches higher", from: "?x", to: ["reaches", "?x", ["one of", 1, 2]] },
 ];
 /** After it: the idea itself is turned about. */
 export const TRANSFORMATIONS = [
-  { name: "is stood on its head", from: "?x", to: ["over", "?x"] },
+  { name: "is stood on its head", from: "?x", to: ["over", "?x"], weight: 0.4 },
   { name: "is answered by its mirror", from: "?x", to: ["then", "?x", ["over", "?x"]], weight: 1.2 },
   { name: "begins in the mirror", from: "?x", to: ["then", ["over", "?x"], "?x"] },
   { name: "goes twice as fast", from: "?x", to: ["quick", "?x", ["one of", 1, -1, 2, -2, 4, -3]], weight: 1.2 },
@@ -82,7 +84,7 @@ export const TRANSFORMATIONS = [
   { name: "takes its own rhythm", from: ["then", "?x", "?y"], to: ["then", "?x", ["sung", "?y", "?x"]] },
   { name: "changes places", from: ["then", "?x", "?y"], to: ["then", "?y", "?x"] },
   { name: "is cut in the mirror too", from: ["divide", ["over", "?x"], "?f", "?n"], to: ["over", ["divide", "?x", "?f", "?n"]] },
-  { name: "forgets", from: ["?move", "?x"], to: "?x", weight: 0.4 },
+  { name: "forgets", from: ["?move", "?x"], to: "?x", weight: -0.6 },
 ];
 
 /** The degree that begins on each quarter of a beat, kept for every line: it is asked for again and again. */
@@ -101,7 +103,7 @@ export function apart(a, b) {
     const off = (d) => (x[i] === undefined || y[i] === undefined ? 1 : d === y[i] ? 0 : Math.min(0.8, 0.3 + 0.08 * Math.abs(d - y[i])));
     plain += off(x[i]); mirrored += off(6 - x[i]);
   }
-  return all ? Math.min(plain / all, 0.15 + mirrored / all) : 0;
+  return all ? Math.min(plain / all, 0.25 + mirrored / all) : 0;
 }
 
 /**
@@ -140,7 +142,7 @@ export function lineage(rand, line, { beats = 8, many = 8, threes = false, stage
     const born = life.length > 1 ? [{ name: "remembers", from: "?x", to: ["then", "?x", life[1].term] }] : [], said = sayable({ pace, ...taste });
     const next = grown(rand, life.at(-1).term, {
       env, habits, learnt, apart, moves: TURNED, rules: [...books.get(rules), ...born], many: 1 + Math.round((many - life.length) / (stages.length - i)),
-      near: [0.05, 0.5], reach: 0.55, falls: 1, tries: 18, good: (x) => said(x) + good(x),
+      near: [0.05, 0.5], reach: 0.6, falls: 1.6, tries: 32, good: (x) => said(x) + good(x),
     });
     life = [...life, ...next.slice(1)];
   });
