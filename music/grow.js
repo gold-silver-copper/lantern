@@ -136,6 +136,29 @@ export function undone(rule) {
   return { name: `${rule.name}, undone`, from: rule.to, to: rule.from };
 }
 
+/** Every number that is drawn when a rule is used, drawn now: this one's own. */
+const bent = (rand, to) => (!Array.isArray(to) ? to : to[0] === "one of" ? rand.pick(to.slice(1)) : to.map((x) => bent(rand, x)));
+/** One rule's words put in the place of another's: `?x` becomes what the first makes of it. */
+const within = (outer, inner) => (outer === "?x" ? inner : Array.isArray(outer) ? outer.map((x) => within(x, inner)) : outer);
+
+/**
+ * The rules one song is born with, out of its genre's: no two songs have the same. Some it
+ * never learnt (`lost`), some it does in one way of its own (`bent`), some are its alone, two
+ * rules grown into one (`born`); and to each it leans more or less. What its genre would not be
+ * itself without is in `keep`, by name. Each says by `kin` what has happened to it.
+ */
+export function rulebook(rand, rules, { lost = 3, bent: many = 3, born = 2, keep = [] } = {}) {
+  const spine = rules.filter((r) => keep.includes(r.name)), others = rand.shuffle(rules.filter((r) => !keep.includes(r.name)));
+  const left = others.slice(Math.min(lost, Math.max(0, others.length - 4))), free = left.filter((r) => !r.both && JSON.stringify(r.to).includes("one of"));
+  const own = new Set(free.slice(0, many)), whole = left.filter((r) => r.from === "?x" && Array.isArray(r.to));
+  const kids = Array.from({ length: whole.length > 3 ? born : 0 }, () => {
+    const [a, b] = rand.shuffle(whole);
+    return { name: `${a.name} and ${b.name}`, from: "?x", to: bent(rand, within(b.to, a.to)), weight: 1.6, kin: "born" };
+  });
+  const leans = (r) => ({ ...r, weight: (r.weight ?? 1) * rand.between(0.5, 1.6) });
+  return [...spine, ...left.map((r) => leans(own.has(r) ? { ...r, name: `${r.name}, its own way`, to: bent(rand, r.to), kin: "bent" } : r)), ...kids];
+}
+
 // ---- How far apart two lines are ----
 
 /** 0: the same; 1: nothing in common. By quarters of a beat: who is struck, and how high. */
@@ -167,15 +190,16 @@ export function singable(x) {
  * rule that did it, `step` how unlike it is to the one before, `far` to the first.
  * `near` is how small and how great a step may be; `reach` how far the last is to be.
  * `good` says how well a line does, `apart` how far two of them are from each other (0 to 1), where
- * more than time and pitch counts: a growl's mouth, a cut's text. `habits`, a Map from a rule's name to how often it was
+ * more than time and pitch counts: a growl's mouth, a cut's text. `falls` is how much worse than the
+ * line it comes from one may do: if nothing better comes to mind it stays as it is. `habits`, a Map from a rule's name to how often it was
  * used, may be one for several voices: what one has done the others are the likelier to do.
  * So may `learnt`, the rules that were born: hand it to another life, or to the same voice's
  * after the turning point, and that begins with what this one found out.
  */
-export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, most = 18, tries = 28, habits = new Map(), learnt = [] }) {
+export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, falls = Infinity, most = 18, tries = 28, habits = new Map(), learnt = [] }) {
   const ctx = { env, way, moves }, known = new Map(), first = made(start, ctx, known), life = [{ term: start, line: first, by: null, step: 0, far: 0 }];
   for (let k = 1; k < many; k++) {
-    const last = life.at(-1), wants = (reach * k) / (many - 1);
+    const last = life.at(-1), wants = (reach * k) / (many - 1), was = good(last.line, ctx);
     const all = [...rules, ...learnt];
     let best = null;
     for (let i = 0; i < tries; i++) {
@@ -183,8 +207,11 @@ export function grown(rand, start, { env, way = null, moves = MOVES, rules = RUL
       if (!term || size(term) > most) continue;
       const line = made(term, ctx, known), step = apart(line, last.line);
       if (step < near[0] || step > near[1]) continue;
+      // (The best that came to mind may still be a bad idea.)
+      const does = good(line, ctx);
+      if (does < was - falls) continue;
       const far = apart(line, first), been = life.slice(0, -1).some((x) => apart(x.line, line) < 0.05);
-      const score = good(line, ctx) - 3 * Math.abs(far - wants) - 0.03 * size(term) - (been ? 1.5 : 0) + 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)) + 0.4 * ((rule.weight ?? 1) - 1) + 0.3 * rand();
+      const score = does - 3 * Math.abs(far - wants) - 0.03 * size(term) - (been ? 1.5 : 0) + 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)) + 0.4 * ((rule.weight ?? 1) - 1) + 0.3 * rand();
       if (!best || score > best.score) best = { score, term, line, by: rule, step, far };
     }
     // (Nothing near enough was found: it stays as it is, and tries again from there.)
