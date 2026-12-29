@@ -1,8 +1,8 @@
 # Plucked strings and guitars: what was read, and what came of it
 
 Only what was opened is here; of the long theses, the chapters named. *Used* is in the players;
-*being tried* is written but not proven on recordings kept back. All of that but `clean` lies on the
-branch `inst/plucked-next`, and is stopped: see the end.
+*being tried* is written but not proven on recordings kept back. All of that but `clean` and the amplifier lies
+on the branch `inst/plucked-next`, and is stopped: see the end.
 
 ## The bridge that buzzes
 
@@ -77,8 +77,13 @@ branch `inst/plucked-next`, and is stopped: see the end.
   *Still to do:* our rigs.
 - **Guitar-TECHS (CC BY 4.0), [arXiv 2501.03720](https://arxiv.org/abs/2501.03720).** Direct signal and miked box at once: flat to 600 Hz, 5 dB down from 700 to 1600, up again to 5 kHz, then a cliff. Ours has its peak at 2.5 kHz.
   *Still to do:* our box.
-- **FreePats' FSBS and Karoryfer's guitars (CC0).** `clean` had been fitted to two players with the tone turned down and was dull over the ninth fret: 1.38 on two guitars it had never met. Fitted to the bridge pickup alone it is 1.08 on them.
-  *Being tried.*
+- **FreePats' FSBS and three guitars kept back (CC0; Geoff's CC BY 4.0).** `clean` had been fitted to two players of Guitar-TECHS
+  with the tone turned down as well, and was dull over the ninth fret. Fitted to FSBS' bridge pickup alone it is nearer to every
+  guitar that could be had (distance of `test/like.js`, before and after): Geoff's Guitar DI 10.2 and 8.0, never looked at
+  before; Black 14.0 and 10.4; Shinyguitar's pickup 16.4 and 13.3; FSBS itself 13.8 and 9.0. On open low strings it is further,
+  by 1 to 2.5 on Geoff's and Shinyguitar's. It costs the same.
+  *Undecided, on the branch `inst/plucked-clean`:* the two players it was taken from may well be further now, and Zenodo refuses
+  the Lab their notes. It needs a trim of 16 in place of 3.5.
 
 ## What we measure against, and by what leave
 
