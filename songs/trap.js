@@ -2,7 +2,7 @@
 // with holes in them. Four kinds of it, and in each everything after the first
 // hook is an edit of the hook.
 import { song, chords, hits, join, stack, rest, tune, answers, hats, low808, kicked, notes, RHYTHMS } from "../music/index.js";
-import { bell, clean, drums, guitar, lead, pad, pluck, sub808, sweeps, voice } from "../players/index.js";
+import { bell, clean, drums, guitar, haze, pluck, sub808, supersaw, sweeps, voice } from "../players/index.js";
 
 const KINDS = {
   // Cold: a bell, a flat second, much air.
@@ -10,21 +10,21 @@ const KINDS = {
     bpm: [134, 146], keys: ["phrygian", "harmonic", "minor"], rhythms: RHYTHMS.sparse, busy: 0.4, slide: 0.35, drive: 2.2, middle: 5,
     ways: [chords`i | i | VI | v`, chords`i | II | i | VII`, chords`i | iv | VI | v7`, chords`i7 | VI7 | i7 | II`],
     hook: (r) => r.pick([bell("dark", { level: -2, echo: -12 }), bell("keys", { level: -2 }), clean({ level: -3, octave: 4 })]),
-    bed: (r) => r.pick([voice("oh", { choir: true, octave: 3, level: -13 }), pad({ level: -12, open: 1000 })]),
+    bed: (r) => r.pick([voice("oh", { choir: true, octave: 3, level: -13 }), haze(r.pick("dark", "air"), { level: -12 })]),
   },
   // Bright and torn: everything in the red.
   rage: {
     bpm: [150, 160], keys: ["minor", "major", "lydian"], rhythms: RHYTHMS.quick, busy: 0.55, slide: 0.2, drive: 4.6, middle: 6,
     ways: [chords`VI | VII | i | i`, chords`i | VI | III | VII`, chords`IV | V | vi | I`],
-    hook: () => lead({ level: -6, open: 6500, detune: 0.013, voices: 7, drive: 1.8 }),
-    bed: () => pad({ level: -11, open: 2600, attack: 0.05 }),
+    hook: () => supersaw({ level: -6, open: 8000, detune: 0.42 }),
+    bed: () => haze("strings", { level: -12, attack: 0.05 }),
   },
   // The 808 is the singer: it slides, and the hats limp.
   drill: {
     bpm: [140, 145], keys: ["minor", "harmonic", "phrygian"], rhythms: RHYTHMS.broad, busy: 0.6, slide: 1, drive: 2.6, middle: 5, limp: 0.85,
     ways: [chords`i | i | VI | V`, chords`i | VI | iv | V`, chords`i | v | VI | iv`],
     hook: (r) => r.pick([pluck({ level: -4, octave: 4, bright: 0.5 }), clean({ level: -4 }), voice("oo", { level: -5, echo: -12 })]),
-    bed: () => pad({ level: -13, open: 900 }),
+    bed: () => haze("dark", { level: -12 }),
   },
   // A cowbell off a worn cassette.
   phonk: {

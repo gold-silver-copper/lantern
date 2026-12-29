@@ -4,7 +4,7 @@
 // many. It goes as far from home as it dares, and comes back, while somebody
 // else still plays what it had become.
 import { song, chords, hits, tape, join, stack, tune, best, under, answers, riffs, stomped, kicked, low808, hats, RHYTHMS } from "../music/index.js";
-import { bass, bell, cello, choir, clean, clarinet, drums, epiano, flute, guitar, harp, marimba, pad, piano, pluck, reese, strings, sub808, sweeps, vibraphone, viola, violin } from "../players/index.js";
+import { bass, bell, cello, choir, clean, clarinet, drums, epiano, flute, guitar, harp, haze, marimba, piano, pluck, reese, strings, sub808, sweeps, vibraphone, viola, violin } from "../players/index.js";
 
 /** What can be done to a tune, by what one would call it. */
 const EDITS = {
@@ -81,7 +81,7 @@ export default function living(rand) {
   return song({
     title: `${rand.pick("a", "the", "one", "every")} ${rand.pick("slow", "small", "second", "patient", "salt", "green", "moving")} ${rand.pick("animal", "river", "garden", "engine", "weather", "letter", "tooth", "tide")}`,
     kind, bpm: rand.int(...k.bpm), key: `${rand.pick("c", "d", "e", "f", "g", "a")} ${k.mode ?? rand.pick("minor", "dorian", "minor", "mixolydian")}`,
-    players: { ...k.players, tune: LEADS[kind](rand), other: OTHERS(rand), bed: rand.pick(() => pad({ level: -11 }), () => choir({ level: -12 }), () => strings("viola", { level: -11, octave: 3 }))(), air: sweeps({ level: -8 }) },
+    players: { ...k.players, tune: LEADS[kind](rand), other: OTHERS(rand), bed: rand.pick(() => haze(rand.pick("warm", "strings", "glass"), { level: -11 }), () => choir({ level: -12 }), () => strings("viola", { level: -11, octave: 3 }))(), air: sweeps({ level: -8 }) },
     master: { loud: 0, room: 2.8, dark: 0.38, echo: 0.75, top: -2 },
   }, function* () {
     yield { name: "a seed", bars: 8, heat: 0.4, over: first, tune: theme, bed: first };

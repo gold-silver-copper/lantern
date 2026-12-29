@@ -2,7 +2,7 @@
 // dirty room. Few notes, and they lean on the step over home. Four kinds: a
 // chapel under an 808, a tape dragged slower, a hex, and a tape going bad.
 import { song, chords, hits, tape, join, stack, rest, tune, notes, under, beneath, hats, low808, kicked } from "../music/index.js";
-import { bell, choir, churchbell, clean, drums, lead, organ, pad, reese, strings, sub808, sweeps, tubular, voice, witch } from "../players/index.js";
+import { bell, choir, churchbell, clean, drums, haze, lead, organ, reese, strings, sub808, sweeps, tubular, voice, witch } from "../players/index.js";
 
 const SPARSE = [[3, -1], [-1, 1, 2], [2, 2], [1, 1, -2], [3 / 2, 1 / 2, -2], [-2, 2], [4]];
 const SPELLS = [["black", "white", "salt", "ash", "bone", "silver", "drowned"], ["velvet", "chapel", "ritual", "teeth", "lace", "hours", "sister", "altar", "milk"]];
@@ -23,7 +23,7 @@ const KINDS = {
     const beat = (low) => stack(kicked(low), hits({ snare: "--------X-------" }).loop(low.len));
     return {
       bpm: rand.int(62, 74), mode: rand.pick("minor", "phrygian", "harmonic"),
-      players: { drums: drums("machine", { level: -3, room: -9 }), low: sub808({ level: -4, drive: 3.4, ring: 2.4, grit: 1.3 }), sung: choir({ level: -5, octave: 4 }), other: strings("viola", { level: -8, octave: 4 }), pipes: organ("full", { level: -9, octave: 3 }), bell: churchbell({ level: -7, octave: 3 }), haze: pad({ level: -15, open: 700, room: -3 }), air: sweeps({ level: -8 }) },
+      players: { drums: drums("machine", { level: -3, room: -9 }), low: sub808({ level: -4, drive: 3.4, ring: 2.4, grit: 1.3 }), sung: choir({ level: -5, octave: 4 }), other: strings("viola", { level: -8, octave: 4 }), pipes: organ("full", { level: -9, octave: 3 }), bell: churchbell({ level: -7, octave: 3 }), haze: haze("dark", { level: -15, room: -3 }), air: sweeps({ level: -8 }) },
       *form() {
         yield { name: "a hymn", bars: 8, heat: 0.44, over: way, sung: hymn, pipes: way, bell: way.roots().filter((e, i) => i % 4 === 0) };
         yield { name: "one bar under", bars: 8, heat: 0.8, over: way, sung: left(4), other, low: grave(4), drums: beat(grave(4)), pipes: way };
@@ -44,7 +44,7 @@ const KINDS = {
     const worn = tape(hits({ kick: "X-----x---X-----", snare: "--------X-------", hat: "x-x-x-x-x-x-x-x-" }), "break", { bpm: 96, worn: 1, room: 0.7 });
     return {
       bpm: rand.int(60, 70), mode: rand.pick("phrygian", "minor", "hijaz"), swing: 0.56,
-      players: { drums: drums("machine", { level: -4, room: -12 }), tape: drums("break", { level: -9, room: -10 }), low: sub808({ level: -4, drive: 3, ring: 2.6, grit: 1.2, glide: 0.14 }), tune: rand.pick(() => lead({ level: -7, voices: 5, detune: 0.016, open: 2600, room: -6 }), () => bell("dark", { level: -5, room: -6 }), () => clean({ level: -5, room: -4 }))(), haze: rand.pick(() => choir({ level: -13, room: -3 }), () => pad({ level: -12, open: 800, room: -3 }))(), voice: witch({ level: -8, room: -4, echo: -8 }), air: sweeps({ level: -8 }) },
+      players: { drums: drums("machine", { level: -4, room: -12 }), tape: drums("break", { level: -9, room: -10 }), low: sub808({ level: -4, drive: 3, ring: 2.6, grit: 1.2, glide: 0.14 }), tune: rand.pick(() => lead({ level: -7, voices: 5, detune: 0.016, open: 2600, room: -6 }), () => bell("dark", { level: -5, room: -6 }), () => clean({ level: -5, room: -4 }))(), haze: rand.pick(() => choir({ level: -13, room: -3 }), () => haze(rand.pick("dark", "air", "glass"), { level: -12, room: -3 }))(), voice: witch({ level: -8, room: -4, echo: -8 }), air: sweeps({ level: -8 }) },
       *form() {
         yield { name: "haze", bars: 4, heat: 0.44, over: way, haze: way, tune: theme.take(16), low: way.roots().take(16) };
         yield { name: "walking", bars: 8, heat: 0.86, over: way, haze: way, tune: theme, low, drums: beat, air: hits({ boom: "x" }, 32) };
@@ -83,7 +83,7 @@ const KINDS = {
     const beat = (n) => stack(blows(lost(n), "kick").loop(32), hits({ clap: "--------X-------", hat: "x-x-x-x-x-x-x-x-" }).loop(32));
     return {
       bpm: rand.int(70, 84), mode: rand.pick("minor", "phrygian"),
-      players: { drums: drums("machine", { level: -3, press: 0.7, room: -14 }), low: sub808({ level: -4, drive: 5, ring: 1.4, grit: 1.6 }), tune: lead({ level: -6, shape: "square", voices: 3, open: 2400, room: -9 }), ghost: bell("glass", { level: -8, room: -5, echo: -9 }), haze: pad({ level: -10, open: 900, room: -4 }), hiss: drums("break", { level: -12 }), air: sweeps({ level: -8 }) },
+      players: { drums: drums("machine", { level: -3, press: 0.7, room: -14 }), low: sub808({ level: -4, drive: 5, ring: 1.4, grit: 1.6 }), tune: lead({ level: -6, shape: "square", voices: 3, open: 2400, room: -9 }), ghost: bell("glass", { level: -8, room: -5, echo: -9 }), haze: haze("air", { level: -10, room: -4 }), hiss: drums("break", { level: -12 }), air: sweeps({ level: -8 }) },
       *form() {
         const noise = tape(hits({ hat: "x-x-x-x-x-x-x-x-", ride: "x---x---x---x---" }), "break", { bpm: 80, worn: 1, room: 0.9 }).crush(14);
         yield { name: "a tape", bars: 8, heat: 0.46, over: way, tune: theme, haze: way, hiss: noise };

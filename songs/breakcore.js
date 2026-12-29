@@ -3,7 +3,7 @@
 // A way of cutting two bars is kept and said again like a riff. Over it, a tune
 // one could whistle at half its speed.
 import { song, chords, hits, tape, join, stack, rest, tune, answers, notes, RHYTHMS } from "../music/index.js";
-import { bell, clean, drums, lead, pad, pluck, reese, sub808, sweeps, voice } from "../players/index.js";
+import { acid, bell, clean, drums, haze, lead, pluck, reese, stab, sub808, supersaw, sweeps, voice } from "../players/index.js";
 
 const BREAKS = [
   hits({ kick: "X-x-------xx---- X-x-------x-----", snare: "----X--o-o--X--o -o--X--o-o----X-", ride: "x-x-x-x-x-x-x-x-" }),
@@ -17,7 +17,7 @@ const KINDS = {
   melodic: {
     bpm: [168, 182], keys: ["minor", "dorian", "major"], rhythms: RHYTHMS.sung, wild: 0.45,
     ways: [chords`VI7 | VII | v7 | i7`, chords`i9 | VI7 | III | VII`, chords`iv7 | v7 | i9 | VI7`, chords`IV7 | V | iii7 | vi7`],
-    tune: (r) => r.pick([bell("glass", { level: 0 }), pluck({ level: -2, octave: 4, bright: 0.7 }), lead({ level: -4, detune: 0.012, voices: 7, open: 4600 })]), low: () => reese({ level: -7, open: 800 }),
+    tune: (r) => r.pick([bell("glass", { level: 0 }), pluck({ level: -2, octave: 4, bright: 0.7 }), supersaw({ level: -4, open: 6500 })]), low: () => reese({ level: -7, open: 800 }),
   },
   // Sugar at 200: a square wave, major, and no mercy.
   sugar: {
@@ -29,7 +29,7 @@ const KINDS = {
   dark: {
     bpm: [174, 190], keys: ["phrygian", "minor", "harmonic", "hijaz"], rhythms: RHYTHMS.broad, wild: 0.7,
     ways: [chords`i | II | i | VII`, chords`i | VI | iv | II`, chords`i | i | II | v`],
-    tune: (r) => r.pick([voice("oo", { choir: true, level: -3 }), bell("dark", { level: 0 }), clean({ level: -2 })]), low: () => reese({ level: -5, open: 1100, drive: 4 }),
+    tune: (r) => r.pick([voice("oo", { choir: true, level: -3 }), bell("dark", { level: 0 }), clean({ level: -2 })]), low: (r) => r.pick(reese({ level: -5, open: 1100, drive: 4 }), acid({ level: -4, res: 0.9, drive: 3.4 })),
   },
   // Off beats and sound-system bass, at twice the speed anyone asked for.
   ragga: {
@@ -98,8 +98,8 @@ export default function breakcore(rand) {
       stomp: drums("gabber", { level: -9, press: 0 }),
       low: k.low(rand),
       tune: k.tune(rand),
-      other: k.skank ? lead({ level: -8, voices: 4, open: 2600, echo: -13, octave: 3 }) : rand.pick([bell("box", { level: -5 }), pluck({ level: -6, bright: 0.85, octave: 3 }), lead({ level: -9, shape: "square", voices: 3, open: 3000 })]),
-      bed: pad({ level: -9, open: 1900 }),
+      other: k.skank ? stab(rand.pick("organ", "rave"), { level: -7, echo: -13, octave: 3 }) : rand.pick([bell("box", { level: -5 }), pluck({ level: -6, bright: 0.85, octave: 3 }), lead({ level: -9, shape: "square", voices: 3, open: 3000 })]),
+      bed: haze(rand.pick("warm", "strings", "air"), { level: -9 }),
       word: voice(rand.pick("ah", "ee", "oh"), { level: -6 }),
       air: sweeps({ level: -7 }),
     },

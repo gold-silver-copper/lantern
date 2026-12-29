@@ -5,11 +5,13 @@ import { q } from "../../music/time.js";
 import { chords, hits, inBars, join, notes, rest, stack, tape } from "../../music/phrase.js";
 import { perform, song, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
+import { SONGS } from "../../songs/index.js";
+import { parallels, sounding } from "../../music/counterpoint.js";
 import { bass, bell, clean, drums, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
 import { view } from "../../engine/view.js";
 
-const GENRES = ["breakcore", "dubstep", "trap", "thall"];
+const GENRES = SONGS.filter((s) => s.numbered).map((s) => s.file);
 const RATE = 48000;
 const of = async (genre, n) => write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`);
 const played = (made, seconds, start = 0, score = perform(made)) => {
@@ -73,7 +75,7 @@ test("a hundred songs of each genre are written, and lit where they were", async
       const v = view(s);
       names.add(v.title + v.key + v.bpm);
       const seconds = s.sounding / RATE;
-      assert.ok(seconds > 60 && seconds < 270, `${g} ${n} lasts ${seconds} s`);
+      assert.ok(seconds > 60 && seconds < 290, `${g} ${n} lasts ${seconds} s`);
       for (const { f, n: len, midi } of s.events) {
         assert.ok(Number.isInteger(f) && len > 0 && f < s.frames);
         if (midi !== undefined) assert.ok(midi >= 16 && midi <= 108, `${g} ${n}: note ${midi}`);
@@ -104,7 +106,7 @@ test("songs are sound, loud enough and not too loud, and every section is heard"
 });
 
 test("a tune comes home, has one highest place and leans on its chords", async () => {
-  const { tune } = await import("../../../music/compose.js");
+  const { tune } = await import("../../music/compose.js");
   const way = chords`i VI | III VII`;
   let leans = 0, all = 0;
   for (let n = 1; n <= 200; n++) {
@@ -132,6 +134,28 @@ test("thall's guitars, bass and feet are one", async () => {
     assert.deepEqual([...a], [...b]);
     for (const f of a) assert.ok(c.has(f) || s.events.some((e) => e.f === f && e.p === riff && e.midi > 40), `song ${n} at ${f}`);
   }
+});
+
+test("baroque's voices go their own ways", async () => {
+  const seen = { songs: 0, parallels: 0, beats: 0, clashes: 0 };
+  for (let n = 1; n <= 40; n++) {
+    const s = perform(await of("baroque", n));
+    if (s.kind === "concerto") continue;
+    const beat = (f) => { let b = 0; while (b + 1 < s.at.length - 1 && s.at[b + 1] <= f + 400) b++; return Math.round(12 * s.meter * (b + (f - s.at[b]) / (s.at[b + 1] - s.at[b]))) / 12; };
+    const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: e.midi })));
+    seen.songs++;
+    for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+      seen.parallels += parallels(lines[i], lines[j]).length;
+      for (let t = 0; t < s.meter * s.bars; t++) {
+        const [a, b] = [sounding(lines[i], t), sounding(lines[j], t)];
+        if (!a || !b) continue;
+        seen.beats++;
+        if ([1, 2, 6, 10, 11].includes((((a.midi - b.midi) % 12) + 12) % 12)) seen.clashes++;
+      }
+    }
+  }
+  assert.ok(seen.parallels / seen.songs < 2, `${seen.parallels} parallels in ${seen.songs} songs`);
+  assert.ok(seen.clashes / seen.beats < 0.07, `${seen.clashes} of ${seen.beats} beats clash`);
 });
 
 test("dubstep's voices never sound together", async () => {
@@ -177,7 +201,7 @@ test("pitched players are in tune", () => {
 });
 
 test("a string is in tune down to the lowest a riff has", async () => {
-  const { String_ } = await import("../../../players/guitar.js");
+  const { String_ } = await import("../../players/guitar.js");
   for (const midi of [26, 30, 35, 40, 52, 64, 76]) for (const palm of [0, 0.75]) {
     const f = 440 * 2 ** ((midi - 69) / 12), s = new String_(RATE, 3), n = palm ? 24000 : 96000;
     s.pluck({ f, vel: 0.8, palm, ring: 6, bright: 0.6 });

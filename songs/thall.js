@@ -3,7 +3,7 @@
 // hands stay in plain time above it. Far over all that, somebody plays a slow,
 // clean tune in a very large room.
 import { song, chords, hits, join, stack, rest, tune, riffs, riff, stomped, RHYTHMS } from "../music/index.js";
-import { bass, bell, clean, drums, guitar, pad, sub808, sweeps, voice } from "../players/index.js";
+import { bass, bell, clean, drums, guitar, haze, sub808, sweeps, voice } from "../players/index.js";
 
 const KINDS = {
   // As it began: space, and something enormous moving about in it.
@@ -65,7 +65,7 @@ export default function thall(rand) {
       sub: sub808({ level: -11, drive: 1.3, ring: 2.5, grit: 0.2, duck: 0.5 }),
       far: clean({ level: -5, octave: 4 }),
       lead: rand.pick([guitar("lead", { level: -3 }), guitar("lead", { level: -3 }), voice("oo", { choir: true, level: -4 })]),
-      bed: rand.pick([pad({ level: -13, open: 1200, room: -7 }), voice("ah", { choir: true, octave: 3, level: -15, room: -6 })]),
+      bed: rand.pick([haze(rand.pick("dark", "glass"), { level: -13, room: -7 }), voice("ah", { choir: true, octave: 3, level: -15, room: -6 })]),
       keys: bell("dark", { level: -5, room: -5, echo: -9 }),
       air: sweeps({ level: -7 }),
     },

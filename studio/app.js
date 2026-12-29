@@ -182,7 +182,7 @@ addEventListener("keydown", (e) => {
 });
 
 for (const { file } of SONGS) {
-  const b = Object.assign(document.createElement("button"), { type: "button", textContent: file.replace("-", " ") });
+  const b = Object.assign(document.createElement("button"), { type: "button", textContent: file.replaceAll("-", " ") });
   b.dataset.name = file;
   b.onclick = () => go(file, file === at.name ? at.number : 1);
   by("genres").append(b);
