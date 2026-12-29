@@ -297,9 +297,9 @@ export const tonewheels = ({ bars = "888000000", spin = 0, ping = 0.6, drive = 0
           if (sounds) keys[kept++] = key;
         }
         keys.length = kept;
-        const was = foot.push;
+        const was = foot.push ** 2;
         foot.pass(n, n / rate);
-        const more = foot.push - was, push = 0.35 + 1.6 * drive, even = 0.62 / push ** 0.6, hiss = kept ? 0.0006 : 0;
+        const more = foot.push ** 2 - was, push = 0.35 + 1.6 * drive, even = 0.62 / push ** 0.6, hiss = kept ? 0.0006 : 0;
         for (let i = 0; i < n; i++) {
           // The valve leans one way: what is loud turns warm before it turns rough.
           let y = mix[i] * 0.3 * push * (was + (more * i) / n) + hum.next() * hiss;

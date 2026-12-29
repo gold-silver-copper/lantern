@@ -39,7 +39,7 @@ const SIGNS = (rand, tune) => rand.pick(
   // A great gong, and a voice under it.
   () => ({ is: "something shuts", who: tamtam({ level: 0 }), says: () => notes("1:8!") }),
   // The lowest key of a piano, and the one beside it.
-  () => ({ is: "two keys", who: piano({ level: 0, octave: 2, room: -4, worn: 0.6, pedal: true }), says: (n) => notes(n ? "1:1! 2:3! 1:4!" : "1:2! 2:6!") }),
+  () => ({ is: "two keys", who: piano({ level: 0, octave: 2, room: -4, worn: 0.6 }), says: (n) => notes(n ? "1:1! 2:3! 1:4!" : "1:2! 2:6!").how({ rings: [1] }) }),
 )();
 
 /** Whoever has the tune. Real voices seldom: one in six is enough. */

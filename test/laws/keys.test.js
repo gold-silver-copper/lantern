@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clavinet, epiano, harpsichord, piano } from "../../players/keys.js";
 import { accordion, bandoneon, organ, tonewheels } from "../../players/organs.js";
-import { RATE, bright, heard, off, rms, sine } from "./heard.js";
+import { RATE, RINGS, bright, heard, off, rms, sine } from "./heard.js";
 
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 const strings = { piano: piano(), harpsichord: harpsichord(), front: harpsichord({ stop: "front" }), full: harpsichord({ stop: "full" }), lute: harpsichord({ stop: "lute" }), clavinet: clavinet(), epiano: epiano({ tremolo: 0 }) };
@@ -35,7 +35,7 @@ test("dampers: a key let go is still soon, unless the pedal is down; and all is 
     assert.ok(rms(x, 3, 3.5) < 1e-4, `${name} is not silent`);
   }
   for (const make of [piano, epiano]) {
-    const x = mono(heard(make({ pedal: true }), [{ midi: 48, n: RATE / 4 }, { midi: 67, at: 1.5, n: RATE / 4 }], 2.6));
+    const x = mono(heard(make(), [{ midi: 48, n: RATE / 4, how: RINGS }, { midi: 67, at: 1.5, n: RATE / 4, how: RINGS }], 2.6));
     assert.ok(rms(x, 1.1, 1.4) > 0.15 * rms(x, 0.1, 0.25), "the pedal holds it");
     assert.ok(sine(x, hz(48), 2.1, 2.5) < 0.2 * sine(x, hz(48), 1, 1.4), "and lets it go for the next chord");
   }

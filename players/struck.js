@@ -112,19 +112,22 @@ export const block = () => new Float64Array(128);
  * stroke, and whether it is still held. A note may be several (`part`): a harpsichord's strings, a
  * vibraphone's bar and what its tube hears. `make(m, part, event)` gives one, still: `{ bank, ... }`.
  * `damper(m)` says how soon it dies once let go of: seconds to -60 dB, and the pitch (Hz) over which
- * sooner; or nothing, if it has none. `lands()` is told when one falls. With `pedal` they wait for the next chord.
+ * sooner; or nothing, if it has none. `lands()` is told when one falls. While the `pedal` is down they wait for the next chord.
  */
 export class Keys {
-  constructor(rate, { make, damper = () => null, lands = () => {}, pedal = false }) {
-    Object.assign(this, { rate, make, damper, lands, pedal });
-    this.all = []; this.last = -Infinity;
+  constructor(rate, { make, damper = () => null, lands = () => {} }) {
+    Object.assign(this, { rate, make, damper, lands });
+    this.all = []; this.last = -Infinity; this.pedal = false;
   }
-  /** Before the strokes of a chord at frame `f`: the pedal comes up for a moment. Whether it did. */
-  chord(f) {
-    const up = this.pedal && f - this.last > 0.03 * this.rate;
+  /** Before a stroke: with the first of a chord the pedal comes up, and goes down again if its gesture `rings` asks for that. Whether it moved. */
+  chord({ f, how }) {
+    const moves = f - this.last > 0.03 * this.rate;
     this.last = f;
-    if (up) for (const key of this.all) if (!key.held) this.fall(key);
-    return up;
+    if (moves) {
+      for (const key of this.all) if (!key.held) this.fall(key);
+      this.pedal = asks(how?.rings, 0) > 0.2;
+    }
+    return moves;
   }
   /** Strikes a note with the push that `force(key)` gives; no mode is met twice alike, but `by` more or less. */
   strike(e, force, by, part = 0) {
@@ -181,7 +184,7 @@ export class Case {
 }
 
 /** The longest a mallet stays (s). */
-const LONGEST = 0.03;
+const LONGEST = 0.05;
 /**
  * The push of a mallet (N, a sample each) that comes at `speed` m/s: `mass` kg
  * on a spring of `stiff` N/m^power (Hertz) that keeps some of what squeezes it
@@ -256,7 +259,9 @@ export const THINGS = {
   kempul: { at: 43, modes: [[1, 1, 9, 0, 0.5, 0.004], [1.917, 0.8, 6, 0, 0.5], [2, 0.22, 4.5, 0, 0.5], [5.8, 0.2, 2.4, 0, 0.5], [6.3, 0.16, 2, 0, 0.5], [6.67, 0.14, 1.8, 0, 0.5], [8.27, 0.1, 0.8, 0, 0.5], [8.85, 0.08, 0.7, 0, 0.5], [10.3, 0.06, 0.6, 0, 0.5]], mallet: [0.25, 0.003, -0.5, 2.5], octave: 3, level: -6, room: -14, trim: -8.6 },
 };
 /** What one with a mallet can be asked for. */
-const CAN = { bright: "the mallet's head: on its soft side, twice as long on the thing, to a hard one half as long" };
+const CAN = { bright: "the mallet's head: yarn, five times as long on the thing if that can still ring it, to bare wood, a fifth as long" };
+/** And where there are dampers. */
+const VIBES = { ...CAN, rings: "the pedal: down over a fifth, until the next stroke" };
 /** How hard a mallet comes at full loudness (m/s). */
 const SPEED = 3;
 
@@ -265,9 +270,11 @@ export function mallet([mass, contact, lean, power], times, vel) {
   const lies = contact * times ** lean;
   return { speed: SPEED * vel, mass, power, stiff: ((power + 1) * mass) / (2 * (lies / 2.9) ** (power + 1)), keeps: 0.2 };
 }
+/** The seconds a mallet that lies there for `lies` does so with the head that is asked for: on what sounds at `f` no longer than one swing. */
+const headed = (lies, { how }, f) => Math.min(lies / 5 ** asks(how?.bright, 0), Math.max(lies, 1 / f));
 /** What a stroke gives a thing `times` as high as the one its mallet is said for, against a full one. No two lie there as long. */
 function stroke({ mallet: [mass, contact, lean, power], even = 0 }, times, e, hard, rate) {
-  const lies = (contact / hard / 2 ** asks(e.how?.bright, 0)) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
+  const lies = headed(contact / hard, e, hz(e.midi)) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
   // (What rings short is struck a little harder, that no end of the keys is lost: `even`.)
   const by = times ** even / (rate * mass * SPEED * 1.8);
   return blow(mallet([mass, lies, lean, power], times, clamp(e.vel, 0.02, 1)), rate).map((x) => x * by);
@@ -280,10 +287,10 @@ function stroke({ mallet: [mass, contact, lean, power], even = 0 }, times, e, ha
 const [ONE, BEATS, SWELLS] = [[[0, 1, 1, 1]], [[-0.3, 0.68, 1, 1], [0.7, 0.32, 0.85, 1]], [[-0.5, 0.5, 1, 1], [0.5, 0.5, 0.93, -0.88]]];
 
 /**
- * What plays one of `THINGS`, a bar a note: struck again it is the same bar, and what rings goes on. With `pedal` nothing is damped;
- * a `motor` turns so many times a second (0: its discs stand open).
+ * What plays one of `THINGS`, a bar a note: struck again it is the same bar, and what rings goes on.
+ * A `motor` turns so many times a second (0: its discs stand open).
  */
-export const struck = (it) => ({ ring = 1, hard = 1, motor = 5.2, pedal = false, wide = 0.5, ...strip } = {}) => player(({ rate }) => {
+export const struck = (it) => ({ ring = 1, hard = 1, motor = 5.2, wide = 0.5, ...strip } = {}) => player(({ rate }) => {
   const swings = motor ? it.motor ?? 0 : 0, base = hz(it.at), pairs = it.pair ? [[-it.pair / 2, 0.55], [it.pair / 2, 0.45]] : [[0, 1]];
   const as = (m) => (m < 48 ? { ...it, ...it.low } : it);
   const box = new Case(rate, it.body), grain = new Noise(7), web = new Noise(8), [a, b] = [block(), block()];
@@ -304,10 +311,10 @@ export const struck = (it) => ({ ring = 1, hard = 1, motor = 5.2, pedal = false,
     });
     return { bank: new Bank(rate, modes), times };
   };
-  const bars = new Keys(rate, { make, damper: () => it.stops && !pedal && [it.stops, 3000] });
+  const bars = new Keys(rate, { make, damper: () => it.stops && [it.stops, 3000] });
   let turns = 0;
   return {
-    note(e) { for (const part of parts) bars.strike(e, ({ times }) => stroke(as(e.midi), times, e, hard, rate), part ? 0.05 : 0.22, part); },
+    note(e) { bars.chord(e); for (const part of parts) bars.strike(e, ({ times }) => stroke(as(e.midi), times, e, hard, rate), part ? 0.05 : 0.22, part); },
     run(L, R, from, to) {
       const n = to - from, was = turns;
       turns = (turns + (motor * n) / rate) % 1;
@@ -328,7 +335,7 @@ export const struck = (it) => ({ ring = 1, hard = 1, motor = 5.2, pedal = false,
       box.run(L, R, from, to);
     },
   };
-}, { ...it, ...strip }, it.fixed ? undefined : CAN);
+}, { ...it, ...strip }, it.fixed ? undefined : it.stops ? VIBES : CAN);
 
 export const { marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, templebell, bowl, saron, bonang, gong, kempul } = Object.fromEntries(Object.entries(THINGS).map(([kind, it]) => [kind, struck(it)]));
 
