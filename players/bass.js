@@ -229,6 +229,8 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
     note(e) {
       to = hz(e.midi);
       if (!tied) f = to;
+      // (Its filters move by the song's clock, wherever the song was begun.)
+      t = e.f;
       [left, vel, tied, hot] = [e.n, e.vel, !!e.slide, e.heat]; seen.pitch = e.midi;
     },
     run(L, R, from, end) {
