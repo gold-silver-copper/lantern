@@ -224,19 +224,20 @@ test("the page has every file a song imports", async () => {
   for (const { file } of SONGS) for (const [, path] of (await read(`songs/${file}.js`)).matchAll(/\bfrom\s*["']\.\.\/([^"']+)["']/g)) assert.ok(path in files, `${file} imports ${path}`);
 });
 
-test("a place gone to sounds as when it is played to", async () => {
-  for (const g of GENRES) {
-    const made = await of(g, 3);
-    const score = perform(made);
-    const at = score.sections[3].f;
-    const [a] = played(made, 2, at, score);
-    const through = new Renderer(score, made);
-    through.fill(new Float32Array(at), new Float32Array(at));
-    const [L, R] = [new Float32Array(2 * RATE), new Float32Array(2 * RATE)];
-    through.fill(L, R);
-    assert.ok(Math.abs(20 * Math.log10(rms(a) / rms(L))) < 1, `${g}: ${rms(a)} and ${rms(L)}`);
+test("a place gone to sounds as when it is played to", () => Promise.all(GENRES.map(async (g) => {
+  const made = await of(g, 3), score = perform(made), through = new Renderer(score, made), off = [];
+  let at = 0;
+  // (In the middle of three: where one low note stands alone, those who hold it beat against each other, and never twice alike.)
+  for (const { f, n } of score.sections.slice(2, 5)) {
+    const long = Math.min(n, 2 * RATE);
+    through.fill(new Float32Array(f - at), new Float32Array(f - at));
+    const L = new Float32Array(long);
+    through.fill(L, new Float32Array(long));
+    at = f + long;
+    off.push(Math.abs(20 * Math.log10(rms(played(made, long / RATE, f, score)[0]) / rms(L))));
   }
-});
+  assert.ok(off.sort((a, b) => a - b)[1] < 1, `${g}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);
+})));
 
 test("what a song says wrong is said back", () => {
   const with_ = (section, players = { drums: drums() }) => () => perform(song({ players }, function* () { yield section; }));

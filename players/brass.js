@@ -9,7 +9,7 @@
 // trumpet's lowest notes is 20 dB under its strongest.
 
 import { chosen } from "./dsp.js";
-import { curve, wind } from "./winds.js";
+import { CAN, curve, wind } from "./winds.js";
 
 /**
  * What a mute does to what the bell lets out, in Hz of a trumpet's and dB: medians over its notes, soft and loud, with it
@@ -19,8 +19,15 @@ const MUTES = {
   straight: [[200, 300, 450, 700, 1000, 1500, 2200, 3200, 4700, 14000], [-18, -8, -8, -5, -3, 5, 11, 13, 17, 13]],
   harmon: [[200, 300, 450, 700, 1000, 1500, 2200, 3200, 4700, 7000, 14000], [7, 5, -3, -13, -18, -12, 9, 12, 18, 23, 26]],
 };
-/** What all of them have that a woodwind has not. */
-const BRASS = { swell: 0.6, octave: 3, trims: [-1.1, 0.7], cut: 60 };
+/** What all of them have that a woodwind has not: a hand free for the bell, and a growl that is heard through it. */
+const BRASS = {
+  swell: 0.6, octave: 3, trims: [-1.1, 0.7], cut: 60,
+  can: {
+    ...CAN,
+    open: "the hand or a plunger at the bell: -1 shut, hollow; 1 lifted at who listens, all its top",
+    grit: "how much he growls into it",
+  },
+};
 /**
  * A brass instrument by its name and its row, its bell `size` times a trumpet's. All take `mute` ("straight", "harmon") and
  * `ensemble` (true: four of them); `@stac`, `@flutter`, `@fall` and `~` as the woodwinds.
@@ -28,7 +35,8 @@ const BRASS = { swell: 0.6, octave: 3, trims: [-1.1, 0.7], cut: 60 };
 const brass = (name, { size = 1, ...row }) => ({ mute, ...more } = {}) => {
   const line = mute && chosen(MUTES, mute, "mute");
   const muted = line && { name: `${name} ${mute}`, mute: (hertz) => curve(...line, Math.min(hertz * size, 14000)) };
-  return wind(name, { ...BRASS, ...row, ...muted })(more);
+  // (What a hand leaves rings at 1 kHz on a trumpet half open, lower on a wider bell.)
+  return wind(name, { ...BRASS, bell: 1000 / size, ...row, ...muted })(more);
 };
 
 // A hand in the bell, and the bell turned away.
