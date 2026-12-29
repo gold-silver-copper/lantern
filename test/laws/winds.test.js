@@ -30,23 +30,26 @@ const rms = (x, a, b) => { let e = 0; for (let i = s(a); i < s(b); i++) e += x[i
 const bright = (x, a, b) => { let [d, e] = [0, 0]; for (let i = s(a) + 1; i < s(b); i++) { d += (x[i] - x[i - 1]) ** 2; e += x[i] ** 2; } return Math.sqrt(d / e); };
 const each = (f) => { for (const [name, [make, low, high]] of Object.entries(ALL)) f(name, make, low, high); };
 
+/**
+ * Cents that a note is off `f` in the mean of the second and a half after `from`: how far the strongest of its first three
+ * harmonics has turned against one that is in tune. (The tallest line of its spectrum would not do: under vibrato
+ * the lines beside a harmonic are taller than the one it swings about.)
+ */
+function off(x, f, from = 0.6, hop = 0.002) {
+  const wide = s(Math.max(0.03, 5 / f));
+  const sine = (hertz, t) => { let [a, b] = [0, 0]; const w = (2 * Math.PI * hertz) / RATE, at = s(t) - (wide >> 1); for (let i = 0; i < wide; i++) { const y = x[at + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / wide)); a += y * Math.cos(w * (at + i)); b -= y * Math.sin(w * (at + i)); } return [Math.hypot(a, b), Math.atan2(b, a)]; };
+  const k = [1, 2, 3].sort((a, b) => sine(b * f, from + 0.75)[0] - sine(a * f, from + 0.75)[0])[0];
+  let [turned, last] = [0, sine(k * f, from)[1]];
+  const hops = Math.round(1.5 / hop);
+  for (let i = 1; i <= hops; i++) { const phase = sine(k * f, from + i * hop)[1], step = (phase - last) / (2 * Math.PI); turned += step - Math.round(step); last = phase; }
+  return 1200 * Math.log2(1 + turned / (hops * hop) / (k * f));
+}
+
 test("all are in tune from their lowest note to their highest", () => each((name, make, low, high) => {
-  for (let midi = low; midi <= high; midi += 6) {
-    const [x] = sound(make(), [[0, 2.2, midi, { vel: 0.7 }]], 2.2), f = 440 * 2 ** ((midi - 69) / 12);
-    // (By the first three harmonics together, over a second and a half: vibrato goes both ways.)
-    let [best, at] = [0, 0];
-    for (let c = -30; c <= 30; c += 2) {
-      let p = 0;
-      for (const k of [1, 2, 3]) {
-        let [a, b] = [0, 0];
-        const w = (2 * Math.PI * k * f * 2 ** (c / 1200)) / RATE, from = s(0.6), n = s(1.5);
-        for (let i = 0; i < n; i++) { const y = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); a += y * Math.cos(w * i); b += y * Math.sin(w * i); }
-        p += a * a + b * b;
-      }
-      if (p > best) [best, at] = [p, c];
-    }
-    assert.ok(Math.abs(at) <= 6, `${name}: note ${midi} is ${at} cents off`);
-  }
+  const read = (midi, sharp = 0) => off(sound(make(), [[0, 2.2, midi + sharp / 100, { vel: 0.7 }]], 2.2)[0], 440 * 2 ** ((midi - 69) / 12));
+  for (let midi = low; midi <= high; midi += 6) assert.ok(Math.abs(read(midi)) <= 6, `${name}: note ${midi} is ${read(midi)} cents off`);
+  // (And one that is ten cents sharp is seen to be, high and low, whatever it sounds like.)
+  for (const midi of [low, high]) { const seen = read(midi, 10) - read(midi); assert.ok(Math.abs(seen - 10) < 0.5, `${name}: note ${midi}, ten cents sharp, is read ${seen}`); }
 }));
 
 test("nothing clicks, nothing is no number, and it is silent when it is done", () => each((name, make, low, high) => {
