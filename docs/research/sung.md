@@ -3,10 +3,9 @@
 Every source here was opened and read, at least the parts that measure
 something. What could not be opened is at the end.
 
-State: *Used* says what we do with a source. Five of these are still being made
-and are not in the player yet: Klatt's consonants, false folds that swing by
-themselves (Bailly 2010 and 2014, Nieto), and screams held to EMVD. Comments in
-the player and in test/like/sung.js still name some sources that were not opened.
+The singers' mouths are fitted to VocalSet (Wilkins and others 2018,
+zenodo.org/records/1193957, CC BY 4.0), the shriek and the growl to EMVD (CC BY
+4.0). Nothing in the player is fitted to recordings of a stricter licence.
 
 ## Sources
 
@@ -18,36 +17,36 @@ the player and in test/like/sung.js still name some sources that were not opened
   *Used:* the same plan as ours (tables of pulses, read between two shapes); it says the plan is sound.
 - **D. Klatt (1980), Software for a cascade/parallel formant synthesizer**, JASA 67. [PDF](https://www.fon.hum.uva.nl/david/ma_ssp/doc/Klatt-1980-JAS000971.pdf).
   Tables of where formants aim for each English vowel and consonant, how wide they are, and how each burst and hiss is spread; a nasal is best made by its murmur and by the vowel beside it being nasal too; noise in v and z comes and goes with the folds.
-  *Used:* every consonant's aim, wide first formants while the folds are open, noise in step with the folds, vowels that stay nasal a moment after m and n.
+  *Not used yet:* our consonants aim where we guessed; tried with his numbers, they came nearer to sung words by a first measure, but were never proved.
 - **L. Bailly, N. Henrich, X. Pelorson (2010), Vocal fold and ventricular fold vibration in period-doubling phonation**, JASA 127. [hal-00481069](https://hal.science/hal-00481069).
   Filmed at 2000 frames a second: in a growl like Tuvan or Tibetan low voices the false folds meet once in two pulses, out of step with the true ones, and the pitch heard is theirs, an octave down.
   *Used:* see the next.
 - **L. Bailly and others (2014), Ventricular-fold dynamics in human phonation**, JSLHR 57. [hal-00998464](https://hal.science/hal-00998464).
   72 gestures of five people: false folds move in all throat singing, 16 of 17 growls and 15 of 17 shouts, in step in the first and out of it in the others. By themselves they ring near 70 Hz with a Q of about 3, and the air of the true folds drives them.
-  *Used:* the one mechanism that took the place of three patches (growl, rasp, fry): false folds of about 70 Hz that keep step with a low voice and lose it with a high one.
+  *Used:* the one mechanism that took the place of three patches (growl, rasp, fry): false folds that keep step under monks, and go their own way in screams. Fitted to other people's screams, their own way came out at 67 a second.
 - **C. Bergevin and others (2020), Overtone focusing in biphonic Tuvan throat singing**, eLife 9. [doi.org/10.7554/eLife.50476](https://doi.org/10.7554/eLife.50476).
   The whistle is not a second source: the second and third formants merge at 1.5 to 2 kHz, within 40 to 60 ms.
   *Used:* the overtone monk; its recordings (CC0) are what he is held to.
 - **O. Nieto (2008), Voice transformations for extreme vocal effects**, thesis, UPF. [zenodo.org/records/3744705](https://zenodo.org/records/3744705).
   Rough voices are pulses in groups: two in a rattle, three in a growl, two to five at random in distortion; in a grunt the pitch is all but gone under noise.
-  *Used:* false folds closing on every second or third pulse; noise torn by them.
+  *Used:* false folds closing on every second pulse; breath torn by them. *Not used:* every third.
 - **M. Tailleur and others (2024), EMVD dataset**. [arXiv 2406.17732](https://arxiv.org/abs/2406.17732), recordings CC BY 4.0.
   27 singers, clear and in four distorted techniques; the partials of the clear voice are wholly altered in the others.
-  *Used:* what shriek and growl are fitted to (odd singers) and judged by (even ones).
+  *Used:* shriek and growl are fitted to the odd-numbered singers and judged by the even ones, as far off as this (dB; one of those from the nearest other: 7.8 and 7.4): shriek 12.0 before, 10.8 now; growl 11.1 before, 11.2 now, but nearer in how rough, how noisy and how bright it is.
 - **V. Kalbag, A. Lerch (2022), Scream detection in heavy metal music**. [arXiv 2205.05580](https://arxiv.org/abs/2205.05580).
   Sorts screams into high, mid and low fry and layered. *Not used:* its music has instruments in it.
 - **J. Engelberg, J. Schwartz, H. Gouzoules (2021), The emotional canvas of human screams**, PeerJ 9. [doi.org/10.7717/peerj.10990](https://doi.org/10.7717/peerj.10990).
   Thirty screams: anger lies near 350 Hz and is roughest, fear near 1400 Hz, joy near 2200 Hz and cleanest; they last one to two seconds.
-  *Used:* a cry is not a metal shriek; howl and shriek have aims of their own.
+  *Used:* a cry is not a metal shriek; the howl is not held to metal singers, and so to nobody.
 - **A. Anikin, K. Pisanski, D. Reby (2020), Do nonlinear vocal phenomena signal negative valence or high emotion intensity?**, R. Soc. Open Sci. 7. [PMC7813245](https://pmc.ncbi.nlm.nih.gov/articles/PMC7813245/).
   900 listeners: subharmonics, sidebands and chaos each make a voice more aversive and more intense.
   *Used:* cracks, broken step and noise grow towards the end of a long scream.
 - **A. Anikin (2025), Acoustic estimation of voice roughness**. [doi.org/10.3758/s13414-025-03060-3](https://doi.org/10.3758/s13414-025-03060-3).
   Half of heard roughness is explained by how much loudness moves at 50 to 200 Hz.
-  *Used:* our measure of roughness.
+  *Used:* how we measured roughness while fitting the screams.
 - **H. Cuesta and others (2018), Analysis of intonation in unison choir singing**. [zenodo.org/records/2649950](https://zenodo.org/records/2649950).
   Sixteen singers one by one: at any moment those of a part are 16 to 30 cents apart, basses most; vibrato near 5 Hz.
-  *Used:* the choir's spread. It put right a 5 to 15 cents we had from memory.
+  *Used:* the choir's spread is checked by it: ours are 23 to 31 cents apart.
 - **J. Sundberg (1994), Perceptual aspects of singing**, J. Voice 8. [PDF](https://phaidra.kug.ac.at/detail/o:54429.pdf).
   The third to fifth formants drawn together make men's and altos' ring, lowest in basses (2.4 kHz); a soprano given one sounds wrong; louder is brighter; the pitch heard of a vibrato is its middle.
   *Used:* the ring, by kind of voice; sopranos have hardly any.
@@ -82,14 +81,14 @@ words. What rested on them now rests on the above or on recordings.
 
 ## What our voices still leave out, the most audible first
 
-1. Metal shrieks are far too clean: real ones repeat from pulse to pulse 7% of
-   the time and are twice as rough; ours repeat nearly always (measured).
+1. The howl is held to no recording. Those we could have used do not allow
+   commercial use; beside them it was some 12 dB too dull at 1 to 2 kHz.
 2. Men's soft "i" and "u" on low notes are 10 to 20 dB too dull at 1 to 3 kHz:
    sung softly our folds go too slack (measured, notes nothing was fitted to).
 3. Breath has 10 to 20 dB too much under the note (measured).
-4. A cry of pain or anger is brighter at 1 to 2 kHz than our howl by some 12 dB.
+4. Consonants, and "e", are guesses that no recording was held to.
 5. The mouth does not open wider with force (Echternach 2016).
 6. After a rest a consonant begins on the beat, so its vowel is late.
 7. Folds do not feel the mouth: no jump of pitch where a partial crosses a
    formant (Titze 2008). Rarely heard in a trained voice.
-8. Treble, whisper, talkbox, theremin and saw are held to no recording.
+8. Treble, witch, whisper, shout, talkbox, theremin and saw are held to no recording.

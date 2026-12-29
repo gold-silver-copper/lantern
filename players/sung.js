@@ -96,7 +96,8 @@ function read(word) {
 
 /**
  * Where a mouth rings on each vowel (Hz), a man's and a woman's, and how he
- * uses it: fitted to long notes of twenty singers (VocalSet). A strong man draws
+ * uses it: fitted to long notes of twenty singers (VocalSet: Wilkins and others
+ * 2018, zenodo.org/records/1193957, CC BY 4.0). A strong man draws
  * the third to the fifth together: the singer's formant (Sundberg 1994).
  */
 export const MOUTHS = {
@@ -170,12 +171,13 @@ const own = (id, which) => { const x = Math.sin(id * 127.1 + which * 311.7) * 43
  * Who sings and how, unless it is said: the notes he has (`low`, `top`), his
  * mouth's length, his softest and hardest, how long he takes to let go (`tail`);
  * times the usual for much of the rest. `tune`: his mouth opens with the note.
- * `growl`: the false folds shut over every other pulse; `rasp`: something flaps
- * over them; `life`: how he screams, see `lives`; `machine`: a saw for his folds.
+ * `closes`: how far the false folds over the true ones shut; `flaps`: how often
+ * in a second, if they do not keep step. `life`: how he screams, see `lives`;
+ * `machine`: a saw for his folds.
  */
 const PLAIN = {
   kind: "woman", low: 0, top: 127, pan: 0, size: 1, spread: 1, effort: [0.12, 1], tail: 1, catches: 1, vibrato: 1, scoop: 1, glide: 1, loose: 0, late: 0, tune: 1, ring: 1,
-  breath: 1, whisper: 0, rough: 1, old: 0, fry: 0, growl: 0, rasp: 0, overtone: false, drive: 0, life: null, machine: false,
+  breath: 1, whisper: 0, rough: 1, old: 0, closes: 0, flaps: 0, overtone: false, drive: 0, life: null, machine: false,
 };
 
 /** One look's worth of what a mouth gives, and of noise. (All sing in turn: they share it.) */
@@ -222,12 +224,12 @@ function person(rate, joins, how) {
   // How far under the note he still is, his unrest and slow wandering, two slow turns, the pitch it comes to, the partial he picks.
   let under = 0, unrest = 0, wander = 0, f0 = 0, pick = 0;
   const drift = [own(id, 24), own(id, 25)];
-  // The folds: two tables, how much of the second, the part of a period they are open; where in it they are, how loud, the low of their noise, where the rasp is, and what of them is under the throat's top.
-  const folds = { one: null, two: null, part: 0, open: 0, phase: 0, level: 0, dull: 0, scrape: 0, low: 0, mid: 0 };
-  // This pulse: every other one, how strong, how long.
-  let odd = 0, pulse = 1, stray = 1;
-  // A scream: how alive and how spent it is, how it rasps, seconds of a crack and how far it jumps. And how loud that is now, and what was heard last.
-  let live = 1, spent = 0, rasped = 0, crack = 0, jump = 0, gain = 1, peak = 0;
+  // The folds: two tables, how much of the second, the part of a period they are open; where in it they are, how loud, the low of their noise, where the false ones are, and what of them is under the throat's top.
+  const folds = { one: null, two: null, part: 0, open: 0, phase: 0, level: 0, dull: 0, flap: 0, low: 0, mid: 0 };
+  // This pulse: how strong, how long, and how far the false folds shut in it.
+  let pulse = 1, stray = 1, shuts = 0;
+  // A scream: how alive and how spent it is, seconds of a crack and how far it jumps. And how loud that is now, and what was heard last.
+  let live = 1, spent = 0, crack = 0, jump = 0, gain = 1, peak = 0;
 
   const follows = (e) => busy && Math.abs(last.f + last.n - e.f) <= joins;
 
@@ -262,7 +264,7 @@ function person(rate, joins, how) {
       n: e.n, bend: e.bend ?? 0, whisper: e.tone === "whisper" ? 1 : how.whisper,
       force: clamp(near(...how.effort, e.vel * (1 + 0.05 * today(1))), 0, 1.15), deep: deep * (1 + 0.15 * today(2)), waits: waits * (1 + 0.3 * today(3)) * rate,
     };
-    [t, left, live, spent, crack, rasped] = [0, e.n, 1, 0, 0, how.rasp];
+    [t, left, live, spent, crack] = [0, e.n, 1, 0, 0];
     wait = fresh ? Math.round(Math.round(how.late * rate) * (1 + 0.4 * today(4))) : 0;
     // (How much stays of the folds' hold, the breath and the vibrato: out of silence, in one breath, and struck again.)
     const [holds, breathes, swings] = fresh ? [0, 0, 0] : tied ? [1, 1, 0.6] : [0.25, 0.6, 0.3];
@@ -272,10 +274,10 @@ function person(rate, joins, how) {
       if (fresh || how.machine || Math.abs(glide.hz / glide.goal - 1) < 0.02) glide.hz = glide.goal;
     }
     if (fresh) {
-      glide.going = 0; folds.phase = own(count, 9); now.hiss = now.burst = 0; folds.low = folds.mid = 0;
+      glide.going = 0; folds.phase = own(count, 9); folds.flap = folds.phase / 2; now.hiss = now.burst = 0; folds.low = folds.mid = 0;
       [strength, gain, peak, look] = [note.force, life ? 0.5 : 1, 0, 0];
     }
-    plan = plans(e.n / rate, tied && e.slide ? [] : said, then, { begun: joined && begun, fresh });
+    plan = plans(e.n / rate, said, then, { begun: joined && begun, fresh });
     speaks();
     if (fresh) { even = want.even; for (const ring of rings) { ring.f = ring.to = ring.aim; ring.y1 = ring.y2 = 0; } }
     last = e; begun = !!then?.[0].on.length; busy = true;
@@ -291,7 +293,6 @@ function person(rate, joins, how) {
     const held = 0.5 * clamp(note.n / rate / 2, 0, 1);
     live = (1 - held + held * Math.min(1, x / 0.35)) * (1 + 0.5 * wander) * (1 - 0.45 * spent);
     spent = clamp((x - 0.62) / 0.38, 0, 1) ** 1.4 * clamp(since / 1.2, 0, 1);
-    rasped = how.rasp * (0.55 + 0.45 * Math.min(1, x / 0.3) + 0.6 * spent + 1.5 * wander);
     if (crack > 0) crack -= seconds;
     else if (since > 0.35 && luck.next() * 0.5 + 0.5 < seconds * life.cracks * (0.5 + 1.6 * spent + x)) { crack = 0.04 + 0.09 * (luck.next() + 1); jump = luck.next() > -0.2 ? life.up : -12; }
     const k = life.way.findLastIndex(([at], i) => x >= at && i + 1 < life.way.length), [a, from] = life.way[k], [b, to] = life.way[k + 1], y = clamp((x - a) / (b - a), 0, 1);
@@ -352,35 +353,36 @@ function person(rate, joins, how) {
 
   /** A period begins: each a little its own. */
   function begins() {
-    const growl = how.growl * (1 + 0.3 * spent), uneasy = rough * (1 + 2 * spent);
-    odd ^= 1;
-    const shut = Math.min(0.97, growl) * (0.75 + 0.25 * luck.next());
-    pulse = Math.max(0.02, (odd ? 1 - shut : 1) * (1 + (0.035 * uneasy + 0.2 * growl + 0.45 * how.fry) * luck.next()) * (1 + 0.35 * growl));
+    const uneasy = rough * (1 + 2 * spent);
+    shuts = (0.75 + 0.25 * luck.next()) * (note.whisper < 1 ? Math.min(0.97, how.closes * (1 + 0.3 * spent)) : 0);
+    pulse = Math.max(0.02, 1 + 0.035 * uneasy * luck.next());
     // (Jitter: about half a hundredth of a period, much more where the folds are rough.)
-    stray = 1 + (0.004 * uneasy + 0.02 * growl + 0.22 * how.fry) * luck.next();
+    stray = 1 + 0.004 * uneasy * luck.next();
   }
 
   /** `n` frames of the folds and what the mouth makes of them, into `sung`. (One loop, its numbers all at hand: ring after ring took a third longer.) */
   function blows(n) {
-    const { one, two, part, open } = folds, { whisper } = note, { machine } = how, step = f0 / rate, target = loud * now.voice, rasp = clamp(rasped, 0, 0.9), evened = even;
+    const { one, two, part, open } = folds, { whisper } = note, { machine } = how, step = f0 / rate, target = loud * now.voice, evened = even, { closes, flaps } = how;
     // (It hisses less the less it is pressed, as the voice does; a whisper is all there is of it.)
     const airy = (0.03 * how.breath * (1.6 - strength) + 0.1 * now.breath + 0.035 * spent + 0.02 * (1 - caught)) * (1 - whisper) + 0.12 * whisper;
     const breath = airy * press * (0.1 + 0.9 * Math.min(1, strength) ** (2.2 - 1.2 * whisper));
     const [r0, r1, r2, r3, r4] = rings, { g: g0, b: b0, c: c0 } = r0, { g: g1, b: b1, c: c1 } = r1, { g: g2, b: b2, c: c2 } = r2, { g: g3, b: b3, c: c3 } = r3, { g: g4, b: b4, c: c4 } = r4, { air } = mouth;
     let { y1: p0, y2: q0 } = r0, { y1: p1, y2: q1 } = r1, { y1: p2, y2: q2 } = r2, { y1: p3, y2: q3 } = r3, { y1: p4, y2: q4 } = r4;
-    let { phase, level, dull, low, mid } = folds, strong = pulse, long = stray;
+    let { phase, level, dull, low, mid } = folds, strong = pulse, long = stray, shut = shuts;
     for (let i = 0; i < n; i++) {
       phase += step * long;
-      if (phase >= 1) { phase -= 1; if (!machine) { begins(); strong = pulse; long = stray; } }
+      if (phase >= 1) { phase -= 1; if (!machine) { begins(); strong = pulse; long = stray; shut = shuts; } }
       level += (target - level) * steady;
+      // The false folds shut once in two pulses, over the second (Bailly and others 2010), an octave under it; or, driven
+      // too hard to keep step, as often as they ring by themselves, unevenly (2014). What passes them is torn, breath and all.
       let torn = 1;
-      if (rasp > 0) { folds.scrape = on(folds.scrape, (78 / rate) * (1 + 0.6 * dull)); torn = 1 - rasp * (0.5 + 0.5 * sine(folds.scrape)); }
+      if (closes) { folds.flap = on(folds.flap, flaps ? (flaps / rate) * (1 + 0.6 * dull) : (step * long) / 2); torn = (1 - shut * (0.5 + 0.5 * sine(folds.flap + 0.45))) * (1 + 0.35 * shut); }
       const x = phase * LONG, j = x | 0, r = x - j;
       const u = one[j] + (one[j + 1] - one[j]) * r, v = two[j] + (two[j + 1] - two[j]) * r;
       const w = (white[i] = noise.next());
       dull += (w - dull) * 0.45;
       // (The breath hisses in the gap: while the folds are open.)
-      const y = (u + (v - u) * part) * level * strong * (1 - whisper) * torn + (w - 0.6 * dull) * breath * evened * (whisper || phase < open ? 1 : 0.3);
+      const y = ((u + (v - u) * part) * level * strong * (1 - whisper) + (w - 0.6 * dull) * breath * evened * (whisper || phase < open ? 1 : 0.3)) * torn;
       let z = g0 * y + b0 * p0 + c0 * q0; q0 = p0; p0 = z;
       z = g1 * z + b1 * p1 + c1 * q1; q1 = p1; p1 = z;
       z = g2 * z + b2 * p2 + c2 * q2; q2 = p2; p2 = z;
@@ -406,7 +408,7 @@ function person(rate, joins, how) {
   }
 
   return {
-    off, sing,
+    sing,
     get busy() { return busy; },
     /** How ill a note suits him: best is one in his range that goes on from his last, and near it. */
     cost: (e) => (last.f === e.f ? Infinity : (last.f + last.n > e.f + joins ? 400 : 0) + 6 * Math.max(0, how.low - e.midi, e.midi - how.top) + 0.35 * Math.abs(e.midi - (how.low + how.top) / 2) + (follows(e) ? 0.6 * Math.abs(last.midi - e.midi) - 12 : 0)),
@@ -445,22 +447,25 @@ const cast = (people, { words, vowel = "a", each = 1, joins = 0.06, vibrato = 1,
   return {
     seen, score, people: singers,
     ready(events) {
-      // Notes of one moment say the same; a note slid into goes on with what was said.
+      // Notes of one moment say the same; a note slid into goes on with what was said, unless it has a word of its own.
       let last = null;
       for (const e of events) {
         if (last?.f === e.f) continue;
         const held = !!last?.slide && last.f + last.n >= e.f - apart;
-        const now = { ...e, held, said: held && !e.tone ? last.said : word(e, held ? 0 : count++) };
+        const goes = held && !e.tone, now = { ...e, held, goes, said: goes ? last.said : word(e, held ? 0 : count++) };
         if (last) last.next = now;
         score.set(e.f, now); last = now;
       }
     },
     note(e) {
-      const { said, next } = score.get(e.f) ?? { said: word(e, count++) };
+      const { said, goes, next } = score.get(e.f) ?? { said: word(e, count++) };
+      // (Over notes slid into one another a syllable begins once, stays on its vowel, and ends once.)
+      const end = said.at(-1), last = goes ? { on: [], vowels: end.vowels.slice(-1), off: end.off } : end;
+      const sung = [...(goes ? [] : said.slice(0, -1)), next?.goes ? { ...last, off: [] } : last];
       const then = next && !next.held && next.f - (e.f + e.n) < apart ? next.said : null;
       seen.pitch = e.midi;
       const suited = singers.map((who) => ({ who, cost: who.cost(e) })).filter(({ cost }) => cost < Infinity).sort((a, b) => a.cost - b.cost);
-      for (const { who } of suited.slice(0, each)) who.sing(e, said, then);
+      for (const { who } of suited.slice(0, each)) who.sing(e, sung, then);
     },
     run(L, R, from, to) { for (const who of singers) if (who.busy) seen.mouth = who.run(L, R, from, to, times); },
   };
@@ -494,18 +499,25 @@ export const choir = ({ parts = ["soprano", "alto", "tenor", "bass"], singers = 
 /** Low men on one note; with `undertone` the false folds sing along an octave under it, with `overtone` one partial whistles over it. */
 export const monks = ({ singers = 4, undertone = true, overtone = false, ...rest } = {}) => cast(Array.from({ length: singers * 2 }, (_, k) => ({
   kind: "man", low: 30, top: 60, size: 1.08, id: 90 + k, vibrato: 0.1, scoop: 0.5, effort: [0.25, 0.8], loose: 11, late: 0.01 + 0.05 * own(k, 5), glide: 1.8, catches: 2, spread: 1.5,
-  growl: undertone ? 0.55 + 0.3 * own(k, 6) : 0, overtone: overtone && k % singers === 0, pan: (((k * 3) % 8) / 7 - 0.5) * 1.1,
+  // (Against a Tuvan singer's partials, Bergevin and others 2020: 5 to 7 dB apart.)
+  rough: undertone ? 3 : 1, closes: undertone ? 0.55 + 0.3 * own(k, 6) : 0, overtone: overtone && k % singers === 0, pan: (((k * 3) % 8) / 7 - 0.5) * 1.1,
 })), { vowel: "o", each: singers, level: -8, trim: overtone ? -11 : -1.5, octave: 2, room: -7, cut: 40, ...rest });
 
 /** An old one who mostly whispers. */
 export const witch = ({ voiced = 0.25, ...rest } = {}) => cast(
-  few({ size: 0.97, whisper: 1 - voiced, old: 0.8, rough: 4, growl: 0.25, fry: 0.12, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2 }), { level: -8, trim: 1.5, room: -9, echo: -14, cut: 150, ...rest });
+  few({ size: 0.97, whisper: 1 - voiced, old: 0.8, rough: 4, closes: 0.4, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2 }), { level: -8, trim: 1.5, room: -9, echo: -14, cut: 150, ...rest });
 
-/** Screams rasp (what moves at 50 to 200 Hz is heard as rough: Anikin 2025), and double and break. `way`: semitones off the note, by the part of it that is over. */
+/**
+ * Screams rasp (what moves at 50 to 200 Hz is heard as rough: Anikin 2025), crack and
+ * break. The shriek and the growl are fitted to eleven and twelve metal singers (EMVD:
+ * Tailleur and others 2024, zenodo.org/records/17813678, CC BY 4.0): each came by itself
+ * to flap 67 times a second, where false folds were measured to ring near 70. `way`:
+ * semitones off the note, by the part of it that is over.
+ */
 const SCREAMS = {
-  shriek: { octave: 5, trim: -10.5, vowel: "a", who: { size: 0.93, effort: [0.8, 1.1], vibrato: 0.5, scoop: 5, rough: 5, growl: 0.12, rasp: 0.5, breath: 5, drive: 2, catches: 0.6, life: { cracks: 1.1, up: 5, way: [[0, -2], [0.12, 1], [0.6, 0], [1, -4]] } } },
-  howl: { trim: -10, vowel: "aou", who: { kind: "man", size: 0.98, effort: [0.6, 1], vibrato: 1.1, scoop: 6, rough: 3, growl: 0.15, rasp: 0.12, breath: 3, drive: 1.2, life: { cracks: 0.35, up: 7, way: [[0, -5], [0.25, 0], [0.7, 0], [1, -9]] } } },
-  growl: { octave: 3, trim: -9, vowel: "o", who: { kind: "man", size: 1.12, effort: [0.8, 1.1], vibrato: 0, scoop: 2, rough: 9, growl: 0.8, fry: 0.12, rasp: 0.5, breath: 7, drive: 2.4, life: { cracks: 0.15, up: 3, way: [[0, 1], [0.2, 0], [0.8, -1], [1, -5]] } } },
+  shriek: { octave: 5, trim: -12.4, vowel: "a", who: { size: 1.08, effort: [0.8, 1.1], vibrato: 0.5, scoop: 5, rough: 8.2, closes: 0.97, flaps: 67, breath: 99, drive: 1, tune: 0.47, ring: 0.91, catches: 0.6, life: { cracks: 1.1, up: 5, way: [[0, -2], [0.12, 1], [0.6, 0], [1, -4]] } } },
+  howl: { trim: -10.4, vowel: "aou", who: { kind: "man", size: 0.98, effort: [0.6, 1], vibrato: 1.1, scoop: 6, rough: 3.4, closes: 0.21, flaps: 127, breath: 3.1, drive: 1.2, life: { cracks: 0.35, up: 7, way: [[0, -5], [0.25, 0], [0.7, 0], [1, -9]] } } },
+  growl: { octave: 3, trim: -10.7, vowel: "o", who: { kind: "man", size: 1.11, effort: [0.8, 1.1], vibrato: 0, scoop: 2, rough: 12.6, closes: 0.48, flaps: 67, breath: 12, drive: 2, tune: 0.35, ring: 0.83, life: { cracks: 0.15, up: 3, way: [[0, 1], [0.2, 0], [0.8, -1], [1, -5]] } } },
 };
 /** One who screams: `shriek`, `howl`, `growl`. */
 export const scream = (kind = "shriek", rest) => {
@@ -515,7 +527,7 @@ export const scream = (kind = "shriek", rest) => {
 
 /** A word thrown out short: `hey`, `yo`, `rewind`; another by a note's `tone`. */
 export const shout = (word = "hey", { who = "man", ...rest } = {}) => cast(
-  few({ kind: who, effort: [0.6, 1.1], vibrato: 0, scoop: 3, rough: 2.5, growl: 0.1, catches: 0.45, glide: 0.6, tail: 0.3, drive: 1.4, life: { cracks: 0, up: 0, way: [[0, 1], [0.25, 2], [1, -5]] } }, 3),
+  few({ kind: who, effort: [0.6, 1.1], vibrato: 0, scoop: 3, rough: 2.8, closes: 0.1, catches: 0.45, glide: 0.6, tail: 0.3, drive: 1.4, life: { cracks: 0, up: 0, way: [[0, 1], [0.25, 2], [1, -5]] } }, 3),
   { words: [word].flat(), joins: 0.01, level: -6, trim: -12.5, octave: 3, echo: -18, cut: 130, ...rest });
 
 /** What a cut voice says, and its trim alone and as a choir. */
