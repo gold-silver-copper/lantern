@@ -26,7 +26,7 @@ const db = (x) => 20 * Math.log10(x + 1e-12);
 function off(x, f, from, to, stiff = 0) {
   const a = Math.round(from * RATE), n = Math.round((to - from) * RATE);
   let [best, at] = [0, 0];
-  for (let c = -60; c <= 60; c += 2) {
+  for (let c = -80; c <= 80; c += 2) {
     let power = 0;
     for (const k of [1, 2, 3]) {
       const w = (2 * Math.PI * k * f * 2 ** (c / 1200) * Math.sqrt((1 + stiff * k * k) / (1 + stiff))) / RATE;
@@ -43,7 +43,7 @@ const bright = (x, a, b) => { let [d, s] = [0, 0]; for (let i = Math.round(a * R
 
 test("a string is in tune down to the lowest a riff has", () => {
   for (const midi of [26, 30, 35, 40, 52, 64, 76]) for (const palm of [0, 0.75]) for (const stiff of [0, 1e-4]) {
-    const s = new String_(RATE, 3), x = new Float64Array(palm ? 24000 : 72000);
+    const s = new String_(RATE, 3), x = new Float64Array(palm ? 24000 : 96000);
     s.pluck({ f: hz(midi), vel: 0.8, palm, ring: 6, bright: 0.6, stiff });
     for (let i = 0; i < x.length; i += 64) s.add(x, i, i + 64);
     const cents = off(x, hz(midi), 0, x.length / RATE, stiff);

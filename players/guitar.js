@@ -122,7 +122,6 @@ export class String_ {
   }
   /** The pick lies on it before it lets go, and stops it. */
   rest() { this.still = 0.01; }
-  run() { const one = [0]; this.add(one, 0, 1); return one[0]; }
   /** Adds what is heard of it to `out`. */
   add(out, from, to) {
     if (this.f !== this.tuned) this.tune();
