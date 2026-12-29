@@ -39,17 +39,17 @@ test("the same drummer plays the same song the same; another does not, and nobod
 });
 
 test("the strokes are those that were written, and what no hand strikes is left as it is", () => {
-  const line = ROCK.loop(16), mine = ROCK.how({ bright: [-1] });
+  const line = ROCK.loop(16), mine = ROCK.how({ open: [-1] });
   assert.deepEqual(by(1, line).map((e) => [Number(e.at), Number(e.dur), e.hit]), line.events.map((e) => [Number(e.at), Number(e.dur), e.hit]));
   for (const e of by(1, line)) assert.ok(e.vel >= 0.05 && e.vel <= 1 && Object.entries(e.how).every(([name, { points }]) => name in can && points.every((p) => p >= -1 && p <= 1)));
-  assert.ok(by(1, mine).every((e) => e.how.bright.points[0] === -1));
+  assert.ok(by(1, mine).every((e) => e.how.open.points[0] === -1));
   assert.ok(by(1, line, undefined, { still: true }).every((e) => e.late === undefined));
   const alone = (it, more = {}) => assert.equal(grooved(it, { can, who: temper(random("x")), rand: random("y"), ...more }), it);
   for (const kit of ["machine", "gabber"]) alone(line, { can: drums(kit).can });
   alone(line, { flat: true });
   for (const it of [tape(ROCK, "break"), notes`1:4`, ROCK.reverse()]) alone(it);
-  // (Two who have no hats are asked for none.)
-  for (const kit of ["march", "hand"]) assert.deepEqual(Object.keys(drums(kit).can), ["bright"]);
+  // (Two who have no hats are people all the same, and asked for none.)
+  for (const kit of ["march", "hand"]) { const all = by(1, line, undefined, { can: drums(kit).can }); assert.ok(all.some((e) => e.late) && all.every((e) => !Object.keys(e.how).length)); }
 });
 
 test("a beat says what it means: what drives is ahead, what drags is behind, what locks strays least", () => {
@@ -62,9 +62,9 @@ test("a beat says what it means: what drives is ahead, what drags is behind, wha
 
 test("hands have weight: hats lean, ghosts are lighter, and a fill grows", () => {
   const all = DRUMMERS.flatMap((n) => by(n, ROCK.loop(16))), louder = (line, test) => mean(DRUMMERS.flatMap((n) => by(n, line).filter(test).map((e) => e.vel / (line.events.find((o) => o.at.is(e.at) && o.hit === e.hit).vel))));
-  const hat = (test) => mean(all.filter((e) => e.hit === "hat" && test(e)).map((e) => e.vel)), bright = (test) => mean(all.filter((e) => e.hit === "hat" && test(e)).map((e) => e.how.bright.points[0]));
+  const hat = (test) => mean(all.filter((e) => e.hit === "hat" && test(e)).map((e) => e.vel));
   const on = (e) => e.at % 1 === 0, off = (e) => e.at % 1 !== 0;
-  assert.ok(hat(on) > 1.08 * hat(off) && bright(on) > bright(off) + 0.4);
+  assert.ok(hat(on) > 1.08 * hat(off));
   assert.ok(mean(all.filter((e) => e.hit === "snare" && e.vel < 0.5).map((e) => e.vel)) < 0.85 * 0.34);
   assert.ok(louder(FILL, (e) => e.at >= 3 / 2) > 1.2 * louder(FILL, (e) => e.at < 1 / 2));
 });

@@ -15,10 +15,9 @@ const nearest = (vel, all = FORCES) => all.reduce((a, b) => (Math.abs(b - vel) <
 const loud = (vel) => vel ** 1.55;
 
 /** What a drummer can be asked for, at the stroke: after it the drum is on its own. */
-const HANDS = { bright: "where a stroke falls: a skin's middle or a stick's tip, dark, to the rim or a stick's shoulder" };
-const CAN = { ...HANDS, open: "how far the foot lets the hats part under a stroke on them: pressed shut at -1, all but open at 1" };
-/** Who can do less than that: two have no hats, and a circuit cannot be asked. */
-const LESS = { march: HANDS, hand: HANDS, machine: undefined, gabber: undefined };
+const CAN = { open: "how far the foot lets the hats part under a stroke on them: pressed shut at -1, all but open at 1" };
+/** Who can do less than that: two are people without hats, and in a circuit there is nobody. */
+const LESS = { march: {}, hand: {}, machine: undefined, gabber: undefined };
 
 function drumOf(kit, hit) {
   const { hits } = KITS[kit];
@@ -199,12 +198,12 @@ class Band {
   strike(hit, e, wait) {
     const { rate, die, kit, playing, last } = this, which = this.spoken(hit, e), drum = kit.hits[which];
     const { takes = 4, steady, side, group, stops, most = 9 } = drum, choked = e.tone === "choke";
-    const foot = hit === "hat" ? asks(e.how?.open, 0) : 0, bright = 2 ** asks(e.how?.bright, 0) - 1;
+    const foot = hit === "hat" ? asks(e.how?.open, 0) : 0;
     // (Never the take that was just heard.)
     let take = Math.floor(die() * takes);
     if (take === last.get(which)) take = (take + 1) % takes;
     last.set(which, take);
-    const force = clamp(e.vel * (1 + 0.07 * (die() - 0.5)), 0.02, 1), midi = this.noteOf(drum, e.midi), heard = sound(this.name, which, nearest(e.vel, drum.forces), take, rate, midi), tint = (steady ? 0 : 0.22 * (die() - 0.5)) + bright;
+    const force = clamp(e.vel * (1 + 0.07 * (die() - 0.5)), 0.02, 1), midi = this.noteOf(drum, e.midi), heard = sound(this.name, which, nearest(e.vel, drum.forces), take, rate, midi), tint = steady ? 0 : 0.22 * (die() - 0.5);
     const step = (e.rate ?? 1) * (midi && e.midi !== undefined ? 2 ** ((e.midi - midi) / 12) : 1), end = heard[0].length - 2;
     const p = new Playing(heard, {
       wait, side, tint, send: drum.d.send, gain: loud(steady ? e.vel : force) * (foot > 0 ? kit.hits.hat.gain / drum.gain : 1),

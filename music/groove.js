@@ -1,6 +1,6 @@
 // Who drums: a line of strokes as somebody plays it who has two hands, two feet
 // and a temper. He comes last, as the performer of notes does (play.js), and only
-// to a player who says what he can do: a machine says nothing, and is left alone.
+// for a player who says what he can do (`can`, even an empty one): a machine has none.
 //
 //   beat.means("drags")             how it is meant; most beats need no word
 //
@@ -63,7 +63,7 @@ function fills(events) {
 const weak = (at) => (at % 2 === 0 ? 0 : at % 1 === 0 ? 0.3 : at % (1 / 2) === 0 ? 0.6 : 1);
 
 /**
- * A line's strokes as `can` lets them be played: `late`, `vel`, and where they fall.
+ * A line's strokes as `can` lets them be played: `late`, `vel`, and how far the foot opens the hats.
  * `beat` is the seconds of one, `who` the temper of him who drums (`temper` in play.js),
  * `heat` the section's; `flat` and `still` are as in play.js. Tapes, what is turned round
  * and notes stay as they are.
@@ -84,13 +84,9 @@ export function grooved(line, { can, beat = 0.5, who, rand, heat = 0.7, flat = f
     // (A section is begun together.)
     const late = at === 0 ? 0 : within(place + 0.004 * own * firm * stray, firm * Math.min(FURTHEST, OF_THE_WAY * gap));
     const swells = keeps ? 0.08 - means.leans * weak(at) : ghost ? -0.25 : filled.has(e) ? 0.3 * filled.get(e) - 0.22 : 0;
-    const asked = {
-      // The shoulder of the stick on the beat and its tip between; the rim with the backbeat; a ghost in the middle of the skin.
-      ...(part !== "feet" && { bright: who.colour * (keeps ? 0.6 - 1.2 * weak(at) : backbeat ? 0.5 : ghost ? -0.5 : 0) + 0.12 * lean }),
-      // The louder it is the looser the foot; but quick strokes on open hats are one wash.
-      ...(e.hit === "hat" && { open: Math.min(2 * (heat - 0.72) + means.opens + 0.1 * lean, 4 * gap - 0.5) }),
-    };
-    const how = Object.fromEntries(Object.entries(asked).filter(([name]) => name in can).map(([name, x]) => [name, { points: [within(x, 1)], from: 0, to: 1 }]));
+    // The louder it is the looser the foot; but quick strokes on open hats are one wash.
+    const open = within(Math.min(2 * (heat - 0.72) + means.opens + 0.1 * lean, 4 * gap - 0.5), 1);
+    const how = "open" in can && e.hit === "hat" && { open: { points: [open], from: 0, to: 1 } };
     played.set(e, { ...e, ...(!still && { late, ends: late }), vel: Math.max(0.05, Math.min(1, e.vel * (1 + who.much * swells + 0.04 * lean))), how: { ...how, ...e.how } });
   }
   return new Phrase(line.events.map((e) => played.get(e) ?? e), line.len);

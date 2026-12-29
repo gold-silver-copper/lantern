@@ -112,18 +112,12 @@ test("the pedal shuts what is open, and without a click", () => {
   }
 });
 
-test("a stroke falls where it is asked to, and the foot parts the hats: a gesture of nothing is none", () => {
-  const how = (g, x) => ({ how: { [g]: { points: [x], from: 0, to: 1 } } }), one = (hit, more) => played(drums("studio"), [{ hit, ...more }], 1.5)[0];
-  const highs = (x) => energy(x.map((y, i) => y - (x[i - 1] ?? 0)));
-  for (const hit of ["snare", "hat", "crash"]) {
-    const [dark, plain, edge] = [-1, 0, 1].map((x) => one(hit, how("bright", x)));
-    assert.deepEqual(plain, one(hit));
-    assert.ok(highs(dark) < 0.6 * highs(plain) && highs(edge) > 1.6 * highs(plain), `${hit}: ${[dark, plain, edge].map(highs)}`);
-  }
+test("the foot parts the hats, and a gesture of nothing is none", () => {
+  const hat = (how) => played(drums("studio"), [{ hit: "hat", how }], 1.5)[0], open = (x) => hat({ open: { points: [x], from: 0, to: 1 } });
   // (How long it rings: what is left after a tenth of a second, against all of it.)
-  const left = [-1, 0, 0.3, 1].map((x) => { const it = one("hat", how("open", x)); return energy(it, 0.1 * RATE) / energy(it); });
+  const left = [-1, 0, 0.3, 1].map((x) => { const it = open(x); return energy(it, 0.1 * RATE) / energy(it); });
   for (let i = 1; i < 4; i++) assert.ok(left[i] > 1.3 * left[i - 1], `the hats open: ${left}`);
-  assert.deepEqual(one("hat", how("open", 0)), one("hat"));
+  assert.deepEqual(open(0), hat());
 });
 
 test("kettles are in tune, asked for or not", () => {
