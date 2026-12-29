@@ -3,6 +3,7 @@
 // own without passing the page, so a page that is busy cannot hold it up.
 
 import { perform, write } from "../music/song.js";
+import { ruled } from "../music/rules.js";
 import { written } from "../music/written.js";
 import { RATE } from "./bars.js";
 import { Renderer } from "./render.js";
@@ -63,9 +64,13 @@ addEventListener("message", async ({ data, ports }) => {
   url = data.url;
   [page] = ports;
   try {
-    song = write((await import(url)).default, data.seed);
-    // (Asked only for the song's own text, it plays nothing.)
-    if (data.writes) { page.postMessage({ text: written(song) }); return; }
+    // (Rules that somebody has changed are a file too: while that is read, what is wrong is on a line of it.)
+    if (data.rules) url = data.rules;
+    const rules = data.rules && (await import(url)).default;
+    url = data.url;
+    song = write((await import(url)).default, data.seed, { rules });
+    // (Asked only for the song's own texts, it plays nothing.)
+    if (data.writes) { page.postMessage({ text: written(song), rules: ruled(song) }); return; }
     score = perform(song);
     page.onmessage = begin;
     page.postMessage({ score: view(score) });

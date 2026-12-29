@@ -46,6 +46,13 @@ What makes one good:
 
 Its laws are in `test/laws/FAMILY.test.js`: invariants, never frozen output.
 
+## A genre's rules
+
+A genre that lets lines rewrite themselves shows by what: for each voice it asks for its rules
+once, `ownRules(rand, "tune", () => rulebook(rand.fork("rules"), RULES))` (`music/rules.js`), and
+hands what it gets to `grown`. That is all: the page then has a tab for them. Whoever rewrites
+by himself says what became of a line with `lived(rand, { rule, term, line })`.
+
 ## Style
 
 Two spaces, double quotes, semicolons, long lines are fine. Comments are short

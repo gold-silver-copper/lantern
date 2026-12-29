@@ -8,8 +8,8 @@ function hash(text) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-/** `rand()` is 0..1; the rest are drawn from it. */
-export function random(seed) {
+/** `rand()` is 0..1; the rest are drawn from it. `book` is what a song is written down in while it is thought of (`notebook` in rules.js): every fork has it too. */
+export function random(seed, book = null) {
   const name = String(seed);
   let a = hash(name);
   const rand = () => {
@@ -34,6 +34,7 @@ export function random(seed) {
     return out;
   };
   /** Chance of its own: what is drawn there moves nothing here. */
-  rand.fork = (what) => random(`${name}/${what}`);
+  rand.fork = (what) => random(`${name}/${what}`, book);
+  rand.book = book;
   return rand;
 }

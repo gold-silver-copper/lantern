@@ -13,6 +13,7 @@
 
 import { best, RHYTHMS } from "./compose.js";
 import { RULES, grown, joined, singable, unlike } from "./grow.js";
+import { ownRules } from "./rules.js";
 import { floor, feet, plaint } from "./heavy.js";
 import { chordAt, hits, join, notes, rest, riff, stack } from "./phrase.js";
 import { mod, q } from "./time.js";
@@ -227,7 +228,7 @@ const KIND = ["gives one back", "comes home", "pulls an accent", "learns a note"
 /** The rules after the break: some are gone, and one is born, out of the two this song has used the most. */
 export function turned(rules, habits) {
   const [a, b] = rules.toSorted((a, b) => (habits.get(b.name) ?? 0) - (habits.get(a.name) ?? 0));
-  return [...rules.filter((r) => !KIND.includes(r.name)), joined(a, b)];
+  return [...rules.filter((r) => !KIND.includes(r.name)), ...(b ? [joined(a, b)] : [])];
 }
 
 /**
@@ -357,22 +358,22 @@ export function echo(cell, way, slow, order = [0, 2, 1]) {
  */
 export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   const habits = new Map(), learnt = [], seed = seeded(rand, { long: rand.pick(longs), busy });
-  const rules = STROKES.map((r) => (fond.includes(r.name) ? { ...r, weight: (r.weight ?? 1) + 1 } : r));
+  const rules = ownRules(rand, "riff", () => STROKES.map((r) => (fond.includes(r.name) ? { ...r, weight: (r.weight ?? 1) + 1 } : r)));
   const riffs = (name, start, more) => grown(rand.fork(name), start, { env: { seed }, moves: TURNS, rules, habits, learnt, apart: strange, falls: 0.7, most: 60, tries: 22, good: (x) => nods(x.text, { busy }), ...more });
   const tells = Math.round(12 * busy);
   const slow = riffs("slow", "seed", { many: before + 1, near: [0.1, 0.34], reach: 0.45 });
   const rush = riffs("rush", slow.at(-1).term, { many: 4, near: [0.12, 0.5], reach: 0.55, good: (x) => nods(x.text, { busy, tells: tells + 2 }) });
   const late = riffs("late", rush.at(-1).term, { many: 2 * after + 1, near: [0.1, 0.46], reach: 0.6, rules: turned(rules, habits), good: (x) => nods(x.text, { busy, tells: tells + 4 }) + 1.5 * strange(x, seed) });
-  const became = late.at(-1), left = riffs("left", ["bares", became.term, 3], { many: 4, near: [0.08, 0.5], reach: 0.6, rules: FALLS, learnt: [], good: (x) => nods(x.text, { busy: 0.14 }) + 1.5 * kin(x, became.line) });
+  const became = late.at(-1), left = riffs("left", ["bares", became.term, 3], { many: 4, near: [0.08, 0.5], reach: 0.6, rules: ownRules(rand, "what is left of it", () => FALLS), learnt: [], good: (x) => nods(x.text, { busy: 0.14 }) + 1.5 * kin(x, became.line) });
 
   const others = (name, start, env, more) => grown(rand.fork(name), start, { env, habits, falls: 0.5, many: 5, tries: 10, ...more });
   // (Nobody has all the ideas there are: which, is the song's own.)
   const knows = (rules) => rand.shuffle(rules).slice(0, 7);
-  const plates = others("plates", "hand", { hand: hits({ hat: "x".padEnd(every, "-") }).loop(32) }, { rules: knows(PLATES), good: steady, reach: 0.6, near: [0.05, 0.55] });
-  const drawn = rand.pick(2, 3, 4), order = rand.pick([0, 2, 1], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 0, 1]), ideas = knows(ECHOES), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn, order) }, { way, rules: ideas, good: haunts, many });
+  const plates = others("plates", "hand", { hand: hits({ hat: "x".padEnd(every, "-") }).loop(32) }, { rules: ownRules(rand, "plates", () => knows(PLATES)), good: steady, reach: 0.6, near: [0.05, 0.55] });
+  const drawn = rand.pick(2, 3, 4), order = rand.pick([0, 2, 1], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 0, 1]), ideas = ownRules(rand, "echo", () => knows(ECHOES)), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn, order) }, { way, rules: ideas, good: haunts, many });
   const echoes = [clean("echo", seed, ways[0], before + 1), clean("echoes", became.line, ways[1], after + 1)];
   const tune = plaint(rand.fork("tune"), ways[0], { rhythms: RHYTHMS.broad, middle: 6, leap: 0.4, still: true }).means("aches");
-  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: SUNG, many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - x.events.filter((e) => e.degree < -2 || e.degree > 14).length });
+  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: ownRules(rand, "tune", () => SUNG), many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - x.events.filter((e) => e.degree < -2 || e.degree > 14).length });
   return { habits, learnt, seed, slow, rush, late, left, plates, echoes, tunes };
 }
 

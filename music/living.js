@@ -10,6 +10,7 @@
 
 import { steps } from "./compose.js";
 import { under } from "./counterpoint.js";
+import { lived, ownRules, stillThere } from "./rules.js";
 import { MOVES as PLAIN, RULES as USUAL, BEATEN, joined, made, rewritten, rulebook, singable, size, unlike } from "./grow.js";
 import { chordAt, join } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
@@ -108,9 +109,9 @@ const wild = (x, at = "") => (!Array.isArray(x) ? x : x[0] === "one of" ? `?draw
 export function unlearned(rule) {
   if (rule.undoes) return rule.undoes;
   const name = `no longer ${rule.name}`;
-  if (rule.both) { const [a, b] = rule.both.map(unlearned); return a && b && { name, both: [b, a], undoes: rule }; }
+  if (rule.both) { const [a, b] = rule.both.map(unlearned); return a && b && { name, both: [b, a], undoes: rule, voice: rule.voice }; }
   const from = wild(rule.to);
-  return [...names(rule.from)].every((n) => names(from).has(n)) ? { name, from, to: rule.from, undoes: rule } : null;
+  return [...names(rule.from)].every((n) => names(from).has(n)) ? { name, from, to: rule.from, undoes: rule, voice: rule.voice } : null;
 }
 /** Moves whose last number has a way it goes. */
 const GOES = new Set(["up", "climbs", "late", "slips", "answers"]);
@@ -215,7 +216,7 @@ export const apart = (a, b) => unlike(known(a), known(b));
 /** What the rules make of a line in so many tries, each idea once, and none too near to it to be heard or too far to be followed. (`most` is how big a tree may get, but for what a big one needs to go on.) */
 export function ideas(rand, from, rules, { ctx, lines = new Map(), near = [0.1, 0.5], tries = 24, most = 30, shape = (x) => x }) {
   const found = new Map();
-  for (let i = 0; i < tries; i++) {
+  for (let i = 0; i < tries && rules.length; i++) {
     // (To some rules he leans more than to others.)
     const [one, two] = [rand.pick(rules), rand.pick(rules)], by = rand() * ((one.weight ?? 1) + (two.weight ?? 1)) < (one.weight ?? 1) ? one : two, term = rewritten(rand, from.term, by, ctx.moves);
     if (!term || size(term) > Math.max(most, size(from.term) + 12) || found.has(JSON.stringify(term))) continue;
@@ -239,7 +240,9 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
   const habits = new Map(), often = (rule) => 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)), taste = Object.fromEntries([1, 3, 4, 6].map((root) => [root, root === 1 ? rand.between(0, 0.8) : rand.between(-0.4, 0.4)]));
   const makes = words.filter((w) => ["kept", "turned", "born", "quick", "met"].includes(w)).length, chordsUnder = (line) => under(line, { each: 4, taste });
   const own = Object.fromEntries(Object.entries({ tune: theme, ...seeds }).map(([who, seed]) => [who, { ctx: { env: { seed }, way: who === "tune" ? home : null, moves: MOVES }, lines: new Map() }]));
-  let rules = rulebook(rand, THOUGHTS, { lost: 5, bent: 4, born: 2 }), now = { name: "a seed", term: "seed", line: theme, way: home, up: 0, by: null, step: 0, crowd: 0, n: 0, voices: Object.fromEntries(Object.entries(seeds).map(([who, line]) => [who, { term: "seed", line, by: null }])) };
+  let rules = ownRules(rand, "tune", () => rulebook(rand, THOUGHTS, { lost: 5, bent: 4, born: 2 })), now = { name: "a seed", term: "seed", line: theme, way: home, up: 0, by: null, step: 0, crowd: 0, n: 0, voices: Object.fromEntries(Object.entries(seeds).map(([who, line]) => [who, { term: "seed", line, by: null }])) };
+  strokes = ownRules(rand, "beat", () => strokes);
+  const thoughts = stillThere(rand, "tune", THOUGHTS);
   let asked = null, two = null, turned = false;
   const life = [now], much = theme.events.length, notes = (line) => line.events.map((e) => `${e.at} ${e.degree}`).join();
 
@@ -260,7 +263,7 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
    * An idea of which this is true, the rather if that is too: he thinks again until there is one, longer each time, daring more, and
    * at last of whatever anybody ever thought (`spare`). If there is none, the tune stays what it is.
    */
-  const sought = (test, { from = rules, spare = THOUGHTS, near = [0.12, 0.5], far = 0.6, most, rather = test } = {}) => {
+  const sought = (test, { from = rules, spare = thoughts, near = [0.12, 0.5], far = 0.6, most, rather = test } = {}) => {
     for (let i = 0; i < 6; i++) {
       const all = thinks(i < 3 ? from : [...from, ...spare], { near: i < 2 ? near : [0.08, far], most, tries: 24 + 16 * i }), it = all.find((x) => test(x) && rather(x)) ?? all.find(test);
       if (it) return it;
@@ -288,6 +291,8 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
       voices: Object.fromEntries(Object.entries(now.voices).map(([who, voice], late) => [who, learns(who, voice, life.at(-1 - late)?.by)])), ...more,
     };
     life.push(now);
+    for (const { by: did, term, line } of Object.values(now.voices)) if (did && !more.voices) lived(rand, { term, line, rule: { ...did, voice: "beat" } });
+    if (by.to || by.both) lived(rand, { ...x, rule: { voice: "tune", ...by } });
     habits.set(by.name, (habits.get(by.name) ?? 0) + 1);
     // Two that followed each other can be done in one breath.
     if (before && before !== by && !before.both && !by.both && by.to && before.to) rules = [...rules, joined(before, by)];
@@ -314,9 +319,9 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
     turned: () => {
       const used = turnedRound(life.map((g) => g.by).filter((by) => by?.to || by?.both)), round = [...used, ...used, ...turnedRound(rules)];
       strokes = [...rand.shuffle(strokes).slice(0, strokes.length >> 1), ...turnedRound(strokes)];
-      goOn(kept({ from: round, spare: turnedRound(THOUGHTS) }));
+      goOn(kept({ from: round, spare: turnedRound(thoughts) }));
       turned = true;
-      rules = [...round, ...rand.shuffle(THOUGHTS).slice(0, THOUGHTS.length >> 1)];
+      rules = [...round, ...stillThere(rand, "tune", rand.shuffle(THOUGHTS).slice(0, THOUGHTS.length >> 1))];
     },
     // One goes on by the rules, the other by the same rules turned round, two steps each: of all such pairs the one that sounds best together, and is two.
     parted: () => {

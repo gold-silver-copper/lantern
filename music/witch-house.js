@@ -11,6 +11,7 @@
 
 import { best, steps } from "./compose.js";
 import { MOVES, RULES, grown, made, unlike } from "./grow.js";
+import { lived, ownRules } from "./rules.js";
 import { hits, join, notes, rest, soundsAt, stack } from "./phrase.js";
 import { least, mod, q } from "./time.js";
 
@@ -192,21 +193,26 @@ export const stands = (was, is) => is.events.length > 0 && stack(is).events[0].a
 
 const told = (life, word) => life.map((x) => ({ ...x, line: seated(x.line).means(word) }));
 /** A seed and its copies, each made from the one before. `liked`: the rules that this tape has a weakness for; into `learnt` go those it is the first to know. */
-export const copied = (rand, seed, way, { many = 7, liked = [], learnt } = {}) => told(grown(rand, "tune", {
-  env: { tune: seed }, way, moves: WEAR, rules: [...COPIES, ...COPIES.filter((r) => liked.includes(r.name)).map((r) => ({ ...r, weight: r.weight + 0.8 }))],
-  many, near: [0.03, 0.4], reach: 0.8, good: haunts(seed), falls: 2, most: 24, tries: 60, learnt,
-}), "aches");
+export function copied(rand, seed, way, { many = 7, liked = [], learnt } = {}) {
+  const copies = ownRules(rand, "the tape", () => COPIES);
+  return told(grown(rand, "tune", {
+    env: { tune: seed }, way, moves: WEAR, rules: [...copies, ...copies.filter((r) => liked.includes(r.name)).map((r) => ({ ...r, weight: r.weight + 0.8 }))],
+    many, near: [0.03, 0.4], reach: 0.8, good: haunts(seed), falls: 2, most: 24, tries: 60, learnt,
+  }), "aches");
+}
 /**
  * What the last copy gives birth to, step by step. First its silences ring; then its wounds
  * close or are sung, and it may answer with its own `scar`. Of what the copies have `learnt` it knows only how to take it back.
  * `seed` is what it is to go with, and not to be.
  */
 export function born(rand, last, env, { seed, way, many = 5, learnt = [] }) {
-  const rules = [...MENDS, ...(Array.isArray(last.term) ? [scar(last.term)] : []), ...learnt.filter((r) => r.name.endsWith(", undone"))], good = heals(seed, last.line);
+  const rules = [...ownRules(rand, "what is born of it", () => MENDS), ...(Array.isArray(last.term) ? [scar(last.term)] : []), ...learnt.filter((r) => r.name.endsWith(", undone"))], good = heals(seed, last.line);
   // (Three children, and the one that did best in the end is the song's.)
-  return best(3, () => told(grown(rand, ["rings", last.term], {
-    env, way, moves: WEAR, rules, many, near: [0.08, 0.5], reach: 0.8, good, falls: 1, most: 40, tries: 60,
+  const child = best(3, () => told(grown(rand, ["rings", last.term], {
+    env, way, moves: WEAR, rules, many, near: [0.08, 0.5], reach: 0.8, good, falls: 1, most: 40, tries: 60, quiet: true,
   }), "sings"), (life) => good(life.at(-1).line));
+  for (const x of child) if (x.rule) lived(rand, x);
+  return child;
 }
 
 /** What a line no longer says: its notes where nobody strikes now. Nothing is lost, somebody else has it. */

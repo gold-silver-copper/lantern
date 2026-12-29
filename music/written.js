@@ -13,6 +13,7 @@ import { cut } from "./cut.js";
 import { follows, strokes } from "./heavy.js";
 import { Phrase, hits, inBars, join, rest, riff, soundsAt, stack, tape } from "./phrase.js";
 import { random } from "./random.js";
+import { spelled } from "./grow.js";
 import { q } from "./time.js";
 
 const hundredths = (x) => Math.round(x * 100), whole = (x) => Number.isInteger(x) || Math.abs(x - Math.round(x)) < 1e-9;
@@ -633,13 +634,15 @@ export function written(song) {
   for (const { node, who, i } of jobs) { node.whole = true; visit(node, who === "over" ? "way" : song.players[who].drums ? (/^(drums|beat)$/.test(who) ? "beat" : `${who}Beat`) : who); }
   const playing = names.filter((who) => jobs.some((job) => job.who === who)), cast = playing.map((who) => [who, player(who, song.players[who])]);
   const called = [...new Set(cast.map(([, text]) => /(\w+)\(/.exec(text)[1]))], fixed = new Set([...TAKEN, ...called]), taken = new Set(fixed);
+  // How a line came to be what it is, where the song knows it: the rule that did it, and the whole of what was done.
+  const grown = new Map((song.book?.lives ?? []).map((x) => ({ ...x, line: x.line.events ? x.line : x.line.line })).filter(({ line }) => line?.events.length).map(({ rule, term, line }) => { const tree = spelled(term); return [shapeOf(line), `${rule.name}${tree.length < 90 ? `: ${tree}` : ""}`]; }));
   const text = (node) => node.name ?? node.code(...node.kids.map(text)), named = [];
   for (const node of order) if (stands(node)) {
     const base = fixed.has(node.who) ? `${node.who}Line` : node.who;
     let name = base;
     for (let k = 2; taken.has(name); k++) name = `${base}${k}`;
-    const code = text(node);
-    taken.add(name); node.name = name; named.push(node); node.said = `const ${name} = ${code};`;
+    const code = text(node), how = node.value?.events.length && grown.get(shapeOf(node.value));
+    taken.add(name); node.name = name; named.push(node); node.said = `${how ? `// ${how}\n` : ""}const ${name} = ${code};`;
   }
 
   const field = (name, value) => (name === value ? name : `${name}: ${value}`);

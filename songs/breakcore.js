@@ -9,6 +9,7 @@ import { answers, beneath, chords, hits, inBars, join, notes, readKey, rest, son
 import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, danced, deck, differ, footed, footing, handsOf, handsOn, hummed, knifeMoves, lived, lowMoves, onTwo, reached, recorded, rush, strokes, timed, tuneMoves, whole } from "../music/breakcore.js";
 import { SAYS, cut, drawn, fits, hook, hush, keyUp, lines, sings, swung, tucked, walk, waltzed } from "../music/cut.js";
 import { rulebook, unlike } from "../music/grow.js";
+import { ownRules } from "../music/rules.js";
 import { accordion, acid, bell, cello, choir, churchbell, clarinet, clean, contrabass, drums, epiano, guitar, harpsichord, haze, lead, musicbox, ney, oud, piano, pluck, reese, scream, singer, siren, stab, strings, sub808, supersaw, sweeps, tambura, trombone, trumpet, tuba, vibraphone, violin, voice } from "../players/index.js";
 
 // ---- Those who walk in: the same tune, as they would have it ----
@@ -108,12 +109,12 @@ export function lives(rand, { k, key, scenes }) {
   const habits = new Map(), snares = handsOf(beat), all = steps(scenes), early = steps(scenes.slice(0, scenes.lastIndexOf("wound")));
   const tapes = recorded(rand, beats), first = deck(tapes, M), plain = whole(M), begins = first.hear(plain);
   // (No two songs are born with the same rules.)
-  const book = (who, rules) => rulebook(rand.fork(`${who}'s rules`), rules, { lost: 2, bent: 2, born: 1 });
+  const book = (who, rules) => ownRules(rand, who, () => rulebook(rand.fork(`${who}'s rules`), rules, { lost: 2, bent: 2, born: 1 }));
   const knife = ({ hear }, letters) => { const well = cutWell({ meter: M, snares: letters }); return { good: (x, _, wild) => well(x, wild ? 0.6 : 0.3) + danced(hear(x), M), apart: (a, b) => differ(hear(a), hear(b)), home: (x) => differ(hear(x), begins) }; };
   const voices = {
     knife: { start: "knife", env: { knife: plain }, moves: knifeMoves(M), rules: book("knife", DRUMMER), wilder: book("mad knife", MADMAN), learnt: [], ...knife(first, snares) },
     tune: { start: "tune", env: { tune: theme }, way, moves: tuneMoves(M), rules: book("tune", SINGER), wilder: book("mad tune", POSSESSED), good: hummed(theme, M), learnt: [], apart: unlike, home: (x) => unlike(x, theme) },
-    low: { start: "low", env: { low: footing(rand.fork("feet"), beat, M) }, way, moves: lowMoves(M), rules: WALKER, wilder: RUNNER, good: footed(M), learnt: [], apart: unlike, home: () => 0 },
+    low: { start: "low", env: { low: footing(rand.fork("feet"), beat, M) }, way, moves: lowMoves(M), rules: ownRules(rand, "low", () => WALKER), wilder: ownRules(rand, "mad low", () => RUNNER), good: footed(M), learnt: [], apart: unlike, home: () => 0 },
   };
   const live = (who, many, more = {}, now = {}) => lived(rand.fork(`${who} ${more.before ? "after" : "before"}`), { ...voices[who], ...now, start: now.start ?? more.before?.at(-1).term ?? voices[who].start }, many, { habits, ...more });
   const parts = (each) => { const before = Math.ceil(early / each); return [before, Math.ceil(all / each) - before]; };

@@ -12,6 +12,7 @@
 import { best, steps } from "./compose.js";
 import { rows } from "./counterpoint.js";
 import { grown, joined, made, rulebook, unlike } from "./grow.js";
+import { ownRules } from "./rules.js";
 import { ground, journey, transposed } from "./old.js";
 import { Phrase, chordAt, inBars, join, soundsAt, stack } from "./phrase.js";
 import { readKey } from "./song.js";
@@ -343,14 +344,14 @@ export const closing = ({ old, young }) => join(old.slices(2)[0], young.slices(2
 export function centuries(rand, { start = "tune", tune, meter, mode, rules, many, turn = many >> 1, habits = new Map(), learnt = [], deep, high }) {
   const usual = { env: { tune }, moves: MOVES[meter], most: 44, tries: 40, habits, many: 2, reach: 0.27 };
   const first = made(start, usual), good = kept({ tune: first, meter, mode, low: deep, high }), half = Math.min(many - 1, Math.max(2, turn));
-  const book = rulebook(rand.fork("book"), ruled(rules.first), { lost: 1, bent: 2, born: 1, keep: [RULES.settled.name, RULES.hymn.name] });
+  const book = ownRules(rand, "those who sang it", () => rulebook(rand.fork("book"), ruled(rules.first), { lost: 1, bent: 2, born: 1, keep: [RULES.settled.name, RULES.hymn.name] }));
   const life = [{ term: start, line: first, by: null }], did = [];
   let ways = book;
   for (let k = 1; k < many; k++) {
     if (k === half) {
-      const strays = ruled(rules.first).map(strayed).filter(Boolean);
+      const strays = ownRules(rand, "those who only heard of it", () => ruled(rules.first).map(strayed).filter(Boolean));
       learnt.push(...strays);
-      ways = [...rand.fork("given").shuffle(ruled(rules.then)).slice(0, 2), ...strays];
+      ways = [...ownRules(rand, "those who came later", () => rand.fork("given").shuffle(ruled(rules.then)).slice(0, 2)), ...strays];
     }
     // (What was born here is drawn twice as often as what was given.)
     const recent = did.slice(-2).map((rule) => rule.name), pool = [...ways, ...learnt, ...learnt].filter((rule) => !recent.includes(rule.name));
@@ -377,7 +378,8 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
 export function story(rand, { plan, lost = [], key, to, ages, low, hand, beat, ...life }) {
   const { meter } = life, [, mode] = key.split(" "), many = plan.at(-1).k + 1, habits = new Map(), learnt = [];
   const turn = plan.find((x) => x.k && lost.includes(x.name))?.k ?? many >> 1, tellings = centuries(rand, { ...life, mode, many, turn, habits, learnt }), modes = road(mode, to), at = (all, k) => all[Math.floor((k * all.length) / many)];
-  const follow = (who, seed) => grown(rand.fork(who), "it", { env: { it: seed.loop(4 * meter) }, moves: MOVES[meter], rules: Object.values(RULES), learnt: [...learnt], many: (many >> 1) + 1, near: [0.04, 0.55], reach: 0.55, falls: 1, tries: 14, habits, good: walked(seed, meter) });
+  const theirs = ownRules(rand, "those who play along", () => Object.values(RULES));
+  const follow = (who, seed) => grown(rand.fork(who), "it", { env: { it: seed.loop(4 * meter) }, moves: MOVES[meter], rules: theirs, learnt: [...learnt], many: (many >> 1) + 1, near: [0.04, 0.55], reach: 0.55, falls: 1, tries: 14, habits, good: walked(seed, meter) });
   const others = Object.entries({ low, hand, beat }).filter(([, seed]) => seed).map(([who, seed]) => [who, follow(who, seed)]);
   return tellings.map(({ line, by, term }, k) => {
     const now = at(modes, k), way = AGES[k === turn ? "drone" : at(ages, k)](line, now, meter), figures = Object.fromEntries(others.map(([who, lives]) => [who, lives[k >> 1].line]));

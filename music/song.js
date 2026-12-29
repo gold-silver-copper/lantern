@@ -4,6 +4,7 @@
 import { ZERO, q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
+import { notebook } from "./rules.js";
 import { BEATS, grooved } from "./groove.js";
 import { MEANS, performed, temper } from "./play.js";
 
@@ -178,16 +179,16 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
   };
 }
 
-/** What a song's file exports, made a song: a function of chance, or a song. */
-export function write(exported, seed) {
-  const made = typeof exported === "function" ? exported(random(seed)) : exported;
+/** What a song's file exports, made a song: a function of chance, or a song. `rules`, by voice, stand in the place of those a genre would go by; what it went by is in its `book`. */
+export function write(exported, seed, { rules = null } = {}) {
+  const book = notebook(rules), made = typeof exported === "function" ? exported(random(seed, book)) : exported;
   if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
   if (typeof exported !== "function") return made;
   // (A form may draw from the chance its song was written with, and may take long to think of: it is told once, and remembered.)
   const told = [];
   let telling = null;
-  return Object.freeze({ ...made, seed, *form() {
-    telling ??= made.form({ rand: random(`${seed}/form`) })[Symbol.iterator]();
+  return Object.freeze({ ...made, seed, book, *form() {
+    telling ??= made.form({ rand: random(`${seed}/form`, book) })[Symbol.iterator]();
     for (let i = 0; ; i++) {
       if (i === told.length) { const { done, value } = telling.next(); if (done) return; told.push(value); }
       yield told[i];

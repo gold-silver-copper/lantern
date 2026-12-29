@@ -34,6 +34,8 @@ const MARGIN = 0.6;
 
 const text = (x, most) => String(x ?? "").slice(0, most);
 const number = (x, a, b) => (typeof x === "number" && x >= a && x <= b ? x : a);
+/** Whether something may be shown as it is: a text with nothing in it that cannot be seen. */
+const readable = (x) => typeof x === "string" && x.length <= LONGEST && !/[^\n -~\u00a0-\u{10ffff}]/u.test(x);
 const list = (x, most) => (Array.isArray(x) ? x : []).slice(0, most);
 
 /** A score as it came out of the sandbox, held to what a page can bear. */
@@ -85,11 +87,11 @@ export class Host {
     if (this.coming?.score) this.begin(this.coming);
   }
 
-  /** A song in a worker of its own: `on` hears what it says until it is closed. It plays, or `writes` its text. */
-  run(name, code, seed, on, writes = false) {
+  /** A song in a worker of its own: `on` hears what it says until it is closed. It plays, or `writes` its texts; `rules` are a text too. */
+  run(name, code, seed, on, { writes = false, rules = "" } = {}) {
     const id = this.next++, { port1: port, port2 } = new MessageChannel();
     port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed, writes }, "*", [port2]);
+    this.sandbox.postMessage({ id, name, code, seed, writes, rules }, "*", [port2]);
     return {
       id,
       begin: (begin, sound, trace) => port.postMessage({ begin, trace }, [sound]),
@@ -97,19 +99,23 @@ export class Host {
     };
   }
 
-  /** The song that a program writes for a seed, as the text of a file of its own. It comes out of the sandbox: it is shown, and run there like any other. */
-  async write(name, code, seed) {
+  /**
+   * The song that a program writes for a seed, as `{ text, rules }`: the text of a file of its own, and that of
+   * the rules it was written by, or "" where its genre has none to show. Given `rules` it goes by those. The texts come
+   * out of the sandbox: they are shown, and run there like any other.
+   */
+  async write(name, code, seed, rules) {
     let song, timer;
     try {
       return await new Promise((done, no) => {
         song = this.run(name, code, seed, (m) => {
-          if (m.fault !== undefined) no(new Error(text(m.fault, 500)));
-          else if (typeof m.text !== "string" || m.text.length > LONGEST || /[^\n -~\u00a0-\u{10ffff}]/u.test(m.text)) no(new Error("what it wrote is no text of a song"));
-          else done(m.text);
-        }, true);
+          if (m.fault !== undefined) no(Object.assign(new Error(text(m.fault, 500)), { line: Number.isInteger(m.line) ? m.line : null }));
+          else if (![m.text, m.rules].every(readable)) no(new Error("what it wrote is no text of a song"));
+          else done({ text: m.text, rules: m.rules });
+        }, { writes: true, rules });
         timer = setTimeout(() => no(new Error("it never finished writing")), PATIENCE * 1000);
       });
-    } finally { clearTimeout(timer); song.close(); }
+    } finally { clearTimeout(timer); song?.close(); }
   }
 
   /** Opens a version of a song. `keep` has it take over at a bar of what is heard. */

@@ -165,6 +165,34 @@ try {
   await f.run(() => document.getElementById("revert").click());
   await turn("song");
   check("and so can one of the genre", await showing((x) => x.includes("written out") && x.includes("level: -3.5")));
+  // ---- The rules between them ----
+  const there = () => f.run(() => !document.querySelector('[data-tab="rules"]').hidden);
+  check("a genre that has no rules to show has no tab for them", !(await there()));
+  await f.run(() => { lantern.go("breakcore", 3); });
+  const first = await showing((x) => x.includes('seed: "breakcore/3"'));
+  check("one that has shows it", await there());
+  await turn("rules");
+  const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): ".*",$/m.exec(rules ?? "");
+  check("how it went is told, and by which rules", rules && used && rules.includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
+  if (quick) await f.picture("out/rules.png", 1600, 900);
+  let was = await state();
+  await type(used[0], `${used[0].split(": ")[0]}: "x → nothing(x",`);
+  check("a rule that cannot be read is told, with its line", await until((s) => s.wrong === "bad" && /^Line \d+: ".*there should be a \)/.test(s.say)), (await state()).say);
+  await type(`${used[0].split(": ")[0]}: "x → nothing(x",`, "");
+  check("a rule taken away is heard: the song is written anew", await until((s) => s.now > was.now && s.wrong !== "bad", 20000));
+  await turn("song");
+  const second = await showing((x) => x.includes('seed: "breakcore/3"'));
+  check("       and its text is another", second && second !== first);
+  await type("bars: 8", "bars: 4");
+  await wait(700);
+  was = await state();
+  await turn("rules"); await showing((x) => x.includes("export default {"));
+  await f.run(() => document.getElementById("revert").click());
+  await until((s) => /own text/.test(s.say));
+  check("who has changed the song's own text keeps it", (await state()).now === was.now, (await state()).say);
+  await turn("song"); await showing((x) => x.includes('seed: "breakcore/3"'));
+  await f.run(() => document.getElementById("revert").click());
+  check("       until he lets it go: then it is as it was at first", (await showing((x) => x === first)) !== null);
   await f.run(() => { location.hash = "#thall/7"; });
   check("another song in the address is gone to", await showing((x) => x.includes('seed: "thall/7"')));
   if (quick) { await f.run(() => { document.getElementById("editor").scrollTop = 0; }); await f.picture("out/song.png", 1600, 900); }
