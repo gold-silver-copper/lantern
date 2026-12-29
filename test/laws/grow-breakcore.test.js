@@ -97,6 +97,18 @@ test("a tape that was cut is cut again, and heard as what it is", () => {
   assert.equal(one.hear(turned).size > one.hear(whole(4)).size, true, "a roll is heard as many strokes");
 });
 
+/** Whether no piece begins before the one before it is over. */
+const apart = (line) => line.events.every((e, i, all) => !all[i + 1] || all[i + 1].at >= e.at.plus(e.dur) - 1e-9);
+test("what is drawn out on a tape that was cut before is one piece after another, and all of it twice as slow", () => {
+  const loop = tape(hits({ kick: "x-------x-------", snare: "----x-------x---" }).loop(8), "break", { bpm: 140 }), one = deck([loop, loop], 4), two = deck([one.sound(pieces("a", "c8", "e", "g6")).take(8), loop], 4);
+  for (const mark of ["~", "~<", "4~", "~^"]) {
+    const line = two.sound(pieces(`a${mark}`, `c${mark}`, `d${mark}`, `h${mark}`));
+    assert.ok(line.len.is(16) && apart(line), mark);
+  }
+  // One roll of eight in half a beat: drawn out only its first half is heard, over all of it.
+  assert.equal(two.sound(pieces("b~", "e", "e", "e")).take(1 / 2).events.length, 4);
+});
+
 test("whatever a knife does to whatever it is given, it is still pieces of tape", () => {
   const rand = random("knives"), env = { knife: whole(7), other: timed(notes`-:3 5:1/2 4:4 1:1/2`.loop(28), whole(7).len) }, moves = knifeMoves(7);
   for (let i = 0; i < 300; i++) {
@@ -121,11 +133,11 @@ test("however far it goes, it can be danced to", () => {
 });
 
 test("a foot finds the floor, whatever is done to the tape", () => {
-  for (const song of SONGS.slice(0, 40)) {
+  for (const song of SONGS) {
     for (const { line, tape: t } of song.knives) {
       assert.ok(t.len.is(line.len));
       for (let b = 0; b < t.len; b++) if (b % song.M < 2) assert.ok(t.events.some((e) => e.at.is(b)), `beat ${b}`);
-      t.events.forEach((e, i) => { const next = t.events[i + 1]; if (next) assert.ok(next.at >= e.at.plus(e.dur) - 1e-9, "one piece at a time"); });
+      assert.ok(apart(t), "one piece at a time");
     }
   }
 });
