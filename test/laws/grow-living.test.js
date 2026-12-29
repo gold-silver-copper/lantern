@@ -5,7 +5,7 @@ import { chords, hits, join, notes, rest } from "../../music/phrase.js";
 import { rewritten, spelled } from "../../music/grow.js";
 import { perform, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { MOVES, STROKES, THOUGHTS, agrees, apart, beside, born, drives, ideas, judged, opposite, seated, struck, turnedRound, unlearned } from "../../music/living.js";
+import { MOVES, STROKES, THOUGHTS, agrees, apart, bears, beside, born, drives, ideas, judged, opposite, seated, struck, turnedRound, unlearned } from "../../music/living.js";
 import living, { begun } from "../../songs/living.js";
 
 const tune = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 4:1 5:1/2 6:1/2 9:2 | 8:3 -:1 | 5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 10:3/2 9:1/2 8:2 | 7:1 8:3`, way = chords`i | VI | iv | v`;
@@ -65,6 +65,8 @@ test("those who judge throw out what is planted", () => {
   };
   for (const [name, line] of Object.entries(planted)) assert.ok(judged([...all, { line }], tune).at(-1).ayes < 2, name);
   // And where there is nothing else they are for none of it.
+  const hammered = tune.map((e, i) => ({ ...e, degree: [5, 5, 5, 8, 8, 8, 2, 2][i % 8] }));
+  assert.ok(!bears(hammered) && bears(tune));
   for (const { ayes } of judged(Object.values(planted).map((line) => ({ line })), tune)) assert.ok(ayes < 2);
   assert.ok(judged([{ line: tune }], tune)[0].ayes >= 2, "the tune itself");
   const bad = { "nobody on the one": beat.filter((e) => e.at % 4 !== 0), "hardly there": beat.filter((e) => e.at < 1), "a storm": join(Array.from({ length: 64 }, () => beat.take(1 / 4))) };
@@ -86,7 +88,9 @@ test("each step can be followed, and it gets far", () => {
   const far = [];
   for (const { told, theme, title } of MANY) {
     for (const { word, was, now } of told) if (["kept", "turned", "born", "quick"].includes(word)) {
-      assert.ok(now.step <= 0.6 && Math.abs(apart(was.line, now.line) - now.step) < 1e-9, `${title}: ${now.name} ${now.step}`);
+      assert.ok(now.step <= 0.6 && Math.abs(apart(now.line, was.line) - now.step) < 1e-9, `${title}: ${now.name} ${now.step}`);
+      // (Two others may want it: what he who sings it cannot bear does not come to pass.)
+      assert.ok(!now.step || bears(now.line), `${title}: ${now.name}`);
       for (const [who, { line }] of Object.entries(now.voices)) assert.ok(apart(line, was.voices[who].line) <= 0.55 + 1e-9, `${title}: ${who}`);
     }
     far.push(apart(told.at(-1).now.line, theme));
