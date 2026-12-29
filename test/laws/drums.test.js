@@ -1,7 +1,7 @@
 // What has to be true of every kit, whatever it sounds like.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drums, sweeps } from "../../players/drums.js";
+import { drums, sweeps } from "../../players/index.js";
 import { KITS } from "../../players/drums-kits.js";
 import { hits, tape } from "../../music/phrase.js";
 
