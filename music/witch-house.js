@@ -56,21 +56,24 @@ export const WEAR = {
   climbs: { terms: 1, make: (_, x) => join(x.bars().map((b, i, all) => (i < all.length - 1 ? b.up(i) : b))) },
 };
 
-/** What becomes of a tape. A damage goes on from where it is: a hole widens, what stuck stays stuck, what sank sinks further. */
+/**
+ * What becomes of a tape. A damage goes on from where it is: a hole widens, what stuck stays
+ * stuck, what sank sinks further. That is worth more than one hole after another.
+ */
 export const COPIES = [
-  { name: "a hole in the tape", from: "?x", to: ["hole", "?x", ["one of", 2, 3, 5, 6, 7, 9, 10, 14], ["one of", 1, 2]] },
-  { name: "a hole widens", from: ["hole", "?x", "?at", 1], to: ["hole", "?x", "?at", 2] },
-  { name: "a hole swallows its bar", from: ["hole", "?x", "?at", 2], to: ["hole", "?x", "?at", 4] },
-  { name: "a bar sticks", from: "?x", to: ["stuck", "?x", ["one of", 1, 2, 3], 2, 1] },
-  { name: "it sticks closer", from: ["stuck", "?x", "?bar", 2, "?many"], to: ["stuck", "?x", "?bar", 1, "?many"] },
-  { name: "it stays stuck", from: ["stuck", "?x", 2, "?beats", 1], to: ["stuck", "?x", 2, "?beats", 2] },
-  { name: "a note sinks", from: "?x", to: ["sinks", "?x", ["one of", 0, 1, 2, 3], 1] },
-  { name: "it sinks further", from: ["sinks", "?x", "?bar", 1], to: ["sinks", "?x", "?bar", 3] },
-  { name: "the reel drags", from: "?x", to: ["drags", "?x"] },
-  { name: "a bar is spliced backwards", from: "?x", to: ["wrong", "?x", ["one of", 1, 2, 3]] },
-  { name: "the head jumps", from: "?x", to: ["skips", "?x", ["one of", 3, 6, 7, 11], 1] },
-  { name: "it prints through", from: "?x", to: ["prints", "?x", ["one of", 1, 2]] },
-  { name: "the small notes are gone", from: "?x", to: ["thin", "?x", 1] },
+  { name: "a hole in the tape", from: "?x", to: ["hole", "?x", ["one of", 1, 2, 3, 5, 6, 7, 9, 10, 11, 14], ["one of", 1, 2]], weight: 0.4 },
+  { name: "a hole widens", from: ["hole", "?x", "?at", 1], to: ["hole", "?x", "?at", 2], weight: 2.2 },
+  { name: "a hole swallows its bar", from: ["hole", "?x", "?at", 2], to: ["hole", "?x", "?at", 4], weight: 1.5 },
+  { name: "a bar sticks", from: "?x", to: ["stuck", "?x", ["one of", 0, 1, 2], 2, 1], weight: 1.4 },
+  { name: "it sticks closer", from: ["stuck", "?x", "?bar", 2, "?many"], to: ["stuck", "?x", "?bar", 1, "?many"], weight: 2 },
+  { name: "it stays stuck", from: ["stuck", "?x", "?bar", "?beats", 1], to: ["stuck", "?x", "?bar", "?beats", 2], weight: 2.4 },
+  { name: "a note sinks", from: "?x", to: ["sinks", "?x", ["one of", 0, 1, 2, 3], 1], weight: 2.2 },
+  { name: "it sinks further", from: ["sinks", "?x", "?bar", 1], to: ["sinks", "?x", "?bar", 3], weight: 2.6 },
+  { name: "the reel drags", from: "?x", to: ["drags", "?x"], weight: 1.4 },
+  { name: "a bar is spliced backwards", from: "?x", to: ["wrong", "?x", ["one of", 0, 1, 2, 3]], weight: 1 },
+  { name: "the head jumps", from: "?x", to: ["skips", "?x", ["one of", 1, 3, 6, 7, 11], 1], weight: 1 },
+  { name: "it prints through", from: "?x", to: ["prints", "?x", ["one of", 1, 2]], weight: 1.5 },
+  { name: "the small notes are gone", from: "?x", to: ["thin", "?x", 1], weight: 1 },
 ];
 
 /** What may become of the last copy: its wounds close, or are sung; and it does what no tape could. */
@@ -79,11 +82,17 @@ export const MENDS = [
   { name: "it comes unstuck", from: ["stuck", "?x", "?bar", "?beats", "?many"], to: "?x" },
   { name: "it is pulled up", from: ["sinks", "?x", "?bar", "?by"], to: "?x" },
   { name: "it runs true", from: ["drags", "?x"], to: "?x" },
-  { name: "it climbs", from: "?x", to: ["climbs", "?x"], weight: 1.8 },
-  { name: "the wound is said higher", from: ["sinks", "?x", "?bar", "?by"], to: ["sinks", ["up", "?x", 2], "?bar", "?by"] },
-  { name: "the stuck bar is answered", from: ["stuck", "?x", "?bar", "?beats", "?many"], to: ["then", "?x", ["climbs", "?x"]] },
+  { name: "it stands up", from: "?x", to: ["up", "?x", ["one of", 1, 2]], weight: 1.4 },
+  { name: "it climbs", from: "?x", to: ["climbs", "?x"], weight: 1.3 },
+  { name: "the wound is said higher", from: ["sinks", "?x", "?bar", "?by"], to: ["sinks", ["up", "?x", 2], "?bar", "?by"], weight: 1.4 },
+  { name: "the stuck bar is answered", from: ["stuck", "?x", "?bar", "?beats", "?many"], to: ["then", "?x", ["climbs", "?x"]], weight: 1.4 },
   ...RULES.filter(({ name }) => ["answers itself", "asks higher", "is dressed", "is answered", "finds its chords", "changes places"].includes(name)),
 ];
+
+/** The last few things that were done to a line, as something that can be done to any. */
+const wound = (term, many) => (Array.isArray(term) && many ? term.map((x, i) => (i === 1 ? wound(x, many - 1) : x)) : "?x");
+/** A rule that no other song has: what happened to this tape last, sung higher as an answer. */
+export const scar = (term) => ({ name: "it sings its own scar", from: "?x", to: ["then", "?x", ["up", wound(term, 3), 2]], weight: 2.4 });
 
 // ---- Who says what is worth keeping ----
 
@@ -105,8 +114,8 @@ const seated = (line) => stack(line).map((e) => {
 const outside = (d) => Math.max(0, Math.max(...d) - RANGE[1]) + Math.max(0, RANGE[0] - Math.min(...d));
 
 /**
- * A worn copy is good if there is dark in it, in one piece rather than in crumbs; if one
- * bar at least is nearly what it was; if it leans on the step over home or over the fifth;
+ * A worn copy is good if there is dark in it, in one piece rather than in crumbs; if some
+ * bar can still be known, though none has to be whole; if it leans on the step over home or over the fifth;
  * and if it has something to say: neither one note over and over nor hardly any.
  */
 export const haunts = (seed) => {
@@ -117,7 +126,7 @@ export const haunts = (seed) => {
     const dark = silences(line), much = sum(dark) / line.len, known = 1 - Math.min(...line.bars().map((b) => unlike(b, face)));
     const stutter = Math.max(...d.map((v, i) => { const other = d.slice(i).findIndex((x) => x !== v); return other < 0 ? d.length - i : other; }));
     const leans = events.filter((e) => (e.at % 2 === 0 || e.dur >= 1) && [2, 6].includes(mod(e.degree - 1, 7) + 1)).length / d.length;
-    let x = 1.8 * known + 1.2 * leans + 0.3 * Math.min(4, Math.max(0, ...dark));
+    let x = 1.8 * Math.min(0.6, known) + 1.2 * leans + 0.3 * Math.min(4, Math.max(0, ...dark));
     x -= 4 * Math.max(0, 0.12 - much) + 5 * Math.max(0, much - 0.6) + 0.4 * Math.max(0, dark.length - 4);
     x -= 0.8 * Math.max(0, stutter - 3) + 0.6 * Math.max(0, 4 - new Set(d).size) + 3 * (events.filter((e) => e.dur < 1 / 3).length / d.length);
     return x - 0.5 * Math.max(0, events[0].at - 1) - 2 * outside(d);
@@ -133,11 +142,11 @@ export function rubs(a, b) {
 const RESTS = { 1: 1, 3: 0.6, 5: 0.6 };
 /**
  * What is born is good if it can be sung in one breath: by step, few holes, one highest
- * place and that over the seed's, and an end at rest; if it is not the seed; and if the seed
- * can be heard under it, for once they are heard together.
+ * place and that over the seed's, and an end at rest; if it is not the seed, and does not even
+ * begin as that did; and if the seed can be heard under it, for once they are heard together.
  */
 export const heals = (seed) => {
-  const roof = Math.max(...seed.events.map((e) => e.degree));
+  const roof = Math.max(...seed.events.map((e) => e.degree)), face = seed.take(4);
   return (line) => {
     const { events } = stack(line), d = events.map((e) => e.degree);
     if (d.length < 5) return -9;
@@ -145,7 +154,7 @@ export const heals = (seed) => {
     let x = 2 * share((s) => s && Math.abs(s) <= 2) - 2.5 * share((s) => s === 0) - 3 * share((s) => Math.abs(s) > 5);
     x += (high > roof ? 0.8 : 0) - 0.3 * (d.filter((v) => v === high).length - 1) + (RESTS[mod(d.at(-1) - 1, 7) + 1] ?? 0);
     x -= 4 * Math.max(0, sum(silences(line)) / line.len - 0.2) + 2.5 * Math.max(0, d.length / line.len - 1.6) + 2 * outside(d);
-    return x - 3 * rubs(line, seed) + 2 * Math.min(0.7, unlike(line, seed));
+    return x - 3 * rubs(line, seed) + 2 * Math.min(0.7, unlike(line, seed)) + 2.5 * Math.min(0.5, unlike(line.take(4), face));
   };
 };
 
@@ -156,18 +165,18 @@ export const stands = (was, is) => is.events.length > 0 && stack(is).events[0].a
 // ---- Lives ----
 
 const told = (life, word) => life.map((x) => ({ ...x, line: seated(x.line).means(word) }));
-/** A seed and its copies, each made from the one before. `liked`: the rules that this tape has a weakness for; `habits` and `learnt` as `grown` has them. */
-export const copied = (rand, seed, way, { many = 7, liked = [], habits, learnt } = {}) => told(grown(rand, "tune", {
-  env: { tune: seed }, way, moves: WEAR, rules: [...COPIES, ...COPIES.filter((r) => liked.includes(r.name))],
-  many, near: [0.05, 0.4], reach: 0.8, good: haunts(seed), most: 24, habits, learnt,
+/** A seed and its copies, each made from the one before. `liked`: the rules that this tape has a weakness for; into `learnt` go those it is the first to know. */
+export const copied = (rand, seed, way, { many = 7, liked = [], learnt } = {}) => told(grown(rand, "tune", {
+  env: { tune: seed }, way, moves: WEAR, rules: [...COPIES, ...COPIES.filter((r) => liked.includes(r.name)).map((r) => ({ ...r, weight: r.weight + 0.8 }))],
+  many, near: [0.03, 0.4], reach: 0.8, good: haunts(seed), falls: 2, most: 24, learnt,
 }), "aches");
 /**
  * What the last copy gives birth to, step by step. First its silences ring; then its wounds
- * close or are sung. Of what the copies have `learnt` it knows only how to take it back.
+ * close or are sung, and it may answer with its own `scar`. Of what the copies have `learnt` it knows only how to take it back.
  * `seed` is what it is to go with, and not to be.
  */
-export const born = (rand, last, env, { seed, way, many = 5, habits, learnt = [] }) => told(grown(rand, ["rings", last.term], {
-  env, way, moves: WEAR, rules: [...MENDS, ...learnt.filter((r) => r.name.endsWith(", undone"))], many, near: [0.08, 0.5], reach: 0.8, good: heals(seed), most: 36, habits,
+export const born = (rand, last, env, { seed, way, many = 5, learnt = [] }) => told(grown(rand, ["rings", last.term], {
+  env, way, moves: WEAR, rules: [...MENDS, ...(Array.isArray(last.term) ? [scar(last.term)] : []), ...learnt.filter((r) => r.name.endsWith(", undone"))], many, near: [0.08, 0.5], reach: 0.8, good: heals(seed), falls: 1, most: 40,
 }), "sings");
 
 /** What a line no longer says: its notes where nobody strikes now. Nothing is lost, somebody else has it. */
@@ -182,10 +191,10 @@ export function follows(life, k, line) {
   return line;
 }
 
-/** A blow wherever something was lost, and on every bar's first beat; and a bass under each until the next. */
-export function blows(seed, line) {
-  const wounds = lost(seed, line).filter((e) => e.at % 4 !== 0).map(({ at, src }) => ({ at, src, dur: q(1 / 4), hit: "kick", vel: 1 }));
-  const struck = stack(hits({ kick: "X---------------" }).loop(line.len), wounds);
+/** A blow wherever something was lost in any of these copies, for a scar stays; and on every bar's first beat; and a bass under each until the next. */
+export function blows(seed, copies) {
+  const wounds = seed.filter((e) => e.at % 4 !== 0 && copies.some((x) => lost(seed, x).events.some((o) => o.at.is(e.at)))).map(({ at, src }) => ({ at, src, dur: q(1 / 4), hit: "kick", vel: 1 }));
+  const struck = stack(hits({ kick: "X---------------" }).loop(seed.len), wounds);
   const low = WEAR.rings.make(null, struck).map(({ at, dur, src }) => ({ at, dur, src, degree: 1, over: true, hard: true, vel: 1 }));
   return { struck, low };
 }

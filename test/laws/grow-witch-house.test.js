@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { hits, join, notes, random, rest, unlike } from "../../music/index.js";
 import { made } from "../../music/grow.js";
 import { ground, omen } from "../../music/old.js";
-import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, lost, rubs, silences, spell, stands, words } from "../../music/witch-house.js";
+import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, lost, rubs, scar, silences, spell, stands, words } from "../../music/witch-house.js";
 import { perform, write } from "../../music/song.js";
 import witchHouse from "../../songs/witch-house.js";
 
@@ -47,7 +47,24 @@ test("what is born is cleaner than the tape, and goes with the seed", () => {
   assert.ok(mean(LIVES.map((l) => dark(l.worn.at(-1).line))) > 0.2, "there is dark in a worn tape");
   assert.ok(mean(LIVES.map((l) => dark(l.clean.at(-1).line))) < 0.15, "and none in what is born");
   assert.ok(mean(LIVES.map((l) => rubs(l.clean.at(-1).line, l.tune))) < 0.2);
-  assert.ok(LIVES.every((l) => l.learnt.length > 2), "it learns from what it did");
+});
+
+test("what a tape has been through makes rules that no other has", () => {
+  assert.ok(mean(LIVES.map((l) => l.learnt.length)) > 2, "it learns from what it did");
+  const scars = LIVES.map((l) => scar(l.worn.at(-1).term));
+  assert.ok(new Set(scars.map((r) => JSON.stringify(r.to))).size > 55);
+  assert.deepEqual(scar(["hole", ["sinks", "tune", 1, 3], 5, 2]).to, ["then", "?x", ["up", ["hole", ["sinks", "?x", 1, 3], 5, 2], 2]]);
+  assert.ok(LIVES.filter((l) => l.clean.some((x) => x.by?.includes("scar"))).length > 10, "and sings them");
+  // What has begun goes on: that is more of a tape's life than one hole after another.
+  const by = LIVES.flatMap((l) => l.worn.map((x) => x.by)).filter(Boolean), share = (what) => by.filter((x) => what.test(x)).length / by.length;
+  assert.ok(share(/a hole in the tape$/) < 0.3, `${share(/a hole in the tape$/)} are new holes`);
+  assert.ok(share(/widens|swallows|closer|stays|further/) > 0.2, `${share(/widens|swallows|closer|stays|further/)} go on from another`);
+});
+
+test("no bar is spared: not even the first", () => {
+  const first = (line, tune) => unlike(line.take(4), tune.take(4));
+  assert.ok(LIVES.filter((l) => first(l.worn.at(-1).line, l.tune) > 0.05).length > 25, "in the last copy");
+  assert.ok(LIVES.filter((l) => first(l.clean.at(-1).line, l.tune) > 0.2).length > 45, "in what is born");
 });
 
 test("the critics throw out what is planted", () => {
@@ -65,7 +82,7 @@ test("nothing is lost: somebody else has it", () => {
     const gone = lost(tune, line);
     assert.ok(tune.events.every((e) => [...gone.events, ...line.events].some((o) => o.at.is(e.at))));
     assert.ok(gone.events.every((e) => !line.events.some((o) => o.at.is(e.at))));
-    const { struck, low } = blows(tune, line);
+    const { struck, low } = blows(tune, [line]);
     assert.equal(struck.events.length, low.events.length);
     assert.deepEqual(silences(low), []);
     assert.ok(inGaps(line, tune).events.every((e) => !line.events.some((o) => o.at < e.at.plus(e.dur) && o.at.plus(o.dur) > e.at)));

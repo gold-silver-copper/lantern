@@ -9,7 +9,7 @@ import { song, hits, tape, join, stack, rest, notes, beneath, hats, low808, kick
 import { rows } from "../music/counterpoint.js";
 import { air, counted, every, ground, journey, long, omen, ways } from "../music/old.js";
 import { backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, spell, words } from "../music/witch-house.js";
-import { bell, cello, choir, churchbell, clean, drums, epiano, flute, guitar, haze, horn, lead, musicbox, organ, oboe, piano, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, trombone, tubular, viola, voice, witch } from "../players/index.js";
+import { bell, cello, choir, churchbell, clean, drums, epiano, flute, guitar, haze, horn, lead, musicbox, organ, oboe, piano, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, trombone, trumpet, tubular, viola, voice, witch } from "../players/index.js";
 const SPELLS = [["black", "white", "salt", "ash", "bone", "silver", "drowned", "opal", "grey", "crushed", "holy", "smoke", "winter", "mirror", "burnt", "third"], ["velvet", "chapel", "ritual", "teeth", "lace", "hours", "sister", "altar", "milk", "veil", "coven", "candle", "ghost", "swan", "prayer", "wrist", "garden", "lullaby", "antler", "moth"]];
 const DRESSED = (rand, text) => (rand.chance(0.5) ? `† ${text} †` : text.replaceAll("a", "▲").replaceAll("o", "0"));
 
@@ -62,13 +62,13 @@ const deed = (by) => by?.split(", and ").at(-1);
 /**
  * A tune's life: its copies, what is born of them, and how both are told. `rounds(life, k)` are two
  * times round from the `k`th on, with the chords there are under what is left; `wears(k, line)`
- * is what the copies of two rounds before did to the tune, done to another.
+ * is what the copies of two rounds before did to the tune, done to another, two rounds of it.
  */
 function lived(rand, seed, mode, { liked, more }) {
-  const under = (line) => gloom(ground(line, mode, 4, { more, last: [1, 6, 4] })), [habits, learnt] = [new Map(), []];
-  const worn = copied(rand, seed, under(seed), { liked, habits, learnt }), end = worn.at(-1);
-  const clean = born(rand, end, { tune: seed }, { seed, way: under(end.line), habits, learnt });
-  return { worn, clean, ...telling(seed, under), wears: (k, line) => join([k - 2, k - 1].map((i) => follows(worn, i, line.loop(16)))) };
+  const under = (line) => gloom(ground(line, mode, 4, { more, last: [1, 6, 4] })), learnt = [];
+  const worn = copied(rand, seed, under(seed), { liked, learnt }), end = worn.at(-1);
+  const clean = born(rand, end, { tune: seed }, { seed, way: under(end.line), learnt });
+  return { worn, clean, ...telling(seed, under), wears: (k, line) => join(line.loop(32).slices(2).map((x, i) => follows(worn, k - 2 + i, x))) };
 }
 const telling = (seed, under) => {
   const rounds = (life, k, many = 2) => {
@@ -77,8 +77,8 @@ const telling = (seed, under) => {
   };
   return {
     rounds,
-    /** The ruin, and over it the same notes held by somebody who is whole. */
-    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "born", hook: last, born: clean[0].line, over: under(last) }),
+    /** The ruin breaks off, and its notes are held by many with their mouths shut, that open until it is a word. */
+    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "hum", hook: last.take(8).lasting(16), hum: clean[0].line.how({ open: [-1, -1, -0.6, 0.3, 1], force: [-0.8, -0.5, 0, 0.6, 1], air: [0.4, 0, -0.3] }), over: under(last) }),
     /** Two rounds that are the last: the second time the seed is there too. */
     together: (clean) => { const { line, over } = rounds(clean, clean.length - 2); return { name: "both of them", bars: 8, heat: 1, sings: "born", born: line, hook: join(rest(16), seed), over }; },
   };
@@ -94,7 +94,7 @@ const KINDS = {
       bpm: rand.int(64, 78),
       who: {
         hook: rand.pick(HOOKS.chapel)(), other: strings(rand.pick("viola", "cello"), { level: -8, octave: 4 }),
-        born: rand.pick(() => choir({ level: -3, octave: 4, room: -6 }), () => organ("principal", { level: -4, octave: 4 }), () => horn({ level: -2, octave: 3, room: -6 }), () => singer("soprano", { level: -1, octave: 4, room: -6 }))(),
+        born: rand.pick(() => choir({ level: -3, octave: 4, room: -6 }), () => organ("principal", { level: -4, octave: 4 }), () => trumpet({ level: -4, octave: 4, room: -5 }), () => singer("soprano", { level: -1, octave: 4, room: -6 }))(),
         pipes: organ(rand.pick("full", "flute", "principal"), { level: -9, octave: 3 }),
         bell: rand.pick(() => churchbell({ level: -7, octave: 3 }), () => tubular({ level: -9, octave: 4 }))(), haze: haze("dark", { level: -15, room: -3 }),
       },
@@ -193,7 +193,8 @@ const KINDS = {
   static(rand, mode, { tune: seed }) {
     const life = lived(rand, seed, mode, { liked: ["a hole in the tape", "a hole widens", "the head jumps", "a bar is spliced backwards"], more: { 2: -1.4, 3: 0.4 } }), own = ways(4), rot = rand.int(4, 8);
     const top = [hits({ hat: "x-x-x-x-x-x-x-x-" }), hats(rand, { busy: 0.5 }), hits({ hat: "xxxxxxxxxxxxxx44" }), hits({ ride: "x---x---x---x---" })], clap = hits({ clap: "--------X-------" });
-    const beat = (lines, k, i) => { const all = lines.map((x) => blows(seed, x)); return { low: join(all.map((x) => x.low)), drums: stack(join(all.map((x) => x.struck)), life.wears(k, counted(stack(clap, top[i % 4]), hits({ clap: "X-33" }), 4))) }; };
+    /** Blows where any copy up to these two lost something. */
+    const beat = (upto, k, i) => { const all = upto.map((n) => blows(seed, life.worn.slice(0, n + 1).map((x) => x.line))); return { low: join(all.map((x) => x.low)), drums: stack(join(all.map((x) => x.struck)), life.wears(k, counted(stack(clap, top[i % 4]), hits({ clap: "X-33" }), 4))) }; };
     const noise = tape(hits({ hat: "x-x-x-x-x-x-x-x-", ride: "x---x---x---x---" }), "break", { bpm: 80, worn: 1, room: 0.9 }), hiss = (n) => noise.crush(rot + 4 * n);
     return {
       bpm: rand.int(68, 86),
@@ -206,11 +207,11 @@ const KINDS = {
       route: rand.pick("seed copy sign copy eaten turn born both sign", "sign seed copy copy eaten turn sign? born both sign", "seed copy copy sign eaten turn born both sign", "seed sign copy copy eaten sign turn born both sign"),
       scenes: {
         seed: () => { const { line, over } = life.rounds(life.worn, 0, 1); return { name: "a tape", bars: 4, heat: 0.38, sings: "hook", hook: line, haze: over, hiss: hiss(0), over }; },
-        copy: (n) => { const k = 1 + 2 * n, { name, lines, line, over } = life.rounds(life.worn, k); return { name, heat: 0.8 + 0.08 * n, sings: "hook", hook: line, over, ...beat(lines, k, n), hiss: hiss(n + 1), haze: n ? null : over }; },
-        eaten: () => { const { lines, line, over } = life.rounds(life.worn, 5); return { name: "eaten by its blows", heat: 1, sings: "hook", hook: line, over, ...beat(lines, 5, 2), hiss: hiss(3), air: long("boom", 32) }; },
+        copy: (n) => { const k = 1 + 2 * n, { name, line, over } = life.rounds(life.worn, k); return { name, heat: 0.8 + 0.08 * n, sings: "hook", hook: line, over, ...beat([k, k + 1], k, n), hiss: hiss(n + 1), haze: n ? null : over }; },
+        eaten: () => { const { line, over } = life.rounds(life.worn, 5); return { name: "eaten by its blows", heat: 1, sings: "hook", hook: line, over, ...beat([5, 6], 5, 2), hiss: hiss(3), air: long("boom", 32) }; },
         turn: () => ({ ...life.turned(life.worn.at(-1).line, life.clean), hiss: hiss(3).take(4).lasting(16) }),
-        born: () => { const { name, line, over } = life.rounds(life.clean, 1), wounds = life.worn[3].line; return { name, heat: 0.9, sings: "born", born: line, haze: over, over, ...beat([wounds, wounds], 0, 0) }; },
-        both: () => { const scene = life.together(life.clean), wounds = [4, 6].map((k) => life.worn[k].line); return { ...scene, ...beat(wounds, 3, 3), haze: scene.over, air: stack(long("boom", 32), long("fall", 32)) }; },
+        born: () => { const { name, line, over } = life.rounds(life.clean, 1); return { name, heat: 0.9, sings: "born", born: line, haze: over, over, ...beat([2, 3], 0, 0) }; },
+        both: () => { const scene = life.together(life.clean); return { ...scene, ...beat([4, 6], 3, 3), haze: scene.over, air: stack(long("boom", 32), long("fall", 32)) }; },
       },
       leaves: [own.breath, own.hole, own.alone, (from, to) => to.heat > 0.88 && rising(from)],
     };
@@ -219,7 +220,7 @@ const KINDS = {
   rave(rand, mode, { tune: seed }) {
     const life = lived(rand, seed, mode, { liked: ["a bar sticks", "it sticks closer", "it stays stuck", "the head jumps"], more: { 2: -1.6, 5: 0.4 } }), own = ways(4), { snare, both, top, turn } = DRAWN(rand), low = low808(rand, { busy: 0.45, slide: 0.8 });
     const dug = life.worn.map((x, i, all) => ({ ...x, by: all[i + 1]?.by && `no longer: ${deed(all[i + 1].by)}` })).toReversed(), blow = long("boom", 32);
-    const gate = rand.pick("X--x--x-X--x--x-", "X---x-x---x-x---", "X-x-X-x-X-x-X-xx", "X--X--X--X--X-X-"), cut = (over) => over.struck(gate).short(0.7);
+    const gate = rand.pick("X--x--x-X--x--x-", "X---x-x---x-x---", "X-x-X-x-X-x-X-xx", "X--X--X--X--X-X-"), cut = (over, k = 0) => life.wears(k, over.struck(gate)).short(0.7);
     // (What was done last to the tune is undone last in the drums.)
     const beat = (k, i) => { const bass = life.wears(k, low); return { low: bass, drums: stack(kicked(bass), life.wears(k, counted(stack(i ? both : snare, top(i)), turn, 4))) }; };
     return {
@@ -233,13 +234,13 @@ const KINDS = {
       low: { drive: 4, ring: 1.8, grit: 1.4, glide: 0.09 },
       route: rand.pick("far bits sign bits doors turn born both sign", "sign far bits bits doors sign? turn born both sign", "far bits bits sign doors turn sign? born both sign", "far sign bits bits doors turn born both sign"),
       scenes: {
-        far: () => { const { line, over } = life.rounds(dug, 0); return { name: "through a wall", heat: 0.38, sings: "chop", chop: line, wall: cut(over), haze: over, over, drums: hits({ kick: "X---X---X---X---" }).loud(0.8), sweep: { wall: [0.35, 0.55], drums: [0.3, 0.42] } }; },
-        bits: (n) => { const { name, line, over } = life.rounds(dug, 2 + 2 * n); return { name, heat: 0.76 + 0.08 * n, sings: "chop", chop: line, over, ...beat(5 - 2 * n, n), ...(n ? { wall: cut(over), sweep: { wall: [0.5, 0.75] } } : { haze: over }) }; },
+        far: () => { const { line, over } = life.rounds(dug, 0); return { name: "through a wall", heat: 0.38, sings: "chop", chop: line, wall: cut(over, 7), haze: over, over, drums: hits({ kick: "X---X---X---X---" }).loud(0.8), sweep: { wall: [0.35, 0.55], drums: [0.3, 0.42] } }; },
+        bits: (n) => { const { name, line, over } = life.rounds(dug, 2 + 2 * n); return { name, heat: 0.76 + 0.08 * n, sings: "chop", chop: line, over, ...beat(5 - 2 * n, n), ...(n ? { wall: cut(over, 5 - 2 * n), sweep: { wall: [0.5, 0.75] } } : { haze: over }) }; },
         // It is whole, and in its holes is what was left of it down there.
         doors: () => { const [ruin] = dug, over = life.rounds(dug, 6, 1).over.loop(32); return { name: "the doors", heat: 0.96, sings: "hook", hook: seed.loop(32), wall: cut(over), chop: join(rest(16), inGaps(seed, ruin.line)), over, ...beat(1, 1), air: stack(blow, long("fall", 32)) }; },
         turn: () => { const { hook, ...scene } = life.turned(dug[0].line, life.clean); return { ...scene, name: "what the ground kept", chop: hook, haze: scene.over }; },
         born: () => { const { name, line, over } = life.rounds(life.clean, 1); return { name, heat: 0.9, sings: "born", born: line, wall: cut(over), over, ...beat(0, 2) }; },
-        both: () => { const scene = life.together(life.clean); return { ...scene, wall: cut(scene.over), ...beat(3, 3), air: stack(blow, long("fall", 32)) }; },
+        both: () => { const scene = life.together(life.clean); return { ...scene, wall: cut(scene.over, 4), ...beat(3, 3), air: stack(blow, long("fall", 32)) }; },
       },
       leaves: [own.hole, own.breath, own.alone, (from, to) => to.heat > 0.88 && rising({ ...from, air: null, drums: from.drums && join(from.drums.loop(4 * from.bars - 4), hits({ snare: "x---x---x-x-xx46" })) }, 4)],
     };
@@ -262,7 +263,7 @@ export default function witchHouse(rand) {
   const sections = journey(rand, route, all, leaves, { bars: 8 });
   return song({
     title: DRESSED(rand, SPELLS.map((all) => rand.pick(all)).join(" ")), kind, key: `${rand.pick("d", "e", "f", "f#", "g", "c#")} ${mode}`, bpm, swing,
-    players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, sign: sign.who, air: sweeps({ level: -8 }) },
+    players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, hum: choir({ level: -3, octave: 4, room: -5 }), sign: sign.who, air: sweeps({ level: -8 }) },
     master: { loud: 0.5, room: 5, dark: 0.5, size: 1.8, echo: 1, again: 0.5, top: -3 },
   }, function* () { yield* sections; });
 }
