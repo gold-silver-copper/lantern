@@ -214,7 +214,6 @@ export const STROKES = [
   { name: "answers itself", from: "?x", to: ["meets", "?x", ["bends", "?x", ["one of", 1, 2, 3], -1]] },
   { name: "asks otherwise", from: "?x", to: ["asks", "?x", ["one of", 2, 3, 4, 6, 8], ["one of", 2, 3, 4, 5]] },
   { name: "lands later", from: "?x", to: ["lands", "?x", ["one of", 0, 2, 4, 6], ["one of", 3, 4, 6], ["one of", 0, 0, 2]] },
-  { name: "forgets", from: ["?move", "?x"], to: "?x", weight: 0.35 },
 ];
 const named = (...names) => STROKES.filter((r) => names.includes(r.name));
 /** What only takes away, or makes heavier: the rules of a breakdown, and one that no riff has before it. */
@@ -223,7 +222,7 @@ const FALLS = [
   { name: "sinks", from: "?x", to: ["bends", ["bends", "?x", ["one of", 0, 1, 2], -1], ["one of", 0, 1, 2], -1], weight: 1.8 },
 ];
 /** What makes a riff easier to follow. After the breakdown nobody needs it any more. */
-const KIND = ["gives one back", "comes home", "pulls an accent", "learns a note", "forgets"];
+const KIND = ["gives one back", "comes home", "pulls an accent", "learns a note"];
 /** The rules after the break: some are gone, and one is born, out of the two this song has used the most. */
 export function turned(rules, habits) {
   const [a, b] = rules.toSorted((a, b) => (habits.get(b.name) ?? 0) - (habits.get(a.name) ?? 0));
@@ -364,7 +363,9 @@ export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   const rules = STROKES.map((r) => (fond.includes(r.name) ? { ...r, weight: (r.weight ?? 1) + 1 } : r));
   const riffs = (name, start, more) => grown(rand.fork(name), start, { env: { seed }, moves: TURNS, rules, habits, learnt, apart: strange, falls: 0.7, most: 60, tries: 22, good: (x) => nods(x.text, { busy }), ...more });
   const tells = Math.round(12 * busy);
-  const slow = riffs("slow", "seed", { many: before + 1, near: [0.1, 0.34], reach: 0.45 });
+  // (While it goes slowly every step is a scene. To come home is not enough for one, so there it does so only with something else; and no step leads back to the seed.)
+  const [home] = named("comes home"), homewards = named("waits one longer", "pushes an accent").map((r) => ({ ...joined(home, r), weight: 0.8 }));
+  const slow = riffs("slow", "seed", { many: before + 1, near: [0.1, 0.34], reach: 0.45, rules: [...rules.filter((r) => r.name !== home.name), ...homewards], good: (x) => nods(x.text, { busy }) - (x !== seed && strange(x, seed) < 0.05 ? 2 : 0) });
   const rush = riffs("rush", slow.at(-1).term, { many: 4, near: [0.12, 0.5], reach: 0.55, good: (x) => nods(x.text, { busy, tells: tells + 2 }) });
   const late = riffs("late", rush.at(-1).term, { many: 2 * after + 1, near: [0.1, 0.46], reach: 0.6, rules: turned(rules, habits), good: (x) => nods(x.text, { busy, tells: tells + 4 }) + 1.5 * strange(x, seed) });
   const became = late.at(-1), left = riffs("left", ["bares", became.term, 3], { many: 4, near: [0.08, 0.5], reach: 0.6, rules: FALLS, learnt: [], good: (x) => nods(x.text, { busy: 0.14 }) + 1.5 * kin(x, became.line) });
