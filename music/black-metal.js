@@ -36,6 +36,9 @@ function split(notes, note, first, second) {
   return notes.flatMap((n) => (n === note ? [{ ...n, long: cut, degree: first }, { at: n.at + cut, long: n.long - cut, degree: second }] : [n]));
 }
 
+/** How unlike the eight bars before a tune may be, and still be known for the same. */
+export const FOLLOWED = 0.55;
+
 /** What can be done to a tune, a bar at a time, in bars of `meter` beats. */
 export function moves(meter) {
   const one = (f) => ({ terms: 1, make: (ctx, x, k, n) => inBar(x, k, meter, (notes) => f(notes, n, { ctx, x, k })) });
@@ -343,6 +346,18 @@ export function drawn(beat) {
 export const lost = (first, now) => first.filter((e) => !now.events.some((n) => n.at.is(e.at) && n.degree === e.degree));
 
 /**
+ * What of the first tune nobody has in `len` beats, if these `lines` have less than so much of it in
+ * any eight bars; else nothing. A note is had by whoever sounds it, in any octave, half way through.
+ */
+export function unheard(first, lines, len, meter, least) {
+  const sounds = lines.map((line) => line.loop(len).events.map((e) => ({ from: Number(e.at), to: e.at + e.dur, degree: e.degree })));
+  const had = (e) => { const at = e.at + e.dur / 2; return sounds.some((line) => line.some((o) => o.from <= at && at < o.to && mod(o.degree - e.degree, 7) === 0)); };
+  const all = first.loop(len), gone = new Set(all.events.filter((e) => !had(e)));
+  const thin = every(len, BARS * meter).some((from) => { const notes = all.events.filter((e) => e.at >= from && e.at < from + BARS * meter); return notes.filter((e) => !gone.has(e)).length < least * notes.length; });
+  return thin ? all.filter((e) => gone.has(e)) : null;
+}
+
+/**
  * The whole life: `{ kind, nature, meter, bpm, key, tonic, mode, first, last, home, scenes, habits, learnt }`.
  * Each scene has `passes`, eight bars each: `{ tune, second, way, beat, lost, by }`.
  */
@@ -368,14 +383,16 @@ export function life(rand) {
   const full = first.events.length / BARS, ends = Math.min(4.2, full * rand.between(1, 1.35)), left = scenes.filter((s) => s.act === "WEAR"), right = scenes.filter((s) => s.act === "GROW");
   const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left), 6), grows = rushing(rand.int(15, 20), passes(right), 8);
   /** One of the voices rewritten so many times, about so far each time. */
-  const goes = (voice, many, { rules, good, env = {}, far = 0.07, near = [0.01, 0.4], tries = 12 }) => {
+  const goes = (voice, many, { rules, good, env = {}, far = 0.07, near = [0.01, 0.4], tries = 12, most = 1 }) => {
     const all = grown(rand, "now", { env: { now: now[voice], ...env }, way: way(now.ground), moves: MOVES[voice], rules, many: many + 1, near, reach: far * many, good, tries, habits, learnt: learnt[voice] });
-    now = { ...now, [voice]: all.at(-1).line };
-    return all.flatMap((x) => (x.by ? [x.by] : []));
+    // (No further than can be followed: what would be too much at once stops where it still is not.)
+    const kept = all.slice(0, 1 + all.findLastIndex((x) => unlike(x.line, all[0].line) <= most));
+    now = { ...now, [voice]: kept.at(-1).line };
+    return kept.flatMap((x) => (x.by ? [x.by] : []));
   };
   /** The tune is rewritten; and then all who go with it, each once, as it has become. */
   const turn = (many, wants, strokes, { more = () => 0, recalls = 0 } = {}) => {
-    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), env: { first }, tries: recalls ? 14 : 12, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
+    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), most: FOLLOWED, env: { first }, tries: recalls ? 14 : 12, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
     for (const [name, n] of often) often.set(name, n / 2);
     for (const name of by) often.set(name, (often.get(name) ?? 0) + 1);
     if (many) {

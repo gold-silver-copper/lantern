@@ -2,13 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, notes, random, unlike } from "../../music/index.js";
-import { GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, moves, pounding, spelt } from "../../music/black-metal.js";
+import { FOLLOWED, GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, moves, pounding, spelt } from "../../music/black-metal.js";
 import { hits, inBars } from "../../music/phrase.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import blackMetal from "../../songs/black-metal.js";
 
 const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
-const LIVES = Array.from({ length: 100 }, (_, i) => life(random(`black-metal/${i + 1}`)));
+const LIVES = Array.from({ length: 200 }, (_, i) => life(random(`black-metal/${i + 1}`)));
 const of = (it, ...acts) => it.scenes.filter((s) => acts.includes(s.act)).flatMap((s) => s.passes);
 const text = (line) => line.events.map((e) => `${e.at}:${e.degree}/${e.dur}`).join(" ");
 
@@ -34,7 +34,7 @@ test("each step can be followed, and the last is far from the first", () => {
   const steps = [];
   for (const it of LIVES) {
     const all = [{ tune: it.first }, ...of(it, "WEAR"), of(it, "RUIN")[0], ...of(it, "GROW")];
-    all.slice(1).forEach((p, i) => { const step = unlike(p.tune, all[i].tune); steps.push(step); assert.ok(step <= 0.62, `${it.kind}: a step of ${step}, by ${p.by}`); });
+    all.slice(1).forEach((p, i) => { const step = unlike(p.tune, all[i].tune); steps.push(step); assert.ok(step <= FOLLOWED, `${it.kind}: a step of ${step}, by ${p.by}`); });
     // (A slow tune has a note or two to a bar, and both have one where the bar begins: that much they share, however far they are apart.)
     assert.ok(unlike(it.first, it.last) > 0.35, `${it.kind} ends ${unlike(it.first, it.last)} from its beginning`);
   }
@@ -67,12 +67,12 @@ test("while one guitar finds something new the other finds the old again", () =>
 
 test("somebody has the first tune, always", () => {
   const shares = [];
-  for (let n = 1; n <= 40; n++) {
+  for (let n = 1; n <= 200; n++) {
     const seed = `black-metal/${n}`, it = life(random(seed)), s = perform(write(blackMetal, seed)), k = readKey(it.key), who = ["left", "right", "solo", "clean", "bass"].map((w) => s.players.indexOf(w));
     const events = s.events.filter((e) => who.includes(e.p));
     it.scenes.forEach(({ word, act, passes }, i) => passes.forEach((_, j) => {
       const x = s.sections[i];
-      if (["ring", "cut", "far"].includes(word)) return;
+      if (["ring", "cut"].includes(word)) return;
       // Half way through each of its notes: does it sound, whoever plays it?
       const bars = Math.min(8, x.bars - 8 * j), notes = it.first.events.filter((e) => e.at < bars * it.meter);
       const heard = notes.filter((e) => {
@@ -93,11 +93,11 @@ test("they meet on the home chord, and end there", () => {
 test("what it became belongs to what it was, as no other song's does", () => {
   const own = LIVES.map((it) => concord(it.last, it.first, it.meter)), others = LIVES.flatMap((it, i) => LIVES.filter((o, j) => j !== i && o.meter === it.meter).slice(0, 8).map((o) => concord(o.last, it.first, it.meter)));
   assert.ok(mean(own) > mean(others) + 0.25, `${mean(own)} against ${mean(others)}`);
-  assert.ok(own.filter((x) => x > 0.2).length >= 90, `${own.filter((x) => x <= 0.2).length} songs end in a quarrel`);
+  assert.ok(own.filter((x) => x > 0.2).length >= 0.9 * own.length, `${own.filter((x) => x <= 0.2).length} songs end in a quarrel`);
 });
 
-test("a hundred songs end in a hundred places, by rules of their own", () => {
-  assert.equal(new Set(LIVES.map((it) => text(it.last))).size, 100);
+test("no two songs end in one place, by rules of their own", () => {
+  assert.equal(new Set(LIVES.map((it) => text(it.last))).size, LIVES.length);
   const far = LIVES.flatMap((it, i) => LIVES.slice(i + 1, i + 12).filter((o) => o.meter === it.meter).map((o) => unlike(it.last, o.last)));
   assert.ok(mean(far) > 0.6, `ends are ${mean(far)} apart`);
   assert.ok(new Set(LIVES.flatMap((it) => Object.values(it.learnt).flat().map((r) => r.name))).size > 60);
@@ -139,9 +139,9 @@ test("nobody leaves his range, no hand lies on a sour chord, and the drummer has
 test("the feet learn the tune", () => {
   let [own, other] = [0, 0];
   LIVES.forEach((it, i) => {
-    const p = of(it, "WEAR").at(-1), o = of(LIVES[(i + 1) % 100], "WEAR").at(-1), feet = p.beat.events.filter((e) => e.hit === "kick").map((e) => Number(e.at));
+    const p = of(it, "WEAR").at(-1), o = of(LIVES[(i + 1) % LIVES.length], "WEAR").at(-1), feet = p.beat.events.filter((e) => e.hit === "kick").map((e) => Number(e.at));
     const share = (tune) => { const on = tune.events.filter((e) => e.at < 2 * it.meter); return on.filter((e) => feet.includes(Number(e.at))).length / on.length; };
-    own += share(p.tune) / 100; other += share(o.tune) / 100;
+    own += share(p.tune) / LIVES.length; other += share(o.tune) / LIVES.length;
   });
   assert.ok(own > 0.6, `${own} of the tune's notes have a foot under them (${other} of another's)`);
 });

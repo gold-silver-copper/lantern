@@ -4,7 +4,7 @@
 // music/black-metal.js; here is who plays it. Four kinds: raw, atmospheric,
 // depressive, and one that marches.
 import { song, hits, inBars, join, notes, rest } from "../music/index.js";
-import { drummed, life, skins, spelt } from "../music/black-metal.js";
+import { drummed, life, skins, spelt, unheard } from "../music/black-metal.js";
 import { cries, walks } from "../music/heavy.js";
 import {
   accordion, bass, cello, choir, churchbell, clean, drums, flute, gaida, guitar, monks, organ, piano, scream, steel, strings, sweeps, violin,
@@ -98,7 +98,13 @@ export default function blackMetal(rand) {
     ring: () => ends("it rings", 2 * meter, { heat: 0.7, pace: [1, 0.7] }),
     cut: () => ends("cut off", 1, { heat: 0.8 }),
   };
-  const said = scenes.map(({ word, bars, passes }) => Object.fromEntries(Object.entries({ ...SCENES[word](passes), bars }).filter(([, line]) => line)));
+  // The first tune is never gone: where too little of it is heard the clean guitar, whatever it had, takes what nobody else has.
+  const threaded = (scene, { word, act, bars, passes: [{ first }] }) => {
+    const least = act === "RUIN" ? 0.7 : 0.4, has = (...who) => who.map((w) => scene[w]).filter(Boolean), others = has("left", "right", "solo", "bass");
+    if (["ring", "cut"].includes(word) || !unheard(first, [...others, ...has("clean")], bars * meter, meter, least)) return scene;
+    return { ...scene, clean: read(unheard(first, others, bars * meter, meter, least)) };
+  };
+  const said = scenes.map((s) => Object.fromEntries(Object.entries(threaded({ ...SCENES[s.word](s.passes), bars: s.bars }, s)).filter(([, line]) => line)));
 
   const title = [OF, WHAT, WHERE].map((words) => rand.pick(words)).join(" ");
   const bed = rand.pick(
