@@ -103,14 +103,14 @@ export const BEATEN = RULES.filter(({ to }) => !/"(up|turn|back|dress|fits|sung|
 
 const held = (x) => typeof x === "string" && x[0] === "?";
 /** What the names in a pattern stand for in a tree, or nothing if it is not like that. */
-export function matched(pattern, term, bound = {}) {
+export function matched(pattern, term, bound = {}, moves = MOVES) {
   if (held(pattern)) return !(pattern in bound) ? { ...bound, [pattern]: term } : JSON.stringify(bound[pattern]) === JSON.stringify(term) ? bound : null;
   if (!Array.isArray(pattern)) return pattern === term ? bound : null;
   if (!Array.isArray(term)) return null;
   // (`["?move", "?x"]` is any move of one line, whatever numbers it has.)
-  if (held(pattern[0])) return MOVES[term[0]]?.terms === 1 ? matched(pattern[1], term[1], bound) : null;
+  if (held(pattern[0])) return moves[term[0]]?.terms === 1 ? matched(pattern[1], term[1], bound, moves) : null;
   if (pattern.length !== term.length) return null;
-  return pattern.reduce((b, p, i) => b && matched(p, term[i], b), bound);
+  return pattern.reduce((b, p, i) => b && matched(p, term[i], b, moves), bound);
 }
 const filled = (to, bound, rand) => (held(to) ? bound[to] : !Array.isArray(to) ? to : to[0] === "one of" ? rand.pick(to.slice(1)) : to.map((x) => filled(x, bound, rand)));
 /** The places in a tree where a line stands, each as a way to put another there. */
@@ -121,7 +121,7 @@ function places(term, moves, put = (x) => x) {
 /** A tree by a rule at a place that chance picks, or nothing where it does not fit. */
 export function rewritten(rand, term, rule, moves = MOVES) {
   if (rule.both) { const first = rewritten(rand, term, rule.both[0], moves); return first && rewritten(rand, first, rule.both[1], moves); }
-  const fits = places(term, moves).flatMap(({ term: x, put }) => { const bound = matched(rule.from, x); return bound ? [{ bound, put }] : []; });
+  const fits = places(term, moves).flatMap(({ term: x, put }) => { const bound = matched(rule.from, x, {}, moves); return bound ? [{ bound, put }] : []; });
   if (!fits.length) return null;
   // (Mostly all of it: what is changed deep down is a detail.)
   const { bound, put } = rand.chance(0.55) ? fits[0] : rand.pick(fits);
@@ -166,10 +166,11 @@ export function singable(x) {
  * A line and what becomes of it in `many` steps: `[{ term, line, by, step, far }]`, `by` the
  * rule that did it, `step` how unlike it is to the one before, `far` to the first.
  * `near` is how small and how great a step may be; `reach` how far the last is to be.
- * `good` says how well a line does. `habits`, a Map from a rule's name to how often it was
+ * `good` says how well a line does, `apart` how far two of them are from each other (0 to 1), where
+ * more than time and pitch counts: a growl's mouth, a cut's text. `habits`, a Map from a rule's name to how often it was
  * used, may be one for several voices: what one has done the others are the likelier to do.
  */
-export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, most = 18, tries = 28, habits = new Map() }) {
+export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, most = 18, tries = 28, habits = new Map() }) {
   const ctx = { env, way, moves }, known = new Map(), all = [...rules], first = made(start, ctx, known), life = [{ term: start, line: first, by: null, step: 0, far: 0 }];
   for (let k = 1; k < many; k++) {
     const last = life.at(-1), wants = (reach * k) / (many - 1);
@@ -177,9 +178,9 @@ export function grown(rand, start, { env, way = null, moves = MOVES, rules = RUL
     for (let i = 0; i < tries; i++) {
       const rule = rand.pick(all), term = rewritten(rand, last.term, rule, moves);
       if (!term || size(term) > most) continue;
-      const line = made(term, ctx, known), step = unlike(line, last.line);
+      const line = made(term, ctx, known), step = apart(line, last.line);
       if (step < near[0] || step > near[1]) continue;
-      const far = unlike(line, first), been = life.slice(0, -1).some((x) => unlike(x.line, line) < 0.05);
+      const far = apart(line, first), been = life.slice(0, -1).some((x) => apart(x.line, line) < 0.05);
       const score = good(line, ctx) - 3 * Math.abs(far - wants) - 0.03 * size(term) - (been ? 1.5 : 0) + 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)) + 0.4 * ((rule.weight ?? 1) - 1) + 0.3 * rand();
       if (!best || score > best.score) best = { score, term, line, by: rule, step, far };
     }
