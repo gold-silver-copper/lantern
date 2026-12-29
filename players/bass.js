@@ -82,7 +82,7 @@ const WUBS = {
   // A station that is nearly in tune.
   radio: { fm: 0.5, ratio: 1.01, back: 1.2, push: [0.8, 3.5], cut: [700, 3600], res: 1.8, drive: 5, fold: 0.4, talk: 0.9, vowel: [[800, 1100], [1900, 2500]], shut: [900, 3400], ring: 1.8, octave: 1, apart: 5, open: 0.8 },
   // Heard from under a lake.
-  water: { fm: 0.3, ratio: 2, back: 0.1, push: [0, 2.4], cut: [90, 900], res: 5, drive: 1.6, fold: 0, talk: 0.5, vowel: [[240, 420], [500, 800]], shut: [130, 1500], ring: 3, octave: 1, apart: 12, open: 0.9 },
+  water: { fm: 0.3, ratio: 2, back: 0.1, push: [0, 2.4], cut: [180, 1300], res: 5, drive: 1.6, fold: 0, talk: 0.5, vowel: [[240, 420], [500, 800]], shut: [260, 2000], ring: 3, octave: 1, apart: 12, open: 0.9 },
   // A grinder that has met something hard.
   grind: { fm: 0.75, ratio: 1, back: 1.5, push: [1.2, 5], cut: [300, 7800], res: 1, drive: 5.4, fold: 0.85, talk: 0.5, vowel: [[500, 760], [1300, 2000]], shut: [260, 10000], ring: 1.6, octave: 1, apart: 15, open: 1.2 },
   // Short and round: a bass that is plucked.
