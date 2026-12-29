@@ -246,3 +246,12 @@ export function player(make, strip = {}, can) {
   const { level = 0, pan = 0, room = -60, echo = -60, duck = 0, cut = 20, octave = 4, loose = 0, rings = false, drums = false, press = 0, trim = 0 } = strip;
   return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums, press, trim, can });
 }
+
+/** How a player was asked for, by its `make`: `{ name, given, made }`. One that is changed by hand, `{ ...cello(), pan: 0.3 }`, is still that one. */
+export const asked = new WeakMap();
+/** The players of a file, each remembered as it is asked for: so a song can be written out as text. */
+export const named = (makers) => Object.fromEntries(Object.entries(makers).map(([name, maker]) => [name, (...given) => {
+  const made = maker(...given);
+  asked.set(made.make, { name, given, made });
+  return made;
+}]));
