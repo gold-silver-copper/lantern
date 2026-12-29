@@ -71,8 +71,8 @@ function able(who, { can }, { how, tone, means }) {
   if (means && !MEANS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys(MEANS).join(", ")})`);
 }
 
-/** A song as a score. `flat`: the same notes, and nobody means anything by them. */
-export function perform(made, rate = 48000, { flat = false } = {}) {
+/** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. */
+export function perform(made, rate = 48000, { flat = false, still = false } = {}) {
   const perBeat = (60 / made.bpm) * rate;
   const rand = random(`${made.seed}/hands`);
   const names = Object.keys(made.players);
@@ -132,13 +132,13 @@ export function perform(made, rate = 48000, { flat = false } = {}) {
       const end = player.rings ? len : len.minus(gap);
       const lines = line.loop(len);
       for (const e of lines.events) able(`${where}: ${who}`, player, e);
-      for (const e of performed(lines, { can: player.can, over: over && ground, heat, flat }).events) {
+      for (const e of performed(lines, { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, rand: random(`${made.seed}/${sections.length}/${who}`), flat, still }).events) {
         if (e.at >= end) continue;
         const at = start.plus(e.at);
         const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;
-        const f = frame(Number(at)) + loose;
+        const f = frame(Number(at)) + loose + Math.round((e.late ?? 0) * rate);
         const to = Math.min(Number(e.at.plus(e.dur)), Number(end));
-        const n = Math.max(1, frame(Number(start) + to) + loose - f);
+        const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
         const { how } = part(e, 0, (to - e.at) / e.dur);
         const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
         for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];

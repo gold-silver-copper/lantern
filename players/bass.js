@@ -156,7 +156,7 @@ const GOES = {
 const CAN = {
   open: "how far its mouth opens, over what its turns do",
   grit: "how hard it is torn",
-  turn: "how fast its mouth goes: twice as fast at 1, half at -1",
+  turn: "how fast its mouth goes: nearly three times as fast at 1, a third at -1",
   tone: Object.keys(GOES),
 };
 
@@ -190,7 +190,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
         const s = t / rate;
         if (!(t & 15)) {
           const x = t / long, open = asks(how.open, x);
-          ahead += ((16 / rate) * wob * bpm * (2 ** asks(how.turn, x) - 1)) / 60;
+          ahead += ((16 / rate) * wob * bpm * (2 ** (1.4 * asks(how.turn, x)) - 1)) / 60;
           const turn = (s * wob * bpm) / 60 + ahead;
           mouth = wob ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (long / rate) * 0.5));
           eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;

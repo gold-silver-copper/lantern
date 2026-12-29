@@ -394,6 +394,7 @@ class Take {
 const CAN = {
   bright: "where it is picked: over the neck, round, to beside the bridge, all edge",
   rock: "how wide a finger rocks the string; -1 not at all",
+  pitch: "how far the string is pulled, or the arm of the bridge pushed: two semitones",
   tone: ["tremolo", "squeal"],
 };
 
@@ -442,8 +443,8 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
       run: (L, R, from, to) => hold.run(from, to, (a, m) => {
         const { e, n, every, left } = hold, { how = {} } = e, x = n / e.n, s = n / rate, rocks = asks(how.rock, x), squeal = e.tone === "squeal";
         // A finger's vibrato: late, uneven, and mostly upward, for it can only stretch the string.
-        const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 1.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
-        const sway = 1 + wide * (0.35 + sine(s * (squeal ? 6.4 : 5.2) + 0.04 * sine(s * 0.9) + 0.75)), pull = pulled(e, n, 0.7);
+        const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 2.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
+        const sway = 1 + wide * (0.35 + sine(s * (squeal ? 6.4 : 5.2) + 0.04 * sine(s * 0.9) + 0.75)), pull = pulled(e, n, 0.7) * 2 ** (asks(how.pitch, x) / 6);
         const sings = squeal ? 1 : rig.sings * clamp((s - 1) / 3, 0, 1);
         hold.strokes(0.011 * rate, again);
         for (const t of takes) {

@@ -1,4 +1,4 @@
-// node test/blind.js: pairs for ears (out/blind/index.html). Each pair is one passage twice,
+// node test/blind.js [FROM]: pairs for ears (out/blind/index.html), out of songs from that number on. Each pair is one passage twice,
 // the same notes under the same bows, equally loud: once flat, once performed. Which is which
 // is drawn by lot and stands in out/answers.txt alone; the page does not know it.
 
@@ -16,7 +16,7 @@ const ffmpeg = (...all) => { const r = spawnSync("ffmpeg", ["-y", "-hide_banner"
 const loudness = (file) => Number(ffmpeg("-i", file, "-af", "ebur128", "-f", "null", "-").match(/I:\s+(-?[\d.]+) LUFS\s+Threshold/)[1]);
 
 const pairs = [];
-for (const [i, p] of (await passages()).entries()) {
+for (const [i, p] of (await passages(Number(process.argv[2]) || 1)).entries()) {
   const number = String(i + 1).padStart(2, "0"), first = randomInt(2) === 1, two = [first, !first].map((performed) => render(p, { flat: !performed }));
   const files = two.map((s, k) => { const file = `out/raw-${k}.wav`; writeFileSync(file, new Uint8Array(wav([[s.L, s.R]], RATE))); return file; });
   // (Both alike in what they may still be raised: a peak that would not fit lowers the two of them.)

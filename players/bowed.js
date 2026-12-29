@@ -85,6 +85,7 @@ const CAN = {
   force: "the weight of the arm: louder and brighter",
   bright: "where the bow lies: over the fingerboard, dark, to beside the bridge, all edge",
   rock: "how wide the hand rocks, and a little faster; -1 not at all",
+  pitch: "how far the finger is off its note: two semitones",
   tone: Object.keys(TONES),
 };
 
@@ -178,14 +179,14 @@ class Arm {
     this.pitch = this.from + (e.midi - this.from) * g * g * (3 - 2 * g);
     this.turn += (e.wob ? e.wob * this.beat : usual * (1 + 0.12 * rocking) * (1 + this.fast) * (0.92 + 0.12 * vel + 0.9 * this.drift)) / often;
     const rocks = long > 0.28 && tone.sings ? wide * clamp((t + (slurred && long > 0.3 ? 0.1 : 0) - this.waits) / 0.45, 0, 1) * Math.min(0.45 + 0.65 * vel, 1.1) * clamp(1 + 3 * this.lean, 0.5, 1.5) : 0;
-    const rock = rocks * (1 + rocking) * (1 + this.wide) * (sine(this.turn) + 0.12 * sine(2 * this.turn + 0.2)) * (e.midi > kind.strings.at(-1) + 12 ? 1.15 : 1);
+    const rock = rocks * (1 + rocking * (rocking > 0 ? 1.7 : 1)) * (1 + this.wide) * (sine(this.turn) + 0.12 * sine(2 * this.turn + 0.2)) * (e.midi > kind.strings.at(-1) + 12 ? 1.15 : 1);
     const bend = e.bend ? e.bend * clamp((t / long - 0.4) / 0.5, 0, 1) : 0;
-    string.hz = hz(this.pitch + bend + (this.off * Math.exp(-t / 0.35) + this.true + rock - 0.12 * rocks + 9 * this.drift) / 100);
+    string.hz = hz(this.pitch + bend + 2 * asks(how.pitch, t / long) + (this.off * Math.exp(-t / 0.35) + this.true + rock - 0.12 * rocks + 9 * this.drift) / 100);
     // The arm: in, a swell, and away.
     const loud = this.even * vel ** 1.55, bows = t < this.held || (goes && this.t < e.n + 0.05 * rate);
     let to = 0, takes;
     if (bows) {
-      to = loud * 2 ** (1.1 * force) * tone.louder * clamp(1 + 3.2 * this.lean, 0.5, 1.6);
+      to = loud * 2 ** (1.5 * force) * tone.louder * clamp(1 + 3.2 * this.lean, 0.5, 1.6);
       takes = tone.takes ?? (slurred ? 0.03 : this.rise * 0.55);
       if (!slurred) {
         // (A soft long note is let in: a third of itself at first, all of it after half a second.)

@@ -22,13 +22,13 @@ const WHERE = [
   ["black-metal", "guitar", (who) => who === "left", /^wind$|all of it|the tune/, 2],
 ];
 
-/** The passages: each from another song, `{ genre, n, name, who, start, made }`. */
-export async function passages() {
+/** The passages, from songs of number `first` on: each from another song, `{ genre, n, name, who, start, made }`. */
+export async function passages(first = 1) {
   const out = [];
   for (const [genre, name, also, scenes, many] of WHERE) {
     const { default: exported } = await import(`../songs/${genre}.js`);
     let left = many;
-    for (let n = 1; left && n <= 300; n++) {
+    for (let n = first; left && n < first + 300; n++) {
       if (out.some((p) => p.genre === genre && p.n === n)) continue;
       const made = write(exported, `${genre}/${n}`), who = seat(made, name, also);
       if (!who) continue;
@@ -46,7 +46,7 @@ export async function passages() {
 
 /** A passage as sound: `how` is `{ flat, without, alone }`; and the milliseconds it took. */
 export function render({ made, start, long, who, name }, { flat = false, without = null, alone = false } = {}) {
-  const score = perform(made, RATE, { flat }), p = score.players.indexOf(who);
+  const score = perform(made, RATE, { flat, still: without === "time" }), p = score.players.indexOf(who);
   const mine = (e) => made.players[score.players[e.p]].can === CAN[name];
   score.events = score.events.filter((e) => !alone || e.p === p).map((e) => (without && mine(e) && e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).filter(([g]) => g !== without)) } : e));
   const began = performance.now(), it = new Renderer(score, made, start), L = new Float32Array(long), R = new Float32Array(long);
