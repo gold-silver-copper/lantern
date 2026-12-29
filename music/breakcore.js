@@ -1,0 +1,259 @@
+// How breakcore rewrites itself. A break is written by a grammar, played, taped,
+// and cut: a cut is a line of pieces of tape, `a` to `p` the eighths of its two
+// bars, with marks for what is done to them (`c4`, `g<`: see cut.js). So the knife
+// is a voice like any other: it has moves, rules, habits it shares with the tune
+// and the bass, and a critic. First the rules are a drummer's. After the turning
+// point they are a madman's, and one of them is made of what this song has done.
+
+import { best } from "./compose.js";
+import { cut } from "./cut.js";
+import { MOVES, RULES, grown, singable } from "./grow.js";
+import { chordAt, hits, inBars, join, phrase } from "./phrase.js";
+import { least, mod, q } from "./time.js";
+
+const count = (all, f) => all.filter(f).length, share = (all, f) => (all.length ? count(all, f) / all.length : 0);
+const beyond = (x, most) => Math.max(0, x - most);
+
+const LETTERS = "abcdefghijklmnop";
+
+// ---- A break: two bars of sixteenths ----
+
+/** What a kit calls the feet, the time and what falls once; and how fast it is played before it is taped. */
+export const KITS = {
+  break: { kick: "kick", time: ["hat", "ride", "bell"], once: ["crash", "open"], bpm: [124, 150] },
+  studio: { kick: "kick", time: ["hat", "rim", "ride"], once: ["tom", "open", "floor"], bpm: [112, 134] },
+  heavy: { kick: "kick", time: ["hat", "ride"], once: ["crash", "china", "floor"], bpm: [118, 130] },
+  march: { kick: "bass", time: ["tambourine"], once: ["cymbal"], bpm: [126, 140] },
+};
+/** What makes one move to a break: feet that talk with the hands, off the beat, never on them; and a second bar that is not the first. */
+export function funky({ kick, snare, ghost }) {
+  const all = new Set([...kick, ...snare, ...ghost]), hands = new Set(snare), off = count(kick, (i) => i % 4), struck = [...all].sort((a, b) => a - b);
+  const talks = count(kick, (i) => hands.has(i + 1) || hands.has(i + 2) || hands.has(i - 2)), hole = Math.max(...struck.map((x, i) => (struck[i + 1] ?? 32) - x));
+  const other = count([...Array(16).keys()], (i) => all.has(i) !== all.has(i + 16) || hands.has(i) !== hands.has(i + 16));
+  return (kick.includes(0) ? 0 : -4) - 2 * count(kick, (i) => hands.has(i)) - 2 * count(kick, (i) => kick.includes(i + 1) && kick.includes(i + 2))
+    + 0.6 * Math.min(3, talks) - 0.8 * Math.abs(off - 4) - beyond(hole, 5) - 0.4 * Math.abs(all.size - 16) - (other ? 0.5 * beyond(other, 6) : 3);
+}
+/** A break nobody has cut yet: where the hands fall, what the feet say between, what is only breathed on the skin. */
+export function breakbeat(rand, kit) {
+  const { kick: feet, time, once } = KITS[kit];
+  const write = () => {
+    // (Hands on two and four, or a little off; or once a bar, on three.)
+    const first = rand.pick(4, 4, 4, 4, 6, 8, 2), then = first === 8 ? [] : [first + rand.pick(8, 8, 8, 6, 7, 9)], moved = rand.pick(0, 0, 1, 2, -1, -2);
+    const snare = [first, ...then, 16 + first, ...then.map((x) => Math.min(31, 16 + x + moved))];
+    const foot = (from, to) => Array.from({ length: to - from }, (_, i) => from + i).filter((i) => rand.chance([0.25, 0.1, 0.4, 0.32][i % 4]));
+    const begun = [0, ...foot(1, 8)], kick = [...begun, ...foot(8, 16), ...begun.map((i) => i + 16), ...foot(24, 32)];
+    const ghost = snare.flatMap((s) => [s - 1, s + 1, s + 3, s + 5].filter((i) => i > 0 && i < 32 && !snare.includes(i) && !kick.includes(i) && rand.chance(0.32)));
+    return { kick, snare, ghost };
+  };
+  const { kick, snare, ghost } = best(60, write, funky);
+  const every = rand.pick(2, 2, 2, 4, 3), fell = rand.pick(0, 14, 26, 30);
+  const row = (strokes) => Array.from({ length: 32 }, (_, i) => `${i === 16 ? " " : ""}${strokes(i)}`).join("");
+  return hits({
+    [feet]: row((i) => (kick.includes(i) ? (i % 16 ? "x" : "X") : "-")), snare: row((i) => (snare.includes(i) ? "X" : ghost.includes(i) ? "o" : "-")),
+    [rand.pick(time)]: row((i) => ((i % 16) % every ? "-" : "x")), [rand.pick(once)]: row((i) => (i === fell ? "x" : "-")),
+  });
+}
+/** Two bars of tape told in bars of seven: each is its four beats, and then its first two and its last. */
+const inSeven = (two) => join([0, 4].flatMap((at) => [two.slice(at, at + 4), two.slice(at, at + 2), two.slice(at + 3, at + 4)]));
+/** When a break is struck hard, each stroke as long as till the next. */
+export function strokes(beat, meter, drums = /./) {
+  const hard = beat.filter((e) => e.vel > 0.5 && /kick|bass|snare/.test(e.hit) && drums.test(e.hit)), told = meter === 7 ? inSeven(hard) : hard;
+  const once = told.events.filter((e, i, all) => !i || !all[i - 1].at.is(e.at));
+  return phrase(once.map((e, i) => ({ ...e, dur: (once[i + 1]?.at ?? told.len).minus(e.at) })), told.len);
+}
+/** The letters under which the knife finds a hand of this break right at the start; and that break turned so that such a hand is on its second beat, where `sings` looks for one. */
+export const handsOf = (beat) => beat.events.filter((e) => e.hit === "snare" && e.vel === 1 && e.at % 0.5 === 0).map((e) => LETTERS[2 * e.at]);
+export const onTwo = (loop, letter) => { const by = mod(LETTERS.indexOf(letter) / 2 - 1, 8); return by ? join(loop.skip(by), loop.take(by)) : loop; };
+/** A bass that stands where the feet do, over whatever chord there is: home first, and in the gaps an octave, a fifth, a step from under. */
+export function footing(rand, beat, meter) {
+  const told = strokes(beat, meter, /kick|bass/).bars(meter).map((bar) => {
+    const at = bar.events.length ? Number(bar.events[0].at) : 0;
+    const said = bar.events.map((e, i, all) => {
+      const long = Number((all[i + 1]?.at ?? bar.len).minus(e.at)), rings = Math.min(long, rand.pick(1, 3 / 2, 2, 3)), low = i === 0 ? "1" : rand.pick("1", "1", "1'", "1'", "5,", "7,", "3");
+      return `^${low}:${q(rings)}${i === 0 ? "!" : ""}${long > rings ? ` -:${q(long - rings)}` : ""}`;
+    });
+    return `${at ? `-:${q(at)} ` : ""}${said.join(" ")}`;
+  });
+  return inBars(meter).notes(told.join(" | ")).means("speaks").loop(4 * meter);
+}
+
+// ---- The knife ----
+
+/** Four bars of the break as it was taped: where the knife begins. */
+export function whole(meter) {
+  const two = phrase([...LETTERS].map((hit, i) => ({ at: q(i / 2), dur: q(1 / 2), hit, vel: 1 })), 8);
+  return (meter === 7 ? inSeven(two) : two).loop(4 * meter);
+}
+const read = (hit, by) => { const low = hit[0].toLowerCase(), next = LETTERS[mod(LETTERS.indexOf(low) + by, 16)]; return (low === hit[0] ? next : next.toUpperCase()) + hit.slice(1); };
+/** One beat of every so many bars written anew: `f` is given its pieces, and gives pieces that follow each other. */
+function word(x, meter, beat, every, f) {
+  const at = (e) => Math.floor(e.at / meter), here = (e) => at(e) % every === every - 1 && Math.floor(e.at % meter) === beat;
+  const bars = [...new Set(x.events.filter(here).map(at))];
+  const said = bars.flatMap((b) => { let t = q(b * meter + beat); return f(x.events.filter((e) => here(e) && at(e) === b), b).map((e) => { const o = { ...e, at: t }; t = t.plus(e.dur); return o; }); });
+  return phrase([...x.events.filter((e) => !here(e)), ...said].sort((a, b) => a.at - b.at), x.len);
+}
+/** The pieces on one beat of a bar, made to fit into it. */
+const wordOf = (x, meter, bar, beat) => { const said = x.events.filter((e) => e.at >= bar * meter + beat && e.at < bar * meter + beat + 1); return said.map((e) => ({ ...e, dur: least(e.dur, q(1 / said.length)) })); };
+const marked = (e, mark) => (e.hit.includes(mark) ? e : { ...e, hit: e.hit + mark });
+
+/** Moves that go by the bar, in bars of so many beats, for tune and knife alike. */
+const barred = (meter) => ({
+  ...MOVES,
+  sticks: { terms: 1, make: (_, x, beats) => { const at = x.len.minus(meter); return join(x.take(at), x.skip(at).take(beats).loop(meter)); } },
+  breathes: { terms: 1, make: (_, x) => join(x.bars(meter).map((b, i) => (i % 2 ? b.take(meter - 2).lasting(meter) : b))) },
+  answers: { terms: 2, make: (_, x, y, up) => join(x.bars(meter).map((b, i) => (i % 2 ? join(b.take(meter - 2), y.loop(x.len).slice(meter * (i - 1), meter * (i - 1) + 2).up(up)) : b))) },
+});
+/** What a knife can do: to `beat` of every so many bars, what is `done` a mark. */
+export const knifeMoves = (meter) => ({
+  ...barred(meter),
+  // aa: the first of it, and again.
+  trips: { terms: 1, make: (_, x, beat, every) => word(x, meter, beat, every, ([e]) => [{ ...e, dur: q(1 / 2) }, { ...e, dur: q(1 / 2) }]) },
+  // c4_: one piece as long as the beat, so many times.
+  rolls: { terms: 1, make: (_, x, beat, every, done) => word(x, meter, beat, every, ([e]) => [{ ...e, dur: q(1), hit: e.hit[0] + done }]) },
+  marks: { terms: 1, make: (_, x, beat, every, done) => word(x, meter, beat, every, (all) => all.map((e) => marked(e, done))) },
+  // One beat is said again on another.
+  copies: { terms: 1, make: (_, x, from, to, every) => word(x, meter, to, every, (all, b) => { const said = wordOf(x, meter, b, from); return said.length ? said : all; }) },
+  reads: { terms: 1, make: (_, x, beat, every, by) => word(x, meter, beat, every, (all) => all.map((e) => ({ ...e, hit: read(e.hit, by) }))) },
+  // The same place on the other tape.
+  turns: { terms: 1, make: (_, x, beat, every) => word(x, meter, beat, every, (all) => all.map((e) => ({ ...e, hit: (/[a-p]/.test(e.hit[0]) ? e.hit[0].toUpperCase() : e.hit[0].toLowerCase()) + e.hit.slice(1) }))) },
+  holes: { terms: 1, make: (_, x, every) => word(x, meter, meter - 1, every, () => []) },
+  // This, this, this, and that.
+  jokes: { terms: 1, make: (_, x, beat, every) => Array.from({ length: meter - 1 }, (_, to) => to).filter((to) => to !== beat).reduce((y, to) => word(y, meter, to, every, (_, b) => wordOf(x, meter, b, beat)), x) },
+  // What only the last bar did every other bar does.
+  learns: { terms: 1, make: (_, x) => { const bars = x.bars(meter); return join(bars.map((b, i) => (i % 2 ? bars.at(-1) : b))); } },
+});
+/** What a tune can do besides what every tune can: trip where the break trips, and tell the joke. */
+export const tuneMoves = (meter) => ({
+  ...barred(meter),
+  trips: { terms: 1, make: (_, x, every) => join(x.bars(meter).map((b, i) => (i % every === every - 1 ? join(b.take(1), b.take(1), b.skip(2)) : b))) },
+  jokes: { terms: 1, make: (_, x) => { const bars = x.bars(meter); return join(bars.map((b, i) => (i % 4 === 3 ? b : bars[i - (i % 4)]))); } },
+});
+export const lowMoves = (meter) => ({
+  ...barred(meter),
+  jumps: { terms: 1, make: (_, x, every) => { let n = 0; return x.map((e) => (e.at % meter && n++ % every === 0 ? { ...e, oct: (e.oct ?? 0) > 0 ? 0 : 1 } : e)); } },
+  trips: { terms: 1, make: (_, x, every) => join(x.bars(meter).map((b, i) => (i % every === every - 1 ? join(b.take(1 / 2), b.take(1 / 2), b.skip(1)) : b))) },
+});
+
+// ---- Rules. What has one name is one habit, whoever has it ----
+
+const any = (...all) => ["one of", ...all];
+const common = (...names) => RULES.filter((r) => names.includes(r.name));
+
+/** A drummer's: he can still be danced to. */
+export const DRUMMER = [
+  { name: "stutters", from: "?x", to: ["trips", "?x", any(0, 1, 2, 3), any(1, 2)] },
+  { name: "rolls", from: "?x", to: ["rolls", "?x", any(1, 2, 3), any(1, 2), any("3", "4", "4", "6")] },
+  { name: "says it again", from: "?x", to: ["copies", "?x", any(0, 0, 1), any(2, 3), any(1, 2)] },
+  { name: "reads on", from: "?x", to: ["reads", "?x", any(1, 2, 3), any(1, 2), any(2, 4, 8, -2)] },
+  { name: "goes backwards", from: "?x", to: ["marks", "?x", any(1, 2, 3), any(1, 2), "<"] },
+  { name: "holds its breath", from: "?x", to: ["holes", "?x", 2] },
+  { name: "answers itself", from: "?x", to: ["then", "?x", ["swap", "?x"]] },
+  { name: "comes late", from: "?x", to: ["then", "?x", ["late", "?x", any(1 / 2, 1, 3 / 2)]] },
+];
+/** A madman's: each is a drummer's gone too far. */
+export const MADMAN = [
+  { name: "rolls uphill", from: "?x", to: ["rolls", "?x", any(1, 2, 3), any(1, 2), any("6/", "8/", "12\\", "4\\")] },
+  { name: "rolls harder", from: ["rolls", "?x", "?b", "?e", "?n"], to: ["rolls", ["rolls", "?x", "?b", "?e", "8"], any(1, 2, 3), "?e", any("12", "16", "6/")] },
+  { name: "tells a joke", from: "?x", to: ["jokes", "?x", any(0, 1, 2), any(2, 4)] },
+  { name: "looks next door", from: "?x", to: ["turns", "?x", any(0, 1, 2, 3), any(1, 2)] },
+  { name: "jumps", from: "?x", to: ["marks", "?x", any(0, 1, 2, 3), any(1, 2), any("^", "^", "v")] },
+  { name: "wears out", from: "?x", to: ["marks", "?x", any(0, 1, 2, 3), any(1, 2), "#"] },
+  { name: "drags", from: "?x", to: ["marks", "?x", any(1, 2, 3), any(1, 2), "~"] },
+  { name: "hurries", from: "?x", to: ["then", "?x", ["twice", "?x"]] },
+  { name: "learns its own mistake", from: "?x", to: ["learns", "?x"], weight: 1.4 },
+  { name: "takes the other's rhythm", from: "?x", to: ["then", "?x", ["sung", "?x", "other"]], weight: 1.4 },
+  ...common("is stood on its head", "forgets"),
+];
+export const SINGER = [
+  ...common("answers itself", "asks higher", "changes its end", "is dressed", "holds its breath", "is answered"),
+  { name: "stutters", from: "?x", to: ["trips", "?x", any(2, 2, 4)] },
+  { name: "comes late", from: "?x", to: ["then", "?x", ["late", "?x", any(1 / 2, 1)]] },
+  { name: "says it again", from: "?x", to: ["then", ["swap", "?x"], "?x"] },
+];
+/** What a singer does who has listened to that knife for too long. */
+export const POSSESSED = [
+  ...common("is stood on its head", "goes backwards at the end", "is laid bare", "takes another's rhythm", "forgets"),
+  { name: "takes the other's rhythm", from: "?x", to: ["then", "?x", ["sung", "?x", "other"]], weight: 1.4 },
+  { name: "hurries", from: "?x", to: ["then", "?x", ["twice", "?x"]] },
+  { name: "tells a joke", from: "?x", to: ["jokes", "?x"] },
+  { name: "goes backwards", from: "?x", to: ["then", "?x", ["back", "?x"]] },
+];
+export const WALKER = [
+  ...common("changes its end", "holds its breath", "is laid bare", "forgets"),
+  { name: "stutters", from: "?x", to: ["trips", "?x", any(1, 2)] },
+  { name: "jumps", from: "?x", to: ["jumps", "?x", any(2, 3)] },
+  { name: "comes late", from: "?x", to: ["then", "?x", ["late", "?x", any(1 / 2, 1)]] },
+];
+export const RUNNER = [
+  { name: "hurries", from: "?x", to: ["then", "?x", ["twice", "?x"]] },
+  { name: "takes the other's rhythm", from: "?x", to: ["then", "?x", ["sung", "?x", "other"]], weight: 1.4 },
+];
+/**
+ * So many steps more of a voice's life. `before` is what it has lived: then this is the turning point, and the rules
+ * change. Those it never used are gone, those the whole song has got used to weigh more, the wilder ones come in, and
+ * what it learnt by itself (`learnt`, which it keeps) it goes on with. `other` is whom it listens to from there on.
+ */
+export function lived(rand, { start, env, way, moves, rules, wilder, good, learnt }, many, { habits, before = [], other = null }) {
+  const used = new Set(before.map((x) => x.by)), wild = before.length > 0;
+  const now = wild ? [...rules.filter((r) => used.has(r.name)), ...wilder].map((r) => ({ ...r, weight: (r.weight ?? 1) + 0.4 * Math.min(3, habits.get(r.name) ?? 0) })) : rules;
+  const life = grown(rand, before.at(-1)?.term ?? start, { env: { ...env, other }, way, moves, rules: now, many: many + 1, reach: wild ? 0.75 : 0.45, good: good(wild), habits, learnt, tries: 20 });
+  return [...before, ...life.slice(wild ? 1 : 0)];
+}
+
+// ---- The critics ----
+
+const times = (hit) => Number(/\d+/.exec(hit)?.[0] ?? 1);
+/**
+ * Of a cut: `wild` is how much of it ought to be marked. The snare is heard where a foot waits for it, something
+ * is said twice so that the third time can be otherwise, and it is neither a machine gun nor a hole.
+ */
+export const cutWell = ({ meter, snares, wild }) => (x) => {
+  const bars = x.bars(meter).map((b) => b.events.map((e) => `${e.at}${e.hit}`).join(" ")), again = bars.length - new Set(bars).size;
+  const beats = Array.from({ length: Number(x.len) }, (_, t) => x.events.filter((e) => e.at >= t && e.at < t + 1)), struck = x.events.reduce((n, e) => n + times(e.hit), 0) / x.len;
+  const back = beats.filter((_, t) => (t % meter) % 2 === 1), held = share(back, (b) => b.some((e) => snares.includes(e.hit[0].toLowerCase())));
+  // (The same word on and on: twice is a phrase, three times a joke, five a fault.)
+  const stuck = Math.max(...beats.map((b, i) => { let n = 1; while (b.length && beats[i + n]?.map((e) => e.hit).join() === b.map((e) => e.hit).join()) n++; return n; }));
+  return -2.5 * Math.abs(share(x.events, (e) => e.hit.length > 1) - wild) + Math.min(held, 0.6) - 4 * beyond(share(beats, (b) => !b.length), 0.13) - 0.6 * beyond(struck, 5)
+    + (again === 1 || again === 2 ? 0.7 : again === 3 ? -0.7 : 0) - 0.8 * beyond(stuck, 4) - 0.5 * beyond(5, new Set(x.events.map((e) => e.hit[0].toLowerCase())).size);
+};
+/** Of a tune that began as `seed`: it can be sung, one bar of it is still said in the rhythm it was known by, it leans on its chords, and does not nag. */
+export const hummed = (seed, meter) => {
+  const beaten = (bar) => bar.events.map((e) => `${e.at}/${e.dur}`).join(), first = beaten(seed.bars(meter)[0]);
+  return (x, { way }) => {
+    const strong = x.events.filter((e) => e.dur >= 1), leans = way ? share(strong, (e) => chordAt(way, e.at).some((c) => mod(c - e.degree, 7) === 0)) : 1;
+    const nags = share(x.events, (e, i, all) => i > 1 && e.degree === all[i - 1].degree && e.degree === all[i - 2].degree), short = share(x.events, (e) => e.dur < 1 / 2);
+    return singable(x) + 0.5 * Math.min(2, count(x.bars(meter), (b) => beaten(b) === first)) + 1.2 * leans - 4 * beyond(nags, 0.1) - 1.5 * beyond(short, 0.4) - (x.events.length < 8 ? 3 : 0);
+  };
+};
+/** Of a bass: it is there on the first beat, and leaves the feet room. */
+export const footed = (meter) => (x) => {
+  const bars = x.bars(meter);
+  return 2 * share(bars, (b) => b.events[0]?.at.is(0)) - 1.5 * beyond(x.events.length / x.len, 1.8) - 3 * beyond(0.35, x.events.length / x.len) - 0.3 * share(x.events, (e) => e.oct > 0);
+};
+
+// ---- From lines to sound ----
+
+/** Two beats of every four begin with a stroke whatever is done: a foot has to find the floor. */
+function grounded(x, meter, plain) {
+  const missing = Array.from({ length: Number(x.len) }, (_, t) => t).filter((t) => (t % meter < 2 || t % 4 < 2) && !x.events.some((e) => e.at.is(t)));
+  const under = missing.map((t) => { const e = x.events.findLast((o) => o.at < t && t < o.at.plus(o.dur)); return e ? { ...e, at: q(t), dur: e.at.plus(e.dur).minus(t) } : { ...plain.events.find((o) => o.at.is(t)) }; });
+  return phrase([...x.events, ...under].sort((a, b) => a.at - b.at), x.len);
+}
+/** Pieces as tape: each lasts until the next. Every one is a cut as one would write it. */
+export function taped(x, meter, [loop, other]) {
+  const { events, len } = grounded(x, meter, whole(meter)), known = new Map();
+  const sound = (text) => { if (!known.has(text)) known.set(text, cut(loop, text, other)); return known.get(text); };
+  return phrase(events.flatMap((e, i) => {
+    const long = least(e.dur, (events[i + 1]?.at ?? len).minus(e.at)), wide = Math.ceil(2 * long);
+    return wide ? sound(`${e.hit[0]}${"_".repeat(wide - 1)}${e.hit.slice(1)}`).take(long).events.map((o) => ({ ...o, at: o.at.plus(e.at) })) : [];
+  }), len);
+}
+/** A bar that runs out of the scene: a hand or two of this break, quicker and quicker. */
+export function rush(rand, snares) {
+  const [a, b] = [rand.pick(snares), rand.pick([...snares, "a"])], n = rand.pick([1, 2, 4, 8], [2, 3, 4, 6], [4, 6, 8, 12], [3, 3, 6, 24], [2, 4, 3, 16]);
+  return n.map((k, i) => `${i % 2 ? b : a}_${k}${i === 3 ? rand.pick("/", "\\", "<", "") : ""}`).join(" ");
+}
+/** A line in reach: what is over or under it is sung an octave nearer. */
+export const reached = (x, low, high) => x.map((e) => ({ ...e, degree: e.degree > high ? e.degree - 7 * Math.ceil((e.degree - high) / 7) : e.degree < low ? e.degree + 7 * Math.ceil((low - e.degree) / 7) : e.degree }));
+/** Turn about: two bars of one and two of the other, each where it is. */
+export const byTurns = (a, b, meter) => join(Array.from({ length: Math.ceil(a.len / (2 * meter)) }, (_, i) => (i % 2 ? b : a).loop(a.len).slice(2 * meter * i, 2 * meter * (i + 1))));
