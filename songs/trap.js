@@ -152,7 +152,7 @@ export default function trap(rand) {
   // Whoever shouts does it where the tune breathes.
   const cries = (k.words?.flatMap((w) => [`1:1/2@${w} 1:1/2@${w}`, `1:1@${w}`]) ?? ["5:1/2 3':1/2", "1':1>-5"]).map((x) => notes(x));
   const cried = holes(sung).length > 1 ? rand.shuffle(cries) : null;
-  const word = cried ? inHoles(sung, (at, i) => cried[i % cried.length], { from: 1 - turn }) : join(rest(31), cries[0].take(1));
+  const word = cried ? inHoles(sung, (at, long, i) => cried[i % cried.length], 1 - turn) : join(rest(31), cries[0].take(1));
 
   // ---- How it begins, and how it ends ----
   const door = rand.pick([

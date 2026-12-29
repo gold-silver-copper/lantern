@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { chords, hits, notes, tape } from "../../music/phrase.js";
 import { perform, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { SAYS, cut, hook, hush, sings, waltzed, walk } from "../../music/cut.js";
+import { SAYS, cut, hook, hush, sings, told, tucked, waltzed, walk } from "../../music/cut.js";
 
 const of = async (genre, n) => perform(write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`));
 const beat = tape(hits({ kick: "x-------x-------", snare: "----x-------x---" }), "break", { bpm: 140 });
@@ -31,6 +31,17 @@ test("a hush is silence for all but those it leaves", () => {
   // In seven a section is longer, and goes on after it.
   const { c } = hush({ bars: 4, c: notes`1:1` }, 26, 1, { meter: 7 });
   assert.ok(c.len.is(28) && c.events.some((e) => e.at >= 20 && e.at < 26) && c.events.some((e) => e.at.is(27)));
+});
+
+test("a story is told in its order, and what may be left out is left out now and then", () => {
+  const tellings = Array.from({ length: 60 }, (_, n) => [...told("a b? c", random(n))].join(" "));
+  assert.deepEqual([...new Set(tellings)].sort(), ["a b c", "a c"]);
+});
+
+test("what is tucked is under its top, on the same steps of the key", () => {
+  const line = notes`1:1 8:1 15:1 24:1`, low = tucked(line, "a minor", 5, 90).events.map((e) => e.degree);
+  // (The first degree is 81, and each seven an octave.)
+  assert.deepEqual(low, [1, 1, 1, 3]);
 });
 
 test("a waltz has three beats for four, and a bass that walks begins on the root", () => {

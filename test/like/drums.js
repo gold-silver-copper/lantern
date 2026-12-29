@@ -26,12 +26,13 @@ const MICS = {
   crocell: { near: { KDrumL: [5, 6], Snare: [12, 11], FTom1: [2], Tom1: [13] }, over: [8, 9], room: [0, 1] },
   muldjord: { near: { KdrumL: [3], Snare: [10, 9], Tom1: [11], Tom3: [13] }, over: [5, 6], room: [0, 1] },
   shitty: { near: { Kick: [0], Sn: [1], Rim: [1], xstick: [1], Tom: [2], Floor: [3] }, over: [4, 5], room: [6, 7] },
+  snare_pos: { near: { snare: [10, 9] }, over: [6, 7], room: [0, 2] },
 };
 /** One stroke of a kit as a record has it: near at 1, overhead at 0.35 of it, the room at 0.2 (of a cymbal: overhead, and the room at 0.35). */
-function mixed(kit, file) {
+export function mixed(kit, file) {
   const out = join(refs, "kits", `${kit}-${file}`), from = join(KITS, kit, file);
   if (existsSync(out) || !existsSync(from)) return out;
-  const { near, over, room } = MICS[kit], many = kit === "shitty" ? 8 : kit === "crocell" ? 15 : 16;
+  const { near, over, room } = MICS[kit], many = { shitty: 8, crocell: 15, snare_pos: 15 }[kit] ?? 16;
   const own = Object.entries(near).find(([k]) => file.includes(k))?.[1] ?? [];
   const { stdout } = spawnSync("ffmpeg", ["-v", "error", "-i", from, "-f", "f32le", "-ar", "48000", "-"], { maxBuffer: 2 ** 30 });
   const all = new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + (stdout.length & ~3))), n = Math.floor(all.length / many);
@@ -48,13 +49,13 @@ function mixed(kit, file) {
 }
 
 const P = "Percussion/", V = "VSCO 1 Percussion/drums/", C = "vcsl/drums/", I = "iowa/drums/", M = "VSCO 1 Percussion/varMetal/Cymbals/";
-const kit = (name, file) => { mixed(name, file); return `kits/${name}-${file}`; };
+export const kit = (name, file) => { mixed(name, file); return `kits/${name}-${file}`; };
 /** A row: how hard they are struck, and a specimen each. */
-const row = (name, of, hit, vel, paths, more = {}) => ({
-  name, player: of, struck: true,
+export const row = (name, of, hit, vel, paths, more = {}) => ({
+  name, player: drums(of), kit: of, struck: true,
   refs: paths.map((p) => (typeof p === "string" ? { path: p } : p)).filter(({ path }) => /^(VSCO|Percussion)/.test(path) || existsSync(join(refs, path))).map((r) => ({ hit, vel, ...more, ...r })),
 });
-const [studio, metal, broken, march, hand] = ["studio", "metal", "break", "march", "hand"].map((k) => drums(k));
+const [studio, metal, broken, march, hand] = ["studio", "metal", "break", "march", "hand"];
 
 export default [
   row("snare f", studio, "snare", 0.82, [C + "Snare Drum, Modern 1/Snare2_HitSN_v7_rr1_Mid.wav", C + "Snare Drum, Modern 2/Snare3M_HitSN_v4_rr1_Mid.wav", C + "Snare Drum, Modern 3/Snare4_HitSN_v4_rr1_Mid.wav", V + "snare/drum1/snare1_f_1.wav", V + "snare/drum2/snare2_f_1.wav", V + "snare/OldSnare/snare_f.wav"]),
@@ -80,7 +81,7 @@ export default [
   row("field snare p", march, "snare", 0.36, [C + "Snare Drum, Rope Tension/Hi/RopeSnare_hi_sn_Main_vl2_rr1.wav", C + "Snare Drum, Rope Tension/Low/RopeSnare_low_sn_Main_vl1_rr1.wav", V + "snare/drum3_marching/snare3_p_1.wav"]),
   row("bass f", march, "bass", 0.82, [P + "BDrumNewhit_v5_rr1_Sum.wav", C + "Bass Drum 2/bassdrum_hit_f.wav", V + "bass/bdrum_f_1.wav"]),
   row("bass p", march, "bass", 0.36, [P + "BDrumNewhit_v2_rr1_Sum.wav", C + "Bass Drum 2/bassdrum_hit_mp1.wav", V + "bass/bdrum_p_1.wav"]),
-  { name: "timpani", player: march, struck: true, refs: [[P + "Timpani/Timpani1_Hit_v3_rr1_Sum.wav", 0.66, 41.6], [C + "Timpani 2/Hit/Timpani2A_hit_v5_rr1_main.wav", 0.9, 43.2], [C + "Timpani 2/Hit/Timpani3A_hit_v5_rr1_main.wav", 0.9, 46.0], [P + "Timpani/Timpani3_Hit_v4_rr1_Sum.wav", 0.9, 49.4], [P + "Timpani/Timpani4_Hit_v4_rr1_Sum.wav", 0.9, 52.4], [C + "Timpani 2/Hit/Timpani4A_hit_v5_rr1_main.wav", 0.9, 53.2], [P + "Timpani/Timpani5_Hit_v4_rr1_Sum.wav", 0.9, 54.4]].map(([path, vel, midi]) => ({ path, vel, midi, hit: undefined, tone: undefined })) },
+  { name: "timpani", player: drums(march), kit: march, struck: true, refs: [[P + "Timpani/Timpani1_Hit_v3_rr1_Sum.wav", 0.66, 41.6], [C + "Timpani 2/Hit/Timpani2A_hit_v5_rr1_main.wav", 0.9, 43.2], [C + "Timpani 2/Hit/Timpani3A_hit_v5_rr1_main.wav", 0.9, 46.0], [P + "Timpani/Timpani3_Hit_v4_rr1_Sum.wav", 0.9, 49.4], [P + "Timpani/Timpani4_Hit_v4_rr1_Sum.wav", 0.9, 52.4], [C + "Timpani 2/Hit/Timpani4A_hit_v5_rr1_main.wav", 0.9, 53.2], [P + "Timpani/Timpani5_Hit_v4_rr1_Sum.wav", 0.9, 54.4]].map(([path, vel, midi]) => ({ path, vel, midi, hit: undefined, tone: undefined })) },
   row("hand cymbals", march, "cymbal", 0.9, [P + "cymbal-crash1_ff_rr1.wav", C + "Clash Cymbals 2/cymbal_crash2_fff1.wav", I + "18orchcrash.french.ff.stereo.aif", I + "17orchcrash.medheavy.ff.stereo.aif", M + "clash/crash_hit_fff_loose.wav"]),
   row("suspended f", march, "suspended", 0.82, [P + "susCymb1-hit_f_rr1.wav", C + "Suspended Cymbal 2/susCymb2_hit_f1.wav", M + "susp/susp_hit_softmall_f.wav"]),
   row("suspended p", march, "suspended", 0.24, [P + "susCymb1-hit_pp_rr1.wav", C + "Suspended Cymbal 2/susCymb2_hit_pp1.wav", M + "susp/susp_hit_softmall_p.wav"]),

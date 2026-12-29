@@ -2,11 +2,44 @@
 // made of one motif, and what a drummer hears in a tune.
 
 import { best, steps } from "./compose.js";
-import { chordAt, inBars, join, noted, onto, phrase, rest } from "./phrase.js";
+import { chordAt, hits, inBars, join, noted, onto, rest } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
-import { mod, q } from "./time.js";
+import { least, mod, q } from "./time.js";
+
+// ---- How a song is told ----
+
+/** The scenes of a story one by one; one with a `?` is told by some and left out by others. */
+export function* told(story, rand) {
+  for (const scene of story.split(" ")) if (!scene.endsWith("?") || rand.chance(0.5)) yield scene.replace("?", "");
+}
+/** Every line of a section changed: `f(line, who)`. */
+export const lines = (section, f) => Object.fromEntries(Object.entries(section).map(([who, x]) => [who, x?.events ? f(x, who) : x]));
+/** Everybody but those `left` silent from a beat of a section on, for so many. */
+export const hush = (section, from, beats, { left = [], meter = 4 } = {}) => lines(section, (line, who) => {
+  if (who === "over" || left.includes(who)) return line;
+  const all = line.loop(meter * section.bars);
+  return join(all.take(from), rest(beats), all.skip(q(from).plus(beats)));
+});
+const NOTES = "c c# d d# e f f# g g# a a# b".split(" ");
+/** A key so many semitones higher: `d minor`, `f minor`. */
+export const keyUp = (key, semis) => `${NOTES[(readKey(key).tonic + semis) % 12]} ${key.split(" ")[1]}`;
 
 // ---- The knife ----
+
+/** Two bars each, in the manner of the records everybody cuts, or of nobody's. */
+export const BREAKS = {
+  brother: { kit: "break", bpm: [134, 144], beat: hits({ kick: "X-x-------xx---- X-x-------x-----", snare: "----X--o-o--X--o -o--X--o-o----X-", ride: "x-x-x-x-x-x-x-x-", crash: "---------------- ----------x-----" }) },
+  drummer: { kit: "studio", bpm: [112, 126], beat: hits({ kick: "X-x---x---x--x-- X-x---x---x--x--", snare: "----X--o-o-oX--o ----X--o-o-oX-oo", hat: "xxxxxxx-xxxxx-xx", open: "-------x-----x--" }) },
+  thinker: { kit: "break", bpm: [124, 138], beat: hits({ kick: "X-----x--xx----- X--x--x---x-----", snare: "----X--x-o--X--- ----X--o-x--X-o-", hat: "x-x-x-x-x-x-x-x-", bell: "x---x---x---x---" }) },
+  rider: { kit: "studio", bpm: [116, 128], beat: hits({ kick: "X--x----X-xx---- X--x--x-X--x----", snare: "----X-------X--o ----X--o----X---", tom: "--x---xx--x---x- --x---xx--x-xx--", floor: "---------------- -------------xx-", rim: "x--x--x-x--x--x-" }) },
+  steamer: { kit: "break", bpm: [138, 150], beat: hits({ kick: "X--x--x---x----- X-x---x--x------", snare: "----X--o----X--o ----X--o-o--X-oo", hat: "x-xxx-x-x-xxx-x-", open: "---------------- --------------x-" }) },
+  stumbler: { kit: "studio", bpm: [120, 134], beat: hits({ kick: "X-----x-x-x----- X-----x---xx----", snare: "----X-o--o--X--- o---X--o-o--X-X-", ride: "x---x---x---x---", foot: "--x---x---x---x-" }) },
+  giant: { kit: "heavy", bpm: [118, 130], beat: hits({ kick: "X-x-----X-x---x- X-x-----X--x----", snare: "----X-------X--- ----X--o----X-x-", hat: "x-x-x-x-x-x-x-x-", crash: "x--------------- ----------------" }) },
+  marcher: { kit: "march", bpm: [126, 140], beat: hits({ bass: "X-----x-X------- X--x----X-x-----", snare: "x-ooX-ooxoxoX-oo xoooX-oo3-3-X3x-", cymbal: "x---------------  ---------------x" }) },
+};
+
+/** A tape drawn out to twice its length, as high as it was, by grains of so many seconds. */
+export const drawn = (tape, grain = 0.06) => tape.slow(2, grain).map((e) => ({ ...e, dur: e.dur.times(2) })).lasting(tape.len.times(2));
 
 const PIECE = /([a-pA-P.])([^a-pA-P.\s]*)/g;
 /**
@@ -17,96 +50,88 @@ const PIECE = /([a-pA-P.])([^a-pA-P.\s]*)/g;
  * down, `~` drawn out, `#` through too few numbers. So `ab c4 ef g6/_`.
  */
 export function cut(loop, text, other = loop) {
-  const reels = [loop, other].map((l) => l.loop(16));
   const left = text.replace(PIECE, "").trim();
   if (left) throw new SyntaxError(`a cut cannot read "${left}" in "${text}"`);
   return join([...text.matchAll(PIECE)].map(([, letter, marks]) => {
-    const len = q((1 + (marks.match(/_/g)?.length ?? 0)) / 2);
+    const has = (x) => marks.includes(x), len = q(marks.split("_").length / 2);
     if (letter === ".") return rest(len);
     const low = letter.toLowerCase(), from = (low.charCodeAt(0) - 97) / 2;
-    const has = (x) => marks.includes(x), times = Number(/\d+/.exec(marks)?.[0] ?? 1), each = len.over(times);
-    let piece = reels[low === letter ? 0 : 1].slice(from, len.plus(from));
-    if (has("~")) piece = piece.take(len.over(2)).lasting(len).map((e) => ({ ...e, dur: e.dur.times(2) })).slow(2, 0.04);
+    let piece = (low === letter ? loop : other).loop(16).slice(from, len.plus(from));
+    if (has("~")) piece = drawn(piece.take(len.over(2)), 0.04);
     if (has("<")) piece = piece.reverse();
     if (has("^")) piece = piece.pitch(5);
     if (has("v")) piece = piece.pitch(-5);
     if (has("#")) piece = piece.crush(14);
-    if (times === 1) return piece;
     // (A roll is played: it grows.)
-    const one = piece.take(each), way = has("/") ? 1 : has("\\") ? -1 : 0;
-    return join(Array.from({ length: times }, (_, i) => one.pitch((way * 12 * i) / times).loud(times > 3 ? 0.6 + (0.4 * (i + 1)) / times : 1)));
+    const times = Number(/\d+/.exec(marks)?.[0] ?? 1), one = piece.take(len.over(times)), way = has("/") ? 12 : has("\\") ? -12 : 0;
+    return join(Array.from({ length: times }, (_, i) => one.pitch((way * i) / times).loud(times > 3 ? 0.6 + (0.4 * (i + 1)) / times : 1)));
   }));
 }
 
 /** A tune said by a drum: the stroke on the second beat of a tape, as high as each note. */
-export function sings(loop, line, key, bpm, octave = 4) {
+export function sings(loop, line, key, bpm) {
   const own = readKey(key), stroke = loop.slice(1, 3 / 2);
   const heard = 55.3 + 12 * Math.log2(bpm / (loop.events[0].tape.bpm ?? bpm));
-  const up = line.events.map((e) => pitch(own, e.degree, octave) - heard);
+  const up = line.events.map((e) => pitch(own, e.degree, 4) - heard);
   // (All of it by the same octaves: it is the shape that is known again.)
   const mean = up.reduce((a, b) => a + b, 0) / (up.length || 1), fold = 12 * Math.round((mean - 3) / 12);
-  return line.map((e, i) => { const [s] = stroke.pitch(up[i] - fold).events; return { ...s, at: e.at, dur: e.dur <= s.dur ? e.dur : s.dur }; });
+  return line.map((e, i) => { const [s] = stroke.pitch(up[i] - fold).events; return { ...s, at: e.at, dur: least(e.dur, s.dur) }; });
 }
-
-/** Everybody but those `left` silent from a beat of a section on, for so many. */
-export function hush(parts, from, beats, { left = [], meter = 4 } = {}) {
-  return Object.fromEntries(Object.entries(parts).map(([who, line]) => [who, !line?.events || who === "over" || left.includes(who) ? line : quiet(line.loop(meter * parts.bars), from, beats)]));
-}
-const quiet = (line, from, beats) => join(line.take(from), rest(beats), line.skip(q(from).plus(beats)));
 
 // ---- What is heard in a tune ----
 
 /** How many of the last two beats of a bar it leaves free. */
-export const room = (line, bar, meter = 4) => {
-  const from = meter * bar + meter - 2, struck = line.events.filter((e) => e.at >= from && e.at < from + 2);
-  return struck.length ? Math.min(2, Number(struck[0].at) - from) : 2;
+export const room = (line, bar) => {
+  const from = 4 * bar + 2, struck = line.events.find((e) => e.at >= from && e.at < from + 2);
+  return struck ? Number(struck.at) - from : 2;
 };
-/** A beat played by somebody who listens: a fill where the tune has room at the end of a line, and no ghost twice the same. */
-export function heard(rand, beat, tune, fills, bars = 8) {
-  return join(beat.loop(4 * bars).bars().map((b, i) => {
-    const alive = b.filter((e) => e.vel > 0.4 || rand.chance(0.7));
-    const much = i % 4 === 3 ? 2 : i % 2 && room(tune, i) >= 2 ? 1 : 0;
-    return much ? join(alive.take(4 - much), rand.pick(fills).skip(2 - much)) : alive;
-  }));
-}
+/** Eight bars of a beat played by somebody who listens: a fill where the tune has room at the end of a line, and no ghost twice the same. */
+export const heard = (rand, beat, tune, fills) => join(beat.loop(32).bars().map((b, i) => {
+  const alive = b.filter((e) => e.vel > 0.4 || rand.chance(0.7));
+  const much = i % 4 === 3 ? 2 : i % 2 && room(tune, i) >= 2 ? 1 : 0;
+  return much ? join(alive.take(4 - much), rand.pick(fills).skip(2 - much)) : alive;
+}));
 /** Leant on where it is strong, and grown towards its highest. */
 export function phrased(line) {
-  const high = Math.max(...line.events.map((e) => e.degree)), top = Number(line.events.find((e) => e.degree === high)?.at ?? 0), all = Number(line.len);
-  return line.map((e) => ({ ...e, vel: Math.min(1, 0.6 + (e.at.d === 1 ? 0.1 : 0) + (e.dur >= 3 / 2 ? 0.05 : 0) + 0.22 * Math.max(0, 1 - Math.abs(Number(e.at) - top) / (all / 2))) }));
+  const high = Math.max(...line.events.map((e) => e.degree)), top = Number(line.events.find((e) => e.degree === high)?.at ?? 0), half = line.len / 2;
+  return line.map((e) => ({ ...e, vel: Math.min(1, 0.6 + (e.at.d === 1 ? 0.1 : 0) + (e.dur >= 3 / 2 ? 0.05 : 0) + 0.22 * Math.max(0, 1 - Math.abs(Number(e.at) - top) / half)) }));
 }
-/** A tune of four beats told in three: its last two go by in one. */
-export const waltzed = (line) => join(line.bars().map((bar) => phrase(bar.map((e) => {
-  const to = (t) => (t <= 2 ? q(t) : q(t).plus(2).over(2)), at = to(e.at), end = to(e.at.plus(e.dur));
-  return { ...e, at, dur: end.minus(at) };
-}).events, 3)));
-/** Its eighths long and short, as a rider's are. */
-export const swung = (line) => line.map((e) => {
-  const to = (t) => { const x = q(t), half = x.minus(Math.floor(x)); return half.is(1 / 2) ? x.plus(1 / 6) : x; }, at = to(e.at);
-  return { ...e, at, dur: to(e.at.plus(e.dur)).minus(at) };
+/** Said in one breath: what goes on by a step is slid into. */
+export const legato = (line) => line.map((e, i, all) => {
+  const next = all[i + 1], step = Math.abs(next?.degree - e.degree);
+  return next?.at.is(e.at.plus(e.dur)) && next.at % 4 !== 0 && step > 0 && step <= 2 ? { ...e, slide: true } : e;
 });
+/** Every time in a phrase moved to another. */
+const bent = (line, to) => line.map((e) => { const at = to(e.at); return { ...e, at, dur: to(e.at.plus(e.dur)).minus(at) }; });
+/** Nothing over `top`, a MIDI number, for whoever plays in that octave: what is higher is sung an octave lower, or two. */
+export const tucked = (line, key, octave, top) => line.map((e) => ({ ...e, degree: e.degree - 7 * Math.max(0, Math.ceil((pitch(readKey(key), e.degree, octave) - top) / 12)) }));
+/** A tune of four beats told in three: its last two go by in one. */
+export const waltzed = (line) => join(line.bars().map((bar) => bent(bar, (t) => (t <= 2 ? t : t.plus(2).over(2))).lasting(3)));
+/** Its eighths long and short, as a rider's are. */
+export const swung = (line) => bent(line, (t) => (t.minus(Math.floor(t)).is(1 / 2) ? t.plus(1 / 6) : t));
 /** A line moved over other chords: what it leans on becomes theirs. */
-export const fits = (line, way) => line.map((e) => (e.at.d === 1 && (e.at.n % 2 === 0 || e.dur >= 3 / 2) ? { ...e, degree: onto(e.degree, chordAt(way, Number(e.at))) } : e));
+export const fits = (line, way) => line.map((e) => (e.at.d === 1 && (e.at.n % 2 === 0 || e.dur >= 3 / 2) ? { ...e, degree: onto(e.degree, chordAt(way, e.at)) } : e));
 /** A bass that walks: root, on through the chord, and by a step into the next. */
 export function walk(rand, way, beats = way.len) {
-  const text = [];
-  for (let b = 0; b < beats; b++) {
-    const chord = chordAt(way, b), next = chordAt(way, b + 1), root = chord[0] > 4 ? chord[0] - 7 : chord[0], to = next[0] > 4 ? next[0] - 7 : next[0];
-    if (b && b % 4 === 0) text.push("|");
-    const first = b === 0 || chordAt(way, b - 1) !== chord;
-    text.push(first ? `${root}` : next !== chord ? `${to + rand.pick(-1, 1)}` : `${root + rand.pick(2, 4, 4, 5)}`);
-  }
-  return inBars(4).notes(text.join(" "));
+  const root = ([low]) => (low > 4 ? low - 7 : low);
+  return inBars(4).notes(Array.from({ length: Number(beats) }, (_, b) => {
+    const [before, chord, next] = [b - 1, b, b + 1].map((at) => chordAt(way, at));
+    const degree = b === 0 || before !== chord ? root(chord) : next !== chord ? root(next) + rand.pick(-1, 1) : root(chord) + rand.pick(2, 4, 4, 5);
+    return b && b % 4 === 0 ? `| ${degree}` : degree;
+  }).join(" "));
 }
 
 // ---- A tune one keeps ----
 
+/** Rhythms of a bar in beats, a minus a rest: `3/2 1/2 2 | 1 3`. */
+const rhythms = (text) => text.split(" | ").map((bar) => bar.split(" ").map((x) => Number(q(x))));
 /** Bars to say something in: of them a tune takes one or two, and stays with them. */
 export const SAYS = {
-  sung: [[3 / 2, 1 / 2, 2], [1, 1 / 2, 1 / 2, 2], [1 / 2, 1 / 2, 1, 2], [3 / 2, 3 / 2, 1], [1, 1, 3 / 2, 1 / 2], [-1 / 2, 1 / 2, 1, 2], [-1, 1, 1, 1], [3 / 2, 1, 3 / 2]],
-  broad: [[3, 1], [2, 1, 1], [2, 2], [5 / 2, 1 / 2, 1], [1, 3], [3 / 2, 1 / 2, 2], [1 / 2, 7 / 2]],
-  quick: [[1 / 2, 1 / 2, 1 / 2, 1 / 2, 1, 1], [3 / 4, 3 / 4, 1 / 2, 1, 1], [1 / 2, 1 / 2, 1, 1 / 2, 1 / 2, 1], [3 / 4, 3 / 4, 1 / 2, 3 / 4, 3 / 4, 1 / 2], [1, 1 / 2, 1 / 2, 1 / 2, 3 / 2], [-1 / 2, 1 / 2, 1 / 2, 1 / 2, 1 / 2, 3 / 2]],
-  holes: [[1 / 2, 1 / 2, 1, -2], [3 / 4, 3 / 4, 3 / 2, -1], [-1, 1 / 2, 1 / 2, 1, -1], [1, -1 / 2, 1 / 2, 1, -1], [1 / 2, 1, 1 / 2, -2], [3 / 2, 1 / 2, -2]],
-  seven: [[3 / 2, 1 / 2, 1, 1, 3], [1, 1 / 2, 1 / 2, 2, 3], [1, 1, 2, 1, 2], [2, 1, 1, 1, 2], [3 / 2, 3 / 2, 1, 1, 2], [3, 1, 3 / 2, 3 / 2], [1 / 2, 1 / 2, 1, 2, 1, 2], [2, 1 / 2, 1 / 2, 1, 3]],
+  sung: rhythms("3/2 1/2 2 | 1 1/2 1/2 2 | 1/2 1/2 1 2 | 3/2 3/2 1 | 1 1 3/2 1/2 | -1/2 1/2 1 2 | -1 1 1 1 | 3/2 1 3/2"),
+  broad: rhythms("3 1 | 2 1 1 | 2 2 | 5/2 1/2 1 | 1 3 | 3/2 1/2 2 | 1/2 7/2"),
+  quick: rhythms("1/2 1/2 1/2 1/2 1 1 | 3/4 3/4 1/2 1 1 | 1/2 1/2 1 1/2 1/2 1 | 3/4 3/4 1/2 3/4 3/4 1/2 | 1 1/2 1/2 1/2 3/2 | -1/2 1/2 1/2 1/2 1/2 3/2"),
+  holes: rhythms("1/2 1/2 1 -2 | 3/4 3/4 3/2 -1 | -1 1/2 1/2 1 -1 | 1 -1/2 1/2 1 -1 | 1/2 1 1/2 -2 | 3/2 1/2 -2"),
+  seven: rhythms("3/2 1/2 1 1 3 | 1 1/2 1/2 2 3 | 1 1 2 1 2 | 2 1 1 1 2 | 3/2 3/2 1 1 2 | 3 1 3/2 3/2 | 1/2 1/2 1 2 1 2 | 2 1/2 1/2 1 3"),
 };
 /** Which bar says what: `a`, `b` a bar and how far up it is said, `?` left open, `^` to the top, `.` home. */
 const PLANS = ["a0 b0 a0 ? a0 b0 ^ .", "a0 a1 a2 ? a0 a1 ^ .", "a0 a-1 b0 ? a0 a-1 ^ .", "a0 a0 b0 ? a0 a0 ^ .", "a0 ? a1 ? a0 a2 ^ .", "a0 a2 b1 ? a0 a2 ^ ."];
@@ -119,22 +144,26 @@ const SHORT = ["a0 b0 ^ .", "a0 a1 ^ .", "a0 a-1 ^ .", "a0 ? ^ ."];
 export function hook(rand, way, { says = SAYS.sung, middle = 4, meter = 4, bars = 8, high = 11 } = {}) {
   const write = () => {
     const cell = () => { const long = rand.pick(says); return { long, goes: long.map(() => rand.pick(-1, -1, 1, 1, 2, -2, rand.pick(3, 4, -3, 0))), from: rand.pick(-3, -1, 0, 1) }; };
-    const thought = { a: cell(), b: cell() }, plan = rand.pick(bars > 4 ? PLANS : SHORT);
+    const [a, b] = [cell(), cell()], plan = rand.pick(bars > 4 ? PLANS : SHORT);
     // (It goes to the top in the rhythm it is known by.)
-    const top = { ...thought.a, goes: thought.a.goes.map((x, i) => (i === 1 ? rand.pick(1, 2, 3) : x)), from: rand.pick(3, 4) };
+    const top = { ...a, goes: a.goes.map((x, i) => (i === 1 ? rand.pick(1, 2, 3) : x)), from: rand.pick(3, 4) };
     const leaves = rand.pick([1, meter - 1], [meter], [1 / 2, 1 / 2, meter - 1], [3 / 2, meter - 3 / 2]);
     const ends = rand.pick([1, meter - 2, -1], [1 / 2, 1 / 2, meter - 2, -1], [3 / 2, meter - 5 / 2, -1], [meter - 1, -1], [1, 1, meter - 2]);
-    return plan.split(" ").flatMap((said, bar) => {
-      const { long, goes, from } = said === "^" ? top : said === "?" ? { long: leaves, goes: leaves.map(() => rand.pick(-1, 1)), from: 0 } : said === "." ? { long: ends, goes: ends.map(() => -1), from: rand.pick(-2, -1, 0) } : thought[said[0]];
-      let at = onto(middle + from + (Number(said.slice(1)) || 0), chordAt(way, meter * bar)), beat = 0;
+    const thoughts = {
+      a: () => a, b: () => b, "^": () => top,
+      "?": () => ({ long: leaves, goes: leaves.map(() => rand.pick(-1, 1)), from: 0 }),
+      ".": () => ({ long: ends, goes: ends.map(() => -1), from: rand.pick(-2, -1, 0) }),
+    };
+    return plan.split(" ").flatMap(([what, ...up], bar) => {
+      const { long, goes, from } = thoughts[what]();
+      let at = onto(middle + from + Number(up.join("")), chordAt(way, meter * bar)), beat = 0;
       return long.map((n, i) => {
         if (n < 0) { beat -= n; return { bar, long: -n }; }
-        const step = goes[i] ?? 0;
-        if (i) at += step;
-        if (i && (beat % 2 === 0 || n >= 3 / 2)) at = onto(at, chordAt(way, meter * bar + beat), Math.sign(step) || -1);
-        if (said === "." && !(ends[i + 1] > 0)) at = onto(at, [1]);
+        if (i) at += goes[i];
+        if (i && (beat % 2 === 0 || n >= 3 / 2)) at = onto(at, chordAt(way, meter * bar + beat), Math.sign(goes[i]) || -1);
+        if (what === "." && !(ends[i + 1] > 0)) at = onto(at, [1]);
         beat += n;
-        return { bar, long: n, degree: at, open: said === "?" };
+        return { bar, long: n, degree: at, open: what === "?" };
       });
     });
   };
@@ -155,5 +184,3 @@ export function hook(rand, way, { says = SAYS.sung, middle = 4, meter = 4, bars 
   const kept = best(90, write, good);
   return phrased(noted(Array.from({ length: bars }, (_, b) => kept.filter((n) => n.bar === b)), meter));
 }
-/** Said in one breath: what goes on by a step is slid into. */
-export const legato = (line) => line.map((e, i, all) => { const next = all[i + 1]; return next && next.at.is(e.at.plus(e.dur)) && next.at % 4 !== 0 && Math.abs(next.degree - e.degree) <= 2 && next.degree !== e.degree ? { ...e, slide: true } : e; });

@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { epiano, harpsichord, piano } from "../../players/keys.js";
 import { organ } from "../../players/organs.js";
+import { Room } from "../../players/dsp.js";
 
 /** A recording of VCSL by its path there. */
 export async function vcsl(path) {
@@ -41,7 +42,16 @@ const octaves = [1, 2, 3, 4, 5, 6, 7];
 
 const jack = async (maker, path, midi) => ({ path: await vcsl(`${strings}Harpsichord, ${maker}/Sustains/${path}`), vel: 0.75, midi });
 const pipes = "Aerophones/Edge-blown Aerophones/";
-// (A church is in the older organ's takes and a chapel in the other's; the player is dry.)
+/** A player heard in a room that rings `seconds`: organs are not to be had without one. */
+const inside = (player, seconds, wet) => ({ ...player, make(at) {
+  const one = player.make(at), room = new Room(at.rate, seconds, 0.45, 1.3);
+  let l, r, a, b;
+  return { ...one, run(L, R, from, to) {
+    if (!l) [l, r, a, b] = [0, 1, 2, 3].map(() => new Float32Array(L.length));
+    one.run(l, r, from, to); room.run(l, r, a, b, from, to);
+    for (let i = from; i < to; i++) { L[i] += l[i] + a[i] * wet; R[i] += r[i] + b[i] * wet; }
+  } };
+} });
 const rode = async (n, midi, hold) => ({ path: `Keys/Organ/${n}.wav`, midi, vel: 0.75, ...hold });
 const renaissance = async (stop, name, o, midi) => ({ path: await vcsl(`${pipes}Renaissance Organ/${stop}/RenOrgan_${name}_Room_C${o}_rr1.wav`), midi, vel: 0.75 });
 const two = (n) => String(n).padStart(2, "0");
@@ -59,7 +69,7 @@ export default [
   { name: "harpsi lute", player: harpsichord({ stop: "lute" }), struck: true, refs: await each([1, 3, 4, 5], (o) => [jack("English", `Lute/ZuckermannKitHarpsi_Lute_Sus_C${o}_rr1.wav`, 24 + 12 * o)]) },
   // (One instrument only: `theirs` is from one force to the next.)
   { name: "epiano", player: epiano({ tremolo: 0, drive: 0 }), struck: true, refs: await each(["29__F1", "40__E2", "50__D3", "62__D4", "76__E5", "86__D6"], (n) => [rhodes(n, 2, 0.8), rhodes(n, 4, 0.4), rhodes(n, 5, 0.2)]) },
-  { name: "organ full", player: organ("full"), refs: await each([1, 2, 3, 4, 5], (o) => [rode(`Loud/Rode_Man3Open_${two(12 * o - 11)}`, 24 + 12 * o), renaissance("Full", "Full", o, 36 + 12 * o)]) },
-  { name: "organ flute", player: organ("flute"), refs: await each([1, 2, 3, 4, 5], (o) => [rode(`Quiet/NT5_Man3Quiet_${110 + 12 * o}_rr1`, 24 + 12 * o), renaissance("8'", "8foot", o, 36 + 12 * o)]) },
-  { name: "organ pedal", player: organ("pedal"), refs: await each([1, 7, 13, 19, 25, 31], (n) => [rode(`Loud/Rode_Pedal_${two(n)}`, 23 + n)]) },
+  { name: "organ full", player: inside(organ("full"), 1.8, 0.6), refs: await each([1, 2, 3, 4, 5], (o) => [rode(`Loud/Rode_Man3Open_${two(12 * o - 11)}`, 24 + 12 * o), renaissance("Full", "Full", o, 36 + 12 * o)]) },
+  { name: "organ flute", player: inside(organ("flute"), 1.8, 0.6), refs: await each([1, 2, 3, 4, 5], (o) => [rode(`Quiet/NT5_Man3Quiet_${110 + 12 * o}_rr1`, 24 + 12 * o), renaissance("8'", "8foot", o, 36 + 12 * o)]) },
+  { name: "organ pedal", player: inside(organ("pedal"), 1.8, 0.6), refs: await each([1, 7, 13, 19, 25, 31], (n) => [rode(`Loud/Rode_Pedal_${two(n)}`, 23 + n)]) },
 ];

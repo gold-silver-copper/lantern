@@ -1,258 +1,580 @@
-// Baroque. One idea, and all the rest made of it by rule. Four kinds: a fugue
-// that is one, a concerto, a passacaglia on eight bars of bass, and an
-// invention for two hands.
-import { song, inBars, join, pitches, subject, against, harmonise, written, readKey } from "../music/index.js";
-import { harpsichord, organ, strings, violin, oboe, flute, cello } from "../players/index.js";
+// Baroque. One idea, and all the rest made of it by rule. Five kinds: a fugue
+// that is one, a concerto, a passacaglia on eight bars of bass, an invention
+// for two hands, and an air. Each song has a route of its own through the rooms
+// of its kind: what becomes of its idea, in which order, and who is there.
+import { song, best, chords, inBars, notes, phrase, parallels, subject, against, harmonise } from "../music/index.js";
+import { around, ends, free, friction, heels, later, loom, numbered, ornate, rows, spelt, suspended, until } from "../music/counterpoint.js";
+import { air, routed, transposed } from "../music/old.js";
+import { mod } from "../music/time.js";
+import { bassoon, cello, contrabass, flute, harpsichord, horn, lute, oboe, organ, recorder, singer, strings, trombone, trumpet, viola, violin } from "../players/index.js";
 
-const mod = (x, n) => ((x % n) + n) % n;
-const KEYS = ["c", "d", "e", "f", "g", "a", "b"];
+const KEYS = ["c", "d", "eb", "e", "f", "g", "a", "bb", "b"];
+const other = (k) => (k.minor ? "major" : "minor"), same = (k) => (k.minor ? "minor" : "major");
+/** A key so many semitones over another, in a mode; and the one whose notes are the same. */
+const over = (k, up, mode) => around(transposed(k.key, up, mode));
+const relative = (k) => over(k, k.minor ? 3 : 9, other(k));
 
-/** Everything about a key that writing in it needs. The seventh is raised where a line climbs home or a chord is the fifth's. */
-function around(key) {
-  const own = readKey(key);
-  const minor = own.scale[2] === 3;
-  const raised = minor ? own.scale.map((s) => (s === 10 ? 11 : s)) : own.scale;
-  return { ...own, minor, all: pitches(own), strict: pitches({ tonic: own.tonic, scale: raised }),
-    midi: (degree, octave) => 12 * (octave + 1) + own.tonic + own.scale[mod(degree - 1, 7)] + 12 * Math.floor((degree - 1) / 7),
-    chord: (root) => [0, 2, 4].map((k) => mod(own.tonic + (minor && (root === 5 || root === 7) ? raised : own.scale)[mod(root - 1 + k, 7)], 12)) };
-}
-/** Whatever leads home is raised: a seventh that steps up to the first, or stands in the chord of the fifth. */
-const led = (line, k, rootAt) => (k.minor ? line.map((n, i, all) => {
-  const is = mod(n.midi - k.tonic, 12), next = all[i + 1];
-  return is === 10 && (rootAt(n.at) === 5 || rootAt(n.at) === 7 || (next && next.midi - n.midi === 2)) ? { ...n, midi: n.midi + 1 } : n;
-}) : line);
+const by = (line, steps) => line.map((n) => ({ ...n, degree: n.degree + steps }));
+/** Upside down, 5 for 1. (What was raised is not, there.) */
+const turned = (line) => line.map(({ sharp, ...n }) => ({ ...n, degree: 6 - n.degree }));
+/** Some notes of a line as a cell: steps from the first of them. */
+const cell = (line, from, to) => later(until(line, to).filter((n) => n.at >= from - 1e-6), -from).map((n, i, [first]) => ({ at: n.at, long: n.long, step: n.degree - first.degree }));
+const steady = (beats, long) => Array.from({ length: beats / long }, (_, i) => ({ at: i * long, long }));
+/** Bars of so many beats, each in a rhythm. */
+const paced = (meter, bars) => bars.flatMap((bar, b) => bar.map((long, i) => ({ long, at: bar.slice(0, i).reduce((x, y) => x + y, b * meter) })));
+/** A phrase of `music/old.js` as a line. */
+const lined = (phrase) => phrase.events.map((e) => ({ at: Number(e.at), long: Number(e.dur), degree: e.degree }));
+/** Notation whose raised notes are raised in a minor key only. */
+const raised = (k, text, meter = 4) => inBars(meter).notes(k.minor ? text : text.replaceAll("#", ""));
+/** A degree in the lowest octave a bass has it in. */
+const deep = (k, degree, floor = 36) => k.all.find((p) => p >= floor && mod(p - k.midi(degree, 2), 12) === 0);
 
-/** A rhythm for whoever is free: he moves where the others hold. */
-function free(rand, beats, others, { busy = 0.5, from = 0 } = {}) {
-  const out = [];
-  for (let t = from; t < beats - 1e-6;) {
-    const moving = others.some((o) => o.filter((n) => n.at >= t - 1e-6 && n.at < t + 1 - 1e-6).length > 1);
-    const cell = rand.chance(moving ? busy * 0.45 : busy + 0.25) ? rand.pick([1 / 2, 1 / 2], [1 / 2, 1 / 2], [1 / 2, 1 / 4, 1 / 4], [1 / 4, 1 / 4, 1 / 2]) : beats - t >= 2 && rand.chance(0.35) ? rand.pick([2], [3 / 2, 1 / 2]) : [1];
-    for (const long of cell) { if (t >= beats - 1e-6) break; const n = Math.min(long, beats - t); out.push({ at: t, long: n }); t += n; }
-  }
-  return out;
-}
+/**
+ * For those who make all of one subject: some bars more of the `plan`. What is
+ * `given` to whom, and who is `there` besides; the chords, one to a beat, are found
+ * under what is given, from `first` to one of `end`. The top one may be `shaken`.
+ */
+const staged = (rand, k, parts, plan, threes) => (name, bars, given, there, { heat = 0.6, busy = 0.5, first = 1, end = [1, 5, 6, 4], held, shaken = false, ...how } = {}) => {
+  const beats = 4 * bars, heard = Object.values(given).flat().filter((n) => n.degree !== undefined);
+  const lines = parts.weave(k, {
+    roots: harmonise(heard, { beats, each: 1, first, last: end }),
+    given, held, free: there.filter((v) => !given[v] || ends(given[v]) < beats - 1),
+    rhythm: (_, others, from) => free(rand, beats, others, { busy, from, threes }),
+  });
+  const top = Object.keys(parts.last)[0];
+  if (shaken) lines[top] = ornate(rand, lines[top], k.all, { much: 0.25 });
+  plan.push({ name, bars, heat, ...how, ...parts.said(k, lines, beats) });
+};
+
+const FIFTHS = [1, 4, 7, 3, 6, 2, 5, 1], NEAR = [3, 6, 2, 5, 1, 4, 2, 5], CLIMBS = [1, 4, 2, 5, 3, 6, 4, 5];
 
 // ---- Fugue ----
-const RANGES = [[60, 81], [55, 74], [48, 67], [36, 57]];
+const VOICES = { soprano: { range: [60, 81], octave: 4 }, alto: { range: [55, 74], octave: 4 }, tenor: { range: [48, 67], octave: 3 }, bass: { range: [38, 58], octave: 2 } };
+const FUGUES = {
+  strict: ["expo fifths major fifths over? climb heels home close", "expo fourth climb over fifths major? pedal heels stop close", "expo fifths over fifths major climb home close", "expo climb heels fifths major slow home close"],
+  double: ["expo fifths other both climb home close", "expo other fifths both major? pedal both close", "expo fifths major other climb both stop close"],
+  gigue: ["expo fifths major fifths turned climb home close", "expo fifths turned fourth climb heels home close", "expo major fifths turned pedal? home close"],
+  toccata: ["flourish expo fifths major climb pedal home flourish close", "flourish expo climb over? fifths heels stop flourish home close"],
+  slow: ["expo fifths slow major climb home close", "expo over fifths slow pedal slow close", "expo fourth? fifths major slow heels home close"],
+};
+const FLOURISHES = [
+  "5':1/8 4':1/8 5':7/4 -:1/2 4':1/8 3':1/8 2':1/8 1':1/8 7#:1/2 1':1/2 | -:1 5:1/8 4:1/8 5:3/4 3:1/2 4:1/2 0#:1/2 1:1/2",
+  "1':1/4 7:1/4 1':3/2 -:1/2 5:1/4 6:1/4 7:1/4 1':1/4 2':1/4 3':1/4 | 4':1/2 2':1/4 7:1/4 5:1/2 4:1/2 3:1/4 2:1/4 1:1/4 0#:1/4 1:1",
+  "5':3/2 4':1/4 5':1/4 6':1/4 5':1/4 4':1/4 3':1/4 2':1/4 1':1/4 7#:1/4 6#:1/4 | 5:1/4 3:1/4 1:1/4 3:1/4 5:1/4 1':1/4 7#:1/4 1':1/4 2':1/2 7#:1/2 1':1",
+];
+
 function fugue(rand, key) {
-  const k = around(key);
-  const { notes } = inBars(4);
-  const theme = subject(rand);
-  const names = ["soprano", "alto", "tenor", "bass"];
-  const order = rand.pick([1, 0, 2, 3], [2, 1, 0, 3], [0, 1, 2, 3], [3, 2, 1, 0]);
-  /** The subject in a voice: moved, answered, turned over; where that voice sings. */
-  const said = (voice, { shift = 0, answer = false, over = false, late = 0 } = {}) => {
-    let line = theme.map((n) => ({ ...n, at: n.at + late, degree: over ? 6 - n.degree : n.degree }));
+  const k = around(key), sort = rand.pick("strict", "strict", "double", "gigue", "toccata", "slow"), threes = sort === "gigue";
+  const names = Object.keys(VOICES), all = !threes && rand.chance(0.75) ? names : rand.pick([["soprano", "alto", "bass"], ["soprano", "tenor", "bass"]]), upper = all.slice(0, -1);
+  const theme = subject(rand, { threes, minor: k.minor }), parts = loom(rand, Object.fromEntries(all.map((v) => [v, VOICES[v]]))), plan = [];
+  /** The subject in a voice: answered, turned over, twice as slow, on another degree. */
+  const said = (voice, { shift = 0, answer = false, over = false, slow = 1 } = {}) => {
+    let line = (over ? turned(theme) : theme).map((n) => ({ ...n, at: n.at * slow, long: n.long * slow }));
     // (The answer: a fifth up, but what was the fifth at its head becomes the first.)
-    if (answer) line = line.map((n) => ({ ...n, degree: n.degree + (n.at - late < 1 && n.degree === 5 ? 3 : 4) }));
-    line = line.map((n) => ({ ...n, degree: n.degree + shift }));
-    const [low, high] = RANGES[voice];
-    const put = (oct) => line.map((n) => ({ ...n, midi: k.midi(n.degree, oct) }));
-    return [2, 3, 4, 5].map(put).reduce((a, b) => { const off = (x) => x.reduce((s, n) => s + Math.max(0, low - n.midi) + Math.max(0, n.midi - high), 0); return off(b) < off(a) ? b : a; });
+    if (answer) line = line.map((n) => ({ ...n, degree: n.degree + (n.at < 1 && n.degree === 5 ? 3 : 4) }));
+    return parts.put(voice, k, by(line, shift));
   };
-  const last = RANGES.map(([a, b]) => Math.round((a + b) / 2));
-  const parts = [[], [], [], []];
-  const plan = [];
-  /** So many bars: who has the subject, who is there besides, over which chords. */
-  const scene = (name, bars, entries, there, { heat = 0.6, busy = 0.5, pedal = null, roots = null, end = [1, 5, 6, 4], pace = 1 } = {}) => {
-    const beats = 4 * bars, lines = [null, null, null, null], was = [...last];
-    for (const { voice, ...how } of entries) lines[voice] = said(voice, how);
-    const heard = entries.flatMap(({ voice }) => lines[voice]).map((n) => ({ ...n }));
-    const under = roots ?? harmonise(heard, { beats, each: 2, first: heard[0] ? mod(heard[0].degree - 1, 7) + 1 : 1, last: end });
-    const rootAt = (t) => under[Math.min(under.length - 1, Math.floor(t / 2 + 1e-6))];
-    if (pedal) lines[3] = [{ at: 0, long: beats, midi: k.midi(pedal, 2) }];
-    // The bass first of those who are free, then from the top down.
-    for (const v of [3, 0, 1, 2].filter((v) => there.includes(v) && !lines[v])) {
-      const others = lines.filter(Boolean);
-      const rhythm = free(rand, beats, others, { busy });
-      const line = against(rand, others, rhythm, { scale: k.all, chord: (t) => k.chord(rootAt(t)).map((p) => (k.minor && p === mod(k.tonic + 11, 12) ? mod(k.tonic + 10, 12) : p)), from: last[v], low: RANGES[v][0], high: RANGES[v][1], bass: v === 3, before: lines.map((l, w) => (l ? was[w] : null)).filter((_, w) => lines[w]), higher: lines.filter((l, w) => l && w < v), lower: lines.filter((l, w) => l && w > v) });
-      lines[v] = line;
+  const scene = staged(rand, k, parts, plan, threes);
+
+  // What always goes with the subject: written once, under the answer, and kept wherever it goes over it as well as under.
+  let mate = null;
+  const partner = (voice, line, first) => {
+    const base = k.all.indexOf(line[0].midi), [low, high] = VOICES[voice].range;
+    if (!mate) {
+      const roots = harmonise(line, { beats: 8, each: 1, first, last: [1, 5] }), chord = (t) => k.chord(roots[Math.floor(t + 1e-6)]);
+      const rhythm = free(rand, 8, [line], { busy: 0.6, from: threes ? 1 : rand.pick(1, 1 / 2), threes });
+      const own = suspended(rand, against(rand, [line], rhythm, { scale: k.all, chord, from: parts.last[voice], low, high }), [line], 0.8);
+      mate = own.map((n) => ({ at: n.at, long: n.long, step: k.all.indexOf(n.midi) - base }));
     }
-    lines.forEach((l, v) => {
-      if (!l) return;
-      l = led(l, k, rootAt);
-      last[v] = l.at(-1).midi;
-      parts[v].push({ from: plan.reduce((n, p) => n + 4 * p.bars, 0), line: l });
-      lines[v] = notes(written(l, k, v === 3 ? 2 : v === 2 ? 3 : 4, { beats }));
-    });
-    plan.push({ name, bars, heat, pace, lines });
+    const octaves = [-21, -14, -7, 0, 7, 14, 21].map((o) => mate.map((n) => ({ at: n.at, long: n.long, degree: line[0].degree + n.step, midi: k.all[base + n.step + o] })));
+    const fits = octaves.filter((l) => l.every((n) => n.midi >= low - 2 && n.midi <= high + 2)).map((l) => [l, friction(l, [line])]);
+    return fits.reduce((a, b) => (b[1] < a[1] ? b : a), [null, 2])[0];
   };
-  const all = [0, 1, 2, 3];
-  order.forEach((voice, i) => scene(i ? `${names[voice]} answers` : `${names[voice]} alone`, 2, [{ voice, answer: i % 2 === 1 }], order.slice(0, i + 1), { heat: 0.42 + 0.1 * i, busy: 0.4 }));
-  /** Between entries: the subject's tail, a step lower each bar round the circle of fifths. */
-  const episode = (name, who, roots, heat) => scene(name, 4, [], who, { heat, busy: 0.7, roots });
-  const [a, b, c, d] = rand.shuffle(all);
-  episode("round the fifths", rand.shuffle(all).slice(0, 3), [1, 4, 7, 3, 6, 2, 5, 1], 0.5);
-  scene("in the major", 2, [{ voice: a, shift: 2 }], [a, b, c], { heat: 0.56, end: [3, 7, 1] });
-  scene("and its fifth", 2, [{ voice: b, shift: 6 }], all, { heat: 0.62, end: [7, 3, 5] });
-  episode("downhill", [b, c, d].sort(), [3, 6, 2, 5, 1, 4, 2, 5], 0.5);
-  scene("upside down", 2, [{ voice: c, over: true }], [a, c, d], { heat: 0.55 });
-  scene("upside down", 2, [{ voice: d, over: true, shift: 3 }], all, { heat: 0.66, end: [4, 1, 2, 5] });
-  episode("gathering", all, [4, 7, 3, 6, 2, 5, 5, 5], 0.72);
-  // On its own heels: a bar after, over a held fifth.
-  scene("on its own heels", 3, [{ voice: 0 }, { voice: 2, late: 4, shift: rand.pick(0, 0, -3) }], [0, 1, 2], { heat: 0.82, pedal: 5, end: [5, 1] });
-  scene("home", 2, [{ voice: 3 }], all, { heat: 0.95, busy: 0.6, end: [5, 1] });
-  scene("home", 2, [{ voice: 0 }], all, { heat: 1, busy: 0.6, end: [5, 1] });
-  // The close: four, five, one, slower, and a last chord that is major whatever came before.
-  const close = [0, 1, 2, 3].map((v) => {
-    const roots = [4, 2, 5, 5], chord = (t) => k.chord(roots[Math.min(3, Math.floor(t / 2))]);
-    return { v, chord, roots };
-  });
-  const lines = [];
-  for (const v of [3, 0, 1, 2]) {
-    const rhythm = v === 3 ? [0, 2, 4, 6].map((at) => ({ at, long: 2 })) : [{ at: 0, long: 1 }, { at: 1, long: 1 }, { at: 2, long: 1.5 }, { at: 3.5, long: 0.5 }, { at: 4, long: v ? 2 : 1.5 }, ...(v ? [] : [{ at: 5.5, long: 0.5 }]), { at: 6, long: 2 }];
-    const line = led(against(rand, lines, rhythm, { scale: k.all, chord: (t) => close[v].chord(t).map((p) => (k.minor && p === mod(k.tonic + 11, 12) ? mod(k.tonic + 10, 12) : p)), from: last[v], low: RANGES[v][0], high: RANGES[v][1], bass: v === 3, before: [3, 0, 1, 2].slice(0, lines.length).map((w) => last[w]), higher: lines.filter((_, i) => [3, 0, 1, 2][i] < v) }), k, (t) => close[v].roots[Math.min(3, Math.floor(t / 2))]);
-    const [low, high] = RANGES[v], end = [k.midi(1, 2), k.midi(1, 5), k.midi(5, 4), k.midi(3, 4) + (k.minor ? 1 : 0)][[3, 0, 1, 2].indexOf(v)];
-    let to = end; while (to > high) to -= 12; while (to < low) to += 12;
-    line.push({ at: 8, long: 4, midi: to });
-    lines.push(line);
-    close[v].line = notes(written(line, k, v === 3 ? 2 : v === 2 ? 3 : 4, { beats: 12 }));
-  }
-  plan.push({ name: "close", bars: 3, heat: 0.95, pace: [0.94, 0.5], lines: close.map((c) => c.line) });
-  return { names, plan, parts };
+  /** An entry, with its partner in whoever had the subject before. */
+  let before = null;
+  const entry = (name, voice, how, there, more = {}) => {
+    const line = said(voice, how), first = mod((how.shift ?? 0) + (how.answer ? 4 : 0), 7) + 1;
+    const mates = before && before !== voice && there.includes(before) && !how.over ? partner(before, line, first) : null;
+    scene(name, 2, { [voice]: line, ...(mates && { [before]: mates }) }, there, { first, ...more });
+    before = voice;
+  };
+  /** Between entries: a bit of the subject on chord after chord, and somebody close behind with the same. */
+  const episode = (name, roots, heat, { each = rand.pick(2, 4), who = rand.shuffle(upper).slice(0, 2), there = [...who, "bass"], ...more } = {}) => {
+    const from = rand.pick(0, 4);
+    scene(name, roots.length / 2, parts.spun(k, cell(theme, from, from + each), roots, { each, voices: who }), there, { heat, busy: 0.35, first: roots[0], end: roots.slice(-1), ...more });
+  };
+
+  const rooms = {
+    expo() {
+      const order = best(12, () => rand.shuffle(all), (o) => o.slice(1).filter((v, i) => Math.abs(names.indexOf(v) - names.indexOf(o[i])) === 1).length + rand());
+      order.forEach((v, i) => {
+        if (i === 2 && rand.chance(0.6)) episode("a breath between", [1, 5], 0.5, { who: order.slice(0, 2).filter((w) => w !== "bass"), there: order.slice(0, 2), each: 2 });
+        entry(i ? `${v} ${i % 2 ? "answers" : "again"}` : `${v} alone`, v, { answer: i % 2 === 1 }, order.slice(0, i + 1), { heat: 0.38 + 0.11 * i, busy: 0.4 });
+      });
+    },
+    fifths: () => episode(rand.pick("round the fifths", "downhill"), rand.pick(FIFTHS, NEAR, FIFTHS.slice(4)), 0.52),
+    climb: () => episode("uphill", CLIMBS, 0.7, { there: all }),
+    major() {
+      const [a, b] = rand.shuffle(all), silent = a === "bass" ? b : "bass";
+      entry(`in the ${other(k)}`, a, { shift: k.minor ? 2 : 5 }, all.filter((v) => v !== silent), { heat: 0.55, end: [3, 7, 1, 6] });
+      entry("and its fifth", b, { shift: k.minor ? 6 : 2 }, all, { heat: 0.62, end: [7, 3, 5] });
+    },
+    fourth: () => entry("a fourth up", rand.pick(all), { shift: 3 }, all, { heat: 0.66, end: [4, 1, 2, 5] }),
+    over() {
+      const [a, b] = rand.shuffle(upper);
+      entry("upside down", a, { over: true }, all.filter((v) => v !== b), { heat: 0.52 });
+      entry("upside down", b, { over: true, shift: 3 }, all, { heat: 0.66, end: [4, 1, 2, 5] });
+    },
+    turned: () => rand.shuffle(all).forEach((v, i, order) => entry(i ? "and the next" : "upside down, alone", v, { over: true, shift: i % 2 ? 4 : 0 }, order.slice(0, i + 1), { heat: 0.4 + 0.12 * i, busy: 0.4 })),
+    // The partner comes out as a subject of its own, by two; and then both at once.
+    other() {
+      const [a, b] = upper;
+      if (!mate) partner(b, said(a), 1);
+      const own = (voice, steps) => parts.put(voice, k, mate.map((n) => ({ at: n.at, long: n.long, degree: n.step + theme[0].degree + steps })));
+      scene("another idea", 2, { [a]: own(a, 0) }, [a], { heat: 0.42 });
+      scene("taken up", 2, { [b]: own(b, 4) }, [a, b], { heat: 0.5, end: [5, 1] });
+      episode("and spun", FIFTHS.slice(2, 6), 0.56, { who: [a, b] });
+    },
+    both() {
+      const [a, b] = rand.shuffle(all);
+      before = b;
+      entry("both at once", a, { shift: rand.pick(0, 3) }, all, { heat: 0.74 });
+      entry("changed about", b, {}, all, { heat: 0.8, end: [5, 1] });
+    },
+    slow(n) {
+      const voice = rand.pick(all.slice(-2)), line = said(voice, { slow: 2, over: n > 0 }), roots = harmonise(line, { beats: 16, each: 2, last: [1, 5] });
+      const given = parts.spun(k, cell(theme, 4, 6), roots, { each: 2, voices: ["soprano"], given: { [voice]: line } });
+      scene(n ? "twice as slow, and upside down" : "twice as slow, below", 4, given, all, { heat: 0.82, busy: 0.35 });
+    },
+    heels() {
+      const [a, b] = rand.pick([["soprano", upper.at(-1)], [upper.at(-1), "soprano"], ["soprano", "bass"]]), { late, steps } = heels(k, theme, 8);
+      scene("on its own heels", 3, { [a]: said(a), [b]: until(later(said(b, { shift: steps }), late), 12) }, all, { heat: 0.8, busy: 0.3, end: [5, 1] });
+    },
+    pedal() {
+      const bass = [{ at: 0, long: 16, midi: deep(k, 5) }], roots = [5, 1, 4, 5, 2, 5, 1, 5];
+      scene("over a held fifth", 4, parts.spun(k, cell(theme, 4, 6), roots, { each: 2, voices: upper.slice(0, 2), given: { bass } }), all, { heat: 0.86, busy: 0.35, first: 5, end: [5], held: 0.8 });
+    },
+    stop() { plan.at(-1).gap = 1; },
+    home() {
+      entry("home, below", "bass", {}, all, { heat: 0.94, busy: 0.6, end: [5, 1] });
+      entry("home, above", "soprano", {}, all, { heat: 1, busy: 0.65, end: [5, 1], shaken: true });
+    },
+    flourish(n) {
+      plan.push({ name: n ? "the flourish again" : "a flourish", bars: 2, heat: n ? 0.88 : 0.7, soprano: raised(k, rand.pick(FLOURISHES)), pace: [0.8, 0.95] });
+      // (The seventh's chord, a note after another, and home.)
+      const tall = { soprano: "-:3/2 4':5/2 | 3':3 -:1", alto: "-:1 2:3 | 3#:3 -:1", tenor: "-:1/2 7#:7/2 | 8:3 -:1", bass: "-2:2 -:2 | 1:3 -:1" };
+      plan.push({ name: "and a chord", bars: 2, heat: 0.92, pace: [0.9, 0.7], ...Object.fromEntries(all.map((v) => [v, raised(k, tall[v])])) });
+      Object.assign(parts.last, { bass: k.midi(1, 2), soprano: k.midi(3, 5) });
+    },
+    close() {
+      const roots = rand.pick([4, 2, 5, 5], [6, 4, 5, 5], [2, 5, 5, 5]), bass = roots.map((d, i) => ({ at: 2 * i, long: 2, midi: deep(k, d) }));
+      const lines = parts.weave(k, { roots, each: 2, given: { bass }, free: upper, rhythm: () => paced(4, rows("1 1 3/2 1/2 | 2 2")), held: 0.9 });
+      // (Home at the bottom, home or its third on top, and somebody has the third: great, whatever came before.)
+      const [first, third, fifth] = k.chord(1).map((p, i) => (i === 1 && k.minor ? (p + 1) % 12 : p)), taken = new Set();
+      lines.bass.push({ at: 8, long: 4, midi: deep(k, 1) });
+      for (const v of upper) {
+        const own = lines[v], from = own.at(-1).midi, open = v === "soprano" ? [first, third] : taken.has(third) ? [first, fifth] : [third];
+        const ways = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((step) => ({ at: 8, long: 4, midi: from + step })).filter((n) => open.includes(mod(n.midi, 12)));
+        const end = ways.find((n) => !["bass", ...upper.slice(0, upper.indexOf(v))].some((w) => parallels([...own.slice(-1), n], lines[w]).length)) ?? ways[0];
+        own.push(end);
+        taken.add(mod(end.midi, 12));
+      }
+      lines.soprano = ornate(rand, lines.soprano, k.all, { much: 0 });
+      plan.push({ name: "close", bars: 3, heat: 0.95, pace: [0.94, 0.5], ...parts.said(k, lines, 12) });
+    },
+  };
+  for (const [room, n] of routed(rand, rand.pick(FUGUES[sort]))) rooms[room](n);
+  return { all, plan, sort };
 }
 
 // ---- Concerto ----
-/** A figure of the soloist's on a chord: four to a beat, by degrees over its root. */
-const FIGURES = [[0, 2, 4, 2], [0, 4, 2, 4], [7, 4, 2, 4], [0, 1, 2, 4], [4, 2, 0, 2], [7, 6, 5, 4], [2, 1, 0, 2], [0, 7, 4, 7]];
-function concerto(rand, key) {
-  const { notes, chords } = inBars(4);
-  const bar = (list) => list.map(([d, n]) => `${d}:${spell(n)}`).join(" ");
-  const spell = (x) => (Number.isInteger(x) ? `${x}` : `${x * 4}/4`);
-  // The ritornello: a head of broken chord, bars down the circle of fifths, a close.
-  const head = rand.pick([[1, 1 / 2], [1, 1 / 2], [5, 1 / 2], [5, 1 / 2], [8, 1], [5, 1 / 2], [3, 1 / 2]], [[8, 1], [5, 1 / 2], [8, 1 / 2], [10, 1], [8, 1 / 2], [5, 1 / 2]], [[1, 1 / 2], [3, 1 / 4], [5, 1 / 4], [8, 1 / 2], [5, 1 / 2], [10, 1 / 2], [8, 1 / 2], [5, 1]]);
-  const turn = rand.pick([0, 1, 2, 4], [4, 2, 1, 0], [2, 4, 2, 0]);
-  const spun = [4, 7, 3, 6].map((r) => bar([0, 1].flatMap(() => turn.map((t) => [r + t, 1 / 2]))));
-  const close = rand.pick("9:1/2 8:1/2 7:1/2 6:1/2 5:1 7:1 | 8:3 -:1", "6:1 9:1 5:1/2 9:1/2 7:1 | 8:3 -:1", "4:1/2 6:1/2 9:1/2 8:1/2 7:1 9:1 | 8:3 -:1");
-  const tutti = notes(`${bar(head)} | ${bar(head.map(([d, n]) => [d + rand.pick(0, 1), n]))} | ${spun.join(" | ")} | ${close}`);
-  const second = notes(`${bar(head.map(([d, n]) => [d - 2, n]))} | 3:1 5:1 5:1 3:1 | ${[4, 7, 3, 6].map((r) => `${r + 2}:2 ${r + 4}:1 ${r + 2}:1`).join(" | ")} | 4:2 5:1 4:1 | 3:3 -:1`);
-  const way = chords`i | i | iv | vii | III | VI | iv V | i`;
-  const walk = notes`1:1/2 1:1/2 3:1/2 1:1/2 5:1/2 3:1/2 1:1/2 -2:1/2 | 1:1/2 1:1/2 3:1/2 1:1/2 5,:1/2 5,:1/2 7,:1/2 5,:1/2 | 4,:1/2 4,:1/2 6,:1/2 4,:1/2 1:1/2 6,:1/2 4,:1/2 6,:1/2 | 7,:1/2 7,:1/2 2:1/2 7,:1/2 4:1/2 2:1/2 7,:1/2 2:1/2 | 3,:1/2 3,:1/2 5,:1/2 3,:1/2 7,:1/2 5,:1/2 3,:1/2 5,:1/2 | 6,:1/2 6,:1/2 1:1/2 6,:1/2 3:1/2 1:1/2 6,:1/2 1:1/2 | 4,:1 2:1 5,:1 5,:1 | 1:3 -:1`;
-  /** Eight bars of the soloist, a figure to a beat on each chord, then a scale to where the band comes in. */
-  const solo = (figures, roots, up) => notes([...roots.map((r, b) => {
-    const base = r + up - (r > 4 ? 7 : 0);
-    return [0, 1, 2, 3].map((t) => figures[(b + t) % figures.length].map((x) => `${base + x}:1/4`).join(" ")).join(" ");
-  }), `${[8, 7, 6, 5, 4, 3, 2, 1].map((d) => `${d + 7}:1/4`).join(" ")} 2':1!  1':1`].join(" | "));
-  const FIFTHS = [1, 4, 7, 3, 6, 2, 5];
-  const figs = () => rand.shuffle(FIGURES).slice(0, 2);
-  const under = (roots) => ({ way: chords(roots.map((r) => ["i", "ii", "III", "iv", "V", "VI", "VII"][r - 1]).join(" | ")) });
-  const knocks = (w) => w.struck("x---x---x---x---").short(0.5);
-  const plan = [];
-  const band = (extra) => ({ violins: tutti, seconds: second, low: walk, ...extra });
-  plan.push({ name: "all", bars: 8, heat: 0.9, over: way, ...band(), keys: way });
-  const s1 = [...FIFTHS], w1 = under([...s1, 5]).way;
-  plan.push({ name: "alone", bars: 8, heat: 0.55, over: w1, solo: solo(figs(), s1, 7), keys: w1, low: w1.roots().octave(0) });
-  plan.push({ name: "all, in the major", bars: 4, heat: 0.85, over: way.take(16), ...Object.fromEntries(Object.entries(band()).map(([w, l]) => [w, l.take(8).up(2).loop(8).and(l.skip(24).events)])), keys: chords`III | III | VII | III` });
-  const s2 = [3, 6, 2, 5, 1, 4, 5], w2 = under([...s2, 5]).way;
-  plan.push({ name: "alone", bars: 8, heat: 0.6, over: w2, solo: solo(figs(), s2, 7), keys: w2, violins: knocks(w2), low: w2.roots() });
-  plan.push({ name: "all, on the fifth", bars: 8, heat: 0.88, over: way, shift: 4, ...band(), keys: way });
-  const s3 = [1, 6, 4, 2, 5, 5, 5], w3 = under([...s3, 5]).way;
-  plan.push({ name: "over a held fifth", bars: 8, heat: 0.72, over: w3, solo: solo([FIGURES[1], FIGURES[7]], s3, 7), keys: w3, violins: knocks(w3), seconds: knocks(w3), low: notes`5,:16 | 5,:16`.take(32) });
-  plan.push({ name: "all, home", bars: 8, heat: 1, over: way, ...band({ solo: tutti.octave(1) }), keys: way, pace: [1, 0.94] });
-  plan.push({ name: "close", bars: 2, heat: 1, over: chords`iv V | i`, pace: [0.86, 0.5], violins: notes`4:1 6:1 5:1/2 9:1/2 7:1 | 8:4`, seconds: notes`1:1 4:1 2:2 | 3:4`, low: notes`4,:2 5,:2 | 1,:4`, solo: notes`8:1 11:1 9:1 7:1 | 8:4`, keys: chords`iv V | i` });
+/** Rhythms of a melody that has all the time there is. */
+const LONGS = {
+  4: [rows("3 1/2 1/2 | 3/2 1/2 1 1 | 1 1/2 1/2 1 1"), rows("2 1 1 | 3/2 1/2 2 | 3/2 1/2 1 1"), rows("5/2 1/2 1 | 2 2 | 1 1 1/2 1/2 1"), rows("-1 1 3/2 1/2 | 2 2 | 1 1 1 1")],
+  3: [rows("1 2 | 3/2 1/2 1 | 1 1 1"), rows("1 3/2 1/2 | 1 2 | 1/2 1/2 1 1"), rows("2 1/2 1/2 | 1 2 | 1 1 1"), rows("2/3 1/3 1 1 | 2 1 | 2/3 1/3 1 1")],
+};
+/** The ritornello's three limbs: a head, two beats that go down the circle of fifths, a close. */
+const HEADS = ["1:1/2 1:1/2 5:1/2 5:1/2 8 5:1/2 3:1/2", "8 5:1/2 8:1/2 10 8:1/2 5:1/2", "1:1/2 3:1/4 5:1/4 8:1/2 5:1/2 10:1/2 8:1/2 5", "5:1/2 8:1/2 8:1/4 7:1/4 8:1/2 5:1/2 8:1/2 9:1/2 10:1/2", "8:1/2 8:1/4 8:1/4 8:1/2 7:1/4 6:1/4 5:1/2 5:1/2 3", "1:3/4 2:1/4 3:1/2 1:1/2 5:3/4 6:1/4 5", "-:1/2 5:1/2 8:1/2 9:1/2 10:3/2 9:1/4 8:1/4", "10 9:1/2 8:1/2 7:1/2 8:1/2 5", "8:1/4 7:1/4 8:1/2 5:1/2 3:1/2 1:1/2 3:1/2 5"];
+const SPUN = ["1:1/2 3:1/2 5:1/2 3:1/2", "5:1/2 3:1/2 2:1/2 1:1/2", "3:1/2 5:1/4 4:1/4 3:1/2 1:1/2", "5:3/4 4:1/4 3:1/2 5:1/2", "1:1/4 2:1/4 3:1/4 1:1/4 5:1/2 5:1/2", "-:1/2 5:1/2 3:1/2 1:1/2", "8:1/2 5:1/4 5:1/4 6:1/2 5:1/2"];
+const CLOSES = ["9:1/2 8:1/2 7:1/2 6:1/2 5 7 8:3", "6 9 5:1/2 9:1/2 7 8:3", "4:1/2 6:1/2 9:1/2 8:1/2 7 9 8:3", "11:1/2 10:1/2 9:1/2 8:1/2 9:1/4 8:1/4 7:1/2 9 8:3"];
+/** What a soloist does with a chord for a bar, counted from its root; no two alike. A quarter of a beat where nothing is said. */
+const FEATS = {
+  crosses: "1 8 5 8 3 8 5 8 1 8 5 8 3 8 5 8", sweeps: "1 3 5 8 10 8 5 3 1 3 5 8 10 12 10 8", runs: "1 2 3 4 5 6 7 8 9 8 7 6 5 4 3 2", turns: "5 6 5 4 3 4 3 2 1 2 1 0 3 4 3 2",
+  threes: "1:1/3 3:1/3 5:1/3 8:1/3 5:1/3 3:1/3 5:1/3 8:1/3 10:1/3 8:1/3 5:1/3 3:1/3", leaps: "1:1/2 8:1/2 3:1/2 10:1/2 5 6 5 4 3:1/2 5:1/2", late: "-:1/2 8:1 5:1 3:1/2 4 3 2 3",
+  knocks: "1 1 1 1 3 3 3 3 5 5 5 5 8 8 5 3", snaps: "6 5:3/4 4 3:3/4 6 5:3/4 9 8:3/4",
+};
+/** How he hands back, over the chord of the fifth. */
+const TURNS = { run: "16 15 14 13 12 11 10 9 8 9 10 11 12 11 10 9", climb: "2 3 4 5 6 7 8 9 7 8 9 10 11 12 13 14", shake: `5:1/2 7:1/2 9:1/2 11:1/2 ${"10:1/8 9:1/8 ".repeat(6)}8 9` };
+const ROUNDS = rows("1 4 7 3 6 2 5 | 6 2 5 1 4 2 5 | 1 6 4 2 7 3 5");
+const CONCERTOS = ["all first major there fifth back held? home close", "bare all there fourth? two home close", "start first fifth largo short back home close", "all two major largo held home close", "start first major there fourth cadenza home close", "bare start back major? largo fifth held home close", "all first fifth two cadenza short close"];
+
+/** The chords under the right hand in a rhythm, each held until the next; the fifth's as it should be: great. */
+const hand = (k, way, rhythm = "x---") => {
+  const struck = way.struck(rhythm);
+  return phrase(struck.events.flatMap(({ chord, ...e }, i, all) => {
+    const held = { ...e, dur: (all[i + 1]?.at ?? struck.len).minus(e.at) };
+    return chord.map((d) => ({ ...held, degree: d > 5 ? d - 7 : d, ...(k.minor && chord[0] === 5 && d === 7 && { semis: 1 }) }));
+  }), struck.len);
+};
+const ONCE = "x---------------";
+/** Who is under a soloist, and what they do: the bass's gait, and what the others strike. */
+const UNDER = {
+  bare: () => ({}),
+  holds: () => ({ gait: "1-------" }),
+  walks: () => ({ gait: "1-3-5-3-" }),
+  knocks: (k, way) => ({ gait: "1---1---", violins: hand(k, way).short(0.4), violas: hand(k, way, "--x-").short(0.4) }),
+  shakes: (k, way) => ({ gait: "1-------", violins: hand(k, way, ONCE).with({ tone: "trem" }), violas: hand(k, way, ONCE).with({ tone: "trem" }) }),
+  plucks: (k, way) => ({ gait: "1-5-1-3-", tone: "pizz", violins: hand(k, way, "--x-").with({ tone: "pizz" }) }),
+};
+
+function concerto(rand, key, compass) {
+  const home = around(key), near = relative(home), fifth = over(home, 7, same(home)), fourth = over(home, 5, same(home)), plan = [];
+  const parts = loom(rand, { solo: { range: compass, octave: 4 }, violins: { range: [62, 86], octave: 4 }, seconds: { range: [57, 79], octave: 4 }, violas: { range: [50, 69], octave: 3 }, low: { range: [36, 60], octave: 2 } });
+  const head = spelt(rand.pick(HEADS)), spin = spelt(rand.pick(SPUN)), again = rand.pick(0, 0, 1, 2), ring = rand.pick([4, 7, 3, 6], [1, 4, 7, 3], [6, 2, 7, 3]);
+  const LIMBS = {
+    head: { roots: again === 1 ? [1, 1, 5, 5] : [1, 1, 1, 1], line: [...head, ...later(by(head, again), 4)] },
+    spun: { roots: ring.flatMap((r) => [r, r]), line: ring.flatMap((r, b) => [0, 2].flatMap((t) => later(by(spin, r - 1), 4 * b + t))) },
+    close: { roots: [4, 5, 1, 1], line: spelt(rand.pick(CLOSES)) },
+  };
+  const usual = rand.pick("1-1-1-1-", "1-5-1-5-", "1-3-5-3-", "1--1----");
+  /** A bass on roots that have two beats each: eight steps to a bar, a digit is of the chord. */
+  const feet = (k, roots, gait = usual) => {
+    const struck = roots.flatMap((r, i) => [...gait].slice(i % 2 ? 4 : 0, i % 2 ? 8 : 4).map((c, j) => ({ at: 2 * i + j / 2, step: Number(c), root: r }))).filter((n) => n.step);
+    return struck.map(({ at, step, root }, i) => ({ at, long: (struck[i + 1]?.at ?? 2 * roots.length) - at, midi: k.all[k.all.indexOf(deep(k, root)) + step - 1] }));
+  };
+  /** All of them: which limbs of it, in which key. The second violins and the violas are written under the first. */
+  const tutti = (name, k, limbs, heat, more = {}) => {
+    const roots = [], violins = [];
+    for (const limb of limbs.split(" ")) {
+      const line = parts.put("violins", k, LIMBS[limb].line);
+      violins.push(...later(line, 2 * roots.length));
+      roots.push(...LIMBS[limb].roots);
+      parts.last.violins = line.at(-1).midi;
+    }
+    const beats = 2 * roots.length, step = rand.pick(1, 1 / 2);
+    const lines = parts.weave(k, {
+      roots, each: 2, given: { violins, low: feet(k, roots) }, free: ["seconds", "violas"], held: 0.7,
+      rhythm: (who, [top]) => (who === "seconds" ? free(rand, beats, [top], { busy: 0.6 }) : steady(beats, step)),
+    });
+    plan.push({ name, bars: beats / 4, heat, key: k.key, ...parts.said(k, lines, beats), keys: hand(k, numbered(roots, { each: 2 })).short(0.8), ...more });
+  };
+  let left = [];
+  const feats = () => { if (left.length < 2) left = rand.shuffle(Object.keys(FEATS)); return left.splice(0, 2); };
+  /** So many bars of the soloist: what he heard the band say, two feats in turn over the circle, and how he hands back; or a `tune`. A root a bar. */
+  const solo = (name, k, bars, heat, { how = feats(), quotes = rand.chance(0.6), under = "holds", turn = rand.pick(Object.keys(TURNS)), roots, tune, ...more } = {}) => {
+    const round = rand.pick(ROUNDS), rest = bars - (quotes ? 3 : 1), way = roots ?? [...(quotes ? [1, 1] : []), ...[...round, ...round].slice(-rest), 5];
+    const line = tune ?? way.flatMap((root, b) => {
+      const text = b === bars - 1 ? TURNS[turn] : FEATS[how[Math.floor(b / 2) % 2]];
+      const bar = parts.put("solo", k, quotes && !b ? head : by(spelt(text, 1 / 4), b === bars - 1 ? 0 : root - 1));
+      parts.last.solo = bar.at(-1).midi;
+      return later(bar, 4 * b);
+    });
+    const twice = way.flatMap((r) => [r, r]), ground = numbered(way), { gait, tone, ...others } = UNDER[under](k, ground);
+    const lines = parts.weave(k, { roots: twice, each: 2, given: { solo: line, ...(gait && { low: feet(k, twice, gait) }) } }), { solo: sung, low } = parts.said(k, lines, 4 * bars);
+    plan.push({
+      name, bars, heat, key: k.key, solo: sung.map((e) => ({ ...e, vel: e.vel * (e.at.d === 1 ? 1.12 : 0.86) })), ...(low && { low: low.with({ tone }) }),
+      ...others, keys: hand(k, ground, under === "bare" ? ONCE : "x-------x---x---"), ...more,
+    });
+  };
+  const beneath = rand.shuffle(["walks", "knocks", "shakes", "plucks", "knocks"]), many = () => rand.pick(8, 8, 10);
+  const rooms = {
+    all: () => tutti("all", home, "head spun close", 0.9),
+    start: () => tutti("all", home, "head spun", 0.88),
+    major: () => tutti(`all, in the ${other(home)}`, near, rand.pick("head close", "head spun"), 0.86),
+    fifth: () => tutti("all, on the fifth", fifth, rand.pick("head close", "spun close"), 0.88),
+    fourth: () => tutti("all, a fourth up", fourth, "head close", 0.86),
+    short: () => tutti("all, once more", home, "head close", 0.94, { pace: [1, 0.86] }),
+    home() {
+      tutti("all, home", home, "head spun close", 1, { pace: [1, 0.96] });
+      const last = plan.at(-1);
+      last.solo = last.violins.octave(compass[1] < 76 ? -1 : 0);
+    },
+    bare: () => solo("alone, to begin with", home, 4, 0.4, { under: "bare", quotes: true, turn: "climb" }),
+    first: () => solo("alone", home, many(), 0.4),
+    there: () => solo("alone, and further", rand.pick(near, fifth), many(), 0.6, { under: beneath[0] }),
+    back: () => solo("alone, on the way back", home, many(), 0.64, { under: beneath[1] }),
+    // Half as fast: he sings, and they pluck.
+    largo() {
+      const k = rand.pick(near, home), line = parts.put("solo", k, lined(air(rand, { rhythm: rand.pick(LONGS[4]), from: [5, 3, 8], top: 9 })));
+      solo("slowly", k, 8, 0.38, { tune: ornate(rand, line, k.all), roots: harmonise(line, { beats: 32, each: 4, last: [1], used: { 2: 0.4, 7: 0.4 } }), under: "plucks", pace: 0.55 });
+    },
+    held() {
+      const { low } = parts.said(home, { low: [{ at: 0, long: 24, midi: deep(home, 5) }] }, 24);
+      solo("over a held fifth", home, 6, 0.76, { roots: [1, 5, 4, 5, 2, 5], how: ["crosses", rand.pick("sweeps", "knocks")], quotes: false, turn: "climb", under: "shakes", low });
+    },
+    // The others stop; he takes his time.
+    cadenza: () => solo("he takes his time", home, 4, 0.4, { roots: [5, 1, 4, 5], how: rand.pick(["runs", "leaps"], ["sweeps", "crosses"]), quotes: false, turn: "shake", under: "bare", pace: [0.85, 0.7], keys: hand(home, chords`v`, ONCE).lasting(16) }),
+    two() {
+      solo("two of them", rand.pick(home, near), 8, 0.66, { under: "walks" });
+      const last = plan.at(-1), both = last.solo, turn = (n) => both.filter((e) => Math.floor(e.at / 4) % 2 === n);
+      Object.assign(last, { solo: turn(0), solo2: turn(1) });
+    },
+    close() {
+      const solo = parts.put("solo", home, spelt(`8:1/2 9:1/2 11 ${"10:1/8 9:1/8 ".repeat(4)}7${home.minor ? "#" : ""} 8:4`));
+      const low = [[4, 0, 2], [5, 2, 2], [1, 4, 4]].map(([degree, at, long]) => ({ at, long, midi: deep(home, degree) }));
+      plan.push({
+        name: "close", bars: 2, heat: 1, key: home.key, pace: [0.82, 0.45], ...parts.said(home, { solo, low }, 8), keys: hand(home, chords`iv v | i`, "x-------"),
+        violins: raised(home, "4':1 6:1 5:1/2 2':1/2 7#:1 | 1':4"), seconds: raised(home, `1:1 4:1 2:2 | ${rand.pick("3#", "3#", "3")}:4`), violas: notes`6:2 5:2 | 5:4`,
+      });
+    },
+  };
+  for (const [room, n] of routed(rand, rand.pick(CONCERTOS))) rooms[room](n);
   return plan;
 }
 
 // ---- Passacaglia ----
+const GROUNDS = { walks: "1 5 6 3 4 1 5 1", stairs: "1 7 6 5 4 3 5 1", wide: "1 3 4 2 5 6 5 1", fifths: "1 4 7 3 6 2 5 1", sinks: "8 7# 7 6# 6 5 5 1", folly: "1 5 1 7 3 7 5 1", down: "8 7 6 5 6 4 5 1", leaps: "1 -1 0 -2 4 2 5 1" };
+/** How the bass goes in a bar of three: 1 is its note, 8 the octave. */
+const GAITS = { stands: "1:2 1", steps: "1 8 1", sways: "1 8:2" };
+/** What a variation is made of: a bar of three, counted from its first note. */
+const FIGURES = {
+  flowing: "1:1/2 2:1/2 3:1/2 2:1/2 1:1/2 0:1/2", "in arches": "1:1/2 3:1/2 5:1/2 6:1/2 5:1/2 3:1/2", limping: "3:3/4 2:1/4 1:3/4 2:1/4 3", knocking: "1:1/2 1:1/4 1:1/4 3:1/2 1:1/2 5",
+  leaping: "1 6:3/2 5:1/2", sighing: "-:1/2 5:1/2 4 3", snapped: "2:1/4 1:3/4 3:1/4 2:3/4 4:1/4 3:3/4", calling: "1:1/2 3:1/2 5 -", "off the beat": "-:1/2 1 3 2:1/2",
+};
+const QUICK = {
+  running: "1:1/4 2:1/4 3:1/4 4:1/4 5:1/4 4:1/4 3:1/4 2:1/4 1:1/4 0:1/4 1:1/4 2:1/4", "in threes": "1:1/3 3:1/3 5:1/3 4:1/3 3:1/3 2:1/3 3:1/3 1:1/3 0:1/3",
+  "over and across": "1:1/4 5:1/4 3:1/4 5:1/4 1:1/4 5:1/4 3:1/4 5:1/4 2:1/4 5:1/4 3:1/4 5:1/4",
+};
+/** Or it holds, or walks: rhythms of a bar for who is free. */
+const HOLDS = { long: rows("2 1 | 3 | 1 2"), walk: rows("1 1 1 | 3/2 1/2 1"), still: rows("3") };
+const PASSACAGLIAS = ["bass tune one under? quick hush both light deep again all close", "tune one both hush quick deep light one? all again close", "bass slow one under both? high quick light all again close", "tune under one quick light hush deep both all close", "slow tune one deep hush both light quick again all close", "bass one under both quick deep? hush tune light all again close", "bass tune high under quick both hush all light? again close"];
+
 function passacaglia(rand, key) {
-  const k = around(key);
-  const { notes } = inBars(3);
-  // Eight bars of bass that go home: down, and up to the fifth.
-  const ground = rand.pick([1, 5, 6, 3, 4, 1, 5, 1], [1, 7, 6, 5, 4, 3, 5, 1], [1, 3, 4, 2, 5, 6, 5, 1], [1, 4, 7, 3, 6, 2, 5, 1]);
-  const lowBass = (b) => k.midi(ground[b] > 5 ? ground[b] - 7 : ground[b], 2);
-  const bass = ground.flatMap((_, b) => [{ at: 3 * b, long: 2, midi: lowBass(b) }, { at: 3 * b + 2, long: 1, midi: lowBass(b) }]);
-  const roots = harmonise(ground.map((d, b) => ({ at: 3 * b, long: 3, degree: d })), { beats: 24, each: 3, last: [1] });
-  const rootAt = (t) => roots[Math.min(7, Math.floor(t / 3 + 1e-6))];
-  const chord = (t) => k.chord(rootAt(t)).map((p) => (k.minor && p === mod(k.tonic + 11, 12) ? mod(k.tonic + 10, 12) : p));
-  const cells = { long: [[2, 1], [3], [1, 2]], walk: [[1, 1, 1], [3 / 2, 1 / 2, 1]], eighths: [[1 / 2, 1 / 2, 1 / 2, 1 / 2, 1 / 2, 1 / 2]], limp: [[3 / 4, 1 / 4, 3 / 4, 1 / 4, 3 / 4, 1 / 4]], run: [Array(12).fill(1 / 4)], off: [[1 / 2, 1, 1, 1 / 2], [1 / 2, 1, 1 / 2, 1]] };
-  const rhythm = (kind) => { const out = []; for (let b = 0; b < 8; b++) { let t = 3 * b; for (const long of b === 7 && kind !== "long" ? [1, 2] : rand.pick(cells[kind])) { out.push({ at: t, long }); t += long; } } return out; };
-  const last = { top: 74, middle: 64, inner: 57, bass: lowBass(7) };
-  const part = (who, others, kind, low, high) => led(against(rand, others.map(([, l]) => l), rhythm(kind), { scale: k.all, chord, from: last[who], low, high, before: others.map(([w]) => last[w]), higher: others.filter(([w]) => w !== "bass").map(([, l]) => l) }), k, rootAt);
-  const say = (l, oct) => notes(written(l, k, oct, { meter: 3, beats: 24 }));
-  const plan = [];
-  const turn = (name, heat, kinds, { low = bass, ...more } = {}) => {
-    const there = [["bass", bass]];
-    const add = (who, kind, low, high) => { if (!kind) return null; const l = part(who, there, kind, low, high); there.push([who, l]); return l; };
-    const top = add("top", kinds[0], 67, 86), middle = add("middle", kinds[1], 58, 76), inner = add("inner", kinds[2], 48, 66);
-    for (const [who, l] of there) if (who !== "bass") last[who] = l.at(-1).midi;
-    plan.push({ name, bars: 8, heat, pedal: say(low, 2), top: top && say(top, 4), middle: middle && say(middle, 4), inner: inner && say(inner, 3), ...more });
+  const home = around(key), light = over(home, 0, other(home)), usual = rand.pick(Object.keys(GAITS)), plan = [];
+  const ground = spelt(GROUNDS[rand.pick(Object.keys(GROUNDS).filter((g) => home.minor || g !== "sinks"))]);
+  const parts = loom(rand, { top: { range: [65, 86], octave: 4 }, middle: { range: [57, 77], octave: 4 }, inner: { range: [48, 67], octave: 3 }, pedal: { range: [36, 50], octave: 2 } }, 3);
+  const bass = (k, gait) => ground.flatMap(({ degree, sharp = 0 }, bar) => {
+    const own = k.midi(degree, 2) + (k.minor ? sharp : 0), midi = [own, own - 12, own + 12].find((p) => p >= 36 && p <= 50);
+    return later(spelt(GAITS[bar < 7 ? gait : "stands"]), 3 * bar).map((n) => ({ at: n.at, long: n.long, midi: n.degree === 8 && midi < 46 ? midi + 12 : midi }));
+  });
+  const roots = (used) => harmonise(ground.map((n) => ({ at: 3 * n.at, long: 3, degree: n.degree })), { beats: 24, each: 3, last: [1], used });
+  /** Eight bars: what each voice is made of, over a gait of the bass or without it (`null`); what is `given` is already written. */
+  const turn = (name, heat, made, { k = home, gait = usual, given = {}, liked = {}, ...more } = {}) => {
+    const own = Object.entries(made), figures = own.filter(([, what]) => !HOLDS[what]), way = roots(liked);
+    let lines = { ...given, ...(gait && { pedal: bass(k, gait) }) };
+    for (const [voice, what] of figures) lines = parts.spun(k, cell(spelt({ ...FIGURES, ...QUICK }[what]), 0, 3), way, { each: 3, span: 3, voices: [voice], given: lines });
+    lines = parts.weave(k, {
+      roots: way, each: 3, given: lines, free: own.filter(([, what]) => HOLDS[what]).map(([voice]) => voice), held: 0.8, width: 10,
+      rhythm: (voice) => paced(3, [...Array.from({ length: 7 }, () => rand.pick(HOLDS[made[voice]])), [2, 1]]),
+    });
+    plan.push({ name, bars: 8, heat, key: k.key, ...parts.said(k, lines, 24), ...more });
   };
-  turn("the bass", 0.4, []);
-  turn("one over it", 0.48, ["long", null, "long"]);
-  turn("walking", 0.56, ["walk", "long", "long"]);
-  turn("off the beat", 0.62, ["off", "walk", "long"]);
-  turn("in eighths", 0.7, ["eighths", "long", "walk"]);
-  turn("limping", 0.76, ["walk", "limp", "long"]);
-  turn("without its bass", 0.45, ["eighths", "walk", null], { pedal: null });
-  turn("running", 0.86, ["run", "walk", "long"]);
-  turn("running below", 0.92, ["walk", "run", "walk"]);
-  turn("all of it", 1, ["run", "eighths", "walk"], { pace: [1, 0.96] });
-  plan.push({ name: "close", bars: 3, heat: 1, pace: [0.8, 0.45], pedal: notes`4:3 | 5:3 | 1:3`, top: notes`11:3/2 9:3/2 | 8:2 7#:1 | 8:3`, middle: notes`8:3 | 5:3 | 5:3`, inner: notes`6:3 | 2:3 | 3${k.minor ? "#" : ""}:3` });
+  /** The tune it is known by: the best of some. One highest place, late, and home at its end. */
+  const theme = () => {
+    const pedal = bass(home, "stands"), way = roots(), one = rand.pick([1, 2], [3 / 2, 1 / 2, 1], [1, 1, 1], [2, 1], [1, 3 / 2, 1 / 2]), two = rand.pick([2, 1], [1, 2], [3 / 2, 1 / 2, 1]);
+    const rhythm = paced(3, [one, two, one, [3], one, two, [1, 1, 1], [2, 1]]), chord = (t) => home.chord(way[Math.floor(t / 3 + 1e-6)]);
+    return best(5, () => against(rand, [pedal], rhythm, { scale: home.all, chord, from: home.midi(5, 4), low: 65, high: 84, width: 6, lower: [pedal] }), (line) => {
+      const midi = line.map((n) => n.midi), top = Math.max(...midi), again = midi.filter((p, i) => p === midi[i + 1]).length;
+      return (mod(midi.at(-1) - home.tonic, 12) ? 0 : 3) + (midi.indexOf(top) > midi.length / 2 ? 2 : 0) - 2 * midi.filter((p) => p === top).length - again - Math.abs(top - Math.min(...midi) - 12) / 2;
+    });
+  };
+  let tune = null;
+  const figures = rand.shuffle(Object.keys(FIGURES)), quick = rand.shuffle(Object.keys(QUICK)), next = (all) => { all.push(all.shift()); return all.at(-1); };
+  const rooms = {
+    bass: () => turn("the bass", 0.38, {}, { gait: "stands" }),
+    tune: () => turn("a tune over it", 0.5, { inner: "long" }, { given: { top: (tune ??= theme()) }, gait: "stands" }),
+    slow: () => turn("many held notes", 0.46, { top: "long", middle: "long", inner: "long" }, { liked: { 1: 0.6 } }),
+    one() { const top = next(figures); turn(top, 0.64, { top, middle: "long", inner: "long" }); },
+    under() { const middle = next(figures); turn(`${middle}, below`, 0.68, { top: "long", middle, inner: "long" }); },
+    both() { const [top, middle] = [next(figures), next(figures)]; turn(`${top} and ${middle}`, 0.78, { top, middle, inner: "walk" }); },
+    quick() { const top = next(quick); turn(top, 0.84, { top, middle: "walk", inner: "long" }); },
+    deep() { const inner = next(quick); turn(`${inner}, below`, 0.88, { top: "walk", middle: "long", inner }, { liked: { 1: 0.4 } }); },
+    // (An organ is as loud as it has voices: what is soft on it is one of them alone.)
+    hush: () => turn("one, alone", 0.4, { top: next(figures) }, { gait: null }),
+    high: () => turn("the bass, on top", 0.56, { middle: "walk", inner: "walk" }, { gait: null, given: { top: bass(home, "stands").map((n) => ({ ...n, midi: n.midi + 36 })) } }),
+    light() {
+      turn(`in the ${other(home)}`, 0.5, { top: "long", middle: "long", inner: "still" }, { k: light, gait: "stands" });
+      turn("and it moves", 0.64, { top: next(figures), middle: "walk", inner: "long" }, { k: light });
+    },
+    again: () => turn("the tune, as it is remembered", 0.8, { middle: "flowing", inner: "walk" }, { given: { top: ornate(rand, (tune ??= theme()), home.all, { much: 0.5 }) }, gait: "stands", liked: { 1: 0.5, 5: 0.2 } }),
+    all: () => turn("all of it", 1, { top: next(quick), middle: next(figures), inner: "walk" }, { gait: "steps", pace: [1, 0.96] }),
+    close() {
+      const [top, middle] = rand.pick([["11:3/2 9:3/2", "8:3"], ["8:2 9:1", "6:3"]]), lines = { top: `${top} | ${"9:1/8 8:1/8 ".repeat(4)}7#:2 | 8:3`, middle: `${middle} | 8:1 5:2 | 5:3`, inner: "6:3 | 2:3 | 3#:3", pedal: "4:3 | 5:3 | 1:3" };
+      plan.push({ name: "close", bars: 3, heat: 1, pace: [0.8, 0.45], ...Object.fromEntries(Object.entries(lines).map(([voice, text]) => [voice, raised(home, text, 3)])) });
+    },
+  };
+  for (const [room] of routed(rand, rand.pick(PASSACAGLIAS))) rooms[room]();
   return plan;
 }
 
 // ---- Invention ----
+const INVENTIONS = {
+  plain: ["said fifth down little major over up home close", "alone down fifth over little up canon home close", "said little major down back fifth stop home close", "alone fifth major little up over? down home close"],
+  canon: ["canon down major far little up canon home close", "alone canon fifth down far over little home close", "canon far little back major over up canon home close"],
+  gigue: ["alone fifth down little over up home close", "said down fifth over back little home close", "alone canon down over little up stop home close"],
+};
+
 function invention(rand, key) {
-  const k = around(key), { notes } = inBars(4);
-  const theme = subject(rand);
-  const RANGE = [[60, 84], [40, 62]];
-  const last = [72, 52];
-  const plan = [];
-  const hand = (v, shift, over) => { const line = theme.map((n) => ({ ...n, degree: (over ? 6 - n.degree : n.degree) + shift })); const [low, high] = RANGE[v]; return [2, 3, 4, 5].map((o) => line.map((n) => ({ ...n, midi: k.midi(n.degree, o) }))).reduce((a, b) => { const off = (x) => x.reduce((s, n) => s + Math.max(0, low - n.midi) + Math.max(0, n.midi - high), 0); return off(b) < off(a) ? b : a; }); };
-  const both = (name, entries, heat, how = {}) => {
-    const lines = entries.map(({ v, shift = 0, over = false }) => {
-      const a = hand(v, shift, over);
-      const roots = harmonise(a, { beats: 8, each: 2, first: mod(a[0].degree - 1, 7) + 1, last: [1, 5, 3, 6, 4] }), rootAt = (t) => roots[Math.min(3, Math.floor(t / 2 + 1e-6))];
-      const w = 1 - v;
-      const b = against(rand, [a], free(rand, 8, [a], { busy: 0.75 }), { scale: k.all, chord: (t) => k.chord(rootAt(t)).map((p) => (k.minor && p === mod(k.tonic + 11, 12) ? mod(k.tonic + 10, 12) : p)), from: last[w], low: RANGE[w][0], high: RANGE[w][1], bass: w === 1, before: [last[v]] });
-      const two = []; two[v] = led(a, k, rootAt); two[w] = led(b, k, rootAt);
-      last[0] = two[0].at(-1).midi; last[1] = two[1].at(-1).midi;
-      return two;
-    });
-    const say = (v) => join(lines.map((two) => notes(written(two[v], k, v ? 3 : 4, { beats: 8 }))));
-    plan.push({ name, bars: 2 * entries.length, heat, right: say(0), left: say(1), ...how });
+  const k = around(key), sort = rand.pick("plain", "canon", "gigue", "plain"), threes = sort === "gigue", theme = subject(rand, { threes, minor: k.minor }), plan = [];
+  const parts = loom(rand, { right: { range: [60, 84], octave: 4 }, left: { range: [40, 62], octave: 3 } }), both = ["right", "left"], [lead, follow] = rand.shuffle(both);
+  const scene = staged(rand, k, parts, plan, threes);
+  const hand = (voice, shift = 0, upside = false) => parts.put(voice, k, by(upside ? turned(theme) : theme, shift));
+  /** One hand has it, and the other goes with it, or strikes once and waits. */
+  const said = (name, voice, heat, { shift = 0, upside = false, alone = false, ...more } = {}) => {
+    const rest = both.find((v) => v !== voice), given = { [voice]: hand(voice, shift, upside), ...(alone && { [rest]: [{ at: 0, long: 1 / 2, midi: k.midi(1, rest === "left" ? 3 : 4) }] }) };
+    scene(name, 2, given, alone ? [] : both, { heat, busy: 0.75, first: mod(shift, 7) + 1, end: [1, 5, 3, 6, 4], ...more });
   };
-  both("said", [{ v: 0 }, { v: 1 }], 0.6);
-  both("answered", [{ v: 0, shift: 4 }, { v: 1, shift: 4 }], 0.68);
-  both("in the major", [{ v: 1, shift: 2 }, { v: 0, shift: 2 }], 0.6);
-  both("turned over", [{ v: 0, over: true }, { v: 1, over: true, shift: 3 }], 0.7);
-  both("downhill", [{ v: 0, shift: 3 }, { v: 1, shift: 2 }, { v: 0, shift: 1 }, { v: 1 }], 0.78);
-  both("home", [{ v: 1 }, { v: 0 }], 0.92, { pace: [1, 0.92] });
-  plan.push({ name: "close", bars: 2, heat: 0.9, pace: [0.85, 0.5], right: notes`11:1/2 10:1/2 9:1/2 8:1/2 7#:1 9:1 | 8:4`, left: notes`4,:2 5,:2 | 1,:4` });
-  return plan;
+  /** A bit of it on chord after chord in one hand, and close behind in the other, or something else there. */
+  const chase = (name, roots, heat, { each = rand.pick(2, 4), upside = false } = {}) => {
+    const from = rand.pick(0, 4), voices = rand.shuffle(both).slice(0, each === 4 ? 2 : rand.pick(1, 2));
+    scene(name, roots.length / 2, parts.spun(k, cell(upside ? turned(theme) : theme, from, from + each), roots, { each, voices }), both, { heat, busy: 0.6, first: roots[0], end: roots.slice(-1) });
+  };
+  /** Two hands on one line, the second so far behind the first; who is done goes on alone. */
+  const canon = (name, heat, first, shift = 0) => {
+    const { late, steps } = heels(k, theme, 8), second = both.find((v) => v !== first);
+    scene(name, 3, { [first]: hand(first, shift), [second]: until(later(hand(second, shift + steps), late), 12) }, both, { heat, busy: 0.6, first: mod(shift, 7) + 1, end: [1, 5] });
+  };
+  const rooms = {
+    alone() { said("one hand", lead, 0.4, { alone: true }); said("the other", follow, 0.55); },
+    said() { said("said", lead, 0.56); said("said back", follow, 0.6); },
+    fifth() { said("answered", lead, 0.66, { shift: 4 }); said("answered below", follow, 0.7, { shift: 4 }); },
+    major() { const shift = k.minor ? 2 : 5; said(`in the ${other(k)}`, follow, 0.56, { shift }); said("and back", lead, 0.62, { shift }); },
+    over() { said("turned over", lead, 0.66, { upside: true }); said("turned over, below", follow, 0.72, { upside: true, shift: 3 }); },
+    down: () => chase("downhill", rand.pick(FIFTHS, NEAR), 0.66),
+    up: () => chase("uphill", CLIMBS, 0.84),
+    little: () => chase("in little pieces", [6, 2, 5, 1], 0.38, { each: 2 }),
+    back: () => chase("backs turned", FIFTHS, 0.74, { upside: true }),
+    canon: (n) => canon(n ? "the other one first" : "one behind the other", 0.8, n ? follow : lead),
+    far: () => canon("one behind the other, elsewhere", 0.68, rand.pick(both), rand.pick(3, 4)),
+    stop() { plan.at(-1).gap = 1; },
+    home() { said("home", follow, 0.9); said("home, and shaken", lead, 0.96, { shaken: true, pace: [1, 0.94] }); },
+    close() {
+      const run = rand.pick("11:1/2 10:1/2 9:1/2 8:1/2", "6:1/4 8:1/4 11:1/2 10:1/2 8:1/2", "8:1/4 9:1/4 10:1/4 11:1/4 12:1/2 8:1/2");
+      plan.push({ name: "close", bars: 2, heat: 0.92, pace: [0.86, 0.5], right: raised(k, `${run} ${"9:1/8 8:1/8 ".repeat(3)}7#:1/4 8:1 | 8:4`), left: notes`4,:1 2,:1 5,:3/2 5,,:1/2 | 1,:4` });
+    },
+  };
+  for (const [room, n] of routed(rand, rand.pick(INVENTIONS[sort]))) rooms[room](n);
+  return { plan, sort };
 }
 
-export default function baroque(rand) {
-  const kind = rand.pick("fugue", "concerto", "passacaglia", "invention");
-  const minor = rand.chance(0.7);
-  const key = `${rand.pick(KEYS)} ${minor ? "minor" : "major"}`;
-  const about = { kind, key, title: `${kind} in ${key}` };
+// ---- Air ----
+const AIRS = ["before air again other full end", "alone air other low? full end", "air other again spare two full end", "before air low other full again? end", "alone other air two? spare full end", "before air other spare full end"];
+/** A bass that says each note again an octave off, unless that would go in parallel with the tune. */
+const leaping = (low, tune) => low.flatMap((n, i) => {
+  const half = { ...n, long: n.long / 2 }, leap = { ...half, at: n.at + half.long, midi: n.midi + (n.midi < 48 ? 12 : -12) };
+  return [half, parallels([leap, ...low.slice(i + 1, i + 2)], tune).length ? { ...leap, midi: n.midi } : leap];
+});
 
-  if (kind === "fugue") {
-    const { names, plan } = fugue(rand, key);
-    const pipes = rand.chance(0.55), plucked = !pipes && rand.chance(0.5);
-    const who = (v) => (pipes ? organ(["principal", "principal", "flute", "pedal"][v], { pan: [0.25, -0.2, 0.1, 0][v] }) : plucked ? harpsichord({ pan: [0.15, -0.1, 0.05, -0.05][v] }) : [violin({ pan: 0.3 }), violin({ pan: -0.25, mute: true }), strings("viola", { pan: -0.1 }), cello({ pan: 0.15 })][v]);
-    return song({ ...about, bpm: rand.int(70, 92), players: Object.fromEntries(names.map((n, v) => [n, { ...who(v), octave: v === 3 ? 2 : v === 2 ? 3 : 4 }])), master: { room: pipes ? 4.5 : 2.2, size: pipes ? 1.7 : 1.1, dark: 0.35, top: 0, loud: 3 } }, function* () {
-      for (const { lines, ...p } of plan) yield { ...p, ...Object.fromEntries(names.map((n, v) => [n, lines[v]])) };
+/** Such a long melody, over a bass that has a gait of its own. */
+function aria(rand, key, compass) {
+  const meter = rand.pick(4, 4, 3), beats = 8 * meter, each = meter === 4 ? 2 : 3, home = around(key), near = relative(home), gait = rand.pick("octaves", "walks", "leans"), plan = [];
+  const parts = loom(rand, { solo: { range: compass, octave: 4 }, second: { range: [compass[0] - 3, compass[1] - 5], octave: 4 }, upper: { range: [58, 76], octave: 4 }, inner: { range: [50, 67], octave: 3 }, low: { range: [38, 55], octave: 3 } }, meter);
+  const sung = (r, from) => lined(air(r, { meter, rhythm: r.pick(LONGS[meter]), from, top: 9, leap: 0.7 })), first = sung(rand, [5, 3, 8]), second = sung(rand.fork("other"), [3, 5, 8]);
+  const BUSY = { second: 0.5, upper: 0.4, inner: 0.15 };
+  /** Eight bars (or what is left of them after `from`): whose the tune is, who goes with it, and how many `graces` it has. */
+  const part = (name, k, tune, heat, { who = "solo", others = ["upper", "inner"], bass = gait, from = 0, graces, liked = {}, ...more } = {}) => {
+    const roots = harmonise(tune, { beats, each, last: [1], used: { ...(k.minor ? { 2: 0.4 } : { 7: 1 }), 3: 0.2, ...liked } });
+    const { [who]: plain, low } = parts.weave(k, { roots, each, given: { [who]: parts.put(who, k, tune) }, free: ["low"], rhythm: () => steady(beats, bass === "leans" && meter === 4 ? 2 : 1), width: 12 });
+    const line = suspended(rand, plain, [low], 0.7);
+    const lines = parts.weave(k, {
+      roots, each, given: { [who]: line, low: bass === "octaves" ? leaping(low, line) : low }, free: others, held: 0.7, width: 12,
+      rhythm: (voice, [top]) => free(rand, beats, [top], { busy: BUSY[voice] }),
     });
-  }
-  if (kind === "concerto") {
-    const plan = concerto(rand, key);
-    return song({ ...about, bpm: rand.int(96, 122), players: {
-      solo: rand.pick([violin({ level: -2, octave: 4 }), violin({ level: -2, octave: 4 }), oboe({ level: -3, octave: 4 }), flute({ level: -3, octave: 4 })]),
-      violins: strings("violin", { level: -5, pan: 0.35, octave: 4 }), seconds: strings("violin", { level: -7, pan: -0.35, octave: 4 }), low: strings("cello", { level: -6, octave: 3 }), basses: strings("contrabass", { players: 3, level: -4, octave: 2 }), keys: harpsichord({ level: -13, octave: 3 }),
-    }, master: { room: 2, size: 1, dark: 0.45, top: -3, loud: 2 } }, function* () {
-      for (const { shift, ...p } of plan) {
-        const said = shift ? Object.fromEntries(Object.entries(p).map(([w, x]) => [w, x?.up ? x.up(w === "low" ? shift - 7 : -3) : x])) : p;
-        yield { ...said, basses: said.low };
-      }
-    });
-  }
-  if (kind === "passacaglia") {
-    const plan = passacaglia(rand, key);
-    return song({ ...about, meter: 3, bpm: rand.int(66, 84), players: { top: organ("principal", { octave: 4, pan: 0.2 }), middle: organ("flute", { octave: 4, pan: -0.2 }), inner: organ("principal", { octave: 3, level: -7 }), pedal: organ("pedal", { octave: 2 }) }, master: { room: 5, size: 1.8, dark: 0.35, top: 0, loud: 3 } }, function* () { yield* plan; });
-  }
-  const plan = invention(rand, key);
-  return song({ ...about, bpm: rand.int(76, 104), players: { right: harpsichord({ octave: 4, pan: 0.12 }), left: harpsichord({ octave: 3, pan: -0.12 }) }, master: { room: 1.4, size: 0.8, dark: 0.5, top: 0, loud: 3 } }, function* () { yield* plan; });
+    if (graces !== undefined) lines[who] = ornate(rand, line, k.all, { much: graces });
+    const left = Object.fromEntries(Object.entries(lines).map(([voice, l]) => [voice, later(l.filter((n) => n.at >= from * meter - 1e-6), -from * meter)]));
+    plan.push({ name, bars: 8 - from, heat, key: k.key, ...parts.said(k, left, beats - from * meter), ...more });
+  };
+  const all = ["second", "upper", "inner"], rooms = {
+    before: () => part("before anybody sings", home, first, 0.4, { from: 4, solo: null }),
+    alone: () => part("the first of it, alone", home, first, 0.36, { others: [], bass: "leans" }),
+    air: () => part("the air", home, first, 0.56),
+    again: () => part("again, with his own notes", home, first, 0.68, { graces: 0.5, liked: { 1: 0.5 } }),
+    other: () => part(home.minor ? "where it is brighter" : "where it is darker", near, second, 0.64),
+    spare: () => part("and without them", near, second, 0.4, { others: [], graces: 0.4 }),
+    low: () => part("from below", home, first, 0.5, { who: "second", liked: { 6: -0.4, 1: 0.5 } }),
+    two: () => part("two of them", home, first, 0.82, { others: all }),
+    full: () => part("all of them", home, first, 0.95, { others: all, graces: 0.35, bass: gait === "leans" ? "walks" : gait }),
+    end: () => part("the last of it", home, first, 0.36, { from: 4, others: rand.pick([], ["upper", "inner"]), graces: 0.3, bass: "leans", pace: [0.9, 0.55] }),
+  };
+  for (const [room] of routed(rand, rand.pick(AIRS))) rooms[room]();
+  return { plan, meter };
+}
+
+// ---- Who plays ----
+const PANS = [0.25, -0.2, 0.1, 0];
+/** Four who go together, from the top down. */
+const CONSORTS = {
+  organ: () => ["principal", "principal", "flute", "pedal"].map((stop, v) => organ(stop, { pan: PANS[v] })),
+  reeds: () => ["reed", "principal", "principal", "pedal"].map((stop, v) => organ(stop, { pan: PANS[v], level: v ? -6 : -8 })),
+  harpsichord: () => PANS.map((pan) => harpsichord({ pan: pan / 2 })),
+  strings: () => [violin({ pan: 0.3, level: -4 }), violin({ pan: -0.25, level: -4, mute: true }), viola({ pan: -0.1, level: -3 }), cello({ pan: 0.15, level: -2 })],
+  winds: () => [recorder({ pan: 0.3 }), oboe({ pan: -0.25, level: -7 }), viola({ pan: 0.1 }), bassoon({ pan: -0.1 })],
+  brass: () => [trumpet({ pan: 0.3, level: -8, room: -8 }), horn({ pan: -0.3, room: -8 }), trombone({ pan: 0.15, level: -7, room: -8 }), trombone({ pan: -0.1, level: -6, room: -8 })],
+  voices: () => ["soprano", "alto", "tenor", "bass"].map((part, v) => singer(part, { pan: 1.2 * PANS[v], room: -7, vowel: "a", vibrato: 0.5, scoop: 0.3 })),
+};
+const CHURCHLY = ["organ", "reeds", "brass", "voices"];
+/** Those a sort of fugue is for, its title and its pace, where they are its own. */
+const SORTS = {
+  gigue: { who: ["harpsichord", "organ", "strings"], title: (name) => `${name}, as a gigue`, bpm: [92, 116] },
+  toccata: { who: ["organ", "reeds"], title: (name) => `toccata and ${name}` },
+  double: { title: (name) => `double ${name}` },
+  slow: { bpm: [62, 74] },
+};
+/** Who may have a concerto or an air to himself, and from where to where he plays. */
+const oboist = () => oboe({ level: -3, octave: 4 }), flautist = () => flute({ level: -3, octave: 4 });
+const SOLOISTS = {
+  violin: [() => violin({ level: -2, octave: 4 }), [62, 93]], oboe: [oboist, [60, 86]], flute: [flautist, [62, 91]], recorder: [() => recorder({ level: -3, octave: 4 }), [65, 93]],
+  cello: [() => cello({ level: -1, octave: 4 }), [43, 74]], trumpet: [() => trumpet({ level: -6, octave: 4 }), [60, 82]],
+};
+const SINGERS = {
+  violin: [() => violin({ level: -5, octave: 4 }), [60, 84]], oboe: [oboist, [60, 86]], flute: [flautist, [64, 86]], horn: [() => horn({ level: -3, octave: 4 }), [55, 77]],
+  soprano: [() => singer("soprano", { level: -3, octave: 4, vowel: "a", scoop: 0.4 }), [60, 81]], alto: [() => singer("alto", { level: -2, octave: 4, vowel: "a", scoop: 0.4 }), [55, 75]],
+};
+const HALLS = {
+  church: { room: 4.5, size: 1.7, dark: 0.35, top: 0, loud: 3 }, hall: { room: 2.2, size: 1.1, dark: 0.35, top: 0, loud: 3 },
+  court: { room: 2, size: 1, dark: 0.45, top: -3, loud: 2 }, chamber: { room: 1.4, size: 0.8, dark: 0.5, top: 0, loud: 3 },
+};
+
+const KINDS = {
+  fugue(rand, key) {
+    const { all, plan, sort } = fugue(rand, key), { who = Object.keys(CONSORTS), title = (name) => name, bpm = [70, 94] } = SORTS[sort] ?? {};
+    const name = rand.pick(who), four = CONSORTS[name](), voices = Object.keys(VOICES);
+    return {
+      title: `${title(`fugue a ${all.length} in ${key}`)}${name === "voices" ? ", sung" : ""}`, bpm: rand.int(...bpm), master: HALLS[CHURCHLY.includes(name) ? "church" : "hall"], plan,
+      players: Object.fromEntries(all.map((v) => [v, { ...four[voices.indexOf(v)], octave: VOICES[v].octave }])),
+    };
+  },
+  concerto(rand, key) {
+    const name = rand.pick(Object.keys(SOLOISTS)), [who, compass] = SOLOISTS[name], plan = concerto(rand, key, compass);
+    const second = plan.some((p) => p.solo2) && rand.pick(["violin", "oboe", "flute", "recorder"].filter((n) => n !== name));
+    return {
+      title: `concerto for ${name}${second ? ` and ${second}` : ""} in ${key}`, bpm: rand.int(92, 124), master: HALLS.court,
+      players: {
+        solo: who(), ...(second && { solo2: { ...SOLOISTS[second][0](), pan: -0.3 } }), violins: strings("violin", { level: -5, pan: 0.35, octave: 4 }), seconds: strings("violin", { level: -7, pan: -0.35, octave: 4 }),
+        violas: strings("viola", { level: -9, pan: -0.1, octave: 3 }), low: strings("cello", { level: -6, octave: 2 }), basses: strings("contrabass", { players: 3, level: -4, octave: 1 }), keys: harpsichord({ level: -12, octave: 3 }),
+      },
+      // (The great basses are there when it is loud.)
+      plan: plan.map((p) => (p.heat > 0.7 ? { ...p, basses: p.low } : p)),
+    };
+  },
+  passacaglia(rand, key) {
+    const church = rand.chance(0.6), plan = passacaglia(rand, key);
+    const players = church
+      ? { top: organ(rand.pick("principal", "reed"), { octave: 4, pan: 0.2 }), middle: organ("flute", { octave: 4, pan: -0.2 }), inner: organ("principal", { octave: 3, level: -7 }), pedal: organ("pedal", { octave: 2 }) }
+      : {
+        top: violin({ octave: 4, pan: 0.2, level: -7 }), middle: rand.pick(() => viola({ octave: 4, pan: -0.25 }), () => oboe({ octave: 4, pan: -0.25, level: -6 }))(),
+        inner: rand.pick(() => lute({ octave: 3, level: -3 }), () => harpsichord({ octave: 3, level: -7 }), () => strings("viola", { octave: 3, level: -8 }))(), pedal: strings("contrabass", { octave: 2, players: 3, level: -4 }),
+      };
+    return { title: `${church ? "passacaglia" : "chaconne"} in ${key}`, meter: 3, bpm: rand.int(66, 88), master: HALLS[church ? "church" : "hall"], players, plan };
+  },
+  invention(rand, key) {
+    const { plan, sort } = invention(rand, key), stop = rand.pick("back", "front", "back", "lute");
+    return {
+      title: `${sort === "plain" ? "invention" : sort} in ${key}`, bpm: rand.int(...(sort === "gigue" ? [88, 112] : [74, 104])), master: HALLS.chamber, plan,
+      players: { right: harpsichord({ octave: 4, pan: 0.12, stop }), left: rand.chance(0.75) ? harpsichord({ octave: 3, pan: -0.12, stop }) : lute({ octave: 3, pan: -0.12, level: -3 }) },
+    };
+  },
+  air(rand, key) {
+    const name = rand.pick(Object.keys(SINGERS)), [who, compass] = SINGERS[name], { plan, meter } = aria(rand, key, compass);
+    const [upper, inner] = rand.chance(0.6) ? [strings("violin", { players: 5, level: -10, octave: 4, pan: 0.3 }), strings("viola", { players: 5, level: -10, octave: 3, pan: -0.3 })] : [organ("flute", { level: -12, octave: 4, pan: 0.2 }), organ("flute", { level: -12, octave: 3, pan: -0.2 })];
+    const second = rand.pick(() => viola({ level: -5 }), () => cello({ level: -4 }), () => recorder({ level: -6 }))();
+    const low = rand.pick(() => cello({ level: -3, octave: 3 }), () => strings("contrabass", { level: -3, octave: 3, players: 3 }), () => lute({ level: -2, octave: 3 }))();
+    return { title: `air for ${name} in ${key}`, meter, bpm: rand.int(...(meter === 3 ? [58, 76] : [50, 66])), master: HALLS.hall, players: { solo: who(), second: { ...second, octave: 4, pan: -0.25 }, upper, inner, low }, plan };
+  },
+};
+
+export default function baroque(rand) {
+  const kind = rand.pick("fugue", "fugue", "concerto", "concerto", "passacaglia", "invention", "air"), key = `${rand.pick(KEYS)} ${rand.chance(0.7) ? "minor" : "major"}`;
+  const { plan, ...made } = KINDS[kind](rand, key);
+  return song({ kind, key, ...made }, function* () { yield* plan; });
 }
