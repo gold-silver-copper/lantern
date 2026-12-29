@@ -89,6 +89,9 @@ test("who performs keeps the notes, asks only for what can be done, and leaves a
     const begins = it.events.map((e) => 0.5 * e.at + e.late), ends = it.events.map((e) => 0.5 * (e.at.plus(e.dur)) + e.ends);
     begins.forEach((t, i) => assert.ok(t < ends[i] && (i === 0 || t > begins[i - 1] + 0.05), `${word}: ${begins}`));
   }
+  // What rubs against its chord is leant on: the same line, the same note on its way up, another chord under it.
+  const leant = (way) => performed(notes`1:1 2:1 6:2 | 1:4`.means("aches"), { can: violin().can, over: way }).events[1].how.force.points;
+  assert.ok(Math.max(...leant(chords`i | i`)) > Math.max(...leant(chords`v | i`)) + 0.02, "what hurts is leant on");
   // Turned round, it is played from its beginning all the same.
   const back = performed(line.reverse().means("aches"), { can: violin().can, over });
   assert.ok(back.events.every((e) => [e.late, e.ends, e.vel].every(Number.isFinite)));
