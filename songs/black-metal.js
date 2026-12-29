@@ -4,7 +4,7 @@
 // somewhere, and who screams does it in phrases. Four kinds: raw, atmospheric,
 // depressive, and one that marches.
 import { song, hits, inBars, join, q, rest, notes, under, beneath, best, RHYTHMS, IN_THREE } from "../music/index.js";
-import { apart, cries, kept, plaint, slurred, sour, told, walks } from "../music/heavy.js";
+import { apart, cries, kept, plaint, sour, told, walks } from "../music/heavy.js";
 import {
   accordion, bass, cello, choir, churchbell, clean, drums, flute, gaida, guitar, monks, organ, piano, scream, steel, strings, sweeps, violin,
 } from "../players/index.js";
@@ -119,7 +119,7 @@ const RUNS = [
 ];
 
 /** A line picked: every note again and again, down and up; the hand leans on the first of each beat. */
-const picked = (line, n = 4) => line.map((e) => ({ ...e, tone: "tremolo", wob: n }));
+const picked = (line, n = 4) => line.with({ tone: "tremolo", wob: n, means: "storms" });
 /** Each chord as a hand lies on it, in steps over its root: a fifth and an octave; or spread out, with the tenth. */
 const laid = (...hand) => (way) => way.map((e) => ({ ...e, chord: hand.map((d) => e.chord[0] + d) }));
 const fifths = laid(0, 4, 7), spread = laid(0, 4, 7, 9);
@@ -201,15 +201,15 @@ export default function blackMetal(rand) {
   let sunk = 0;
   const SCENES = {
     // ---- Nobody hits anything ----
-    rain: () => ({ name: "rain", bars: 8, heat: 0.36, over: way, clean: arp(way), bed: way, solo: rand.chance(0.4) && later(slurred(theme)) }),
-    alone: () => ({ name: "one alone", bars: 8, heat: 0.38, over: way, solo: slurred(theme), clean: arp(way) }),
+    rain: () => ({ name: "rain", bars: 8, heat: 0.36, over: way, clean: arp(way), bed: way, solo: rand.chance(0.4) && later(theme.means("aches")) }),
+    alone: () => ({ name: "one alone", bars: 8, heat: 0.38, over: way, solo: theme.means("aches"), clean: arp(way) }),
     still: () => ({ name: "nobody", bars: 8, heat: 0.36, over: far, clean: arp(far), bed: far, bell: toll.lasting(half), voice: join(rest(3 * meter), notes`3:2@whisper`).lasting(whole) }),
     far: () => ({ name: "far off", heat: 0.34, pace: [0.95, 0.7], over: way, clean: arp(way), bed: way, bell: toll.lasting(2 * meter), sweep: { bed: [1, 0.4] } }),
     wind: () => ({ name: "wind", heat: 0.4, over: way, left: picked(theme.take(half)), sweep: { left: [0.35, 0.8] }, air: join(rest(3 * meter), hits({ rise: "x" }, meter)) }),
     cold: () => ({ name: "one guitar", heat: 0.4, left: picked(cut), sweep: { left: [0.5, 0.75] }, air: join(rest(3 * meter), hits({ rise: "x" }, meter)) }),
     // The bass, all by itself under the hats.
     bones: () => ({ name: "bones", heat: 0.4, over: way, bass: raw ? cut : deep(way, "walk"), drums: join(rest(2 * meter), hits({ hat: "x---" }).loop(meter), hits({ snare: "x-xx" }).loop(meter)) }),
-    fire: () => ({ name: "a fire", bars: 8, heat: 0.4, over: far, strum: strummed(far, "x---x-x-x-x-x-x-"), solo: slurred(second), bed: rand.chance(0.5) && far }),
+    fire: () => ({ name: "a fire", bars: 8, heat: 0.4, over: far, strum: strummed(far, "x---x-x-x-x-x-x-"), solo: second.means("aches"), bed: rand.chance(0.5) && far }),
 
     // ---- They walk ----
     walk: () => ({ name: "the tune", bars: 8, heat: 0.78, over: way, left: picked(theme), right: rand.chance(0.5) && picked(against), chords: fifths(way), bass: deep(way), drums: walk(), bed: way }),
@@ -217,7 +217,7 @@ export default function blackMetal(rand) {
     // The folk of it first; then they put down the strings they strummed, and the wall is under the tune.
     dance: () => ({
       name: "the tune", bars: 8, heat: 0.76, over: way, left: theme, bass: deep(way, "lilt"), drums: walk(), strum: join(way.struck("x-".repeat(meter)).loop(half), rest(half)),
-      right: later(both), chords: later(strummed(fifths(way), "x---x-x-x---x-x-")), solo: later(theme).loud(0.8),
+      right: later(both), chords: later(strummed(fifths(way), "x---x-x-x---x-x-")), solo: later(theme).loud(0.8).means("sings"),
     }),
     sworn: () => ({ name: "sworn", bars: 8, heat: 0.82, over: far, left: second, right: beneath(second, far), chords: fifths(far), bass: deep(far, "held"), oath: second.octave(-1), drums: beat("toms 8") }),
     worn: () => ({ name: "worn to its bones", bars: 8, heat: 0.7, over: way, left: picked(forgotten(theme, [1, 2, 5, 6], meter)), chords: spread(way), bass: deep(way, "walk"), drums: beat("toms 8"), bed: way }),
@@ -226,7 +226,7 @@ export default function blackMetal(rand) {
       const gone = [[2, 6], [1, 2, 5, 6], [0, 1, 2, 4, 5, 6]][sunk++], line = theme.up(-sunk), w = ground(line, 1);
       return {
         name: "a step lower", bars: 8, heat: 0.84 + 0.05 * sunk, over: w, left: picked(forgotten(line, gone, meter)), right: picked(beneath(line, w)),
-        chords: fifths(w), bass: deep(w), drums: walk(), voice: howls(true), solo: sunk > 1 && slurred(line),
+        chords: fifths(w), bass: deep(w), drums: walk(), voice: howls(true), solo: sunk > 1 && line.means("aches"),
       };
     },
     climb: () => ({
@@ -247,7 +247,7 @@ export default function blackMetal(rand) {
     // From below, and then over everybody.
     home: () => ({
       ...wave(join(theme.octave(high - 1), theme.octave(high)), join(against, theme).octave(high - 1), way, 16), name: "home", bass: driven(way),
-      clean: !raw && join(arp(way).loop(whole), rest(whole)), solo: !raw && join(rest(whole), slurred(theme)), drums: storm(16), voice: join(howls(), howls(true)),
+      clean: !raw && join(arp(way).loop(whole), rest(whole)), solo: !raw && join(rest(whole), theme.means("aches")), drums: storm(16), voice: join(howls(), howls(true)),
     }),
 
     ring: () => ends("it rings", 2 * meter, { heat: 0.7, pace: [1, 0.7] }),
@@ -266,7 +266,7 @@ export default function blackMetal(rand) {
   );
   const solo = kind === "pagan"
     ? rand.pick(violin({ level: -6, room: -9 }), flute({ level: -6, room: -9, octave: 4 }), gaida({ level: -9, room: -9, octave: 4 }), accordion({ level: -8, room: -9, octave: 4 }))
-    : rand.pick(cello({ level: -6, room: -7, octave: 3 }), piano({ level: -7, room: -7, octave: 4 }), violin({ level: -8, room: -6, octave: 4 }));
+    : rand.pick(cello({ level: -6, room: -7, octave: 3 }), piano({ level: -7, room: -7, octave: 4 }), violin({ level: -8, room: -6, octave: 4 }), guitar("lead", { level: -8, room: -6 }));
   const band = {
     drums: drums("blast", { level: sinks ? -4 : -6, room: -12 }),
     left: guitar("black", { level: -5, pan: -0.75, octave: 3 }),

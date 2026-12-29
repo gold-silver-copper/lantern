@@ -14,6 +14,9 @@ import { Q, ZERO, q, least, mod, most } from "./time.js";
 /** The most events one phrase may hold: a loop gone wrong is told, not waited for. */
 const MOST = 50000;
 
+/** An event from `a` to `b` of the way through it, its gestures with it: what is cut in two is played as it would have been. */
+export const part = (e, a, b) => (e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).map(([name, { points, from, to }]) => [name, { points, from: from + (to - from) * a, to: from + (to - from) * b }])) } : e);
+
 export class Phrase {
   constructor(events, len) {
     this.len = q(len);
@@ -42,7 +45,7 @@ export class Phrase {
       const end = e.at.plus(e.dur);
       if (e.at >= to || end <= from || (e.hit && e.at < from)) continue;
       const [a, b] = [most(e.at, from), least(end, to)];
-      const cut = { ...e, at: a.minus(from), dur: e.hit ? e.dur : b.minus(a) };
+      const cut = { ...(e.hit ? e : part(e, (a - e.at) / e.dur, (b - e.at) / e.dur)), at: a.minus(from), dur: e.hit ? e.dur : b.minus(a) };
       if (e.tape) cut.from = e.from + (e.rate / (e.slow ?? 1)) * (e.rev ? end - b : a - e.at);
       events.push(cut);
     }
@@ -78,7 +81,7 @@ export class Phrase {
   }
   reverse() {
     return this.map((e) => ({
-      ...e,
+      ...part(e, 1, 0),
       at: most(this.len.minus(e.at).minus(e.dur), ZERO),
       ...((e.tape || e.hit) && { rev: !e.rev }),
     }));
@@ -100,11 +103,19 @@ export class Phrase {
   /** A tape so many times slower and as high as it was, by grains of so many seconds. */
   slow(k, grain = 0.05) { return this.map((e) => (e.tape ? { ...e, slow: (e.slow ?? 1) * k, grain } : e)); }
   /** Each note cut to so much of itself. */
-  short(k) { return this.map((e) => ({ ...e, dur: e.dur.times(k) })); }
+  short(k) { return this.map((e) => ({ ...part(e, 0, k), dur: e.dur.times(k) })); }
   /** These events too. */
   and(events) { return new Phrase([...this.events, ...(events.events ?? events)].sort((a, b) => a.at - b.at), this.len); }
   only(...hits) { return this.filter((e) => hits.includes(e.hit)); }
   without(...hits) { return this.filter((e) => !hits.includes(e.hit)); }
+
+  // ---- How it is played ----
+  /** What it means, a word of `MEANS` in play.js: who performs it finds the gestures. */
+  means(word) { return this.with({ means: word }); }
+  /** Gestures drawn over all of it: `line.how({ rock: [0, 1, 0.3] })`. Numbers from -1 to 1, evenly apart; 0 is a player's own way. */
+  how(gestures) {
+    return this.map((e) => ({ ...e, how: { ...e.how, ...Object.fromEntries(Object.entries(gestures).map(([name, points]) => [name, { points, from: e.at / this.len, to: e.at.plus(e.dur) / this.len }])) } }));
+  }
 
   // ---- Chords ----
   roots() {
@@ -120,7 +131,7 @@ export class Phrase {
       for (let i = 0; i < n; i++) {
         const k = order[i % order.length];
         const degree = chord[k % chord.length] + 7 * Math.floor(k / chord.length);
-        events.push({ ...e, at: e.at.plus(step.times(i)), dur: step, degree });
+        events.push({ ...part(e, (i * step) / e.dur, ((i + 1) * step) / e.dur), at: e.at.plus(step.times(i)), dur: step, degree });
       }
     }
     return new Phrase(events, this.len);
@@ -131,7 +142,7 @@ export class Phrase {
     const events = [];
     when.events.forEach((w) => {
       const c = soundsAt(this, w.at);
-      if (c) events.push({ ...c, at: w.at, dur: w.dur, vel: w.vel, src: w.src });
+      if (c) events.push({ ...part(c, (w.at - c.at) / c.dur, (w.at - c.at + w.dur) / c.dur), at: w.at, dur: w.dur, vel: w.vel, src: w.src });
     });
     return new Phrase(events, this.len);
   }

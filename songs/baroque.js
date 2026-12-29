@@ -261,7 +261,7 @@ function concerto(rand, key, compass) {
   let left = [];
   const feats = () => { if (left.length < 2) left = rand.shuffle(Object.keys(FEATS)); return left.splice(0, 2); };
   /** So many bars of the soloist: what he heard the band say, two feats in turn over the circle, and how he hands back; or a `tune`. A root a bar. */
-  const solo = (name, k, bars, heat, { how = feats(), quotes = rand.chance(0.6), under = "holds", turn = rand.pick(Object.keys(TURNS)), roots, tune, ...more } = {}) => {
+  const solo = (name, k, bars, heat, { how = feats(), says = "shines", quotes = rand.chance(0.6), under = "holds", turn = rand.pick(Object.keys(TURNS)), roots, tune, ...more } = {}) => {
     const round = rand.pick(ROUNDS), rest = bars - (quotes ? 3 : 1), way = roots ?? [...(quotes ? [1, 1] : []), ...[...round, ...round].slice(-rest), 5];
     const line = tune ?? way.flatMap((root, b) => {
       const text = b === bars - 1 ? TURNS[turn] : FEATS[how[Math.floor(b / 2) % 2]];
@@ -272,7 +272,7 @@ function concerto(rand, key, compass) {
     const twice = way.flatMap((r) => [r, r]), ground = numbered(way), { gait, tone, ...others } = UNDER[under](k, ground);
     const lines = parts.weave(k, { roots: twice, each: 2, given: { solo: line, ...(gait && { low: feet(k, twice, gait) }) } }), { solo: sung, low } = parts.said(k, lines, 4 * bars);
     plan.push({
-      name, bars, heat, key: k.key, solo: sung.map((e) => ({ ...e, vel: e.vel * (e.at.d === 1 ? 1.12 : 0.86) })), ...(low && { low: low.with({ tone }) }),
+      name, bars, heat, key: k.key, solo: sung.means(says), ...(low && { low: low.with({ tone }) }),
       ...others, keys: hand(k, ground, under === "bare" ? ONCE : "x-------x---x---"), ...more,
     });
   };
@@ -296,7 +296,7 @@ function concerto(rand, key, compass) {
     // Half as fast: he sings, and they pluck.
     largo() {
       const k = rand.pick(near, home), line = parts.put("solo", k, lined(air(rand, { rhythm: rand.pick(LONGS[4]), from: [5, 3, 8], top: 9 })));
-      solo("slowly", k, 8, 0.38, { tune: ornate(rand, line, k.all), roots: harmonise(line, { beats: 32, each: 4, last: [1], used: { 2: 0.4, 7: 0.4 } }), under: "plucks", pace: 0.55 });
+      solo("slowly", k, 8, 0.38, { says: "sings", tune: ornate(rand, line, k.all), roots: harmonise(line, { beats: 32, each: 4, last: [1], used: { 2: 0.4, 7: 0.4 } }), under: "plucks", pace: 0.55 });
     },
     held() {
       const { low } = parts.said(home, { low: [{ at: 0, long: 24, midi: deep(home, 5) }] }, 24);
@@ -472,7 +472,8 @@ function aria(rand, key, compass) {
     });
     if (graces !== undefined) lines[who] = ornate(rand, line, k.all, { much: graces });
     const left = Object.fromEntries(Object.entries(lines).map(([voice, l]) => [voice, later(l.filter((n) => n.at >= from * meter - 1e-6), -from * meter)]));
-    plan.push({ name, bars: 8 - from, heat, key: k.key, ...parts.said(k, left, beats - from * meter), ...more });
+    const said = parts.said(k, left, beats - from * meter);
+    plan.push({ name, bars: 8 - from, heat, key: k.key, ...said, ...(said[who] && { [who]: said[who].means(k.minor ? "aches" : "sings") }), ...more });
   };
   const all = ["second", "upper", "inner"], rooms = {
     before: () => part("before anybody sings", home, first, 0.4, { from: 4, solo: null }),

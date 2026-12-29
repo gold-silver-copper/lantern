@@ -2,8 +2,9 @@
 // it a score, which is what an engine plays: every event at its frame.
 
 import { ZERO, q } from "./time.js";
-import { Phrase, rest } from "./phrase.js";
+import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
+import { MEANS, performed } from "./play.js";
 
 const TONICS = { c: 0, "c#": 1, db: 1, d: 2, "d#": 3, eb: 3, e: 4, f: 5, "f#": 6, gb: 6, g: 7, "g#": 8, ab: 8, a: 9, "a#": 10, bb: 10, b: 11 };
 export const SCALES = {
@@ -62,7 +63,16 @@ function voiced(pitches, before, middle) {
   return best;
 }
 
-export function perform(made, rate = 48000) {
+/** Nobody is asked for what he does not say he can do. */
+function able(who, { can }, { how, tone, means }) {
+  const none = (what, all) => { throw new RangeError(`${who} cannot be asked for ${what} (there ${all.length ? `is ${all.join(", ")}` : "are no gestures"})`); };
+  for (const name of Object.keys(how ?? {})) if (!can?.[name] || name === "tone") none(`"${name}"`, Object.keys(can ?? {}).filter((x) => x !== "tone"));
+  if (tone && can?.tone && !can.tone.includes(tone)) none(`"@${tone}"`, can.tone);
+  if (means && !MEANS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys(MEANS).join(", ")})`);
+}
+
+/** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. */
+export function perform(made, rate = 48000, { flat = false, still = false } = {}) {
   const perBeat = (60 / made.bpm) * rate;
   const rand = random(`${made.seed}/hands`);
   const names = Object.keys(made.players);
@@ -120,14 +130,17 @@ export function perform(made, rate = 48000) {
       const octave = player.octave ?? 4;
       // (A gap is everyone silent before the section ends.)
       const end = player.rings ? len : len.minus(gap);
-      for (const e of line.loop(len).events) {
+      const lines = line.loop(len);
+      for (const e of lines.events) able(`${where}: ${who}`, player, e);
+      for (const e of performed(lines, { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, rand: random(`${made.seed}/${sections.length}/${who}`), flat, still }).events) {
         if (e.at >= end) continue;
         const at = start.plus(e.at);
         const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;
-        const f = frame(Number(at)) + loose;
+        const f = frame(Number(at)) + loose + Math.round((e.late ?? 0) * rate);
         const to = Math.min(Number(e.at.plus(e.dur)), Number(end));
-        const n = Math.max(1, frame(Number(start) + to) + loose - f);
-        const common = { f, n, p, vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
+        const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
+        const { how } = part(e, 0, (to - e.at) / e.dur);
+        const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
         for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
         if (e.hit) events.push({ ...common, hit: e.hit });
         else if (e.tape) events.push({ ...common, tape: e.tape, from: e.from, rate: e.rate });

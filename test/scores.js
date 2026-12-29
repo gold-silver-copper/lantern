@@ -9,7 +9,7 @@ let wrong = 0;
 for (const genre of genres) {
   const [a, b] = await Promise.all(trees.map(async (load) => {
     const [{ write, perform }, song] = await Promise.all([load("music/song.js"), load(`songs/${genre}.js`)]);
-    return (n) => { const made = write(song.default, `${genre}/${n}`), { events, sections, at, title, key, bpm } = perform(made); return { events: events.map(({ tape, ...e }) => ({ ...e, tape: tape?.kit })), sections, at, title, key, bpm, strips: Object.entries(made.players), master: made.master }; };
+    return (n) => { const made = write(song.default, `${genre}/${n}`), { events, sections, at, title, key, bpm } = perform(made); return { events: events.map(({ tape, ...e }) => ({ ...e, tape: tape?.kit })), sections, at, title, key, bpm, strips: Object.entries(made.players).map(([who, { can, ...strip }]) => [who, strip]), master: made.master }; };
   }));
   for (let n = 1; n <= many; n++) {
     const [x, y] = [a(n), b(n)], not = Object.keys(x).filter((k) => JSON.stringify(x[k]) !== JSON.stringify(y[k]));

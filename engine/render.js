@@ -1,6 +1,7 @@
 // Plays a score. One path for everything: what is heard live, what is written
 // to a file and what the tests measure are the same samples.
 
+import { part } from "../music/phrase.js";
 import { Biquad, Echo, Room, Svf, clamp, db, keep, soft } from "../players/dsp.js";
 
 /** Frames worked on at a time. */
@@ -81,7 +82,7 @@ class Strip {
 
   /** Goes to a frame: what is held into it is struck there. */
   seek(at) {
-    for (let e; (e = this.events[this.next])?.f < at; this.next++) if (!e.hit && !e.tape && e.f + e.n > at) this.strike({ ...e, n: e.f + e.n - at, f: at });
+    for (let e; (e = this.events[this.next])?.f < at; this.next++) if (!e.hit && !e.tape && e.f + e.n > at) this.strike({ ...part(e, (at - e.f) / e.n, 1), n: e.f + e.n - at, f: at });
   }
 
   /** The block that begins at a frame, into `L` and `R`. False if there is nothing in it. */
