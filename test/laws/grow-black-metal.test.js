@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, notes, random, unlike } from "../../music/index.js";
-import { FOLLOWED, GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, moves, pounding, spelt } from "../../music/black-metal.js";
+import { FOLLOWED, GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, missed, moves, pounding, spelt } from "../../music/black-metal.js";
 import { hits, inBars } from "../../music/phrase.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import blackMetal from "../../songs/black-metal.js";
@@ -73,12 +73,11 @@ test("somebody has the first tune, always", () => {
     it.scenes.forEach(({ word, act, passes }, i) => passes.forEach((_, j) => {
       const x = s.sections[i];
       if (["ring", "cut"].includes(word)) return;
-      // Half way through each of its notes: does it sound, whoever plays it?
+      // (Asked as the song asks it of itself, but of what is played: in beats, and by what sounds.)
       const bars = Math.min(8, x.bars - 8 * j), notes = it.first.events.filter((e) => e.at < bars * it.meter);
-      const heard = notes.filter((e) => {
-        const b = x.bar + 8 * j + Math.floor(e.at / it.meter), at = s.at[b] + ((s.at[b + 1] - s.at[b]) * ((e.at % it.meter) + e.dur / 2)) / it.meter, tone = pitch(k, e.degree, 4) % 12;
-        return events.some((o) => o.f <= at && at < o.f + o.n && o.midi % 12 === tone);
-      }).length / notes.length;
+      const first = x.bar + 8 * j, beat = (f) => { const b = Math.max(0, s.at.findLastIndex((at) => at <= f)); return it.meter * (b - first + (f - s.at[b]) / ((s.at[b + 1] ?? s.at[b] + 1) - s.at[b])); };
+      const played = events.filter((o) => o.f + o.n > s.at[first] && o.f < s.at[first + bars]).map((o) => ({ from: beat(o.f), to: beat(o.f + o.n), tone: o.midi % 12 }));
+      const heard = 1 - missed(notes.map((e) => ({ from: Number(e.at), to: e.at + e.dur, tone: pitch(k, e.degree, 4) % 12 })), played).length / notes.length;
       shares.push(heard);
       assert.ok(heard >= (act === "RUIN" ? 0.6 : 0.3), `song ${n}, ${act} ${word}: ${heard} of it`);
     }));

@@ -32,6 +32,8 @@ export default function blackMetal(rand) {
 
   const arp = (w) => w.arp(1 / 2, figure), read = (line) => spelt(line, meter), howls = (sparse) => cries(rand, { meter, sparse });
   const deep = (w, how = rand.pick("held", "walk", "lilt")) => walks(w, how, { meter }), driven = (w) => picked(deep(w, "drive"), 2);
+  // (In a storm the bass is of one wrist with the guitars, picked or not.)
+  const storms = (w) => deep(w, "walk").means("storms");
   const strummed = (w, how) => w.struck(how.slice(0, 4 * meter)), beats = (p, runs = 1) => drummed(p.beat, p.tune, meter, runs);
   // Who only comes in half way through eight bars; and what gathers in the last bar of four.
   const later = (line) => join(rest(half), line.loop(whole).skip(half)), gathers = join(rest(3 * meter), hits({ rise: "x" }, meter));
@@ -42,7 +44,7 @@ export default function blackMetal(rand) {
     const all = (f) => join(passes.map(f));
     return {
       heat: 1, over: all((p) => p.way), left: all((p) => picked(read(p.tune))), right: all((p) => picked(read(p.second))), chords: all((p) => spread(p.way)), bed: !raw && all((p) => p.way),
-      bass: all((p, i) => (i % 2 ? deep(p.way, "walk") : driven(p.way))), drums: all((p) => beats(p, 2)), clean: !raw && passes.some((p) => p.lost.events.length) && all(ghosts),
+      bass: all((p, i) => (i % 2 ? storms(p.way) : driven(p.way))), drums: all((p) => beats(p, 2)), clean: !raw && passes.some((p) => p.lost.events.length) && all(ghosts),
     };
   };
   /** Everybody once, for so many beats. */
@@ -86,7 +88,7 @@ export default function blackMetal(rand) {
     // All on one string: the wall and the bass have the riff too.
     hack: ([p]) => ({ name: "hacked", heat: 1, over: p.way, left: picked(read(p.tune)), right: picked(read(p.second)), chords: read(p.tune), bass: read(p.tune).octave(under), drums: beats(p, 2), voice: howls() }),
     // The wrist is as fast as it was; all else goes at half the pace, or two thirds.
-    crawl: (all) => ({ ...wave(all), name: "under the wrist", heat: 0.95, pace: nature.slow, bass: join(all.map((p) => deep(p.way, "walk"))), drums: join(all.map((p) => beats(p))), voice: howls(true) }),
+    crawl: (all) => ({ ...wave(all), name: "under the wrist", heat: 0.95, pace: nature.slow, bass: join(all.map((p) => storms(p.way))), drums: join(all.map((p) => beats(p))), voice: howls(true) }),
     // What it was and what became of it, together, and then the other way about, over everybody.
     home: (all) => {
       const [p] = all, [now, was] = [read(p.tune), read(p.second)];

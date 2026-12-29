@@ -346,15 +346,19 @@ export function drawn(beat) {
 export const lost = (first, now) => first.filter((e) => !now.events.some((n) => n.at.is(e.at) && n.degree === e.degree));
 
 /**
- * What of the first tune nobody has in `len` beats, if these `lines` have less than so much of it in
- * any eight bars; else nothing. A note is had by whoever sounds it, in any octave, half way through.
+ * Those of these notes that nobody has. All are `{ from, to, tone }`, in any time and by any names for
+ * a tone. Somebody has a note who sounds it for nearly half of it: a hand is never quite on the beat,
+ * so whatever is asked of one moment alone is answered by chance.
  */
+export const missed = (notes, sounds) => notes.filter((n) => !sounds.some((o) => o.tone === n.tone && Math.min(o.to, n.to) - Math.max(o.from, n.from) >= 0.42 * (n.to - n.from)));
+
+/** What of the first tune nobody has in `len` beats, if these `lines` have less than so much of it in any eight bars; else nothing. */
 export function unheard(first, lines, len, meter, least) {
-  const sounds = lines.map((line) => line.loop(len).events.map((e) => ({ from: Number(e.at), to: e.at + e.dur, degree: e.degree })));
-  const had = (e) => { const at = e.at + e.dur / 2; return sounds.some((line) => line.some((o) => o.from <= at && at < o.to && mod(o.degree - e.degree, 7) === 0)); };
-  const all = first.loop(len), gone = new Set(all.events.filter((e) => !had(e)));
-  const thin = every(len, BARS * meter).some((from) => { const notes = all.events.filter((e) => e.at >= from && e.at < from + BARS * meter); return notes.filter((e) => !gone.has(e)).length < least * notes.length; });
-  return thin ? all.filter((e) => gone.has(e)) : null;
+  const read = (line) => line.loop(len).events.map((e) => ({ from: Number(e.at), to: e.at + e.dur, tone: mod(e.degree, 7) }));
+  const gone = missed(read(first), lines.flatMap(read)), all = first.loop(len);
+  const many = (notes, from) => notes.filter((n) => n.from >= from && n.from < from + BARS * meter).length;
+  const thin = every(len, BARS * meter).some((from) => { const whole = many(read(first), from); return whole - many(gone, from) < least * whole; });
+  return thin ? all.filter((e) => gone.some((n) => n.from === Number(e.at))) : null;
 }
 
 /**
@@ -383,7 +387,7 @@ export function life(rand) {
   const full = first.events.length / BARS, ends = Math.min(4.2, full * rand.between(1, 1.35)), left = scenes.filter((s) => s.act === "WEAR"), right = scenes.filter((s) => s.act === "GROW");
   const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left), 6), grows = rushing(rand.int(15, 20), passes(right), 8);
   /** One of the voices rewritten so many times, about so far each time. */
-  const goes = (voice, many, { rules, good, env = {}, far = 0.07, near = [0.01, 0.4], tries = 12, most = 1 }) => {
+  const goes = (voice, many, { rules, good, env = {}, far = 0.07, near = [0.01, 0.4], tries = 8, most = 1 }) => {
     const all = grown(rand, "now", { env: { now: now[voice], ...env }, way: way(now.ground), moves: MOVES[voice], rules, many: many + 1, near, reach: far * many, good, tries, habits, learnt: learnt[voice] });
     // (No further than can be followed: what would be too much at once stops where it still is not.)
     const kept = all.slice(0, 1 + all.findLastIndex((x) => unlike(x.line, all[0].line) <= most));
@@ -392,7 +396,7 @@ export function life(rand) {
   };
   /** The tune is rewritten; and then all who go with it, each once, as it has become. */
   const turn = (many, wants, strokes, { more = () => 0, recalls = 0 } = {}) => {
-    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), most: FOLLOWED, env: { first }, tries: recalls ? 14 : 12, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
+    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), most: FOLLOWED, env: { first }, tries: recalls ? 11 : 8, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
     for (const [name, n] of often) often.set(name, n / 2);
     for (const name of by) often.set(name, (often.get(name) ?? 0) + 1);
     if (many) {
@@ -403,7 +407,7 @@ export function life(rand) {
       else goes("second", Math.min(3, many), { rules: [...WEARS, ...GROWS], env: { first }, good: (x) => 0.6 * aching(x, { way: under, meter, wants: busy, middle: nature.middle - 3 }) + 5 * concord(x, now.tune, meter) - 2 * (unlike(x, now.tune) < 0.3) });
     }
     // (He has further to go between a walk and a storm than any tune.)
-    for (let i = 0; strokes && i < 4 && (i === 0 || Math.abs(now.beat.events.length / now.beat.len - strokes) > 0.9); i++) goes("beat", 1, { rules: BEATS, env: { tune: now.tune }, far: 0.3, near: [0.02, 0.8], good: (x) => pounding(x, strokes) + 3 * Math.min(0.5, ...storms.map((b) => unlike(x, b))), tries: 12 });
+    for (let i = 0; strokes && i < 4 && (i === 0 || Math.abs(now.beat.events.length / now.beat.len - strokes) > 0.9); i++) goes("beat", 1, { rules: BEATS, env: { tune: now.tune }, far: 0.3, near: [0.02, 0.8], good: (x) => pounding(x, strokes) + 3 * Math.min(0.5, ...storms.map((b) => unlike(x, b))) });
     if (strokes > 4) storms.push(now.beat);
     return { ...now, way: way(now.ground), lost: lost(first, now.tune), first, by };
   };

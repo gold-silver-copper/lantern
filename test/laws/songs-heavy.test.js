@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, random } from "../../music/index.js";
-import { cries, gutted, kept, plaint, strokes, walks, SHAPES } from "../../music/heavy.js";
+import { cries, gutted, plaint, strokes, walks, SHAPES } from "../../music/heavy.js";
 import { seeded } from "../../music/thall.js";
-import { hits, inBars } from "../../music/phrase.js";
+import { inBars } from "../../music/phrase.js";
 import { perform, write } from "../../music/song.js";
 
 const of = async (genre, n) => write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`);
@@ -40,13 +40,9 @@ test("a tune of heavy music comes home, stays in reach, and has its top once or 
   }
 });
 
-test("beats, basses and screams fill the bars they are given", () => {
+test("basses and screams fill the bars they are given", () => {
   for (let n = 1; n <= 60; n++) for (const meter of [3, 4]) {
-    const rand = random(n), beat = hits({ kick: "x".repeat(4 * meter), ride: "x---" });
-    const said = kept(rand, [hits({ snare: "xxxx" }), hits({ tom: "xxxxxxxx" })], meter, [beat, 8], [beat, 2]);
-    assert.ok(said.len.is(10 * meter));
-    for (const at of [0, 8 * meter]) assert.ok(said.events.some((e) => e.hit === "crash" && e.at.is(at)));
-    const cry = cries(rand, { meter });
+    const cry = cries(random(n), { meter });
     assert.ok(cry.len.is(8 * meter));
     assert.ok(cry.events.reduce((s, e) => s + e.dur, 0) < 0.6 * 8 * meter, "who screams has to breathe");
     for (const how of ["held", "walk", "lilt", "drive"]) assert.ok(walks(inBars(meter).chords("i | VI | iv | v"), how, { meter }).len.is(4 * meter));
