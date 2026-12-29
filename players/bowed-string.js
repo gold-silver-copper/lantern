@@ -29,7 +29,7 @@ export class Bowed {
   constructor(rate, seed) {
     this.rate = rate; this.noise = new Noise(seed);
     this.soon = new Float64Array(8); this.at = 0;
-    this.phase = 0.5; this.fell = 0; this.next = 1; this.half = 0; this.left = 1;
+    this.phase = 0.5; this.fell = 0; this.next = 1; this.grid = 1; this.half = 0; this.left = 1; this.creak = 0;
     this.y1 = this.y2 = 0; this.n1 = 0; this.slides = 0;
     this.amp = 0; this.step = 0.01; this.open1 = this.open2 = 0.5;
     // What a hand sets: hz, how loud, how sharp the corner is (Hz), how rough the start still is, the rosin, and how hard the hair has just come down.
@@ -38,32 +38,34 @@ export class Bowed {
   }
   /** From where its hand was to where it is, over the samples from `from` to `to`, added to `out`. */
   run(out, from, to) {
-    const { soon, noise, rate, uneven, rough, hiss, past } = this;
+    const { soon, noise, rate, uneven, rough, creak, hiss, past } = this;
     const n = to - from;
     const toStep = this.hz / rate, more = (toStep - this.step) / n, louder = (this.loud - this.amp) / n;
     const a1 = 1 - Math.exp((-6.2832 * clamp(this.corner, 60, rate * 0.4)) / rate), a2 = 1 - Math.exp((-6.2832 * clamp(this.corner * 1.9, 60, rate * 0.45)) / rate);
     const fades = Math.exp(-1 / (0.006 * rate)), dies = 1 - clamp(9 * toStep, 0.001, 0.2);
     const moves = (this.place - this.was) / n;
-    let { phase, fell, next, half, left, y1, y2, n1, slides, amp, step, at, was, now, tap } = this;
+    let { phase, fell, next, grid, half, left, y1, y2, n1, slides, amp, step, at, was, now, tap } = this;
     for (let i = from; i < to; i++) {
       step += more; amp += louder; phase += step;
       if (half && phase >= half) {
         // (A letting go too many: the string was not yet carried all the way.)
-        const x = (phase - half) / step, by = 1 - left;
+        const x = (phase - half) / step, by = grid - fell - left;
         for (let k = 0; k < 4; k++) soon[(at + k) & 7] -= by * round(x + k - LATE);
         fell += by; half = 0; slides = 1;
       } else if (phase >= next) {
         const x = Math.min(1, (phase - next) / step);
         for (let k = 0; k < 4; k++) soon[(at + k) & 7] -= left * round(x + k - LATE);
-        fell += left; left = 1; slides = 1;
-        const turn = Math.round(next) + 1;
-        next = turn + uneven * noise.next() + 0.09 * rough * noise.next();
+        fell += left; slides = 1;
+        // (Pressed hard at a start, the hair holds on past the corner's coming: a period too long, and a creak.)
+        const over = creak > 0.02 ? creak * (0.5 + 0.5 * noise.next()) : 0;
+        grid += 1 + over; left = 1 + over;
+        next = grid + uneven * noise.next() + 0.09 * rough * noise.next();
         if (rough > 0.02) {
           const split = rough * (0.35 + 0.3 * noise.next());
-          if (split > 0.02) { half = turn - 0.5 + 0.28 * noise.next(); left = 1 - split; }
+          if (split > 0.02) { half = grid - 0.5 + 0.28 * noise.next(); left -= split; }
         }
         // (Kept small, or its last digits would go.)
-        if (turn > 64) { phase -= 64; fell -= 64; next -= 64; if (half) half -= 64; }
+        if (grid > 64) { phase -= 64; fell -= 64; next -= 64; grid -= 64; if (half) half -= 64; }
       }
       const saw = phase - fell - 0.5;
       // (Two samples late, so that a step can be round before it falls.)
@@ -81,7 +83,7 @@ export class Bowed {
       out[i] += y2;
       at = (at + 1) & 7;
     }
-    this.phase = phase; this.fell = fell; this.next = next; this.half = half; this.left = left; this.at = at;
+    this.phase = phase; this.fell = fell; this.next = next; this.grid = grid; this.half = half; this.left = left; this.at = at;
     this.y1 = y1; this.y2 = y2; this.n1 = n1; this.slides = slides; this.amp = this.loud; this.step = toStep; this.now = now; this.tap = tap; this.was = this.place;
   }
 }

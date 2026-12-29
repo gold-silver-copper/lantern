@@ -12,19 +12,20 @@
 // The modes that make that curve are drawn from a seed, so each seed is another
 // instrument of the kind; two real ones differ as much.
 
-import { Biquad, Noise, TAU, clamp } from "./dsp.js";
+import { Biquad, Noise, TAU, clamp, hz } from "./dsp.js";
 
 const HEARD = {
-  violin: { corner: 3800, low: 180, db: [-24, -24, -17, -2, 6, 1, 1, 2, 3, -2, 2, -3, -1, 5, 1, -4, 1, -3, -1, 1, 1, 6, 6, 2, 2, 1, 1, 1, -2, -5, -8, -10, -12, -14, -16, -18, -19, -20, -22] },
-  viola: { corner: 2900, low: 125, db: [-24, -34, -30, -20, -10, -2, -6, -6, -3, 4, -1, 0, -3, -5, -2, 5, 5, 2, 2, -1, 0, 7, 3, 4, 9, 4, -1, -3, -3, -9, -12, -15, -17, -19, -22, -24, -26, -28, -30, -32, -31, -31] },
-  cello: { corner: 2300, low: 64, db: [-21, -26, -21, -7, -7, -13, -12, -12, -10, -1, 1, -4, -8, -3, -4, -3, 6, -2, -2, -2, -4, 1, 3, 5, 1, 2, 3, 0, 4, 5, 5, 0, -2, -7, -11, -14, -14, -17, -19, -18, -20, -21, -22, -26, -28, -27, -27] },
-  // (No recording of an erhu was to be had that is free to use: this one is drawn, not measured. A small
-  // box behind a skin has little under its first resonance near 400 Hz, a broad hill where the voice has
-  // its own, from 700 to 1500, a second near 3 kHz, and is as nasal as that sounds.)
-  erhu: { corner: 4200, low: 220, db: [-20, -15, -9, -3, 3, 6, 3, 1, 4, 7, 9, 8, 9, 7, 3, 0, -2, -3, 0, 4, 5, 3, -1, -5, -9, -12, -15, -17, -20, -23, -25, -27, -29, -31, -33, -34] },
-  contrabass: { corner: 1700, low: 38, db: [-5, -3, 2, 8, 15, 17, 15, 15, 21, 22, 17, 14, 14, 15, 17, 15, 5, 4, 6, 8, 8, 11, 8, 1, 0, -3, -1, 3, 3, 2, -1, 1, -1, 3, -1, -2, -4, -6, -7, -8, -7, -7, -9, -11, -9, -11, -11, -11, -12, -12, -12, -12] },
+  violin: { corner: 3800, hill: 2500, open: [55, 62, 69, 76], rings: 1.7, low: 180, db: [-24, -24, -17, -2, 6, 1, 1, 2, 3, -2, 2, -3, -1, 5, 1, -4, 1, -3, -1, 1, 1, 6, 6, 2, 2, 1, 1, 1, -2, -5, -8, -10, -12, -14, -16, -18, -19, -20, -22] },
+  viola: { corner: 2900, hill: 2000, open: [48, 55, 62, 69], rings: 2.1, low: 125, db: [-24, -34, -30, -20, -10, -2, -6, -6, -3, 4, -1, 0, -3, -5, -2, 5, 5, 2, 2, -1, 0, 7, 3, 4, 9, 4, -1, -3, -3, -9, -12, -15, -17, -19, -22, -24, -26, -28, -30, -32, -31, -31] },
+  cello: { corner: 2300, hill: 1400, open: [36, 43, 50, 57], rings: 2.8, low: 64, db: [-21, -26, -21, -7, -7, -13, -12, -12, -10, -1, 1, -4, -8, -3, -4, -3, 6, -2, -2, -2, -4, 1, 3, 5, 1, 2, 3, 0, 4, 5, 5, 0, -2, -7, -11, -14, -14, -17, -19, -18, -20, -21, -22, -26, -28, -27, -27] },
+  // (An erhu's: 150 clips of a dataset of its techniques by several players, CC BY, zenodo.org/records/4320991.
+  // Its hill at 1.5 to 1.9 kHz is where a laser found the skin's modes: 1570 and 1870 Hz, Long and others 2022.)
+  erhu: { corner: 4200, hill: 1800, open: [62, 69], rings: 1.2, low: 280, db: [-16, -14, -7, -2, 10, 11, 5, 1, 5, 4, -9, -8, -10, -3, 6, 14, 16, 11, -3, -10, -9, -7, -8, -9, -7, -2, -7, -16, -13, -15, -18, -18, -19, -21, -23] },
+  contrabass: { corner: 1700, hill: 900, open: [28, 33, 38, 43], rings: 4, low: 38, db: [-5, -3, 2, 8, 15, 17, 15, 15, 21, 22, 17, 14, 14, 15, 17, 15, 5, 4, 6, 8, 8, 11, 8, 1, 0, -3, -1, 3, 3, 2, -1, 1, -1, 3, -1, -2, -4, -6, -7, -8, -7, -7, -9, -11, -9, -11, -11, -11, -12, -12, -12, -12] },
 };
 const APART = 1.115;
+/** How loud a string that is not played answers one that has its partial (a share of what the box makes of that partial). */
+const ANSWER = 0.2;
 
 /** The hundreds of small modes over those: they take a corner apart in time and leave what is heard of each partial as it was (allpasses, `ms` long). */
 class Smear {
@@ -39,9 +40,19 @@ class Smear {
   }
 }
 
+/**
+ * What a mute does, in dB, at so many times the hill of the bridge. It is weight there, so the hill sinks:
+ * 5 to 13 dB from 1 to 2.5 kHz on a violin, 2 to 5 over that (a mute of 1 g, Elie and others 2014), and
+ * a little more than without it near 380 and 750 Hz (Evangelista and Freire 2025).
+ */
+function muted(x) {
+  const near = (at, wide) => Math.exp(-((Math.log2(x / at) / wide) ** 2));
+  return 1.5 * near(0.15, 0.4) + 2 * near(0.3, 0.35) - 11 * near(0.72, 0.62) - 4 / (1 + (1.05 / x) ** 6);
+}
+
 export class Body {
   constructor(rate, kind, seed = 1, { mute = false, wide = 0.5, pan = 0 } = {}) {
-    const { low, db, corner } = HEARD[kind], noise = new Noise(seed * 7 + 3), at = [], qs = [];
+    const { low, db, corner, hill, open, rings } = HEARD[kind], noise = new Noise(seed * 7 + 3), at = [], qs = [];
     const top = Math.min(17000, rate * 0.42);
     for (let f = low * 0.95; f < top; f *= APART * (1 + 0.035 * noise.next())) { at.push(f); qs.push((26 + 10 * noise.next()) * (f > 5000 ? 0.6 : 1)); }
     while (at.length & 3) { at.pop(); qs.pop(); }
@@ -61,11 +72,19 @@ export class Body {
       spots.forEach((_, i) => { let s = 0, m = 0; for (let j = Math.max(0, i - 2); j <= Math.min(spots.length - 1, i + 2); j++) { s += power[j]; m++; } off[i] = want[i] - 10 * Math.log10(s / m + 1e-12); });
       for (let k = 0; k < n; k++) { let s = 0, m = 1e-9; for (let i = 0; i < spots.length; i++) { s += near[i][k] * off[i]; m += near[i][k]; } gain[k] *= 10 ** (clamp(s / m, -6, 6) / 32); }
     }
-    this.b = new Float64Array(n); this.c = new Float64Array(n); this.d = new Float64Array(n);
-    this.l = new Float64Array(n); this.r = new Float64Array(n); this.s = new Float64Array(n); this.t = new Float64Array(n);
+    // The strings that are not played hang on the same bridge: a note that has a partial of theirs sets them ringing,
+    // and they go on after it (what Fletcher and Sanders found to be much of a violin's after-ring).
+    const strings = open.flatMap((midi) => [1, 2, 3].map((h) => ({ f: h * hz(midi), rings: (rings * (1 - 0.18 * h)) }))).filter(({ f }) => f < top);
+    while ((n + strings.length) & 3) strings.pop();
+    const all = (this.all = n + strings.length);
+    [this.b, this.c, this.d, this.l, this.r, this.s, this.t] = Array.from({ length: 7 }, () => new Float64Array(all));
+    strings.forEach(({ f, rings }, i) => {
+      const k = n + i, w = (TAU * f * (1 + 0.0004 * noise.next())) / rate, a = 6.91 / (rings * rate), g = ANSWER * 10 ** (want[clamp(Math.round(18 * Math.log2(f / low)), 0, want.length - 1)] / 20) * (noise.next() < 0 ? -1 : 1);
+      this.b[k] = a / (1 + a); this.c[k] = (-2 * Math.cos(w)) / (1 + a); this.d[k] = (1 - a) / (1 + a);
+      this.l[k] = g * (1 - 0.3 * (pan + 0.5 * noise.next())); this.r[k] = g * (1 + 0.3 * (pan + 0.5 * noise.next()));
+    });
     for (let k = 0; k < n; k++) {
-      // (A mute is weight on the bridge: it gives way sooner, and passes less on above that.)
-      const f = at[k], heavy = mute ? 1 / Math.sqrt(1 + (f / (low * 4.5)) ** 2) : 1;
+      const f = at[k], heavy = mute ? 10 ** (muted(f / hill) / 20) : 1;
       const w = (TAU * f) / rate, a = Math.sin(w) / (2 * qs[k]);
       this.b[k] = a / (1 + a); this.c[k] = (-2 * Math.cos(w)) / (1 + a); this.d[k] = (1 - a) / (1 + a);
       const lobe = wide * clamp(Math.log2(f / (low * 2)) / 3, 0, 1) * noise.next() * 1.7, g = gain[k] * signs[k] * heavy;
@@ -81,12 +100,12 @@ export class Body {
     for (let f = low; f < low * 8; f *= 1.06) { sum += Math.log(this.loud(f)); m++; }
     this.usual = Math.exp(sum / m);
   }
-  /** How much of a saw of `hz` it passes on (a power), by its first dozen partials. */
-  loud(hz) {
+  /** How much of a saw of `f0` Hz it passes on (a power), by its first dozen partials. */
+  loud(f0) {
     const { n, b, c, d, l, r, rate } = this;
     let all = 0;
-    for (let h = 1; h <= 12 && h * hz < rate * 0.4; h++) {
-      const w = (TAU * h * hz) / rate, [c1, s1, c2, s2] = [Math.cos(w), -Math.sin(w), Math.cos(2 * w), -Math.sin(2 * w)];
+    for (let h = 1; h <= 12 && h * f0 < rate * 0.4; h++) {
+      const w = (TAU * h * f0) / rate, [c1, s1, c2, s2] = [Math.cos(w), -Math.sin(w), Math.cos(2 * w), -Math.sin(2 * w)];
       let [x, y] = [0, 0];
       for (let k = 0; k < n; k++) {
         const g = b[k] * (l[k] + r[k]) * 0.5, p = 1 + c[k] * c1 + d[k] * c2, q = c[k] * s1 + d[k] * s2, e = g / (p * p + q * q);
@@ -97,10 +116,10 @@ export class Body {
     return all + 1e-9;
   }
   /** What a player gives a note so that it stands less far out of its neighbours: a third of what the box does to it. */
-  evens(hz) { return clamp((this.usual / this.loud(hz)) ** 0.18, 0.4, 2.2); }
+  evens(f0) { return clamp((this.usual / this.loud(f0)) ** 0.18, 0.4, 2.2); }
   /** What is heard of the push `x` (from its first sample, 128 at most), added to `L` and `R`. */
   run(x, L, R, from, to) {
-    const { n, b, c, d, l, r, s, t, floor, u } = this;
+    const { all: n, b, c, d, l, r, s, t, floor, u } = this;
     for (let i = from; i < to; i++) u[i - from] = floor.run(x[i - from]);
     this.smear.run(u, to - from);
     // (Four modes at a time over the whole stretch: three times as quick as mode by mode.)
