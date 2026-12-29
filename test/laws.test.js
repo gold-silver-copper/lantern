@@ -1,0 +1,182 @@
+// What has to be true of every song and player, whatever it sounds like.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { q } from "../music/time.js";
+import { chords, hits, join, notes, rest, stack, tape } from "../music/phrase.js";
+import { perform, song, write } from "../music/song.js";
+import { random } from "../music/random.js";
+import { bell, drums, lead, pad, pluck, reese, sub808, voice, wobble } from "../players/index.js";
+import { Renderer } from "../engine/render.js";
+import { view } from "../engine/view.js";
+
+const GENRES = ["breakcore", "dubstep", "trap"];
+const RATE = 48000;
+const of = async (genre, n) => write((await import(`../songs/${genre}.js`)).default, `${genre}/${n}`);
+const played = (made, seconds, start = 0, score = perform(made)) => {
+  const [L, R] = [new Float32Array(seconds * RATE), new Float32Array(seconds * RATE)];
+  new Renderer(score, made, start).fill(L, R);
+  return [L, R];
+};
+const rms = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); };
+
+test("time is exact, or refused", () => {
+  assert.equal(String(q(1 / 3).plus(1 / 6)), "1/2");
+  assert.equal(String(q("3/4").times(q(2 / 3))), "1/2");
+  let t = q(0);
+  for (let i = 0; i < 30000; i++) t = t.plus(1 / 12);
+  assert.ok(t.is(2500));
+  for (const bad of [NaN, Infinity, Math.PI, "x", ""]) assert.throws(() => q(bad));
+});
+
+test("notation says where it is wrong", () => {
+  assert.throws(() => notes`1:3 2:2 | 3`, /bar line at beat 5/);
+  assert.throws(() => notes`1 h:2`, /"h:2"/);
+  assert.throws(() => hits({ kick: "x-q-" }), /"q"/);
+  assert.throws(() => chords`i | viii`, /"viii"/);
+});
+
+test("cutting a phrase and joining it again is that phrase", () => {
+  const p = hits({ kick: "x---x-x-x---x---", hat: "x-3-x-x-x-x-6-x-" });
+  const seen = (x) => x.events.map((e) => `${e.at} ${e.dur} ${e.hit}`).sort();
+  assert.deepEqual(seen(join(p.slices(4))), seen(p));
+  const t = tape(p, "break");
+  for (const e of join(t.slices(8)).events) assert.ok(Math.abs(e.from - Number(e.at)) < 1e-9);
+  // Turned round twice it is as it was, a cut out of the turned one too.
+  assert.deepEqual(t.slice(1, 2).reverse().reverse().events[0], t.slice(1, 2).events[0]);
+  assert.equal(t.reverse().slice(0, 1).events[0].from, 3);
+  assert.equal(t.slice(1, 2).again(4).events.length, 4);
+});
+
+test("no edit changes how long a phrase is, but those that say so", () => {
+  const p = notes`1:3/2 3:1/2 5:2 | 6:1 -:1 2:2`;
+  for (const x of [p.reverse(), p.mirror(3), p.up(2), p.octave(1), p.again(3), p.short(1 / 2), p.loop(8), p.loud(0.5)]) assert.ok(x.len.is(8));
+  assert.ok(p.fast(2).len.is(4));
+  assert.ok(stack(p, rest(12)).len.is(12));
+});
+
+test("the same seed is the same song, and another is another", async () => {
+  for (const g of GENRES) {
+    const [a, b, c] = [perform(await of(g, 5)), perform(await of(g, 5)), perform(await of(g, 6))];
+    assert.deepEqual(view(a), view(b));
+    assert.notDeepEqual(view(a).events, view(c).events);
+    const made = await of(g, 5);
+    const [x, y] = [played(made, 3, a.sections[2].f), played(made, 3, a.sections[2].f)];
+    assert.deepEqual(x, y, `${g} sounds the same twice`);
+  }
+});
+
+test("a hundred songs of each genre are written, and lit where they were", async () => {
+  for (const g of GENRES) {
+    const names = new Set();
+    for (let n = 1; n <= 100; n++) {
+      const s = perform(await of(g, n));
+      const v = view(s);
+      names.add(v.title + v.key + v.bpm);
+      const seconds = s.sounding / RATE;
+      assert.ok(seconds > 60 && seconds < 200, `${g} ${n} lasts ${seconds} s`);
+      for (const [f, len, , what] of v.events) {
+        assert.ok(Number.isInteger(f) && len > 0 && f < s.frames);
+        if (typeof what === "number") assert.ok(what >= 16 && what <= 108, `${g} ${n}: note ${what}`);
+      }
+      for (const [, , t, a, b] of v.lit) assert.ok(v.texts[t].slice(a, b).trim().length > 0);
+    }
+    assert.ok(names.size > 95, `${g}: ${names.size} of 100 differ in name, key and pace`);
+  }
+});
+
+test("songs are sound, loud enough and not too loud, and every section is heard", async () => {
+  for (const g of GENRES) for (const n of [1, 2, 3, 4]) {
+    const made = await of(g, n);
+    const score = perform(made);
+    const player = new Renderer(score, made);
+    const levels = [];
+    for (const s of score.sections) {
+      const [L, R] = [new Float32Array(s.n), new Float32Array(s.n)];
+      player.fill(L, R);
+      for (let i = 0; i < s.n; i++) if (!(Math.abs(L[i]) <= 0.9 && Math.abs(R[i]) <= 0.9)) assert.fail(`${g} ${n}, ${s.name}: a sample of ${L[i]}, ${R[i]}`);
+      levels.push([s.heat, 20 * Math.log10(Math.max(rms(L), rms(R)))]);
+    }
+    const what = `${g} ${n}: ${levels.map(([h, l]) => `${h}: ${l.toFixed(1)}`).join(", ")}`;
+    for (const [, l] of levels) assert.ok(l > -38 && l < -6, what);
+    const mean = (all) => all.reduce((a, [, l]) => a + l, 0) / all.length;
+    assert.ok(mean(levels.filter(([h]) => h >= 0.9)) > mean(levels.filter(([h]) => h <= 0.4)) + 4, `the hot is louder than the cool. ${what}`);
+  }
+});
+
+test("dubstep's voices never sound together", async () => {
+  for (let n = 1; n <= 40; n++) {
+    const s = perform(await of("dubstep", n));
+    const p = ["wub", "growl", "bark"].map((x) => s.players.indexOf(x));
+    const all = s.events.filter((e) => p.includes(e.p));
+    for (let i = 1; i < all.length; i++) if (all[i].p !== all[i - 1].p) assert.ok(all[i].f >= all[i - 1].f + all[i - 1].n - 2, `song ${n} at ${all[i].f}`);
+  }
+});
+
+test("breakcore keeps its first and third beat however wild it is cut", async () => {
+  for (let n = 1; n <= 20; n++) {
+    const s = perform(await of("breakcore", n));
+    const drums = s.players.indexOf("drums");
+    const worst = s.sections.find((x) => x.name === "worse");
+    const starts = new Set(s.events.filter((e) => e.p === drums).map((e) => e.f));
+    for (let b = 0; b < worst.bars - 1; b++) for (const beat of [0, 1]) {
+      const at = worst.f + (b + beat / 4) * s.perBar;
+      assert.ok([-1, 0, 1].some((d) => starts.has(Math.round(at) + d)), `song ${n}, bar ${b}, beat ${beat + 1}`);
+    }
+  }
+});
+
+test("pitched players are in tune", () => {
+  const all = { sub808: sub808({ drive: 0.5, octave: 3 }), reese: reese({ detune: 0, octave: 3, open: 8000 }), bell: bell("keys"), lead: lead({ detune: 0, echo: -60 }), pad: pad({ detune: 0 }), pluck: pluck({ octave: 3 }), voice: voice("ah", { octave: 3 }), wobble: wobble("deep", { octave: 3 }) };
+  for (const [name, p] of Object.entries(all)) {
+    const strip = { ...p, duck: 0, room: -60, echo: -60 };
+    const made = song({ bpm: 60, key: "a minor", players: { x: strip } }, function* () { yield { bars: 1, heat: 0.7, x: notes`1:4` }; });
+    const [L] = played(made, 2);
+    // The fundamental, by the strongest of sines a few cents apart.
+    const want = 440 * 2 ** (p.octave - 4);
+    let [best, at] = [0, 0];
+    for (let c = -60; c <= 60; c += 2) {
+      const w = (2 * Math.PI * want * 2 ** (c / 1200)) / RATE;
+      let [a, b] = [0, 0];
+      for (let i = 12000; i < 84000; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - 12000)) / 72000); a += L[i] * Math.cos(w * i) * h; b += L[i] * Math.sin(w * i) * h; }
+      if (a * a + b * b > best) [best, at] = [a * a + b * b, c];
+    }
+    assert.ok(Math.abs(at) <= 8, `${name} is ${at} cents off`);
+  }
+});
+
+test("a wobble's mouth turns as often as it is asked", () => {
+  for (const turns of [1, 2, 3, 4]) {
+    const made = song({ bpm: 120, key: "e minor", players: { x: wobble("deep", { sub: 0 }) } }, function* () { yield { bars: 1, x: notes(`1:4*${turns}`) }; });
+    const [L] = played(made, 2);
+    // Brightness, a hundred times a second, and how often it swells the most (two beats a second).
+    const bright = Array.from({ length: 190 }, (_, k) => { let s = 0; for (let i = k * 480 + 1; i < k * 480 + 960; i++) s += (L[i] - L[i - 1]) ** 2; return Math.sqrt(s); });
+    const mean = bright.reduce((a, b) => a + b) / bright.length;
+    const swell = (f) => Math.hypot(...[Math.cos, Math.sin].map((g) => bright.reduce((s, b, k) => s + (b - mean) * g(2 * Math.PI * f * k / 100), 0)));
+    const often = Array.from({ length: 80 }, (_, i) => 1 + i / 4).sort((a, b) => swell(b) - swell(a))[0];
+    assert.ok(Math.abs(often - 2 * turns) <= 0.25, `asked for ${2 * turns} a second, it swells ${often} times`);
+  }
+});
+
+test("a place gone to sounds as when it is played to", async () => {
+  for (const g of GENRES) {
+    const made = await of(g, 3);
+    const score = perform(made);
+    const at = score.sections[3].f;
+    const [a] = played(made, 2, at, score);
+    const through = new Renderer(score, made);
+    through.fill(new Float32Array(at), new Float32Array(at));
+    const [L, R] = [new Float32Array(2 * RATE), new Float32Array(2 * RATE)];
+    through.fill(L, R);
+    assert.ok(Math.abs(20 * Math.log10(rms(a) / rms(L))) < 1, `${g}: ${rms(a)} and ${rms(L)}`);
+  }
+});
+
+test("what a song says wrong is said back", () => {
+  const with_ = (section, players = { drums: drums() }) => () => perform(song({ players }, function* () { yield section; }));
+  assert.throws(with_({ bars: 4, drum: rest(4) }), /nobody is called "drum" \(there are drums\)/);
+  assert.throws(with_({ bars: 1.5 }), /1.5 bars/);
+  assert.throws(with_({ bars: 1, drums: "x---" }), /drums is given string/);
+  assert.throws(() => perform(song({ players: {} }, function* () { for (;;) yield { bars: 4 }; })), /more than/);
+  assert.throws(() => song({ key: "h minor" }, function* () {}), /no key "h minor"/);
+  assert.equal(random("a")(), random("a")());
+});

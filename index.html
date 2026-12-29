@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eceee6">
+<meta name="description" content="Breakcore, dubstep and trap, written in JavaScript and played by it.">
+<title>lantern</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231b2a2f'/%3E%3Ccircle cx='8' cy='8' r='4' fill='%23ff6a2b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="who">
+    <h1 id="title">lantern</h1>
+    <p id="about">songs written in JavaScript</p>
+  </div>
+  <nav id="genres" aria-label="Genre"></nav>
+  <div class="deck">
+    <button id="play" class="main" type="button">Play</button>
+    <button id="next" type="button">Next song</button>
+    <label class="number">No. <input id="number" type="number" min="1" max="999999" value="1" inputmode="numeric"></label>
+    <label class="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+    <button id="save" type="button">Save as WAV</button>
+  </div>
+</header>
+<section id="form" aria-label="The song's sections"></section>
+<canvas id="lanes" aria-hidden="true"></canvas>
+<main>
+  <div class="bar">
+    <p id="say" role="status">Play it, then change the text: you hear it from the next bar.</p>
+    <button id="revert" type="button" hidden>Undo my changes</button>
+  </div>
+  <div id="editor"><div class="sheet">
+    <pre id="shown" aria-hidden="true"></pre>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="The song's text"></textarea>
+  </div></div>
+</main>
+<footer><span id="health"></span><span class="keys">Alt+P plays, Alt+N next</span></footer>
+<script type="module" src="studio/app.js"></script>
+</body>
+</html>

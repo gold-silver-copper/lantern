@@ -1,0 +1,238 @@
+// The page's side of the sound: it opens versions of a song in the sandbox,
+// hands their ports to the worklet, and lets a new one take over on a bar.
+
+const FILES = [
+  "music/index.js", "music/time.js", "music/random.js", "music/phrase.js", "music/song.js",
+  "players/index.js", "players/dsp.js", "players/drums.js", "players/bass.js", "players/tone.js",
+  "engine/render.js", "engine/view.js", "engine/worker.js",
+];
+/** Seconds a version may take to answer before it is ended. */
+const PATIENCE = 5;
+/** Seconds before a bar that a version is asked to be ready for it. */
+const MARGIN = 0.6;
+
+const text = (x, most) => String(x ?? "").slice(0, most);
+const number = (x, a, b) => (typeof x === "number" && x >= a && x <= b ? x : a);
+
+/** A score as it came out of the sandbox, held to what a page can bear. */
+function checked(v) {
+  const rows = (all, most, long) => (Array.isArray(all) ? all : []).slice(0, most).filter((r) => Array.isArray(r) && r.length === long);
+  const rate = 48000;
+  const frames = number(v.frames, rate, rate * 3600);
+  const bars = number(v.bars, 1, 512);
+  return {
+    title: text(v.title, 80), bpm: number(v.bpm, 40, 320), key: text(v.key, 24), rate, frames, bars,
+    sounding: number(v.sounding, 1, frames), perBar: number(v.perBar, 1000, rate * 10),
+    players: (Array.isArray(v.players) ? v.players : []).slice(0, 16).map((p) => text(p, 24)),
+    texts: (Array.isArray(v.texts) ? v.texts : []).slice(0, 2000).map((t) => text(t, 4000)),
+    sections: (Array.isArray(v.sections) ? v.sections : []).slice(0, 128).map((s) => ({
+      name: text(s.name, 40), bar: number(s.bar, 0, 512), bars: number(s.bars, 1, 512), heat: number(s.heat, 0, 1),
+    })),
+    events: rows(v.events, 100000, 5), lit: rows(v.lit, 400000, 5),
+  };
+}
+
+export class Host {
+  /** `told` hears `{ written }`, `{ playing }`, `{ from }` (a bar), `{ fault, line }` and `{ ended }`. */
+  constructor(told) {
+    this.told = told;
+    this.versions = new Map();
+    this.next = 1;
+    this.now = null;
+    this.status = { frame: 0, have: 0, lost: 0, gaps: 0, bad: 0, peak: 0, time: 0 };
+    this.cost = null;
+    this.volume = 0.8;
+  }
+
+  async start() {
+    const files = {};
+    await Promise.all(FILES.map(async (f) => {
+      const answer = await fetch(f);
+      if (!answer.ok) throw new Error(`${f} did not load (${answer.status})`);
+      files[f] = await answer.text();
+    }));
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.hidden = true;
+    frame.title = "where songs run";
+    await new Promise((done, no) => {
+      addEventListener("message", (e) => {
+        if (e.source !== frame.contentWindow || !e.data) return;
+        if (e.data.id) this.heard(e.data);
+        else if (e.data.up) this.say({ files });
+        else if (e.data.linked) done();
+      });
+      setTimeout(() => no(new Error("the sandbox did not open")), 15000);
+      frame.src = "studio/sandbox.html";
+      this.say = (m, ports = []) => frame.contentWindow.postMessage(m, "*", ports);
+      document.body.append(frame);
+    });
+  }
+
+  /** Sound has to be asked for by a hand: called from a click. */
+  async sound() {
+    if (this.context) return;
+    if (!globalThis.AudioWorkletNode) throw new Error("this page needs https (or localhost) to make sound");
+    this.context = new AudioContext({ sampleRate: 48000, latencyHint: "playback" });
+    this.gain = new GainNode(this.context, { gain: this.volume });
+    this.gain.connect(this.context.destination);
+    await this.context.audioWorklet.addModule("engine/worklet.js");
+    this.out = new AudioWorkletNode(this.context, "lantern-out", { numberOfInputs: 0, outputChannelCount: [2] });
+    this.out.connect(this.gain);
+    this.out.port.onmessage = ({ data }) => this.reported(data);
+  }
+
+  /** Opens a version of a song. `keep` has it take over at a bar of what is heard. */
+  open(name, code, seed, { keep = false, bar = 0 } = {}) {
+    if (this.coming) this.close(this.coming.id);
+    const v = { id: this.next++, name, keep, bar, tries: 0 };
+    this.versions.set(v.id, v);
+    this.coming = v;
+    this.say({ id: v.id, name, open: code, seed });
+    this.watch(v, "it never finished writing: is there a loop without an end?");
+    return v.id;
+  }
+
+  watch(v, why) {
+    clearTimeout(v.timer);
+    v.timer = setTimeout(() => this.failed(v, why), PATIENCE * 1000);
+  }
+
+  /** Ends a version that is no use. If it was the one being heard, there is silence. */
+  failed(v, fault, line = null) {
+    if (v === this.now) { this.now = null; this.out.port.postMessage({ stop: true }); }
+    this.close(v.id);
+    this.told({ fault, line });
+  }
+
+  close(id) {
+    const v = this.versions.get(id);
+    if (!v) return;
+    clearTimeout(v.timer);
+    this.versions.delete(id);
+    if (this.coming === v) this.coming = null;
+    this.say({ id, close: true });
+    this.out?.port.postMessage({ drop: id });
+  }
+
+  heard({ id, ...m }) {
+    const v = this.versions.get(id);
+    if (!v) return;
+    if (m.fault !== undefined) {
+      if (v.done) v.done(new Error(text(m.fault, 500)));
+      else this.failed(v, text(m.fault, 500), Number.isInteger(m.line) ? m.line : null);
+    } else if (m.score) {
+      v.score = checked(m.score);
+      clearTimeout(v.timer);
+      if (v.written) { v.written(); return; }
+      this.told({ written: v.score });
+      this.begin(v);
+    } else if (m.ready) {
+      clearTimeout(v.timer);
+      this.release(v);
+    } else if (typeof m.cost === "number") this.cost = m.cost;
+  }
+
+  /** Has it render from the bar it is to take over at. */
+  begin(v) {
+    if (!this.out) return;
+    const now = this.now;
+    v.at = null;
+    if (v.keep && now && !this.status.ended) {
+      const margin = MARGIN * 2 ** v.tries * 48000;
+      const bar = Math.ceil((this.status.frame + margin) / now.score.perBar);
+      if (bar < Math.min(v.score.bars, now.score.bars)) [v.bar, v.at] = [bar, Math.round(bar * now.score.perBar)];
+      else [v.bar, v.at] = [0, null];
+    }
+    const start = Math.round(Math.min(v.bar, v.score.bars - 1) * v.score.perBar);
+    const { port1, port2 } = new MessageChannel();
+    this.out.port.postMessage({ drop: v.id });
+    this.out.port.postMessage({ add: v.id, start, port: port1 }, [port1]);
+    this.say({ id: v.id, begin: start, ahead: this.ahead ?? 6 }, [port2]);
+    this.watch(v, "it writes no sound: is one of its players stuck?");
+  }
+
+  /** It has sound in hand: when it is heard. */
+  release(v) {
+    // (Too late for its bar: a later one, and more time.)
+    if (v.at !== null && this.status.frame > v.at - 2400 && v.tries < 4) { v.tries++; this.begin(v); return; }
+    this.out.port.postMessage({ play: v.id, at: v.at });
+    if (v.at !== null) this.told({ from: v.bar + 1 });
+  }
+
+  reported(m) {
+    if (m.playing) {
+      const v = this.versions.get(m.playing);
+      if (!v) return;
+      const before = this.now;
+      this.now = v;
+      if (this.coming === v) this.coming = null;
+      if (before && before !== v) this.close(before.id);
+      this.starved = 0;
+      this.told({ playing: v.score, name: v.name });
+      return;
+    }
+    const was = this.status;
+    this.status = m;
+    if (!this.now || m.id !== this.now.id) return;
+    this.starved = m.have ? 0 : (this.starved ?? 0) + 1;
+    if (m.ended && !was.ended) this.told({ ended: true });
+    else if (!m.ended && this.starved === Math.round((PATIENCE * 48000) / 1024)) this.failed(this.now, "the song has stopped writing sound");
+  }
+
+  /** The frame being heard, between two reports too. */
+  get frame() {
+    if (!this.context || !this.now) return 0;
+    const { frame, time, ended } = this.status;
+    if (ended) return frame;
+    const late = this.context.baseLatency || 0;
+    return Math.max(0, frame + Math.min(0.1, this.context.currentTime - time) * 48000 - late * 48000);
+  }
+
+  get playing() { return this.context?.state === "running" && !!this.now; }
+
+  async pause() {
+    const { gain } = this.gain;
+    gain.setTargetAtTime(0, this.context.currentTime, 0.006);
+    await new Promise((r) => setTimeout(r, 40));
+    await this.context.suspend();
+  }
+  async resume() {
+    await this.context.resume();
+    this.gain.gain.setTargetAtTime(this.volume, this.context.currentTime, 0.006);
+  }
+  loud(x) {
+    this.volume = x;
+    if (this.context?.state === "running") this.gain.gain.setTargetAtTime(x, this.context.currentTime, 0.01);
+  }
+
+  /** The whole song as fast as it can be made: `{ chunks, rate }`. */
+  async whole(name, code, seed, progress) {
+    const id = this.next++;
+    const { port1, port2 } = new MessageChannel();
+    const chunks = [];
+    return new Promise((done, no) => {
+      const v = { id, name };
+      let last = performance.now();
+      const guard = setInterval(() => {
+        if (performance.now() - last < PATIENCE * 2000) return;
+        finish(); no(new Error("the song stopped before its end"));
+      }, 1000);
+      const finish = () => { clearInterval(guard); port1.close(); this.versions.delete(id); this.say({ id, close: true }); };
+      this.versions.set(id, v);
+      v.done = (e) => { finish(); no(e); };
+      let got = 0;
+      port1.onmessage = ({ data }) => {
+        last = performance.now();
+        if (data?.end) { finish(); done({ chunks, rate: 48000, score: v.score }); return; }
+        if (!(data?.l instanceof Float32Array) || data.l.length !== data.r?.length || got > 48000 * 3600) return;
+        chunks.push([data.l, data.r]);
+        got += data.l.length;
+        port1.postMessage(data.l.length);
+        progress?.(Math.min(1, got / (v.score?.frames ?? Infinity)));
+      };
+      v.written = () => this.say({ id, begin: 0, ahead: 4 }, [port2]);
+      this.say({ id, name, open: code, seed });
+    });
+  }
+}

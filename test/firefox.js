@@ -1,0 +1,64 @@
+// A Firefox to drive, by WebDriver BiDi: no window, no sound, a profile of its own.
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export async function firefox({ prefix = [], prefs = {} } = {}) {
+  const profile = mkdtempSync(join(tmpdir(), "lantern-"));
+  const all = {
+    "media.volume_scale": "0.0", "media.autoplay.default": 0, "browser.shell.checkDefaultBrowser": false,
+    "datareporting.policy.dataSubmissionEnabled": false, "toolkit.telemetry.reportingpolicy.firstRun": false,
+    "browser.aboutwelcome.enabled": false, "app.update.enabled": false, "remote.active-protocols": 1, ...prefs,
+  };
+  writeFileSync(join(profile, "user.js"), Object.entries(all).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join("\n"));
+  const [program, ...first] = [...prefix, "firefox"];
+  const child = spawn(program, [...first, "--headless", "--no-remote", "--profile", profile, "--remote-debugging-port", "0", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const url = await new Promise((done, no) => {
+    let said = "";
+    child.stderr.on("data", (d) => { said += d; const m = /WebDriver BiDi listening on (ws:\S+)/.exec(said); if (m) done(m[1]); });
+    child.on("exit", () => no(new Error(`firefox ended: ${said.slice(-500)}`)));
+    setTimeout(() => no(new Error(`firefox did not answer: ${said.slice(-500)}`)), 60000).unref();
+  });
+  const socket = new WebSocket(`${url}/session`);
+  await new Promise((done, no) => { socket.onopen = done; socket.onerror = no; });
+  const waiting = new Map();
+  const log = [];
+  let id = 0;
+  socket.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.type === "event") { if (m.method === "log.entryAdded") log.push(`${m.params.level}: ${m.params.text}`); return; }
+    const [done, no] = waiting.get(m.id) ?? [];
+    waiting.delete(m.id);
+    m.type === "error" ? no?.(new Error(`${m.error}: ${m.message}`)) : done?.(m.result);
+  };
+  const send = (method, params = {}) => new Promise((done, no) => { waiting.set(++id, [done, no]); socket.send(JSON.stringify({ id, method, params })); });
+  await send("session.new", { capabilities: {} });
+  await send("session.subscribe", { events: ["log.entryAdded"] });
+  const { contexts: [{ context }] } = await send("browsingContext.getTree");
+  return {
+    log,
+    go: (to) => send("browsingContext.navigate", { context, url: to, wait: "complete" }),
+    /** Runs a function in the page, as after a click, and gives what it gives. */
+    async run(f, ...args) {
+      const r = await send("script.callFunction", {
+        functionDeclaration: `async () => JSON.stringify(await (${f})(...${JSON.stringify(args)}))`,
+        target: { context }, awaitPromise: true, userActivation: true,
+      });
+      if (r.type === "exception") throw new Error(r.exceptionDetails.text);
+      return r.result.type === "string" ? JSON.parse(r.result.value) : undefined;
+    },
+    async picture(file, width = 1280, height = 800) {
+      await send("browsingContext.setViewport", { context, viewport: { width, height } });
+      await new Promise((r) => setTimeout(r, 300));
+      const { data } = await send("browsingContext.captureScreenshot", { context });
+      writeFileSync(file, Buffer.from(data, "base64"));
+    },
+    async close() {
+      const gone = new Promise((done) => child.once("exit", done));
+      await send("browser.close").catch(() => child.kill());
+      await gone;
+      rmSync(profile, { recursive: true, force: true });
+    },
+  };
+}
