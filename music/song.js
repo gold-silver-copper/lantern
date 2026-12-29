@@ -4,6 +4,7 @@
 import { ZERO, q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
+import { BEATS, grooved } from "./groove.js";
 import { MEANS, performed, temper } from "./play.js";
 
 const TONICS = { c: 0, "c#": 1, db: 1, d: 2, "d#": 3, eb: 3, e: 4, f: 5, "f#": 6, gb: 6, g: 7, "g#": 8, ab: 8, a: 9, "a#": 10, bb: 10, b: 11 };
@@ -68,7 +69,7 @@ function able(who, { can }, { how, tone, means }) {
   const none = (what, all) => { throw new RangeError(`${who} cannot be asked for ${what} (there ${all.length ? `is ${all.join(", ")}` : "are no gestures"})`); };
   for (const name of Object.keys(how ?? {})) if (!can?.[name] || name === "tone") none(`"${name}"`, Object.keys(can ?? {}).filter((x) => x !== "tone"));
   if (tone && can?.tone && !can.tone.includes(tone)) none(`"@${tone}"`, can.tone);
-  if (means && !MEANS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys(MEANS).join(", ")})`);
+  if (means && !MEANS[means] && !BEATS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys({ ...MEANS, ...BEATS }).join(", ")})`);
 }
 
 /** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. */
@@ -132,7 +133,8 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
       const end = player.rings ? len : len.minus(gap);
       const lines = line.loop(len).plain();
       for (const e of lines.events) able(`${where}: ${who}`, player, e);
-      for (const e of performed(lines, { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), flat, still }).events) {
+      const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still };
+      for (const e of grooved(performed(lines, asked), asked).events) {
         if (e.at >= end) continue;
         const at = start.plus(e.at);
         const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;
