@@ -82,7 +82,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [low, high] = [[80, 1000], [2400, 3600]].map(([p, q]) => band(hard, p, q, a, b) - band(soft, p, q, a, b));
     say(`${type}: louder by 10 dB, 3 kHz rises by`, ((10 * high) / low).toFixed(0), "13-18", "Nordenberg and Sundberg 2004");
   }
-  const people = choir().make({ rate: RATE, bpm: 120 }).people.map((p) => 100 * p.singer.off), mid = people.reduce((s, v) => s + v, 0) / people.length;
+  const people = choir().make({ rate: RATE, bpm: 120 }).people.map((p) => 100 * p.off), mid = people.reduce((s, v) => s + v, 0) / people.length;
   say("choir: scatter of pitch, cents", Math.sqrt(people.reduce((s, v) => s + (v - mid) ** 2, 0) / people.length).toFixed(0), "5-15", "Ternstrom 1993");
   for (const kind of ["shriek", "growl"]) {
     const midi = kind === "growl" ? 52 : 74, x = plays(scream(kind), { midi, seconds: 3 }), level = [];
