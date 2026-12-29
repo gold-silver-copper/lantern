@@ -30,7 +30,7 @@ export function strokes(text) {
   return riff(text.replace(/[\^_~]/g, "-").replaceAll("V", "v")).map((e) => {
     const goes = text.slice(e.src.to).replace(/[ |]/g, "").match(/^[-^_~]*/)[0];
     const bend = text[e.src.from] === "V" ? -12 : goes.includes("^") ? 1 : goes.includes("_") ? -2 : e.bend;
-    return { ...e, src: { ...e.src, text }, ...(bend && { bend }), ...(goes.endsWith("~") && { slide: true }) };
+    return { ...e, src: { ...e.src, by: "strokes", text }, ...(bend && { bend }), ...(goes.endsWith("~") && { slide: true }) };
   });
 }
 const inFours = (text) => text.replace(/(.{16})(?=.)/g, "$1 ");
@@ -173,7 +173,7 @@ export function drummer(rand, line, { snare = "--------X-------", top = "x---x--
   }));
 }
 /** A kick wherever a low string is struck. */
-export const feet = (line) => line.map(({ at, dur, src, semis = 0, vel, mute }) => (semis > 15 ? null : { at, dur, src, hit: "kick", vel: mute ? 0.72 : Math.max(0.85, vel) }));
+export const feet = (line) => line.map(({ at, src, semis = 0, vel, mute }) => (semis > 15 ? null : { at, dur: q(1 / 4), src, hit: "kick", vel: mute ? 0.72 : Math.max(0.85, vel) }));
 
 /**
  * Beats kept for so many bars each, `[beat, bars]`: a crash where one begins and one

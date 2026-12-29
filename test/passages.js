@@ -6,7 +6,7 @@ import { guitar, violin, wobble } from "../players/index.js";
 import { spectrum } from "./like.js";
 
 export const RATE = 48000, SECONDS = 16;
-const CAN = { violin: violin().can, wobble: wobble().can, guitar: guitar("lead").can };
+const CAN = { violin: violin().can, wobble: wobble().can, guitar: guitar("lead").can, riff: guitar("black").can };
 /** Who is meant in a song: his seat, if one plays there who can what `name` can and `also` holds. */
 const seat = (made, name, also = () => true) => Object.keys(made.players).find((who) => made.players[who].can === CAN[name] && also(who, made));
 
@@ -19,7 +19,7 @@ const WHERE = [
   ["black-metal", "violin", (who, made) => solo(who) && made.players[who].octave === 4, /one alone|a fire/, 1],
   ["dubstep", "wobble", (who) => !/drums|low/.test(who), /^drop$|turned about|all of it/, 6],
   ["black-metal", "guitar", (who, made) => solo(who) && made.players[who].trim === LEAD, /one alone|rain/, 4],
-  ["black-metal", "guitar", (who) => who === "left", /^wind$|all of it|the tune/, 2],
+  ["black-metal", "riff", (who) => who === "left", /^wind$|all of it|the tune/, 2],
 ];
 
 /** The passages, from songs of number `first` on: each from another song, `{ genre, n, name, who, start, made }`. */

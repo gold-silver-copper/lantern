@@ -3,6 +3,7 @@
 // own without passing the page, so a page that is busy cannot hold it up.
 
 import { perform, write } from "../music/song.js";
+import { written } from "../music/written.js";
 import { RATE } from "./bars.js";
 import { Renderer } from "./render.js";
 import { view } from "./view.js";
@@ -63,6 +64,8 @@ addEventListener("message", async ({ data, ports }) => {
   [page] = ports;
   try {
     song = write((await import(url)).default, data.seed);
+    // (Asked only for the song's own text, it plays nothing.)
+    if (data.writes) { page.postMessage({ text: written(song) }); return; }
     score = perform(song);
     page.onmessage = begin;
     page.postMessage({ score: view(score) });
