@@ -61,7 +61,9 @@ export function moves(meter) {
     reaches: one((notes, n) => { const long = longest(notes); return notes.map((x) => (x === long ? { ...x, degree: x.degree + n } : x)); }),
     leads: one((notes, _, { x, k }) => {
       const to = firstOf(x, k + 1, meter), last = notes.at(-1), gap = to - last.degree;
-      return split(notes, last, last.degree, to - (Math.sign(gap) || 1));
+      // (From the near side of where it goes; or, if it stands there already, from beyond.)
+      const side = Math.sign(gap) || 1, from = to - side;
+      return split(notes, last, last.degree, from === last.degree ? to + side : from);
     }),
     turns: one((notes) => notes.map((n) => ({ ...n, degree: 2 * notes[0].degree - n.degree }))),
     goesBack: one((notes) => { const end = notes.at(-1).at + notes.at(-1).long; return notes.map((n) => ({ ...n, at: end - n.at - n.long })).reverse(); }),
@@ -211,8 +213,8 @@ export function aching(line, { way, meter, wants, middle = 8 }) {
   x -= 0.6 * (tops.length - 1) + (tops[0].at < line.len / 2 ? 0.8 : 0);
   x -= 7 * Math.max(0, steps.filter((s) => s === 0).length / steps.length - 0.22) + 1.2 * steps.filter((s) => Math.abs(s) > 5).length;
   steps.slice(0, -1).forEach((s, i) => { if (Math.abs(s) >= 3) x += Math.sign(steps[i + 1]) === -Math.sign(s) && Math.abs(steps[i + 1]) <= 2 ? 0.4 : -0.6; });
-  // (Quick notes that only say the same again are a stutter.)
-  x -= 0.7 * steps.filter((s, i) => s === 0 && (notes[i].dur <= 1 / 2 || notes[i + 1].dur <= 1 / 2)).length;
+  // (Under this wrist a note said twice in a bar is one note, and a quick one a stutter.)
+  x -= 0.6 * steps.filter((s, i) => s === 0 && notes[i + 1].at % meter !== 0).length;
   x -= 1.6 * Math.abs(notes.length / BARS - wants) + 0.35 * Math.max(0, Math.abs(mean(d) - middle) - 1);
   // Bars that go alike, and one or two that do not.
   const goes = Array.from({ length: BARS }, (_, b) => notes.filter((e) => e.at >= b * meter && e.at < (b + 1) * meter).map((e) => e.at % meter).join());
@@ -222,7 +224,7 @@ export function aching(line, { way, meter, wants, middle = 8 }) {
   x += 0.45 * Math.min(4, alike) - (wants > 1.8 && alike > 5 ? 1.5 : 0);
   // What a bar begins with stands on its chord, or leans on it from one step over.
   for (const e of notes) if (e.at % meter === 0) { const off = chordAt(way, e.at).map((c) => mod(e.degree - c, 7)); x += off.includes(0) ? 0.35 : off.includes(1) ? 0.05 : -0.7; }
-  return x + (mod(d.at(-1) - 1, 7) === 0 ? 1.2 : 0);
+  return x + (mod(d.at(-1) - 1, 7) === 0 ? 2.5 : 0);
 }
 
 /** How good a ground is under a tune: it has the tune's notes, sets out from home, goes somewhere and does not run. */
@@ -238,7 +240,7 @@ export function pounding(line, wants) {
   for (const e of line.events) if (e.hit !== "kick") at.set(String(e.at), (at.get(String(e.at)) ?? 0) + 1);
   const plates = line.events.filter((e) => PLATES.includes(e.hit)).length / line.len, snares = strokesOf(line, "snare").length / line.len;
   return -1.8 * Math.abs(line.events.length / line.len - wants) - 3 * [...at.values()].filter((n) => n > 2).length + (line.events.some((e) => e.at.n === 0 && e.hit === "kick") ? 1 : -1)
-    + (has("snare") ? 1 : -2) + (has("kick") ? 0 : -3) + (plates >= 0.5 && plates <= 2 ? 1 : -1) - (snares > 1 && wants < 3.5 ? 2 : 0);
+    + (has("snare") ? 1 : -2) + (has("kick") ? 0 : -3) + (plates >= 0.5 && plates <= 2 ? 1 : -1) - (snares > 1 && wants < 3.5 ? 2 : 0) - 3 * Math.max(0, snares - 2);
 }
 
 // ---- The life ----
@@ -288,10 +290,13 @@ function formed(rand, kind, { meter, bpm, slow }) {
   const long = kind === "depressive" && meter === 4 ? 8 : 16;
   let scenes = ACTS.flatMap((act) => (act === "HOME" ? "home" : rand.pick(FORMS[kind][act])).split(" ").map((word) => ({ word, act, bars: word === "storm" || (word === "crawl" && kind !== "raw") ? long : LONG[word] ?? 8 })));
   const seconds = (s) => (s.bars * meter * 60) / bpm / (s.word === "crawl" ? slow : 1), inner = (s) => s.act === "WEAR" || s.act === "GROW";
+  // Too long a song says a storm once, a quiet scene by half, and then leaves one out: last of all where the tune is rewritten.
+  const twin = (s) => scenes.filter((o) => o.act === s.act).length > 1;
   while (sum(scenes.map(seconds)) > 220) {
-    const wide = scenes.filter((s) => inner(s) && s.bars === 16).sort((a, b) => seconds(b) - seconds(a))[0], spare = scenes.find((s) => inner(s) && scenes.filter((o) => o.act === s.act).length > 1) ?? scenes.find((s) => s.bars === 8 && s.word !== "ruin" && !inner(s));
-    if (!wide && !spare) break;
-    scenes = wide ? scenes.map((s) => (s === wide ? { ...s, bars: 8 } : s)) : scenes.filter((s) => s !== spare);
+    const less = scenes.find((s) => inner(s) && s.bars === 16) ?? scenes.findLast((s) => s.bars === 8 && ["BACK", "LEAVE", "OPEN"].includes(s.act) && ["alone", "still", "fire"].includes(s.word));
+    const spare = scenes.find((s) => !inner(s) && s.word !== "ruin" && twin(s)) ?? scenes.find((s) => inner(s) && twin(s));
+    if (!less && !spare) break;
+    scenes = less ? scenes.map((s) => (s === less ? { ...s, bars: s.bars / 2 } : s)) : scenes.filter((s) => s !== spare);
   }
   return scenes;
 }
@@ -312,8 +317,11 @@ function riff(rand, meter) {
   return noted([...four, ...four.slice(0, 3), [{ degree: 2, long: 1 }, { degree: 1, long: meter - 1 }]], meter);
 }
 
-/** So many rewritings among so many passes: few at first, and then it rushes. */
-const rushing = (many, passes) => { const w = Array.from({ length: passes }, (_, i) => (i + 1) ** 1.4); return w.map((x) => Math.max(1, Math.round((many * x) / sum(w)))); };
+/** So many rewritings among so many passes: few at first, and then it rushes; but never more at once than one can follow. */
+function rushing(many, passes, most) {
+  const w = Array.from({ length: passes }, (_, i) => (i + 1) ** 1.4);
+  return w.map((x) => Math.min(most, Math.max(1, Math.round((many * x) / sum(w)))));
+}
 
 /** A line written down again as it is now, so that it can be read: bars of notes and rests. */
 export function spelt(line, meter) {
@@ -358,7 +366,7 @@ export function life(rand) {
   // What has been done over and over is left alone for a while.
   const often = new Map(), fresh = (rules) => rules.filter((x) => (often.get(x.name) ?? 0) < 3), storms = [];
   const full = first.events.length / BARS, ends = Math.min(4.2, full * rand.between(1, 1.35)), left = scenes.filter((s) => s.act === "WEAR"), right = scenes.filter((s) => s.act === "GROW");
-  const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left)), grows = rushing(rand.int(15, 20), passes(right));
+  const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left), 5), grows = rushing(rand.int(15, 20), passes(right), 8);
   /** One of the voices rewritten so many times, about so far each time. */
   const goes = (voice, many, { rules, good, env = {}, far = 0.07, near = [0.01, 0.4], tries = 12 }) => {
     const all = grown(rand, "now", { env: { now: now[voice], ...env }, way: way(now.ground), moves: MOVES[voice], rules, many: many + 1, near, reach: far * many, good, tries, habits, learnt: learnt[voice] });

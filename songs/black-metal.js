@@ -64,17 +64,17 @@ export default function blackMetal(rand) {
     // The bass, all by itself under the hats: it has not forgotten.
     bones: ([p]) => ({ name: "bones", heat: 0.4, over: p.way, bass: read(p.first).octave(under), drums: join(rest(2 * meter), hits({ hat: "x---" }).loop(meter), hits({ snare: "x-xx" }).loop(meter)) }),
     fire: ([p]) => ({ name: "a fire", heat: 0.4, over: p.way, strum: strummed(p.way, "x---x-x-x-x-x-x-"), solo: read(p.tune).means("aches"), clean: ghosts(p) }),
-    gate: ([p]) => ({ name: "at the gate", heat: 0.5, over: p.way, clean: arp(p.way), bed: p.way, drums: later(skins(p.tune, meter)), bell: toll.lasting(half) }),
+    gate: ([p]) => ({ name: "at the gate", heat: 0.5, over: p.way, clean: far(p), bed: p.way, drums: later(skins(p.tune, meter)), bell: toll.lasting(half) }),
 
     // ---- They walk ----
-    walk: ([p]) => ({ name: "the tune", heat: 0.62, over: p.way, left: picked(read(p.tune)), right: later(picked(read(p.second))), bass: deep(p.way), drums: beats(p), bed: p.way, clean: p.lost.events.length > 0 && ghosts(p) }),
-    // (The wall is kept for the storm.)
-    // The folk of it first; then they put down the strings they strummed, and the wall is under the tune.
+    // (One guitar at one side, half shut, a bass and a drummer: the other side, the wall and the light are kept for the storm.)
+    walk: ([p]) => ({ name: "the tune", heat: 0.52, over: p.way, left: picked(read(p.tune)), sweep: { left: [0.7, 0.82] }, bass: deep(p.way), drums: beats(p), clean: p.lost.events.length > 0 && ghosts(p) }),
+    // The folk of it first; then they put down the strings they strummed, and one alone has the tune over the wall.
     dance: ([p]) => ({
-      name: "the tune", heat: 0.64, over: p.way, left: read(p.tune), bass: deep(p.way, "lilt"), drums: beats(p), strum: join(p.way.struck("x-".repeat(meter)).loop(half), rest(half)),
-      right: later(read(p.second)), chords: later(strummed(fifths(p.way), "x---x-x-x---x-x-")), solo: later(read(p.tune)).loud(0.7).means("sings"),
+      name: "the tune", heat: 0.52, over: p.way, left: join(read(p.tune).take(half), rest(half)), bass: deep(p.way, "lilt"), drums: beats(p), strum: join(p.way.struck("x-".repeat(meter)).loop(half), rest(half)),
+      chords: later(strummed(fifths(p.way), "x---x-x-x---x-x-")), solo: later(read(p.tune)).loud(0.7).means("sings"),
     }),
-    sworn: ([p]) => ({ name: "sworn", heat: 0.66, over: p.way, left: read(p.tune), right: read(p.second), chords: later(fifths(p.way)), bass: deep(p.way, "held"), oath: read(p.tune).octave(-1), drums: join(skins(p.tune, meter).take(half), beats(p).skip(half)) }),
+    sworn: ([p]) => ({ name: "sworn", heat: 0.56, over: p.way, left: read(p.tune), right: read(p.second), chords: later(fifths(p.way)), bass: deep(p.way, "held"), oath: read(p.tune).octave(-1), drums: join(skins(p.tune, meter).take(half), beats(p).skip(half)) }),
     climb: ([p]) => ({
       name: "nearer", heat: 0.75, over: p.way, left: picked(read(p.tune)), right: picked(read(p.second)), chords: p.way, bass: deep(p.way, "walk"), bed: p.way, air: later(hits({ rise: "x" }, half)),
       drums: join(skins(p.tune, meter).take(7 * meter), hits({ snare: "xxxx" }).loop(meter)), sweep: { left: [0.6, 1], drums: [0.6, 1] },

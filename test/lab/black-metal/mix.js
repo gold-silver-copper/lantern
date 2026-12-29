@@ -28,9 +28,14 @@ for (const n of numbers) {
     const by = (test) => mean(loud.filter((_, i) => test(score.sections[i].heat)));
     // (What a song walks up to has to be heavier than the walk.)
     const [walk, storm] = [["the tune"], ["all of it"]].map((names) => Math.max(...score.sections.map((x, i) => (names.includes(x.name) ? loud[i] : -99))));
+    // What a storm has that a walk has not: dB louder, wider (side against mid, 250 Hz to 8 kHz), brighter (2 to 8 kHz against 120 to 1000).
+    const of = (names) => { const x = score.sections.filter((x) => names.includes(x.name)); if (!x.length) return null; const ms = x.map((x) => measure(L.subarray(x.f, x.f + x.n), R.subarray(x.f, x.f + x.n))), power = (m, a, b) => db(m.bands.slice(a, b).reduce((t, v) => t + 10 ** (v / 10), 0)); return { level: mean(ms.map((m) => m.level)), wide: mean(ms.map((m) => mean(m.wide.slice(3, 8)))), bright: mean(ms.map((m) => power(m, 6, 8) - power(m, 2, 5))) }; };
+    const [calm, wild] = [of(["the tune"]), of(["all of it"])], more = calm && wild ? ["level", "wide", "bright"].map((k) => `${k} ${(wild[k] - calm[k]).toFixed(1)}`).join(", ") : "";
+    if (more) (v.more ??= []).push(["level", "wide", "bright"].map((k) => wild[k] - calm[k]));
     v.all.push(row);
-    console.log(`${`${n} ${score.kind} ${v.name}`.padEnd(28)}${show(row)}\n    hot over cool ${(by((h) => h >= 0.9) - by((h) => h <= 0.4)).toFixed(1)}, storm over walk ${walk > -99 && storm > -99 ? (storm - walk).toFixed(1) : "-"}: ${score.sections.map((x, i) => `${x.name} ${loud[i].toFixed(1)}`).join(", ")}`);
+    console.log(`${`${n} ${score.kind} ${v.name}`.padEnd(28)}${show(row)}\n    hot over cool ${(by((h) => h >= 0.9) - by((h) => h <= 0.4)).toFixed(1)}, storm over walk ${walk > -99 && storm > -99 ? (storm - walk).toFixed(1) : "-"}; ${more}: ${score.sections.map((x, i) => `${x.name} ${loud[i].toFixed(1)}`).join(", ")}`);
   }
 }
 for (const v of both) console.log(`${`mean ${v.name}`.padEnd(28)}${show(v.all[0].map((_, i) => mean(v.all.map((row) => row[i]))))}`);
 console.log(`cost: ${(mean(both[1].all.map((x) => x[0])) / mean(both[0].all.map((x) => x[0]))).toFixed(2)} times base`);
+for (const v of both) if (v.more) console.log(`${v.name}: a storm is ${["louder", "wider", "brighter"].map((k, i) => `${k} by ${mean(v.more.map((x) => x[i])).toFixed(1)} dB`).join(", ")} than a walk, in ${v.more.length} songs`);
