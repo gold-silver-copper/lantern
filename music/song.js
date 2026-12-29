@@ -1,7 +1,7 @@
 // A song: who plays, and a generator that yields its sections. `perform` makes
 // it a score, which is what an engine plays: every event at its frame.
 
-import { ZERO, q } from "./time.js";
+import { q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
 import { notebook } from "./rules.js";

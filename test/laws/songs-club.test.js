@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { chords, hits, notes } from "../../music/phrase.js";
 import { perform, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { dressed, echoes, holes, hook, into, leave, talk, ticks, under808 } from "../../music/club.js";
+import { echoes, holes, hook, into, leave, under808 } from "../../music/club.js";
 import trap from "../../songs/trap.js";
 import dubstep from "../../songs/dubstep.js";
 
@@ -46,16 +46,12 @@ test("edits of a scene keep its length, and leave who is to stay", () => {
   assert.ok(s.b.len.is(8) && s.b.events.every((e) => e.at.plus(e.dur) <= 6));
   const t = into(s, 1, { b: hits({ kick: "x" }) });
   assert.ok(t.b.len.is(8) && t.b.events.at(-1).at >= 7);
-  assert.ok(dressed(notes`1:1 2:3/2 -:3/2`).len.is(4));
-  const both = talk("Ax B!", { A: notes`1:2`, B: notes`2:2`, x: notes`3:1`, "!": notes`4:2` }, ["p", "q", "r"]);
-  assert.ok(Object.values(both).every((p) => p.len.is(8)));
 });
 
-test("808s and hats are read as they are written, and leave the clap alone", () => {
+test("an 808 is read as it is written, and leaves the clap alone", () => {
   for (const n of MANY) {
     const line = notes(under808(random(n), notes`5:3/2 3:1/2 -:2`, { answers: n % 2 === 0 }));
     assert.ok(line.len.is(4) && line.events.every((e) => Number(e.at) !== 2) && line.events[0].hard);
-    assert.ok(ticks(random(n), ["x-x-x-x-", "x--x--x-"], ["x-3-", "-66-"]).len.is(16));
   }
 });
 

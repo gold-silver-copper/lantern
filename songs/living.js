@@ -101,7 +101,7 @@ const LEADS = {
   clock: [[piano({ level: -2 }), 36, 100], [clarinet({ level: -3 }), 50, 91], [violin({ level: -3 }), 55, 98], [oboe({ level: -4 }), 58, 91]],
 };
 const OTHERS = [[marimba({ level: -6, octave: 4 }), 45, 96], [harp({ level: -5, octave: 4 }), 36, 100], [bell("glass", { level: -7 }), 48, 100], [clean({ level: -6, octave: 4 }), 40, 88], [cello({ level: -5, octave: 3 }), 36, 81], [piano({ level: -6 }), 36, 100]];
-const BEDS = [haze("warm", { level: -11 }), haze("strings", { level: -11 }), haze("glass", { level: -11 }), choir({ level: -12 }), strings("viola", { level: -11, octave: 3 })];
+const BEDS = [haze("warm", { level: -11 }), haze("strings", { level: -11 }), haze("glass", { level: -11 }), choir({ level: -10.5, singers: 2 }), strings("viola", { level: -11, octave: 3 })];
 
 /** A slow line that goes the other way: of each chord the note nearest to the last, and not the tune's. */
 const counter = (way, t) => {
@@ -158,6 +158,8 @@ export default function living(rand) {
     const all = { other: () => answers(rand.fork(`a${g.n}`), tune, way, { step: g.n % 2 ? 1 / 2 : 1 / 4, up: g.n % 3 ? 7 : 0 }).means("speaks"), bed: () => way, second: () => counter(way, tune) };
     return { over: way, up: g.up, tune: played(tune), ...Object.fromEntries(arrive.slice(0, Math.max(1, crowd)).flat().map((who) => [who, who in all ? all[who]() : under[who]])) };
   };
+  /** Those without whom it moves faster, or two can be told apart. */
+  const bare = { bed: null, second: null };
   /** The tune where the bass is. */
   const deep = (t, g) => (kind.sings ? kind.sings(t, { low: g.voices.low.line }) : t.octave(1)).means("speaks");
 
@@ -189,7 +191,7 @@ export default function living(rand) {
       yes: (step) => vote(step, true), no: (step) => vote(step, false),
       kept: ({ was, now }) => ({ ...newest({ name: now.name, heat: heat(now), ...together(now) }, BARS.kept[small], was, now), air: now.crowd > 3 ? boom : null }),
       born: ({ was, now }) => ({ ...newest({ name: now.name, heat: heat(now), ...together(now) }, BARS.born[small], was, now), air: boom }),
-      quick: ({ was, now }) => { const all = together(now); return newest({ name: now.name, heat: heat(now), ...all, beat: all.beat?.means("drives") }, BARS.quick[small], was, now); },
+      quick: ({ was, now }) => { const all = together(now); return newest({ name: now.name, heat: heat(now), ...all, ...bare, beat: all.beat?.means("drives") }, BARS.quick[small], was, now); },
       // All of them go along with it for two bars, and stop.
       regret: ({ now, may }) => { const { line, way } = compared(now, may, 8); return hush({ name: `it ${may.by.name}? no`, bars: 4, heat: Math.max(0.5, heat(now)), ...together(now, { tune: line.loop(32), way }) }, 14, 2); },
       // A beat of it again and again, then half of it, then less.
@@ -204,15 +206,15 @@ export default function living(rand) {
         const bars = BARS.turned[small], { low: floor_, ...all } = together(now, { crowd: Math.max(3, now.crowd) }), from = bars < 8 ? differ(was.line, now.line, 16) : 0, till = bars < 8 ? 32 : 16;
         const sung = deep(now.line, now), slow = counter(now.way, now.line), upper = now.voices.low.line.loop(32).map(({ at, dur, vel, src }) => ({ at, dur, vel, src, degree: soundsAt(slow, at).degree, means: "speaks" }));
         const swapped = Object.fromEntries(band.filter((who) => who !== "beat" && (who === "low" || all[who] === floor_)).map((who) => [who, join(sung.take(till), floor_.loop(32).skip(till))]));
-        return { ...lines({ ...all, ...swapped, tune: join(upper.take(till), all.tune.skip(till)), beat: all.beat?.means("drags"), other: null }, (line) => line.loop(32).slice(from, from + 4 * bars)), name: `the other way round: ${now.name}`, bars, heat: 0.78, air: boom };
+        return { ...lines({ ...all, ...bare, ...swapped, tune: join(upper.take(till), all.tune.skip(till)), beat: all.beat?.means("drags"), other: null }, (line) => line.loop(32).slice(from, from + 4 * bars)), name: `the other way round: ${now.name}`, bars, heat: 0.78, air: boom };
       },
       // The one, the other, in turns, and in shorter and shorter ones, until they speak at once.
       parted: ({ was, two }) => {
         const [a, b] = two, turns = small ? [[0, 8], [8, 12], [12, 14]] : [[0, 4], [4, 6]], still = (line, from, to) => rest(to - from), of = (line, from, to) => line.slice(from, to);
         const trade = (one, two_) => join(turns.map(([from, to]) => [one(a.line, from, to), two_(b.line, from, to)]), (one === of ? a : b).line.skip(28)), way = join(turns.map(([from, to]) => [a.way.slice(from, to), a.way.slice(from, to)]), a.way.skip(28));
-        return { ...together(was, { way, tune: trade(of, still).loop(32), crowd: Math.max(2, was.crowd) }), name: `it ${a.by.name}; it ${b.by.name}`, bars: BARS.parted[small], heat: 0.68, other: trade(still, of).means("sings"), second: null, air: rise(4 * BARS.parted[small] - 16) };
+        return { ...together(was, { way, tune: trade(of, still).loop(32), crowd: Math.max(2, was.crowd) }), name: `it ${a.by.name}; it ${b.by.name}`, bars: BARS.parted[small], heat: 0.68, other: trade(still, of).means("sings"), ...bare, air: rise(4 * BARS.parted[small] - 16) };
       },
-      met: ({ now, two: [a, b] }) => ({ ...together(now, { tune: a.line }), name: "and they fit", bars: 8, heat: 0.94, other: played(b.line), air: boom }),
+      met: ({ now, two: [a, b] }) => ({ ...together(now, { tune: a.line }), name: "and they fit", bars: 8, heat: 0.94, other: played(b.line), second: null, air: boom }),
       alone: ({ now }) => { const ends = (line) => join(line.take(8), line.skip(24)); return quiet(ends(now.way), { name: "alone with it", up: now.up, bed: null, other: ends(now.line).means("aches"), air: rise(0), gap: 1 }); },
       // As it was, in the world it has made; and then what it became over it.
       home: () => {

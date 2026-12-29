@@ -49,6 +49,8 @@ test("a rule that is taken away is never used, and one that is changed is heard"
         const [name] = [...used(own.made, voice)].filter((x) => x in rules[voice]);
         if (!name) continue;
         const { [name]: gone, ...left } = rules[voice], without = await song(genre, n, { rules: { ...rules, [voice]: left } });
+        // (A song that was only remembered would have used none, and proved nothing.)
+        assert.ok(without.made.book.lives.length, `${genre} ${n} was not written anew`);
         assert.ok(!used(without.made, voice).has(name), `${genre} ${n}: ${voice} still "${name}"`);
         const other = Object.entries(left).find(([, text]) => text.startsWith("x → "));
         if (other && differ(own.score, (await song(genre, n, { rules: { ...rules, [voice]: { ...rules[voice], [name]: other[1] } } })).score)) heard++;
