@@ -6,16 +6,21 @@ import { MEANS, performed } from "../../music/play.js";
 import { random } from "../../music/random.js";
 import { perform, song, write } from "../../music/song.js";
 import { asks } from "../../players/dsp.js";
-import { guitar, piano, violin, wobble } from "../../players/index.js";
+import * as PLAYERS from "../../players/index.js";
+import { SONGS } from "../../songs/index.js";
 
-const TAUGHT = { violin: violin(), wobble: wobble(), guitar: guitar("lead") };
-const GENRES = ["baroque", "dubstep", "black-metal"];
+const { violin } = PLAYERS, untaught = PLAYERS.player(() => ({ note() {}, run() {} }));
+
+/** One of each family that says what it can do. */
+const TAUGHT = Object.fromEntries(Object.entries(PLAYERS).filter(([name]) => !["player", "Poly"].includes(name)).map(([name, make]) => [name, name === "guitar" ? make("lead") : make()])
+  .filter(([, { can }], i, all) => can && all.findIndex(([, other]) => other.can === can) === i));
+const GENRES = SONGS.filter((x) => x.numbered).map((x) => x.file);
 const one = (x, line, more = {}) => perform(song({ bpm: 120, players: { x } }, function* () { yield { bars: 2, x: line, ...more }; }));
 const gestures = ({ can }) => Object.keys(can).filter((name) => name !== "tone");
 
 test("nobody is asked for what he does not say he can do", () => {
   assert.throws(() => one(violin(), notes`1:4`.how({ open: [1] })), /x cannot be asked for "open" \(there is force, bright, rock\)/);
-  assert.throws(() => one(piano(), notes`1:4`.how({ rock: [1] })), /no gestures/);
+  assert.throws(() => one(untaught, notes`1:4`.how({ rock: [1] })), /no gestures/);
   assert.throws(() => one(violin(), notes`1:4@squeal`), /"@squeal"/);
   assert.throws(() => one(violin(), notes`1:4`.means("cheese")), /there is sings/);
   one(violin(), notes`1:4@pizz | 2:4`.how({ rock: [0, 1] }));
@@ -76,18 +81,18 @@ test("a gesture of nothing is no gesture, and one is heard", () => {
 
 test("who performs keeps the notes, asks only for what can be done, and leaves alone what was drawn by hand", () => {
   const line = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2`, over = chords`i | iv`;
-  for (const word of Object.keys(MEANS)) for (const x of [...Object.values(TAUGHT), piano()]) {
+  for (const word of Object.keys(MEANS)) for (const x of [...Object.values(TAUGHT), untaught]) {
     const it = performed(line.means(word), { can: x.can, over });
     assert.deepEqual(it.events.map((e) => [Number(e.at), Number(e.dur), e.degree]), line.events.map((e) => [Number(e.at), Number(e.dur), e.degree]));
-    for (const e of it.events) for (const [name, { points }] of Object.entries(e.how)) assert.ok(name in x.can && points.every((p) => p >= -1 && p <= 1), `${word} ${name}`);
+    for (const e of it.events) for (const [name, { points }] of Object.entries(e.how)) assert.ok(name in (x.can ?? {}) && points.every((p) => p >= -1 && p <= 1), `${word} ${name}`);
     // (He takes his time, and nobody is overtaken.)
     const begins = it.events.map((e) => 0.5 * e.at + e.late), ends = it.events.map((e) => 0.5 * (e.at.plus(e.dur)) + e.ends);
     begins.forEach((t, i) => assert.ok(t < ends[i] && (i === 0 || t > begins[i - 1] + 0.05), `${word}: ${begins}`));
   }
   // Turned round, it is played from its beginning all the same.
-  const back = performed(line.reverse().means("aches"), { can: TAUGHT.violin.can, over });
+  const back = performed(line.reverse().means("aches"), { can: violin().can, over });
   assert.ok(back.events.every((e) => [e.late, e.ends, e.vel].every(Number.isFinite)));
-  const mine = line.how({ rock: [-1] }).means("aches"), { events } = performed(mine, { can: TAUGHT.violin.can });
+  const mine = line.how({ rock: [-1] }).means("aches"), { events } = performed(mine, { can: violin().can });
   assert.ok(events.every((e) => e.how.rock.points[0] === -1 && e.how.force));
 });
 

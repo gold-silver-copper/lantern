@@ -45,9 +45,9 @@ export async function passages(first = 1) {
 }
 
 /** A passage as sound: `how` is `{ flat, without, alone }`; and the milliseconds it took. */
-export function render({ made, start, long, who, name }, { flat = false, still = false, without = null, alone = false } = {}) {
+export function render({ made, start, long, who }, { flat = false, still = false, without = null, alone = false } = {}) {
   const score = perform(made, RATE, { flat, still: still || without === "time" }), p = score.players.indexOf(who);
-  const mine = (e) => made.players[score.players[e.p]].can === CAN[name];
+  const { can } = made.players[who], mine = (e) => made.players[score.players[e.p]].can === can;
   score.events = score.events.filter((e) => !alone || e.p === p).map((e) => (without && mine(e) && e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).filter(([g]) => g !== without)) } : e));
   const began = performance.now(), it = new Renderer(score, made, start), L = new Float32Array(long), R = new Float32Array(long);
   it.fill(L, R);

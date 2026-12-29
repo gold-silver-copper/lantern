@@ -47,6 +47,10 @@ export const MEANS = {
   tells: { loud: [0.95, 1.15], open: [-0.8, 0.9, "falls"], grit: [0, 1, "falls"], turn: [-1, 0.8, "falls"] },
 };
 
+/** Who somebody is, for the length of a song: how much he makes of things, of time and of colour, and of how many breaths he lets go in one. */
+export const temper = (rand) => ({ much: rand.between(0.7, 1.3), time: rand.between(0.4, 1.5), colour: rand.between(0.5, 1.3), saves: rand.pick(2, 3, 3, 4) });
+const NOBODY = { much: 1, time: 1, colour: 1, saves: 3 };
+
 /** The notes of a line that are under one breath: until a rest of half a beat, or another meaning. */
 function breaths(events) {
   const out = [];
@@ -70,29 +74,29 @@ function tension(notes, over) {
 
 /**
  * A line as `can`, a player's list of what he can do, lets it be played; `over` are the
- * chords it is over, `beat` the seconds of one. `flat`: the same notes under the same
+ * chords it is over, `beat` the seconds of one, `who` the temper of him who plays. `flat`: the same notes under the same
  * bows, and nothing meant by them; `still`: all of it but what is done with time.
  */
-export function performed(line, { can = {}, over = null, beat = 0.5, rand = random("nobody"), flat = false, still = false }) {
+export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBODY, rand = random("nobody"), flat = false, still = false }) {
   // (A phrase turned round has its last note first.)
   const said = line.events.filter((e) => e.means && "degree" in e).sort((a, b) => a.at - b.at);
   if (!said.length) return line;
   const played = new Map(), all = breaths(said).map((notes) => ({ notes, tense: tension(notes, over) }));
-  // (Of three breaths in a row one is where he lets go: the tensest.)
-  all.forEach((b, k) => { const near = all.slice(k - (k % 3), k - (k % 3) + 3); b.much = b === near.reduce((a, c) => (Math.max(...c.tense) * c.notes.length ** 0.2 > Math.max(...a.tense) * a.notes.length ** 0.2 ? c : a)) ? 1 : rand.between(0.3, 0.55); });
+  // (Of so many breaths in a row one is where he lets go: the tensest.)
+  all.forEach((b, k) => { const near = all.slice(k - (k % who.saves), k - (k % who.saves) + who.saves); b.much = b === near.reduce((a, c) => (Math.max(...c.tense) * c.notes.length ** 0.2 > Math.max(...a.tense) * a.notes.length ** 0.2 ? c : a)) ? 1 : rand.between(0.3, 0.55); });
   for (const { notes, tense, much } of all) {
     const { loud: [soft, hard], joins, waits = 0, lingers = 0, clips = 1, ...gestures } = MEANS[notes[0].means];
     const most = Math.max(...tense), peak = tense.indexOf(most);
     // (Now and then what everybody waits for is whispered.)
     const hush = much === 1 && waits > 0.05 && rand.chance(0.25);
-    const wild = tense.map((t) => much * (t / most) ** 3);
-    const late = notes.map((e, i) => Math.min(0.3 * beat * e.dur, waits * wild[i] * (hush ? 1.4 : 1) + (i > peak ? much * lingers * 0.55 ** (i - peak - 1) : 0)));
+    const wild = tense.map((t) => much * (t / most) ** 3), slow = beat < 0.3 ? 0.6 * who.time : who.time;
+    const late = notes.map((e, i) => Math.min(0.3 * beat * e.dur, slow * (waits * wild[i] * (hush ? 1.4 : 1) + (i > peak ? much * lingers * 0.55 ** (i - peak - 1) : 0))));
     notes.forEach((e, i) => {
       const next = notes[i + 1], touches = next && next.at.is(e.at.plus(e.dur)), whispers = hush && i === peak, w = wild[i];
       const slide = joins && touches && next.degree !== e.degree && joins(e, next);
       if (flat) { played.set(e, slide ? { ...e, slide } : e); return; }
       const how = Object.fromEntries(Object.entries(gestures).filter(([name]) => name in can)
-        .map(([name, [calm, tensest, goes]]) => [name, { points: GOES[goes](beat * e.dur).map((x) => (whispers && name !== "rock" ? calm * (name === "pitch" ? 0 : 1.6) : calm + (tensest - calm) * x * w)).map((x) => Math.max(-1, Math.min(1, x))), from: 0, to: 1 }]));
+        .map(([name, [calm, tensest, goes]]) => [name, { points: GOES[goes](beat * e.dur).map((x) => (whispers && name !== "rock" ? calm * (name === "pitch" ? 0 : 1.6) : calm + (tensest - calm) * x * w)).map((x) => Math.max(-1, Math.min(1, x * who.much * (name === "bright" || name === "grit" ? who.colour : 1)))), from: 0, to: 1 }]));
       const time = !still && { late: late[i], ends: touches ? late[i + 1] : 0, clips: slide || e.slide || i === peak ? 1 : e.dur <= 1 / 2 ? clips : next ? 0.5 + clips / 2 : 0.92 };
       played.set(e, { ...e, ...time, vel: Math.min(1, e.vel * (whispers ? soft * 0.85 : soft + (hard - soft) * Math.max(w, 0.45 * tense[i]))), ...(slide && { slide }), how: { ...how, ...e.how } });
     });

@@ -1,15 +1,31 @@
 // node test/heard.js: what each gesture is worth, and that none is there that cannot be heard. Every passage as it is performed
 // against the same without that gesture, equally loud: how many dB a band they differ, he
 // alone and in the whole. Beside it what is known not to be heard and what is.
+//
+// node test/heard.js @flute @organ:reed ...: the same for one player and a line of his own,
+// alone; twelve times, each time somebody of another temper.
+
 import { passages, render, unlike } from "./passages.js";
+import { notes } from "../music/phrase.js";
+import { MEANS } from "../music/play.js";
+import { perform, song } from "../music/song.js";
 import { Biquad } from "../players/dsp.js";
+import * as PLAYERS from "../players/index.js";
 
 const shelf = (s, db) => Object.fromEntries(["L", "R"].map((k) => { const q = new Biquad(48000, "shelf", 2000, 0.6, db); return [k, s[k].map((x) => q.run(x))]; }));
 const quiet = (s) => { let a = 1; const r = () => (a = (a * 48271) % 2147483647) / 2147483647 - 0.5; return { L: s.L.map((x) => x + r() * 2e-5), R: s.R.map((x) => x + r() * 2e-5) }; };
+/** A line with long notes and quick ones, a leap and a sigh, for each thing it may mean. */
+const LINE = notes`5:3/2 6:1/2 8:2 | 7:1/2 6:1/2 5:1 3:2 | 4:1 5:1/2 6:1/2 9:3/2 8:1/2 | 7:3 -:1`;
+const own = (said) => {
+  const [name, kind] = said.slice(1).split(":"), x = PLAYERS[name](...(kind ? [kind] : [])), can = Object.keys(x.can ?? {}).filter((g) => g !== "tone");
+  const words = Object.keys(MEANS).filter((word) => can.some((g) => g in MEANS[word])), wide = { ...x, room: -60, echo: -60 };
+  return Array.from({ length: 12 }, (_, i) => ({ genre: said, n: i + 1, scene: words[i % words.length], name, who: "x", start: 0, long: 9 * 48000, made: { ...song({ bpm: 108, players: { x: wide } }, function* () { yield { bars: 4, x: LINE.means(words[i % words.length]) }; }), seed: `heard/${i}` } }));
+};
+const said = process.argv.slice(2), about = said.length ? said.flatMap(own) : await passages();
 const show = ({ mean, most, louder }) => `${mean.toFixed(2)} (${most.toFixed(1)}) ${louder >= 0 ? "+" : ""}${louder.toFixed(1)}`.padEnd(18), sums = new Map();
 const note = (key, x) => sums.set(key, [...(sums.get(key) ?? []), x.mean]);
 let [spent, plain] = [0, 0];
-for (const p of await passages()) {
+for (const p of about) {
   const can = Object.keys(p.made.players[p.who].can).filter((g) => g !== "tone"), it = render(p, { alone: true }), all = render(p);
   console.log(`${p.genre} ${p.n} ${p.scene}: ${p.who}, a ${p.name}, from ${(p.start / 48000).toFixed(0)} s, ${(p.long / 48000).toFixed(0)} s; dB a band (the most tenth), and louder by`);
   const rows = [["all of it", (how) => render(p, { flat: true, ...how })], ...["time", ...can].map((g) => [g, (how) => render(p, { without: g, ...how })])];
