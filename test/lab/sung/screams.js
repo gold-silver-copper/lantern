@@ -2,7 +2,8 @@
 // odd-numbered singers of EMVD (CC BY 4.0, see refs.py) and judges it by the even ones, who
 // are never fitted to, beside the scream of BASE. Nobody free to use cries as `howl` does: it
 // is fitted to the howl of BASE, to stay what it was. With `monks` for KIND: their undertone
-// against a Tuvan singer's. What is fitted is written to out/.
+// against a Tuvan singer's; with `near`: how near `witch` and `shout` are to those of BASE.
+// Both also try other numbers. What is fitted is written to out/; for 0 minutes nothing is.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,9 +14,15 @@ import { distance, onset, real, unfolds } from "../../like.js";
 const RATE = 48000, DIR = resolve("refs/voices"), MOMENTS = Array.from({ length: 26 }, (_, i) => 0.004 * 1000 ** (i / 25));
 const [kind, minutes, seed, base] = process.argv.slice(2);
 // (The table of screams is the player's own business: a copy that shows it, for this run.)
-const lab = `players/sung-lab-${process.pid}.js`;
-writeFileSync(lab, `${readFileSync("players/sung.js", "utf8")}\nexport { SCREAMS };\n`);
-const now = await import(pathToFileURL(resolve(lab))), was = await import(pathToFileURL(`${resolve(base)}/players/index.js`));
+let copies = 0;
+/** The player with some of its text otherwise. */
+async function player(...edits) {
+  const lab = `players/sung-lab-${process.pid}-${copies++}.js`;
+  const text = edits.reduce((t, [from, to]) => { if (!t.includes(from)) throw new Error(`no "${from}"`); return t.replace(from, to); }, readFileSync("players/sung.js", "utf8"));
+  writeFileSync(lab, `${text}\nexport { SCREAMS };\n`);
+  return import(pathToFileURL(resolve(lab)));
+}
+const now = await player(), was = await import(pathToFileURL(`${resolve(base)}/players/index.js`));
 
 const middle = (all) => { const a = all.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : NaN; };
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
@@ -84,7 +91,19 @@ if (kind === "monks") {
   };
   const tuvan = partials(await real(`${DIR}/tuvan-low.wav`), 59.4), say = (name, all) => console.log(`${name.padEnd(8)} off ${mean(all.map((v, k) => Math.abs(v - tuvan[k]))).toFixed(1)} dB | ${all.map((v) => v.toFixed(0)).join(" ")}`);
   say("Tuvan", tuvan);
-  for (const [name, side] of [["was", was], ["now", now]]) for (const midi of [41, 45, 48]) say(`${name} ${midi}`, partials(play(side.monks({ singers: 1 }), midi, 3), 220 * 2 ** ((midi - 69) / 12)));
+  const tries = [];
+  for (const closes of ["0.55 + 0.3", "0.65 + 0.25", "0.75 + 0.2", "0.9 + 0.07"]) for (const rough of [1, 2, 3]) tries.push([`${closes}, ${rough}`, await player(["0.55 + 0.3 * own(k, 6)", `${closes} * own(k, 6)`], ["size: 1.08, id: 90 + k,", `size: 1.08, rough: ${rough}, id: 90 + k,`])]);
+  for (const [name, side] of [["was", was], ["now", now], ...tries]) for (const midi of [41, 45, 48]) say(`${name} ${midi}`, partials(play(side.monks({ singers: 1 }), midi, 3), 220 * 2 ** ((midi - 69) / 12)));
+  process.exit();
+}
+if (kind === "near") {
+  const far = (a, b) => `sound ${mean(a.map((x, i) => distance(x.seen, b[i].seen))).toFixed(2)} unlike ${mean(a.map((x, i) => x.unlike - b[i].unlike)).toFixed(3)} moves ${[0, 1].map((k) => mean(a.map((x, i) => x.moves[k] - b[i].moves[k])).toFixed(3)).join(" ")}`;
+  const sing = (side, name) => [48, 53, 57, 62].map((midi) => midi + (name === "witch" ? 7 : 0)).map((midi) => heard(play(side[name](), midi)));
+  for (const [name, text, roughs, closes] of [["witch", "rough: 6, closes: 0.25,", [3, 4, 5, 6, 8], [0.15, 0.25, 0.4]], ["shout", "rough: 2.8, closes: 0.1,", [2.2, 2.8, 3.6, 5], [0.05, 0.1, 0.2]]]) {
+    const old = sing(was, name), up = [49, 54, 58, 63].map((midi) => midi + (name === "witch" ? 7 : 0)).map((midi) => heard(play(was[name](), midi)));
+    console.log(`${name}: a semitone higher, as it was: ${far(up, old)}`);
+    for (const c of closes) for (const q of roughs) console.log(`${name} closes ${c} rough ${q}: ${far(sing(await player([text, `rough: ${q}, closes: ${c},`]), name), old)}`);
+  }
   process.exit();
 }
 
@@ -107,7 +126,7 @@ say("was, kept", judged(was.scream(kind), kept, truth));
 say("start, kept", judged(now.scream(kind), kept, truth));
 
 const { who } = now.SCREAMS[kind];
-Object.assign(who, { tune: 1, ring: 1 });
+Object.assign(who, { tune: 1, ring: 1, ...who });
 const RANGE = { closes: [0.02, 0.97], flaps: [40, 150], rough: [0.5, 40], breath: [1, 200], drive: [0.5, 10], tune: [0.05, 1.02], ring: [0.05, 2], size: [who.size * 0.82, who.size * 1.2] };
 let state = Number(seed) * 7919;
 const chance = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32, normal = () => Math.sqrt(-2 * Math.log(chance() + 1e-9)) * Math.cos(2 * Math.PI * chance());

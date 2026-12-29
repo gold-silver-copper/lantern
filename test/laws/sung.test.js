@@ -116,14 +116,19 @@ test("words go round note by note, a slide keeps its syllable, a chord says one"
 });
 
 test("over notes slid into one another a syllable begins once and ends once, and each syllable is sung", () => {
-  // (An s is nearly all that lies over 6 kHz.)
-  const hiss = (x) => { const f = new Svf(RATE, 6000), y = Float32Array.from(x, (v) => { f.run(v); return f.high; }); return (a, b) => rms(y, a, b); };
-  const once = hiss(plays(singer("alto", { words: ["sas"] }), [[0, 0.5, 62, { slide: true }], [0.5, 0.5, 64, { slide: true }], [1, 0.6, 65]], 2)[0]);
-  assert.ok(once(0, 0.1) > 8 * once(0.4, 0.6) && once(0, 0.1) > 8 * once(0.9, 1.1), "it begins or ends within the slide");
-  assert.ok(once(1.5, 1.6) > 4 * once(0.9, 1.1), "it does not end");
-  const x = plays(singer("alto", { words: ["ma", "sa"] }), [[0, 0.5, 62], [0.5, 0.5, 64, { slide: true }], [1, 0.5, 65]], 2)[0];
-  assert.ok(hiss(x)(0.4, 0.5) > 4 * hiss(x)(0.2, 0.3), "the second syllable is not begun");
-  assert.ok(rms(x, 0.65, 0.95) > 0.4 * rms(x, 0.2, 0.4), "the second syllable stays on its consonant");
+  // (An s lies nearly all over 6 kHz. How much of it there is: against the same notes sung on a vowel alone.)
+  const over = (words, ...more) => {
+    const [x, plain] = [words, ["a"]].map((words) => plays(singer("alto", { words }), more, 2)[0]);
+    const high = (y, a, b) => { const f = new Svf(RATE, 6000); return rms(Float32Array.from(y, (v) => { f.run(v); return f.high; }), a, b); };
+    return { x, plain, s: (a, b) => high(x, a, b) / high(plain, a, b) };
+  };
+  const once = over(["sas"], [0, 0.5, 62, { slide: true }], [0.5, 0.5, 64, { slide: true }], [1, 0.6, 65]);
+  const [begins, first, second, ends] = [[0, 0.1], [0.38, 0.62], [0.88, 1.12], [1.5, 1.6]].map((at) => once.s(...at));
+  const what = `an s against none: ${[begins, first, second, ends].map((v) => v.toFixed(1))}`;
+  assert.ok(begins > 2 && ends > 2 && first < 1.5 && second < 1.5, what);
+  const two = over(["ma", "sa"], [0, 0.5, 62], [0.5, 0.5, 64, { slide: true }], [1, 0.5, 65]);
+  assert.ok(two.s(0.4, 0.5) > 2, "the second syllable is not begun");
+  assert.ok(rms(two.x, 0.65, 0.95) > 0.6 * rms(two.plain, 0.65, 0.95), "the second syllable stays on its consonant");
 });
 
 test("a whisper has no pitch, whoever whispers", () => {
@@ -144,7 +149,7 @@ test("a long scream lives: it is never the same for long, and is spent at its en
 });
 
 test("the folds' pulse has the slope it is said to have", () => {
-  // (Fant 1995: the first partial over the second is 11.1 Rd - 7.6 dB.)
+  // (The first partial over the second is 11.1 Rd - 7.6 dB: said to be Fant's, 1995, which we could not open.)
   pulses().forEach((tables, k) => {
     const x = tables.at(-1), at = (h) => { let [a, b] = [0, 0]; for (let i = 0; i < 2048; i++) { a += x[i] * Math.cos((2 * Math.PI * h * i) / 2048); b += x[i] * Math.sin((2 * Math.PI * h * i) / 2048); } return Math.hypot(a, b); };
     if (SHAPES[k] <= 1.8) assert.ok(Math.abs(20 * Math.log10(at(1) / at(2)) - (11.1 * SHAPES[k] - 7.6)) < 1.2);
