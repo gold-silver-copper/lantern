@@ -46,19 +46,19 @@ export const GRAND = {
   // How far the scale is stretched, against a curve of 40 cents from end to end (Smith gives 45 and 60 for two Steinways; less here, to agree with other players).
   stretch: 0.75,
 };
-/** What an upright has otherwise: shorter strings, a smaller board, other felt (read from a Knight and a Yamaha). */
+/** What an upright has otherwise: shorter strings, a smaller board, other felt (fitted to the C sharps of a Knight and the Cs of a Yamaha; over C7 to nothing). */
 export const UPRIGHT = {
   // (No strings along their length nor sums of partials: not measured on one.)
-  phantom: null, clang: 0, thud: 4e-4,
-  board: [[30, 0.12], [60, 0.0573], [120, 0.916], [250, 0.84], [500, 0.672], [1000, 0.553], [2000, 0.423], [4000, 0.247], [8000, 0.126], [14000, 0.0352]],
-  uneven: 1.5,
-  stiff: [[24, 5.72e9], [36, 3.3e9], [48, 6.69e9], [60, 2.54e10], [72, 1.14e11], [84, 5.72e11], [96, 2.25e12], [108, 8.07e12]],
-  layer: [[24, 2.74], [36, 2.78], [48, 2.46], [60, 1.7], [72, 1.79], [84, 2.55], [96, 2.12], [108, 1.23]],
-  prompt: [[24, 3.48], [36, 1.93], [48, 2.32], [60, 2.27], [72, 1.04], [84, 0.678], [96, 0.739], [108, 0.605]],
-  after: [[24, 21], [36, 18.8], [48, 16.2], [60, 13.3], [72, 8.99], [84, 5.81], [96, 4.28], [108, 3.11]],
-  dulls: [[24, 1720], [36, 4380], [48, 5380], [60, 2650], [72, 2950], [84, 5320], [96, 3350], [108, 2290]],
-  left: [[24, 0.488], [36, 0.294], [48, 0.224], [60, 0.254], [72, 0.249], [84, 0.264], [96, 0.306], [108, 0.218]],
-  knock: [[24, 7.53], [36, 4.43], [48, 4.73], [60, 6.16], [72, 8.28], [84, 11.7], [96, 4.39], [108, 0.568]],
+  phantom: null, clang: 0, thud: 3.89e-4,
+  board: [[30, 0.0671], [60, 0.0419], [120, 0.491], [250, 0.818], [500, 0.687], [1000, 0.386], [2000, 0.295], [4000, 0.139], [8000, 0.11], [14000, 0.00873]],
+  uneven: 0.5,
+  stiff: [[24, 5.84e9], [36, 1.05e9], [48, 4.33e9], [60, 2.83e10], [72, 6.92e10], [84, 3.72e11], [96, 2.11e12], [108, 1.6e13]],
+  layer: [[24, 2.69], [36, 2.12], [48, 3.34], [60, 1.19], [72, 1.39], [84, 2.17], [96, 1.75], [108, 0.3]],
+  prompt: [[24, 8], [36, 0.929], [48, 3.69], [60, 2.59], [72, 0.775], [84, 0.511], [96, 0.3], [108, 0.859]],
+  after: [[24, 21.8], [36, 16.1], [48, 18.7], [60, 10.6], [72, 7.26], [84, 5.3], [96, 10.3], [108, 1]],
+  dulls: [[24, 2230], [36, 13800], [48, 14000], [60, 5100], [72, 1510], [84, 9910], [96, 1200], [108, 3460]],
+  left: [[24, 0.6], [36, 0.352], [48, 0.146], [60, 0.514], [72, 0.431], [84, 0.203], [96, 0.485], [108, 0.0502]],
+  knock: [[24, 8.93], [36, 2.86], [48, 9.21], [60, 10], [72, 9.22], [84, 23.4], [96, 13.2], [108, 0.737]],
 };
 
 /** The board knocked by every hammer: resonances between a Steinway B's partials (Hz, s to -60 dB, level). */
@@ -216,7 +216,8 @@ export const HARPSICHORD = {
   uneven: 1.21, knock: 1, slip: 4.45e-5,
   // Leather on the strings: how much of their ring it leaves, and over what pitch (Hz) hardly any.
   cloth: 0.75, muffles: 2500,
-  scrape: 0,
+  // How loud the quill scrapes along the wire before it slips (best of six on a Flemish and a French one).
+  scrape: 0.2,
 };
 /** Its registers: octaves up, where along the string the quill plucks, seconds after the first, how loud. */
 const JACKS = {
