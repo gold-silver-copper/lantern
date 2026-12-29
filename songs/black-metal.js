@@ -57,7 +57,7 @@ export default function blackMetal(rand) {
     alone: ([p]) => ({ name: "one alone", heat: 0.38, over: p.way, solo: read(p.tune).means("aches"), clean: far(p) }),
     // What still stands, and what has fallen, from the other side of the valley.
     ruin: ([p]) => ({ name: "what still stands", heat: 0.38, over: p.way, solo: read(p.tune).means("aches"), clean: ghosts(p), bed: p.way, bell: toll.lasting(half), voice: join(rest(7 * meter), notes`3:2@whisper`).lasting(whole) }),
-    still: ([p]) => ({ name: "what has fallen", heat: 0.36, over: p.way, clean: ghosts(p), bed: p.way, bell: toll.lasting(half) }),
+    still: ([p]) => ({ name: "what has fallen", heat: 0.36, over: p.way, clean: p.tune === p.first ? read(p.first) : ghosts(p), bed: p.way, bell: toll.lasting(half) }),
     far: ([p]) => ({ name: "far off", heat: 0.34, pace: [0.95, 0.7], over: p.way, clean: arp(p.way), bed: p.way, bell: toll.lasting(2 * meter), sweep: { bed: [1, 0.4] } }),
     wind: ([p]) => ({ name: "wind", heat: 0.4, over: p.way, left: picked(read(p.tune).take(half)), sweep: { left: [0.35, 0.8] }, air: gathers }),
     cold: ([p]) => ({ name: "one guitar", heat: 0.4, over: p.way, left: picked(read(p.tune).take(half)), sweep: { left: [0.5, 0.75] }, air: gathers }),

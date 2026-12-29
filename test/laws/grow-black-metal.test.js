@@ -44,7 +44,10 @@ test("each step can be followed, and the last is far from the first", () => {
 test("it wears to a ruin, others have what it lost, and it grows back", () => {
   for (const it of LIVES) {
     const full = it.first.events.length, [ruin] = of(it, "RUIN");
-    assert.ok(ruin.tune.events.length < 0.72 * full, `${it.kind}: ${ruin.tune.events.length} of ${full} notes stand`);
+    // (Of its own notes, that is: a tune that had one or two to a bar has as many still, but they are others.)
+    const stand = full - ruin.lost.events.length;
+    assert.ok(stand <= 0.6 * full, `${it.kind}: ${stand} of ${full} notes stand`);
+    assert.ok(ruin.tune.events.length < full, `${it.kind}: ${ruin.tune.events.length} notes, and it had ${full}`);
     assert.ok(it.last.events.length > ruin.tune.events.length + 3, `${it.kind}: ${it.last.events.length} after ${ruin.tune.events.length}`);
     assert.ok(ruin.lost.events.length >= 6);
     // (What stands and what is lost are all of it, and nothing is in both.)
@@ -79,6 +82,10 @@ test("somebody has the first tune, always", () => {
     }));
   }
   assert.ok(mean(shares) > 0.65, `${mean(shares)} of it on the whole`);
+});
+
+test("they meet on the home chord, and end there", () => {
+  for (const it of LIVES) assert.deepEqual([0, 7].map((b) => it.home.events[b].chord[0]), [1, 1]);
 });
 
 test("what it became belongs to what it was, as no other song's does", () => {

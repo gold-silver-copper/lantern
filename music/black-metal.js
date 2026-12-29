@@ -215,7 +215,7 @@ export function aching(line, { way, meter, wants, middle = 8 }) {
   steps.slice(0, -1).forEach((s, i) => { if (Math.abs(s) >= 3) x += Math.sign(steps[i + 1]) === -Math.sign(s) && Math.abs(steps[i + 1]) <= 2 ? 0.4 : -0.6; });
   // (Under this wrist a note said twice in a bar is one note, and a quick one a stutter.)
   x -= 0.6 * steps.filter((s, i) => s === 0 && notes[i + 1].at % meter !== 0).length;
-  x -= 1.6 * Math.abs(notes.length / BARS - wants) + 0.35 * Math.max(0, Math.abs(mean(d) - middle) - 1);
+  x -= 2 * Math.abs(notes.length / BARS - wants) + 0.35 * Math.max(0, Math.abs(mean(d) - middle) - 1);
   // Bars that go alike, and one or two that do not.
   const goes = Array.from({ length: BARS }, (_, b) => notes.filter((e) => e.at >= b * meter && e.at < (b + 1) * meter).map((e) => e.at % meter).join());
   const alike = BARS - new Set(goes).size, asleep = goes.filter((g) => !g.includes(",")).length;
@@ -292,7 +292,7 @@ function formed(rand, kind, { meter, bpm, slow }) {
   const seconds = (s) => (s.bars * meter * 60) / bpm / (s.word === "crawl" ? slow : 1), inner = (s) => s.act === "WEAR" || s.act === "GROW";
   // Too long a song says a storm once, a quiet scene by half, and then leaves one out: last of all where the tune is rewritten.
   const twin = (s) => scenes.filter((o) => o.act === s.act).length > 1;
-  while (sum(scenes.map(seconds)) > 220) {
+  while (sum(scenes.map(seconds)) > 230) {
     const less = scenes.find((s) => inner(s) && s.bars === 16) ?? scenes.findLast((s) => s.bars === 8 && ["BACK", "LEAVE", "OPEN"].includes(s.act) && ["alone", "still", "fire"].includes(s.word));
     const spare = scenes.find((s) => !inner(s) && s.word !== "ruin" && twin(s)) ?? scenes.find((s) => inner(s) && twin(s));
     if (!less && !spare) break;
@@ -366,7 +366,7 @@ export function life(rand) {
   // What has been done over and over is left alone for a while.
   const often = new Map(), fresh = (rules) => rules.filter((x) => (often.get(x.name) ?? 0) < 3), storms = [];
   const full = first.events.length / BARS, ends = Math.min(4.2, full * rand.between(1, 1.35)), left = scenes.filter((s) => s.act === "WEAR"), right = scenes.filter((s) => s.act === "GROW");
-  const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left), 5), grows = rushing(rand.int(15, 20), passes(right), 8);
+  const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left), 6), grows = rushing(rand.int(15, 20), passes(right), 8);
   /** One of the voices rewritten so many times, about so far each time. */
   const goes = (voice, many, { rules, good, env = {}, far = 0.07, near = [0.01, 0.4], tries = 12 }) => {
     const all = grown(rand, "now", { env: { now: now[voice], ...env }, way: way(now.ground), moves: MOVES[voice], rules, many: many + 1, near, reach: far * many, good, tries, habits, learnt: learnt[voice] });
@@ -392,13 +392,13 @@ export function life(rand) {
   };
 
   // ---- And how it goes ----
-  const between = (a, b, k, n) => a + ((b - a) * (k + 1)) / n, thinnest = 1.1;
+  const between = (a, b, k, n) => a + ((b - a) * (k + 1)) / n, thinnest = Math.min(1.1, 0.6 * full);
   let [worn, risen, turned] = [0, 0, false];
   const told = scenes.map(({ word, act, bars }) => {
     const [least, most] = STROKES[word] ?? [0, 0], strokes = rand.between(least, most);
     if (act === "RUIN" && !turned) {
-      // It breaks: three at once, and then the rules themselves are others.
-      const broken = turn(3, thinnest, strokes);
+      // It breaks: three at once, or more if it had little time to wear; and then the rules themselves are others.
+      const broken = turn(wears.length < 3 ? 5 : 3, thinnest, strokes);
       tunes.rules = [...GROWS, born(habits)];
       learnt.second.length = 0;
       often.clear();
@@ -410,14 +410,16 @@ export function life(rand) {
     const one = () => {
       if (act === "WEAR") return turn(wears[worn++], between(full, thinnest, worn - 1, wears.length), strokes);
       // What it becomes is chosen by the ear of the first: that is who it will meet.
-      if (act === "GROW") return turn(grows[risen++], between(thinnest, ends, risen - 1, grows.length), strokes, {
-        more: (x) => (4 + 8 * (risen / grows.length)) * concord(x, first, meter) + 5 * Math.min(0.65, unlike(x, first)), recalls: Math.ceil(BARS / grows.length) + 1,
+      // (One that has only found the old again by half time has more to do.)
+      if (act === "GROW") return turn(grows[risen++] + (2 * risen > grows.length && unlike(now.tune, first) < 0.5 ? 2 : 0), between(thinnest, ends, risen - 1, grows.length), strokes, {
+        more: (x) => (4 + 8 * (risen / grows.length)) * concord(x, first, meter) + 8 * Math.min(0.65, unlike(x, first)), recalls: Math.ceil(BARS / grows.length) + 1,
       });
       return turn(0, 0, strokes);
     };
     return { word, act, bars, passes: Array.from({ length: Math.ceil(bars / BARS) }, one) };
   });
-  const last = now.tune, home = way(under(stack(first, last)));
+  // (They meet at home, and end there, whatever lies between.)
+  const last = now.tune, home = way(under(stack(first, last)).map((e, i) => (i % (BARS - 1) ? e : { ...e, degree: 1 })));
   const as = { BACK: { tune: first, second: beneath(first, way(ground)), way: way(ground), lost: last }, HOME: { tune: last, second: first, way: home, lost: first } };
   return {
     kind, nature, meter, bpm, key, tonic, mode, first, last, home, habits, learnt,
