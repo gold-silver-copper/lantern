@@ -24,7 +24,7 @@ export class String_ {
     this.at = 0; this.on = false; this.t = 0; this.level = 0;
     this.taps = new Float64Array(6); this.whole = 100;
     this.worn = this.under = 0; this.x = new Float64Array(4); this.y = new Float64Array(4);
-    this.wear = this.palm = 1; this.lose = 0; this.stiff = 0; this.lies = 0; this.lift = this.lean = 0; this.force = 0;
+    this.wear = this.palm = 1; this.lose = 0; this.stiff = 0; this.stop = 0; this.swing = new Float64Array(64); this.sunk = this.held = 0; this.force = 0;
     this.f = this.to = this.tuned = 100; this.pickup = 0; this.coils = 0;
     this.stroke = 0; this.one = new Float64Array(1); this.hush = 1; this.still = 1;
   }
@@ -32,11 +32,11 @@ export class String_ {
    * `pick` and `pickup` are places, parts of the string from the bridge (no
    * pickup: the bridge is heard); `slip` the seconds the string takes to leave
    * what plucks it; `wear` what steel or nylon loses at 1 kHz, dB a second,
-   * four times that at 2; `stiff` its inharmonicity B; `lies` how far it rolls
-   * onto a flat bridge as it swings; `keeps` what a stroke leaves of the last.
+   * four times that at 2; `stiff` its inharmonicity B; `stop` how far in from
+   * its end, as a part of it, it meets a bridge it can lift off but not go through; `keeps` what a stroke leaves of the last; `wait` seconds to it; `fret` how hard it touches the neck once.
    */
-  pluck({ f, vel, palm = 0, ring, bright = 0.6, pick = 0.12, pickup = 0.17, coils = 0, wear = 14 - 10 * bright, slip = 6e-5 * 2 ** ((1 - bright * (0.55 + 0.45 * vel)) / 0.4), scrape = 0.08 * vel, stiff = 0, lies = 0, keeps = 0.2, up = false }) {
-    this.f = this.to = f; this.pickup = pickup; this.coils = coils; this.lies = lies; this.db = wear;
+  pluck({ f, vel, palm = 0, ring, bright = 0.6, pick = 0.12, pickup = 0.17, coils = 0, wear = 14 - 10 * bright, slip = 6e-5 * 2 ** ((1 - bright * (0.55 + 0.45 * vel)) / 0.4), scrape = 0.08 * vel, stiff = 0, stop = 0, keeps = 0.2, up = false, wait = 0, fret = 0 }) {
+    this.f = this.to = f; this.pickup = pickup; this.coils = coils; this.stop = stop; this.db = wear;
     // (Allpasses hold the low partials back more than the high: those run ahead, sharp, as on stiff steel.)
     this.stiff = stiff > 0 ? this.stiffened(stiff, f) : 0;
     this.hand(palm, ring);
@@ -44,7 +44,7 @@ export class String_ {
     this.width = Math.max(1, pick * this.n); this.back = -pick / (1 - pick);
     this.force = (up ? -1 : 1) * vel; this.scrape = scrape; this.keeps = this.on ? Math.min(keeps, this.hush) : 1; this.met = this.hush; this.hush = this.still = 1;
     this.slip = 1 - Math.exp(-1 / Math.max(0.2, slip * this.rate));
-    this.tail = Math.ceil(8 / this.slip); this.stroke = 1; this.s1 = this.s2 = 0;
+    this.tail = Math.ceil(8 / this.slip); this.stroke = 1; this.wait = Math.round(wait * this.rate); this.fret = fret; this.over = Math.round(this.n * (0.5 - pick / 2)); this.s1 = this.s2 = 0;
     this.on = true; this.t = 0; this.level = Math.max(this.level, vel);
   }
   stiffened(b, f) {
@@ -71,10 +71,11 @@ export class String_ {
   }
   tune() {
     const f = this.f, w = (TURN * f) / this.rate, { wear, palm, stiff, taps } = this;
-    const flat = this.flat = Math.min(0.6, (this.lies * this.rate) / f / 2);
+    const gap = this.gap = this.stop ? clamp((this.stop * this.rate) / f, 0.3, 60) : 0;
     let late = this.rate / f - poleLate(wear, w) - poleLate(palm, w);
     if (stiff) late -= 4 * passLate(stiff, w);
-    if (flat) late -= (passLate(flat, w) + passLate(-flat, w)) / 2;
+    // (Half its time it ends at the stop, half its time behind it.)
+    if (gap) late -= gap / 2;
     late = clamp(late, 3.01, MASK - 8);
     const whole = Math.floor(late), d = late - whole;
     // (Six places of the wave, not two: a bent string must not lose its top on the way.)
@@ -88,11 +89,10 @@ export class String_ {
   /** Adds what is heard of it to `out`. */
   add(out, from, to, gain = 1) {
     if (this.f !== this.tuned) this.tune();
-    const { line, taps, wear, palm, lose, stiff, whole, flat, x, y: z, noise } = this;
-    const [c0, c1, c2, c3, c4, c5] = taps, pressed = palm < 1, lying = flat * Math.min(1, (this.level / (Math.abs(this.force) + 1e-9)) ** 0.6);
+    const { line, taps, wear, palm, lose, stiff, whole, gap, swing, x, y: z, noise } = this;
+    const [c0, c1, c2, c3, c4, c5] = taps, pressed = palm < 1, far1 = gap | 0, far2 = gap - far1;
     const { still } = this, sets = 1 - keep(0.0008, this.rate);
-    // (The less it swings, the less of it rolls onto the bridge.)
-    let { at, worn, under, lift, lean, hush } = this, [x0, x1, x2, x3] = x, [y0, y1, y2, y3] = z, peak = 0;
+    let { at, worn, under, sunk, held, hush } = this, [x0, x1, x2, x3] = x, [y0, y1, y2, y3] = z, peak = 0;
     const long = this.rate / this.f, near = Math.max(1, long * (this.pickup - this.coils)), far = Math.max(1, long * (this.pickup + this.coils));
     const heard = this.pickup > 0, n1 = near | 0, p1 = near - n1, n2 = far | 0, p2 = far - n2;
     for (let i = from; i < to; i++) {
@@ -107,10 +107,14 @@ export class String_ {
         u = stiff * (y - y2) + x2; x2 = y; y2 = u; y = u;
         u = stiff * (y - y3) + x3; x3 = y; y3 = u; y = u;
       }
-      if (flat !== 0) {
-        // (A spring stiffer one way than the other: nothing is lost, the low partials go over into the high. Pierce and Van Duyne 1997.)
-        const c = lift > 0 ? lying : -lying, u = y - c * lift;
-        y = lift + c * u; lift = u; lean += (y - lean) * 5e-5; y -= lean;
+      if (gap !== 0) {
+        // The stop lies on the string's line at rest: it can lift off it, not go through. So what goes back is the
+        // lesser of what comes now and what came a moment ago (that is how long the way behind the stop is).
+        // Its corners feed the high partials from the low; those run ahead on a stiff string, and that is the bloom.
+        // (Woodhouse, euphonics.org 12.3, after Valette and Cuesta; van Walstijn and others, DAFx 2016.)
+        sunk = sunk * 0.9998 + y; swing[at & 63] = sunk;
+        const u = swing[(at - far1) & 63], v = u + (swing[(at - far1 - 1) & 63] - u) * far2, low = sunk < v ? sunk : v;
+        y = low - held; held = low;
       }
       y *= lose;
       if (this.stroke > 0) y = this.struck(y, noise);
@@ -125,7 +129,7 @@ export class String_ {
       out[i] += h * gain * hush;
       at = (at + 1) & MASK;
     }
-    this.at = at; this.worn = worn; this.under = under; this.lift = lift; this.lean = lean; this.hush = hush;
+    this.at = at; this.worn = worn; this.under = under; this.sunk = sunk; this.held = held; this.hush = hush;
     x[0] = x0; x[1] = x1; x[2] = x2; x[3] = x3; z[0] = y0; z[1] = y1; z[2] = y2; z[3] = y3;
     this.t += to - from;
     this.level = Math.max(peak, this.level * (1 - (to - from) / 4096));
@@ -139,10 +143,11 @@ export class String_ {
   }
   /** One sample of a stroke: pulled aside, the string goes back as a pulse as wide as the place is far along. */
   struck(y, noise) {
+    if (this.wait > 0) { this.wait--; return y; }
     const i = this.stroke++ - 1, n = this.n;
     if (this.keeps < 1) y *= i < 48 ? this.met + ((this.keeps - this.met) * i) / 48 : i < n ? this.keeps : i < n + 48 ? this.keeps + ((1 - this.keeps) * (i - n)) / 48 : 1;
     let u = 0;
-    if (i < n) { const edge = this.width - i; u = edge >= 1 ? 1 : edge > 0 ? edge + (1 - edge) * this.back : this.back; if (edge > -n * 0.1) u += this.scrape * noise.next(); }
+    if (i < n) { const edge = this.width - i; u = edge >= 1 ? 1 : edge > 0 ? edge + (1 - edge) * this.back : this.back; if (edge > -n * 0.1) u += this.scrape * noise.next(); if (this.fret && i >= this.over && i < this.over + 9) u -= this.fret * (i - this.over < 4 ? 1 : -0.8); }
     this.s1 += (u - this.s1) * this.slip; this.s2 += (this.s1 - this.s2) * this.slip;
     if (i > n + this.tail && i > n + 48) this.stroke = 0;
     return y + this.s2 * this.force;
@@ -504,8 +509,12 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
   };
 }, { octave: 1, level: -7, trim: -2, duck: 0.25, ...strip });
 
-/** Its string, and what it is plugged into: Hz of the coil's own note and of the speaker's end, dB at 420 and 2600 Hz. (Fitted to three real guitars taken straight from the pickup: FreePats' FSBS, CC0, and two of Guitar-TECHS, CC BY 4.0.) */
-export const CLEAN = { ring: 8.6, wear: 9.7, at: 0.2, place: 0.153, bright: 0.1, coil: 6800, scoop: -1.9, peak: 4.3, low: 7200 };
+/**
+ * Its string, and what it is plugged into: Hz of the coil's own note and of the speaker's end, dB at 420 and 2600 Hz.
+ * (Fitted to one real guitar taken straight from its bridge pickup, FreePats' FSBS, CC0. Two players of Guitar-TECHS
+ * had been in the fit as well: they play with the tone turned down, and made everything over the ninth fret dull.)
+ */
+export const CLEAN = { ring: 16.4, wear: 1.5, at: 0.19, place: 0.06, bright: 0.11, coil: 7000, scoop: -7.6, peak: 10, low: 10500, slip: 1.7 };
 
 /** Two clean takes in a wide room: for what is far away. */
 export const clean = ({ bright = 0.5, row = CLEAN, ...strip } = {}) => player(({ rate, bpm }) => {
@@ -523,8 +532,8 @@ export const clean = ({ bright = 0.5, row = CLEAN, ...strip } = {}) => player(({
       const together = e.f === frame; frame = e.f;
       // The same note again is the same string; else the one longest unplayed.
       const v = voices.find((o) => o.gain > 0.01 && Math.abs(o.s.to / f - 1) < 0.002) ?? voices[turn++ % voices.length];
-      const along = shorter(e.midi);
-      v.s.pluck({ f, vel: 0.25 + 0.75 * e.vel, palm: e.mute ? 0.4 : 0, ring: row.ring * clamp((110 / f) ** 0.45, 0.25, 1.2), bright: clamp(row.bright - 0.45 + 0.5 * bright + 0.45 * e.vel, 0, 1), pick: clamp((row.at + 0.02 * hand.next()) * along, 0.05, 0.4), pickup: row.place * Math.sqrt(along), coils: 0, wear: row.wear, stiff: steel(e.midi), keeps: 0.15, scrape: 0.05 * e.vel, up: turn % 2 === 1 });
+      const along = shorter(e.midi), bold = clamp(row.bright - 0.45 + 0.5 * bright + 0.45 * e.vel, 0, 1);
+      v.s.pluck({ f, vel: 0.25 + 0.75 * e.vel, palm: e.mute ? 0.4 : 0, ring: row.ring * clamp((110 / f) ** 0.45, 0.25, 1.2), bright: bold, pick: clamp((row.at + 0.02 * hand.next()) * along, 0.05, 0.4), pickup: row.place * Math.sqrt(along), coils: 0, wear: row.wear, stiff: steel(e.midi), keeps: 0.15, scrape: 0.05 * e.vel, slip: row.slip * 6e-5 * 2 ** ((1 - bold) / 0.4), up: turn % 2 === 1 });
       v.s.glide = 0.003; v.s.sharp = 0.003 * e.vel; v.left = e.n; v.gain = 1; v.bend = e.bend ? { by: e.bend, n: e.n, i: 0 } : null; v.tied = !!e.slide;
       v.pan = together || strip.pan ? 0.5 : 0.5 + 0.3 * sine(turn * 0.31 + 8);
       last = v;

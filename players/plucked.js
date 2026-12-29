@@ -2,8 +2,10 @@
 // kora, sitar, tanpura, kanun, tambura.
 //
 // A string swings two ways, or there are two or three of it: across the top,
-// which the bridge takes quickly, and along it, which rings on. So a note falls
-// fast and then slowly, and the two, a hair apart, never stand still. A finger
+// which the bridge takes quickly, and along it, which rings on. How quickly is
+// the box's to say: a note near one of its own gives itself up to it and is loud
+// and short, one between them is neither (Woodhouse, euphonics.org 5.1.2 and 7.3).
+// So notes differ, and the two ways, a hair apart, never stand still. A finger
 // is broad and soft and lets go late, a nail or a quill is neither. What moves
 // the bridge knocks a box that has notes of its own.
 
@@ -22,10 +24,14 @@ const smooth = (x) => x * x * (3 - 2 * x);
  * pitch. `slip`: seconds to leave the finger, soft and hard. `nail`, `knock`:
  * the click of it, the thump of the box. `body`: its notes, Hz, width (Q) and
  * weight; `under`, `over`, `direct`: the rest of the sound, from Hz, to Hz, how
- * much. `lifted`: seconds it rings once let go. `even`: how much louder the hand
+ * much. `takes`: how much faster than `ring` the box
+ * takes a note that is one of its own. `apart`: seconds from one string of a
+ * course to the next, softly played. `square`: how much of the sound goes by the
+ * string's stretching, which goes twice as often as it swings. `fret`: how hard a
+ * slack string touches the neck once as it comes over. `lifted`: seconds it rings once let go. `even`: how much louder the hand
  * is an octave up, dB (what the recordings' notes have against each other).
  */
-const PLAIN = { ring: 3, rings: 0.5, long: 3, share: 0.35, cents: 0.8, wear: 8, wears: 0.3, stiff: 6e-5, stiffs: 0.5, at: 0.14, ats: 0, slip: [2.4e-4, 7e-5], nail: 0.05, knock: 0.2, knocks: 160, body: [[110, 8, 0.4], [220, 10, 0.5], [420, 8, 0.3], [800, 6, 0.2]], under: 120, over: 6000, tilt: 0, direct: 0.6, lifted: 0.12, gain: 1, courses: 1, strum: 0.012, wide: 0.2, lies: 0, sympathy: 0, neck: true, scrape: 0.05, bend: 0.003, even: 2 };
+const PLAIN = { ring: 3, rings: 0.5, long: 3, share: 0.35, cents: 0.8, wear: 8, wears: 0.3, stiff: 6e-5, stiffs: 0.5, at: 0.14, ats: 0, slip: [2.4e-4, 7e-5], nail: 0.05, knock: 0.2, knocks: 160, body: [[110, 8, 0.4], [220, 10, 0.5], [420, 8, 0.3], [800, 6, 0.2]], under: 120, over: 6000, tilt: 0, direct: 0.6, lifted: 0.12, gain: 1, courses: 1, strum: 0.012, wide: 0.2, stop: 0, sympathy: 0, neck: true, scrape: 0.05, bend: 0.003, takes: 0, apart: 0, square: 0, fret: 0, even: 2 };
 
 /** One note: its strings, and the hand that plucked them. */
 class Note {
@@ -43,7 +49,10 @@ export const strung = (row, strip = {}) => {
     const [x, l, r, one, box] = Array.from({ length: 5 }, () => new Float64Array(PIECE));
     const skin = new Svf(rate), click = new Svf(rate); skin.set(k.knocks, 1.5); click.set(3800, 0.9);
     let [thump, tick, since, last, frame, together, quiet] = [0, 0, 1e9, null, -1, 0, 1e9];
-    let others = [];
+    let others = [], mean = 0;
+    // How well the box moves at a note: its own notes' peaks, against the middle of them.
+    const moves = (f) => { let y = 0; for (const [g, q, w] of k.body) y += w / (1 + (q * (f / g - g / f)) ** 2); return y; };
+    const heaviest = Math.max(...k.body.map((b) => b[2]));
     const beat = (60 / bpm) * rate;
     const pluck = (v, e, vel, { up = false, first = false } = {}) => {
       const f = hz(e.midi), high = Math.log2(f / 220), { tone } = e;
@@ -51,15 +60,16 @@ export const strung = (row, strip = {}) => {
       const place = tone === "tasto" ? 0.33 : tone === "pont" ? 0.05 : k.at * 2 ** (k.ats * high);
       const hard = clamp(vel * (tone === "tasto" ? 0.6 : 1) + 0.05 * hand.next(), 0, 1);
       const how = {
-        f, palm: mute, wear: k.wear * 2 ** (k.wears * high), stiff: k.stiff * 2 ** (k.stiffs * 2 * high), lies: k.lies * (0.5 + vel),
+        f, palm: mute, wear: k.wear * 2 ** (k.wears * high), stiff: k.stiff * 2 ** (k.stiffs * 2 * high), stop: k.stop,
         pick: clamp(place * (1 + 0.14 * hand.next()), 0.02, 0.5), pickup: 0, slip: k.slip[0] * (k.slip[1] / k.slip[0]) ** hard, scrape: k.scrape * hard, keeps: first ? 1 : 0.3, up,
       };
-      const ring = k.ring * 2 ** (-k.rings * high), loud = vel ** 1.25 * k.gain * 10 ** ((k.even * clamp(high, -2.2, 2.2)) / 20) * (1 + 0.05 * hand.next()), all = v.all;
+      const ring = k.ring * 2 ** (-k.rings * high), taken = 1 / (1 + (k.takes * moves(f)) / heaviest), loud = vel ** 1.25 * k.gain * 10 ** ((k.even * clamp(high, -2.2, 2.2)) / 20) * (1 + 0.05 * hand.next()), all = v.all;
       all.forEach((s, i) => {
         const along = i / (all.length - 1), met = k.courses > 1 ? 1 + 0.12 * hand.next() : 1, part = k.courses > 1 ? met / Math.sqrt(all.length) : i ? k.share : 1 - k.share;
-        s.pluck({ ...how, vel: loud * part, ring: ring * (i ? k.long : 1) });
+        // (Across the top the box has all of it, along it an eighth; of a course the first string is heard with the rest, then against them.)
+        s.pluck({ ...how, vel: loud * part, ring: ring * (i ? k.long / (1 + (1 / taken - 1) / 8) : taken), wait: k.apart * (i / (all.length - 1)) * (1.5 - vel) * (1 + 0.25 * hand.next()), fret: k.fret * clamp(vel * 1.6 - 0.35, 0, 1) });
         s.off = 2 ** (((along - 0.5) * k.cents + 0.25 * hand.next()) / 1200); s.f = s.to = f * s.off; s.tune();
-        s.sharp = k.bend * vel; s.glide = 0.003;
+        s.sharp = k.bend * vel * vel; s.glide = 0.003;
       });
       thump = Math.max(thump, k.knock * loud); tick = Math.max(tick, k.nail * loud * hard); since = 0;
       v.on = true;
@@ -126,6 +136,7 @@ export const strung = (row, strip = {}) => {
             // (A string that is to go on to another note is held a moment past its own.)
             if (v.left <= (v.tied ? -0.03 * rate : 0) && !v.let) { v.let = true; if (v.every) v.wait = -1; v.every = 0; for (const s of v.all) { s.ring = Math.min(s.ring, k.lifted); s.tune(); } }
             if (!sounds && v.wait < 0) v.on = false;
+            if (k.square) for (let i = 0; i < m; i++) { const q = one[i] * one[i]; mean += (q - mean) * 0.0015; one[i] += (q - mean) * k.square; }
             for (let i = 0; i < m; i++) { l[i] += one[i] * (1 - v.pan); r[i] += one[i] * (1 + v.pan); box[i] += one[i]; }
           }
           if (since < rate * 0.3) {
@@ -160,22 +171,27 @@ export const ROWS = {
   // Fitted to its near relative the dan tranh (VCSL, CC0): no koto was to be had.
   koto: { ring: 1.81, rings: 0.341, long: 1.49, share: 0.7, wear: 4.37, wears: 0.289, stiff: 6.82e-5, at: 0.0418, ats: -0.112, slip: [5.29e-5, 2.04e-5], nail: 0.102, knock: 0.271, knocks: 176, under: 333, over: 10900, tilt: -7.04, direct: 0.822, scrape: 0.0335, even: 5, body: [[124, 7.83, 0.223], [312, 9, 0.709], [586, 5.51, 1.1], [1130, 9, 0.327]], lifted: 5, neck: false, strum: 0.02 },
 
-  // No recording of these was to be had. Their strings are what they are made of
-  // (length, gut, nylon or steel), their boxes from what has been measured.
-  // Lute: gut in pairs, plucked with flesh; the air of its bowl by 120 Hz, the first of its top by 180, 280 (Firth 1977).
-  lute: { ring: 1.7, long: 2.6, courses: 2, cents: 2.5, wear: 13, stiff: 6e-5, at: 0.15, slip: [3.6e-4, 1.5e-4], nail: 0.03, knock: 0.2, knocks: 120, body: [[118, 9, 0.5], [182, 11, 0.6], [282, 11, 0.5], [425, 9, 0.4], [640, 8, 0.3], [1050, 6, 0.2]], under: 120, over: 4200 },
-  // Oud: a finger on bare wood ends the string (it rings half as long), a long quill; its bowl by 112, 196 and 325 Hz.
-  oud: { ring: 1.0, long: 3.2, courses: 2, cents: 3, wear: 17, stiff: 5e-5, at: 0.125, slip: [2.2e-4, 9e-5], nail: 0.1, knock: 0.35, knocks: 110, body: [[112, 10, 0.8], [196, 11, 0.8], [325, 10, 0.5], [540, 8, 0.3], [900, 6, 0.2]], under: 90, over: 2600, lifted: 0.09, bend: 0.004 },
+  // No recording of the next five was to be had, and little is measured. Their strings are what they are made of (length,
+  // gut, nylon or steel). Of paired strings the second is met up to 14 ms after the first (a viola caipira filmed: Paiva 2017).
+  // Lute: gut in pairs, plucked with flesh, and bright all the same: a string so slack touches a fret once as it comes over
+  // (Woodhouse, euphonics.org 7.4). Its box, near a guitar's in size, is given a guitar's low notes, a little higher.
+  lute: { ring: 1.9, long: 2.6, courses: 2, cents: 2.5, wear: 11, stiff: 6e-5, at: 0.13, slip: [6e-4, 2.4e-4], nail: 0.02, knock: 0.2, knocks: 120, body: [[118, 7, 0.5], [205, 7, 0.6], [310, 7, 0.5], [450, 6, 0.4], [700, 6, 0.3], [1150, 5, 0.2]], under: 120, over: 5200, takes: 1.2, apart: 0.006, fret: 0.5 },
+  // Oud: a finger on bare wood ends the string (it rings half as long), a long quill. Its air sounds at 141 Hz and its board
+  // at 210, 235 and 280 (two ouds struck: Degirmenli 2026).
+  oud: { ring: 1.2, long: 3.2, courses: 2, cents: 3, wear: 15, stiff: 5e-5, at: 0.125, slip: [2.2e-4, 9e-5], nail: 0.1, knock: 0.35, knocks: 140, body: [[141, 7, 0.8], [210, 8, 0.5], [235, 8, 0.7], [280, 8, 0.5], [540, 6, 0.3], [900, 6, 0.2]], under: 100, over: 3000, lifted: 0.09, bend: 0.004, takes: 1.2, apart: 0.005 },
   // Kora: nylon over a high bridge on a skin on half a gourd, thumbs and forefingers, nothing stops it.
-  kora: { ring: 1.6, long: 2.2, wear: 14, stiff: 1.5e-4, at: 0.22, slip: [2.4e-4, 1e-4], nail: 0.06, knock: 0.4, knocks: 140, body: [[140, 6, 0.7], [330, 7, 0.5], [620, 6, 0.4], [1150, 5, 0.3], [2100, 4, 0.2]], under: 100, over: 4600, lifted: 3, neck: false, strum: 0.015, most: 11, wide: 0.4, sympathy: 0.0006, others: 53 },
+  kora: { ring: 1.6, long: 2.2, wear: 14, stiff: 1.5e-4, at: 0.22, slip: [6e-4, 2e-4], nail: 0.06, knock: 0.4, knocks: 140, body: [[140, 6, 0.7], [330, 7, 0.5], [620, 6, 0.4], [1150, 5, 0.3], [2100, 4, 0.2]], under: 100, over: 4600, lifted: 3, neck: false, strum: 0.015, most: 11, wide: 0.4, sympathy: 0.0006, others: 53, takes: 1.5 },
   // Kanun: three strings of nylon a note, ring picks, skins under the bridge.
-  kanun: { ring: 1.3, long: 3.6, courses: 3, cents: 3.5, wear: 9, stiff: 7e-5, at: 0.17, slip: [1.5e-4, 4.5e-5], nail: 0.25, knock: 0.3, knocks: 200, body: [[205, 7, 0.5], [370, 8, 0.5], [610, 7, 0.4], [980, 6, 0.3], [1900, 4, 0.2]], under: 150, over: 7000, lifted: 1.5, neck: false, strum: 0.02 },
+  kanun: { ring: 1.4, long: 3.6, courses: 3, cents: 3.5, wear: 9, stiff: 7e-5, at: 0.17, slip: [1.5e-4, 4.5e-5], nail: 0.25, knock: 0.3, knocks: 200, body: [[205, 7, 0.5], [370, 8, 0.5], [610, 7, 0.4], [980, 6, 0.3], [1900, 4, 0.2]], under: 150, over: 7000, lifted: 1.5, neck: false, strum: 0.02, takes: 1.2, apart: 0.005 },
   // Tambura: steel in pairs on a long neck and a small bowl.
-  tambura: { ring: 1.8, long: 2.8, courses: 2, cents: 2.6, wear: 6, stiff: 1e-4, at: 0.1, slip: [1.5e-4, 4e-5], nail: 0.22, knock: 0.2, knocks: 190, body: [[190, 9, 0.4], [340, 10, 0.5], [560, 8, 0.4], [900, 7, 0.3], [2000, 4, 0.2]], under: 150, over: 8000 },
-  // Sitar and tanpura: steel over a broad flat bridge, on which it lies down and lifts again. That shortens it once a
-  // swing, so its low partials feed its high ones: the top comes up after the stroke (Raman 1921; Siddiq 2012).
-  sitar: { ring: 9, long: 1.4, share: 0.25, cents: 1, wear: 1.8, stiff: 0, at: 0.1, slip: [9e-5, 4e-5], nail: 0.15, knock: 0.15, knocks: 160, body: [[160, 8, 0.4], [290, 8, 0.4], [510, 7, 0.4], [930, 6, 0.3], [1700, 4, 0.3]], under: 130, over: 7500, lifted: 0.4, lies: 8e-4, sympathy: 0.0012, others: 61, bend: 0.005 },
-  tanpura: { ring: 16, long: 1.3, share: 0.3, cents: 1.4, wear: 1.2, stiff: 0, at: 0.25, slip: [3e-4, 1.6e-4], nail: 0.005, knock: 0.08, knocks: 95, body: [[95, 8, 0.5], [230, 8, 0.5], [420, 8, 0.4], [850, 6, 0.3], [1600, 4, 0.2]], under: 80, over: 6500, lifted: 5, neck: false, lies: 1.1e-3, most: 8 },
+  tambura: { ring: 2, long: 2.8, courses: 2, cents: 2.6, wear: 6, stiff: 1e-4, at: 0.1, slip: [1.5e-4, 4e-5], nail: 0.22, knock: 0.2, knocks: 190, body: [[190, 7, 0.4], [340, 7, 0.5], [560, 7, 0.4], [900, 6, 0.3], [2000, 4, 0.2]], under: 150, over: 8000, takes: 1, apart: 0.004 },
+  // Sitar and tanpura: steel over a broad bridge that it can lift off but not go through, 5 mm from its end (a thread is
+  // laid there on the tanpura). Each swing that strikes it feeds the high partials from the low, and since those run a
+  // little ahead on stiff steel they gather: the sound opens for a second after the stroke, and then closes again.
+  // (No recording was to be had. The tanpura is fitted to the exact simulation of van Walstijn, Bridges and Mehes, DAFx 2016,
+  // whose like Issanchou and others, JSV 2017, found true to a measured string. The body: their Fig. 5, little under 200 Hz.)
+  sitar: { ring: 14, rings: 0.3, long: 1.3, share: 0.25, cents: 1, wear: 1.6, wears: 0, stiff: 3e-5, stiffs: 0, at: 0.1, slip: [2e-4, 6e-5], nail: 0.12, knock: 0.15, knocks: 160, body: [[160, 6, 0.4], [290, 6, 0.4], [510, 6, 0.4], [930, 5, 0.3], [1700, 4, 0.3]], under: 180, over: 7500, lifted: 0.4, stop: 0.0055, sympathy: 0.0012, others: 61, bend: 0.005 },
+  tanpura: { ring: 25, rings: 0, long: 1.2, share: 0.3, cents: 1.2, wear: 1.34, wears: 0, stiff: 2e-5, stiffs: -0.35, at: 0.4, slip: [2.2e-3, 9e-4], nail: 0.004, knock: 0.05, knocks: 95, body: [[95, 6, 0.3], [230, 6, 0.4], [420, 6, 0.4], [850, 5, 0.3], [1600, 4, 0.2]], under: 200, over: 7000, lifted: 5, neck: false, stop: 0.0054, most: 8 },
 };
 const OCTAVES = { oud: 3, tanpura: 3 }, TRIMS = { harp: -2, nylon: 4, steel: 10.5, lute: 5.5, oud: 4.5, koto: 11, kora: 4, kanun: -1, tambura: 4.5, sitar: 4, tanpura: -1 };
 const make = (row) => (strip = {}) => strung(ROWS[row], { octave: OCTAVES[row] ?? 4, trim: TRIMS[row] ?? 0, ...strip });
