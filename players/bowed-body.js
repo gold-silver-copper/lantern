@@ -15,7 +15,7 @@
 import { Biquad, Noise, TAU, clamp } from "./dsp.js";
 
 const HEARD = {
-  violin: { corner: 3800, low: 180, db: [-12, -15, -10, 0, 7, 2, 2, 3, 4, -2, 3, -3, -1, 5, 1, -4, 1, -3, -1, 1, 1, 6, 6, 2, 2, 1, 1, 1, -2, -6, -9, -12, -14, -16, -18, -20, -21, -22] },
+  violin: { corner: 3800, low: 180, db: [-24, -24, -17, -2, 6, 1, 1, 2, 3, -2, 2, -3, -1, 5, 1, -4, 1, -3, -1, 1, 1, 6, 6, 2, 2, 1, 1, 1, -2, -5, -8, -10, -12, -14, -16, -18, -19, -20, -22] },
   viola: { corner: 2900, low: 125, db: [-24, -34, -30, -20, -10, -2, -6, -6, -3, 4, -1, 0, -3, -5, -2, 5, 5, 2, 2, -1, 0, 7, 3, 4, 9, 4, -1, -3, -3, -9, -12, -15, -17, -19, -22, -24, -26, -28, -30, -32, -31, -31] },
   cello: { corner: 2300, low: 64, db: [-21, -26, -21, -7, -7, -13, -12, -12, -10, -1, 1, -4, -8, -3, -4, -3, 6, -2, -2, -2, -4, 1, 3, 5, 1, 2, 3, 0, 4, 5, 5, 0, -2, -7, -11, -14, -14, -17, -19, -18, -20, -21, -22, -26, -28, -27, -27] },
   // (No recording of an erhu was to be had that is free to use: this one is drawn, not measured. A small
@@ -26,19 +26,32 @@ const HEARD = {
 };
 const APART = 1.115;
 
+/** The hundreds of small modes over those: they take a corner apart in time and leave what is heard of each partial as it was (allpasses, `ms` long). */
+class Smear {
+  constructor(rate, ms) { this.lines = ms.map((m) => new Float64Array(Math.max(1, Math.round((m * rate) / 1000)))); this.at = new Int32Array(ms.length); }
+  run(x, n) {
+    for (let k = 0; k < this.lines.length; k++) {
+      const line = this.lines[k], size = line.length;
+      let at = this.at[k];
+      for (let i = 0; i < n; i++) { const y = line[at], v = x[i] - 0.6 * y; line[at] = v + 1e-20; x[i] = y + 0.6 * v; if (++at === size) at = 0; }
+      this.at[k] = at;
+    }
+  }
+}
+
 export class Body {
   constructor(rate, kind, seed = 1, { mute = false, wide = 0.5, pan = 0 } = {}) {
     const { low, db, corner } = HEARD[kind], noise = new Noise(seed * 7 + 3), at = [], qs = [];
-    const top = Math.min(14000, rate * 0.42);
-    for (let f = low * 0.95; f < top; f *= APART * (1 + 0.035 * noise.next())) { at.push(f); qs.push((13 + 5 * noise.next()) * (f > 5000 ? 0.7 : 1)); }
+    const top = Math.min(17000, rate * 0.42);
+    for (let f = low * 0.95; f < top; f *= APART * (1 + 0.035 * noise.next())) { at.push(f); qs.push((26 + 10 * noise.next()) * (f > 5000 ? 0.6 : 1)); }
     while (at.length & 3) { at.pop(); qs.pop(); }
     const n = (this.n = at.length), signs = at.map(() => (noise.next() < 0 ? -1 : 1));
     // How loud each has to be for the curve to come out: by turns, each put right by how far off the curve is about it.
-    const spots = Array.from({ length: db.length * 3 }, (_, i) => low * 2 ** (i / 18)).filter((f) => f < top);
-    const want = spots.map((_, i) => { const j = Math.min(db.length - 1.001, i / 3), k = Math.floor(j); const f = spots[i], step = Math.sin((Math.PI * f) / rate) / ((Math.PI * f) / rate);
+    const spots = Array.from({ length: Math.ceil(18 * Math.log2(top / low)) }, (_, i) => low * 2 ** (i / 18)).filter((f) => f < top);
+    const want = spots.map((_, i) => { const j = Math.min(db.length - 1.001, i / 3), k = Math.floor(j); const f = spots[i], more = Math.min(0, -8 * Math.log2(f / (low * 2 ** ((db.length - 1) / 6)))), step = Math.sin((Math.PI * f) / rate) / ((Math.PI * f) / rate);
       // (Less what a plain bow's string has lost already: its corner, and the four samples a step takes.)
       const lost = 10 * Math.log10((1 + (f / corner) ** 2) * (1 + (f / corner / 1.9) ** 2)) - 80 * Math.log10(step);
-      return db[k] + (db[k + 1] - db[k]) * (j - k) + Math.min(20, lost); });
+      return db[k] + (db[k + 1] - db[k]) * (j - k) + (more || 0) + Math.min(24, lost); });
     const [re, im, near] = [0, 1, 2].map(() => spots.map(() => new Float64Array(n)));
     spots.forEach((f, i) => at.forEach((g, k) => { const x = qs[k] * (f / g - g / f), d = 1 / (1 + x * x); re[i][k] = d * signs[k]; im[i][k] = -x * d * signs[k]; near[i][k] = d * d; }));
     const gain = at.map((f) => 10 ** (want[clamp(Math.round(18 * Math.log2(f / low)), 0, want.length - 1)] / 20));
@@ -58,13 +71,38 @@ export class Body {
       const lobe = wide * clamp(Math.log2(f / (low * 2)) / 3, 0, 1) * noise.next() * 1.7, g = gain[k] * signs[k] * heavy;
       this.l[k] = g * (1 + lobe) * Math.min(1, 1 - pan); this.r[k] = g * (1 - lobe) * Math.min(1, 1 + pan);
     }
+    // (As long as the box is large: over some 6 ms in a violin, 25 in a contrabass.)
+    const size = (180 / low) ** 0.9;
+    this.smear = new Smear(rate, [0.53, 0.87, 1.37].map((m) => m * size * (1 + 0.08 * noise.next())));
     this.floor = new Biquad(rate, "high", low * 0.75, 0.7);
     this.u = new Float64Array(128); this.quiet = 1e9;
+    this.rate = rate; this.usual = 0;
+    let [sum, m] = [0, 0];
+    for (let f = low; f < low * 8; f *= 1.06) { sum += Math.log(this.loud(f)); m++; }
+    this.usual = Math.exp(sum / m);
   }
+  /** How much of a saw of `hz` it passes on (a power), by its first dozen partials. */
+  loud(hz) {
+    const { n, b, c, d, l, r, rate } = this;
+    let all = 0;
+    for (let h = 1; h <= 12 && h * hz < rate * 0.4; h++) {
+      const w = (TAU * h * hz) / rate, [c1, s1, c2, s2] = [Math.cos(w), -Math.sin(w), Math.cos(2 * w), -Math.sin(2 * w)];
+      let [x, y] = [0, 0];
+      for (let k = 0; k < n; k++) {
+        const g = b[k] * (l[k] + r[k]) * 0.5, p = 1 + c[k] * c1 + d[k] * c2, q = c[k] * s1 + d[k] * s2, e = g / (p * p + q * q);
+        x += e * ((1 - c2) * p - s2 * q); y -= e * (s2 * p + (1 - c2) * q);
+      }
+      all += (x * x + y * y) / (h * h);
+    }
+    return all + 1e-9;
+  }
+  /** What a player gives a note so that it stands less far out of its neighbours: a third of what the box does to it. */
+  evens(hz) { return clamp((this.usual / this.loud(hz)) ** 0.18, 0.4, 2.2); }
   /** What is heard of the push `x` (from its first sample, 128 at most), added to `L` and `R`. */
   run(x, L, R, from, to) {
     const { n, b, c, d, l, r, s, t, floor, u } = this;
     for (let i = from; i < to; i++) u[i - from] = floor.run(x[i - from]);
+    this.smear.run(u, to - from);
     // (Four modes at a time over the whole stretch: three times as quick as mode by mode.)
     for (let k = 0; k < n; k += 4) {
       const b0 = b[k], b1 = b[k + 1], b2 = b[k + 2], b3 = b[k + 3], c0 = c[k], c1 = c[k + 1], c2 = c[k + 2], c3 = c[k + 3], d0 = d[k], d1 = d[k + 1], d2 = d[k + 2], d3 = d[k + 3];
