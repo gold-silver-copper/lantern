@@ -2,7 +2,7 @@
 // leads, an acid bass, rave stabs, sirens, a drone, a plucked line, and what
 // rises into a drop.
 
-import { Noise, Poly, Svf, bent, blep, chosen, clamp, held, hz, keep, on, player, saw, sine, soft, square } from "./dsp.js";
+import { Noise, Poly, Svf, asks, bent, blep, chosen, clamp, held, hz, keep, on, player, saw, sine, soft, square } from "./dsp.js";
 
 const place = (e, wide) => {
   const x = Math.sin(e.midi * 12.9898) * wide;
@@ -37,6 +37,12 @@ export const bell = (kind = "glass", { wide = 0.55, ...strip } = {}) => player((
   });
 }, { octave: 4, level: -5, trim: { dark: -1, cow: 3 }[kind] ?? 0, room: -14, echo: -20, loose: 0.004, ...strip });
 
+/** What saws side by side can be asked for. */
+const CAN = {
+  force: "how loud, while it sounds",
+  bright: "how far its filter opens: an octave and a half either way",
+  rock: "how wide it rocks",
+};
 /** Saws or squares side by side, each a little off: pads and leads. */
 const saws = ({ rate }, { voices, detune, open, attack, release, drive = 0, shape = "saw", vibrato = 0, fall = 0 }) => new Poly((e) => {
   const f = hz(e.midi), wave = shape === "square" ? (p, step) => square(p, step) * 0.7 : saw;
@@ -44,15 +50,18 @@ const saws = ({ rate }, { voices, detune, open, attack, release, drive = 0, shap
   const ph = Float64Array.from(many, (_, k) => (k * 0.618 + e.midi * 0.13) % 1), st = Float64Array.from(many, (x) => (f * (1 + x * detune)) / rate);
   const gl = Float64Array.from(many, (x) => Math.sqrt(0.5 * (1 - x))), gr = Float64Array.from(many, (x) => Math.sqrt(0.5 * (1 + x)));
   const lf = new Svf(rate), rf = new Svf(rate), gain = (e.vel * 0.5) / Math.sqrt(voices);
-  let moved = 1;
+  const { how = {} } = e;
+  let moved = 1, loud = 1;
   return held(e, { rise: 1 - keep(attack, rate), end: 1 - keep(release, rate) }, (swell, L, R, from, to) => {
     for (let i = from; i < to; i++) {
       const { n } = swell, amp = swell.next();
       if (!(n & 31)) {
         const lit = fall ? 0.25 + 0.75 * Math.exp(-n / rate / fall) : 1;
-        const c = clamp(open * lit * (0.4 + 0.8 * e.heat) * (0.6 + f / 900), 120, 16000);
+        const x = n / e.n, rock = asks(how.rock, x);
+      const c = clamp(open * lit * (0.4 + 0.8 * e.heat) * (0.6 + f / 900) * 2 ** (1.5 * asks(how.bright, x)), 120, 16000);
+      loud = 2 ** (1.5 * asks(how.force, x));
         lf.set(c, 0.8); rf.set(c, 0.8);
-        moved = (1 + vibrato * sine((n / rate) * 5.6) * clamp(n / rate / 0.3 - 0.5, 0, 1)) * bent(e.bend, n / e.n, 0.4, 0.5);
+        moved = (1 + (vibrato * (1 + rock) + 0.006 * Math.max(0, rock)) * sine((n / rate) * 5.6) * clamp(n / rate / 0.3 - 0.5, 0, 1)) * bent(e.bend, n / e.n, 0.4, 0.5);
       }
       let l = 0, r = 0;
       for (let k = 0; k < voices; k++) {
@@ -61,16 +70,16 @@ const saws = ({ rate }, { voices, detune, open, attack, release, drive = 0, shap
       }
       l = lf.run(l * gain); r = rf.run(r * gain);
       if (drive) { l = soft(l * drive) / Math.sqrt(drive); r = soft(r * drive) / Math.sqrt(drive); }
-      L[i] += l * amp; R[i] += r * amp;
+      L[i] += l * amp * loud; R[i] += r * amp * loud;
     }
   });
 }, 16);
 export const pad = ({ open = 1300, detune = 0.006, attack = 0.5, release = 0.7, ...strip } = {}) => player(
   (at) => saws(at, { voices: 4, detune, open, attack, release }),
-  { octave: 3, level: -10, trim: 2.5, room: -12, duck: 0.35, cut: 140, ...strip });
+  { octave: 3, level: -10, trim: 2.5, room: -12, duck: 0.35, cut: 140, ...strip }, CAN);
 export const lead = ({ open = 4200, shape = "saw", voices = 5, detune = 0.008, drive = 0, fall = 0, ...strip } = {}) => player(
   (at) => saws(at, { voices, detune, open, attack: 0.004, release: 0.09, drive, shape, vibrato: 0.004, fall }),
-  { octave: 4, level: -6, trim: shape === "square" ? -3 : -1.5, room: -15, echo: -17, duck: 0.25, cut: 160, ...strip });
+  { octave: 4, level: -6, trim: shape === "square" ? -3 : -1.5, room: -15, echo: -17, duck: 0.25, cut: 160, ...strip }, CAN);
 
 /** A plucked string: a burst of noise going round a delay as long as its note. */
 export const pluck = ({ bright = 0.6, ring = 2.2, ...strip } = {}) => player(({ rate }) => new Poly((e) => {
@@ -189,22 +198,28 @@ export const supersaw = ({ detune = 0.35, mix = 0.7, open = 9000, attack = 0.004
     const f = hz(e.midi), n0 = new Noise((e.f % 9973) + Math.round(e.midi * 7)), gain = e.vel * 0.3;
     const ph = Float64Array.from({ length: 7 }, () => 0.5 + 0.5 * n0.next()), st = Float64Array.from(OFF, (o) => (f * (1 + o * spread)) / rate);
     const lo = new Svf(rate), ro = new Svf(rate), hl = new Svf(rate, f * 0.92), hr = new Svf(rate, f * 0.92);
+    let loud = 1, rocks = 1;
     return held(e, { rise: 1 - keep(attack, rate), end: 1 - keep(release, rate) }, (swell, L, R, from, to) => {
+      const { how = {} } = e;
       for (let i = from; i < to; i++) {
         const { n } = swell, amp = swell.next();
-        if (!(n & 31)) { const c = Math.min(16000, open * (0.35 + 0.75 * e.heat) * (env ? 1 - env + env * Math.exp(-n / rate / decay) : 1)); lo.set(c, 0.8); ro.set(c, 0.8); }
-        const moved = bent(e.bend, n / e.n, 0.3, 0.6);
+        if (!(n & 31)) {
+          const x = n / e.n, c = Math.min(16000, 2 ** (1.5 * asks(how.bright, x)) * open * (0.35 + 0.75 * e.heat) * (env ? 1 - env + env * Math.exp(-n / rate / decay) : 1));
+          lo.set(c, 0.8); ro.set(c, 0.8);
+          loud = 2 ** (1.5 * asks(how.force, x)); rocks = 1 + 0.006 * Math.max(0, asks(how.rock, x)) * sine((n / rate) * 5.6);
+        }
+        const moved = bent(e.bend, n / e.n, 0.3, 0.6) * rocks;
         let l = 0, r = 0;
         for (let k = 0; k < 7; k++) {
           const step = st[k] * moved, x = saw((ph[k] = on(ph[k], step)), step) * (k ? outer : inner);
           if (k === 0) { l += x * 0.7; r += x * 0.7; } else if (k & 1) { l += x; r += x * 0.25; } else { r += x; l += x * 0.25; }
         }
         hl.run(lo.run(l * gain)); hr.run(ro.run(r * gain));
-        L[i] += hl.high * amp; R[i] += hr.high * amp;
+        L[i] += hl.high * amp * loud; R[i] += hr.high * amp * loud;
       }
     });
   }, 12);
-}, { octave: 4, level: -6, trim: 0.7, room: -14, echo: -18, duck: 0.4, cut: 150, ...strip });
+}, { octave: 4, level: -6, trim: 0.7, room: -14, echo: -18, duck: 0.4, cut: 150, ...strip }, CAN);
 
 const HAZES = {
   // Two saws and a square under them, through a slow filter and an ensemble.

@@ -39,6 +39,8 @@ export const MEANS = {
   aches: { loud: [0.72, 1.2], joins: sighs, waits: 0.13, lingers: 0.18, clips: 0.9, force: [-0.5, 1, "swells"], rock: [-1, 1, "blooms"], bright: [-0.6, 0.6, "falls"], pitch: [0, -1, "scoops"] },
   // Look what I can do.
   shines: { loud: [0.76, 1.24], waits: 0.04, lingers: 0.07, clips: 0.6, force: [-0.25, 0.8, "holds"], rock: [-0.5, 0.7, "holds"], bright: [-0.1, 1, "holds"], pitch: [0, -0.4, "scoops"] },
+  // One of several who talk: every note its weight, and nobody waits for anybody.
+  speaks: { loud: [0.86, 1.14], clips: 0.85, force: [-0.25, 0.6, "swells"], rock: [-0.6, 0.4, "blooms"], bright: [-0.25, 0.5, "holds"] },
   // The wrist that never stops leans into it.
   storms: { loud: [0.9, 1.1], bright: [-0.5, 1, "grows"] },
   // For a mouth: it says a thing, asks one, and tells how it ends.
@@ -61,9 +63,10 @@ function breaths(events) {
   return out;
 }
 
+const higher = (e) => e.degree + 7 * (e.oct ?? 0);
 /** How tense each note of a breath is, 0 to 1: by how high it is, how near to the highest, how long, and whether it rubs against its chord. */
 function tension(notes, over) {
-  const up = notes.map((e) => e.degree + 7 * (e.oct ?? 0)), low = Math.min(...up), high = Math.max(...up), top = up.lastIndexOf(high);
+  const up = notes.map(higher), low = Math.min(...up), high = Math.max(...up), top = up.lastIndexOf(high);
   const from = notes[0].at, peak = notes[top].at - from, end = notes.at(-1).at - from, long = Math.max(...notes.map((e) => Number(e.dur)));
   return notes.map((e, i) => {
     const at = e.at - from, arch = at <= peak ? (peak ? at / peak : 1) : 1 - (at - peak) / (end - peak);
@@ -81,7 +84,9 @@ export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBOD
   // (A phrase turned round has its last note first.)
   const said = line.events.filter((e) => e.means && "degree" in e).sort((a, b) => a.at - b.at);
   if (!said.length) return line;
-  const played = new Map(), all = breaths(said).map((notes) => ({ notes, tense: tension(notes, over) }));
+  // (What sounds together is one hand's: the highest of it leads, and the others go with it.)
+  const led = said.filter((e) => !said.some((o) => o !== e && o.at.is(e.at) && (higher(o) > higher(e) || (higher(o) === higher(e) && said.indexOf(o) < said.indexOf(e)))));
+  const played = new Map(), all = breaths(led).map((notes) => ({ notes, tense: tension(notes, over) }));
   // (Of so many breaths in a row one is where he lets go: the tensest.)
   all.forEach((b, k) => { const near = all.slice(k - (k % who.saves), k - (k % who.saves) + who.saves); b.much = b === near.reduce((a, c) => (Math.max(...c.tense) * c.notes.length ** 0.2 > Math.max(...a.tense) * a.notes.length ** 0.2 ? c : a)) ? 1 : rand.between(0.3, 0.55); });
   for (const { notes, tense, much } of all) {
@@ -100,6 +105,11 @@ export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBOD
       const time = !still && { late: late[i], ends: touches ? late[i + 1] : 0, clips: slide || e.slide || i === peak ? 1 : e.dur <= 1 / 2 ? clips : next ? 0.5 + clips / 2 : 0.92 };
       played.set(e, { ...e, ...time, vel: Math.min(1, e.vel * (whispers ? soft * 0.85 : soft + (hard - soft) * Math.max(w, 0.45 * tense[i]))), ...(slide && { slide }), how: { ...how, ...e.how } });
     });
+  }
+  for (const e of said) {
+    if (played.has(e)) continue;
+    const { late = 0, ends = 0, clips = 1, how, vel, slide } = played.get(led.find((o) => o.at.is(e.at))), leader = led.find((o) => o.at.is(e.at));
+    played.set(e, flat ? e : { ...e, late, ends: e.dur.is(leader.dur) ? ends : 0, clips, vel: (e.vel * vel) / (leader.vel || 1), how: { ...how, ...e.how }, ...(slide && { slide }) });
   }
   return new Phrase(line.events.map((e) => played.get(e) ?? e), line.len);
 }

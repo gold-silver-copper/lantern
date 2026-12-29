@@ -91,7 +91,7 @@ export default function thall(rand) {
   const [sign, sign2] = rand.shuffle(k.signs), [long, long2] = rand.shuffle(k.longs);
   const one = gesture(rand, { long, air: k.air, sign, slow });
   const two = gesture(rand.fork("second"), { long: long2, air: k.air + (k.air > 0.3 ? -0.15 : 0.15), sign: sign2, slow, not: one, lean: one.lean === "plain" ? "over" : "plain" });
-  const theme = plaint(rand, way, { middle: 6, leap: 0.4, still: true });
+  const theme = plaint(rand, way, { middle: 6, leap: 0.4, still: true }).means("aches");
   const far = way.arp(1 / 2, rand.pick([0, 2, 4, 3], [0, 1, 2, 4, 3, 1], [2, 0, 4, 1], [0, 4, 2]));
   const snare = rand.pick(k.snares), top = rand.pick(k.tops), growls = rand.chance(kind === "void" ? 0.3 : 0.6);
   const legs = follows(rand.pick(LEGS).loop(16), way), [hand, other] = rand.shuffle(["ride", "china", "hat"]);

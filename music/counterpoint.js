@@ -424,6 +424,6 @@ export function loom(rand, seats, meter = 4) {
       return lines;
     },
     /** Lines as notation, for the players of the same names. */
-    said: (k, lines, beats) => Object.fromEntries(names.filter((n) => lines[n]).map((n) => [n, inBars(meter).notes(written(lines[n], k, seats[n].octave, { meter, beats }))])),
+    said: (k, lines, beats) => Object.fromEntries(names.filter((n) => lines[n]).map((n) => [n, inBars(meter).notes(written(lines[n], k, seats[n].octave, { meter, beats })).means("speaks")])),
   };
 }
