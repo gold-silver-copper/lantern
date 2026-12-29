@@ -2,7 +2,7 @@
 // made from it. Four kinds: a procession that comes by and goes, a crypt that
 // is only chanted in, a hearth with a tale told at it, and a quest.
 import { song, hits, join, rest, tune, under, beneath, inBars, IN_THREE, RHYTHMS } from "../music/index.js";
-import { cello, choir, churchbell, contrabass, drums, flute, harp, harpsichord, horn, lute, monks, musicbox, organ, recorder, strings, timpani, trumpet, tubular, singer, viola } from "../players/index.js";
+import { cello, choir, churchbell, contrabass, drums, flute, harp, harpsichord, horn, lute, monks, musicbox, organ, recorder, strings, trumpet, tubular, singer, viola } from "../players/index.js";
 
 /** Notes of the chord spread by the hand from the bottom up, one after another. */
 const spread = (way, step, order) => way.arp(step, order);
@@ -93,7 +93,7 @@ const KINDS = {
     const ost = way.struck("x-xxx-xxx-xxx-xx").short(0.6);
     return {
       bpm: rand.int(92, 116), mode: rand.pick("minor", "minor", "dorian", "harmonic"),
-      players: { horns: horn({ level: -3, octave: 3, ensemble: true }), trumpets: trumpet({ level: -6, octave: 4 }), high: strings("violin", { level: -5, octave: 4, pan: 0.25 }), mid: strings("viola", { level: -7, octave: 3, pan: -0.25 }), low: strings("contrabass", { level: -4, octave: 2 }), drums: drums("hand", { level: -4, room: -8 }), kettle: timpani({ level: -5, octave: 2 }), choir: choir({ level: -7, octave: 3 }), harp: harp({ level: -7, octave: 3 }), bells: tubular({ level: -10, octave: 4 }), keys: harpsichord({ level: -11, octave: 3 }) },
+      players: { horns: horn({ level: -3, octave: 3, ensemble: true }), trumpets: trumpet({ level: -6, octave: 4 }), high: strings("violin", { level: -5, octave: 4, pan: 0.25 }), mid: strings("viola", { level: -7, octave: 3, pan: -0.25 }), low: strings("contrabass", { level: -4, octave: 2 }), drums: drums("hand", { level: -4, room: -8 }), kettle: drums("march", { level: -5, octave: 2, drums: false, press: 0 }), choir: choir({ level: -7, octave: 3 }), harp: harp({ level: -7, octave: 3 }), bells: tubular({ level: -10, octave: 4 }), keys: harpsichord({ level: -11, octave: 3 }) },
       *form() {
         yield { name: "a map", bars: 8, heat: 0.42, over: way, harp: spread(way, 1 / 2, [0, 1, 2, 3, 4, 3, 2, 1]), keys: call, low: way.roots() };
         yield { name: "setting out", bars: 8, heat: 0.7, over: way, horns: call, mid: ost, low: way.roots(), drums: gallop };
