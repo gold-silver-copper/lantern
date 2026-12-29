@@ -1,6 +1,7 @@
 // What the struck are held against: VCSL (CC0), and the University of Iowa's
 // (free for any use), which go to refs/iowa/. A row has different instruments of a kind.
 
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +18,21 @@ async function iowa(path, old = false) {
     writeFileSync(file, new Uint8Array(await answer.arrayBuffer()));
   }
   return file;
+}
+/**
+ * A stretch of a recording on Wikimedia Commons, what lies under `low` Hz taken off: a music box
+ * (Luisalvaz, CC BY-SA 4.0) and the bell of Chomei-ji (Jnn, CC BY 2.1 jp).
+ */
+async function commons(name, from, seconds, low) {
+  const dir = join(fileURLToPath(new URL("../..", import.meta.url)), "refs", "commons"), file = join(dir, name), cut = join(dir, `${name}-${from}.wav`);
+  if (!existsSync(file)) {
+    const answer = await fetch(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(name)}`, { headers: { "user-agent": "lantern (measures instruments)" } });
+    if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, new Uint8Array(await answer.arrayBuffer()));
+  }
+  if (!existsSync(cut)) spawnSync("ffmpeg", ["-v", "error", "-ss", String(from), "-t", String(seconds), "-i", file, "-af", `highpass=f=${low},highpass=f=${low}`, "-ac", "1", cut]);
+  return cut;
 }
 const PITCH = { C: 0, "C#": 1, D: 2, E: 4, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11 };
 const midi = (name) => { const [, n, o] = /^(\D+)(\d)$/.exec(name); return PITCH[n] + 12 * (Number(o) + 1); };
@@ -46,6 +62,9 @@ export default [
   { name: "tubular", player: play.tubular(), struck: true, refs: [
     ...await tub(["C4", "E4", "A4", "D5"], (n) => `TB_hit_${n}_v4_1.wav`, 0.9, 0),
     ...await kit("Tubular Bells 1", ["C3", "E3", "G#3", "C4"], (n) => `chimes_${n}_${n === "C3" ? "f" : "ff"}_rr${n[0] === "E" || n === "C4" ? 2 : 1}.wav`, 0.9)] },
+  // (One of each only, so nothing to say how near is near.)
+  { name: "musicbox", player: play.musicbox(), struck: true, refs: [{ path: await commons("Music_box_notes_4.ogg", 1.62, 2, 400), midi: 86.93, vel: 0.75 }, { path: await commons("Music_box_notes_11.ogg", 0.11, 1.9, 400), midi: 84.99, vel: 0.75 }] },
+  { name: "templebell", player: play.templebell(), struck: true, refs: [{ path: await commons("Bonsyou5599.ogg", 1.84, 9, 90), midi: 49.95, vel: 0.8 }] },
   { name: "tamtam", player: play.tamtam(), struck: true, refs: [
     await hit(await vcsl("Idiophones/Struck Idiophones/Gong 1/gong_f.wav"), 0.75, 49), await hit(await vcsl("Idiophones/Struck Idiophones/Gong 1/gong_2_f.wav"), 0.75, 49),
     await hit(await iowa("gongs & tamtams/28tamtam.ff.aif", true), 0.8, 40), await hit(await iowa("gongs & tamtams/40tamtam.ff.aif", true), 0.8, 36)] },

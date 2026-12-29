@@ -7,40 +7,49 @@ import { Bank, along, blow, own, strength } from "./struck.js";
 
 /**
  * A piano as it is built, by the note (MIDI). The hammers' weights (kg), felt
- * (N/m^power) and how far a note's strings give (m/s a newton) are Chabassier,
- * Chaigne and Joly's (2013, table III); the rest is
+ * (N/m^power) and how far a note's strings give (m/s a newton) began from `vau`'s
+ * table, which names Chabassier, Chaigne and Joly (2013; not checked here); the rest is
  * fitted to a Steinway B and a Kawai, each struck from soft to hard.
  */
 export const GRAND = {
   mass: [[21, 0.0125], [36, 0.0102], [53, 0.009], [60, 0.0085], [73, 0.0036], [91, 0.0038], [108, 0.003]],
-  stiff: [[24, 1.44e10], [36, 1.91e10], [48, 3.83e10], [60, 1.2e11], [72, 4.93e11], [84, 2.04e12], [96, 6.88e12], [108, 1.47e13]],
+  stiff: [[24, 1.31e10], [36, 1.31e10], [48, 1.91e10], [60, 4.9e10], [72, 2.15e11], [84, 1.24e12], [96, 4.88e12], [108, 9.94e12]],
   power: [[27, 2.4], [36, 2.27], [53, 2.4], [73, 2.6], [91, 3]],
   gives: [[27, 0.0425], [36, 0.0606], [53, 0.0725], [73, 0.0885], [91, 0.111]],
   // A soft stroke only meets the outer felt, which is so much softer (a power of the force).
-  layer: [[24, 2.11], [36, 2.5], [48, 3.16], [60, 3.74], [72, 3.47], [84, 2.34], [96, 1.38], [108, 0.958]],
+  layer: [[24, 2.17], [36, 2.66], [48, 3.21], [60, 3.47], [72, 3.03], [84, 1.99], [96, 1.12], [108, 0.712]],
   // How stiff the strings are, and where along them the hammer lands.
   bends: [[21, 3e-4], [28, 1.6e-4], [36, 1.27e-4], [48, 1.6e-4], [60, 3.5e-4], [72, 9e-4], [84, 0.00305], [96, 0.009], [108, 0.018]],
   place: [[24, 0.122], [36, 0.121], [48, 0.12], [60, 0.12], [72, 0.119], [84, 0.118], [96, 0.0909], [108, 0.07]],
   // Seconds to -60 dB: while a note's strings move as one, and once they go against each other.
-  prompt: [[24, 5.51], [36, 3.92], [48, 2.74], [60, 2.23], [72, 1.83], [84, 1.28], [96, 0.755], [108, 0.474]],
-  after: [[24, 23.5], [36, 23], [48, 21.7], [60, 20.3], [72, 17.3], [84, 11.3], [96, 5.33], [108, 2.61]],
+  prompt: [[24, 6.45], [36, 3.9], [48, 2.22], [60, 1.47], [72, 1.22], [84, 1.06], [96, 0.698], [108, 0.374]],
+  after: [[24, 36.4], [36, 21.2], [48, 18.3], [60, 25.5], [72, 19.4], [84, 9.9], [96, 6.14], [108, 3.92]],
   // Over so many Hz they ring half as long.
-  dulls: [[24, 2810], [36, 4420], [48, 6590], [60, 6560], [72, 5390], [84, 4540], [96, 3450], [108, 2610]],
+  dulls: [[24, 10600], [36, 11500], [48, 7290], [60, 3120], [72, 2130], [84, 2620], [96, 2160], [108, 1370]],
   // How much of the stroke is left to ring on, and how far apart its strings are (cents).
-  left: [[24, 0.388], [36, 0.256], [48, 0.182], [60, 0.151], [72, 0.114], [84, 0.0925], [96, 0.112], [108, 0.16]],
+  left: [[24, 0.341], [36, 0.297], [48, 0.25], [60, 0.226], [72, 0.172], [84, 0.102], [96, 0.092], [108, 0.12]],
   apart: 0.5,
   // What the board gives the air (Hz, a factor), and how uneven it is (dB).
-  board: [[30, 0.12], [60, 0.0573], [120, 0.916], [250, 0.84], [500, 0.672], [1000, 0.553], [2000, 0.423], [4000, 0.247], [8000, 0.126], [14000, 0.0352]],
-  uneven: 1.5,
+  board: [[30, 0.0226], [60, 0.232], [120, 0.497], [250, 0.522], [500, 0.533], [1000, 0.39], [2000, 0.237], [4000, 0.11], [8000, 0.0486], [14000, 0.00666]],
+  uneven: 2.69,
   // How hard the hammer knocks the wood, against its strings.
-  knock: [[24, 56.1], [36, 42.5], [48, 25], [60, 12.3], [72, 5.57], [84, 2.19], [96, 0.636], [108, 0.216]],
+  knock: [[24, 12.5], [36, 13.5], [48, 14], [60, 10.9], [72, 7.52], [84, 5.36], [96, 2.33], [108, 0.928]],
+  // A string stretches as it swings and pulls the bridge lengthwise by the square of it: the sums of its
+  // partials are heard, most where the wire rings along its length (Hz). (Read from the same Steinway.)
+  along: [[21, 850], [24, 930], [36, 1380], [48, 2230], [60, 3960]], phantom: [[24, 0.0026], [36, 0.0016], [48, 0.0026], [60, 0.045]],
+  // And how loud its free ringing along its length is, an octave over that.
+  clang: 0.0659,
+  // With the pedal down the strings nobody struck answer.
+  answers: 0.17,
   // The key on its bed.
-  thud: 4e-4,
-  // How far the scale is stretched, against Railsback's mean (less than his: it must agree with other players).
+  thud: 5.36e-4,
+  // How far the scale is stretched, against a curve of 40 cents from end to end (Smith gives 45 and 60 for two Steinways; less here, to agree with other players).
   stretch: 0.75,
 };
 /** What an upright has otherwise: shorter strings, a smaller board, other felt (read from a Knight and a Yamaha). */
 const UPRIGHT = {
+  board: [[30, 0.12], [60, 0.0573], [120, 0.916], [250, 0.84], [500, 0.672], [1000, 0.553], [2000, 0.423], [4000, 0.247], [8000, 0.126], [14000, 0.0352]],
+  uneven: 1.5,
   stiff: [[24, 5.72e9], [36, 3.3e9], [48, 6.69e9], [60, 2.54e10], [72, 1.14e11], [84, 5.72e11], [96, 2.25e12], [108, 8.07e12]],
   layer: [[24, 2.74], [36, 2.78], [48, 2.46], [60, 1.7], [72, 1.79], [84, 2.55], [96, 2.12], [108, 1.23]],
   prompt: [[24, 3.48], [36, 1.93], [48, 2.32], [60, 2.27], [72, 1.04], [84, 0.678], [96, 0.739], [108, 0.605]],
@@ -59,7 +68,7 @@ const KNOCK = 1.25e-4;
 /** How well a low pitch is heard, against a high one. */
 const hearing = (f) => (f * f) / (f * f + 14000);
 
-/** Cents a tuner stretches the scale by, that its octaves do not beat (Railsback). */
+/** Cents a tuner stretches the scale by, that its octaves do not beat. */
 const stretched = (m) => (m < 60 ? -18 * ((60 - m) / 39) ** 2 : 22 * ((m - 60) / 48) ** 2);
 /** Hills and dips a board has, the same for every note: dB at a pitch, about `by`. */
 function hills(f, by) {
@@ -75,9 +84,17 @@ function hills(f, by) {
 export const piano = ({ worn = 0, pedal = false, own: built = {}, ...strip } = {}) => player(({ rate }) => {
   const it = { ...GRAND, ...(worn ? UPRIGHT : {}), ...built }, off = clamp(Number(worn), 0, 1);
   const wood = new Bank(WOOD.length), knocks = new Float64Array(4096), felt = new Noise(77);
+  const [sumL, sumR, oneL, oneR, drive] = [0, 1, 2, 3, 4].map(() => new Float64Array(4096));
   for (const [f, t, a] of WOOD) wood.add(rate, f, t, 1, a * (1 + 0.3 * own(f)), a * (1 - 0.3 * own(f)));
   const keys = [];
-  let [last, thud, dull] = [-1e9, 0, 0];
+  let [last, thud, dull, quiet] = [-1e9, 0, 0, 1e9];
+  // Every string from E1 up by its lowest partial, a little off the scale as they all are: free while the pedal is down.
+  const free = pedal ? new Bank(80) : null;
+  for (let m = 28; free && m < 100; m++) {
+    const f = hz(m + (it.stretch * stretched(m) + 1.5 * own(m, 7) + off * 9 * own(m, 1)) / 100), a = along(it.board, f) * 10 ** (hills(f, it.uneven) / 20), x = 0.6 * own(m, 8);
+    // (The heavy ones low down hardly move for what the bridge gives them.)
+    free.add(rate, f, along(it.after, m) * 0.7, (f * f) / (f * f + 160000), a * (1 - x), a * (1 + x));
+  }
 
   /** The strings of a key, still. */
   function strings(m) {
@@ -98,7 +115,13 @@ export const piano = ({ worn = 0, pedal = false, own: built = {}, ...strip } = {
       // (What two strings do against each other stays on them, and beats with the rest.)
       bank.add(rate, at * 2 ** (((it.apart + off * 5) * own(m, k % 3 + 300) + 0.1 * own(m, k + 400)) / 1200), after * lose * (1 + 0.3 * own(m, k + 120)), push * a, l, r);
     }
-    return { m, f, bank, place, rung, knock: along(it.knock, m), force: null, at: 0, left: 0, down: false, off: false };
+    const ring = m < 66 ? new Bank(4) : null;
+    if (ring) {
+      const at = along(it.along, m), by = along(it.phantom, m) * along(it.board, at) * 0.0045 * at;
+      ring.add(rate, at, 0.01, by * 2, 1 - side, 1 + side); ring.add(rate, at * 1.5, 0.008, by * 0.8, 1 - side, 1 + side);
+      if (it.clang) bank.add(rate, at * (2.02 + 0.1 * own(m, 9)), 3.5, it.clang * Math.sin(Math.PI * place * 6), 0.4 * (1 - side), 0.4 * (1 + side));
+    }
+    return { m, f, bank, ring, place, rung, knock: along(it.knock, m), force: null, at: 0, left: 0, down: false, off: false };
   }
   function strike(key, e) {
     const { m, f } = key, vel = clamp(e.vel, 0.02, 1);
@@ -120,7 +143,11 @@ export const piano = ({ worn = 0, pedal = false, own: built = {}, ...strip } = {
   }
   return {
     note(e) {
-      if (pedal && e.f - last > 0.03 * rate) for (const k of keys) if (!k.down) lift(k);
+      if (pedal && e.f - last > 0.03 * rate) {
+        for (const k of keys) if (!k.down) lift(k);
+        // (The dampers brush all of them on the way.)
+        for (let k = 0; k < free.n; k++) { free.re[k] *= 0.25; free.im[k] *= 0.25; }
+      }
       last = e.f;
       // (Strings that have gone still, or been damped, are set up anew.)
       let key = keys.find((k) => k.m === e.midi && !k.off && k.bank.n > 0);
@@ -129,24 +156,35 @@ export const piano = ({ worn = 0, pedal = false, own: built = {}, ...strip } = {
       if (keys.length > 40) { const old = keys.find((k) => !k.off && k !== key); if (old) { old.off = true; old.bank.damp(rate, 0.1); } }
     },
     run(L, R, from, to) {
+      const n = to - from;
       let on = 0;
+      if (!keys.length && thud < 1e-7 && (quiet += n) > rate * 2 && !free?.n) return;
+      if (keys.length) quiet = 0;
+      sumL.fill(0, 0, n); sumR.fill(0, 0, n);
       for (const key of keys) {
-        const force = key.force;
-        if (force && key.at < force.length) {
-          const n = Math.min(to - from, force.length - key.at);
-          for (let i = 0; i < n; i++) knocks[i] += force[key.at + i] * key.knock;
-        }
-        key.bank.run(force, key.at, L, R, from, to);
-        key.at += to - from;
-        if (key.down && (key.left -= to - from) <= 0) { key.down = false; if (!pedal) lift(key); }
-        if ((key.at & 1023) < to - from && force && key.at > force.length) key.bank.rest();
-        if (key.bank.n) keys[on++] = key;
+        const { force, bank, ring } = key;
+        if (key.at < force.length) for (let i = 0, k = Math.min(n, force.length - key.at); i < k; i++) knocks[i] += force[key.at + i] * key.knock;
+        if (ring) {
+          oneL.fill(0, 0, n); oneR.fill(0, 0, n);
+          bank.run(force, key.at, oneL, oneR, 0, n);
+          for (let i = 0; i < n; i++) { const y = oneL[i] + oneR[i]; drive[i] = y * y; sumL[i] += oneL[i]; sumR[i] += oneR[i]; }
+          ring.run(drive, 0, sumL, sumR, 0, n);
+        } else bank.run(force, key.at, sumL, sumR, 0, n);
+        key.at += n;
+        if (key.down && (key.left -= n) <= 0) { key.down = false; if (!pedal) lift(key); }
+        if ((key.at & 1023) < n && key.at > force.length) bank.rest();
+        if (bank.n) keys[on++] = key;
       }
       keys.length = on;
-      const n = to - from;
+      if (free) {
+        const by = it.answers * 0.0011;
+        for (let i = 0; i < n; i++) drive[i] = (sumL[i] + sumR[i] + knocks[i] * KNOCK * 0.2) * by;
+        free.run(drive, 0, sumL, sumR, 0, n);
+      }
       for (let i = 0; i < n; i++) { dull += (felt.next() * thud - dull) * 0.03; knocks[i] = knocks[i] * KNOCK + dull; thud *= 0.9985; }
-      wood.run(knocks, 0, L, R, from, to);
+      wood.run(knocks, 0, sumL, sumR, 0, n);
       knocks.fill(0, 0, n);
+      for (let i = 0; i < n; i++) { L[from + i] += sumL[i]; R[from + i] += sumR[i]; }
     },
   };
   /** Its damper falls: the bass rings on for half a second, and the top has none. */
@@ -155,7 +193,7 @@ export const piano = ({ worn = 0, pedal = false, own: built = {}, ...strip } = {
     key.off = true;
     key.bank.damp(rate, 0.5 * 2 ** (-(key.m - 21) / 45), 1500);
   }
-}, { octave: 4, level: -5, trim: 6.3, room: -16, ...strip });
+}, { octave: 4, level: -5, trim: worn ? 6.5 : pedal ? 3.6 : 7.1, room: -16, ...strip });
 
 // ---- Harpsichord ----
 

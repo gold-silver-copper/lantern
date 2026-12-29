@@ -128,7 +128,7 @@ export function blow({ speed, mass, stiff, power, keeps = 0.1, gives = 0, near =
 /**
  * What a thing is. `modes` are [times the note, how loud, seconds to -60 dB, how
  * the loudness and the seconds lean with the pitch (powers), how far apart its two
- * are (a share of the pitch; nothing is round)], said at the note `at`. `mallet` is its
+ * are (a share of the pitch; nothing is round; under 0 they set out against each other, and the mode swells before it dies)], said at the note `at`. `mallet` is its
  * head's kg, the seconds it lies on a rigid thing at 1 m/s and how that leans with the
  * pitch, and Hertz's power. `even` is how much harder a player strikes what is higher (a power). `body` is what is knocked along with it: Hz, seconds, level.
  */
@@ -143,8 +143,9 @@ export const THINGS = {
   xylophone: { at: 72, even: 0.6, modes: [[1, 1, 1.3, 0, 0.945], [3, 0.25, 0.283, -0.192, 0.95], [6.1, 4, 0.0901, -1.43, 0.739], [9.6, 0.436, 0.0828, -1.26, 0.644]], mallet: [0.025, 1.79e-4, 0.131, 1.6], body: [[300, 0.0258, 0.0421], [820, 0.0916, 0.0225], [1700, 0.0743, 0.0709]], trim: -3.9 },
   // Rough bars over gourds, each with a web on a hole that slaps when it is loud.
   balafon: { at: 60, even: 0.5, modes: [[1, 1, 1.17, 0, 0.382], [2.9, 0.43, 0.434, -0.8, -0.158], [5.6, 0.332, 0.574, -0.345, 0.0314], [9.2, 4, 0.112, 0.13, 1]], mallet: [0.03, 3.52e-4, 0.03, 1.8], body: [[210, 0.0109, 0.152], [530, 0.0643, 0.0628], [1250, 0.409, 0.142]], buzz: 0.35, trim: -6 },
-  // The teeth of a steel comb: rods held at one end, plucked by a pin, on a small box.
-  musicbox: { at: 84, modes: [[1, 1, 3, 0, 0.7, 0.0004], [2.002, 0.05, 1.5, 0, 0.7], [6.27, 0.3, 0.6, 0, 0.6], [17.5, 0.16, 0.15, 0, 0.5]], mallet: [0.004, 0.0001, 0, 1.5], body: [[620, 0.03, 0.03], [1450, 0.03, 0.05], [2900, 0.02, 0.05]], trim: -4.3 },
+  // The teeth of a steel comb: rods held at one end, plucked by a pin, on a small box. Nearly a pure note each, its octave and twelfth
+  // 20 to 45 dB under it (the box does not follow it evenly), and the high ones soon gone (a box measured at eight teeth: 3 to 4 s at 1 kHz, 0.8 at 2.2).
+  musicbox: { at: 84, modes: [[1, 1, 3.4, 0, 1.5, 0.0004], [2.002, 0.05, 2.2, 0, 1.3], [3.004, 0.018, 1.8, 0, 1.2], [6.27, 0.16, 0.5, 0, 0.6], [17.5, 0.1, 0.12, 0, 0.5]], mallet: [0.004, 0.0001, 0, 1.5], body: [[620, 0.03, 0.03], [1450, 0.03, 0.05], [2900, 0.02, 0.05]], trim: -3.4 },
   // A steel drum's dent, hammered until its next modes are its octave and twelfth: they take over from it.
   steelpan: { at: 66, modes: [[1, 1, 1.1, 0, 0.5, 0.0008], [2.003, 0.7, 0.9, 0, 0.5, 0.001], [3.01, 0.25, 0.5, 0, 0.5], [4.02, 0.2, 0.4, 0, 0.5], [5.13, 0.08, 0.25, 0, 0.5], [6.9, 0.05, 0.18, 0, 0.5]], late: [0, 0.018, 0.012, 0.01], mallet: [0.025, 0.0011, -0.3, 2.2], body: [[340, 0.12, 0.02], [760, 0.1, 0.02], [1500, 0.08, 0.02]], trim: 1.2 },
   // A brass tube struck at its cap. The note is not one of its modes: an ear hears it in the third to fifth, which lie at 2, 3 and 4 of it.
@@ -153,9 +154,16 @@ export const THINGS = {
   churchbell: { at: 60, modes: [[0.5, 0.35, 26, 0, 1, 0.0012], [1, 0.25, 9.6, 0, 1, 0.001], [1.19, 0.25, 11.4, 0, 1, 0.003], [1.5, 0.04, 4.5, 0, 1], [2, 1, 8, 0, 1, 0.0008], [2.63, 0.063, 4.6, 0, 1], [3, 0.31, 5.7, 0, 1, 0.0006], [4.16, 0.35, 4.6, 0, 1, 0.0006], [5.42, 0.31, 3.4, 0, 1], [6.76, 0.1, 2.5, 0, 1], [8.15, 0.063, 1.8, 0, 1]], mallet: [8, 0.0016, -1, 3], trim: -10.3 },
   // A bowl beaten by hand: every mode a pair that beats (three bowls measured).
   bowl: { at: 60, modes: [[1, 1, 26, 0, 0.5, 0.008], [2.82, 0.6, 19, 0, 0.5, 0.005], [5.26, 0.4, 11, 0, 0.5, 0.004], [8.2, 0.25, 7.7, 0, 0.5, 0.003], [11.6, 0.15, 4, 0, 0.5, 0.003]], mallet: [0.05, 0.0014, -0.3, 2.2], trim: -11.7 },
-  saron: { at: 72, modes: [[1, 1, 3.2, 0, 0.6, 0.004], [2.71, 0.35, 1.2, 0, 0.6], [5.2, 0.2, 0.5, 0, 0.6], [8.4, 0.1, 0.25, 0, 0.5]], mallet: [0.12, 0.00035, 0, 1.5], body: [[260, 0.06, 0.05], [640, 0.05, 0.04]], stops: 0.1, pair: 5, trim: -0.5 },
-  bonang: { at: 72, modes: [[1, 1, 1.5, 0, 0.5, 0.002], [2.42, 0.3, 0.6, 0, 0.5], [3.2, 0.16, 0.4, 0, 0.5], [4.6, 0.09, 0.25, 0, 0.5]], mallet: [0.08, 0.0011, -0.3, 2], body: [[400, 0.05, 0.03]], pair: 4, trim: 2.8 },
-  kempul: { at: 55, modes: [[1, 1, 3.5, 0, 0.5, 0.005], [2.02, 0.4, 1.6, 0, 0.5, 0.003], [2.9, 0.16, 0.9, 0, 0.5], [4.3, 0.06, 0.5, 0, 0.5]], mallet: [0.25, 0.003, -0.5, 2.5], trim: -3.6 },
+  // A bell with no flare, swung at by a log: a crash of the whole shell, then a few low modes that ring for half a minute. Its two halves
+  // are not alike, so each is a pair that beats, and the lowest swells for three seconds (Chomei-ji's bell, measured; Hojobo's lie at 1, 2.19 and 2.75: Nakanishi and others, 2004).
+  templebell: { at: 50, modes: [[1, 1.4, 34, 0, 0.7, -0.001], [2.36, 0.525, 26, 0, 0.7, 0.0012], [2.91, 0.477, 6, 0, 0.7, 0.0095], [3.24, 0.15, 7.3, 0, 0.7, 0.0053], [3.34, 0.586, 9.5, 0, 0.7], [5.71, 0.2, 8, 0, 0.6], [5.98, 0.124, 6, 0, 0.6], [7.21, 0.135, 5, 0, 0.6, 0.003], [7.56, 0.233, 4, 0, 0.6], [9.6, 0.226, 2, 0, 0.6], [12.1, 0.173, 1.4, 0, 0.6], [15.3, 0.237, 1, 0, 0.6], [19.4, 0.293, 0.7, 0, 0.5], [24.6, 0.385, 0.5, 0, 0.5], [31, 0.628, 0.4, 0, 0.5], [39, 0.308, 0.3, 0, 0.5], [48, 0.0123, 0.25, 0, 0.5]], mallet: [10, 3.73e-4, -0.7, 1.5], body: [[310, 0.25, 0.982], [900, 0.5, 0.058], [2300, 0.5, 0.191]], trim: -15.5 },
+  // The gamelan's, as eight microphones round each heard them (Hohl, Graz 2008). A bronze slab: three partials as loud as each other,
+  // the upper two gone in two seconds while the note rings on.
+  saron: { at: 78, modes: [[1, 1, 14, 0, 0.6, 0.0006], [2, 0.12, 3, 0, 0.6], [2.43, 0.15, 2.2, 0, 0.6], [2.58, 0.8, 2.2, 0, 0.6], [3, 0.08, 1.6, 0, 0.6], [3.23, 0.12, 1.5, 0, 0.6], [4, 0.06, 1.2, 0, 0.5], [4.67, 0.15, 1.2, 0, 0.5], [4.84, 0.6, 1.6, 0, 0.5]], mallet: [0.12, 0.00035, 0, 1.5], body: [[260, 0.06, 0.05], [640, 0.05, 0.04]], stops: 0.1, pair: 5, trim: -5.8 },
+  // A kettle on cords: two more partials within a fifth of the note, the upper one loud at the stroke and soon gone.
+  bonang: { at: 78, modes: [[1, 1, 3.2, 0, 0.6, 0.0015], [1.386, 0.3, 2.6, 0, 0.6], [1.508, 0.75, 0.7, 0, 0.6], [3.84, 0.2, 0.6, 0, 0.5], [4.07, 0.15, 0.5, 0, 0.5], [4.24, 0.12, 0.45, 0, 0.5]], mallet: [0.08, 0.0008, -0.3, 2], body: [[400, 0.05, 0.03]], pair: 4, trim: -1.3 },
+  // A hanging gong: its second lies flat of the octave, and the octave its own swing makes beats with it.
+  kempul: { at: 43, modes: [[1, 1, 9, 0, 0.5, 0.004], [1.917, 0.8, 6, 0, 0.5], [2, 0.22, 4.5, 0, 0.5], [5.8, 0.2, 2.4, 0, 0.5], [6.3, 0.16, 2, 0, 0.5], [6.67, 0.14, 1.8, 0, 0.5], [8.27, 0.1, 0.8, 0, 0.5], [8.85, 0.08, 0.7, 0, 0.5], [10.3, 0.06, 0.6, 0, 0.5]], mallet: [0.25, 0.003, -0.5, 2.5], trim: -8.6 },
 };
 /** How hard a mallet comes at full loudness (m/s). */
 const SPEED = 3;
@@ -182,6 +190,7 @@ const struck = (kind, how, fixed) => {
         const to = k === 0 && tube ? tube : bank;
         const pair = (at, gain) => {
           if (!apart) to.add(rate, at, rings, 1, gain * (1 - side), gain * (1 + side));
+          else if (apart < 0) { to.add(rate, at * (1 + apart * 0.5), rings, 1, gain * 0.5 * (1 - side), gain * 0.5 * (1 + side)); to.add(rate, at * (1 - apart * 0.5), rings * 0.93, -0.88, gain * 0.5 * (1 + side), gain * 0.5 * (1 - side)); }
           else { to.add(rate, at * (1 - apart * 0.3), rings, 1, gain * 0.68 * (1 - side), gain * 0.68 * (1 + side)); to.add(rate, at * (1 + apart * 0.7), rings * 0.85, 1, gain * 0.32 * (1 + side), gain * 0.32 * (1 - side)); }
           // (What comes into a mode from another grows before it dies.)
           if (it.late?.[k]) to.add(rate, at, it.late[k] * 6.9, -1, gain * 0.9 * (1 - side), gain * 0.9 * (1 + side));
@@ -258,6 +267,7 @@ export const musicbox = of("musicbox", { octave: 6, level: -7, room: -14, loose:
 export const steelpan = of("steelpan", { octave: 5, level: -6, room: -15 });
 export const tubular = of("tubular", { octave: 4, level: -8, room: -11 });
 export const churchbell = of("churchbell", { octave: 3, level: -7, room: -9 });
+export const templebell = of("templebell", { octave: 3, level: -7, room: -9 });
 export const bowl = of("bowl", { octave: 4, level: -7, room: -12 });
 export const saron = of("saron", { octave: 5, level: -7, room: -15 });
 export const bonang = of("bonang", { octave: 5, level: -7, room: -15 });
@@ -266,67 +276,97 @@ export const kempul = of("kempul", { octave: 3, level: -6, room: -14 });
 // ---- Gongs ----
 
 /**
- * A plate so thin that it stretches as it swings. What brings it back grows with the
- * cube of its swing, and that cube is what sets its higher modes going: struck
- * softly it hums, struck hard its energy climbs and the whole plate comes alight a
- * while after the stroke. Three crowds of modes, each driven by the cube of the ones under it.
+ * A plate so thin that it stretches as it swings. Its modes then feed one another, and
+ * what a beater gives the low ones climbs through the others long after the stroke. How
+ * is Humbert, Josserand, Touze and Cadot's equation (2017): energy runs from each band of
+ * modes to the next by the square of what is there and by how much less the next has
+ * (`feed`), so that a soft stroke hums and a hard one comes alight, its front rising as
+ * the cube root of time. Each band loses its own the faster the higher it lies, as the
+ * frequency to the power 0.6 (the same authors' steel plates): `rings` is seconds to
+ * -60 dB at 100 Hz. `hears` is how well the air takes each pitch (Hz).
  */
 export const PLATES = {
-  // A flat tam-tam with no pitch: its size is its note. Crowds: how many, from and to (times the note), seconds at each end.
-  tamtam: { crowds: [[22, 1, 9, 15, 14.6], [36, 8, 36, 7.59, 20], [60, 32, 190, 1, 0.502]], drive: [0.0367, 0.00568], loud: [1.15, 0.927, 4.55], taps: 5.69e-5, glide: 0, mallet: [1, 0.00377, 0, 2.4], trim: -11.4 },
+  // A flat tam-tam with no one pitch: its size is its note.
+  tamtam: { modes: 132, top: 12000, close: 1, feed: 122, rings: 33.9, falls: 0.538, hears: [[60, 2.14], [200, 1.47], [1000, 0.18], [4000, 4.54], [12000, 0.3]], glide: 0, mallet: [1, 0.00425, 0, 2.4], trim: -2.7 },
   // A bossed one: its maker tunes the second to the octave, and two more lie near its twelfth over that (a Thai gong's, measured). It sinks to its note as it calms.
-  gong: { tuned: [[1, 1, 22], [1.6, 0.142, 8.09], [2, 0.471, 6.4], [2.05, 0.866, 0.7], [2.09, 1.21, 3.56], [2.6, 0.113, 8.83], [5.19, 0.263, 5.23], [6, 3, 2.36], [6.28, 1.34, 3.34], [6.48, 1.25, 0.7], [6.79, 3, 0.7], [7.54, 0.988, 0.7]], crowds: [[0, 1, 1, 1, 1], [26, 7, 20, 1.5, 0.9], [30, 18, 50, 1, 0.5]], drive: [0.0391, 0.00478], loud: [1, 0.584, 1.72], taps: 0.00175, glide: 0.012, mallet: [0.6, 0.00118, 0, 2.4], trim: -20.1 },
+  gong: { tuned: [[1, 1, 22], [1.6, 0.142, 8], [2, 0.47, 6.4], [2.05, 0.87, 1.2], [2.09, 1.2, 3.6], [2.6, 0.11, 8.8], [5.19, 0.26, 5.2], [6, 2.4, 2.4], [6.28, 0.9, 3.3], [6.48, 1.2, 1.5], [6.79, 1.6, 1.5], [7.54, 0.6, 1.5]], modes: 56, top: 9000, close: 4, feed: 3, rings: 8, falls: 0.6, hears: [[60, 1], [1000, 0.5], [9000, 0.3]], glide: 0.012,
+    // Under C3 it is the great gong of a gamelan (Hohl's, on 46 Hz): the first two are nearly all of it, nothing over 2 kHz, and its slow beat
+    // is the flat second against the octave its own swing makes.
+    deep: [[1, 1, 16], [1.89, 0.75, 11], [2, 0.3, 8], [5.78, 0.22, 5], [9.35, 0.14, 3.5], [12.5, 0.12, 2.6], [13.5, 0.1, 2.4], [14.2, 0.1, 2.2]], mallet: [0.6, 0.0012, 0, 2.4], trim: -12.3 },
 };
+const BANDS = 14;
+class Plate {
+  constructor(it, rate, m, ring, wide) {
+    if (it.deep && m < 48) it = { ...it, tuned: it.deep, top: 2200, mallet: [it.mallet[0], 0.004, 0, 2.4] };
+    const f = hz(m), n = it.modes, first = f * (it.tuned ? 7.8 : 1), bank = new Bank(n + 2 * (it.tuned?.length ?? 0) + 4);
+    this.rate = rate; this.m = m; this.bank = bank; this.it = it; this.at = 0; this.force = null; this.strain = 0;
+    // The bands, each as wide in ratio as the next, and which modes are theirs.
+    this.ends = Float64Array.from({ length: BANDS + 1 }, (_, b) => first * (it.top / first) ** (b / BANDS));
+    this.from = new Int32Array(BANDS + 1); this.w = new Float64Array(BANDS); this.loss = new Float64Array(BANDS); this.flow = new Float64Array(BANDS + 1);
+    const at = [];
+    // (A plate has as many modes in every hundred hertz. Low down all of them are here, up high one stands for many.)
+    for (let k = 0, x = first; k < n; k++) { const left = n - k; at.push(x * (1 + 0.006 * own(k, 11))); x += Math.min(f * it.close * (0.55 + 0.3 * own(k, 12)), 1e9); if (x * 1.02 ** left > it.top * 0.98 || k > n * 0.35) { const rest = n - k - 1; for (let j = 1; j <= rest; j++) at.push(x * (it.top * 0.98 / x) ** ((j - 0.5 + 0.4 * own(j, 13)) / rest)); break; } }
+    at.sort((a, b) => a - b);
+    let b = 0;
+    at.slice(0, n).forEach((g, k) => {
+      while (b < BANDS && g >= this.ends[b]) this.from[b++] = k;
+      const share = Math.min(3, Math.max(1, (at[Math.min(k + 1, n - 1)] - at[Math.max(0, k - 1)]) / (1.2 * f * it.close))), side = 0.7 * own(k, 31) * wide, loud = (along(it.hears, g) * (1 + 0.5 * own(k, 51))) / Math.sqrt(12);
+      bank.add(rate, g, 60, (1 + 0.4 * own(k, 91)) * Math.sqrt(share) * (f / g) ** 0.5, loud * (1 - side), loud * (1 + side));
+    });
+    while (b <= BANDS) this.from[b++] = bank.n;
+    this.crowd = bank.n;
+    for (let i = 0; i < BANDS; i++) this.loss[i] = (13.8 / it.rings / ring) * (Math.sqrt(this.ends[i] * this.ends[i + 1]) / 100) ** it.falls;
+    for (const [k, [ratio, loud, secs]] of (it.tuned ?? []).entries()) for (const s of [-1, 1]) bank.add(rate, f * ratio * (1 + s * 0.0016 * (k ? own(k, 3) : 1)), secs * ring, 1, loud * (0.5 + 0.2 * s), loud * (0.5 - 0.2 * s));
+    this.w0 = Float64Array.from({ length: bank.n }, (_, k) => Math.atan2(bank.s[k], bank.c[k])); this.k0 = Float64Array.from({ length: bank.n }, (_, k) => Math.hypot(bank.s[k], bank.c[k]));
+    this.x0 = this.w0.map(Math.cos); this.y0 = this.w0.map(Math.sin);
+  }
+  /** Rings on for a block. Whether it still sounds. */
+  run(L, R, from, to) {
+    const { bank, w, flow, loss, from: at, it, crowd, w0, k0, ends } = this, { re, im, c, s } = bank, dt = (to - from) / this.rate;
+    // What each band holds, and what is stirred of the tuned ones.
+    let tuned = 0, all = 0;
+    for (let k = crowd; k < bank.n; k++) tuned += re[k] * re[k] + im[k] * im[k];
+    for (let b = 0; b < BANDS; b++) { let e = 0; for (let k = at[b]; k < at[b + 1]; k++) e += re[k] * re[k] + im[k] * im[k]; w[b] = e; all += e; }
+    const wide = Math.log(ends[1] / ends[0]);
+    flow[0] = 0; flow[BANDS] = 0;
+    for (let b = 1; b < BANDS; b++) {
+      // (Energy a hertz, against the lowest band's: what runs over goes by its cube.)
+      const x = (w[b - 1] * ends[0]) / ends[b - 1], y = (w[b] * ends[0]) / ends[b], mean = (x + y) * 0.5;
+      flow[b] = clamp(it.feed * 1000 * mean * mean * (x - y) / wide * dt, -0.3 * w[b], 0.3 * w[b - 1]);
+    }
+    // (The tuned ones light the crowd over them.)
+    if (tuned > 0 && it.tuned) { const give = Math.min(0.02 * tuned, it.feed * 1000 * tuned * tuned * tuned * dt * 0.05); flow[0] = give * 0.3; tuned = give / tuned; }
+    const bent = it.glide ? 1 + it.glide * this.strain : 1;
+    for (let b = 0; b < BANDS; b++) {
+      const e = w[b] + 1e-14, to2 = Math.max(1e-16, e + flow[b] - flow[b + 1]) * Math.exp(-loss[b] * dt), by = Math.exp((0.5 * Math.log(to2 / e)) / (to - from));
+      for (let k = at[b]; k < at[b + 1]; k++) { c[k] = by * this.x0[k]; s[k] = by * this.y0[k]; }
+    }
+    if (it.glide) for (let k = crowd; k < bank.n; k++) { c[k] = k0[k] * Math.cos(w0[k] * bent); s[k] = k0[k] * Math.sin(w0[k] * bent); }
+    this.strain += (Math.min(1.5, (all + tuned) * 0.25) - this.strain) * 0.06;
+    bank.run(this.force, this.at, L, R, from, to);
+    this.at += to - from;
+    if (this.at < this.force.length) return true;
+    let still = 0;
+    for (let k = 0; k < bank.n; k++) still += (re[k] * re[k] + im[k] * im[k]) * (bank.l[k] * bank.l[k] + bank.r[k] * bank.r[k]);
+    return still > 1e-9;
+  }
+}
 const plate = (kind, how, fixed) => {
-  const { hard = 1, ring = 1, own: built = {}, ...strip } = how;
+  const { hard = 1, ring = 1, wide = 1, own: built = {}, ...strip } = how;
   return player(({ rate }) => {
     const it = { ...PLATES[kind], ...built }, plates = [];
-    const buf = [0, 1, 2, 3].map(() => new Float64Array(4096));
-    const make = (m) => {
-      const f = hz(m), banks = it.crowds.map(([n]) => new Bank(Math.max(32, n + 4)));
-      for (const [k, [ratio, loud, secs]] of (it.tuned ?? []).entries()) for (const s of [-1, 1]) banks[0].add(rate, f * ratio * (1 + s * 0.0016 * (k ? own(k, 3) : 1)), secs * ring, 1, loud * (0.5 + 0.2 * s), loud * (0.5 - 0.2 * s));
-      it.crowds.forEach(([n, from, to, first, last], b) => {
-        for (let k = 0; k < n; k++) {
-          // (A plate has as many modes in every hundred hertz: they lie ever closer to the ear.)
-          const x = (k + 0.5 + 0.45 * own(k, b + 11)) / n, y = x ** 0.8, side = 0.7 * own(k, b + 31), loud = (it.loud[b] / Math.sqrt(n)) * (1 + 0.5 * own(k, b + 51));
-          banks[b].add(rate, f * from * (to / from) ** (b ? y : x), first * (last / first) ** x * ring * (1 + 0.3 * own(k, b + 71)), 1 + 0.4 * own(k, b + 91), loud * (1 - side), loud * (1 + side));
-        }
-      });
-      const low = banks[0], turns = Float64Array.from({ length: low.n }, (_, k) => Math.atan2(low.s[k], low.c[k])), keeps = Float64Array.from({ length: low.n }, (_, k) => Math.hypot(low.s[k], low.c[k]));
-      return { m, banks, turns, keeps, force: null, at: 0, strain: 0 };
-    };
     return {
       note(e) {
         let one = plates.find((p) => p.m === e.midi);
-        if (!one) plates.push((one = make(e.midi)));
-        const vel = clamp(e.vel, 0.02, 1), [mass, contact, lean, power] = it.mallet;
-        const force = blow({ ...mallet([mass, (contact / hard) * (1 + 0.1 * own(e.f % 9973, 1)), lean, power], 1, vel), longest: 0.04 }, rate);
+        if (!one) plates.push((one = new Plate(it, rate, e.midi, ring, wide)));
+        const vel = clamp(e.vel, 0.02, 1), [mass, contact, lean, power] = one.it.mallet, id = e.f % 9973;
+        const force = blow({ ...mallet([mass, (contact / hard) * (1 + 0.1 * own(id, 1)), lean, power], 1, vel), longest: 0.04 }, rate);
         for (let i = 0; i < force.length; i++) force[i] /= rate * mass * SPEED * 1.8;
-        Object.assign(one, { force, at: 0 });
+        one.force = force; one.at = 0;
       },
       run(L, R, from, to) {
-        const n = to - from, [a, b, x, y] = buf;
         let kept = 0;
-        for (const one of plates) {
-          const [low, mid, high] = one.banks;
-          if (it.glide) {
-            const by = 1 + it.glide * one.strain;
-            for (let k = 0; k < Math.min(low.n, one.turns.length); k++) { low.c[k] = one.keeps[k] * Math.cos(one.turns[k] * by); low.s[k] = one.keeps[k] * Math.sin(one.turns[k] * by); }
-          }
-          a.fill(0, 0, n); b.fill(0, 0, n);
-          low.run(one.force, one.at, a, b, 0, n);
-          let e = 0;
-          for (let i = 0; i < n; i++) { const v = (a[i] + b[i]) * 0.5; e += v * v; x[i] = (it.drive[0] * v * v * v) / (1 + 2 * v * v) + (one.at + i < one.force.length ? one.force[one.at + i] * it.taps : 0); L[from + i] += a[i]; R[from + i] += b[i]; a[i] = v * 0.3; b[i] = 0; }
-          one.strain += (Math.min(1.5, (e / n) * 4) - one.strain) * 0.06;
-          y.fill(0, 0, n);
-          const c = buf[1]; c.fill(0, 0, n);
-          mid.run(x, 0, y, c, 0, n);
-          for (let i = 0; i < n; i++) { L[from + i] += y[i]; R[from + i] += c[i]; const v = (y[i] + c[i]) * 1.5 + a[i]; x[i] = (it.drive[1] * v * v * v) / (1 + 2 * v * v); }
-          high.run(x, 0, L, R, from, to);
-          one.at += n;
-          const hot = e / n > 1e-9 || one.at < one.force.length;
-          if (hot || one.at % 4096 >= n || mid.rest() || high.rest()) plates[kept++] = one;
-        }
+        for (const one of plates) if (one.run(L, R, from, to)) plates[kept++] = one;
         plates.length = kept;
       },
     };

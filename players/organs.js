@@ -11,10 +11,10 @@ import { along, own } from "./struck.js";
 
 const SIZE = 1024;
 /** Three tables side by side: the note, its next three harmonics, and what is over them. */
-function tables(rate, f, loud) {
+function tables(rate, f, loud, times) {
   const t = new Float32Array((SIZE + 1) * 3), top = Math.min(48, Math.floor(Math.min(15000, rate * 0.45) / f));
   for (let h = 1; h <= Math.max(1, top); h++) {
-    const a = loud(h), b = h === 1 ? 0 : h < 5 ? 1 : 2, turn = own(h, 71) * 0.5 + 0.5;
+    const a = loud(h), b = h === 1 ? 0 : h < 5 ? 1 : 2, turn = own(h * times, 71) * 0.5 + 0.5;
     if (a > 1e-5) for (let i = 0; i <= SIZE; i++) t[i * 3 + b] += a * sine((i * h) / SIZE + turn);
   }
   return t;
@@ -27,9 +27,9 @@ function tables(rate, f, loud) {
  * `lives` how unsteady its upper harmonics are.
  */
 class Pipe {
-  constructor(rate, { f, loud, speaks, chiff = 0, level = 1, side = 0, sways = 0.4, lives = 1, scoops = 0, seed = 1 }) {
+  constructor(rate, { f, loud, speaks, chiff = 0, level = 1, side = 0, sways = 0.4, lives = 1, scoops = 0, seed = 1, times = 0 }) {
     Object.assign(this, { rate, f, level, sways, lives, scoops, chiff });
-    this.t = tables(rate, f, loud);
+    this.t = tables(rate, f, loud, times || 1); this.times = times;
     this.l = level * Math.min(1, 1 - side); this.r = level * Math.min(1, 1 + side);
     this.p = own(seed, 9) * 0.5 + 0.5;
     this.a = new Float64Array(3); this.w = new Float64Array([1, 1, 1]);
@@ -41,7 +41,11 @@ class Pipe {
     this.rough = 0; this.fades = keep(clamp(9 / f, 0.012, 0.045), rate);
     this.on = false; this.wait = 0; this.left = 0; this.n = 0;
   }
-  start(n, wait) { this.on = true; this.left = n; this.wait = wait; this.rough = 1; this.n = 0; }
+  start(n, wait) {
+    // (Where two ranks of a key share a harmonic they set out together, or one key would be hollow and the next full.)
+    if (!this.on && this.times) this.p = 1 - (((wait * this.f) / this.rate) % 1);
+    this.on = true; this.left = n; this.wait = wait; this.rough = 1; this.n = 0;
+  }
   /** On a wind of `was` going to `now` (1 is what it is tuned on). */
   run(L, R, from, to, was, now) {
     const { t, a, w, up, down, l, r, rate } = this;
@@ -76,7 +80,7 @@ const dB = (x) => 10 ** (x / 20);
 const RANKS = {
   // A stopped pipe: the odd ones, the higher the fewer (read from an organ's stopped flute).
   flute: { of: (h, m) => (h & 1 ? 0 : -33) - along([[36, 1.4], [60, 2.6], [84, 9]], m) * Math.log2(h) ** 3, speaks: [9, 5, 3], chiff: 0.55, level: 0.34 },
-  // An open one of middling width (Fletcher and Rossing's figures).
+  // An open one of middling width (an estimate: no recording of one alone was to be had).
   principal: { of: (h, m) => -6 * Math.log2(h) - along([[36, 1.2], [60, 2], [84, 3.4]], m) * Math.log2(h) ** 2, speaks: [13, 6, 4], chiff: 0.3, level: 0.26 },
   // A tongue beating on brass: rich up to where its cone stops helping it.
   reed: { of: (h, m) => -3.5 * Math.log2(h) - 8 * Math.max(0, Math.log2((h * hz(m)) / 1500)) + 2.5 * Math.exp(-(((h * hz(m) - 900) / 500) ** 2)), speaks: [4, 4, 7], chiff: 0.05, level: 0.15, sways: 0.05, scoops: 0.012 },
@@ -104,21 +108,33 @@ export const organ = (stop = "principal", { tremulant = 0, chiff = 1, own: built
   const gust = new Noise(stop.length * 7 + 1), air = new Svf(rate), hiss = new Noise(5);
   air.set(700, 0.6);
   let [wind, slow, sag, t, breath] = [1, 0, 0, 0, 0];
+  /** The ranks of a key as they are voiced: no two pipes are alike, a cent off, a decibel, a harmonic more. */
+  const voiced = (m) => (built.stops ?? ranks).map(([name, times, loud], k) => {
+    const rank = make[name], id = m * 16 + k;
+    let f = hz(m) * times;
+    while (f > TOP) f /= 2;
+    const high = 69 + 12 * Math.log2(f / 440);
+    return { rank, id, k, f, draw: loud, times: f / hz(m), level: rank.level * loud * dB(0.8 * own(id, 4)), loud: (h) => dB(rank.of(h, high) + (h > 1 ? 2.5 * own(id, h + 20) : 0)) };
+  });
+  /** How strong a key is, its ranks heard together. */
+  const strong = (all) => {
+    const by = new Map();
+    for (const { times, level, loud, f } of all) for (let h = 1; h < 25 && h * f < 12000; h++) { const at = Math.round(h * times * 12); by.set(at, (by.get(at) ?? 0) + level * loud(h)); }
+    let sum = 0;
+    for (const a of by.values()) sum += a * a;
+    return Math.sqrt(sum);
+  };
+  const usual = [48, 53, 58, 63, 68, 73].reduce((s, m) => s + strong(voiced(m)) / 6, 0);
   const pipes = (m) => {
     let all = keys.get(m);
     if (all) return all;
-    all = (built.stops ?? ranks).map(([name, times, loud], k) => {
-      const rank = make[name], id = m * 16 + k;
-      let f = hz(m) * times;
-      while (f > TOP) f /= 2;
-      const high = 69 + 12 * Math.log2(f / 440);
-      // (No two pipes are alike: a cent off, a decibel, a harmonic more.)
+    const made = voiced(m), even = usual / strong(made);
+    all = made.map(({ rank, id, k, f, draw, times, level, loud }) => {
       const pipe = new Pipe(rate, {
-        ...rank, f: f * 2 ** ((0.9 * own(id, 1) + (k ? 0.8 * own(id, 2) : 0)) / 1200),
-        loud: (h) => dB(rank.of(h, high) + (h > 1 ? 2.5 * own(id, h + 20) : 0)), chiff: rank.chiff * chiff * (1 + 0.3 * own(id, 3)),
-        level: rank.level * loud * dB(0.8 * own(id, 4)), side: (Math.round(m) & 1 ? 0.35 : -0.35) + 0.2 * own(k, 5), seed: id + 1,
+        ...rank, f: f * 2 ** ((0.9 * own(id, 1) + (k ? 0.8 * own(id, 2) : 0)) / 1200), loud, chiff: rank.chiff * chiff * (1 + 0.3 * own(id, 3)),
+        level: level * even, side: (Math.round(m) & 1 ? 0.35 : -0.35) + 0.2 * own(k, 5), seed: id + 1, times,
       });
-      pipe.draws = Math.min(1.5, (130 / f) ** 0.5) * loud;
+      pipe.draws = Math.min(1.5, (130 / f) ** 0.5) * draw;
       return pipe;
     });
     keys.set(m, all);
@@ -145,7 +161,7 @@ export const organ = (stop = "principal", { tremulant = 0, chiff = 1, own: built
       if (kept || breath > 1e-6) for (let i = from; i < to; i++) { breath += (goal - breath) * 0.0004; const y = air.run(hiss.next()) * breath; L[i] += y; R[i] += y; }
     },
   };
-}, { octave: stop === "pedal" ? 2 : 4, level: -6, trim: { principal: -3, flute: -4.1, reed: -1.8, full: -5.4, pedal: -7.5 }[stop], room: -6, ...strip });
+}, { octave: stop === "pedal" ? 2 : 4, level: -6, trim: { principal: -3.8, flute: -4.9, reed: -2.9, full: -5.6, pedal: -7.6 }[stop], room: -6, ...strip });
 
 // ---- Tonewheels ----
 
