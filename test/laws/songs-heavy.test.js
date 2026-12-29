@@ -42,7 +42,7 @@ test("a breakdown takes away: fewer strokes, never two at once, on one of every 
 });
 
 test("two guitars between them play all of a riff, and nothing twice", () => {
-  const line = gesture(random(3), { long: 9 }).said(), [a, b] = shared(line);
+  const line = gesture(random(3), { long: 9, sign: "rub" }).said(), [a, b] = shared(line);
   const struck = (x) => x.events.map((e) => Number(e.at));
   for (const at of struck(line)) assert.equal(struck(a).includes(at) + struck(b).includes(at), 1);
 });
@@ -102,6 +102,24 @@ test("a song performed twice is the same song twice", async () => {
   for (const genre of ["thall", "black-metal"]) for (let n = 1; n <= 12; n++) {
     const made = await of(genre, n), seen = () => perform(made).events.map((e) => [e.f, e.n, e.p, e.hit ?? e.midi]);
     assert.deepEqual(seen(), seen());
+  }
+});
+
+test("a wall never stands on a chord without a true fifth", async () => {
+  for (let n = 1; n <= 60; n++) {
+    const s = perform(await of("black-metal", n)), wall = s.players.indexOf("chords"), at = new Map();
+    for (const e of s.events) if (e.p === wall) at.set(e.f, [...(at.get(e.f) ?? []), e.midi]);
+    for (const [f, chord] of at) if (chord.length > 1) assert.ok(chord.some((a) => chord.some((b) => (b - a + 120) % 12 === 7)), `song ${n} at ${f}: ${chord}`);
+  }
+});
+
+test("the pagan wall comes in on the chords that are there", async () => {
+  for (let n = 1, seen = 0; seen < 12; n++) {
+    const s = perform(await of("black-metal", n)), tune = s.sections.find((x) => x.name === "the tune");
+    if (s.kind !== "pagan" || !tune) continue;
+    seen++;
+    const lowest = (who, b) => Math.min(...s.events.filter((e) => e.p === s.players.indexOf(who) && Math.abs(e.f - s.at[tune.bar + b]) < 400).map((e) => e.midi));
+    for (let b = 4; b < 8; b++) assert.equal((lowest("chords", b) - lowest("bass", b) + 120) % 12, 0, `song ${n}, bar ${b + 1}`);
   }
 });
 
