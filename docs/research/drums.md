@@ -12,7 +12,8 @@ Numbers are the sources' own unless it says "here".
 - **A. Torin, 2016, Percussion instrument modelling in 3D**, thesis, Edinburgh (6.4.4 and appendix A).
   [page](https://era.ed.ac.uk/handle/1842/31029). In a simulated snare the wires first land 7.3 ms after the stroke and
   scatter from 14 ms on. A real 40 cm floor tom starts sharp by 6 to 11 cents struck moderately, 33 to 44 hard and 40 to 67
-  very hard (mean of 0.02 to 0.27 s). *To do:* our toms start far sharper and settle far sooner than that.
+  very hard (mean of 0.02 to 0.27 s). *Used:* both toms start by that much and
+  settle with their own energy; they had been fitted to start 27 to 35 percent sharp for 40 ms.
 - **S. Bilbao, A. Torin, V. Chatziioannou, 2012, Numerical modeling of collisions in musical instruments**, Acta Acustica 98
   (introduction, 7 and 8). [arXiv](https://arxiv.org/abs/1405.2589). A mallet leaves a membrane sooner the faster it comes. *Used* for how long a stick stays.
 - **A. Chaigne, C. Touze, O. Thomas, 2005, Nonlinear vibrations and chaos in gongs and cymbals**, Acoust. Sci. Tech. 26(5).
@@ -39,7 +40,7 @@ Named in our code until now without having been read, and taken out: Rossing and
 
 ## What our drums still leave out, most audible first (a judgement, not a measurement)
 
-1. Toms and kicks glide too far and too fast.
+1. A kettle, and some other heads, still glide by what a fit gave them (a kettle at full force by over four semitones); only the toms are held to a measurement.
 2. A cymbal's bloom is drawn, not reckoned.
 3. The wires all ride one motion of the lower head.
 4. Strokes on what still rings are added, not struck.

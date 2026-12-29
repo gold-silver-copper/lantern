@@ -112,6 +112,31 @@ test("the pedal shuts what is open, and without a click", () => {
   }
 });
 
+/** How many cents over `want` Hz the strongest is between `low` and `high` of them, from one second to another. */
+function cents(x, want, from, to, low, high) {
+  let [best, at] = [0, 0];
+  for (let c = low; c <= high; c++) {
+    const w = (2 * Math.PI * want * 2 ** (c / 1200)) / RATE;
+    let [a, b] = [0, 0];
+    for (let i = Math.round(from * RATE); i < to * RATE; i++) { a += x[i] * Math.cos(w * i); b += x[i] * Math.sin(w * i); }
+    if (a * a + b * b > best) [best, at] = [a * a + b * b, c];
+  }
+  return at;
+}
+
+test("a tom starts as much too high as a real one, and no more", () => {
+  // (Torin 2016, appendix A: the mean of 0.02 to 0.27 s against a second later. 6 to 11 cents, 33 to 44, 40 to 67; a little room for a take's own chance.)
+  for (const hit of ["tom", "floor"]) for (const [vel, least, most] of [[0.4, 3, 14], [0.8, 24, 48], [1, 38, 70]]) {
+    const { make, d } = KITS.studio.hits[hit];
+    const glides = Array.from({ length: 6 }, (_, k) => {
+      const [L, R] = make(RATE, d, vel, 1 + k * 13), x = L.map((v, i) => v + R[i]), rest = d.hz * 2 ** (cents(x, d.hz, 1, 1.25, -60, 60) / 1200);
+      return cents(x, rest, 0.02, 0.27, -40, 200);
+    });
+    const mean = glides.reduce((a, b) => a + b) / 6;
+    assert.ok(mean >= least && mean <= most, `${hit} at ${vel} starts ${mean.toFixed(0)} cents sharp`);
+  }
+});
+
 test("kettles are in tune, asked for or not", () => {
   for (const midi of [41, 45.5, 50, 55]) {
     const [L] = played(drums("march"), [{ midi, vel: 0.6 }], 2.2), want = 440 * 2 ** ((midi - 69) / 12);
