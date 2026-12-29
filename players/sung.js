@@ -166,8 +166,8 @@ function plans(seconds, said, then, { begun, fresh }) {
 
 // ---- One who sings ----
 
-/** What one who sings can be asked for. */
-const CAN = {
+/** What anybody who sings can be asked for. */
+const SINGS = {
   force: "the breath behind it: louder, brighter, quicker to speak",
   rock: "how wide the voice swings, and how soon; -1 not at all",
   pitch: "off its note, up to two semitones: a scoop, a sob, a cry",
@@ -176,6 +176,9 @@ const CAN = {
   air: "the folds: pressed together, to more breath than voice",
   grit: "the false folds: out of the way, to rasping over all of it, breath and voice; where there are none, how hard it is torn",
 };
+/** And one alone, or several. */
+const ALONE = { ...SINGS, cracks: "how likely the voice breaks on a note, up into its thin register and back, and how far (under 0: never)" };
+const SEVERAL = { ...SINGS, apart: "how they hold together: as one voice, as people do, to a cloud where each has his own pitch, time and vowel" };
 
 /** What is his own: 0 to 1, the same whenever it is asked. */
 const own = (id, which) => { const x = Math.sin(id * 127.1 + which * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -220,6 +223,8 @@ function person(rate, joins, how) {
   // Nobody's mouth is another's: each of its rings a little off, and all of them by its length.
   // (People who sing together read one gesture, each in his own time: up to a tenth of a second behind.)
   const behind = 0.005 * how.loose * own(id, 28) * rate;
+  // (And where each goes when they come apart: semitones off, how lazily he follows, to which vowel.)
+  const place = 2.4 * (2 * own(id, 30) - 1), lazy = drawn(32, 3, 14), other = mouth["aeiou"[Math.floor(5 * own(id, 31))]];
   const strays = (which) => 1 + 0.06 * how.spread * (own(id, which) - 0.5);
   const rings = Array.from({ length: 5 }, (_, k) => ({ shift: strays(10 + k) / (how.size * strays(1)), wide: mouth.wide[k], aim: 0, f: 0, to: 0, g: 0, b: 0, c: 0, y1: 0, y2: 0 }));
   const collar = new Biquad(rate, "peak", 3000, 1.4), nasal = new Biquad(rate, "peak", 900, 1.6), hiss = new Svf(rate);
@@ -227,7 +232,7 @@ function person(rate, joins, how) {
 
   // ---- What he is at ----
   const glide = new Glide(own(id, 23));
-  // The note: its frames, bend, strength, and when and how far it swings. And of notes: how many, the last, whether the next has begun.
+  // The note: its frames, bend, strength, when and how far it swings, when it breaks (never: 0) and how far. And of notes: how many, the last, whether the next has begun.
   let note = null, count = 0, last = { f: -1, n: -1e9, midi: 0 }, begun = false, busy = false;
   // Frames: since it began, that it has left, until he begins, until the next look.
   let t = 0, left = 0, wait = 0, look = 0;
@@ -244,7 +249,7 @@ function person(rate, joins, how) {
   // This pulse: how strong, how long, and how far the false folds shut in it.
   let pulse = 1, stray = 1, shuts = 0;
   // What he is asked for at this moment (0: his own way), and how far his false folds close for it.
-  const ask = { force: 0, rock: 0, pitch: 0, bright: 0, open: 0, air: 0, grit: 0 };
+  const ask = { force: 0, rock: 0, pitch: 0, bright: 0, open: 0, air: 0, grit: 0, cracks: 0, apart: 0 };
   let closes = how.closes;
   // A scream: how alive and how spent it is, seconds of a crack and how far it jumps. And how loud that is now, and what was heard last.
   let live = 1, spent = 0, crack = 0, jump = 0, gain = 1, peak = 0;
@@ -279,12 +284,15 @@ function person(rate, joins, how) {
     const today = (which) => 2 * own(id * 17 + count, which) - 1;
     glide.goal = hz(e.midi + off);
     note = {
-      n: e.n, bend: e.bend ?? 0, how: e.how ?? {}, whisper: e.tone === "whisper" ? 1 : how.whisper,
+      n: e.n, bend: e.bend ?? 0, how: e.how ?? {}, breaks: 0, leaps: 0, whisper: e.tone === "whisper" ? 1 : how.whisper,
       force: clamp(near(...how.effort, e.vel * (1 + 0.05 * today(1))), 0, 1.15), deep: deep * (1 + 0.15 * today(2)), waits: waits * (1 + 0.3 * today(3)) * rate,
     };
     [t, left, live, spent, crack] = [0, e.n, 1, 0, 0];
     for (const name in ask) if (fresh || !(name in note.how)) ask[name] = asks(note.how[name], 0);
-    wait = fresh ? Math.round(Math.round(how.late * rate) * (1 + 0.4 * today(4))) : 0;
+    // (Read as it begins, as one feels it coming; a short note has no room for it.)
+    const cracks = asks(note.how.cracks, 0);
+    if (own(id * 17 + count, 11) < cracks && e.n > 0.3 * rate) { note.breaks = Math.min(0.35 * e.n, drawn(33, 0.15, 0.3) * rate); note.leaps = 4 + 6 * cracks; }
+    wait = fresh ? Math.round(Math.round(how.late * rate) * (1 + 0.4 * today(4)) * (1 - up(-ask.apart))) + Math.round(Math.min(0.6 * rate, 0.5 * e.n) * up(ask.apart) * own(id * 17 + count, 12)) : 0;
     // (How much stays of the folds' hold, the breath and the vibrato: out of silence, in one breath, and struck again.)
     const [holds, breathes, swings] = fresh ? [0, 0, 0] : tied ? [1, 1, 0.6] : [0.25, 0.6, 0.3];
     caught *= holds; press *= breathes; glide.deep *= swings;
@@ -323,7 +331,8 @@ function person(rate, joins, how) {
     speaks();
     // (One note's gesture may end where the next one's does not begin.)
     for (const name in note.how) ask[name] = near(ask[name], asks(note.how[name], (t - behind) / note.n), swift);
-    const { force, rock, grit } = ask, hum = up(-ask.open);
+    const { force, rock, grit } = ask, hum = up(-ask.open), cloud = up(ask.apart), close = up(-ask.apart);
+    if (note.breaks && t >= note.breaks) { crack = drawn(34, 0.09, 0.1); jump = note.leaps; note.breaks = 0; caught *= 0.5; }
     strength = near(strength, clamp(note.force + 0.3 * force, 0, 1.15), firms);
     closes = grit > 0 ? how.closes + grit * up(0.9 - how.closes) : how.closes * (1 + grit);
     const firm = Math.min(1, strength), [first, slow] = mouth.swell, [rise, softly] = mouth.rise;
@@ -333,31 +342,36 @@ function person(rate, joins, how) {
     now.voice = near(now.voice, want.voice * (1 - 0.45 * hum), soon); now.breath = near(now.breath, want.breath, soon); now.nose = near(now.nose, Math.max(want.nose, hum), soon); now.hiss = near(now.hiss, singing ? want.hiss : 0, soon);
     even = near(even, want.even, evenly);
     // Under the pitch lie a drift, an unrest, and once the note is held, the vibrato. (A breath that gives out lets it sag.)
-    glide.moves(seconds, stiff, 2 * moves);
+    const heeds = 1 / (1 + cloud * lazy);
+    glide.moves(seconds, stiff * heeds * heeds, 2 * moves * heeds);
     under *= rises;
     unrest = near(unrest, luck.next(), 0.09); wander = near(wander, luck.next(), 0.006);
     drift[0] = on(drift[0], drifts[0]); drift[1] = on(drift[1], drifts[1]);
-    if (t > note.waits * (1 - 0.6 * up(rock))) glide.deep = near(glide.deep, (rock > 0 ? note.deep + rock * (0.25 + 0.5 * note.deep) : note.deep * (1 + rock)) * (1 + 3 * wander), grows);
+    if (t > note.waits * (1 - 0.6 * up(rock))) glide.deep = near(glide.deep, (rock > 0 ? note.deep + rock * (0.25 + 0.5 * note.deep) : note.deep * (1 + rock)) * (1 + 3 * wander) * (1 - 0.8 * close), grows);
     const sway = glide.sways(often * (1 + uneven * 4 * unrest) * seconds);
-    let semis = glide.deep * sway - under + shakes * 3 * unrest + shakes * 1.2 * (sine(drift[0]) + sine(drift[1])) + note.bend * clamp((t / note.n - 0.3) / 0.6, 0, 1) + 2 * ask.pitch;
-    if (life) semis += lives();
+    const restless = shakes * (1 - 0.8 * close);
+    let semis = glide.deep * sway - under + restless * 3 * unrest + restless * 1.2 * (sine(drift[0]) + sine(drift[1])) + note.bend * clamp((t / note.n - 0.3) / 0.6, 0, 1) + 2 * ask.pitch + cloud * (place + 0.7 * sine(drift[0])) - close * off;
+    // (Broken into its upper register a voice is thin: the folds only touch.)
+    const thin = !life && crack > 0 ? 1 : 0;
+    if (life) semis += lives(); else if (thin) { crack -= seconds; semis += jump; }
     if (!singing) semis -= 0.5 * (1 - caught);
     f0 = glide.hz * 2 ** (semis / 12);
     const strong = clamp(strength * press * live, 0, 1.15);
     opens(strong);
     // Pressed harder, the folds shut faster and stay shut longer; before they catch and as they let go they only flutter.
-    const rd = clamp(mouth.folds[0] - mouth.folds[1] * strong - (how.overtone ? 0.6 : 0) + 1.6 * (1 - caught) + 0.5 * now.breath + 0.8 * ask.air - 0.4 * ask.bright - 0.5 * up(grit), 0.4, 2.7);
+    const rd = clamp(mouth.folds[0] - mouth.folds[1] * strong - (how.overtone ? 0.6 : 0) + 1.6 * (1 - caught) + 0.5 * now.breath + 0.8 * ask.air - 0.4 * ask.bright - 0.5 * up(grit) + 0.8 * thin, 0.4, 2.7);
     const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
     folds.one = waves[q][reach]; folds.two = waves[q + 1][reach]; folds.part = clamp((rd - SHAPES[q]) / (SHAPES[q + 1] - SHAPES[q]), 0, 1); folds.open = 0.35 + 0.18 * rd;
-    loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep)) * (1 + 0.5 * force);
+    loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep)) * (1 + 0.5 * force) * (1 - 0.35 * thin);
   }
 
   /** The mouth: it sets off gently and arrives gently. Sung high, it opens until it rings no lower than the note (Garnier and others 2010; Henrich and others 2011). */
   function opens(strong) {
     const goes = part(want.quick), tuned = how.tune * f0 * 0.98, slack = 1 + 0.5 * (1 - caught);
     const { open, bright } = ask, jaw = 1 + 0.41 * up(open), lips = 1 + 0.12 * bright;
-    /** Where a ring lies: moved by jaw and lips, and by a jaw that shuts to where an m has it. */
-    const lies = (ring, k) => near(ring.f * (k ? lips : jaw), k < 3 ? CONSONANTS.m.to[k] * ring.shift : ring.f, 0.9 * up(-open));
+    const astray = 0.9 * up(ask.apart) * (0.5 + 0.5 * sine(drift[1]));
+    /** Where a ring lies: on the way to a vowel of his own, moved by jaw and lips, and by a jaw that shuts to where an m has it. */
+    const lies = (ring, k) => near(near(ring.f, other[k] * ring.shift, astray) * (k ? lips : jaw), k < 3 ? CONSONANTS.m.to[k] * ring.shift : ring.f, 0.9 * up(-open));
     for (const ring of rings) { ring.to = near(ring.to, ring.aim, goes); ring.f = near(ring.f, ring.to, goes); }
     const first = lies(rings[0], 0), lift = Math.max(0, tuned - first);
     // (Who sings overtones brings the second and the third ring together on one partial, and presses hard: Bergevin and others 2020.)
@@ -460,13 +474,13 @@ function person(rate, joins, how) {
 
 const STRIP = { room: -13, echo: -20, duck: 0.15, cut: 90 };
 /**
- * A player of these people, who share out the notes: `each` is how many take one.
+ * A player of these people, who share out the notes: `each` is how many take one, if they sing together.
  * `words` go round, one a note; without them all is sung on `vowel`. `vibrato`,
  * `scoop` and `breath` are times each one's own, `effort` the softest and hardest of all.
  */
-const cast = (people, { words, vowel = "a", each = 1, joins = 0.06, vibrato = 1, scoop = 1, breath = 1, effort, ...strip }) => player(({ rate }) => {
-  const apart = joins * rate, all = (words ?? [vowel]).map(read), times = 1 / Math.sqrt(each);
-  const singers = people.map((his) => ({ ...PLAIN, ...his })).map((his) => person(rate, apart, { ...his, vibrato: vibrato * his.vibrato, scoop: scoop * his.scoop, breath: breath * his.breath, effort: effort ?? his.effort }));
+const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, scoop = 1, breath = 1, effort, ...strip }) => player(({ rate }) => {
+  const touch = joins * rate, all = (words ?? [vowel]).map(read), times = 1 / Math.sqrt(each ?? 1);
+  const singers = people.map((his) => ({ ...PLAIN, ...his })).map((his) => person(rate, touch, { ...his, vibrato: vibrato * his.vibrato, scoop: scoop * his.scoop, breath: breath * his.breath, effort: effort ?? his.effort }));
   const score = new Map(), seen = { pitch: 0, mouth: 0 };
   let count = 0;
   const word = (e, i) => (e.tone && e.tone !== "whisper" && says(e.tone)) || all[i % all.length];
@@ -477,7 +491,7 @@ const cast = (people, { words, vowel = "a", each = 1, joins = 0.06, vibrato = 1,
       let last = null;
       for (const e of events) {
         if (last?.f === e.f) continue;
-        const held = !!last?.slide && last.f + last.n >= e.f - apart;
+        const held = !!last?.slide && last.f + last.n >= e.f - touch;
         const goes = held && !e.tone, now = { ...e, held, goes, said: goes ? last.said : word(e, held ? 0 : count++) };
         if (last) last.next = now;
         score.set(e.f, now); last = now;
@@ -488,14 +502,14 @@ const cast = (people, { words, vowel = "a", each = 1, joins = 0.06, vibrato = 1,
       // (Over notes slid into one another a syllable begins once, stays on its vowel, and ends once.)
       const end = said.at(-1), last = goes ? { on: [], vowels: end.vowels.slice(-1), off: end.off } : end;
       const sung = [...(goes ? [] : said.slice(0, -1)), next?.goes ? { ...last, off: [] } : last];
-      const then = next && !next.held && next.f - (e.f + e.n) < apart ? next.said : null;
+      const then = next && !next.held && next.f - (e.f + e.n) < touch ? next.said : null;
       seen.pitch = e.midi;
       const suited = singers.map((who) => ({ who, cost: who.cost(e) })).filter(({ cost }) => cost < Infinity).sort((a, b) => a.cost - b.cost);
-      for (const { who } of suited.slice(0, each)) who.sing(e, sung, then);
+      for (const { who } of suited.slice(0, each ?? 1)) who.sing(e, sung, then);
     },
     run(L, R, from, to) { for (const who of singers) if (who.busy) seen.mouth = who.run(L, R, from, to, times); },
   };
-}, { ...STRIP, ...strip }, CAN);
+}, { ...STRIP, ...strip }, each ? SEVERAL : ALONE);
 
 /** A few of one kind (a chord needs as many), the first of them the one who sings a tune. */
 const few = (how, many = 4, id = 3) => Array.from({ length: many }, (_, k) => ({ ...how, id: id + 7 * k, pan: k ? (k & 1 ? 0.25 : -0.25) : 0 }));

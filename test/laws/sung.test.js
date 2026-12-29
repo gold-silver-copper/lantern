@@ -168,6 +168,26 @@ test("a jaw that shuts hums, breath takes the tone's place, and one who is not t
   assert.ok(still(sung({ rock: -1 })) > 1.3 * still(plain));
 });
 
+/** How strong it is at each Hz from `low` to `high`, over a second from `at`. */
+const lines = (x, low, high, at) => Array.from({ length: Math.ceil(high - low) }, (_, k) => { let [p, q] = [0, 0]; const w = (2 * Math.PI * (low + k)) / RATE; for (let i = 0; i < RATE; i++) { const h = x[Math.round(at * RATE) + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / RATE)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); } return p * p + q * q; });
+const sum = (all) => all.reduce((a, b) => a + b, 0);
+const asked = (name, v) => ({ how: { [name]: { points: [v], from: 0, to: 1 } } });
+
+test("those who sing together come closer than people do, or go apart into a cloud", () => {
+  // (How much of what lies within four semitones of the note lies within a third of one.)
+  const f = 440 * 2 ** (-5 / 12), close = (v) => { const [x] = plays(choir({ parts: ["alto"], singers: 6 }), [[0, 3, 64, asked("apart", v)]], 3); return sum(lines(x, f / 1.02, f * 1.02, 1.6)) / sum(lines(x, f / 1.26, f * 1.26, 1.6)); };
+  const [cloud, people, one] = [close(1), close(0), close(-1)];
+  assert.ok(cloud < 0.5 * people && people < one, `${cloud}, ${people}, ${one}`);
+});
+
+test("a voice asked to breaks upward once, and is back", () => {
+  // (Ten semitones up is where a held note has nothing: between its first partial and its second.)
+  const f = 440 * 2 ** (-5 / 12), up = f * 2 ** (10 / 12);
+  const there = (v, at) => { const [x] = plays(singer("alto", { vibrato: 0 }), [[0, 2.6, 64, asked("cracks", v)]], 2.6); return sum(lines(x, up - 25, up + 25, at)) / sum(lines(x, f - 25, f + 25, at)); };
+  assert.ok(there(1, 0) > 10 * there(-1, 0), "it does not break");
+  assert.ok(there(1, 1.2) < 3 * there(-1, 1.2), "it does not come back");
+});
+
 test("the folds' pulse has the slope it is said to have", () => {
   // (The first partial over the second is 11.1 Rd - 7.6 dB: said to be Fant's, 1995, which we could not open.)
   pulses().forEach((tables, k) => {
