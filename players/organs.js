@@ -20,7 +20,7 @@ class Limb {
     for (const name of ["force", "rock"]) this[name] += (asks(how[name], this.at / long) - this[name]) * by;
   }
   /** How strong that makes what is under it: half as much, to `most` doublings. */
-  push(most = 0.55) { return 2 ** (this.force * (this.force > 0 ? most : 1)); }
+  push(most = 0.45) { return 2 ** (this.force * (this.force > 0 ? most : 1)); }
 }
 
 const SIZE = 1024;
