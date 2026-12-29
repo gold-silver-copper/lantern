@@ -89,7 +89,7 @@ const KINDS = {
     const call = tune(rand, chords(rand.pick("i | VI | III | VII", "i | VII | VI | VII", "i | iv | VI | v")), { rhythms: RHYTHMS.broad, middle: 6, leap: 0.45, form: rand.pick("aaba", "abac") });
     const way = under(call, { each: 4, taste: { 6: -0.4, 7: -0.2 } });
     const doubt = tune(rand.fork("doubt"), chords`iv | i | II | v`, { rhythms: RHYTHMS.sung, middle: 4, form: "aabc" }), dark = under(doubt, { each: 4, last: [5, 1] });
-    const gallop = hits({ frame: "x-xxx-xxx-xxx-xx", davul: "X-------X---X---" }), storm = hits({ davul: "X-----X-X---X-X-", frame: "xxx-xxx-xxxxxx46", cymbal: "X---------------" });
+    const gallop = hits({ frame: "x-xxx-xxx-xxx-xx", davul: "X-------X---X---" }), storm = hits({ davul: "X-----X-X---X-X-", frame: "xxx-xxx-xxxxxx46" }), clash = hits({ cymbal: "X" }, 32);
     const ost = way.struck("x-xxx-xxx-xxx-xx").short(0.6);
     return {
       bpm: rand.int(92, 116), mode: rand.pick("minor", "minor", "dorian", "harmonic"),
@@ -100,7 +100,7 @@ const KINDS = {
         yield { name: "the plain", bars: 8, heat: 0.88, over: way, high: call, horns: beneath(call, way), mid: ost, low: way.roots(), drums: gallop, kettle: way.roots() };
         yield { name: "doubt", bars: 8, heat: 0.45, over: dark, high: doubt, harp: spread(dark, 1, [0, 1, 2, 3]), choir: dark };
         yield { name: "the climb", bars: 8, heat: 0.75, over: dark, mid: dark.struck("x-xxx-xxx-xxx-xx").short(0.6), horns: doubt, low: dark.roots(), drums: gallop, kettle: join(rest(24), dark.roots().skip(24)) };
-        yield { name: "the crown", bars: 16, heat: 1, over: way, trumpets: join(call, call.octave(0)), high: call.octave(1), horns: beneath(call, way), choir: way, mid: ost, low: way.roots(), drums: storm, kettle: way.roots(), bells: way.roots().filter((e, i) => i % 2 === 0) };
+        yield { name: "the crown", bars: 16, heat: 1, over: way, trumpets: join(call, call.octave(0)), high: call.octave(1), horns: beneath(call, way), choir: way, mid: ost, low: way.roots(), drums: storm, kettle: way.roots().loop(64).and(clash.loop(64).events), bells: way.roots().filter((e, i) => i % 2 === 0) };
         yield { name: "the way home", bars: 8, heat: 0.4, over: way, keys: call, harp: spread(way, 1 / 2, [0, 1, 2, 3, 4, 3, 2, 1]), choir: way, pace: [1, 0.72] };
       },
     };

@@ -59,17 +59,17 @@ export default function thall(rand) {
     kind, bpm: rand.int(...k.bpm), key: `${rand.pick("d", "d#", "e", "f", "f#")} ${rand.pick(k.keys)}`,
     players: {
       drums: drums("metal", { level: -3, press: 0.5, room: -22 }),
-      riff: guitar("thall", { level: 5 }),
-      wall: guitar("wall", { level: 3 }),
+      riff: guitar("thall", { level: 5.5, cut: 105 }),
+      wall: guitar("wall", { level: 3, cut: 125 }),
       bass: bass({ level: -2 }),
-      sub: sub808({ level: -11, drive: 1.3, ring: 2.5, grit: 0.2, duck: 0.5 }),
+      sub: sub808({ level: -5, drive: 1.3, ring: 2.5, grit: 0.2, duck: 0.5 }),
       far: clean({ level: -5, octave: 4 }),
       lead: rand.pick([guitar("lead", { level: -3 }), guitar("lead", { level: -3 }), voice("oo", { choir: true, level: -4 })]),
       bed: rand.pick([haze(rand.pick("dark", "glass"), { level: -13, room: -7 }), voice("ah", { choir: true, octave: 3, level: -15, room: -6 })]),
       keys: bell("dark", { level: -5, room: -5, echo: -9 }),
       air: sweeps({ level: -7 }),
     },
-    master: { loud: 0.5, top: -5, room: 4.2, dark: 0.3, size: 1.5, echo: 1.5, again: 0.45 },
+    master: { loud: 0.5, top: 0, room: 4.2, dark: 0.3, size: 1.5, echo: 1.5, again: 0.45 },
   }, function* () {
     const low = (line) => ({ bass: line, sub: line.filter((e) => e.semis < 12) });
     yield { name: "far off", bars: 4, heat: 0.36, over: way, bed: way, far: theme, riff: rand.chance(0.5) ? one : null, sweep: { riff: [0.3, 0.42] }, drums: join(rest(12), back), gap: 1 / 2 };

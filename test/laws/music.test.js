@@ -280,3 +280,24 @@ test("who takes his time to begin after a silence is waited for", () => {
   const [L] = played(made, 8);
   assert.ok(rms(L, 223200, 232800) > 0.01);
 });
+
+test("every player can play what its songs ask of it", async () => {
+  const L = new Float32Array(128), R = new Float32Array(128);
+  const wrong = [];
+  for (const { file, numbered } of SONGS) for (let n = 1; n <= (numbered ? 40 : 1); n++) {
+    const made = await of(file, n), score = perform(made);
+    score.players.forEach((name, p) => {
+      // One of each thing it is ever asked for; of a tape, the strokes that are on it.
+      const asked = new Map();
+      for (const e of score.events) if (e.p === p) {
+        if (e.tape) for (const s of e.tape.beat.events) asked.set(`${e.tape.kit} ${s.hit}`, { kit: e.tape.kit, e: { ...e, tape: undefined, hit: s.hit, vel: s.vel, f: 0, n: 4800 } });
+        else { const key = `${e.hit ?? ""} ${e.tone ?? ""}`; if (!asked.has(key)) asked.set(key, { e: { ...e, f: 0 } }); }
+      }
+      for (const [key, { kit, e }] of asked) try {
+        const inst = (kit ? drums(kit) : made.players[name]).make({ rate: RATE, bpm: score.bpm });
+        inst.ready?.([e]); inst.note(e); inst.run(L, R, 0, 128);
+      } catch (why) { wrong.push(`${file} ${n}, ${name}, ${key}: ${why.message}`); }
+    });
+  }
+  assert.deepEqual(wrong, []);
+});

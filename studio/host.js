@@ -21,6 +21,7 @@ async function sources() {
   await Promise.all(ROOTS.map(fetched));
   return files;
 }
+const STUCK = "it writes no sound: is one of its players stuck?";
 /** Seconds a version may take to answer before it is ended. */
 const PATIENCE = 5;
 /** Seconds before a bar that a version is asked to be ready for it. */
@@ -139,6 +140,9 @@ export class Host {
       if (v.written) { v.written(); return; }
       this.told({ written: v.score });
       this.begin(v);
+    } else if (m.setting) {
+      // (A slow device takes its time over a kit of drums; each player set up is a sign of life.)
+      if (this.coming === v && v.settings < 64) { v.settings++; this.watch(v, STUCK); }
     } else if (m.trace) {
       const { f, scope, seen } = m.trace;
       const many = v.score?.players.length ?? 0;
@@ -171,7 +175,8 @@ export class Host {
     this.out.port.postMessage({ drop: v.id });
     this.out.port.postMessage({ add: v.id, start, port: port1 }, [port1]);
     this.say({ id: v.id, begin: start, ahead: this.ahead ?? 6, trace: true }, [port2]);
-    this.watch(v, "it writes no sound: is one of its players stuck?");
+    v.settings = 0;
+    this.watch(v, STUCK);
   }
 
   /** It has sound in hand: when it is heard. */

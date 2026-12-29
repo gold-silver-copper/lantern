@@ -68,9 +68,10 @@ const THIN = 8;
 export class Renderer {
   /**
    * `players` are the song's; the sound begins at `start`, a frame of the score.
+   * `waits`, if given, is called as each player is set up: that can take a while.
    * `tell`, if given, hears `{ f, scope, seen }` for each 1920 frames, before they are heard.
    */
-  constructor(score, song, start = 0, tell = null) {
+  constructor(score, song, start = 0, tell = null, waits = null) {
     this.score = score;
     // What a page may draw: each player's own sound, thinned, and what its instrument is at.
     this.tell = tell; this.told = 0;
@@ -86,6 +87,7 @@ export class Renderer {
         const inst = of.make({ rate, bpm });
         const events = score.events.filter((e) => e.p === p);
         inst.ready?.(events);
+        waits?.();
         const cuts = [new Svf(rate), new Svf(rate)];
         for (const f of cuts) f.set(of.cut, 0.7);
         const lids = [new Svf(rate), new Svf(rate)];
