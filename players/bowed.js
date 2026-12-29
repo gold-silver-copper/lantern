@@ -40,7 +40,7 @@ class Arm {
     const r = () => this.noise.next();
     // (Who this is: how true, how late, how wide and fast the hand rocks, how bright the string.)
     this.true = own ? 5 * r() : 0; this.late = own ? 0.012 * r() : 0; this.wide = 1 + (own ? 0.35 : 0.1) * r(); this.fast = 1 + (own ? 0.1 : 0.03) * r(); this.bright = own ? 0.3 * r() : 0;
-    this.amp = 0; this.on = false; this.wait = -1; this.turn = r() * 0.5 + 0.5; this.drift = this.lean = this.shake = this.quake = this.far = 0; this.after = 0; this.left = 0; this.t = 0;
+    this.amp = 0; this.on = false; this.wait = -1; this.turn = r() * 0.5 + 0.5; this.drift = this.lean = this.shake = this.quake = this.far = 0; this.left = 0; this.t = 0;
     this.pitch = this.from = 60; this.glide = 0; this.e = null; this.way = null; this.dip = 0; this.stroke = 0;
   }
   /** `way`: { slur, on, late }: under the bow of the one before; goes on into the next; so many seconds late. */
@@ -58,11 +58,12 @@ class Arm {
     this.e = e; this.way = way; this.left = e.n; this.t = 0;
     const vel = clamp(e.vel * (e.hard ? 1.12 : 1), 0.05, 1);
     this.vel = vel; this.tone = e.tone ?? "";
+    this.even = this.box.evens(hz(e.midi));
     this.off = this.true + (this.own ? 4 : 2.5) * r();
     if (this.tone === "pizz") {
       this.finger ??= new Plucked(rate, hz(kind.strings[0] - 5), this.seed + 77);
       const { ring, dull, where } = kind.pizz, over = clamp((e.midi - kind.strings[0]) / 36, 0, 1.3);
-      this.finger.pluck({ hz: hz(e.midi + this.off / 100), vel: 1.1 * vel ** 1.3 * (1 + 0.08 * r()), ring: ring * 2 ** (-1.4 * over) * (1 + 0.15 * r()), dull: dull * (1 - 0.35 * vel) * (1 - 0.6 * over), tip: 1.2 - 0.8 * vel, where: where * (1 + 0.25 * r()), thud: 0.5 });
+      this.finger.pluck({ hz: hz(e.midi + this.off / 100), vel: 1.1 * this.even * vel ** 1.3 * (1 + 0.08 * r()), ring: ring * 2 ** (-1.4 * over) * (1 + 0.15 * r()), dull: dull * (1 - 0.35 * vel) * (1 - 0.6 * over), tip: 1.2 - 0.8 * vel, where: where * (1 + 0.25 * r()), thud: 0.5 });
       this.finger.out = Math.exp(-1 / (rate * 60)); this.on = true;
       if (this.amp > 0) this.left = 0;
       return;
@@ -73,7 +74,7 @@ class Arm {
     const up = e.midi - kind.strings[s];
     this.sharp = kind.apart * (s - (kind.strings.length - 1) / 2) - 0.018 * Math.min(up, 24) + this.bright;
     const long = e.n / rate;
-    this.long = long;
+    this.long = this.held = long;
     this.slurred = was && (way.slur || before?.slide) && this.tone === "" && !e.hard;
     if (this.slurred) {
       // (A finger falls, or slides: the bow knows nothing of it but a breath less weight.)
@@ -85,17 +86,19 @@ class Arm {
       return;
     }
     this.from = e.midi - (was ? 0 : 0.12 * Math.abs(r())); this.glide = was ? 0.004 : 0.035; this.glided = 0;
-    if (was) this.dip = 0.72; else if (!this.on || this.amp < 0.003) { this.amp = 0; string.corner = 300; }
+    if (was) this.dip = 0.72; else if (!this.on || this.amp < 0.003) this.amp = 0;
     this.quiet = this.tone === "spic" ? 0.3 : clamp(long * 4, 0.25, 0.7);
     // How long the string takes to come: a hard or a short stroke bites, a soft long one is let in.
     const bite = clamp(1.25 * vel - 0.15 + (e.hard ? 0.3 : 0) + (long < 0.3 ? 0.3 : 0) + (this.tone === "spic" ? 0.5 : 0), 0, 1);
     this.bite = bite;
-    this.rise = clamp(kind.speaks * (this.own && long > 0.7 ? 1.5 : 1) * (1.05 - 0.95 * bite) * (1 + 0.2 * r()), 0.006, Math.max(0.012, long * 0.35));
+    // (Under a bow that bites the top is there first, under a soft one last.)
+    if (!was) string.corner = 300 + 1.3 * bite * kind.corner;
+    this.rise = clamp(kind.speaks * (this.own && long > 0.7 ? 1.5 : 1) * (1.05 - 0.95 * bite) * (1 + 0.2 * r()), 0.004 + 1.1 / hz(e.midi), Math.max(0.012, long * 0.35));
     this.settle = clamp(11 / hz(e.midi), 0.012, 0.13) * (1.2 - 0.5 * bite) * (1 + 0.3 * r());
     string.rough = 0.35 + 0.5 * bite + 0.15 * r(); this.scratch = 0.4 + 2.2 * bite;
     this.stroke = 0; this.on = true;
-    string.tap = (was ? 0.03 : 0.1) * vel ** 1.5 * (0.3 + 0.7 * bite) * (1 + 0.4 * r());
-    this.held = this.tone === "spic" ? Math.min(long, 0.05 + 0.035 * (1 - vel) + 2.5 / hz(e.midi)) : long;
+    string.tap = (was ? 0.03 : 0.1) * this.even * vel ** 1.5 * (0.3 + 0.7 * bite) * (1 + 0.4 * r());
+    if (this.tone === "spic") this.held = Math.min(long, 0.05 + 0.035 * (1 - vel) + 2.5 / hz(e.midi));
     this.waits = 0.16 + 0.14 * Math.abs(r());
   }
   /** The hands, `n` samples on. */
@@ -103,9 +106,8 @@ class Arm {
     const { rate, kind, noise, string, e } = this, dt = n / rate;
     const t = (this.t += n) / rate;
     this.left -= n;
-    const f = hz(e.midi);
     // Nothing is ever quite still: how far off, how heavy.
-    this.drift += (noise.next() * 1.0 - this.drift) * 0.004 * (n / LOOK);
+    this.drift += (noise.next() - this.drift) * 0.004 * (n / LOOK);
     this.lean += (noise.next() - this.lean) * 0.012 * (n / LOOK);
     this.shake += (noise.next() - this.shake) * 0.05 * (n / LOOK); this.quake += (this.shake - this.quake) * 0.05 * (n / LOOK);
     this.far += (noise.next() - this.far) * 0.006 * (n / LOOK);
@@ -114,20 +116,20 @@ class Arm {
     this.glided += dt;
     const g = clamp(this.glided / this.glide, 0, 1);
     this.pitch = this.from + (e.midi - this.from) * g * g * (3 - 2 * g);
-    const [often, wide] = kind.rock;
-    const rate_ = e.wob ? e.wob * this.beat : often * this.fast * (0.92 + 0.12 * this.vel + 0.9 * this.drift);
-    this.turn += rate_ * dt; if (this.turn > 8) this.turn -= 8;
+    const [usual, wide] = kind.rock;
+    const often = e.wob ? e.wob * this.beat : usual * this.fast * (0.92 + 0.12 * this.vel + 0.9 * this.drift);
+    this.turn += often * dt; if (this.turn > 8) this.turn -= 8;
     const held = this.slurred && this.long > 0.3 ? t + 0.1 : t;
     const rocks = this.long > 0.28 && this.tone === "" ? clamp((held - this.waits) / 0.45, 0, 1) * clamp(0.45 + 0.65 * this.vel, 0, 1.1) * clamp(1 + 3 * this.lean, 0.5, 1.5) : 0;
     const rock = rocks * wide * this.wide * (sine(this.turn + 1) + 0.12 * sine(2 * this.turn + 1.2)) * (e.midi > kind.strings.at(-1) + 12 ? 1.15 : 1);
     const bend = e.bend ? e.bend * clamp((t / this.long - 0.4) / 0.5, 0, 1) : 0;
     string.hz = hz(this.pitch + bend + (this.off * Math.exp(-t / 0.35) + this.true + rock - 0.12 * rocks * wide + 9 * this.drift) / 100);
     // The arm: in, a swell, and away.
-    const loud = this.vel ** 1.55;
+    const loud = this.even * this.vel ** 1.55;
     let to, takes;
     const goes = this.way.on && this.left > -0.05 * rate && this.tone === "";
     if (t < this.held || goes) {
-      const x = clamp(t / this.long, 0, 1), swell = this.long > 0.7 && !this.slurred ? 0.74 + 0.26 * sine(0.02 + 0.42 * x) * 1.0 : 1;
+      const x = clamp(t / this.long, 0, 1), swell = this.long > 0.7 && !this.slurred ? 0.74 + 0.26 * sine(0.02 + 0.42 * x) : 1;
       // (A soft long note is let in: a third of itself at first, all of it after half a second.)
       const shy = this.long > 0.7 ? (this.own ? 0.8 : 0.62) * (1 - this.bite) : 0.2, near = 1 - shy + shy * clamp(t / (this.rise * 2.5 + (this.long > 0.7 ? (this.own ? 0.6 : 0.35) : 0.02)), 0, 1);
       to = loud * swell * (this.slurred ? 1 : near) * clamp(1 + 3.2 * this.lean, 0.5, 1.6);
@@ -168,8 +170,8 @@ class Arm {
   get sounds() { return this.wait >= 0 || (this.on && this.tone !== "pizz") || this.amp > 4e-5 || !!this.finger?.on; }
 }
 
-/** Which line each note is on, and which go under one bow. */
-function read(events, { rate, bpm }) {
+/** Which line each note is on, and which go under one bow (a map from each event to `{ line, slur, on, ... }`). */
+export function bowings(events, { rate, bpm }) {
   const ways = new Map(), beat = (60 * rate) / bpm, near = 0.02 * rate;
   const all = events.filter((e) => e.midi !== undefined).sort((a, b) => a.f - b.f || b.midi - a.midi);
   const lines = Array.from({ length: LINES }, () => ({ end: -1e9, last: null, bow: 0 }));
@@ -216,13 +218,13 @@ const bowed = (name, many, { mute = false, seed = 1, ...strip }, plain) => playe
   const seen = { pitch: 0, on: 0 };
   return {
     seen,
-    ready(events) { ways = read(events, { rate, bpm }); if (!mute && events.some((e) => e.mute)) box(true); },
+    ready(events) { ways = bowings(events, { rate, bpm }); if (!mute && events.some((e) => e.mute)) box(true); },
     note(e) {
       const way = ways.get(e) ?? { line: turn++ % LINES, slur: false, on: false, many: 1, order: 0, late: 0 };
       // (One bow lies on two strings: of three or four the low ones are first. A section shares them out.)
       if (many === 1 && way.many > 2) way.late = way.order * 0.016;
       const share = many === 1 ? 1 : Math.max(2, Math.round(many / way.many));
-      lines[way.line].slice(0, share).forEach((a) => { a.muted = mute || !!e.mute; a.note(e, way); });
+      lines[way.line].slice(0, share).forEach((a) => { a.muted = mute || !!e.mute; a.box = box(a.muted)[a.side].body; a.note(e, way); });
       seen.pitch = e.midi; seen.on = 1;
     },
     run(L, R, from, to) {
@@ -240,10 +242,10 @@ const bowed = (name, many, { mute = false, seed = 1, ...strip }, plain) => playe
 
 /** A violin alone. */
 export const violin = (strip = {}) => bowed("violin", 1, strip, { octave: 4, level: -7, trim: -1.5, room: -12, cut: 150 });
-export const viola = (strip = {}) => bowed("viola", 1, strip, { octave: 4, level: -7, trim: -4, room: -12, cut: 100 });
+export const viola = (strip = {}) => bowed("viola", 1, strip, { octave: 4, level: -7, trim: -3.5, room: -12, cut: 100 });
 export const cello = (strip = {}) => bowed("cello", 1, strip, { octave: 3, level: -7, room: -13, cut: 50 });
-export const contrabass = (strip = {}) => bowed("contrabass", 1, strip, { octave: 2, level: -7, trim: -12.5, room: -15, cut: 30 });
+export const contrabass = (strip = {}) => bowed("contrabass", 1, strip, { octave: 2, level: -7, trim: -11, room: -15, cut: 30 });
 /** Two strings, a skin, and the bow between them. */
-export const erhu = (strip = {}) => bowed("erhu", 1, strip, { octave: 5, level: -7, trim: -7.5, room: -12, cut: 180 });
+export const erhu = (strip = {}) => bowed("erhu", 1, strip, { octave: 5, level: -7, trim: -5, room: -12, cut: 180 });
 /** A section of `violin`, `viola`, `cello` or `contrabass`: `players` of them. */
-export const strings = (kind = "violin", { players = 8, ...strip } = {}) => bowed(kind, players, strip, { octave: { violin: 4, viola: 4, cello: 3, contrabass: 2 }[kind] ?? 4, level: -9, trim: { violin: -9, viola: -10.5, cello: -7.5, contrabass: -21 }[kind], room: -9, cut: 30 });
+export const strings = (kind = "violin", { players = 8, ...strip } = {}) => bowed(kind, players, strip, { octave: { violin: 4, viola: 4, cello: 3, contrabass: 2 }[kind] ?? 4, level: -9, trim: { violin: -9, viola: -9.5, cello: -7, contrabass: -19 }[kind], room: -9, cut: 30 });

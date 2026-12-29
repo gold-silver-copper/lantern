@@ -1,7 +1,7 @@
 // What has to be true of whoever has a bow.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cello, contrabass, erhu, strings, viola, violin } from "../../players/bowed.js";
+import { bowings, cello, contrabass, erhu, strings, viola, violin } from "../../players/bowed.js";
 
 const RATE = 48000;
 const ONE = { violin: [violin, 55, 96], viola: [viola, 48, 86], cello: [cello, 36, 79], contrabass: [contrabass, 28, 62], erhu: [erhu, 62, 93] };
@@ -77,6 +77,36 @@ test("notes that touch are one line: no hole and no click between them", () => {
     let most = 0, usual = 0;
     for (let i = 0.3 * RATE; i < 1.9 * RATE; i++) { const d = Math.abs(L[i] - L[i - 1]); usual += d * d; if (d > most) most = d; }
     assert.ok(most < 14 * Math.sqrt(usual / (1.6 * RATE)), `${name}: a click of ${most / Math.sqrt(usual / (1.6 * RATE))}`);
+  }
+});
+
+test("a bow takes what a player would put under it", () => {
+  // `beats` of the notes one after the other, and an `s` for each that goes on under the bow of the one before.
+  const bows = (beats, more = () => ({})) => {
+    let at = 0;
+    const events = beats.map((b, i) => { const e = { f: Math.round(at * 24000), n: Math.round(b * 24000), midi: 60 + (i % 5), vel: 0.7, heat: 0.6, ...more(i) }; at += b; return e; });
+    const ways = bowings(events, { rate: RATE, bpm: 120 });
+    return events.map((e) => (ways.get(e).slur ? "s" : "-")).join("");
+  };
+  assert.equal(bows(Array(8).fill(0.25)), "-sss-sss");
+  assert.equal(bows(Array(8).fill(0.5)), "-s-s-s-s");
+  assert.equal(bows(Array(8).fill(0.25), () => ({ heat: 1 })), "--------");
+  assert.equal(bows([1, 1, 1, 1, 4]), "-s-s-");
+  assert.equal(bows([1, 1, 1], () => ({ midi: 64 })), "---");
+  assert.equal(bows([1, 1, 1], (i) => ({ hard: i === 1 })), "--s");
+  assert.equal(bows([2, 2, 2], () => ({ slide: true })), "-ss");
+  // Two that sound at once are on two strings, and each goes on as its own line.
+  const four = [[0, 72], [0, 60], [24000, 74], [24000, 59]].map(([f, midi]) => ({ f, n: 24000, midi, vel: 0.7, heat: 0.6 })), ways = bowings(four, { rate: RATE, bpm: 120 });
+  assert.equal(ways.get(four[0]).line, ways.get(four[2]).line);
+  assert.equal(ways.get(four[1]).line, ways.get(four[3]).line);
+  assert.notEqual(ways.get(four[0]).line, ways.get(four[1]).line);
+});
+
+test("a note is held as long as it is written, under a slur or a slide too", () => {
+  for (const [name, [make, low]] of Object.entries(ALL)) for (const slide of [true, false]) {
+    const [L] = plays(make(), [[0, 0.3, low + 10, { slide }], [0.3, 0.2, low + 12, { slide }], [0.5, 2, low + 14]], 3.5);
+    assert.ok(rms(L, 2.2, 2.45) > 0.4 * rms(L, 0.8, 1.6), `${name}: ${rms(L, 2.2, 2.45)} at its end, ${rms(L, 0.8, 1.6)} before`);
+    assert.ok(rms(L, 3.2, 3.5) < 0.15 * rms(L, 0.8, 1.6), `${name} goes on after its end`);
   }
 });
 

@@ -60,7 +60,28 @@ export class Body {
     }
     this.floor = new Biquad(rate, "high", low * 0.75, 0.7);
     this.u = new Float64Array(128); this.quiet = 1e9;
+    this.rate = rate; this.usual = 0;
+    let [sum, m] = [0, 0];
+    for (let f = low; f < low * 8; f *= 1.06) { sum += Math.log(this.loud(f)); m++; }
+    this.usual = Math.exp(sum / m);
   }
+  /** How much of a saw of `hz` it passes on (a power), by its first dozen partials. */
+  loud(hz) {
+    const { n, b, c, d, l, r, rate } = this;
+    let all = 0;
+    for (let h = 1; h <= 12 && h * hz < rate * 0.4; h++) {
+      const w = (TAU * h * hz) / rate, [c1, s1, c2, s2] = [Math.cos(w), -Math.sin(w), Math.cos(2 * w), -Math.sin(2 * w)];
+      let [x, y] = [0, 0];
+      for (let k = 0; k < n; k++) {
+        const g = b[k] * (l[k] + r[k]) * 0.5, p = 1 + c[k] * c1 + d[k] * c2, q = c[k] * s1 + d[k] * s2, e = g / (p * p + q * q);
+        x += e * ((1 - c2) * p - s2 * q); y -= e * (s2 * p + (1 - c2) * q);
+      }
+      all += (x * x + y * y) / (h * h);
+    }
+    return all + 1e-9;
+  }
+  /** What a player gives a note so that it stands less far out of its neighbours: a third of what the box does to it. */
+  evens(hz) { return clamp((this.usual / this.loud(hz)) ** 0.18, 0.4, 2.2); }
   /** What is heard of the push `x` (from its first sample, 128 at most), added to `L` and `R`. */
   run(x, L, R, from, to) {
     const { n, b, c, d, l, r, s, t, floor, u } = this;
