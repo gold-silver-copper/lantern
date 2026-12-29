@@ -79,6 +79,11 @@ test("no two songs are born with the same rules, and all can live by theirs", ()
   assert.deepEqual(rulebook(random("a"), RULES), rulebook(random("a"), RULES));
 });
 
+test("what is turned round still stands in order", () => {
+  const at = tune.reverse().events.map((e) => +e.at);
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+});
+
 test("the same seed is the same life, and every move is used", () => {
   const two = [0, 1].map(() => grown(random("twin"), "tune", { env: { tune }, way, many: 8 }).map((x) => x.term));
   assert.deepEqual(...two);
