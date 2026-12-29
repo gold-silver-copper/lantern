@@ -174,7 +174,7 @@ const CAN = {
   bright: "lips and collar: rounded and dark, to spread and ringing",
   open: "the jaw: shut to a hum, the vowel, wide open",
   air: "the folds: pressed together, to more breath than voice",
-  grit: "the false folds: out of the way, to rasping over all of it",
+  grit: "the false folds: out of the way, to rasping over all of it, breath and voice; where there are none, how hard it is torn",
 };
 
 /** What is his own: 0 to 1, the same whenever it is asked. */
@@ -346,16 +346,16 @@ function person(rate, joins, how) {
     const strong = clamp(strength * press * live, 0, 1.15);
     opens(strong);
     // Pressed harder, the folds shut faster and stay shut longer; before they catch and as they let go they only flutter.
-    const rd = clamp(mouth.folds[0] - mouth.folds[1] * strong - (how.overtone ? 0.6 : 0) + 1.6 * (1 - caught) + 0.5 * now.breath + 0.8 * ask.air, 0.4, 2.7);
+    const rd = clamp(mouth.folds[0] - mouth.folds[1] * strong - (how.overtone ? 0.6 : 0) + 1.6 * (1 - caught) + 0.5 * now.breath + 0.8 * ask.air - 0.4 * ask.bright - 0.5 * up(grit), 0.4, 2.7);
     const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
     folds.one = waves[q][reach]; folds.two = waves[q + 1][reach]; folds.part = clamp((rd - SHAPES[q]) / (SHAPES[q + 1] - SHAPES[q]), 0, 1); folds.open = 0.35 + 0.18 * rd;
-    loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep));
+    loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep)) * (1 + 0.5 * force);
   }
 
   /** The mouth: it sets off gently and arrives gently. Sung high, it opens until it rings no lower than the note (Garnier and others 2010; Henrich and others 2011). */
   function opens(strong) {
     const goes = part(want.quick), tuned = how.tune * f0 * 0.98, slack = 1 + 0.5 * (1 - caught);
-    const { open, bright } = ask, jaw = 2 ** (0.5 * up(open)), lips = 2 ** (0.13 * bright);
+    const { open, bright } = ask, jaw = 1 + 0.41 * up(open), lips = 1 + 0.12 * bright;
     /** Where a ring lies: moved by jaw and lips, and by a jaw that shuts to where an m has it. */
     const lies = (ring, k) => near(ring.f * (k ? lips : jaw), k < 3 ? CONSONANTS.m.to[k] * ring.shift : ring.f, 0.9 * up(-open));
     for (const ring of rings) { ring.to = near(ring.to, ring.aim, goes); ring.f = near(ring.f, ring.to, goes); }
@@ -374,7 +374,7 @@ function person(rate, joins, how) {
     }
     // (Over the folds is a narrow collar that rings by itself, the more the harder one sings: by that a voice carries.)
     const [at, q, softest, hardest] = mouth.collar;
-    collar.set(at * rings[3].shift, q, how.ring * near(softest, hardest, strong) + 8 * bright);
+    collar.set(at * rings[3].shift, q, how.ring * near(softest, hardest, strong) + 11 * bright);
   }
 
   /** A period begins: each a little its own. */
@@ -390,8 +390,8 @@ function person(rate, joins, how) {
   function blows(n) {
     const { one, two, part, open } = folds, { machine, flaps } = how, tears = how.closes || closes, whisper = ask.air > 0 ? near(note.whisper, 1, 0.55 * ask.air) : note.whisper * (1 + 0.6 * ask.air), step = f0 / rate, target = loud * now.voice, evened = even;
     // (It hisses less the less it is pressed, as the voice does; a whisper is all there is of it.)
-    const airy = (0.03 * how.breath * (1.6 - strength) + 0.1 * now.breath + 0.035 * spent + 0.02 * (1 - caught) + 0.15 * up(ask.grit)) * (1 - whisper) + 0.12 * whisper;
-    const breath = airy * press * (0.1 + 0.9 * Math.min(1, strength) ** (2.2 - 1.2 * whisper));
+    const airy = (0.03 * how.breath * (1.6 - strength) + 0.1 * now.breath + 0.035 * spent + 0.02 * (1 - caught) + 0.8 * up(ask.grit)) * (1 - whisper) + 0.12 * whisper;
+    const breath = airy * press * (0.1 + 0.9 * Math.min(1, strength) ** (2.2 - 1.2 * whisper)) * (1 + 0.5 * ask.force);
     const [r0, r1, r2, r3, r4] = rings, { g: g0, b: b0, c: c0 } = r0, { g: g1, b: b1, c: c1 } = r1, { g: g2, b: b2, c: c2 } = r2, { g: g3, b: b3, c: c3 } = r3, { g: g4, b: b4, c: c4 } = r4, { air } = mouth;
     let { y1: p0, y2: q0 } = r0, { y1: p1, y2: q1 } = r1, { y1: p2, y2: q2 } = r2, { y1: p3, y2: q3 } = r3, { y1: p4, y2: q4 } = r4;
     let { phase, level, dull, low, mid } = folds, strong = pulse, long = stray, shut = shuts;
@@ -429,8 +429,7 @@ function person(rate, joins, how) {
     if (now.nose > 0.01) { nasal.set(900, 1.6, -16 * now.nose); for (let i = 0; i < n; i++) sung[i] = nasal.run(sung[i]); }
     const fizz = now.hiss * press * (0.2 + 0.5 * strength);
     for (let i = 0; i < n && (fizz > 1e-5 || now.burst > 1e-4); i++) { hiss.run(white[i] * (fizz + now.burst * strength)); now.burst -= now.burst * dies; sung[i] += hiss.band; }
-    const drive = how.drive * 2 ** (1.5 * ask.grit);
-    if (drive) for (let i = 0; i < n; i++) sung[i] = soft(sung[i] * drive) / Math.sqrt(drive);
+    if (how.drive) { const drive = how.drive * 2 ** (2.5 * ask.grit); for (let i = 0; i < n; i++) sung[i] = soft(sung[i] * drive) / Math.sqrt(drive); }
     if (life) { let g = gain; for (let i = 0; i < n; i++) { g += (live - g) * dies; sung[i] *= g; } gain = g; }
   }
 
