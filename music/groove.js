@@ -1,5 +1,6 @@
-// Who drums: a line of strokes as somebody plays it who has two hands, two feet
-// and a temper. He comes last, as the performer of notes does (play.js), and only
+// Who drums: a line of strokes as somebody plays it who has two hands and a temper.
+// His feet stand where they are written, with the bass and the riff; the hands breathe
+// about them. He comes last, as the performer of notes does (play.js), and only
 // for a player who says what he can do (`can`, even an empty one): a machine has none.
 //
 //   beat.means("drags")             how it is meant; most beats need no word
@@ -10,11 +11,11 @@
 
 import { Phrase } from "./phrase.js";
 
-/** Nobody is further from his place than this (seconds), nor than this much of the way to the next stroke of the same limb; and how much of all that feet have. */
-const FURTHEST = 0.025, OF_THE_WAY = 0.1, FEET = 0.4;
-const FOOT = new Set(["kick", "foot", "bass", "davul"]), TOP = new Set(["hat", "open", "ride", "bell", "shaker", "tambourine"]);
+/** Nobody is further from his place than this (seconds), nor than this much of the way to the next stroke of the same hand. */
+const FURTHEST = 0.025, OF_THE_WAY = 0.1;
+/** What stands still (the low drum of those who have no kick is one), what keeps time, and the rest. */
+const FEET = new Set(["kick", "foot", "bass", "davul"]), TOP = new Set(["hat", "open", "ride", "bell", "shaker", "tambourine"]);
 const FILLS = new Set(["snare", "tom", "floor"]), BACKBEAT = new Set(["snare", "clap"]);
-const limb = ({ hit }) => (FOOT.has(hit) ? "feet" : TOP.has(hit) ? "top" : "hands");
 
 /**
  * What a beat may mean. `back` and `top`: seconds the backbeat and the hand on the hats
@@ -63,31 +64,30 @@ function fills(events) {
 const weak = (at) => (at % 2 === 0 ? 0 : at % 1 === 0 ? 0.3 : at % (1 / 2) === 0 ? 0.6 : 1);
 
 /**
- * A line's strokes as `can` lets them be played: `late`, `vel`, and how far the foot opens the hats.
+ * A line's strokes as `can` lets them be played: `late`, `vel`, and how far the hats are open.
  * `beat` is the seconds of one, `who` the temper of him who drums (`temper` in play.js),
- * `heat` the section's; `flat` and `still` are as in play.js. Tapes, what is turned round
- * and notes stay as they are.
+ * `heat` the section's; `flat` and `still` are as in play.js. Feet, tapes, notes
+ * and what is turned round stay as they are.
  */
 export function grooved(line, { can, beat = 0.5, who, rand, heat = 0.7, flat = false, still = false }) {
-  const struck = line.events.filter((e) => e.hit && !e.rev).sort((a, b) => a.at - b.at);
+  const struck = line.events.filter((e) => e.hit && !FEET.has(e.hit) && !e.rev).sort((a, b) => a.at - b.at);
   if (!can || flat || !struck.length) return line;
-  const near = Object.fromEntries(["feet", "top", "hands"].map((part) => [part, gaps(struck.filter((e) => limb(e) === part))]));
+  const [near, nearTop] = [false, true].map((keeps) => gaps(struck.filter((e) => TOP.has(e.hit) === keeps)));
   const loud = struck.filter((e) => e.vel >= 0.5), alone = gaps(loud.filter((e) => BACKBEAT.has(e.hit))), filled = fills(loud.filter((e) => FILLS.has(e.hit)));
-  const strays = straying(rand), leans = straying(rand), played = new Map();
+  const strays = straying(rand), played = new Map();
   // (Where his own backbeat lies, and his own right hand.)
   const back = 0.012 * (who.time - 0.8), top = 0.01 * (0.9 - who.colour);
   for (const e of struck) {
-    const means = BEATS[e.means] ?? PLAIN, { own } = means, at = Number(e.at), part = limb(e), gap = beat * near[part].get(at);
-    const keeps = part === "top", ghost = part === "hands" && e.vel < 0.5, backbeat = !ghost && BACKBEAT.has(e.hit) && at % 1 === 0 && alone.get(at) >= 1;
-    const firm = part === "feet" ? FEET : 1, stray = strays(at), lean = own * leans(at);
+    const means = BEATS[e.means] ?? PLAIN, { own } = means, at = Number(e.at), keeps = TOP.has(e.hit), gap = beat * (keeps ? nearTop : near).get(at);
+    const ghost = !keeps && e.vel < 0.5, backbeat = !ghost && BACKBEAT.has(e.hit) && at % 1 === 0 && alone.get(at) >= 1;
     const place = backbeat ? means.back + own * back : keeps ? means.top + own * top : 0;
     // (A section is begun together.)
-    const late = at === 0 ? 0 : within(place + 0.004 * own * firm * stray, firm * Math.min(FURTHEST, OF_THE_WAY * gap));
+    const late = at === 0 ? 0 : within(place + 0.004 * own * strays(at), Math.min(FURTHEST, OF_THE_WAY * gap));
     const swells = keeps ? 0.08 - means.leans * weak(at) : ghost ? -0.25 : filled.has(e) ? 0.3 * filled.get(e) - 0.22 : 0;
     // The louder it is the looser the foot; but quick strokes on open hats are one wash.
-    const open = within(Math.min(2 * (heat - 0.72) + means.opens + 0.1 * lean, 4 * gap - 0.5), 1);
+    const open = within(Math.min(2 * (heat - 0.72) + means.opens, 4 * gap - 0.5), 1);
     const how = "open" in can && e.hit === "hat" && { open: { points: [open], from: 0, to: 1 } };
-    played.set(e, { ...e, ...(!still && { late, ends: late }), vel: Math.max(0.05, Math.min(1, e.vel * (1 + who.much * swells + 0.04 * lean))), how: { ...how, ...e.how } });
+    played.set(e, { ...e, ...(!still && { late, ends: late }), vel: Math.min(1, e.vel * (1 + who.much * swells)), how: { ...how, ...e.how } });
   }
   return new Phrase(line.events.map((e) => played.get(e) ?? e), line.len);
 }

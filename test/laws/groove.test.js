@@ -14,16 +14,17 @@ const BLAST = hits({ kick: "x-x-x-x-x-x-x-x-", snare: "-x-x-x-x-x-x-x-x", ride: 
 const by = (n, line, word, more = {}) => grooved(word ? line.means(word) : line, { can, beat: BEAT, who: temper(random(`who/${n}`)), rand: random(`hand/${n}`), heat: 0.9, ...more }).events;
 const DRUMMERS = Array.from({ length: 40 }, (_, n) => n), mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
 
-test("the band stays together: nobody is far from his place, feet and quick strokes nearer still, and a section is begun as one", () => {
+test("the band stays together: nobody is far from his place, in quick strokes nearer still, feet not at all, and a section is begun as one", () => {
   for (const [line, beat] of [[ROCK, 0.5], [FILL, 0.4], [BLAST, 60 / 210], [THALL, 0.55], [ROCK, 1.5]]) for (const word of WORDS) for (const n of DRUMMERS) {
     const all = by(n, line.loop(32), word, { beat });
-    for (const e of all) {
-      const most = e.hit === "kick" ? 0.01 : line === BLAST ? beat / 20 : 0.025;
+    assert.deepEqual(all.filter((e) => e.hit === "kick"), (word ? line.means(word) : line).loop(32).events.filter((e) => e.hit === "kick"));
+    for (const e of all.filter((e) => e.hit !== "kick")) {
+      const most = line === BLAST ? beat / 20 : 0.025;
       assert.ok(Math.abs(e.late) <= most + 1e-9, `${word}: a ${e.hit} at ${e.at} is ${e.late} s from its place`);
       assert.equal(e.ends, e.late);
       if (e.at.n === 0) assert.equal(e.late, 0);
     }
-    for (const hit of ["kick", "snare", "hat"]) {
+    for (const hit of ["snare", "hat"]) {
       const own = all.filter((e) => e.hit === hit).map((e) => beat * e.at + e.late);
       own.forEach((t, i) => assert.ok(i === 0 || t > own[i - 1], `a ${hit} overtakes the one before`));
     }
@@ -41,7 +42,7 @@ test("the same drummer plays the same song the same; another does not, and nobod
 test("the strokes are those that were written, and what no hand strikes is left as it is", () => {
   const line = ROCK.loop(16), mine = ROCK.how({ open: [-1] });
   assert.deepEqual(by(1, line).map((e) => [Number(e.at), Number(e.dur), e.hit]), line.events.map((e) => [Number(e.at), Number(e.dur), e.hit]));
-  for (const e of by(1, line)) assert.ok(e.vel >= 0.05 && e.vel <= 1 && Object.entries(e.how).every(([name, { points }]) => name in can && points.every((p) => p >= -1 && p <= 1)));
+  for (const e of by(1, line)) assert.ok(e.vel >= 0.05 && e.vel <= 1 && Object.entries(e.how ?? {}).every(([name, { points }]) => name in can && points.every((p) => p >= -1 && p <= 1)));
   assert.ok(by(1, mine).every((e) => e.how.open.points[0] === -1));
   assert.ok(by(1, line, undefined, { still: true }).every((e) => e.late === undefined));
   const alone = (it, more = {}) => assert.equal(grooved(it, { can, who: temper(random("x")), rand: random("y"), ...more }), it);
@@ -49,12 +50,12 @@ test("the strokes are those that were written, and what no hand strikes is left 
   alone(line, { flat: true });
   for (const it of [tape(ROCK, "break"), notes`1:4`, ROCK.reverse()]) alone(it);
   // (Two who have no hats are people all the same, and asked for none.)
-  for (const kit of ["march", "hand"]) { const all = by(1, line, undefined, { can: drums(kit).can }); assert.ok(all.some((e) => e.late) && all.every((e) => !Object.keys(e.how).length)); }
+  for (const kit of ["march", "hand"]) { const all = by(1, line, undefined, { can: drums(kit).can }); assert.ok(all.some((e) => e.late) && all.every((e) => !Object.keys(e.how ?? {}).length)); }
 });
 
 test("a beat says what it means: what drives is ahead, what drags is behind, what locks strays least", () => {
   const late = (word, hit) => mean(DRUMMERS.flatMap((n) => by(n, ROCK.loop(32), word).filter((e) => e.hit === hit && e.vel > 0.5 && e.at.n).map((e) => e.late)));
-  const strays = (word) => mean(DRUMMERS.flatMap((n) => by(n, ROCK.loop(32), word).map((e) => Math.abs(e.late))));
+  const strays = (word) => mean(DRUMMERS.flatMap((n) => by(n, ROCK.loop(32), word).filter((e) => e.hit !== "kick").map((e) => Math.abs(e.late))));
   assert.ok(late("drives", "snare") < 0 && late("drives", "hat") < -0.004);
   assert.ok(late("drags", "snare") > 0.01 && late("drags", "hat") > 0.002);
   for (const word of WORDS) if (word !== "locks") assert.ok(strays("locks") < 0.6 * strays(word), `${word}`);
