@@ -7,6 +7,8 @@ import { pathToFileURL } from "node:url";
 import { hits, tape } from "../../../music/phrase.js";
 import { KITS } from "../../../players/drums-kits.js";
 
+/** How far under a stroke two ways to reckon the same may differ, dB. */
+const ROUNDING = -90;
 const RATE = 48000, roots = [process.cwd(), resolve(process.argv[2])];
 const sides = await Promise.all(roots.map((root) => import(pathToFileURL(`${root}/players/drums.js`))));
 const spent = [0, 0], first = [0, 0];
@@ -33,8 +35,9 @@ function same(what, kit, events, seconds) {
   const [a, b] = out;
   let [differ, most, top] = [0, 0, 0];
   for (let i = 0; i < a.L.length; i++) for (const s of ["L", "R"]) { const d = Math.abs(a[s][i] - b[s][i]); top = Math.max(top, Math.abs(b[s][i])); if (d || Number.isNaN(d)) { differ++; most = Math.max(most, d); } }
-  if (differ || !top) failed++;
-  console.log(`${differ ? "DIFFERS" : top ? "same   " : "SILENT "} ${kit} ${what}${differ ? `: ${differ} samples, by ${(20 * Math.log10(most / top)).toFixed(0)} dB at most` : ""}`);
+  const by = 20 * Math.log10(most / top), wrong = !top || !(by < ROUNDING);
+  if (wrong) failed++;
+  if (wrong || by > -Infinity) console.log(`${!top ? "SILENT " : wrong ? "DIFFERS" : "rounded"} ${kit} ${what}: ${differ} samples, by ${by.toFixed(0)} dB at most`);
 }
 
 for (const [kit, { hits: drumsOf }] of Object.entries(KITS)) {
@@ -49,5 +52,5 @@ for (const [kit, { hits: drumsOf }] of Object.entries(KITS)) {
   same("tapes", kit, [{}, { from: 1 }, { from: 2, rate: 1.4 }, { from: 1, rev: true }, { from: 3, crush: 6 }, { from: 0.5, slow: 2, grain: 0.04 }, { from: 2, rate: 0.6, rev: true }, { from: 3.7 }].flatMap((e, i) => reels.map((r, k) => ({ ...r, ...e, vel: 1, f: 0.4 * (2 * i + k), n: 0.36 }))), 7);
 }
 for (const midi of [33, 41.3, 48, 52.5, 60]) same(`timpani on ${midi}`, "march", [{ midi, f: 0.01 }, { midi, f: 0.7, vel: 1 }], 4);
-console.log(`here against there: made in ${(first[0] / first[1]).toFixed(2)} of the time, played in ${(spent[0] / spent[1]).toFixed(2)}`);
+console.log(`${failed} differ or are silent; here against there: made in ${(first[0] / first[1]).toFixed(2)} of the time, played in ${(spent[0] / spent[1]).toFixed(2)}`);
 process.exitCode = failed ? 1 : 0;

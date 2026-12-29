@@ -3,7 +3,7 @@
 # test/like.js itself. VCSL (CC0) and Iowa (free for any use) come file by file;
 # of the DrumGizmo kits (CC BY 4.0) only the strokes named, out of their archives,
 # into $DRUMGIZMO.
-import io, os, re, sys, urllib.parse, urllib.request, zipfile
+import io, os, re, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..")
@@ -18,8 +18,17 @@ missing = []
 
 
 def get(url, start=None, end=None):
+    """One at a time and not in haste; who is told to wait does so, once."""
     ask = urllib.request.Request(urllib.parse.quote(url, safe=":/"), headers={} if start is None else {"Range": f"bytes={start}-{end}"})
-    return urllib.request.urlopen(ask, timeout=60)
+    time.sleep(0.3)
+    try:
+        return urllib.request.urlopen(ask, timeout=60)
+    except urllib.error.HTTPError as wrong:
+        if wrong.code != 429:
+            raise
+        said = wrong.headers.get("Retry-After") or ""
+        time.sleep(min(120, int(said) if said.isdigit() else 60))
+        return urllib.request.urlopen(ask, timeout=60)
 
 
 def save(path, *urls):
@@ -68,7 +77,7 @@ class Far(io.RawIOBase):
         return len(data)
 
 
-for prefix, name in sorted(set(re.findall(r'\b([CS]) \+ "([^"]+)"', TEXT))):
+for prefix, name in sorted(set(re.findall(r'\b([CS]) \+ "([^"]+\.wav)"', TEXT))):
     path = ("Snare Drum, " if prefix == "S" else "") + name
     save(os.path.join(ROOT, "refs", "vcsl", "drums", path), VCSL + "Membranophones/Struck Membranophones/" + path, VCSL + "Idiophones/Struck Idiophones/" + path)
 for name in sorted(set(re.findall(r'\bI \+ "([^"]+)"', TEXT))):
