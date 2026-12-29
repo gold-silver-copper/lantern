@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
-import { STROKES, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
+import { REACH, STROKES, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import thall, { material } from "../../songs/thall.js";
@@ -86,6 +86,14 @@ test("guitars, bass and feet are one body, all song long", () => {
   }
 });
 
+test("one guitar is down there, and it does not stay under its lowest string", () => {
+  for (const [i, all] of scenes.entries()) for (const x of all) if (x.riff) {
+    const where = `song ${i + 1}, ${x.name}`, low = new Set(x.riff.events.map((e) => String(e.at)));
+    for (const e of x.riff.events) assert.ok(e.semis + (e.bend ?? 0) >= -5 || e.dur <= 3 / 4, `${where}: ${e.bend} for ${e.dur}`);
+    if (x.wall?.events.some((e) => e.dur < 4)) for (const e of x.wall.events) assert.ok(e.oct === 1 || !low.has(String(e.at)), `${where}: two at ${e.at}`);
+  }
+});
+
 test("the snare stays where one nods", () => {
   for (const [i, all] of scenes.entries()) {
     const nodded = (x) => x.drums.bars().map((bar) => at(bar, (e) => e.hit === "snare" && e.vel === 1).join()), seen = new Set();
@@ -100,8 +108,10 @@ test("the snare stays where one nods", () => {
 
 test("nobody leaves his range, and a song is as long as one", () => {
   for (const [i, all] of scenes.entries()) {
-    for (const x of all) for (const who of ["far", "lead"]) for (const e of x[who]?.events ?? []) assert.ok(e.degree >= -3 && e.degree <= 16, `song ${i + 1}, ${x.name}: ${who} at ${e.degree}`);
-    const s = perform(write(thall, `thall/${i + 1}`)), seconds = s.sounding / s.rate;
+    for (const x of all) for (const who of ["far", "lead"]) for (const e of x[who]?.events ?? []) assert.ok(e.degree >= REACH[who][0] && e.degree <= REACH[who][1], `song ${i + 1}, ${x.name}: ${who} at ${e.degree}`);
+    const made = write(thall, `thall/${i + 1}`), s = perform(made), tops = { far: 88, lead: made.players.lead.octave > 3 ? 90 : 77, mouth: 60 };
+    for (const e of s.events) { const who = s.players[e.p]; if (who in tops) assert.ok(e.midi <= tops[who] && e.midi >= 40, `song ${i + 1}: ${who} at ${e.midi}`); }
+    const seconds = s.sounding / s.rate;
     assert.ok(seconds >= 80 && seconds <= 240, `song ${i + 1} lasts ${seconds} s`);
   }
 });

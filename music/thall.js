@@ -15,7 +15,7 @@ import { best, RHYTHMS } from "./compose.js";
 import { RULES, grown, joined, singable, unlike } from "./grow.js";
 import { floor, feet, plaint } from "./heavy.js";
 import { chordAt, hits, join, notes, rest, riff, stack } from "./phrase.js";
-import { mod, q } from "./time.js";
+import { least, mod, q } from "./time.js";
 
 // ---- Text ----
 
@@ -304,6 +304,10 @@ export function steady(line) {
   return 2 * Math.min(0.7, Math.max(...count.values()) / at.length) - 2 * outside(at.length / line.len, 0.4, 2.2) - 0.3 * over(count.size, 3);
 }
 
+/** The degrees a clean guitar and who sings have to themselves, in keys as high as a seven-string's: over them a horn cracks and a fretboard ends. */
+export const REACH = { far: [-2, 10], lead: [-7, 11] };
+/** A degree an octave nearer, if it is out of reach. */
+const reached = (degree, [low, high]) => (degree > high ? degree - 7 : degree < low ? degree + 7 : degree);
 /** How much of a line is not of its chords. */
 const rubbing = (line, way) => line.events.filter((e) => !chordAt(way, Number(e.at)).some((d) => mod(d - e.degree, 7) === 0)).length / line.events.length;
 /** A clean guitar in a very large room: few notes, some of them wrong and most of them not, and none out of reach. */
@@ -311,7 +315,7 @@ export function haunts(line, { way }) {
   const d = line.events.map((e) => e.degree), many = d.length / line.len;
   if (d.length < 6) return -4;
   const [low, high] = [Math.min(...d), Math.max(...d)];
-  return -4 * outside(many, 0.25, 1.3) - 4 * outside(rubbing(line, way), 0.12, 0.45) - over(1, low) - over(high, 14) - 0.4 * over(high - low, 10) + 0.12 * Math.min(6, new Set(d).size);
+  return -4 * outside(many, 0.25, 1.3) - 4 * outside(rubbing(line, way), 0.12, 0.45) - 3 * over(REACH.far[0], low) - 3 * over(high, REACH.far[1]) - 0.4 * over(high - low, 10) + 0.12 * Math.min(6, new Set(d).size);
 }
 
 /** How often a line says the note it has just said. */
@@ -340,7 +344,7 @@ export function echo(cell, way, slow, order = [0, 2, 1]) {
     const at = from.plus(each.times(e.at));
     if (at >= 32) break;
     const chord = chordAt(way, Number(at)), rubs = e.fret || e.bend;
-    events.push({ at, degree: rubs ? chord[0] + 1 + (e.fret > 11 ? 7 : 0) : chord[order[k++ % order.length]] });
+    events.push({ at, degree: reached(rubs ? chord[0] + 1 + (e.fret > 11 ? 7 : 0) : chord[order[k++ % order.length]], REACH.far) });
   }
   const [first] = events, waits = first.at > 0 ? `-:${first.at} ` : "";
   return notes(waits + events.map((e, i) => `${e.degree}:${(events[i + 1]?.at ?? q(32)).minus(e.at)}`).join(" "));
@@ -371,15 +375,23 @@ export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   const plates = others("plates", "hand", { hand: hits({ hat: "x".padEnd(every, "-") }).loop(32) }, { rules: knows(PLATES), good: steady, reach: 0.6, near: [0.05, 0.55] });
   const drawn = rand.pick(2, 3, 4), order = rand.pick([0, 2, 1], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 0, 1]), ideas = knows(ECHOES), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn, order) }, { way, rules: ideas, good: haunts, many });
   const echoes = [clean("echo", seed, ways[0], before + 1), clean("echoes", became.line, ways[1], after + 1)];
-  const tune = plaint(rand.fork("tune"), ways[0], { rhythms: RHYTHMS.broad, middle: 6, leap: 0.4, still: true }).means("aches");
-  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: SUNG, many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - x.events.filter((e) => e.degree < -2 || e.degree > 14).length });
+  const tune = plaint(rand.fork("tune"), ways[0], { rhythms: RHYTHMS.broad, middle: 3, leap: 0.4, still: true }).map((e) => ({ ...e, degree: reached(e.degree, REACH.lead) })).means("aches");
+  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: SUNG, many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - 3 * x.events.filter((e) => reached(e.degree, REACH.lead) !== e.degree).length });
   return { habits, learnt, seed, slow, rush, late, left, plates, echoes, tunes };
 }
 
 // ---- The band ----
 
 /** The body: guitars, bass and feet are one, and change in the same breath. (Its feet are in `drummed`.) */
-export const body = (line) => ({ riff: line, wall: wider(line), bass: floor(line), sub: floor(line) });
+export const body = (line) => ({ riff: choked(line), wall: doubled(line), bass: floor(line), sub: floor(line) });
+/**
+ * The riff as the lowest string can bear it. Under some 70 Hz a torn string is no note but
+ * puffs one can count, so what falls further than a fourth under the open string is choked
+ * after three sixteenths, for less than two of which it is down there. The bass goes on.
+ */
+export const choked = (line) => line.map((e) => (e.semis + (e.bend ?? 0) < -5 ? { ...e, dur: least(e.dur, q(3 / 4)) } : e));
+/** What the other guitarist plays with the riff: the same an octave over it, so that only one of them is down there. */
+export const doubled = (line) => wider(line).octave(1);
 /** What rings in it a fifth wider: the other guitarist's hand. */
 const wider = (line) => line.and(line.events.filter((e) => e.dur >= 1 && !e.semis && !e.bend).map((e) => ({ ...e, semis: 7 })));
 

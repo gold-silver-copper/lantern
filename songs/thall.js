@@ -6,7 +6,7 @@
 // far over it a clean guitar plays the same cell, many times slower.
 import { song, chords, hits, join, stack, rest } from "../music/index.js";
 import { feet, follows, gutted } from "../music/heavy.js";
-import { TURNS, body, drummed, lives, parted, played } from "../music/thall.js";
+import { TURNS, body, choked, doubled, drummed, lives, parted, played } from "../music/thall.js";
 import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, sub808, sweeps, vibraphone, voice } from "../players/index.js";
 
 /**
@@ -111,12 +111,12 @@ export default function thall(rand) {
     // It goes where the chords go, and somebody sings.
     sings: (x) => ({ ...band(x, follows(x.line, way()), { hand: "ride" }), wall: way().roots(), lead: tune(), bed: way() }),
     // Each guitar plays what the other leaves out: it is whole only between them.
-    twin: (x) => { const [riff, wall] = parted(x.line); return { riff, wall, far: far() }; },
+    twin: (x) => { const [riff, wall] = parted(choked(x.line)); return { riff, wall, far: far() }; },
   };
   /** What is coming: a line of four bars, its other guitar only in the last of them. */
   const nears = (name, line) => {
     const drums = stack(feet(line), hits({ hat: "x---" }).loop(16), join(rest(12), hits({ snare: "x-x-xxxx" })));
-    return { ...band(rush[0].line, line), drums, name, bars: 4, heat: 0.75, wall: line.filter((e) => e.at >= 12), sweep: { riff: [0.4, 1], drums: [0.5, 1] }, air: hits({ rise: "x" }, 16), gap: rand.pick(1, 2) };
+    return { ...band(rush[0].line, line), drums, name, bars: 4, heat: 0.75, wall: doubled(line).filter((e) => e.at >= 12), sweep: { riff: [0.4, 1], drums: [0.5, 1] }, air: hits({ rise: "x" }, 16), gap: rand.pick(1, 2) };
   };
   /** The old riff and the new in one place, once: what the band plays, and what a clean guitar plays high over its second half. */
   const old = seed.line, now = became.line, high = old.filter((e) => !e.mute);
@@ -130,8 +130,8 @@ export default function thall(rand) {
 
   const SCENES = {
     fog: () => quiet({ name: "far off", bars: 4, far: far() }),
-    cold: () => ({ name: "one guitar", heat: 0.85, over: way(), riff: seed.line, sweep: { riff: [0.55, 0.8] }, gap: 1 }),
-    behind: () => quiet({ name: "behind a wall", bars: 4, heat: 0.4, riff: seed.line, sweep: { riff: [0.12, 0.36] } }),
+    cold: () => ({ name: "one guitar", heat: 0.85, over: way(), riff: choked(seed.line), sweep: { riff: [0.55, 0.8] }, gap: 1 }),
+    behind: () => quiet({ name: "behind a wall", bars: 4, heat: 0.4, riff: choked(seed.line), sweep: { riff: [0.12, 0.36] } }),
     count: () => ({ name: "only the feet", heat: 0.7, over: way(), drums: stack(feet(seed.line), plate().with({ hit: "hat" })), bed: way().octave(-1), sweep: { drums: [0.5, 1] } }),
     bells: () => quiet({ name: "bells", bars: 4, keys: far(), ...throb() }),
 
@@ -149,7 +149,7 @@ export default function thall(rand) {
     // Everything that was done to it taken back, a bar for each or two, the last first, and further and further off.
     undoes: () => {
       const back = join(until.toReversed().map((x) => x.line.line.take(until.length < 4 ? 8 : 4)));
-      return quiet({ name: "and all of it undone", bars: back.len / 4, heat: 0.4, riff: back, sweep: { riff: [0.7, 0.2] } });
+      return quiet({ name: "and all of it undone", bars: back.len / 4, heat: 0.4, riff: choked(back), sweep: { riff: [0.7, 0.2] } });
     },
     hush: () => quiet({ name: "nobody", far: far(), keys: tunes[0].line.fast(1 / 2).take(16), ...throb() }),
     alone: () => quiet({ name: "a voice", lead: tune(), far: rand.chance(0.5) && far() }),
@@ -173,7 +173,7 @@ export default function thall(rand) {
 
   return song({
     title: `${rand.pick(WHAT)} ${rand.pick(OF)}`,
-    kind, bpm, key: `${rand.pick("d", "d#", "e", "f", "f#")} ${rand.pick(k.keys)}`,
+    kind, bpm, key: `${rand.pick("g", "g#", "a", "a#", "b")} ${rand.pick(k.keys)}`,
     players: {
       drums: drums("metal", { level: -3, press: 0.5, room: -22 }),
       riff: guitar("thall", { level: 5.5, cut: 105 }),
