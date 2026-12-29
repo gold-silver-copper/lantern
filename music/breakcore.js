@@ -266,6 +266,8 @@ function struck(line) {
   }
   return out;
 }
+/** Tape drawn out to twice its length: on one that was cut before a piece is several, and each begins twice as late too. */
+const drawnOut = (line) => line.slow(2, 0.04).map((e) => ({ ...e, at: e.at.times(2), dur: e.dur.times(2) })).lasting(line.len.times(2));
 /**
  * Two tapes under a knife. `sound` is a line of pieces as tape, each until the next; `hear` is who is struck in it and
  * when. (A piece is cut once and kept: the same few come again and again.)
@@ -273,9 +275,9 @@ function struck(line) {
 export function deck([loop, other], meter) {
   const plain = whole(meter), kept = new Map(), heard = new Map(), floor = cut(loop, "a");
   const pieces = (x) => { const { events, len } = grounded(x, meter, plain); return events.flatMap((e, i) => {
-    const long = least(e.dur, (events[i + 1]?.at ?? len).minus(e.at)), wide = Math.ceil(2 * long), key = `${e.hit}:${long}`;
+    const long = least(e.dur, (events[i + 1]?.at ?? len).minus(e.at)), slow = e.hit.includes("~"), said = slow ? long.over(2) : long, wide = Math.ceil(2 * said), key = `${e.hit}:${long}`;
     if (!wide) return [];
-    if (!kept.has(key)) { const line = cut(loop, `${e.hit[0]}${"_".repeat(wide - 1)}${e.hit.slice(1)}`, other).take(long); kept.set(key, { line, strokes: struck(line) }); }
+    if (!kept.has(key)) { const piece = cut(loop, `${e.hit[0]}${"_".repeat(wide - 1)}${e.hit.slice(1).replace("~", "")}`, other).take(said), line = slow ? drawnOut(piece) : piece; kept.set(key, { line, strokes: struck(line) }); }
     return [{ at: e.at, ...kept.get(key) }];
   }); };
   const sound = (x) => {
