@@ -93,7 +93,7 @@ export class Phrase {
       ...part(e, 1, 0),
       at: most(this.len.minus(e.at).minus(e.dur), ZERO),
       ...((e.tape || e.hit) && { rev: !e.rev }),
-    }));
+    })).and([]);
   }
 
   // ---- Notes ----
