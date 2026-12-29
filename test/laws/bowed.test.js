@@ -20,18 +20,18 @@ function plays(of, line, seconds, block = 128) {
 }
 const rms = (x, a, b) => { let s = 0; for (let i = Math.round(a * RATE); i < b * RATE; i++) s += x[i] ** 2; return Math.sqrt(s / ((b - a) * RATE)); };
 /** Cents from `midi`, in the mean (a rocking finger is as often over a note as under it): by how the strongest of its first partials turns,
- * each moment counting as it is heard: a plucked high note is gone long before the measuring is. */
-function off(x, midi, a, b) {
-  const f = 440 * 2 ** ((midi - 69) / 12), hop = Math.round(0.02 * RATE), from = Math.round(a * RATE), many = Math.floor(((b - a) * RATE) / hop) - 2;
+ * one moment as good as another, or of a note that `dies` each as much as is left of it. */
+function off(x, midi, a, b, dies = false) {
+  const f = 440 * 2 ** ((midi - 69) / 12), hop = Math.round(0.02 * RATE), from = Math.round(a * RATE), wide = Math.max(3 * hop, Math.round((12 * RATE) / f)), many = Math.floor(((b - a) * RATE - wide) / hop);
   let [best, cents] = [0, 0];
   for (const k of [1, 2, 3, 4]) {
     const w = (2 * Math.PI * k * f) / RATE;
     let [power, turned, weight, past] = [0, 0, 0, null];
     for (let j = 0; j < many; j++) {
       let [p, q] = [0, 0];
-      for (let i = 0; i < 3 * hop; i++) { const at = from + j * hop + i, h = (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (3 * hop))) * x[at]; p += h * Math.cos(w * at); q -= h * Math.sin(w * at); }
+      for (let i = 0; i < wide; i++) { const at = from + j * hop + i, h = (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / wide)) * x[at]; p += h * Math.cos(w * at); q -= h * Math.sin(w * at); }
       const now = Math.atan2(q, p), e = p * p + q * q;
-      if (past !== null) { let d = now - past; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); turned += d * e; weight += e; }
+      if (past !== null) { let d = now - past; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); const much = dies ? e : 1; turned += d * much; weight += much; }
       past = now; power += e;
     }
     if (power > best) [best, cents] = [power, 1200 * Math.log2(1 + turned / weight / (hop * w))];
@@ -45,8 +45,9 @@ test("they are in tune over their range, plucked too", () => {
   for (const [name, [make, low, high]] of Object.entries(ONE)) for (let midi = low; midi <= high; midi += 5) {
     const [L] = plays(make({ seed: 3 }), [[0, 2, midi]], 2);
     assert.ok(Math.abs(off(L, midi, 0.5, 1.9)) <= 6, `${name} plays ${midi} ${off(L, midi, 0.5, 1.9)} cents off`);
+    // (After the stroke: until then the box rings at pitches of its own, and pulls a first partial that lies beside one.)
     const [P] = plays(make(), [[0, 1, midi, { tone: "pizz" }]], 1.2);
-    assert.ok(Math.abs(off(P, midi, 0.02, 0.5)) <= 6, `${name} plucks ${midi} ${off(P, midi, 0.02, 0.5)} cents off`);
+    assert.ok(Math.abs(off(P, midi, 0.15, 0.9, true)) <= 6, `${name} plucks ${midi} ${off(P, midi, 0.15, 0.9, true)} cents off`);
   }
 });
 
