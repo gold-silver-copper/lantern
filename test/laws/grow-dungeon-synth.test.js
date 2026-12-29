@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hits, inBars, random, spelled, unlike } from "../../music/index.js";
 import { air, ground } from "../../music/old.js";
-import { MOVES, RULES, agrees, kept, met, passing, placed, planned, road, story, unfolded, wed } from "../../music/dungeon-synth.js";
+import { MOVES, RULES, centuries, strayed, agrees, kept, met, passing, placed, planned, road, story, unfolded, wed } from "../../music/dungeon-synth.js";
 import { rewritten } from "../../music/grow.js";
 import { soundsAt } from "../../music/phrase.js";
 import { perform, write } from "../../music/song.js";
@@ -35,7 +35,7 @@ test("whatever the rules make of a tune or a beat is as long, keeps to its bars,
 });
 
 test("each telling can be followed from the last, and the newest is far from the oldest", () => {
-  for (const { life } of all) life.slice(1).forEach((t, i) => assert.ok(unlike(t.tune, life[i].tune) <= 0.42 + 1e-9, `${t.by}: ${spelled(t.term)}`));
+  for (const { life } of all) life.slice(1).forEach((t, i) => assert.ok(unlike(t.tune, life[i].tune) <= 0.4 + 1e-9, `${t.by}: ${spelled(t.term)}`));
   const far = all.map(({ tune, life }) => unlike(life.at(-1).tune, tune));
   assert.ok(mean(far) > 0.45 && far.filter((x) => x > 0.25).length > 54, `${far.map((x) => x.toFixed(2))}`);
   assert.ok(mean(all.map(({ life }) => life.slice(1).filter((t) => !t.by).length)) < 1, "it stands still");
@@ -67,6 +67,7 @@ test("who judges throws out what nobody could remember", () => {
 });
 
 test("the oldest and the newest never rub on a beat, and stand on one chord", () => {
+  const stand = [];
   for (const { tune, meter, life } of all) {
     const { old, young, way } = met(tune, life.at(-1).tune, "minor", meter);
     let [leans, beats] = [0, 0];
@@ -75,11 +76,13 @@ test("the oldest and the newest never rub on a beat, and stand on one chord", ()
       if (a && b) assert.ok(![1, 6].includes(mod(a.degree - b.degree, 7)), `beat ${at}: ${a.degree} and ${b.degree}`);
       if (at % meter === 0 && a) { beats++; if (soundsAt(way, at).chord.some((c) => mod(c - a.degree, 7) === 0)) leans++; }
     }
-    assert.ok(young.len.is(old.len) && leans / beats > 0.5, `${leans} of ${beats}`);
+    assert.ok(young.len.is(old.len));
+    stand.push(leans / beats);
     // It is still the newest telling: most of it is as it was.
     assert.ok(unlike(young, life.at(-1).tune) < 0.45);
     assert.ok(agrees(young, old) > 0.55);
   }
+  assert.ok(mean(stand) > 0.8 && Math.min(...stand) >= 0.5, `${mean(stand)}, at least ${Math.min(...stand)}`);
 });
 
 test("one note of the scale turns at a time, and a figure follows its chords", () => {
@@ -119,6 +122,22 @@ test("a hundred songs end in a hundred places, and not all by one way", () => {
 
 test("a tune gives way to another where it rubs, and only there", () => {
   const { notes } = inBars(4), old = notes`1:2 5:2`;
-  assert.deepEqual(wed(notes`2:1 3:1 4:2`, old).events.map((e) => e.degree), [3, 3, 3]);
+  // (It went up, and still goes up.)
+  assert.deepEqual(wed(notes`2:1 3:1 4:2`, old).events.map((e) => e.degree), [1, 3, 5]);
   assert.deepEqual(wed(notes`3:4`, old).events.map((e) => e.degree), [3]);
+});
+
+test("a song makes rules of its own and goes by them, and two songs have not the same", () => {
+  const given = new Set(Object.values(RULES).map((r) => r.name)), own = [], books = new Set();
+  for (const [i, { tune, meter }] of all.entries()) {
+    const learnt = [], life = centuries(random(`own/${i}`), { tune, meter, mode: "minor", rules, many: MANY, turn: 4, learnt }), used = life.map((x) => x.by).filter((by) => by && !given.has(by));
+    own.push(used.length); books.add(learnt.map((r) => r.name).sort().join("; "));
+  }
+  assert.ok(mean(own) >= 2, `${mean(own)} steps a song by rules of its own`);
+  assert.ok(own.filter((n) => n === 0).length <= 5, `${own}`);
+  assert.ok(books.size > 50, `${books.size} books`);
+  const far = strayed(RULES.lifted);
+  assert.match(far.name, /elsewhere and further/);
+  assert.deepEqual(far.to[3], ["one of", 3, -2]);
+  assert.equal(strayed(RULES.trades), null);
 });

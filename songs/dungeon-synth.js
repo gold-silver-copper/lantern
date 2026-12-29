@@ -8,7 +8,7 @@
 // doubt was; and at a vigil's one old keyboard all its ages sound at once.
 import { song, hits, inBars, join, rest, stack, beneath } from "../music/index.js";
 import { AIRS, air, bones, counted, counter, every, leading, long, round, transposed, ways } from "../music/old.js";
-import { along, chronicle, dancing, met, placed, planned, roots, story, wed } from "../music/dungeon-synth.js";
+import { along, chronicle, closing, dancing, met, placed, planned, roots, story, wed } from "../music/dungeon-synth.js";
 import { accordion, bassoon, bowl, cello, choir, churchbell, contrabass, drums, flute, gaida, glockenspiel, gong, harp, harpsichord, haze, horn, kanun, lead, lute, monks, musicbox, ney, nylon, oboe, organ, oud, recorder, singer, strings, tamtam, trombone, trumpet, tubular, viola, violin } from "../players/index.js";
 
 const modeOf = (key) => key.split(" ")[1];
@@ -67,7 +67,7 @@ const KINDS = {
     }, { meter, bpm });
     const hymn = air(rand, { meter, from: [1, 3, 5, 5] }).means("sings"), [bass, side] = rand.pick(TREADS[meter]);
     const life = story(rand, {
-      plan, tune: hymn, meter, key, to: rand.pick("major", "mixolydian", "dorian", mode), ages: rand.pick(["plain", "fifths", "drone", "plain", "full"], ["fifths", "plain", "drone", "sixths", "full"], ["drone", "fifths", "sixths", "plain"]),
+      plan, lost: ["chapel", "lament"], tune: hymn, meter, key, to: rand.pick("major", "mixolydian", "dorian", mode), ages: rand.pick(["plain", "fifths", "plain", "full"], ["fifths", "plain", "sixths", "full"], ["fifths", "sixths", "plain"]),
       rules: rand.pick({ first: "twice lifted close mended worn eased", then: "upbeat sequence dance graced settled water" }, { first: "graced settled close lifted worn upbeat", then: "mended sequence twice landini trades dance" }),
       low: treads(rand, meter), hand: fingers(rand, meter), beat: hits({ bass, snare: side }),
     });
@@ -86,8 +86,9 @@ const KINDS = {
       years: (t) => { const [here, there] = shared(t.tune, t.tune, meter); return { name: "from village to village", heat: 0.74, sings: "second", march: beaten(t), second: here, first: there, low: t.low, harp: t.hand, pipes: t.way, pace: [1, 1.08] }; },
       // From one street the hymn as it is here, from another as it always was.
       square: (t) => { const both = met(hymn, t.tune, modeOf(t.key), meter), [old, young] = shared(both.old, both.young, meter); return { name: "two come into one square", heat: 0.64, sings: "first", over: both.way, march: thin(t), first: old, second: young, low: placed(t.figures.low, both.way, { low: true }), pipes: both.way }; },
-      all: (t) => ({ name: "the oldest and the newest", heat: 1, over: full.way, key: last, sings: "first", march: loud(t), first: full.old, second: full.young, choir: full.way, pipes: full.way, low: placed(t.figures.low, full.way, { low: true }), bell: every(full.way, T ? 2 : 4), harp: join(rest(8 * meter), placed(t.figures.hand, full.way)) }),
-      going: (t) => ({ name: "going by", heat: 0.4, march: thin(t), first: hymn, low: t.roots, sweep: { march: [0.8, 0.3], first: [0.8, 0.35], low: [0.8, 0.4] }, pace: [1, 0.86] }),
+      // They sing it at each other; then each takes up the other's, and those who stood by and hummed have the words.
+      all: (t) => ({ name: "the oldest and the newest", heat: 1, over: full.way, key: last, sings: "first", march: loud(t), first: join(full.old, full.young), second: join(full.young, full.old), choir: full.way.loop(16 * meter).how({ open: [-1, -0.9, -0.5, 0.6, 0.6] }), pipes: full.way, low: placed(t.figures.low, full.way, { low: true }), bell: every(full.way, T ? 2 : 4), harp: join(rest(8 * meter), placed(t.figures.hand, full.way)) }),
+      going: (t) => ({ name: "going by", heat: 0.4, march: thin(t), over: full.way, first: closing(full), low: roots(full.way), sweep: { march: [0.8, 0.3], first: [0.8, 0.35], low: [0.8, 0.4] }, pace: [1, 0.86] }),
       door: (t) => ({ name: "the door is shut", heat: 0.36, bell: every(t.way, 4), pipes: t.way.take(3 * meter).lasting(4 * meter), harp: t.tune.skip(4 * meter), march: hits({ tamtam: "X" }, 4 * meter), pace: [0.9, 0.6] }),
     };
     return {
@@ -106,11 +107,11 @@ const KINDS = {
   crypt(rand, key, mode) {
     const meter = 4, bpm = rand.int(62, 78);
     const plan = planned(rand, {
-      song: "in deeper lost risen? tenor.16 =bell.4", in: "=bell.4 chant | =alone.4 chant | chant hollow | =bell.4 she", deeper: "hollow | she | room | stairs | answered", lost: "water | below | water.4 | below water.4", risen: "years+3 | stairs | vault | answered",
+      song: "in deeper lost risen tenor.16 =bell.4", in: "=bell.4 chant | =alone.4 chant | chant hollow | =bell.4 she", deeper: "hollow | she | room | stairs | answered", lost: "water | below | water.4 | below water.4", risen: "years+3 | years+3 vault | stairs years+3 | answered years+3",
     }, { meter, bpm });
     const chant = air(rand, { rhythm: rand.pick(AIRS.chant), from: [1, 1, 3], top: 7, low: -2, leap: 0.3 }).means("sings");
     const life = story(rand, {
-      plan, tune: chant, meter, key, to: rand.pick("major", "mixolydian", "phrygian", "dorian"), deep: -2, high: 9, ages: rand.pick(["drone", "fifths", "drone", "sixths", "plain"], ["fifths", "drone", "sixths"], ["drone", "drone", "fifths", "sixths"]),
+      plan, lost: ["water", "below"], tune: chant, meter, key, to: rand.pick("major", "mixolydian", "phrygian", "dorian"), deep: -2, high: 9, ages: rand.pick(["fifths", "sixths", "plain"], ["fifths", "sixths"], ["fifths", "plain", "sixths"]),
       rules: rand.pick({ first: "graced settled breath five late", then: "landini graced settled water sequence" }, { first: "landini eased breath graced late", then: "settled graced upbeat lifted twice" }),
       hand: fingers(rand, meter), beat: hits({ davul: rand.pick("X--x------------", "X-------x-------", "X--x----x-------") }),
     });
@@ -121,7 +122,7 @@ const KINDS = {
     /** As many strokes as verses there have been. */
     const count = () => { verse++; return home(hits({ x: "X-------".repeat(Math.min(6, verse)).padEnd(128, "-") }).short(6)); };
     const scenes = {
-      bell: (t, n) => (t === life.at(-1) || n ? { name: "nobody", heat: 0.38, bell: every(t.way, 4), drone: t.roots, monks: chant.skip(16), pace: [0.9, 0.7] } : { name: "one bell", heat: 0.38, bell: every(t.way, 4), drone: t.roots }),
+      bell: (t, n) => (t === life.at(-1) || n ? { name: "nobody", heat: 0.38, bell: every(t.way, 4), drone: t.roots, monks: life.at(-1).tune.skip(16), pace: [0.9, 0.7] } : { name: "one bell", heat: 0.38, bell: every(t.way, 4), drone: t.roots }),
       alone: (t) => ({ name: "somebody, alone", heat: 0.38, sings: "song", song: t.tune.take(16) }),
       chant: (t) => ({ name: "the chant", heat: 0.5, sings: "monks", monks: t.tune, bell: count(), drone: t.roots }),
       hollow: (t) => ({ name: "hollow", heat: 0.58, sings: "above", above: t.tune, monks: t.tune.up(-3), drone: t.roots, bell: count() }),
@@ -134,9 +135,10 @@ const KINDS = {
       below: (t) => ({ name: "something below", heat: 0.66, sings: "above", drum: t.beat, drone: t.roots, monks: t.roots, above: t.tune.mirror(3), pace: [0.9, 1.08] }),
       years: (t) => { const [here, there] = shared(t.tune, t.tune, meter); return { name: "abbot after abbot", heat: 0.7, sings: "above", above: here, song: there, monks: t.roots, drone: t.roots, pipes: t.way, bell: count() }; },
       vault: (t) => ({ name: "the vault", heat: 0.88, sings: "song", song: t.tune, breath: t.tune.octave(1).loud(0.6), monks: t.tune.up(-3), pipes: t.way, drone: t.roots, bell: every(t.way, 2), drum: t.beat, hand: t.hand }),
+      // It begins with their mouths shut: only when all are there does one hear that it has words.
       tenor: (t) => {
         const { old, young, way } = met(chant.fast(1 / 2), join(t.tune, t.tune), modeOf(t.key), meter), second = (line) => join(rest(32), line.skip(32));
-        return { name: "the old chant, slow as stone, and the new one over it", heat: 1, over: way, sings: "song", monks: old, song: young, above: second(beneath(young, way)), breath: second(young.octave(1).loud(0.6)), pipes: way, drone: roots(way), bell: every(way, 2), hand: placed(t.figures.hand, way), drum: join(rest(32), t.beat.loop(32)), great: home(hits({ x: "X" }, 32)) };
+        return { name: "the old chant, slow as stone, and the new one over it", heat: 1, over: way, sings: "song", monks: old.how({ open: [-1, -1, -0.5, 0.3, 0.7] }), song: young, above: second(beneath(young, way)), breath: second(young.octave(1).loud(0.6)), pipes: way, drone: roots(way), bell: every(way, 2), hand: placed(t.figures.hand, way), drum: join(rest(32), t.beat.loop(32)), great: home(hits({ x: "X" }, 32)) };
       },
     };
     return {
@@ -158,32 +160,34 @@ const KINDS = {
   hearth(rand, key, mode) {
     const meter = rand.pick(3, 3, 4), T = meter === 3, bpm = rand.int(...(T ? [104, 138] : [94, 116]));
     const plan = planned(rand, {
-      song: "in more late again both.16 end", in: "=light.4 tale | hum tale | dance tale | tale joins", more: "joins dance | dance hum | joins | dance", late: "embers | =outside.4 embers | hum =outside.4 | embers hum", again: "years+3 | joins dance | years+3 dance | tale dance", end: "=last | =quicker =last | =last.4",
+      song: "in more late again both.16 end", in: "=light.4 tale | hum tale | dance tale | tale joins", more: "joins dance | dance hum | joins | dance", late: "embers | =outside.4 embers | hum =outside.4 | embers hum", again: "years+3 | joins dance | years+3 dance | tale dance", end: "=last | =quicker =last",
     }, { meter, bpm });
     const tale = air(rand, { meter, from: [1, 3, 5] }).means("sings"), cell = rand.pick("lilt", "reel", "strut");
     const life = story(rand, {
-      plan, tune: tale, meter, key, to: rand.pick("major", "mixolydian", "dorian", mode), ages: rand.pick(["drone", "plain", "plain", "full"], ["plain", "drone", "plain", "full"], ["plain", "sixths", "drone", "plain"]),
+      plan, lost: ["embers", "outside"], tune: tale, meter, key, to: rand.pick("major", "mixolydian", "dorian", mode), ages: rand.pick(["plain", "full"], ["fifths", "plain", "full"], ["plain", "sixths", "plain"]),
       rules: rand.pick({ first: "dance hymn graced close worn", then: "settled graced upbeat trades twice dance hymn" }, { first: "graced settled upbeat twice lifted", then: "dance hymn late mended close five" }),
       low: treads(rand, meter), hand: fingers(rand, meter), beat: hits(T ? { frame: rand.pick("X---o-x-o-x-", "X-x-o-x-oox-"), shaker: "x-o-x-o-x-o-" } : { frame: rand.pick("X--ox-o-X-o-x-oo", "X-o-x--xX-o-x-o-"), shaker: "x-o-x-o-x-o-x-o-" }),
     });
     const strum = (w) => w.struck(T ? "X---x-x---x-" : "X---x-x-X-x-x-x-").short(0.7), clap = hits(T ? { claps: "----x---x---" } : { claps: "----X-------X---" }).loop(4 * meter), turn = hits({ frame: rand.pick("xoxX", "ooxX", "x-X-", "33X-") });
-    const beaten = (t) => counted(stack(t.beat.take(4 * meter), clap), turn, meter), feet = (line) => dancing(line, meter, cell).means("shines"), own = ways(meter);
+    const beaten = (t) => counted(stack(t.beat.take(4 * meter), clap), turn, meter), feet = (line, where) => dancing(line, meter, cell, where).means("shines"), own = ways(meter);
+    const end = life.at(-1), full = met(tale, feet(end.tune), modeOf(end.key), meter);
     const scenes = {
       light: (t) => ({ name: "a light", heat: 0.38, lute: t.hand }),
       tale: (t, n) => ({ name: n ? "the tale goes on" : "a tale", heat: 0.54, sings: n ? "fiddle" : "pipe", lute: t.hand, [n ? "fiddle" : "pipe"]: t.tune, ...(n && { low: t.roots }) }),
-      hum: (t) => ({ name: "somebody hums it", heat: 0.4, sings: "voice", voice: t.tune, lute: t.hand.filter((e) => e.at % 1 === 0) }),
+      hum: (t, n) => ({ name: n ? "somebody finds the words" : "somebody hums it", heat: 0.4, sings: "voice", voice: t.tune.how({ open: n ? [-1, -0.3, 0.5] : [-1] }), lute: t.hand.filter((e) => e.at % 1 === 0) }),
       joins: (t) => ({ name: "somebody joins", heat: 0.7, sings: "fiddle", lute: t.hand, fiddle: t.tune, pipe: round(t.tune, meter) ?? counter(rand, t.tune, t.way, modeOf(t.key), { meter }), low: t.low, drum: t.beat }),
-      dance: (t, n) => ({ name: n ? "they dance again" : "they dance", heat: 0.9, sings: "reed", lute: strum(t.way), reed: feet(t.tune), ...(n && { pipe: beneath(feet(t.tune), t.way) }), low: t.low, drum: beaten(t), harp: strum(t.way), pace: 1.12 }),
+      // At first the feet only answer.
+      dance: (t, n) => ({ name: n ? "they dance again" : "they dance", heat: 0.9, sings: "reed", lute: strum(t.way), reed: feet(t.tune, n ? "all" : "answers"), ...(n && { pipe: beneath(feet(t.tune), t.way) }), low: t.low, drum: beaten(t), harp: strum(t.way), pace: 1.12 }),
       embers: (t) => ({ name: "embers", heat: 0.38, sings: "box", box: scraps(t.tune, meter), harp: t.hand.filter((e) => e.at % 1 === 0) }),
       outside: (t) => ({ name: "the wind outside", heat: 0.4, fiddle: t.roots.octave(1).with({ tone: "trem" }), low: t.roots, box: t.tune.take(2 * meter).lasting(4 * meter) }),
       years: (t) => { const [here, there] = shared(t.tune, t.tune, meter); return { name: "winters go by", heat: 0.66, sings: "pipe", pipe: here, fiddle: there, lute: t.hand, low: t.low, drum: t.beat }; },
       // First the tale alone, then the feet begin under it.
       both: (t) => {
-        const { old, young, way } = met(tale, feet(t.tune), modeOf(t.key), meter);
-        return { name: "the tale, and the dance that was made of it", heat: 1, over: way, sings: "voice", voice: old, reed: join(rest(8 * meter), young), pipe: join(counter(rand, tale, way, modeOf(t.key), { meter }), beneath(old, way)), fiddle: join(rest(8 * meter), young.loud(0.8)), lute: strum(way), low: placed(t.figures.low, way, { low: true }), drum: join(t.beat, beaten(t).loop(8 * meter)), harp: placed(t.figures.hand, way), pace: [1, 1.12] };
+        const { old, young, way } = full;
+        return { name: "the tale, and the dance that was made of it", heat: 1, over: way, sings: "voice", voice: old, reed: join(rest(8 * meter), young), pipe: join(counter(rand, tale, way, modeOf(t.key), { meter, up: true }), beneath(old, way)), fiddle: join(rest(8 * meter), young.loud(0.8)), lute: strum(way), low: placed(t.figures.low, way, { low: true }), drum: join(t.beat, beaten(t).loop(8 * meter)), harp: placed(t.figures.hand, way), pace: [1, 1.12] };
       },
       quicker: (t) => ({ name: "once more, faster", heat: 0.96, sings: "reed", reed: feet(t.tune), box: feet(t.tune), fiddle: beneath(feet(t.tune), t.way), lute: strum(t.way), harp: strum(t.way), low: t.low, drum: beaten(t), pace: [1.12, 1.26] }),
-      last: (t) => ({ name: "the last light", heat: 0.36, sings: "lute", lute: stack(tale, t.roots.octave(-1)), pace: [0.96, 0.68] }),
+      last: () => ({ name: "the last light", heat: 0.36, sings: "lute", over: full.way, lute: stack(closing(full), roots(full.way).octave(-1)), pace: [0.96, 0.68] }),
     };
     return {
       meter, bpm,
@@ -204,7 +208,7 @@ const KINDS = {
     const { meter, bpm: [slow, fast], hooves, says, forms } = QUESTS[rand.pick(Object.keys(QUESTS))], T = meter === 3, bpm = rand.int(slow, fast), plan = planned(rand, forms, { meter, bpm });
     const call = air(rand, { meter, from: [1, 5, 1], leap: 1, top: 10 }).means("shines"), to = rand.pick("major", "mixolydian", "dorian", "major");
     const life = story(rand, {
-      plan, tune: call, meter, key, to, ages: rand.pick(["fifths", "plain", "drone", "full"], ["plain", "sixths", "drone", "plain", "full"], ["drone", "plain", "fifths", "full"]),
+      plan, lost: ["storm"], tune: call, meter, key, to, ages: rand.pick(["fifths", "plain", "full"], ["plain", "sixths", "plain", "full"], ["plain", "fifths", "full"]),
       rules: rand.pick({ first: "lifted upbeat sequence worn close", then: "trades dance bare mended graced settled" }, { first: "sequence eased bare upbeat twice", then: "lifted graced settled landini trades" }),
       low: treads(rand, meter), hand: fingers(rand, meter), beat: hits({ frame: rand.pick(hooves), davul: T ? "X-------x---" : rand.pick("X-------X---X---", "X-----X-X-------") }),
     });
@@ -217,7 +221,7 @@ const KINDS = {
     /** The head of the call from one to another, further and further off. */
     const signal = (t, n) => t.tune.take(meter * n);
     const scenes = {
-      map: (t, n) => (t === end || n ? { name: "the map, folded", heat: 0.38, sings: "keys", keys: call, harp: t.hand, choir: t.way, pace: [1, 0.72] } : { name: says.map, heat: 0.4, sings: "keys", keys: t.tune, harp: t.hand }),
+      map: (t, n) => (t === end || n ? { name: "the map, folded", heat: 0.38, sings: "keys", over: full.way, keys: closing(full), harp: placed(t.figures.hand, full.way), choir: full.way, pace: [1, 0.72] } : { name: says.map, heat: 0.4, sings: "keys", keys: t.tune, harp: t.hand }),
       out: (t) => ({ name: says.out, heat: 0.7, sings: "horns", horns: t.tune, mid: bow(t), low: t.low, drums: ride(t) }),
       wide: (t) => ({ name: says.wide, heat: 0.86, sings: "high", high: t.tune, horns: counter(rand, t.tune, t.way, modeOf(t.key), { meter }), mid: bow(t), low: t.low, drums: ride(t), kettle: strike(t.way) }),
       doubt: (t, n) => { const d = dark(t); return { name: n ? "doubt again" : "doubt", heat: 0.4, over: d.way, key: d.key, sings: n ? "pipe" : "high", [n ? "pipe" : "high"]: d.tune, harp: placed(t.figures.hand, d.way).filter((e) => e.at % 1 === 0), choir: n ? null : d.way }; },
@@ -227,10 +231,10 @@ const KINDS = {
       years: (t) => { const [here, there] = shared(t.tune, t.tune, meter); return { name: "years on the road", heat: 0.74, sings: "horns", horns: here, high: there, mid: bow(t), low: t.low, drums: ride(t), pace: [1, 1.06] }; },
       // The call as it was and as it is; and then the doubt, that was the same tune, under both.
       crown: (t) => {
-        const { old, young, way } = full, below = wed(doubts.at(-1).tune, old);
-        return { name: `${says.crown}, and the call as it was`, heat: 1, over: way, key: day, sings: "trumpets", trumpets: old, high: young.octave(1), horns: join(beneath(old, way), below), choir: way, mid: bow(t, way), low: placed(t.figures.low, way, { low: true }), drums: storm, kettle: strike(way).loop(8 * meter).and(clash.events), bells: every(way, T ? 2 : 4) };
+        const { old, young, way } = full, below = wed(doubts.at(-1).tune, old, young);
+        return { name: `${says.crown}, and the call as it was`, heat: 1, over: way, key: day, sings: "trumpets", trumpets: join(old, young), high: join(young, old).octave(1), horns: join(beneath(old, way), below), choir: way.loop(16 * meter).how({ open: [-1, -0.8, -0.3, 0.7, 0.7] }), mid: bow(t, way), low: placed(t.figures.low, way, { low: true }), drums: storm, kettle: strike(way).loop(8 * meter).and(clash.events), bells: every(way, T ? 2 : 4) };
       },
-      home: (t) => ({ name: says.home, heat: 0.36, sings: "pipe", pipe: call, harp: t.hand, choir: t.way, pace: [1, 0.68] }),
+      home: (t) => ({ name: says.home, heat: 0.36, sings: "pipe", over: full.way, pipe: closing(full), harp: placed(t.figures.hand, full.way), choir: full.way, pace: [1, 0.68] }),
     };
     return {
       meter, bpm,
@@ -248,26 +252,27 @@ const KINDS = {
   // One old keyboard in a cold room, and one theme, let go on. At the end its layers lie on one another: as it was, as it was half way, as it is.
   vigil(rand, key, mode) {
     const meter = rand.pick(4, 4, 3), T = meter === 3, bpm = rand.int(...(T ? [84, 104] : [70, 90]));
-    const plan = planned(rand, { song: "in on far on? layers.16 =bare", in: "=snow.4 theme | theme | =snow.4 under", on: "floor | second | theme floor | floor second", far: "dream | under | dream under | under theme" }, { meter, bpm });
+    const plan = planned(rand, { song: "in on far on? layers.16 =bare", in: "=snow.4 theme | theme | =snow.4 under", on: "floor | second | theme floor | floor second", far: "dream years+3 | under years+3 | dream under | under theme | years+3" }, { meter, bpm });
     const theme = air(rand, { meter, from: [1, 5, 3], top: 8 }).means("sings");
     const life = story(rand, {
-      plan, tune: theme, meter, key, to: rand.pick("phrygian", "minor", "dorian", "mixolydian"), ages: rand.pick(["drone", "fifths", "plain", "full"], ["plain", "fifths", "drone", "sixths", "full"], ["fifths", "sixths", "plain"]),
+      plan, lost: ["dream", "under"], tune: theme, meter, key, to: rand.pick("phrygian", "minor", "dorian", "mixolydian"), ages: rand.pick(["fifths", "plain", "full"], ["plain", "fifths", "sixths", "full"], ["fifths", "sixths", "plain"]),
       rules: rand.pick({ first: "worn mended five bare", then: "known lifted sequence water landini graced" }, { first: "twice sequence breath eased", then: "graced settled late landini lifted" }),
       low: treads(rand, meter), hand: fingers(rand, meter), beat: hits(T ? { bass: "X-------x---", snare: rand.pick("----x---x---", "----x-xxx-x-") } : { bass: "X-----------x-x-", snare: rand.pick("----X-------X---", "--------X-----xx", "----X--x----X-xx") }),
     });
-    const end = life.at(-1), own = ways(meter), toll = (t, way = t.way) => along(way, t.beat.only("bass")).roots();
+    const end = life.at(-1), full = met(theme, end.tune, modeOf(end.key), meter), own = ways(meter), toll = (t, way = t.way) => along(way, t.beat.only("bass")).roots();
     const scenes = {
       snow: (t) => ({ name: "snow", heat: 0.36, pad: t.way, wind: t.roots }),
       theme: (t, n) => (n ? { name: "the theme, by hand", heat: 0.4, sings: "box", box: t.tune, turn: t.hand } : { name: "the theme", heat: 0.48, sings: "lead", lead: t.tune, pad: t.way }),
       floor: (t) => ({ name: "it has a floor", heat: 0.66, sings: "lead", lead: t.tune, pad: t.way, low: t.low, turn: t.hand, kettle: toll(t) }),
       second: (t) => ({ name: "a second hand", heat: 0.76, sings: "brass", brass: t.tune, lead: counter(rand, t.tune, t.way, modeOf(t.key), { meter, up: true }), pad: t.way, low: t.low, kettle: toll(t) }),
       dream: (t) => ({ name: "under other stars", heat: 0.44, sings: "lead", lead: t.tune.octave(1).loud(0.8), pad: t.way, choir: t.way, low: t.roots }),
-      under: (t) => ({ name: "under the floor", heat: 0.4, sings: "brass", brass: t.tune.octave(-1), wind: t.roots, box: t.hand.filter((e, i) => i % 3 === 0) }),
+      under: (t) => ({ name: "under the floor", heat: 0.4, sings: "brass", brass: t.tune.octave(-1), wind: t.roots, box: t.hand.filter((e, i) => i % 3 === 0).octave(-1) }),
+      years: (t) => ({ name: "winter after winter", heat: 0.62, sings: "lead", lead: t.tune, pad: t.way, low: t.low, turn: t.hand, kettle: toll(t) }),
       layers: (t) => {
-        const { old, young, way } = met(theme, t.tune, modeOf(t.key), meter), middle = wed(life[life.length >> 1].tune, old);
-        return { name: "all its ages at once", heat: 1, over: way, key: rand.pick(t.key, transposed(t.key, 2)), sings: "lead", lead: old, brass: join(young, young), box: join(rest(8 * meter), middle), choir: way, pad: way, low: placed(t.figures.low, way, { low: true }), turn: placed(t.figures.hand, way), kettle: stack(toll(t, way), t.beat.only("snare").loop(8 * meter), hits({ cymbal: "X" }, 8 * meter)), bell: every(way, 2) };
+        const { old, young, way } = full, middle = wed(life[life.length >> 1].tune, old, young);
+        return { name: "all its ages at once", heat: 1, over: way, key: rand.pick(t.key, transposed(t.key, 2)), sings: "lead", lead: join(old, old.octave(1)), brass: young, box: join(rest(8 * meter), middle), choir: way.loop(16 * meter).how({ open: [-1, -1, -0.4, 0.5, 0.8] }), pad: way, low: placed(t.figures.low, way, { low: true }), turn: placed(t.figures.hand, way), kettle: stack(toll(t, way), t.beat.only("snare").loop(8 * meter), hits({ cymbal: "X" }, 8 * meter)), bell: every(way, 2) };
       },
-      bare: (t) => ({ name: "one hand", heat: 0.36, sings: "box", box: end.tune, wind: t.roots, pace: [0.95, 0.65] }),
+      bare: () => ({ name: "one hand", heat: 0.36, sings: "box", over: full.way, box: closing(full), wind: roots(full.way), pace: [0.95, 0.65] }),
     };
     return {
       meter, bpm,

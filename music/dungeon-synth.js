@@ -11,7 +11,7 @@
 
 import { best, steps } from "./compose.js";
 import { rows } from "./counterpoint.js";
-import { grown, made, unlike } from "./grow.js";
+import { grown, made, rulebook, unlike } from "./grow.js";
 import { ground, journey, transposed } from "./old.js";
 import { Phrase, chordAt, inBars, join, soundsAt, stack } from "./phrase.js";
 import { readKey } from "./song.js";
@@ -58,7 +58,8 @@ function evened(bar) {
   return new Phrase(groups.flatMap((all) => {
     if (all.every((e) => e.dur >= 1 / 2)) return all;
     const span = all.reduce((s, e) => s.plus(e.dur), ZERO), first = span.minus((all.length - 1) / 2), thirds = first < 1 / 2;
-    if (thirds && all.length !== 3) return all;
+    // (A run that filled a beat is three even notes; anything else as crowded stays as it is.)
+    if (thirds && !(all.length === 3 && all[0].dur.is(1 / 2) && all[1].dur.is(1 / 4) && all[2].dur.is(1 / 4))) return all;
     let at = all[0].at;
     return all.map((e, i) => { const one = { ...e, at, dur: thirds ? span.over(3) : i ? q(1 / 2) : first }; at = at.plus(one.dur); return one; });
   }), bar.len);
@@ -148,8 +149,8 @@ function moves(meter) {
   };
 }
 export const MOVES = { 3: moves(3), 4: moves(4) };
-/** All of a tune as a dance. */
-export const dancing = (x, meter, cell) => MOVES[meter].danced.make(null, x, "all", cell);
+/** A tune as a dance, all of it or some bars. */
+export const dancing = (x, meter, cell, where = "all") => MOVES[meter].danced.make(null, x, where, cell);
 
 // ---- The rules ----
 
@@ -159,15 +160,15 @@ export const RULES = {
   worn: { name: "worn smooth", from: "?x", to: ["worn", "?x", any("all", "answers", "later"), 1] },
   bare: { name: "only its long notes left", from: "?x", to: ["worn", "?x", any("answers", "later", "turns"), 2] },
   eased: { name: "its leaps worn down", from: "?x", to: ["eased", "?x", any("all", "later", "answers")] },
-  graced: { name: "with more fingers", from: "?x", to: ["graced", "?x", any("all", "answers", "later"), any("turn", "run", "step")] },
+  graced: { name: "with more fingers", from: "?x", to: ["graced", "?x", any("answers", "later", "climb", "turns"), any("turn", "run", "step")] },
   settled: { name: "the ornament is the tune now", from: ["graced", "?x", "?w", "?h"], to: ["settled", ["graced", "?x", "?w", "?h"]], weight: 2 },
   breath: { name: "with a breath in it", from: "?x", to: ["breath", "?x", any("answers", "ends", "turns")] },
   five: { name: "on five notes", from: "?x", to: ["gapped", "?x", any(4, 4, 2)] },
-  mended: { name: "a line forgotten and mended", from: "?x", to: ["mended", "?x", any(2, 4), any(0, 2, 4, 6)] },
+  mended: { name: "a line mended from another", from: "?x", to: ["mended", "?x", any(2, 4), any(0, 2, 4, 6)] },
   known: { name: "somebody still knew that line", from: ["mended", "?x", "?a", "?b"], to: "?x" },
   twice: { name: "a line said twice", from: "?x", to: ["echoed", "?x", any(1, 2), 0] },
   sequence: { name: "step upon step", from: "?x", to: ["echoed", "?x", any(1, 2), any(-1, 1, -2)] },
-  lifted: { name: "sung from higher", from: "?x", to: ["lifted", "?x", any("climb", "climb", "answers", "turns"), any(1, 2, -1)] },
+  lifted: { name: "taken up from another step", from: "?x", to: ["lifted", "?x", any("climb", "answers", "turns"), any(1, 2, -1)], weight: 0.7 },
   water: { name: "as one sees it in water", from: "?x", to: ["mirrored", "?x", any("answers", "turns", "climb")] },
   landini: { name: "with an ending nobody uses any more", from: "?x", to: ["closes", "?x", "landini"] },
   close: { name: "with another ending", from: "?x", to: ["closes", "?x", any("falls", "under", "horns")] },
@@ -178,6 +179,21 @@ export const RULES = {
   trades: { name: "its second verse first", from: "?x", to: ["trades", "?x"] },
 };
 const ruled = (text) => text.split(" ").map((name) => RULES[name]);
+
+/** A rule as those have it who only heard of it: they do it in other places, or further than it ever was. Nothing if there is no room for that in it. */
+export function strayed(rule) {
+  const how = new Set();
+  const heard = (to) => {
+    if (!Array.isArray(to)) return to;
+    if (to[0] !== "one of") return to.map(heard);
+    const says = to.slice(1);
+    if (says[0] in WHERE) { how.add("elsewhere"); return any(...Object.keys(WHERE).filter((where) => !says.includes(where))); }
+    if (says.some((n) => n < 0)) { how.add("further"); return any(Math.max(...says) + 1, Math.min(...says) - 1); }
+    return to;
+  };
+  const to = rule.both ? null : heard(rule.to);
+  return how.size ? { ...rule, name: `${rule.name}, ${[...how].join(" and ")}`, to, weight: 1.6 } : null;
+}
 
 // ---- Who decides what lives ----
 
@@ -222,7 +238,8 @@ export function kept({ tune, meter, mode, low = -3, high = 11 }) {
     // One place is the highest, and one can breathe before the second half.
     good -= 0.3 * Math.max(0, d.filter((v) => v === top).length - 2) + (all.slice(2, 4).some((bar) => bar.length <= 2) ? 0 : 0.8);
     good -= 3 * Math.max(0, 0.5 - much) + 2.5 * Math.max(0, much - 1.8);
-    // Bars that rhyme are remembered.
+    // One bar over and over is no tune; bars that rhyme are remembered.
+    good -= 0.7 * Math.max(0, 5 - new Set(all.map((bar) => bar.map((e) => `${e.at}/${e.degree}`).join())).size);
     good -= 0.4 * Math.max(0, new Set(all.map((bar) => bar.map((e) => Math.round(12 * e.at)).join())).size - 5);
     return good - 1.5 * Math.max(0, 0.75 - Math.max(...all.map(alike)));
   };
@@ -263,12 +280,12 @@ const lowered = (root) => (root > 6 ? root - 7 : root);
 /** The roots of chords, where a low player has them. */
 export const roots = (way) => way.roots().map((e) => ({ ...e, degree: lowered(e.degree) }));
 /**
- * A figure on chords: its first degree is their lowest note, the second the next, and so on.
+ * A figure on chords: its first degree is their lowest note (never higher than the sixth step), the second the next, and so on.
  * A `low` player's last short note before another chord is the step under that.
  */
 export function placed(figure, way, { low = false } = {}) {
   return figure.loop(way.len).map((e, i, all) => {
-    const chord = chordAt(way, e.at), n = e.degree - 1, next = all[i + 1], to = next && lowered(chordAt(way, next.at)[0]), root = low ? lowered(chord[0]) : chord[0];
+    const chord = chordAt(way, e.at), n = e.degree - 1, next = all[i + 1], to = next && lowered(chordAt(way, next.at)[0]), root = lowered(chord[0]);
     if (low && n > 0 && e.dur <= 1 && next && to !== root) return { ...e, degree: to - 1 };
     return { ...e, degree: chord[mod(n, chord.length)] + 7 * Math.floor(n / chord.length) + root - chord[0] };
   });
@@ -276,66 +293,90 @@ export function placed(figure, way, { low = false } = {}) {
 /** Chords struck where somebody strikes. */
 export const along = (way, strokes) => strokes.loop(way.len).map(({ hit, ...e }) => ({ ...e, chord: chordAt(way, e.at) }));
 
-/** A line that is to be sung over another: on every beat where it would rub against it, it gives way by a step. */
-export function wed(x, old) {
-  const gives = (degree, at) => { const other = soundsAt(old, at); return other ? { 1: 1, 6: -1 }[mod(degree - other.degree, 7)] ?? 0 : 0; };
-  return new Phrase(x.events.flatMap((e) => {
-    const end = e.at.plus(e.dur), out = [{ ...e, degree: e.degree + (e.at.d === 1 || e.dur >= 1 ? gives(e.degree, e.at) : 0) }];
-    for (let at = Math.floor(e.at) + 1; at < end; at++) {
-      const last = out.pop(), by = gives(last.degree, at);
-      out.push(...(by ? [{ ...last, dur: q(at).minus(last.at) }, { ...last, at: q(at), dur: end.minus(at), degree: last.degree + by }] : [last]));
-    }
-    return out;
-  }), x.len);
+/**
+ * A line that is to be sung over others: it rubs against none of them on a beat (where they are more than one, as seldom as
+ * can be), and of all ways to give way for that it takes the one that most goes up and down as it did.
+ */
+export function wed(x, ...olds) {
+  const OFF = [0, 1, -1, 2, -2];
+  const beats = (e) => { const out = [], end = e.at.plus(e.dur); for (let at = Math.ceil(e.at); at < end; at++) out.push(at); return out; };
+  const rubs = (degree, on) => on.filter((at) => olds.some((old) => { const other = soundsAt(old, at); return other && [1, 6].includes(mod(degree - other.degree, 7)); })).length;
+  // (What would rub wherever it was held is sung twice.)
+  const parted = (e) => {
+    const on = beats(e);
+    if (on.length < 2 || OFF.some((d) => !rubs(e.degree + d, on))) return [e];
+    const at = q(on[on.length >> 1]);
+    return [{ ...e, dur: at.minus(e.at) }, { ...e, at, dur: e.at.plus(e.dur).minus(at) }].flatMap(parted);
+  };
+  const events = x.events.flatMap(parted);
+  const bends = (was, is) => (Math.sign(was) === Math.sign(is) ? 0 : 1.2) + 0.25 * Math.abs(was - is) + (is === 0 && was !== 0 ? 0.6 : 0);
+  let ways = [{ cost: 0, degrees: [] }];
+  events.forEach((e, i) => {
+    const on = beats(e), before = events[i - 1];
+    ways = OFF.map((d) => {
+      const degree = e.degree + d, own = Math.abs(d) * (i === events.length - 1 ? 4 : 0.6) + 100 * rubs(degree, on);
+      const [cost, way] = ways.map((w) => [w.cost + (before ? bends(e.degree - before.degree, degree - w.degrees.at(-1)) : 0), w]).reduce((a, b) => (b[0] < a[0] ? b : a));
+      return { cost: cost + own, degrees: [...way.degrees, degree] };
+    });
+  });
+  const { degrees } = ways.reduce((a, b) => (b.cost < a.cost ? b : a));
+  return new Phrase(events.map((e, i) => ({ ...e, degree: degrees[i] })), x.len);
 }
 /** The oldest telling and a young one together, and chords that are under both. */
 export function met(old, young, mode, meter, each = meter) {
-  const over = wed(young, old);
-  return { old, young: over, way: ground(stack(old, over), mode, meter, { each }) };
+  const over = wed(young, old), both = stack(old, over), leans = both.filter((e) => e.at % each === 0);
+  // (What both lean on where a chord begins counts for more than what goes by.)
+  return { old, young: over, way: ground(stack(both, leans, leans), mode, meter, { each }) };
 }
+/** How a song leaves off: the first half as it always was, the second as nobody had it before. */
+export const closing = ({ old, young }) => join(old.slices(2)[0], young.slices(2)[1]);
 
 // ---- A life, and the places it is told in ----
 
 /**
- * A tune's tellings, `many` of them from `start`. Half way nobody is left who sang it: the rule
- * they used the most goes, and those they never used; what they had found out is handed on, and others
- * come, who go by the rules `then`. From there on it also learns to go with the tune it was.
- * `learnt` is given the rules that were born.
+ * A tune's tellings, `many` of them from `start`. No two villages have the same rules to begin with (`rulebook`).
+ * At telling `turn` nobody is left who sang it, and the rules themselves have changed: what they
+ * did is done elsewhere or further by those who only heard of it, two things that followed
+ * each other are done in one breath, and of the new ways (`then`) three are found. From there on the tune also learns
+ * to go with what it was. `learnt` is given the rules that were born.
  */
-export function centuries(rand, { start = "tune", tune, meter, mode, rules, many, habits = new Map(), learnt = [], deep, high }) {
-  const usual = { env: { tune }, moves: MOVES[meter], most: 44, tries: 26, habits, near: [0.06, 0.42] };
-  const first = made(start, usual), good = kept({ tune: first, meter, mode, low: deep, high }), half = Math.ceil(many / 2), own = ruled(rules.first), born = [];
-  const before = grown(rand.fork("first"), start, { ...usual, rules: own, many: half, reach: 0.45, good, learnt: born });
-  const often = (rule) => habits.get(rule.name) ?? 0, tired = own.reduce((a, rule) => (often(rule) > often(a) ? rule : a));
-  const left = born.filter((rule) => !rule.both?.includes(tired));
+export function centuries(rand, { start = "tune", tune, meter, mode, rules, many, turn = many >> 1, habits = new Map(), learnt = [], deep, high }) {
+  const usual = { env: { tune }, moves: MOVES[meter], most: 44, tries: 34, habits, falls: 1 };
+  const first = made(start, usual), good = kept({ tune: first, meter, mode, low: deep, high }), half = Math.min(many, Math.max(3, turn)), born = [];
+  const own = rulebook(rand.fork("book"), ruled(rules.first), { lost: 1, bent: 2, born: 1, keep: [RULES.settled.name, RULES.hymn.name] });
+  const before = grown(rand.fork("first"), start, { ...usual, near: [0.14, 0.36], rules: own, many: half, reach: 0.45, good, learnt: born });
+  const often = (rule) => habits.get(rule.name) ?? 0;
+  const strays = own.filter(often).map(strayed).filter(Boolean), left = [...born];
+  // (Drawn thrice as often as what is only given: a song goes by what it has made of itself.)
+  const mine = [...strays, ...left];
   const after = grown(rand.fork("then"), before.at(-1).term, {
-    ...usual, rules: [...ruled(rules.then), ...own.filter((rule) => often(rule) && rule !== tired)], learnt: left, many: many - half + 1, reach: 0.5,
+    ...usual, near: [0.14, 0.4], rules: [...rand.fork("given").shuffle(ruled(rules.then)).slice(0, 3), ...mine, ...mine, ...strays], learnt: left, many: many - half + 1, reach: 0.5,
     good: (x) => good(x) + 2 * agrees(x, tune) - 2.5 * Math.max(0, 0.6 - unlike(x, first)),
   });
-  learnt.push(...left);
+  learnt.push(...strays, ...left);
   return [...before, ...after.slice(1)];
 }
 
 /**
  * The tellings of a whole song: each its `tune`, `by` which rule, the chords (`way`) and their `roots`, its `key`, and what the
- * `low` one, the `hand` and the `beat` do. These follow at half the pace, with the habits the tune has made and the rules it found.
+ * `low` one, the `hand` and the `beat` do. Where the tune is `lost` (the first of these scenes) nobody knows its chords either. These follow at half the pace, with the habits the tune has made and the rules it found.
  */
-export function story(rand, { plan, key, to, ages, low, hand, beat, ...life }) {
+export function story(rand, { plan, lost = [], key, to, ages, low, hand, beat, ...life }) {
   const { meter } = life, [, mode] = key.split(" "), many = plan.at(-1).k + 1, habits = new Map(), learnt = [];
-  const tellings = centuries(rand, { ...life, mode, many, habits, learnt }), modes = road(mode, to), at = (all, k) => all[Math.floor((k * all.length) / many)];
-  const follow = (who, seed) => grown(rand.fork(who), "it", { env: { it: seed.loop(4 * meter) }, moves: MOVES[meter], rules: Object.values(RULES), learnt: [...learnt], many: (many >> 1) + 1, near: [0.04, 0.55], reach: 0.55, tries: 24, habits, good: walked(seed, meter) });
+  const turn = plan.find((x) => x.k && lost.includes(x.name))?.k ?? many >> 1, tellings = centuries(rand, { ...life, mode, many, turn, habits, learnt }), modes = road(mode, to), at = (all, k) => all[Math.floor((k * all.length) / many)];
+  const follow = (who, seed) => grown(rand.fork(who), "it", { env: { it: seed.loop(4 * meter) }, moves: MOVES[meter], rules: Object.values(RULES), learnt: [...learnt], many: (many >> 1) + 1, near: [0.04, 0.55], reach: 0.55, falls: 1, tries: 24, habits, good: walked(seed, meter) });
   const others = Object.entries({ low, hand, beat }).filter(([, seed]) => seed).map(([who, seed]) => [who, follow(who, seed)]);
   return tellings.map(({ line, by, term }, k) => {
-    const now = at(modes, k), way = AGES[at(ages, k)](line, now, meter), figures = Object.fromEntries(others.map(([who, lives]) => [who, lives[k >> 1].line]));
+    const now = at(modes, k), way = AGES[k === turn ? "drone" : at(ages, k)](line, now, meter), figures = Object.fromEntries(others.map(([who, lives]) => [who, lives[k >> 1].line]));
     return { k, tune: line, by, term, key: transposed(key, 0, now), way, roots: roots(way), figures, beat: figures.beat, low: low && placed(figures.low, way, { low: true }), hand: hand && placed(figures.hand, way) };
   });
 }
 
 /** Years that go by while one listens: a few bars of each telling, one after another. */
 export function passing(tellings, meter) {
-  const each = (8 * meter) / tellings.length, last = tellings.at(-1);
+  const each = (8 * meter) / tellings.length, last = tellings.at(-1), by = tellings.slice(1).map((t) => t.by).filter(Boolean).join("; ");
   const goes = (name) => last[name] && join(tellings.map((t, i) => t[name].loop(8 * meter).slice(i * each, (i + 1) * each)));
-  return { ...last, ...Object.fromEntries(["tune", "way", "roots", "beat", "low", "hand"].map((name) => [name, goes(name)])) };
+  return { ...last, by, ...Object.fromEntries(["tune", "way", "roots", "beat", "low", "hand"].map((name) => [name, goes(name)])) };
 }
 
 /** A word that stands for others (`a b? | c`) unfolded until each is a scene; `?` is there more often than not. */
