@@ -3,7 +3,7 @@
 // leaves; a third barks. The second drop says the first one's words back to
 // front, in the other's mouth, over other feet. Five kinds, each with orders
 // of its own, and once in most songs the drop is not where it was promised.
-import { song, chords, hits, join, stack, rest, notes } from "../music/index.js";
+import { song, chords, hits, join, stack, rest, notes, q } from "../music/index.js";
 import { ROLL, back, closing, echoes, hook, into, leave, staged, swell, talk } from "../music/club.js";
 import { bell, clean, drums, epiano, flute, haze, musicbox, piano, shout, strings, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
 
@@ -128,7 +128,8 @@ export default function dubstep(rand) {
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind];
   const mode = k.bright ? rand.pick("minor", "major", "lydian") : rand.pick("minor", "phrygian", "minor", "harmonic");
   const { hook: theme, way } = hook(rand, k.ways, { cells: k.sparse ? SPARSE : CELLS, plan: rand.pick("abacabph", "aeabaeph", "aiaeaiph", "abahpbah", "aabpaabh", "paeapaeh", "aiapbbih", "oaieoaph"), key: mode });
-  const line = echoes(theme);
+  // (Under a note that is held there is room for an answer too.)
+  const line = echoes(theme.map((e) => (e.dur > 1 ? { ...e, dur: q(1) } : e)));
   const [one, two, three] = [rand.pick(k.one), rand.pick(k.two), rand.pick(k.third)];
   const [first, second] = rand.pick(k.pairs).split(" ").map((name) => DROPS[name]);
 
