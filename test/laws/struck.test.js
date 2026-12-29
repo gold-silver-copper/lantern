@@ -34,9 +34,9 @@ test("a harder stroke is louder and brighter, and no two are the same", () => {
 
 test("a bar struck again goes on ringing, without a click, and is silent in the end", () => {
   for (const name of [...Object.keys(all), "tamtam"]) {
-    const midi = all[name]?.[1] ?? 38, make = play[name];
+    const midi = all[name]?.[1] ?? 38, make = play[name], trim = 10 ** (make().trim / 20);
     const [L, R] = heard(make(), Array.from({ length: 12 }, (_, k) => ({ midi, at: k * 0.09, n: RATE / 12, vel: 0.5 + 0.04 * k })), 2);
-    for (const v of [...L, ...R]) assert.ok(Number.isFinite(v) && Math.abs(v) < 8, `${name}: ${v}`);
+    for (const v of [...L, ...R]) assert.ok(Number.isFinite(v) && Math.abs(v * trim) < 3, `${name}: ${v * trim}`);
     const [one] = heard(make({ ring: 0.05 }), [{ midi, n: RATE / 4 }], 4);
     assert.ok(rms(one, 3.5, 4) < 1e-4, `${name} still sounds`);
   }

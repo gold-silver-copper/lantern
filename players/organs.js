@@ -145,7 +145,7 @@ export const organ = (stop = "principal", { tremulant = 0, chiff = 1, own: built
       if (kept || breath > 1e-6) for (let i = from; i < to; i++) { breath += (goal - breath) * 0.0004; const y = air.run(hiss.next()) * breath; L[i] += y; R[i] += y; }
     },
   };
-}, { octave: stop === "pedal" ? 2 : 4, level: -6, trim: 0, room: -6, ...strip });
+}, { octave: stop === "pedal" ? 2 : 4, level: -6, trim: { principal: -3, flute: -4.1, reed: -1.8, full: -5.4, pedal: -7.5 }[stop], room: -6, ...strip });
 
 // ---- Tonewheels ----
 
@@ -166,7 +166,7 @@ class Rotor {
   constructor(rate, { reach, slow, fast, up, down, way, behind }) {
     Object.assign(this, { rate, reach, slow, fast, up, down, way, behind });
     this.line = new Float32Array(1024); this.at = 0; this.turn = 0.3; this.speed = slow;
-    this.d = new Float64Array(2); this.g = new Float64Array(2); this.o = new Float64Array(2); this.dull = new Float64Array(2);
+    this.d = new Float64Array(2); this.g = new Float64Array(2); this.o = new Float64Array(2); this.dull = new Float64Array(2); this.by = new Float64Array(6);
     this.look(0, 1);
   }
   look(s, n) {
@@ -175,23 +175,23 @@ class Rotor {
     for (let k = 0; k < 2; k++) {
       const [mx, my] = [k ? 0.45 : -0.45, 0.7], far = Math.hypot(mx - x, my - y);
       const faces = 0.5 + (0.5 * ((mx - x) * x + (my - y) * y)) / far / this.reach;
-      const [d, g, o] = [(far / 343) * this.rate, (0.83 / far) * (this.behind + (1 - this.behind) * faces), 0.3 + 0.7 * faces];
+      const d = (far / 343) * this.rate, g = (0.83 / far) * (this.behind + (1 - this.behind) * faces), o = 0.3 + 0.7 * faces;
       if (!s) { this.d[k] = d; this.g[k] = g; this.o[k] = o; }
-      this[k ? "to1" : "to0"] = [(d - this.d[k]) / n, (g - this.g[k]) / n, (o - this.o[k]) / n];
+      this.by[k] = (d - this.d[k]) / n; this.by[k + 2] = (g - this.g[k]) / n; this.by[k + 4] = (o - this.o[k]) / n;
     }
   }
   run(x, L, R, from, to, spin) {
     const n = to - from, s = n / this.rate, goal = this.slow + (this.fast - this.slow) * spin;
     this.speed += (goal - this.speed) * Math.min(1, s / (goal > this.speed ? this.up : this.down));
     this.look(s, n);
-    const { line, d, g, o, dull, to0: [d0, g0, o0], to1: [d1, g1, o1] } = this;
+    const { line, d, g, o, dull, by } = this;
     for (let i = 0; i < n; i++) {
       line[this.at] = x[i];
       for (let k = 0; k < 2; k++) {
-        const back = (d[k] += k ? d1 : d0), w = back | 0, e = back - w;
+        const back = (d[k] += by[k]), w = back | 0, e = back - w;
         const a = line[(this.at - w) & 1023], b = line[(this.at - w - 1) & 1023], y = a + (b - a) * e;
         dull[k] += (y - dull[k]) * 0.18;
-        o[k] += k ? o1 : o0; g[k] += k ? g1 : g0;
+        g[k] += by[k + 2]; o[k] += by[k + 4];
         const z = (dull[k] + (y - dull[k]) * o[k]) * g[k];
         if (k) R[from + i] += z; else L[from + i] += z;
       }
@@ -262,14 +262,14 @@ export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive 
         y = (soft(y + 0.18) - soft(0.18)) * even;
         dc += (y - dc) * 0.003; y -= dc;
         cross.run(y); cross2.run(cross.low); low[i] = cross2.low;
-        cross.high && 0; high[i] = voice.run(y - cross2.low);
+        high[i] = voice.run(y - cross2.low);
       }
       const fast = spin ?? (hot > 0.65 ? 1 : 0);
       horn.run(high, L, R, from, to, fast);
       drum.run(low, L, R, from, to, fast);
     },
   };
-}, { octave: 4, level: -6, trim: 0, room: -16, ...strip });
+}, { octave: 4, level: -6, trim: -5.5 - 0.45 * Math.max(0, [...String(bars)].filter((c) => c > "5").length - 3), room: -16, ...strip });
 
 // ---- Free reeds ----
 
@@ -281,7 +281,7 @@ const freely = (slope, boxes) => (h, f) => {
 };
 const BOXES = {
   // Two reeds a little apart and one an octave under them; its box is hollow round 900 Hz.
-  accordion: { of: freely(5, [[600, 0.5, 4], [1900, 0.4, 5], [3200, 0.3, 3]]), reeds: [[1, 0, 1], [1, 9, 0.85], [0.5, 0, 0.45]], speaks: [5, 4, 6], level: 0.12 },
+  accordion: { of: freely(5, [[600, 0.5, 4], [1900, 0.4, 5], [3200, 0.3, 3]]), reeds: [[1, 0, 1], [1, 9, 0.6], [0.5, 0, 0.45]], speaks: [5, 4, 6], level: 0.12 },
   // Two an octave apart that never beat, long square boxes: its nose is forward.
   bandoneon: { of: freely(3.6, [[1100, 0.4, 5], [2600, 0.45, 4], [450, 0.4, -3]]), reeds: [[1, 0, 1], [2, 0.5, 0.5]], speaks: [4, 3, 5], level: 0.13 },
 };
@@ -298,7 +298,7 @@ const reeds = (kind, { shake = 0, ...strip } = {}) => player(({ rate }) => {
       const all = box.reeds.map(([times, cents, loud], k) => {
         const f = hz(e.midi) * times, id = e.midi * 8 + k;
         const pipe = new Pipe(rate, {
-          f: f * 2 ** ((cents * (0.8 + 0.2 * own(e.midi, 1)) + 1.2 * own(id, 2) - (k < 2 && kind === "accordion" ? 4.5 : 0)) / 1200),
+          f: f * 2 ** ((cents * (0.8 + 0.2 * own(e.midi, 1)) + 1.2 * own(id, 2) - (k < 2 && kind === "accordion" ? 2.5 : 0)) / 1200),
           // (Leant on, a reed swings wider and is cut off more sharply.)
           loud: (h) => dB(box.of(h, f) - (1 - force) * 5 * Math.log2(h) + 1.5 * own(id, h + 20)), speaks: box.speaks, chiff: 0.02,
           level: box.level * loud * force, side: clamp((e.midi - 62) / 40, -0.5, 0.5), sways: -0.12, scoops: 0.004, lives: 0.35, seed: id + (e.f % 97),
@@ -327,7 +327,7 @@ const reeds = (kind, { shake = 0, ...strip } = {}) => player(({ rate }) => {
       if (tap > 1e-5) for (let i = from; i < to; i++) { knock.run(wood.next() * tap); tap *= 0.997; L[i] += knock.band; R[i] += knock.band; }
     },
   };
-}, { octave: 4, level: -6, trim: 0, room: -15, ...strip });
+}, { octave: 4, level: -6, trim: kind === "accordion" ? 0.5 : -0.3, room: -15, ...strip });
 /** An accordion, its two middle reeds apart so that they beat; `shake` works the bellows to and fro. */
 export const accordion = (strip) => reeds("accordion", strip);
 export const bandoneon = (strip) => reeds("bandoneon", strip);

@@ -8,7 +8,8 @@ import { Bank, along, blow, own, strength } from "./struck.js";
 /**
  * A piano as it is built, by the note (MIDI). The hammers' weights (kg), felt
  * (N/m^power) and how far a note's strings give (m/s a newton) are Chabassier,
- * Chaigne and Joly's (2013, table III); the rest is read from a Steinway B.
+ * Chaigne and Joly's (2013, table III); the rest is
+ * fitted to a Steinway B and a Kawai, each struck from soft to hard.
  */
 export const GRAND = {
   mass: [[21, 0.0125], [36, 0.0102], [53, 0.009], [60, 0.0085], [73, 0.0036], [91, 0.0038], [108, 0.003]],
@@ -38,8 +39,16 @@ export const GRAND = {
   // How far the scale is stretched, against Railsback's mean (less than his: it must agree with other players).
   stretch: 0.75,
 };
-/** What an old upright has otherwise: shorter strings, a smaller board, harder felt. */
-const UPRIGHT = {};
+/** What an upright has otherwise: shorter strings, a smaller board, other felt (read from a Knight and a Yamaha). */
+const UPRIGHT = {
+  stiff: [[24, 5.72e9], [36, 3.3e9], [48, 6.69e9], [60, 2.54e10], [72, 1.14e11], [84, 5.72e11], [96, 2.25e12], [108, 8.07e12]],
+  layer: [[24, 2.74], [36, 2.78], [48, 2.46], [60, 1.7], [72, 1.79], [84, 2.55], [96, 2.12], [108, 1.23]],
+  prompt: [[24, 3.48], [36, 1.93], [48, 2.32], [60, 2.27], [72, 1.04], [84, 0.678], [96, 0.739], [108, 0.605]],
+  after: [[24, 21], [36, 18.8], [48, 16.2], [60, 13.3], [72, 8.99], [84, 5.81], [96, 4.28], [108, 3.11]],
+  dulls: [[24, 1720], [36, 4380], [48, 5380], [60, 2650], [72, 2950], [84, 5320], [96, 3350], [108, 2290]],
+  left: [[24, 0.488], [36, 0.294], [48, 0.224], [60, 0.254], [72, 0.249], [84, 0.264], [96, 0.306], [108, 0.218]],
+  knock: [[24, 7.53], [36, 4.43], [48, 4.73], [60, 6.16], [72, 8.28], [84, 11.7], [96, 4.39], [108, 0.568]],
+};
 
 /** The board knocked by every hammer: resonances between a Steinway B's partials (Hz, s to -60 dB, level). */
 const WOOD = [[61, 0.67, 0.35], [76, 0.8, 0.9], [96, 0.76, 0.6], [113, 0.95, 0.64], [153, 0.54, 0.35], [176, 0.7, 0.32], [216, 0.55, 0.48], [246, 0.7, 0.36], [303, 0.57, 0.88], [349, 0.4, 0.94], [407, 0.34, 1.23], [478, 0.38, 1.01], [567, 0.4, 1.13], [621, 0.3, 1.26], [742, 0.28, 1.6], [893, 0.24, 1.6], [1087, 0.2, 2.5], [1342, 0.17, 2.5], [1690, 0.14, 3.5], [2130, 0.11, 3.5]];
@@ -146,7 +155,7 @@ export const piano = ({ worn = 0, pedal = false, own: built = {}, ...strip } = {
     key.off = true;
     key.bank.damp(rate, 0.5 * 2 ** (-(key.m - 21) / 45), 1500);
   }
-}, { octave: 4, level: -5, trim: 0, room: -16, ...strip });
+}, { octave: 4, level: -5, trim: 6.3, room: -16, ...strip });
 
 // ---- Harpsichord ----
 
@@ -164,7 +173,7 @@ export const HARPSICHORD = {
   board: [[40, 0.0721], [90, 0.36], [180, 1.01], [400, 1.43], [900, 0.247], [2000, 0.916], [4000, 0.447], [8000, 1.34], [14000, 1.01]],
   uneven: 1.21, knock: 1, slip: 4.45e-5,
   // Leather on the strings: how much of their ring it leaves, and over what pitch (Hz) hardly any.
-  cloth: 0.568, muffles: 12100,
+  cloth: 0.75, muffles: 2500,
 };
 /** Its registers: octaves up, where along the string the quill plucks, seconds after the first, how loud. */
 const JACKS = {
@@ -237,7 +246,7 @@ export const harpsichord = ({ stop = "back", own: built = {}, ...strip } = {}) =
       knocks.fill(0, 0, n);
     },
   };
-}, { octave: 4, level: -6, trim: 0, room: -15, ...strip });
+}, { octave: 4, level: -6, trim: { front: 2.7, back: 0, both: 1.9, full: 2.2, lute: 5.1 }[stop], room: -15, ...strip });
 
 // ---- Clavinet ----
 
@@ -292,7 +301,7 @@ export const clavinet = ({ thin = 1, round = 0.5, drive = 0.4, ...strip } = {}) 
       }
     },
   };
-}, { octave: 3, level: -6, trim: 0, room: -20, ...strip });
+}, { octave: 3, level: -6, trim: -5.6, room: -20, ...strip });
 const ONCE = Float64Array.of(1);
 
 // ---- Electric piano ----
@@ -305,15 +314,15 @@ const ONCE = Float64Array.of(1);
  */
 export const TINES = {
   reach: [[28, 3.8], [40, 3.5], [50, 2.4], [59, 1.8], [65, 0.95], [71, 0.62], [76, 0.42], [81, 0.27], [86, 0.19], [96, 0.13], [103, 0.09]],
-  rests: [[28, 1.1], [40, 0.85], [50, 0.6], [62, 0.5], [76, 0.46], [91, 0.44]],
-  rings: [[28, 45], [40, 40], [50, 25], [65, 19], [76, 9], [86, 9], [96, 2.1]],
+  rests: [[28, 1.27], [40, 0.798], [50, 0.77], [62, 0.612], [76, 0.536], [91, 0.508]],
+  rings: [[28, 33.8], [40, 23.8], [50, 24.2], [65, 16.8], [76, 5.06], [86, 8.25], [96, 2.1]],
   second: [[28, 7.7], [50, 7.35], [76, 7.3], [86, 6.5], [96, 6.27]],
-  bell: [[28, 1.1], [65, 1.1], [76, 0.6], [91, 0.14]],
+  bell: [[28, 3], [65, 1.46], [76, 0.139], [91, 0.118]],
   // How strongly a stroke rings that second mode, and how long the rubber lies on the tine (s at 1 m/s).
-  chime: [[28, 0.2], [60, 0.2], [86, 0.3]],
-  lies: [[28, 0.0025], [60, 0.002], [86, 0.0011]],
+  chime: [[28, 0.0976], [60, 1.89], [86, 3]],
+  lies: [[28, 0.006], [60, 0.00237], [86, 4.86e-4]],
   // The wooden harp they are screwed to (Hz, s to -60 dB, level).
-  harp: [[60, 3, 0.012], [84, 1.8, 0.014], [152, 3, 0.008], [310, 0.5, 0.01]],
+  harp: [[60, 3.07, 0.00542], [84, 1.76, 0.0114], [152, 0.652, 0.0205], [310, 0.236, 0.0269]],
 };
 /** The field through a coil with the tip `w` widths off its middle. */
 const field = (w) => 1 / (1 + w * w);
@@ -380,7 +389,7 @@ export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chim
       keys.length = kept;
       still = kept ? 0 : still + n;
       const g0 = sine(turn); turn = (turn + (speed * n) / rate) % 1; const g1 = sine(turn);
-      if (still > rate * 0.3) return;
+      if (still > rate * 3) return;
       harp.run(knocks, 0, mix, none, 0, n); knocks.fill(0, 0, n);
       const push = 0.25 + 1.2 * drive;
       for (let i = 0; i < n; i++) {
@@ -396,6 +405,6 @@ export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chim
     key.off = true; land = 0.004;
     key.bank.damp(rate, 0.14 * 2 ** (-(key.m - 60) / 34), 2500);
   }
-}, { octave: 4, level: -6, trim: 0, room: -17, ...strip });
+}, { octave: 4, level: -6, trim: -3.4, room: -17, ...strip });
 /** How hard its hammers come at full loudness (m/s). */
 const SPED = 3;

@@ -34,6 +34,8 @@ async function rhodes(note, layer, vel) {
 const strings = "Chordophones/Zithers/";
 const steinway = async (o, layer, vel) => ({ path: await vcsl(`${strings}Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C${o}_vl${layer}_rr1.wav`), vel, midi: 12 + 12 * o });
 const kawai = async (o, layer, vel) => ({ path: await vcsl(`${strings}Grand Piano, Kawai/Sustains/GPiano_sus_C${o - 1}_v${layer}_rr1_Player.wav`), vel, midi: 12 + 12 * o });
+const knight = async (o, layer, vel) => ({ path: await vcsl(`${strings}Upright Piano, Knight/Sustains/Player_vl${layer}_rr1_C#${o}.wav`), vel, midi: 25 + 12 * o });
+const yamaha = async (o, layer, vel) => ({ path: await vcsl(`${strings}Upright Piano, Yamaha/Sustains/Upright1_Sus_C${o}_vl${layer}_rr1.wav`), vel, midi: 24 + 12 * o });
 const each = (list, f) => Promise.all(list.flatMap(f));
 const octaves = [1, 2, 3, 4, 5, 6, 7];
 
@@ -48,6 +50,8 @@ export default [
   { name: "piano soft", player: piano(), struck: true, refs: await each(octaves, (o) => [steinway(o, 2, 0.5), kawai(o, 2, 0.35)]) },
   { name: "piano", player: piano(), struck: true, refs: await each(octaves, (o) => [steinway(o, 3, 0.7), kawai(o, 3, 0.65)]) },
   { name: "piano hard", player: piano(), struck: true, refs: await each(octaves, (o) => [steinway(o, 4, 0.95), kawai(o, 4, 0.9)]) },
+  { name: "piano worn", player: piano({ worn: 0.3 }), struck: true, refs: await each([0, 1, 2, 3, 4, 5, 6], (o) => [knight(o, 2, 0.85), yamaha(o, 3, 0.9)]) },
+  { name: "worn soft", player: piano({ worn: 0.3 }), struck: true, refs: await each([0, 1, 2, 3, 4, 5], (o) => [knight(o, 1, 0.5), yamaha(o, 1, 0.3)]) },
   { name: "harpsichord", player: harpsichord({ stop: "back" }), struck: true, refs: await each([1, 2, 3, 4, 5], (o) => [
     jack("Flemish", `Low/HarpsiRH_Low_Far_C${o}_rr1.wav`, 24 + 12 * o), jack("French", `Harpsi2_Normal_C${o}_rr1_Main.wav`, 24 + 12 * o)]) },
   { name: "harpsi front", player: harpsichord({ stop: "front" }), struck: true, refs: await each([2, 3, 4], (o) => [
