@@ -2,7 +2,7 @@
 // room it leaves, and they never sound together. A third barks once in eight
 // bars. The second drop turns it all about.
 import { song, chords, hits, join, stack, rest, tune, trade, said, notes, answers, RHYTHMS } from "../music/index.js";
-import { bell, clean, drums, haze, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
+import { bell, clean, drums, epiano, haze, musicbox, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
 
 const KINDS = {
   // It talks. Long turns, and stabs between them.
@@ -70,8 +70,8 @@ export default function dubstep(rand) {
       drums: drums("heavy", { level: -2.5, press: 0.4 }),
       ...Object.fromEntries([...new Set([one, two, "bark", k.third])].map((w) => [w, wobble(w, { level: { deep: -3, wub: -4, tear: -7.5 }[w] ?? -5.5, sub: 0, goes: goes[k.calls[0]] })])),
       low: sub808({ level: -8, drive: 1.2, ring: 8, grit: 0.35, duck: 0.7 }),
-      tune: rand.pick([supersaw({ level: -6, open: 5200 }), clean({ level: -4 }), voice("ah", { level: -6 }), bell("keys", { level: -3 })]),
-      line: rand.pick([bell("glass", { level: -8, echo: -10 }), bell("box", { level: -8, echo: -9 })]),
+      tune: rand.pick([supersaw({ level: -6, open: 5200 }), clean({ level: -4 }), voice("ah", { level: -6 }), epiano({ level: -3 })]),
+      line: rand.pick([bell("glass", { level: -8, echo: -10 }), musicbox({ level: -8, echo: -9 })]),
       bed: haze(k.bright ? "strings" : rand.pick("warm", "dark", "air"), { level: -10 }),
       word: voice(rand.pick("ah", "oh", "eh"), { level: -4, room: -10 }),
       air: sweeps({ level: -5 }),

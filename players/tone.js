@@ -7,13 +7,11 @@ const place = (e, wide) => {
   return [Math.min(1, 1 - x), Math.min(1, 1 + x)];
 };
 
-/** Bells by two sines on each other: `glass`, `dark`, `box`, `cow`, `keys`. */
+/** Bells by two sines on each other: `glass`, `dark`, `cow`. */
 const BELLS = {
   glass: { ratio: 3.51, index: 0.42, dies: 0.22, ring: 1.3, second: 2.0, amount: 0.25 },
   dark: { ratio: 1.41, index: 0.34, dies: 0.4, ring: 1.7, second: 2.76, amount: 0.3 },
-  box: { ratio: 7.02, index: 0.16, dies: 0.05, ring: 0.6, second: 4.1, amount: 0.12 },
   cow: { ratio: 1.504, index: 0.5, dies: 0.03, ring: 0.42, second: 1.504, amount: 0.9 },
-  keys: { ratio: 1, index: 0.24, dies: 0.6, ring: 1.2, second: 14, amount: 0.05 },
 };
 export const bell = (kind = "glass", { wide = 0.55, ...strip } = {}) => player(({ rate }) => {
   const b = BELLS[kind];
@@ -36,7 +34,7 @@ export const bell = (kind = "glass", { wide = 0.55, ...strip } = {}) => player((
       return amp > 2e-5;
     } };
   });
-}, { octave: 4, level: -5, trim: { dark: -1, box: 2, cow: 3, keys: 1 }[kind] ?? 0, room: -14, echo: -20, loose: 0.004, ...strip });
+}, { octave: 4, level: -5, trim: { dark: -1, cow: 3 }[kind] ?? 0, room: -14, echo: -20, loose: 0.004, ...strip });
 
 /** Saws side by side, each a little off: pads and leads. */
 function saws({ rate }, { voices, detune, open, attack, release, wide, drive = 0, shape = "saw", vibrato = 0, fall = 0 }) {

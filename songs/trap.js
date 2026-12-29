@@ -2,14 +2,14 @@
 // with holes in them. Four kinds of it, and in each everything after the first
 // hook is an edit of the hook.
 import { song, chords, hits, join, stack, rest, tune, answers, hats, low808, kicked, notes, RHYTHMS } from "../music/index.js";
-import { bell, clean, drums, guitar, haze, pluck, sub808, supersaw, sweeps, voice } from "../players/index.js";
+import { bell, clean, drums, epiano, guitar, haze, musicbox, pluck, sub808, supersaw, sweeps, voice } from "../players/index.js";
 
 const KINDS = {
   // Cold: a bell, a flat second, much air.
   atlanta: {
     bpm: [134, 146], keys: ["phrygian", "harmonic", "minor"], rhythms: RHYTHMS.sparse, busy: 0.4, slide: 0.35, drive: 2.2, middle: 5,
     ways: [chords`i | i | VI | v`, chords`i | II | i | VII`, chords`i | iv | VI | v7`, chords`i7 | VI7 | i7 | II`],
-    hook: (r) => r.pick([bell("dark", { level: -2, echo: -12 }), bell("keys", { level: -2 }), clean({ level: -3, octave: 4 })]),
+    hook: (r) => r.pick([bell("dark", { level: -2, echo: -12 }), epiano({ level: -2 }), clean({ level: -3, octave: 4 })]),
     bed: (r) => r.pick([voice("oh", { choir: true, octave: 3, level: -13 }), haze(r.pick("dark", "air"), { level: -12 })]),
   },
   // Bright and torn: everything in the red.
@@ -67,7 +67,7 @@ export default function trap(rand) {
       drums: drums("machine", { level: -3.5, press: 0.45 }),
       low: sub808({ level: -4.5, drive: k.drive, ring: rand.between(0.9, 1.7), grit: kind === "rage" || kind === "phonk" ? 1.7 : 1.15 }),
       hook: k.hook(rand),
-      other: rand.pick([voice("oo", { level: -9, echo: -10 }), bell("box", { level: -8, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 })]),
+      other: rand.pick([voice("oo", { level: -9, echo: -10 }), musicbox({ level: -8, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 })]),
       bed: k.bed(rand),
       far: guitar("lead", { level: -14, room: -8, echo: -10 }),
       word: voice(rand.pick("ah", "eh", "oh"), { level: -9, echo: -9 }),

@@ -7,7 +7,7 @@ import { perform, song, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
 import { SONGS } from "../../songs/index.js";
 import { parallels, sounding } from "../../music/counterpoint.js";
-import { bass, bell, clean, drums, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
+import { bass, clean, drums, epiano, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
 import { view } from "../../engine/view.js";
 
@@ -181,7 +181,7 @@ test("breakcore keeps its first and third beat however wild it is cut", async ()
 });
 
 test("pitched players are in tune", () => {
-  const all = { sub808: sub808({ drive: 0.5, octave: 3 }), reese: reese({ detune: 0, octave: 3, open: 8000 }), bell: bell("keys"), lead: lead({ detune: 0, echo: -60 }), pad: pad({ detune: 0 }), pluck: pluck({ octave: 3 }), voice: voice("ah", { octave: 3 }), wobble: wobble("deep", { octave: 3 }),
+  const all = { sub808: sub808({ drive: 0.5, octave: 3 }), reese: reese({ detune: 0, octave: 3, open: 8000 }), bell: epiano(), lead: lead({ detune: 0, echo: -60 }), pad: pad({ detune: 0 }), pluck: pluck({ octave: 3 }), voice: voice("ah", { octave: 3 }), wobble: wobble("deep", { octave: 3 }),
     "guitar lead": guitar("lead"), clean: clean({ octave: 3 }), bass: bass({ octave: 2 }), riff: guitar("thall", { octave: 2 }) };
   for (const [name, p] of Object.entries(all)) {
     const strip = { ...p, duck: 0, room: -60, echo: -60 };
@@ -261,7 +261,7 @@ test("what a song says wrong is said back", () => {
 test("a song may have three beats to a bar, and slow down", () => {
   const { notes: three } = inBars(3);
   assert.throws(() => three`1:1 2:1 | 3:3`, /bar line at beat 2/);
-  const made = song({ bpm: 120, meter: 3, players: { x: bell("keys") } }, function* () {
+  const made = song({ bpm: 120, meter: 3, players: { x: epiano() } }, function* () {
     yield { bars: 2, x: three`1:1 2:1 3:1 | 5:3` };
     yield { bars: 2, pace: [1, 0.5], x: three`1:1 2:1 3:1 | 5:3` };
   });
@@ -275,7 +275,7 @@ test("a song may have three beats to a bar, and slow down", () => {
 });
 
 test("who takes his time to begin after a silence is waited for", () => {
-  const slow = { ...bell("keys"), make: ({ rate }) => { let t = Infinity; return { note() { t = 0; }, run(L, R, from, to) { for (let i = from; i < to; i++, t++) if (t > 0.6 * rate && t < 0.9 * rate) L[i] += 0.3 * Math.sin(i * 0.1); } }; } };
+  const slow = { ...epiano(), make: ({ rate }) => { let t = Infinity; return { note() { t = 0; }, run(L, R, from, to) { for (let i = from; i < to; i++, t++) if (t > 0.6 * rate && t < 0.9 * rate) L[i] += 0.3 * Math.sin(i * 0.1); } }; } };
   const made = song({ bpm: 60, players: { x: slow } }, function* () { yield { bars: 2, x: notes`-:4 | 1:4` }; });
   const [L] = played(made, 8);
   assert.ok(rms(L, 223200, 232800) > 0.01);

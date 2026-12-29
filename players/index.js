@@ -8,3 +8,6 @@ export { singer, choir, monks, witch, scream, shout, talkbox, theremin, saw, voi
 export { violin, viola, cello, contrabass, erhu, strings } from "./bowed.js";
 export { flute, clarinet, oboe, bassoon, recorder, shakuhachi, ney, bansuri, gaida } from "./winds.js";
 export { horn, trumpet, trombone, tuba } from "./brass.js";
+export { piano, harpsichord, clavinet, epiano } from "./keys.js";
+export { organ, tonewheels, accordion, bandoneon } from "./organs.js";
+export { marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, bowl, saron, bonang, kempul, gong, tamtam } from "./struck.js";

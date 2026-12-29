@@ -3,7 +3,7 @@
 // A way of cutting two bars is kept and said again like a riff. Over it, a tune
 // one could whistle at half its speed.
 import { song, chords, hits, tape, join, stack, rest, tune, answers, notes, RHYTHMS } from "../music/index.js";
-import { acid, bell, clean, drums, haze, lead, pluck, reese, stab, sub808, supersaw, sweeps, voice } from "../players/index.js";
+import { acid, bell, clean, drums, haze, lead, musicbox, pluck, reese, stab, sub808, supersaw, sweeps, voice } from "../players/index.js";
 
 const BREAKS = [
   hits({ kick: "X-x-------xx---- X-x-------x-----", snare: "----X--o-o--X--o -o--X--o-o----X-", ride: "x-x-x-x-x-x-x-x-" }),
@@ -98,7 +98,7 @@ export default function breakcore(rand) {
       stomp: drums("gabber", { level: -9, press: 0 }),
       low: k.low(rand),
       tune: k.tune(rand),
-      other: k.skank ? stab(rand.pick("organ", "rave"), { level: -7, echo: -13, octave: 3 }) : rand.pick([bell("box", { level: -5 }), pluck({ level: -6, bright: 0.85, octave: 3 }), lead({ level: -9, shape: "square", voices: 3, open: 3000 })]),
+      other: k.skank ? stab(rand.pick("organ", "rave"), { level: -7, echo: -13, octave: 3 }) : rand.pick([musicbox({ level: -5 }), pluck({ level: -6, bright: 0.85, octave: 3 }), lead({ level: -9, shape: "square", voices: 3, open: 3000 })]),
       bed: haze(rand.pick("warm", "strings", "air"), { level: -9 }),
       word: voice(rand.pick("ah", "ee", "oh"), { level: -6 }),
       air: sweeps({ level: -7 }),
