@@ -191,11 +191,11 @@ export default function dubstep(rand) {
     },
     turned: () => {
       const n = turns++;
-      return [{ name: "turned about", bars: 8, heat: 1, over: way, ...drop(second, upside, [two, one], at + n, n), ...(n && { line: line.octave(-1), bed: way.struck("x-----x-----x---") }), air: hits({ boom: "x", fall: "x" }, 32) }];
+      return [{ name: "turned about", bars: 8, heat: 1, over: way, ...drop(second, upside, [two, one], at + n, n), ...(n && { line: line.octave(-1) }), air: hits({ boom: "x", fall: "x" }, 32) }];
     },
     // The first words again, over the second's feet, and the tune on top of it.
     both: () => [{ name: "all of it", bars: 8, heat: 1, over: way, ...drop(first, words, [one, two], at + 2 + turns++), drums: drop(second, words, [one, two], at + 1, 2).drums, bed: way.struck("x-----x---x-----"), tune: theme.octave(kind === "deep" ? 0 : 1), air: hits({ boom: "x" }, 32) }],
-    calm: () => [{ ...calm, name: "calm", heat: 0.4, tune: rand.pick(theme, theme.octave(-1), theme.mirror(5)).loud(0.8), line: line.fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }],
+    calm: () => [{ ...calm, name: "calm", heat: 0.4, tune: rand.pick(theme, theme.octave(-1), theme.mirror(5)).loud(0.9), bed: way.loud(0.65), line: line.fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }],
     // The sub by itself says how the tune goes.
     bare: () => [{ name: "bare", bars: 4, heat: 0.5, over: way, low: theme.take(16).map((e, i, a) => ({ ...e, slide: i + 1 < a.length })), drums: hits({ rim: "--------x-------", hat: "x-----x-----x---" }), line: join(rest(8), line.slice(8, 16)) }],
     // ---- And it is not where it was promised ----
