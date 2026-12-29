@@ -1,0 +1,295 @@
+// A mind for a tune. It has an idea, says it aloud and is judged by those who would
+// have to play it: whoever has the tune asks if it can be sung, whoever knew it as it
+// was if it is still that tune, whoever is under it if there is ground to stand on.
+// What two of three are for is kept. In the middle of a song the rules themselves are
+// turned round, one is born of all it has done so far, and the tune becomes two.
+//
+//   mind(rand, ["seed", "ask", "yes", "kept"], { theme, home, seeds: { beat, low } })
+//
+// gives what happened, word by word, and plays nothing: how that sounds is the song's.
+
+import { steps } from "./compose.js";
+import { under } from "./counterpoint.js";
+import { MOVES as PLAIN, RULES as USUAL, BEATEN, joined, made, rewritten, singable, size, unlike } from "./grow.js";
+import { chordAt, join } from "./phrase.js";
+import { pitch, readKey } from "./song.js";
+import { mod } from "./time.js";
+
+const degrees = (line) => line.events.map((e) => e.degree).filter((d) => d !== undefined);
+const mean = (all) => all.reduce((a, b) => a + b, 0) / (all.length || 1);
+/** So many beats later, and what falls out at the end comes in at the beginning. */
+const later = (x, beats) => PLAIN.late.make(null, x, -beats);
+
+// ---- What can be done to a line ----
+
+/** A move done inside the bars there are, each by itself. */
+const inside = (which) => ({ terms: 1, make: (ctx, x, name, ...more) => join(x.bars().map((bar, i) => (which(i) ? MOVES[name].make(ctx, bar, ...more) : bar))) });
+/** One beat of a bar made something else of: `f(beat)`. */
+const one = (f) => ({ terms: 1, make: (_, x, at, ...more) => join(x.take(at), f(x.slice(at, at + 1), ...more), x.skip(at + 1)) });
+
+export const MOVES = {
+  ...PLAIN,
+  each: inside(() => true), other: inside((i) => i % 2 === 1),
+  // ---- Of a tune ----
+  climbs: { terms: 1, make: (_, x, n) => join(x.bars().map((bar, i, all) => bar.up(i === all.length - 1 ? 0 : n * (i % 4)))) },
+  floods: { terms: 1, make: (_, x) => x.map((e, i, [first]) => ({ ...e, degree: first.degree + i })) },
+  folds: { terms: 1, make: (_, x) => { const middle = mean(degrees(x)); return x.map((e) => (e.degree < middle - 1 ? { ...e, degree: e.degree + 7 } : e)); } },
+  // From its highest note on it stays there.
+  clings: { terms: 1, make: (_, x) => { const top = x.events.reduce((a, e) => (a && a.degree >= e.degree ? a : e), null); return x.map((e) => (e.at < top.at ? e : e === top ? { ...e, dur: x.len.minus(e.at) } : null)); } },
+  // ---- Of its time ----
+  stammers: { terms: 1, make: (_, x) => join(x.take(1), x.take(1), x.take(x.len.minus(2))) },
+  slips: { terms: 1, make: (_, x, beats) => join(x.bars().map((bar, i) => later(bar, beats * (i % 4)))) },
+  // It begins again before it is done, sooner and sooner.
+  hurries: { terms: 1, make: (_, x) => {
+    const half = x.len.over(2), again = [];
+    let left = Number(half);
+    for (const beats of [4, 3, 3, 2, 2, 1, 1]) if (left > 0) { again.push(x.take(Math.min(beats, left))); left -= beats; }
+    return join(x.take(half), again);
+  } },
+  /** Bars of one and of another, a bit of `mask` for each: 1 is the other's. */
+  mixes: { terms: 2, make: (_, x, y, mask) => { const theirs = y.loop(x.len).bars(); return join(x.bars().map((bar, i) => ((mask >> i) & 1 ? theirs[i] : bar))); } },
+  // ---- Of one beat of a bar ----
+  stutters: one((beat, times) => beat.take(1 / times).loop(1)),
+  shuts: one((beat) => beat.take(0).lasting(1)),
+  flips: one((beat) => beat.reverse()),
+  sinks: one((beat, semis) => beat.pitch(semis)),
+  trades: { terms: 1, make: (_, x, a, b) => join(x.take(a), x.slice(b, b + 1), x.slice(a + 1, b), x.slice(a, a + 1), x.skip(b + 1)) },
+};
+
+// ---- What may be thought of ----
+
+/** Of a tune. Half of them are about its bars, and four about what it has thought already. */
+export const THOUGHTS = [
+  ...USUAL,
+  { name: "says every bar backwards", from: "?x", to: ["each", "?x", "back"] },
+  { name: "turns every other bar over", from: "?x", to: ["other", "?x", "turn"] },
+  { name: "trades the halves of its bars", from: "?x", to: ["each", "?x", "swap"] },
+  { name: "says every other bar twice as fast", from: "?x", to: ["other", "?x", "twice"] },
+  { name: "climbs as it goes", from: "?x", to: ["climbs", "?x", ["one of", 1, 1, 2]] },
+  { name: "runs up and forgets to come down", from: "?x", to: ["other", "?x", "floods"] },
+  { name: "is high where it was low", from: "?x", to: ["folds", "?x"] },
+  { name: "stammers", from: "?x", to: ["other", "?x", "stammers"] },
+  { name: "cannot let go", from: "?x", to: ["other", "?x", "clings"] },
+  { name: "cannot wait", from: "?x", to: ["hurries", "?x"] },
+  { name: "slips a little further each bar", from: "?x", to: ["slips", "?x", ["one of", 1 / 2, 1]] },
+  { name: "remembers how it began", from: "?x", to: ["mixes", "?x", "seed", ["one of", 0b00010001, 0b00110000, 0b01000100]] },
+  { name: "lets its halves talk", from: ["then", "?x", "?y"], to: ["mixes", "?x", "?y", 0b10101010] },
+  { name: "is late only the second time", from: ["late", "?x", "?n"], to: ["then", "?x", ["late", "?x", "?n"]] },
+  { name: "does it only every other bar", from: ["each", "?x", "?how"], to: ["other", "?x", "?how"] },
+  { name: "does it in every bar", from: ["other", "?x", "?how"], to: ["each", "?x", "?how"] },
+];
+/** Of whatever is struck. */
+export const STROKES = [
+  ...BEATEN,
+  { name: "trips", from: "?x", to: ["other", "?x", "stutters", ["one of", 1, 2, 3], ["one of", 2, 2, 3]] },
+  { name: "rolls into the next", from: "?x", to: ["other", "?x", "stutters", 3, 4] },
+  { name: "trades two beats", from: "?x", to: ["other", "?x", "trades", ["one of", 0, 1], ["one of", 2, 3]] },
+  { name: "holds its tongue", from: "?x", to: ["other", "?x", "shuts", ["one of", 1, 3]] },
+  { name: "says every other bar twice as fast", from: "?x", to: ["other", "?x", "twice"] },
+];
+
+/** What needs steps to go up and down, or time to go back in: nothing a drum could do. */
+const SUNG = new Set(["up", "turn", "back", "dress", "fits", "sung", "climbs", "floods", "folds", "clings"]);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const bare = (x) => (!Array.isArray(x) ? x : SUNG.has(x[0]) || SUNG.has(x[2]) ? bare(x[1]) : x.map(bare));
+/** A rule of the tune as a drum understands it, or nothing where nothing of it is left. */
+export function struck(rule) {
+  if (rule.both) { const [a, b] = rule.both.map(struck); return a && b ? { ...rule, both: [a, b] } : a ?? b; }
+  const [from, to] = [bare(rule.from), bare(rule.to)];
+  return same(from, to) ? null : { ...rule, from, to };
+}
+
+// ---- The rules turned round ----
+
+const names = (x) => new Set(JSON.stringify(x).match(/\?\w+/g));
+/** What was drawn when a rule was used, whatever it was. */
+const wild = (x, at = "") => (!Array.isArray(x) ? x : x[0] === "one of" ? `?drawn${at}` : x.map((y, i) => wild(y, `${at}${i}`)));
+/** What it did, it takes away again, wherever in a tree that stands by now: so the first thought may go, and the last stay without it. */
+export function unlearned(rule) {
+  if (rule.both) { const [a, b] = rule.both.map(unlearned); return a && b && { ...rule, name: `no longer ${rule.name}`, both: [b, a] }; }
+  const from = wild(rule.to);
+  return [...names(rule.from)].every((n) => names(from).has(n)) ? { name: `no longer ${rule.name}`, from, to: rule.from } : null;
+}
+/** Moves whose last number has a way it goes. */
+const GOES = new Set(["up", "climbs", "late", "slips", "answers"]);
+const minus = (n) => (Array.isArray(n) ? n.map((x) => (typeof x === "number" ? -x : x)) : -n);
+const facing = (x) => (!Array.isArray(x) ? x : x.map((y, i) => (GOES.has(x[0]) && i === x.length - 1 && !names(y).size ? minus(y) : facing(y))));
+/** Down where it went up, early where it came late. */
+export function opposite(rule) {
+  if (rule.both) return null;
+  const to = facing(rule.to);
+  return same(to, rule.to) ? null : { ...rule, name: `${rule.name}, the other way`, to };
+}
+export const turnedRound = (rules) => rules.flatMap((rule) => [unlearned(rule), opposite(rule)]).filter(Boolean);
+
+/** All that was done to the seed, as one thing that can be done to anything. */
+export const born = (term, name) => ({ name, from: "?x", to: JSON.parse(JSON.stringify(term).replaceAll('"seed"', '"?x"')) });
+
+// ---- Who judges ----
+
+/** What a tune is known by: how it goes on from step to step, turned over or said backwards too. */
+const shapes = (line) => { const goes = steps(degrees(line)); return goes.slice(1).map((b, i) => { const a = goes[i]; return [[a, b], [-a, -b], [b, a], [-b, -a]].map(String).sort()[0]; }); };
+/** Of a bar, how much would sound with the one chord that suits it best. */
+const ground = (bar) => {
+  const all = bar.events.reduce((s, e) => s + Number(e.dur), 0);
+  return all ? Math.max(...[1, 2, 3, 4, 5, 6, 7].map((root) => bar.events.reduce((s, e) => s + ([0, 2, 4].includes(mod(e.degree - root, 7)) ? Number(e.dur) : 0), 0))) / all : 0.5;
+};
+/** Three who play it, what each asks of it, and how he says no. */
+export const JUDGES = {
+  tune: { no: "nobody could sing that", finds: singable },
+  second: { no: "that is another tune", finds: (line, seed) => { const own = new Set(shapes(seed)), all = shapes(line); return all.length ? all.filter((x) => own.has(x)).length / all.length : 0; } },
+  low: { no: "there is nothing to stand on", finds: (line) => mean(line.bars().map(ground)) },
+};
+/** Each idea with who is for it: a judge is for the better half of what he is shown. */
+export function judged(ideas, seed) {
+  const votes = ideas.map(() => ({}));
+  for (const [who, { finds }] of Object.entries(JUDGES)) {
+    const found = ideas.map(({ line }) => finds(line, seed)), middle = [...found].sort((a, b) => a - b)[found.length >> 1];
+    found.forEach((x, i) => { votes[i][who] = x >= middle; });
+  }
+  return ideas.map((x, i) => ({ ...x, votes: votes[i], ayes: Object.values(votes[i]).filter(Boolean).length }));
+}
+/** How well a beat or a low line still does its work: on the one, with its hard strokes, not too bare or too busy, and not four bars that have nothing to do with each other. */
+export function drives(line, seed) {
+  const bars = line.bars(), on = (at) => line.events.some((e) => e.at.is(at)), hard = seed.events.filter((e) => e.vel >= 0.9), busy = Math.log2((line.events.length || 0.1) / seed.events.length);
+  return 2 * mean(bars.map((_, i) => (on(4 * i) ? 1 : 0))) + (hard.length ? mean(hard.map((e) => (on(e.at) ? 1 : 0))) : 0.5)
+    - Math.max(0, busy - 1.3) - 2 * Math.max(0, -busy - 0.3) - (new Set(bars.map((b) => b.events.map((e) => e.at).join())).size === bars.length ? 0.5 : 0);
+}
+
+// ---- Two at once ----
+
+/** Which step is there at each half of a beat. */
+const sampled = (line) => { const out = Array(2 * Number(line.len)).fill(null); for (const e of line.events) for (let t = Math.ceil(2 * e.at); t < 2 * e.at.plus(e.dur); t++) out[t] = e.degree; return out; };
+/** Seconds and sevenths rub, thirds and sixths are sweet, an octave says little. */
+const SWEET = [0.5, -1, 1, 0.2, 0.7, 1, -1];
+/** How well two lines go together, -1 to 1: where one is silent the other has room. */
+export const agrees = (a, b) => { const y = sampled(b); return mean(sampled(a).map((d, i) => (d === null && y[i] === null ? 0 : d === null || y[i] === null ? 0.4 : SWEET[mod(d - y[i], 7)]))); };
+/** A line moved out of another's way, a step or two where they would rub, onto the chord if it can be. */
+export const beside = (line, other, way) => line.map((e) => {
+  const end = e.at.plus(e.dur), there = other.events.filter((o) => o.at < end && o.at.plus(o.dur) > e.at);
+  const rubs = (d) => there.reduce((s, o) => s + ([1, 6].includes(mod(d - o.degree, 7)) ? Math.min(end, o.at.plus(o.dur)) - Math.max(e.at, o.at) : 0), 0);
+  const cost = (d) => 2 * rubs(d) + 0.3 * Math.abs(d - e.degree) + (chordAt(way, e.at).some((c) => mod(c - d, 7) === 0) ? 0 : 0.2);
+  return { ...e, degree: rubs(e.degree) ? [0, -1, 1, -2, 2].map((by) => e.degree + by).reduce((a, d) => (cost(d) < cost(a) ? d : a)) : e.degree };
+});
+/** A line where somebody can play it, `[low, high]` in MIDI: by octaves, all of it if that will do. */
+export function seated(line, key, { octave }, [low, high]) {
+  const own = readKey(key), at = (e, by) => pitch(own, e.degree, octave + (e.oct ?? 0) + by), out = (by) => line.events.filter((e) => at(e, by) < low || at(e, by) > high).length;
+  const by = [0, -1, 1].reduce((a, b) => (out(b) < out(a) ? b : a));
+  return line.map((e) => { const p = at(e, by); return { ...e, oct: (e.oct ?? 0) + by + (p > high ? -Math.ceil((p - high) / 12) : p < low ? Math.ceil((low - p) / 12) : 0) }; });
+}
+/** A tune kept where it is heard, whatever is done to it. */
+const within = (line) => {
+  const middle = mean(degrees(line)), up = middle < 1.5 ? 7 : middle > 9.5 ? -7 : 0;
+  return line.map((e) => { const d = e.degree + up; return { ...e, degree: d > 12 ? d - 7 * Math.ceil((d - 12) / 7) : d < -2 ? d + 7 * Math.ceil((-2 - d) / 7) : d }; });
+};
+
+// ---- Thinking ----
+
+/** A piece of tape is known by where it is from, as a stroke is by who is struck. */
+const known = (line) => line.map((e) => (e.tape ? { ...e, hit: `${Math.round(4 * e.from) % 32} ${e.rev} ${e.rate}` } : e));
+/** How far two lines are apart, of strokes, of tape or of notes. */
+export const apart = (a, b) => unlike(known(a), known(b));
+/** What the rules make of a line in so many tries, each idea once, and none too near to it to be heard or too far to be followed. */
+export function ideas(rand, from, rules, { ctx, lines = new Map(), near = [0.1, 0.5], tries = 40, most = 24, shape = (x) => x }) {
+  const found = new Map();
+  for (let i = 0; i < tries; i++) {
+    const by = rand.pick(rules), term = rewritten(rand, from.term, by, ctx.moves);
+    if (!term || size(term) > most || found.has(JSON.stringify(term))) continue;
+    const line = shape(made(term, ctx, lines)), step = apart(line, from.line);
+    if (line.events.length && step >= near[0] && step <= near[1]) found.set(JSON.stringify(term), { term, line, by, step });
+  }
+  return [...found.values()];
+}
+/** The first that passes the first of the tests that anything passes. */
+const first = (all, ...tests) => tests.reduce((it, test) => it ?? all.find(test), undefined) ?? all[0];
+/** Bars that are remembered as they are now and not as they were; never the first. */
+const WRONG = [0b01101010, 0b00101110, 0b11100010, 0b01010110];
+const ALTERNATE = 0b10101010;
+
+/**
+ * What becomes of a tune, `theme` over the chords `home`, and of the lines in `seeds` that go
+ * with it, while a story is told: `[{ word, was, now, may, two, back }]`, a step for each word.
+ * `now` is a generation: `{ name, term, line, way, up, by, step, crowd, n, voices }`, `up` how
+ * many semitones from home and `crowd` how many have joined in. `may` is an idea with its
+ * `votes`, `two` a tune's two lives, `back` what is taken back.
+ */
+export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, does = "does it all at once" }) {
+  const habits = new Map(), often = (rule) => 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)), taste = Object.fromEntries([1, 3, 4, 6].map((root) => [root, root === 1 ? rand.between(0, 0.8) : rand.between(-0.4, 0.4)]));
+  const makes = words.filter((w) => ["kept", "turned", "met"].includes(w)).length, chordsUnder = (line) => under(line, { each: 4, taste });
+  const own = Object.fromEntries(Object.entries({ tune: theme, ...seeds }).map(([who, seed]) => [who, { ctx: { env: { seed }, way: who === "tune" ? home : null, moves: MOVES }, lines: new Map() }]));
+  let rules = THOUGHTS, now = { name: "a seed", term: "seed", line: theme, way: home, up: 0, by: null, step: 0, crowd: 0, n: 0, voices: Object.fromEntries(Object.entries(seeds).map(([who, line]) => [who, { term: "seed", line, by: null }])) };
+  let asked = null, two = null;
+  const life = [now], much = theme.events.length;
+
+  /** Ideas for the tune, judged, those he likes best first: as far from home as it is time to be, a little busier each time, and nowhere he has been. */
+  const thinks = (from = rules, near) => {
+    const all = ideas(rand, now, from, { ...own.tune, near, shape: within }), k = life.length / makes;
+    const likes = ({ line, by }) => -3 * Math.abs(apart(line, theme) - 0.3 - 0.5 * k) - Math.abs(line.events.length / much - 1 - 0.4 * k) - (life.some((g) => apart(g.line, line) < 0.08) ? 1.5 : 0) + often(by) + 0.6 * rand();
+    const liked = new Map(all.map((x) => [x, likes(x)]));
+    return all.length ? judged(all.sort((a, b) => liked.get(b) - liked.get(a)), theme) : [{ ...now, by: { name: "stays as it is" }, step: 0, votes: {}, ayes: 0 }];
+  };
+  const kept = (...tests) => first(thinks(), ...tests, (x) => x.ayes >= 2), refused = () => first(thinks(rules, [0.2, 0.7]), (x) => x.ayes === 1, (x) => x.ayes === 0);
+  const withChords = (x) => ({ ...x, way: chordsUnder(x.line) });
+  /** What goes with the tune learns from it, the beat what it did last, the low end what it did before that. */
+  const learns = (who, voice, by) => {
+    const lesson = by && struck(by), seed = own[who].ctx.env.seed, wants = 0.15 + (0.45 * life.length) / makes;
+    const all = ideas(rand, voice, [...strokes, ...(lesson ? Array(strokes.length >> 1).fill(lesson) : [])], { ...own[who], near: [0.05, 0.55], tries: 14 });
+    const good = ({ line, by }) => drives(line, seed) - 2 * Math.abs(apart(line, seed) - wants) + often(by) + (by === lesson ? 1 : 0) + 0.3 * rand();
+    const scored = all.map((x) => ({ x, good: good(x) }));
+    return scored.length ? scored.reduce((a, b) => (b.good > a.good ? b : a)).x : { ...voice, by: null };
+  };
+  const goOn = (x, more = {}) => {
+    const { by } = x, before = now.by, climb = rand.pick(2, 3, 5), n = life.length;
+    now = {
+      name: by.name, term: x.term, line: x.line, way: x.way ?? chordsUnder(x.line), by, step: x.step, n, crowd: now.crowd + 1,
+      up: n > 1 && now.up + climb <= 7 && rand.chance(0.45) ? now.up + climb : now.up,
+      voices: Object.fromEntries(Object.entries(now.voices).map(([who, voice], late) => [who, learns(who, voice, life.at(-1 - late)?.by)])), ...more,
+    };
+    life.push(now);
+    habits.set(by.name, (habits.get(by.name) ?? 0) + 1);
+    // Two that followed each other can be done in one breath.
+    if (before && before !== by && !before.both && !by.both && by.to && before.to) rules = [...rules, joined(before, by)];
+  };
+
+  const acts = {
+    ask: (next) => { asked = withChords(next === "yes" ? kept((x) => x.ayes === 2) : refused()); return { may: asked }; },
+    yes: () => ({ may: asked }), no: () => { const may = asked; asked = null; return { may }; },
+    kept: () => { goOn(asked ?? kept()); asked = null; },
+    regret: () => ({ may: withChords(refused()) }),
+    stuck: () => { now = { ...now, crowd: 1 }; }, doubts: () => { now = { ...now, crowd: 1 }; },
+    // How it began is remembered with what became of it in it: and that is what it is from now on.
+    forgets: () => { const term = ["mixes", "seed", now.term, rand.pick(WRONG)], line = within(made(term, own.tune.ctx, own.tune.lines)); goOn({ term, line, by: { name: "remembers it wrong" }, step: apart(line, now.line) }, { crowd: 1, up: 0 }); },
+    undoes: () => { const back = life.slice(1).reverse().slice(0, 5); now = { ...back.at(-1), crowd: 1 }; return { back }; },
+    // The rules themselves: what each did it now takes away, or does the other way. Afterwards half of the old ones are gone for good, and there is a new one.
+    turned: () => {
+      const all = life.findLast(({ term }) => size(term) >= 3 && size(term) <= 9 && JSON.stringify(term).includes('"seed"')), round = turnedRound([...rules, ...life.map((g) => g.by).filter((by) => by?.to || by?.both)]);
+      strokes = [...rand.shuffle(strokes).slice(0, strokes.length >> 1), ...turnedRound(strokes)];
+      goOn(first(thinks(round, [0.08, 0.6]), (x) => x.ayes >= 2));
+      rules = [...round, ...rand.shuffle(THOUGHTS).slice(0, THOUGHTS.length >> 1), ...(all ? Array(6).fill(born(all.term, does)) : [])];
+    },
+    // One goes on by the rules, and the other by the same rules turned round: of all such pairs the one that sounds best together.
+    parted: () => {
+      const [ones, others] = [rules, turnedRound(rules)].map((all) => thinks(all).slice(0, 8));
+      const pairs = ones.flatMap((a) => others.map((b) => ({ a, b, good: 2 * agrees(a.line, b.line) + Math.min(0.6, apart(a.line, b.line)) + 0.2 * (a.ayes + b.ayes) })));
+      const { a, b } = pairs.reduce((x, y) => (y.good > x.good ? y : x)), way = chordsUnder(a.line);
+      two = [a, { ...b, line: beside(b.line, a.line, way) }].map((x) => ({ ...x, way }));
+      return { two };
+    },
+    // What they are together is a thing of its own from now on, whatever it was made of.
+    met: () => {
+      const line = MOVES.mixes.make(null, two[0].line, two[1].line, ALTERNATE);
+      own.tune.ctx.env.met = line;
+      goOn({ term: "met", line, by: { name: "is two that are one" }, step: apart(line, now.line), way: two[0].way }, { crowd: 9 });
+      return { two };
+    },
+  };
+  return words.map((word, i) => { const was = now, more = acts[word]?.(words[i + 1]); return { word, was, now, ...more }; });
+}
+
+/** The place of so many beats where two tunes differ most and both say something. */
+export function differ(a, b, beats) {
+  const places = Array.from({ length: Number(a.len) / beats }, (_, i) => { const [x, y] = [a, b].map((line) => line.slice(beats * i, beats * (i + 1))); return { at: beats * i, far: Math.min(x.events.length, y.events.length) < 2 ? 0 : apart(x, y) }; });
+  return places.reduce((x, y) => (y.far > x.far ? y : x)).at;
+}
+/** A story from a grammar: a word that is in it becomes one of its lines, until none is left. */
+export const spoken = (rand, grammar, word = "song") => (grammar[word] ? rand.pick(grammar[word]).split(" ").flatMap((w) => spoken(rand, grammar, w)) : [word]);
