@@ -207,20 +207,19 @@ export class Poly {
   }
 }
 
+/** What swells to `top` for so many samples and then dies away: `rise` and `end` are the parts of the way it goes each sample. */
+class Swell {
+  constructor(long, { rise, end, top = 1 }) { this.long = long; this.rise = rise; this.end = end; this.top = top; this.n = 0; this.amp = 0; }
+  next() { return (this.amp += this.n++ < this.long ? (this.top - this.amp) * this.rise : -this.amp * this.end); }
+}
 /**
- * A note of a `Poly` that swells to `top` while it is held and dies away once it
- * is let go: `rise` and `end` are the parts of the way it goes each sample.
- * `each(n, amp, L, R, i)` adds its `n`th sample to both sides at `i`.
+ * A note of a `Poly` that swells while it is held and dies away once it is let go.
+ * `play(env, L, R, from, to)` adds its samples: `env.n` counts them, and `env.next()`
+ * is how loud the next one is. (It has the loop, so that a loop calls nothing it cannot see.)
  */
-export function held(e, { rise, end, top = 1 }, each) {
-  let amp = 0, n = 0;
-  return { run(L, R, from, to) {
-    for (let i = from; i < to; i++, n++) {
-      amp += n < e.n ? (top - amp) * rise : -amp * end;
-      each(n, amp, L, R, i);
-    }
-    return n < e.n || amp > 1e-4;
-  } };
+export function held(e, shape, play) {
+  const env = new Swell(e.n, shape);
+  return { run(L, R, from, to) { play(env, L, R, from, to); return env.n < e.n || env.amp > 1e-4; } };
 }
 
 /** One of a list of kinds by its name, or an error that says which there are. */
