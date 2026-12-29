@@ -137,6 +137,7 @@ export default function breakcore(rand) {
     { tune: stack(theme, beneath(theme, way).loud(0.75)) },
   ]);
   let rushes = 0, turns = 0;
+  const winding = rand.int(0, 2);
   const [ways, outs] = [rand.shuffle(TURNS), rand.shuffle(RUSHES)];
   const drummed = (wild, tune = null, on = loop, off = other) => {
     const [g, h] = on === loop ? pairs[0] : pairs[1];
@@ -193,8 +194,8 @@ export default function breakcore(rand) {
       // The tune's first bar climbs, the tape goes round in shorter and shorter laps.
       *wound() {
         const times = seen.wound, laps = [4, 2, 1, 1 / 2].map((n) => loop.take(n).loop(M));
-        const drums = rand.pick(join(laps), join(laps[0], laps[1], bar("c2c2 c2c2 c3c3 c3c3"), bar("c4_ c6_ c8_ c16/_")), join(bar(joke), bar(joke), laps[2], bar(outs[rushes++ % outs.length])));
-        yield { name: times > 1 ? "wound up again" : "wound up", bars: 4, heat: 0.6 + 0.05 * times, over: M === 7 ? seven`v` : chords`v`, bed: M === 7 ? seven`v` : chords`v`, tune: fits(join([0, 1, 2, 4].map((n) => head.up(n))), chords`v`), drums, air: at("rise", 4), sweep: { drums: [0.45, 1] }, gap: rand.pick(1 / 2, 1, 2) };
+        const drums = [join(laps), join(laps[0], laps[1], bar("c2c2 c2c2 c3c3 c3c3"), bar("c4_ c6_ c8_ c16/_")), join(bar(joke), bar(joke), laps[2], bar(outs[rushes++ % outs.length]))][(winding + times) % 3];
+        yield { name: times > 1 ? "wound up again" : "wound up", bars: 4, heat: 0.6 + 0.05 * times, over: M === 7 ? seven`v` : chords`v`, bed: M === 7 ? seven`v` : chords`v`, tune: fits(join([0, 1, 2, 4].map((n) => head.up(n + times - 1))), chords`v`), drums, air: at("rise", 4), sweep: { drums: [0.45, 1] }, gap: rand.pick(1 / 2, 1, 2) };
       },
       // Somebody left the lid open.
       *toy() { yield { name: rand.pick("a small one", "somebody left the lid open", "very quietly"), bars: 4, heat: 0.36, over: way, toy: M === 7 ? theme : join(theme.take(8), theme.skip(24)), key: rand.chance(0.4) ? light : key, pace: [0.95, 0.62] }; },

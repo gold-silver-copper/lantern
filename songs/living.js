@@ -136,7 +136,7 @@ export default function living(rand) {
   return song({
     title: `${rand.pick("a", "the", "one", "every")} ${rand.pick("slow", "small", "second", "patient", "salt", "green", "moving", "borrowed", "restless", "seventh", "quiet", "glad", "unfinished")} ${rand.pick("animal", "river", "garden", "engine", "weather", "letter", "tooth", "tide", "window", "machine", "orchard", "mirror", "ladder", "season", "stranger", "question")}`,
     kind, bpm: rand.int(...k.bpm), key: `${tonic} ${mode}`,
-    players: { ...k.players, tune: lead, other: rand.pick(OTHERS)(), bed: rand.pick(BEDS)(), second: strings("violin", { level: -9, players: 5 }), air: sweeps({ level: -8 }) },
+    players: { ...k.players, tune: lead, other: rand.pick(OTHERS)(), bed: rand.pick(BEDS)(), second: strings("violin", { level: -9, players: 3 }), air: sweeps({ level: -8 }) },
     master: { loud: 0, room: 2.8, dark: 0.38, echo: 0.75, top: -2 },
   }, function* () {
     let i = 0;

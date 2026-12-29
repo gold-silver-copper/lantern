@@ -1,16 +1,18 @@
 // node test/lab/cut/mix.js GENRE N...: each song of `evening` and of now by turns,
-// from the sound: loudness by section, bands, and what it costs.
+// from the sound: loudness by section, bands, and what it costs. `was`, if it is
+// there, is the songs of `evening` with the players of now.
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { measure, mean } from "../../measure.js";
 
 const [genre, ...ns] = process.argv.slice(2);
 const load = async (root) => ({ ...(await import(`${root}/music/song.js`)), ...(await import(`${root}/engine/render.js`)), ex: (await import(`${root}/songs/${genre}.js`)).default });
-const sides = { evening: await load(resolve("../evening")), now: await load(resolve(".")) };
+const sides = { evening: await load(resolve("../evening")), ...(existsSync("../was") && { was: await load(resolve("../was")) }), now: await load(resolve(".")) };
 const row = (m) => `${m.bands.map((x) => x.toFixed(1).padStart(6)).join("")} | ${[m.level, m.punch, m.moved, m.range].map((x) => x.toFixed(1).padStart(6)).join("")}`;
-const av = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1), all = { evening: [], now: [] }, costs = { evening: [], now: [] };
+const av = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1), all = {}, costs = {}, wrote = {};
+for (const name of Object.keys(sides)) for (const x of [all, costs, wrote]) x[name] = [];
 
 // Writing, warm, by turns.
-const wrote = { evening: [], now: [] };
 for (let n = 1; n <= 60; n++) for (const [name, { ex, write, perform }] of Object.entries(sides)) {
   const t = performance.now();
   perform(write(ex, `${genre}/${n}`));
