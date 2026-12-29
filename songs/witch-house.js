@@ -129,7 +129,7 @@ const KINDS = {
     /** The tune with so many of its steps gone, the same ones in every bar. */
     const ruined = (n) => join(theme.bars().map((bar) => bar.filter((e) => !lost(n).some((s) => Math.floor(Number(e.at) * 4) === s || Math.floor(Number(e.at) * 2) === s / 2))));
     const blows = (n) => hits({ kick: Array.from({ length: 16 }, (_, i) => (lost(n).includes(i) ? "X" : "-")).join("") }), low = (n) => { const at = [...lost(n), 16].sort((a, b) => a - b), bar = (end) => notes(at.slice(0, -1).map((t, i, all) => `^1:${(at[i + 1] - t) / 4}!${end && i === all.length - 1 ? ">-12" : ""}`).join(" ")); return join(bar(false), bar(false), bar(false), bar(true)); };
-    const top = [hits({ hat: "x-x-x-x-x-x-x-x-" }), hats(rand, { busy: 0.5 }), hits({ hat: "xxxxxxxxxxxxxx44" }), hits({ ride: "x---x---x---x---" })], beat = (n, i) => stack(blows(n), counted(stack(hits({ clap: "--------X-------" }), top[i % 4]), hits({ clap: "X-33" }), 4).loop(32)), rot = rand.int(8, 18);
+    const top = [hits({ hat: "x-x-x-x-x-x-x-x-" }), hats(rand, { busy: 0.5 }), hits({ hat: "xxxxxxxxxxxxxx44" }), hits({ ride: "x---x---x---x---" })], beat = (n, i) => stack(blows(n).loop(32), counted(stack(hits({ clap: "--------X-------" }), top[i % 4]), hits({ clap: "X-33" }), 4).loop(32)), rot = rand.int(8, 18);
     const noise = tape(hits({ hat: "x-x-x-x-x-x-x-x-", ride: "x---x---x---x---" }), "break", { bpm: 80, worn: 1, room: 0.9 }).crush(rot), long_ = theme.filter((e) => Number(e.dur) >= 1);
     const holed = (n, name) => (i) => ({ name, bars: 8, heat: 0.78 + 0.024 * n, over, sings: "hook", hook: ruined(n), low: low(n), drums: beat(n, i + n), haze: n < 4 ? way : null, ghost: n > 2 ? long_ : null, hiss: noise, air: n < 3 ? long("boom", 32) : null });
     return {
