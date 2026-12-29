@@ -40,13 +40,13 @@ export const skin = (d, more = {}) => ({
 });
 /** A plate; hats have a second one (`touching`). */
 export const metal = (d, more = {}) => ({
-  d, send: d.send, takes: 3, down: 66, ...more,
+  d, send: d.send, takes: 3, down: 66, forces: [0.25, 0.5, 0.75, 1], ...more,
   make(rate, vel, seed) {
     const { d } = this, [L, R] = plate(rate, d, vel, seed, d.lasts);
     if (d.touching) chatter(L, R, rate, seed, { ...d.touching, gain: d.touching.gain * vel ** 0.5 });
     if (d.air) { const [gain, hz, t60, late = 0] = d.air; const y = new Float32Array(L.length); burst(y, y, rate, seed * 3, { low: hz * 0.7, high: hz * 1.5, t60, rise: 0.002, gain: gain * 0.5, at: late }); for (let i = 0; i < y.length; i++) { L[i] += y[i]; R[i] += y[i]; } }
     if (d.trash) for (const x of [L, R]) for (let i = 0; i < x.length; i++) x[i] = soft(x[i] * d.trash * vel) / (d.trash * vel) ** 0.7;
-    for (const x of [L, R]) heard(x, rate, [["high", d.cut ?? 60, 0.7]]);
+    for (const x of [L, R]) heard(x, rate, [["high", d.cut ?? 60, 0.7], ["shelf", 9000, 0.7, d.top ?? 0]]);
     return [L, R];
   },
 });
@@ -57,37 +57,37 @@ const both = (a, b, k) => (rate, vel, seed) => { const [x, y] = [a(rate, vel, se
 // ---- What was fitted ----
 const wired = (loud, more) => ({ loud, slack: 0.002, spring: 210, keeps: 0.3, even: 0.58, low: 500, high: 6200, lift: 0.006, body: 0, tune: 400, ...more });
 const F = {
-  snare: { hz: 197, ring: 0.244, damp: 0, air: 0.0226, at: 0.451, touch: 0.000571, tilt: -9, bend: 0.116, split: 0.00289, stick: [0.573, 556, 16000, 0.0032], chest: [0.0955, 78.6, 1970, 0.0493], wires: { loud: 18.8, slack: 0.0004, spring: 177, keeps: 0.544, even: 0.597, low: 250, high: 6230, lift: 0.009, body: -3.79, tune: 400 }, ears: [37.2, -1.53, 5.06, -6.33, -5.78], send: 0.286 },
+  snare: { more: 0.022, hz: 191, ring: 0.244, damp: 0, air: 0.0226, at: 0.376, touch: 0.000564, tilt: -9, bend: 0.166, split: 0.00722, stick: [0.0302, 154, 10400, 0.00774], chest: [0.145, 107, 4120, 0.0706], wires: { loud: 18.8, slack: 0.0004, spring: 177, keeps: 0.546, even: 0.584, low: 250, high: 6230, lift: 0.009, body: -1.74, tune: 477 }, ears: [38.7, -7.08, 5.72, -9, -7.35], send: 0.367 },
   kick: { hz: 54, ring: 0.42, damp: 0.9, air: 0.15, at: 0.14, touch: 0.002, slow: 0.35, tilt: 0, bend: 0.3, settle: 0.02, split: 0.003, stick: [0.6, 2500, 7000, 0.02], chest: [0.35, 80, 320, 0.09], ears: [32, 2, -8, -3, 3], send: 0.12, wide: 0.04, wires: wired(0.6, { slack: 0.006, lift: 0.004, tune: 300 }) },
-  tom: { hz: 108, ring: 1.61, damp: 0.227, air: 0, at: 0.185, touch: 0.0057, tilt: -5, bend: 0.4, split: 0.01, stick: [0.112, 299, 4930, 0.0239], chest: [0.264, 105, 898, 0.344], ears: [109, 0.0595, -9.49, -2.26, 3.14], send: 0.0815, wires: wired(0.6, { slack: 0.006, lift: 0.004, tune: 300 }) },
-  floor: { hz: 75.1, ring: 2.39, damp: 0.6, air: 0, at: 0.471, touch: 0.0058, tilt: -3.81, bend: 0.274, split: 0.0119, stick: [0.208, 2280, 3390, 0.0865], chest: [0.611, 90.9, 711, 0.243], ears: [152, 7.12, -7.92, -4.19, -4.81], send: 0.818, wires: wired(0.6, { slack: 0.006, lift: 0.004, tune: 300 }) },
-  hat: { of: 11, low: 60, gap: 22.3, direct: [-9.27, -10.9, -11.9, -11.5, -12.2, -14.6], fed: [-34, -28.4, -22.4, -15.2, -3.66, -0.502], ring: [0.34, 0.317, 0.36, 0.327, 0.254, 0.239], rise: 0.0039, climb: 0.63, soft: 2.73, stick: [5, 150, 800, 0.0183], touching: { gain: 0.00175, t60: 0.152, tight: 0.473, low: 1730, at: 373 }, send: 0.173, chaos: [0.95, 90] },
-  open: { of: 11, low: 244, gap: 24, direct: [-13, -16.5, -20.8, -16.9, -13.2, -6.31], fed: [-25.3, -15.5, -18, -16.1, -6, -8.55], ring: [0.94, 1.8, 2, 2.49, 1.71, 1.4], rise: 0.00536, climb: 0.573, soft: 9, stick: [2.08, 384, 9000, 0.008], touching: { gain: 0.0493, t60: 0.651, tight: 0.0241, low: 1500, at: 238 }, send: 0.725, chaos: [0.95, 90] },
-  foot: { of: 11, low: 330, gap: 30, direct: [-16, -18, -16, -10, -8, -8], fed: [-24, -24, -18, -10, -6, -6], ring: [0.3, 0.3, 0.28, 0.24, 0.2, 0.17], rise: 0.012, climb: 1, soft: 1, stick: [0.05, 300, 9000, 0.02], air: [1, 210, 0.05, 0.004], touching: { gain: 0.05, t60: 0.12, tight: 0.2, low: 3000, at: 330 }, send: 0.3, chaos: [0.95, 90] },
-  ride: { of: 21, low: 300, gap: 22, direct: [-22, -16, -18, -8, -8, -4], fed: [-24, -20, -22, -14, -16, -18], ring: [7, 6.5, 5.5, 4, 2, 0.8], rise: 0.03, climb: 1, soft: 1.5, stick: [1, 600, 14000, 0.02], send: 0.3, chaos: [0.6, 90] },
-  bell: { of: 21, low: 300, gap: 34, direct: [-16, -12, -10, 0, -6, -10], fed: [-34, -34, -30, -24, -26, -28], ring: [6, 6, 5, 3.4, 1.7, 0.7], rise: 0.03, climb: 1, soft: 2, stick: [1, 900, 12000, 0.012], send: 0.3, chaos: [0.3, 90] },
-  crash: { of: 17, low: 190, gap: 18.7, direct: [-12.1, -12, -13, -11, -13, -15], fed: [-13, -8, -3.89, 0, -6.54, -18.5], ring: [5, 6.1, 4.6, 3.45, 2.4, 1.2], rise: 0.0231, climb: 1.11, soft: 2.41, stick: [2.6, 150, 9000, 0.0353], send: 0.515, lasts: 4.6, chaos: [0.8, 90] },
-  china: { of: 19, low: 140, gap: 26.1, direct: [-21.5, -14.1, -7.67, -5.31, -6.98, -15.6], fed: [-28.7, -14, -2, -6.75, -15.7, -24.1], ring: [5.28, 3.51, 2.6, 2.73, 2.32, 0.855], rise: 0.003, climb: 0, soft: 0, stick: [0.891, 150, 800, 0.0763], trash: 3.58, send: 1.15, lasts: 3, chaos: [0.8, 90] },
-  rim: { hz: 430, ring: 0.12, damp: 0.1, air: 0, at: 0.6, touch: 0.0003, tilt: 0, bend: 0, split: 0.02, stick: [0.8, 700, 6000, 0.05], chest: [0.4, 300, 2500, 0.09], ears: [90, 0, 0, 0, 0], send: 0.35 },
-  field: { hz: 170, ring: 0.7, damp: 0.5, air: 0.05, at: 0.5, touch: 0.0008, tilt: -2, bend: 0.05, split: 0.006, stick: [0.2, 500, 5000, 0.006], chest: [0.3, 120, 1700, 0.35], wires: wired(16), ears: [45, 0, 1, -2, -4], send: 0.5 },
-  bass: { hz: 60, ring: 3.2, damp: 0.6, air: 0.1, at: 0.3, touch: 0.004, slow: 0.4, tilt: -2, bend: 0.03, split: 0.006, stick: [0.05, 300, 2500, 0.05], chest: [0.1, 80, 500, 0.4], ears: [24, 0, 0, 0, 0], send: 0.5 },
-  kettle: { ring: 2.6, touch: 0.002, slow: 0.55, thump: 1, tilt: -1, bend: 0.006, high: 1.5, sheen: 0.3, thud: [0.08, 150, 1800, 0.1], ears: [30, 0, 0, -2, 0], send: 0.45 },
-  pair: { of: 31, low: 170, gap: 18, direct: [-14, -14, -16, -14, -15, -13], fed: [-16, -10, -8, 0, -2, -4], ring: [4.5, 4.6, 4.4, 3.8, 2.4, 1.2], rise: 0.03, climb: 1.4, soft: 3, stick: [0.2, 300, 12000, 0.1], air: [1, 200, 0.12, 0.012], send: 0.5, lasts: 5, chaos: [0.95, 90] },
-  suspended: { of: 33, low: 320, gap: 21, direct: [-6, -4, -12, -22, -32, -36], fed: [-14, -8, -4, 2, -8, -20], ring: [8, 8, 7.5, 6, 3.5, 1.6], rise: 0.15, climb: 2, soft: 5, stick: [0.02, 200, 3000, 0.03], send: 0.5, lasts: 6, chaos: [0.6, 90] },
-  tam: { of: 41, low: 62, gap: 13, high: 9000, direct: [-4, -8, -16, -26, -36, -44], fed: [-4, -2, -4, -8, -18, -34], ring: [20, 14, 9, 5, 2.4, 1], rise: 0.35, climb: 1.6, soft: 4, stick: [0.03, 80, 900, 0.08], send: 0.6, lasts: 9, chaos: [0.6, 90] },
-  tambourine: { pairs: 14, bounce: 0.55, first: 0.004, wait: 0.017, long: 0.3, dark: 0, skin: 0.5, skinHz: 450, low: 4000, thick: 1, send: 0.4 },
-  triangle: { hush: 1, tilt: 0, low: 0, bright: 2.5, tick: 0.05, send: 0.4 },
-  conga: { hz: 160, ring: 0.9, damp: 0.8, air: 0.1, at: 0.5, touch: 0.0014, slow: 0.4, tilt: -4, bend: 0.03, split: 0.006, stick: [0.2, 700, 5000, 0.02], chest: [0.1, 90, 900, 0.09], ears: [40, 0, 0, 0, 0], send: 0.3 },
+  tom: { more: 0.6, hz: 108, ring: 1.61, damp: 0.227, air: 0.064, at: 0.325, touch: 0.0057, tilt: -5, bend: 0.345, split: 0.01, stick: [0.112, 367, 4930, 0.0239], chest: [0.264, 239, 898, 0.344], ears: [109, 0.71, -8.15, -2.02, 0.97], send: 0.03, wires: { loud: 0.389, slack: 0.00944, spring: 113, keeps: 0.3, even: 0.517, low: 500, high: 3640, lift: 0.004, body: 1.45, tune: 150 } },
+  floor: { more: 2.95, hz: 75.1, ring: 2.39, damp: 0.629, air: 0, at: 0.471, touch: 0.0058, tilt: -3.81, bend: 0.274, split: 0.0119, stick: [0.208, 2280, 3390, 0.0865], chest: [0.611, 285, 711, 0.243], ears: [160, 7.77, -7.92, -6.12, -6.98], send: 0.818, wires: { loud: 0.202, slack: 0.006, spring: 652, keeps: 0.3, even: 0.586, low: 762, high: 6200, lift: 0.0015, body: 0, tune: 150 } },
+  hat: { top: 4, of: 11, low: 60, gap: 22.7, direct: [-9.27, -10.9, -12.9, -12.8, -12.2, -9.04], fed: [-34, -28.4, -22, -15.5, -8.92, -2.82], ring: [0.388, 0.259, 0.267, 0.374, 0.295, 0.239], rise: 0.003, climb: 0.893, soft: 2.06, stick: [0.0144, 250, 1010, 0.0119], touching: { gain: 0.00559, t60: 0.05, tight: 0, low: 2910, at: 875 }, send: 0.337, chaos: [0.999, 400] },
+  open: { top: 3.5, of: 11, low: 244, gap: 25, direct: [-13, -16.5, -20.8, -18.1, -13.1, -6.31], fed: [-20.2, -15.5, -11.8, -9.1, -6, -8.87], ring: [1.15, 1.8, 2.38, 2.49, 1.71, 1.4], rise: 0.003, climb: 1.5, soft: 5, stick: [0.003, 218, 7600, 0.00738], touching: { gain: 0.0877, t60: 0.695, tight: 0, low: 1660, at: 238 }, send: 0.472, chaos: [0.606, 400] },
+  foot: { of: 11, low: 285, gap: 35.8, direct: [-15.6, -17.8, -16, -10.5, -4.84, -1.6], fed: [-24.8, -18.4, -9.83, -1.18, -0.623, 1.38], ring: [0.491, 0.259, 0.205, 0.266, 0.296, 0.272], rise: 0.0513, climb: 0, soft: 3.11, stick: [0.00447, 171, 1450, 0.003], air: [6, 210, 0.0888, 0.00604], touching: { gain: 0.00204, t60: 3, tight: 0.574, low: 1680, at: 733 }, send: 0.555, chaos: [0.755, 400] },
+  ride: { top: 3, of: 21, low: 300, gap: 41.3, direct: [-0.628, -14.6, -18, -10.2, -2.98, -4], fed: [-36, -25.7, -18.8, -17.2, -16, -16.1], ring: [21, 8.75, 5.5, 4, 1.59, 0.677], rise: 0.003, climb: 1.57, soft: 0, stick: [1, 150, 14000, 0.0214], send: 1.04, chaos: [0.283, 75.8] },
+  bell: { of: 21, low: 300, gap: 25.9, direct: [1.38, -16.9, -6.48, 8, 0.683, -0.725], fed: [-30.6, -30, -29.7, -30.2, -28.3, -28], ring: [8.05, 4.95, 3.09, 1.45, 0.635, 0.21], rise: 0.018, climb: 3, soft: 4.83, stick: [1, 150, 6830, 0.0519], send: 0.244, chaos: [0.0965, 81.2] },
+  crash: { top: 4, of: 17, low: 185, gap: 17.6, direct: [-12.1, -12, -13, -11, -13, -15], fed: [-13, -8, -3.89, -0.434, -6.54, -18.5], ring: [6, 6.1, 2.76, 3.45, 3.24, 0.627], rise: 0.0105, climb: 0.36, soft: 1.99, stick: [2.6, 150, 9000, 0.0571], send: 1.02, lasts: 5, chaos: [0.999, 142] },
+  china: { top: 3, of: 19, low: 146, gap: 23.1, direct: [-19.8, -14.1, -7.67, -5.31, -6.98, -15.6], fed: [-28.7, -17.3, -3, -6.75, -15.5, -24.1], ring: [3.72, 3.18, 3.2, 3.03, 1.83, 2.12], rise: 0.0032, climb: 0.24, soft: 3.08, stick: [0.467, 157, 800, 0.1], trash: 4.03, send: 0.532, lasts: 5, chaos: [0.624, 164] },
+  rim: { more: 0.233, hz: 301, ring: 0.198, damp: 0.27, air: 0, at: 0.405, touch: 0.0002, tilt: -6.69, bend: 0.0656, split: 0.0129, stick: [1.48, 6000, 5000, 0.15], chest: [2.07, 165, 1860, 0.122], ears: [28.8, 8, -0.251, -8.66, -9.28], send: 0.902 },
+  field: { more: 0.02, hz: 119, ring: 0.482, damp: 0.502, air: 0, at: 0.5, touch: 0.00119, tilt: -9, bend: 0.158, split: 0.00689, stick: [0.00532, 244, 3200, 0.00794], chest: [0.3, 60, 1700, 0.35], wires: { loud: 10.1, slack: 0.00107, spring: 131, keeps: 0.584, even: 0.623, low: 313, high: 5200, lift: 0.00872, body: 0.155, tune: 154 }, ears: [15.6, 0.65, 3.21, -0.691, -2.9], send: 0.668 },
+  bass: { more: 0.6, hz: 68.5, ring: 3.07, damp: 0.59, air: 0.0606, at: 0.373, touch: 0.00398, slow: 0.439, tilt: -2.38, bend: 0.0998, split: 0.00784, stick: [0.00814, 150, 847, 0.0119], chest: [0.207, 74.8, 500, 0.0638], ears: [19.2, -1.08, -12, 2.04, -3.84], send: 1.01 },
+  kettle: { ring: 1.41, touch: 0.000263, slow: 1.2, thump: 0.133, tilt: 0.471, bend: 0.285, high: 1.55, sheen: 0.654, thud: [0.0299, 80, 3050, 0.3], ears: [83.9, 8, -3.24, 1.74, 9], send: 0.475 },
+  pair: { of: 31, low: 257, gap: 18, direct: [-7.72, -14.6, -16, -19.6, -26, -34.1], fed: [-11.6, -8.77, -1.78, 8, 6.55, 4.16], ring: [4.5, 4.6, 4.4, 3.8, 2.02, 1.2], rise: 0.0173, climb: 0.64, soft: 2.79, stick: [0.518, 150, 800, 0.1], air: [5.29, 140, 0.12, 0.02], send: 0.5, lasts: 5, chaos: [0.967, 20] },
+  suspended: { of: 33, low: 303, gap: 45, direct: [-6, 8, -22.1, -35.1, -32.4, -45], fed: [4.41, -2.25, 0.0966, 4.8, -8, -28.5], ring: [8.96, 6.53, 7.5, 6, 4.45, 3.9], rise: 0.153, climb: 2.32, soft: 7.09, stick: [0.003, 150, 1760, 0.003], send: 1.49, lasts: 6, chaos: [0.999, 400] },
+  tam: { of: 41, low: 67.4, gap: 13, high: 9450, direct: [-4.29, 5, -16, -35, -45, -45], fed: [-4, -4.84, -4, -8, -18, -31.1], ring: [13.4, 12.7, 9, 5, 2.4, 1], rise: 0.213, climb: 2.84, soft: 4, stick: [0.0296, 150, 800, 0.065], send: 0.867, lasts: 9, chaos: [0, 29.6] },
+  tambourine: { bright: 5.25, pairs: 15.8, bounce: 0.828, first: 0.00461, wait: 0.021, long: 0.11, dark: -0.0282, skin: 1.73, skinHz: 284, low: 4090, thick: 1.25, send: 0.0946 },
+  triangle: { hush: 0.689, tilt: 9, low: -5.52, bright: 3.06, tick: 0.002, send: 1.28 },
+  conga: { more: 0.0356, hz: 154, ring: 0.27, damp: 0.421, air: 0.0244, at: 0.614, touch: 0.00234, slow: 0.242, tilt: -5.5, bend: 0, split: 0.000919, stick: [0.0246, 5900, 5110, 0.0812], chest: [0.268, 60, 718, 0.167], ears: [17.8, 1.74, -0.25, -9, 5.43], send: 0.902 },
   slap: { hz: 215, ring: 0.3, damp: 0.3, air: 0.1, at: 0.85, touch: 0.0003, tilt: 1, bend: 0.02, split: 0.01, stick: [1.4, 1500, 8000, 0.05], chest: [0.3, 300, 2500, 0.08], ears: [70, 0, 0, 0, 0], send: 0.35 },
-  davul: { hz: 66, ring: 1.3, damp: 0.6, air: 0.15, at: 0.3, touch: 0.002, slow: 0.4, tilt: -1, bend: 0.06, split: 0.006, stick: [0.2, 400, 3500, 0.02], chest: [0.2, 90, 900, 0.15], ears: [30, 0, 0, 0, 0], send: 0.4 },
-  frame: { hz: 90, ring: 2.2, damp: 0.6, air: 0.25, at: 0.6, touch: 0.0014, slow: 0.4, tilt: -1, bend: 0.04, split: 0.008, stick: [0.2, 700, 5000, 0.02], chest: [0.1, 200, 1500, 0.1], ears: [35, 0, 0, 0, 0], send: 0.35 },
-  doum: { hz: 128, ring: 1, damp: 1, air: 0.1, at: 0.15, touch: 0.0016, slow: 0.4, tilt: -2, bend: 0.03, split: 0.004, stick: [0.15, 700, 4000, 0.02], chest: [0.15, 90, 700, 0.07], ears: [45, 0, 0, 0, 0], send: 0.3 },
-  tek: { hz: 380, ring: 0.3, damp: 0.5, air: 0.05, at: 0.85, touch: 0.0004, tilt: 0, bend: 0.01, split: 0.012, stick: [0.4, 1500, 8000, 0.03], chest: [0.2, 400, 2500, 0.08], ears: [90, 0, 0, 0, 0], send: 0.35 },
-  claps: { many: 9, spread: 0.028, dull: 1, t60: 0.045 },
-  shaker: { long: 0.05, hz: 3200, width: 3, tick: 0.012, crisp: 0.5 },
-  breakSnare: { hz: 197, ring: 0.36, damp: 0.149, air: 0, at: 0.284, touch: 0.000891, tilt: -9, bend: 0.06, split: 0.006, stick: [3.88, 256, 11900, 0.003], chest: [0.12, 290, 2010, 0.16], wires: { loud: 11.1, slack: 0.000654, spring: 224, keeps: 0.3, even: 0.632, low: 250, high: 5250, lift: 0.009, body: -6.62, tune: 400 }, ears: [72.6, 3.06, -0.435, -8.5, -5.82], send: 0.0461 },
-  metalKick: { hz: 43.4, ring: 0.291, damp: 0.835, air: 0, at: 0.319, touch: 0.00176, slow: 0.329, tilt: -0.678, bend: 0.00472, settle: 0.08, split: 0.000706, stick: [0.206, 150, 2360, 0.036], chest: [0.425, 60, 792, 0.182], ears: [15, 1.97, -12, -9, 0.428], send: 0.269, wide: 0.04, wires: wired(0.6, { slack: 0.006, lift: 0.004, tune: 300 }) },
-  metalSnare: { hz: 187, ring: 0.236, damp: 0.139, air: 0.0231, at: 0.269, touch: 0.0002, tilt: -8.17, bend: 0.0455, split: 0.00546, stick: [0.0237, 979, 5220, 0.00594], chest: [0.12, 610, 2870, 0.156], wires: { loud: 13.7, slack: 0.00171, spring: 210, keeps: 0.369, even: 0.578, low: 250, high: 6170, lift: 0.00608, body: -6.33, tune: 439 }, ears: [115, -5.66, 5.45, -5.57, -4.08], send: 0.341 },
+  davul: { more: 0.481, hz: 70.7, ring: 0.39, damp: 0.518, air: 0, at: 0.02, touch: 0.00236, slow: 1.2, tilt: -0.105, bend: 0.101, split: 0.00246, stick: [0.0686, 641, 1470, 0.0217], chest: [0.0676, 683, 1490, 0.337], ears: [157, 4.69, -9.74, -1.46, -4.56], send: 0.7 },
+  frame: { more: 0.709, hz: 89.9, ring: 1.57, damp: 0.6, air: 0.154, at: 0.109, touch: 0.000863, slow: 0.05, tilt: -0.705, bend: 0.17, split: 0.0242, stick: [0.0169, 361, 16000, 0.00843], chest: [0.114, 294, 3370, 0.223], ears: [114, 1.97, -12, -1.29, 1.14], send: 0.545 },
+  doum: { more: 0.0265, hz: 143, ring: 1.15, damp: 1.73, air: 0.4, at: 0.24, touch: 0.000629, slow: 0.05, tilt: -9, bend: 0.03, split: 0.0186, stick: [0.15, 1580, 1560, 0.0337], chest: [0.135, 60, 1190, 0.171], ears: [77.8, -1.17, -12, -0.0934, 2.67], send: 0.0453 },
+  tek: { more: 1.79, hz: 268, ring: 0.265, damp: 0.308, air: 0.144, at: 0.797, touch: 0.000818, tilt: 0.867, bend: 0.0413, split: 0.00153, stick: [1.29, 4920, 16000, 0.00937], chest: [0.232, 772, 6000, 0.0385], ears: [103, 8, -3.64, -4.13, -7.74], send: 0.317 },
+  claps: { many: 16, spread: 0.046, dull: 0.847, t60: 0.15 },
+  shaker: { long: 0.0462, hz: 5170, width: 1.5, tick: 0.282, crisp: 0.25 },
+  breakSnare: { more: 0.605, hz: 197, ring: 0.355, damp: 0.132, air: 0, at: 0.255, touch: 0.000891, tilt: -9, bend: 0.0394, split: 0.006, stick: [4.18, 256, 4590, 0.00599], chest: [0.161, 287, 2010, 0.126], wires: { loud: 10.5, slack: 0.00377, spring: 173, keeps: 0.272, even: 0.685, low: 250, high: 4970, lift: 0.00878, body: -8, tune: 400 }, ears: [71.5, 2.23, 0.943, -8.88, -5.26], send: 0.03 },
+  metalKick: { more: 0.02, hz: 43.4, ring: 0.291, damp: 0.737, air: 0, at: 0.344, touch: 0.00176, slow: 0.425, tilt: -0.678, bend: 0.00472, settle: 0.0424, split: 0.00161, stick: [0.249, 515, 2360, 0.036], chest: [0.523, 71.6, 792, 0.182], ears: [15, 2.39, -12, -8.86, 0.159], send: 0.269, wide: 0.04, wires: { loud: 0.6, slack: 0.00181, spring: 453, keeps: 0.554, even: 0.487, low: 284, high: 6200, lift: 0.00381, body: -4.89, tune: 485 } },
+  metalSnare: { more: 0.628, hz: 183, ring: 0.236, damp: 0.139, air: 0.0231, at: 0.254, touch: 0.000203, tilt: -8.64, bend: 0.0455, split: 0.00546, stick: [0.0237, 974, 5810, 0.00645], chest: [0.12, 610, 2680, 0.156], wires: { loud: 12.8, slack: 0.00257, spring: 181, keeps: 0.37, even: 0.559, low: 250, high: 6240, lift: 0.00663, body: -5.6, tune: 439 }, ears: [131, -5.45, 5.25, -5.17, -3.25], send: 0.343 },
 };
 
 /** A crowd's hands: each a hollow between two palms that rings once (Repp 1987: from 700 to 2300 Hz, by how they are held). */
@@ -121,7 +121,7 @@ const times = (k) => (v) => (Array.isArray(v) ? v.map((x) => x * k) : v * k);
 
 // ---- Where they sit, for whoever plays them ----
 const SIDE = { hat: 0.3, open: 0.3, foot: 0.3, ride: -0.35, bell: -0.32, crash: 0.38, china: -0.45, tom: 0.22, floor: -0.35, rim: 0.05 };
-const GAIN = { kick: 0.42, snare: 0.38, ghost: 0.3, rim: 0.14, hat: 0.075, open: 0.095, foot: 0.06, ride: 0.07, bell: 0.08, crash: 0.155, china: 0.18, tom: 0.27, floor: 0.3 };
+const GAIN = { kick: 0.42, snare: 0.38, ghost: 0.3, rim: 0.14, hat: 0.083, open: 0.12, foot: 0.06, ride: 0.08, bell: 0.085, crash: 0.175, china: 0.2, tom: 0.27, floor: 0.3 };
 /** The drums all rock kits have, from what they are made of. */
 const rock = (name, d, gains = {}) => {
   const g = (hit) => ({ gain: (gains[hit] ?? 1) * GAIN[hit], side: SIDE[hit] ?? 0 });
@@ -129,24 +129,24 @@ const rock = (name, d, gains = {}) => {
     kick: skin(d.kick, { ...g("kick"), takes: 5, group: "kick", stops: 0.03 }),
     snare: skin(d.snare, { ...g("snare"), takes: 6, gated: true }), ghost: skin(d.ghost ?? from(d.snare, { at: 0.55 }), { ...g("ghost"), takes: 5 }),
     rim: skin(d.rim ?? F.rim, g("rim")), tom: skin(d.tom, g("tom")), floor: skin(d.floor, g("floor")),
-    hat: metal(d.hat, { ...g("hat"), takes: 5, group: "hat", stops: 0.05 }), open: metal(d.open, { ...g("open"), group: "hat", stops: 0.05 }), foot: metal(d.foot, { ...g("foot"), group: "hat", stops: 0.05 }),
-    ride: metal(d.ride, g("ride")), bell: metal(d.bell, g("bell")), crash: metal(d.crash, { ...g("crash"), takes: 2 }), china: metal(d.china, { ...g("china"), takes: 2 }),
+    hat: metal(d.hat, { ...g("hat"), takes: 5, group: "hat", stops: 0.05 }), open: metal(d.open, { ...g("open"), takes: 2, group: "hat", stops: 0.05 }), foot: metal(d.foot, { ...g("foot"), group: "hat", stops: 0.05 }),
+    ride: metal(d.ride, g("ride")), bell: metal(d.bell, { ...g("bell"), takes: 2 }), crash: metal(d.crash, { ...g("crash"), takes: 2 }), china: metal(d.china, { ...g("china"), takes: 2 }),
   };
 };
 const plates = { hat: F.hat, open: F.open, foot: F.foot, ride: F.ride, bell: F.bell, crash: F.crash, china: F.china };
 
 /** Thin and cold: a small snare cranked up, a damped kick that is mostly its beater, no lows from any microphone. */
 const cold = {
-  kick: from(F.metalKick ?? F.kick, { hz: 58, ring: times(0.7), ears: [55, -2, -9, 1, 5], send: 0.16 }),
-  snare: from(F.metalSnare ?? F.snare, { hz: times(1.32), ring: times(0.7), ears: ([low, a, b, c, d]) => [150, a - 4, b - 1, c + 2, d + 2], send: 0.7 }),
+  kick: from(F.metalKick, { hz: 58, ring: times(0.7), ears: [55, -2, -9, 1, 5], send: 0.16 }),
+  snare: from(F.metalSnare, { hz: times(1.32), ring: times(0.7), ears: ([low, a, b, c, d]) => [150, a - 4, b - 1, c + 2, d + 2], send: 0.7 }),
   rim: F.rim, tom: from(F.tom, { hz: times(1.12), ears: ([, a, b, c, d]) => [85, a - 2, b, c + 1, d + 2], send: 0.6 }), floor: from(F.floor, { hz: times(1.1), ears: ([, a, b, c, d]) => [70, a - 2, b, c + 1, d + 2], send: 0.6 }),
   hat: from(F.hat, { cut: 400, send: 0.5 }), open: from(F.open, { cut: 400, send: 0.5 }), foot: from(F.foot, { cut: 200, send: 0.5 }),
   ride: from(F.ride, { cut: 400, send: 0.5 }), bell: from(F.bell, { cut: 400, send: 0.5 }), crash: from(F.crash, { cut: 350, send: 0.55 }), china: from(F.china, { cut: 300, send: 0.55 }),
 };
 /** Big: heads low and slack for their pitch, pressed hard into a desk. */
 const huge = {
-  kick: from(F.metalKick ?? F.kick, { hz: 52, ring: times(1.15), bend: 0.9, settle: 0.022, drive: 2.2, ears: ([, a, b, c, d]) => [28, a + 3, b, c, d + 1], send: 0.02 }),
-  snare: from(F.metalSnare ?? F.snare, { ring: times(1.25), drive: 2.4, ears: ([low, a, b, c, d]) => [70, a, b + 2, c, d], send: 1 }),
+  kick: from(F.metalKick, { hz: 52, ring: times(1.15), bend: 0.9, settle: 0.022, drive: 2.2, ears: ([, a, b, c, d]) => [28, a + 3, b, c, d + 1], send: 0.02 }),
+  snare: from(F.metalSnare, { ring: times(1.25), drive: 2.4, ears: ([low, a, b, c, d]) => [70, a, b + 2, c, d], send: 1 }),
   rim: F.rim, tom: from(F.tom, { hz: times(0.86), drive: 1.6, send: 0.12 }), floor: from(F.floor, { hz: times(0.82), drive: 1.6, send: 0.12 }),
   hat: from(F.hat, { cut: 500, send: 0.06 }), open: from(F.open, { cut: 500, send: 0.08 }), foot: from(F.foot, { cut: 200, send: 0.06 }), ride: from(F.ride, { cut: 400, send: 0.1 }), bell: from(F.bell, { cut: 400, send: 0.1 }), crash: from(F.crash, { cut: 200, send: 0.25 }), china: from(F.china, { cut: 200, send: 0.25 }),
 };
@@ -154,8 +154,8 @@ const huge = {
 export { F };
 export const KITS = {
   studio: { room: { seconds: 0.55, size: 0.36, dark: 0.35, much: 1 }, hits: rock("studio", { ...F, ...plates }) },
-  metal: { room: { seconds: 0.7, size: 0.5, dark: 0.3, much: 1, squash: 0 }, hits: rock("metal", { ...F, ...plates, kick: F.metalKick ?? F.kick, snare: F.metalSnare ?? F.snare }) },
-  break: { room: { seconds: 0.4, size: 0.34, dark: 0.35, much: 1 }, hits: rock("break", { ...F, ...plates, snare: F.breakSnare ?? F.snare }) },
+  metal: { room: { seconds: 0.7, size: 0.5, dark: 0.3, much: 1, squash: 0 }, hits: rock("metal", { ...F, ...plates, kick: F.metalKick, snare: F.metalSnare }) },
+  break: { room: { seconds: 0.4, size: 0.34, dark: 0.35, much: 1 }, hits: rock("break", { ...F, ...plates, snare: F.breakSnare }) },
   march: { room: { seconds: 1.1, size: 0.7, dark: 0.35, much: 1 }, hits: {
     snare: skin(F.field, { gain: 0.34, takes: 6 }), bass: skin(F.bass, { gain: 0.36 }),
     timpani: { d: F.kettle, send: 0.45, gain: 0.34, pitch: 48, takes: 3, make(rate, vel, seed, midi) { return sides(recorded(kettle(rate, 440 * 2 ** ((midi - 69) / 12), this.d, vel, seed), rate, this.d), rate, 0.1, seed); } },

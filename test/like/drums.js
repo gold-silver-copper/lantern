@@ -88,6 +88,7 @@ export default [
   row("tambourine", march, "tambourine", 0.82, [P + "Tamb1-Hit_v2_rr1_Sum.wav", C + "Tambourine 2/Tamb2_Hit_v2_rr2_Mid.wav", I + "tambourine1.normal.ff.aif", I + "tambourine2.normal.ff.aif", I + "tambourine3.normal.ff.aif"]),
   row("triangle", march, "triangle", 0.82, [P + "Triangle3-Hit_v2_rr1_Sum.wav", P + "Triangle6-Hit_v2_rr1_Sum.wav", C + "Triangles/Triangle1_Hit_v2_rr1_Mid.wav", I + "6triangle.ff.aif", I + "8triangle.ff.aif"]),
   row("conga", hand, "conga", 0.72, [P + "Conga-HitN_v3_rr1_Sum.wav", P + "Quinto-HitN_v3_rr1_Sum.wav", V + "other/ethnic/congo/open/ethnicHighOpen_hit_f_1.wav", V + "other/ethnic/congo/open/ethnicLowOpen_hit_f_1.wav"]),
+  row("conga p", hand, "conga", 0.36, [P + "Conga-HitN_v1_rr1_Sum.wav", P + "Quinto-HitN_v1_rr1_Sum.wav", V + "other/ethnic/congo/open/ethnicLowOpen_hit_pp_1.wav"]),
   row("davul", hand, "davul", 0.9, [V + "other/ethnic/giant/mallet/EthnicLargeMallet_hit_ff_1.wav", C + "Tom 2/Mallet/TomL_HitM_v4_rr1_Mid.wav", V + "bass/bdrum_muted_mf_1.wav"]),
   row("frame", hand, "frame", 0.9, [C + "Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav", C + "Frame Drum/HDrumS_Hit_v3_rr1_Sum.wav", V + "other/ethnic/giant/hand/EthnicLargeHand_hit_ff_1.wav"]),
   row("darbuka", hand, "darbuka", 1, [C + "Darbuka/Darbuka_1_hit_vl2_rr1.wav", C + "Darbuka/Darbuka_1_hit_vl1_rr1.wav"]),
