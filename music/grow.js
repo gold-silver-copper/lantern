@@ -169,11 +169,14 @@ export function singable(x) {
  * `good` says how well a line does, `apart` how far two of them are from each other (0 to 1), where
  * more than time and pitch counts: a growl's mouth, a cut's text. `habits`, a Map from a rule's name to how often it was
  * used, may be one for several voices: what one has done the others are the likelier to do.
+ * So may `learnt`, the rules that were born: hand it to another life, or to the same voice's
+ * after the turning point, and that begins with what this one found out.
  */
-export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, most = 18, tries = 28, habits = new Map() }) {
-  const ctx = { env, way, moves }, known = new Map(), all = [...rules], first = made(start, ctx, known), life = [{ term: start, line: first, by: null, step: 0, far: 0 }];
+export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, most = 18, tries = 28, habits = new Map(), learnt = [] }) {
+  const ctx = { env, way, moves }, known = new Map(), first = made(start, ctx, known), life = [{ term: start, line: first, by: null, step: 0, far: 0 }];
   for (let k = 1; k < many; k++) {
     const last = life.at(-1), wants = (reach * k) / (many - 1);
+    const all = [...rules, ...learnt];
     let best = null;
     for (let i = 0; i < tries; i++) {
       const rule = rand.pick(all), term = rewritten(rand, last.term, rule, moves);
@@ -190,7 +193,7 @@ export function grown(rand, start, { env, way = null, moves = MOVES, rules = RUL
     life.push({ ...next, by: by.name });
     habits.set(by.name, (habits.get(by.name) ?? 0) + 1);
     // What it has just learned it may do again, in one breath; and take back.
-    for (const more of [before && before !== by && !by.both && !before.both && joined(before, by), undone(by)]) if (more && !all.some((r) => r.name === more.name)) all.push(more);
+    for (const more of [before && before !== by && !by.both && !before.both && joined(before, by), undone(by)]) if (more && !all.some((r) => r.name === more.name)) learnt.push(more);
   }
   return life;
 }

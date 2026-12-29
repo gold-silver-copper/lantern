@@ -49,6 +49,14 @@ test("each step can be followed, and it gets far", () => {
   }
 });
 
+test("what one life has learnt another can begin with", () => {
+  const learnt = [], habits = new Map();
+  grown(random("one"), "tune", { env: { tune }, way, many: 9, learnt, habits });
+  assert.ok(learnt.length > 0 && learnt.every((r) => (r.both || r.from) && !RULES.includes(r)));
+  const names = new Set(learnt.map((r) => r.name)), after = Array.from({ length: 40 }, (_, i) => grown(random(`two/${i}`), "tune", { env: { tune }, way, many: 7, learnt: [...learnt], habits }));
+  assert.ok(after.some((life) => life.some((x) => names.has(x.by))), "it is used");
+});
+
 test("the same seed is the same life, and every move is used", () => {
   const two = [0, 1].map(() => grown(random("twin"), "tune", { env: { tune }, way, many: 8 }).map((x) => x.term));
   assert.deepEqual(...two);
