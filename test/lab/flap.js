@@ -8,7 +8,7 @@ import { guitar, reese, wobble } from "../../players/index.js";
 const poles = (y, f, high) => { const c = 1 - Math.exp((-2 * Math.PI * f) / 48000); for (let r = 0; r < 2; r++) { let s = 0; y = y.map((v) => { s += (v - s) * c; return high ? v - s : s; }); } return y; };
 const RIFF = riff("X-xx--x-3-x-X--. 0-------5-------"), WUB = notes`1:1*2 1:1*3 3:1*4 1:1*1 | 5:2*6 4:1*3 1:1*2`;
 function flap(player, x) {
-  const made = song({ bpm: 140, key: "f# minor", players: { x: { ...player, room: -60, echo: -60, duck: 0, cut: 20 } } }, function* () { yield { bars: 2, heat: 0.85, x }; }), score = perform(made), n = score.sounding;
+  const made = song({ bpm: 140, key: `${process.argv[2] ?? "f#"} minor`, players: { x: { ...player, room: -60, echo: -60, duck: 0, cut: 20 } } }, function* () { yield { bars: 2, heat: 0.85, x }; }), score = perform(made), n = score.sounding;
   const L = new Float32Array(n), R = new Float32Array(n);
   new Renderer(score, made).fill(L, R);
   const mid = poles(poles(Float64Array.from(L), 300, true), 3000, false).map(Math.abs), env = poles(mid, 180, false), slow = poles(env, 20, false);
