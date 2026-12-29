@@ -1,9 +1,9 @@
 // What a club asks of a writer: a hook made of one cell and the chords that fit
-// it, hats that say something, growls that speak in sentences, and who is left
-// standing when a scene ends.
+// it, hats that say something, growls that speak in sentences, and scenes that
+// know how often they have been and who is left standing at their end.
 
 import { best, trade } from "./compose.js";
-import { Phrase, hits, join, notes, rest } from "./phrase.js";
+import { Phrase, hits, join, notes, rest, stack } from "./phrase.js";
 import { readKey } from "./song.js";
 import { q } from "./time.js";
 
@@ -87,7 +87,7 @@ export function hook(rand, ways, { cells, plan, key, middle = 5 }) {
   return { hook: phrased(notes(bars.map((bar) => bar.map((n) => `${n.degree ?? "-"}:${spell(n.long)}`).join(" ")).join(" | "))), way };
 }
 /** As somebody would play it: a bar leans on its first note and on its highest, what is quick goes by, and its last word is let fall. */
-export const phrased = (line) => line.map((e, i, all) => {
+const phrased = (line) => line.map((e, i, all) => {
   const bar = all.filter((x) => Math.floor(x.at / 4) === Math.floor(e.at / 4)), high = Math.max(...bar.map((x) => x.degree));
   const lean = e === bar[0] || (e.degree === high && e.degree !== bar[0].degree) ? 0.12 : e.at.d > 1 && e.dur < 1 ? -0.1 : 0;
   return { ...e, vel: 0.75 + lean - (bar.length > 2 && e === bar.at(-1) && e.degree !== high ? 0.08 : 0) };
@@ -123,28 +123,18 @@ export function holes(line, least = 1) {
   }
   return out;
 }
-/** Something said in every other hole of a line, the first at `from`: cut to fit, and silent else. */
-export function inHoles(line, saids, { from = 0, late = 0, least = 1 } = {}) {
-  const out = [];
-  let at = 0;
-  holes(line, least + late).filter((_, i) => i % 2 === from).forEach(([start, long], i) => {
-    const said = saids[i % saids.length], n = Math.min(Number(said.len), long - late);
-    out.push(rest(start + late - at), said.take(n));
-    at = start + late + n;
-  });
-  return join(...out, rest(line.len - at));
-}
+/** In every other hole of a line, the first at `from`, what `say(at, i)` gives, `late` beats after the hole begins and cut to fit it. */
+export const inHoles = (line, say, { from = 0, late = 0 } = {}) => stack(rest(line.len),
+  ...holes(line, 1 + late).filter((_, i) => i % 2 === from).map(([at, long], i) => join(rest(at + late), say(at, i).take(long - late))));
 /** What answers a hook: its own last notes, an octave off, in the holes it leaves. */
-export const echoes = (line, { up = 7, from = 0 } = {}) => {
-  const said = holes(line, 1.5).filter((_, i) => i % 2 === from).map(([at]) => {
-    const [x = 1, y = x] = line.events.filter((e) => e.at < at).slice(-2).map((e) => e.degree + up);
-    return notes(`${y}:1/2 ${x}:1/2 ${y}:1`);
-  });
-  return said.length ? inHoles(line, said, { from, late: 1 / 2, least: 1 }) : rest(line.len);
-};
+export const echoes = (line, { up = 7, from = 0 } = {}) => inHoles(line, (at) => {
+  const [x = 1, y = x] = line.events.filter((e) => e.at < at).slice(-2).map((e) => e.degree + up);
+  return notes(`${y}:1/2 ${x}:1/2 ${y}:1`);
+}, { from, late: 1 / 2 });
 
 /** Four bars of hats out of halves of a bar: a roll asks at the end of the second, another answers at the end of the last. */
-export function ticks(rand, halves, licks, bend = rand.pick(-7, -4, 5, 9)) {
+export function ticks(rand, halves, licks) {
+  const bend = rand.pick(-7, -4, 5, 9);
   const [a, b, c] = [rand.pick(halves), rand.pick(halves), rand.pick(halves)];
   const [ask, answer] = rand.shuffle(licks);
   const ends = (half, lick) => half.slice(0, 8 - lick.length) + lick;
@@ -157,19 +147,51 @@ export function ticks(rand, halves, licks, bend = rand.pick(-7, -4, 5, 9)) {
 export const talk = (text, words, [one, two, three], beats = 2) =>
   trade(...[...text.replace(/[ |]/g, "")].map((c) => [c === "!" ? three : c >= "a" ? two : one, c === "-" ? rest(beats) : words[c].loop(beats)]));
 
-// ---- How a scene ends ----
+// ---- What leads up ----
 
-const OWN = new Set(["over", "air"]);
-const each = (scene, f) => Object.fromEntries(Object.entries(scene).map(([who, line]) => [who, line instanceof Phrase && !OWN.has(who) ? f(line.loop(4 * scene.bars), who) : line]));
-/** Scenes by an order such as `door hook all4`: a number is how many bars of it. */
-export const ordered = (order) => order.split(" ").map((x) => { const [, name, bars] = /^(\D+)(\d*)$/.exec(x); return { name, bars: Number(bars) }; });
+export const ROLL = hits({ snare: "x---x---x---x--- x---x---x---x--- x-x-x-x-x-x-x-x- xxxxxxxx33334466" });
+/** Four bars of strokes, louder and louder by `loud`, and higher the smaller `slow` is. */
+export const swell = (line, loud, slow, from = 1) => line.map((e) => ({ ...e, vel: 0.2 + (loud * Number(e.at)) / 16, rate: from + Number(e.at) / slow }));
+/** A cymbal the wrong way round. */
+export const back = hits({ crash: "x" }, 4).reverse();
+
+/** The first of a line, then less and less of it: how something closes in. */
+export const closing = (line) => join(line.take(4), line.take(4), line.take(2), line.take(2), line.take(1), line.take(1), line.take(1 / 2).loop(2));
+
+// ---- Scenes ----
+
+/** A scene with every line in it changed, but for the air and those who stay. */
+const all = (scene, stay, f) => ({
+  ...scene, ...Object.fromEntries(Object.entries(scene)
+    .filter(([who, line]) => line instanceof Phrase && !["air", ...stay].includes(who))
+    .map(([who, line]) => [who, f(line.loop(4 * scene.bars))])),
+});
 /** All but these are silent for the last beats of a scene. */
-export const leave = (scene, beats, ...stay) => each(scene, (line, who) => (stay.includes(who) ? line : line.take(4 * scene.bars - beats).lasting(4 * scene.bars)));
+export const leave = (scene, beats, ...stay) => all(scene, stay, (line) => line.take(line.len.minus(beats)).lasting(line.len));
 /** All but these come in so many beats late. */
-export const wait = (scene, beats, ...stay) => each(scene, (line, who) => (stay.includes(who) ? line : join(rest(beats), line.skip(beats))));
+export const wait = (scene, beats, ...stay) => all(scene, stay, (line) => join(rest(beats), line.skip(beats)));
 /** The last beats of a scene are these lines instead. */
 export const into = (scene, beats, lines) => ({
-  ...scene, ...Object.fromEntries(Object.entries(lines).map(([who, line]) => [who, join((scene[who] ?? rest(4)).loop(4 * scene.bars).take(4 * scene.bars - beats), line.loop(beats))])),
+  ...scene, ...Object.fromEntries(Object.entries(lines)
+    .map(([who, line]) => [who, join((scene[who] ?? rest(4)).loop(4 * scene.bars - beats), line.loop(beats))])),
 });
-/** The first of a line, then less and less of it: how something closes in. */
-export const closing = (line, bars = 4) => join(...(bars > 4 ? [line.take(16)] : []), line.take(4), line.take(4), line.take(2), line.take(2), line.take(1), line.take(1), line.take(1 / 2).loop(2));
+
+/**
+ * The scenes of an order such as `door hook all4`; a number is how many bars of it.
+ * `scenes[name](times)` writes one, or a few in a row, of eight bars and by that name if it
+ * says nothing else; `times("hook", "all")` is how often any of those has come before. `ending(name, next, scene, past)` names which of
+ * `ways` the scene goes into the next by, or none; `past` is the way gone before.
+ */
+export function staged(order, scenes, ways, ending) {
+  const names = order.split(" ").map((x) => { const [, name, bars] = /^(\D+)(\d*)$/.exec(x); return { name, bars: Number(bars) }; });
+  let past = "";
+  return names.flatMap(({ name, bars }, i) => {
+    const times = (...these) => names.slice(0, i).filter((x) => these.includes(x.name)).length;
+    const made = [scenes[name](times)].flat().map((s) => ({ name, ...s, bars: bars || s.bars || 8 }));
+    const scene = made.pop(), next = names[i + 1]?.name;
+    const way = next && ending(name, next, scene, past);
+    if (!way) return [...made, scene];
+    past = way;
+    return [...made, ways[way](scene)];
+  });
+}

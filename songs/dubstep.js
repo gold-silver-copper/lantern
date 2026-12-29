@@ -4,7 +4,7 @@
 // front, in the other's mouth, over other feet. Five kinds, each with orders
 // of its own, and once in most songs the drop is not where it was promised.
 import { song, chords, hits, join, stack, rest, notes } from "../music/index.js";
-import { closing, echoes, hook, into, leave, ordered, talk } from "../music/club.js";
+import { ROLL, back, closing, echoes, hook, into, leave, staged, swell, talk } from "../music/club.js";
 import { bell, clean, drums, epiano, flute, haze, musicbox, piano, shout, strings, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
 
 // ---- What a growl can say in two beats ----
@@ -122,14 +122,13 @@ const FEET = {
 };
 const LASTS = [{ kick: "X---------X-----", snare: "--------X--x-xX6", tom: "------------x---" }, { kick: "X-----X---------", snare: "--------X-X-XXXX", floor: "----------x-x-x-" }, { kick: "X--X--X--X------", snare: "--------X-----44" }, { kick: "X---------------", tom: "----x-x---------", floor: "--------x-x-----", snare: "------------X-XX" }];
 
-const back = hits({ crash: "x" }, 4).reverse();
 const CRIES = ["1:1@rewind", "1:1/2@come 1:1/2@on", "1:1/2@go 1:1/2@go", "1:1@bass", "1:1/2@fire 1:1/2@fire", "1:1/3@what 1:1/3@what 1:1/3@what", "1:1/2@drop 3:1/2@low"];
 
 export default function dubstep(rand) {
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind];
   const mode = k.bright ? rand.pick("minor", "major", "lydian") : rand.pick("minor", "phrygian", "minor", "harmonic");
-  const { hook: theme, way } = hook(rand, k.ways, { cells: k.sparse ? SPARSE : CELLS, plan: rand.pick("abacabph", "aeabaeph", "aiaeaiph", "abahpbah", "aabpaabh", "paeapaeh", "aiapbbih", "oaieoaph"), key: mode, middle: 5 });
-  const line = echoes(theme, { up: 7 });
+  const { hook: theme, way } = hook(rand, k.ways, { cells: k.sparse ? SPARSE : CELLS, plan: rand.pick("abacabph", "aeabaeph", "aiaeaiph", "abahpbah", "aabpaabh", "paeapaeh", "aiapbbih", "oaieoaph"), key: mode });
+  const line = echoes(theme);
   const [one, two, three] = [rand.pick(k.one), rand.pick(k.two), rand.pick(k.third)];
   const [first, second] = rand.pick(k.pairs).split(" ").map((name) => DROPS[name]);
 
@@ -155,80 +154,87 @@ export default function dubstep(rand) {
     // (The sub goes where the word goes, in its own octave, and has no mouth: a semitone apart down there is mud.)
     const low = stack(Object.values(says)).map(({ wob, bend, hard, slide, tone, oct, ...e }) => ({ ...e, degree: ((((e.degree - 1) % 7) + 7) % 7) + 1, vel: 0.85 }));
     const [beat, more] = FEET[how.feet](feet, top, ghost, k.hard);
-    // (Every time it comes back there is a little more of it.)
-    const lift = (x) => (come && /half|nod|double/.test(how.feet) ? stack(x, hits(come > 1 ? { open: "--x---x---x---x-" } : { ride: "x---x---x---x---" }).loop(28)) : x);
-    return { ...says, low, drums: join(lift(join(beat, more).loop(28)), last[turn % 2]).and(hits({ crash: "X" }, 32)) };
+    // (Every time it comes back there is a little more of it; but in threes, or with four on the floor, there is enough.)
+    const plate = /half|nod|double/.test(how.feet) ? [{}, { ride: "x---x---x---x---" }, { open: "--x---x---x---x-" }][Math.min(come, 2)] : {};
+    return { ...says, low, drums: join(stack(join(beat, more).loop(28), hits(plate).loop(28)), last[turn % 2]).and(hits({ crash: "X" }, 32)) };
   };
   const top = rand.pick("x-o-x-o-x-o-x-o-", "x-x-x-x-x-x-x-x-", "--x---x---x---x-", "x--xx--xx--xx-x-", "x-oox-oox-oox-oo"), ghost = rand.pick("-------3-----4--", "----------3---3-", "---3------------", "-----------3--3-", "------3-------6-");
   const feet = rand.pick(k.beats), last = rand.shuffle(LASTS).map((x) => hits(x)), at = rand.int(0, 4);
   const cry = notes(rand.pick(CRIES.slice(1))).with({ vel: 0.95 });
 
   // ---- What leads up ----
-  const swell = (p) => p.map((e) => ({ ...e, vel: 0.2 + (0.65 * Number(e.at)) / 16, rate: 1 + Number(e.at) / 34 }));
-  const roll = swell(rand.pick(hits({ snare: "x---x---x---x--- x---x---x---x--- x-x-x-x-x-x-x-x- xxxxxxxx33334466" }), hits({ kick: "X---X---X---X--- X---X---X---X--- X-X-X-X-X-X-X-X- ----------------", snare: "---------------- ----x-------x--- --x---x---x---x- xxxxxxxxxxxx3366" }), hits({ clap: "----x-------x--- ----x-------x--- --x---x---x---x- x-x-x-x-xxxx4466", tom: "x-----x-----x--- x-----x-----x--- x--x--x--x--x-x- ----------------" })));
+  const roll = swell(rand.pick(
+    ROLL,
+    hits({ kick: "X---X---X---X--- X---X---X---X--- X-X-X-X-X-X-X-X- ----------------", snare: "---------------- ----x-------x--- --x---x---x---x- xxxxxxxxxxxx3366" }),
+    hits({ clap: "----x-------x--- ----x-------x--- --x---x---x---x- x-x-x-x-xxxx4466", tom: "x-----x-----x--- x-----x-----x--- x--x--x--x--x-x- ----------------" }),
+  ), 0.65, 34);
   const pushes = rand.pick(theme, join(theme.take(16), closing(theme)), join(theme.take(16), theme.take(4), theme.take(4).up(1), theme.take(4).up(2), theme.take(2), theme.take(2)));
-  const [opens, ends] = [rand.pick("lid", "alone", "far"), rand.pick("lid", "word", "slower")];
-  let [drops, turns, climbs] = [0, 0, 0];
 
-  const calm = { bars: 8, over: way, bed: way, tune: theme };
+  // ---- How it begins, and how it ends ----
+  const fog = rand.pick([
+    {},
+    { bed: join(rest(16), way), sweep: {} },
+    // Somebody is asleep in the next room.
+    { [one]: join(rest(12), A, rest(14), B, rest(2)), sweep: { bed: [0.42, 0.8], tune: [0.5, 1], [one]: [0.3, 0.5] } },
+  ]);
+  const ash = rand.pick([
+    {},
+    // It has the last word.
+    { heat: 0.4, tune: join(rest(8), theme.skip(28), rest(4)), bed: join(rest(4), way.take(12)), [one]: join(C, rest(14)), low: join(word("^1:2"), rest(14)), drums: hits({ kick: "X", crash: "X" }, 16) },
+    { pace: [1, 0.55], tune: join(theme.take(4), theme.skip(24).take(8), rest(4)) },
+  ]);
+
+  const calm = { bed: way, tune: theme };
+  const loud = { heat: 1, air: hits({ boom: "x", fall: "x" }, 32) };
   const SCENES = {
-    fog: () => {
-      const it = { ...calm, name: "fog", heat: 0.36, sweep: { bed: [0.42, 0.8], tune: [0.5, 1] }, air: join(rest(24), hits({ rise: "x" }, 8)) };
-      if (opens === "alone") return [{ ...it, bed: join(rest(16), way), sweep: {} }];
-      // (Somebody is asleep in the next room.)
-      if (opens === "far") return [{ ...it, [one]: join(rest(12), A, rest(14), B, rest(2)), sweep: { ...it.sweep, [one]: [0.3, 0.5] } }];
-      return [it];
+    fog: () => ({ ...calm, heat: 0.36, sweep: { bed: [0.42, 0.8], tune: [0.5, 1] }, air: join(rest(24), hits({ rise: "x" }, 8)), ...fog }),
+    // The first is long; after that one knows what is coming.
+    climb: (times) => (times("climb")
+      ? { ...calm, bars: 4, heat: 0.7, tune: rand.chance(0.5) ? closing(theme) : undefined, line: line.take(16), drums: stack(roll, join(rest(12), back)), air: hits({ rise: "x" }, 16), sweep: { bed: [0.5, 1], drums: [0.6, 1] } }
+      : { ...calm, heat: 0.62, tune: pushes, line, drums: join(rest(16), roll), air: join(rest(16), hits({ rise: "x" }, 16)), sweep: { bed: [0.65, 1], drums: [0.5, 1] } }),
+    drop: (times) => {
+      const n = times("drop");
+      return { ...loud, ...drop(first, words, [one, two], at + n, n), ...(n && { bed: way.struck(rand.pick("x-----x---x-----", "x---------x-----", "------x---x---x-")), line: line.octave(-1) }) };
     },
-    climb: () => {
-      const long = climbs++ === 0;
-      return long
-        ? [{ ...calm, name: "climb", heat: 0.62, tune: pushes, line, drums: join(rest(16), roll), air: join(rest(16), hits({ rise: "x" }, 16)), sweep: { bed: [0.65, 1], drums: [0.5, 1] } }]
-        : [{ ...calm, name: "climb", bars: 4, heat: 0.7, tune: rand.chance(0.5) ? closing(theme) : undefined, line: line.take(16), drums: stack(roll, join(rest(12), back)), air: hits({ rise: "x" }, 16), sweep: { bed: [0.5, 1], drums: [0.6, 1] } }];
-    },
-    drop: () => {
-      const n = drops++;
-      return [{ name: "drop", bars: 8, heat: 1, over: way, ...drop(first, words, [one, two], at + n, n), ...(n && { bed: way.struck(rand.pick("x-----x---x-----", "x---------x-----", "------x---x---x-")), line: line.octave(-1) }), air: hits({ boom: "x", fall: "x" }, 32) }];
-    },
-    turned: () => {
-      const n = turns++;
-      return [{ name: "turned about", bars: 8, heat: 1, over: way, ...drop(second, upside, [two, one], at + n, n), ...(n && { line: line.octave(-1) }), air: hits({ boom: "x", fall: "x" }, 32) }];
+    turned: (times) => {
+      const n = times("turned", "both");
+      return { ...loud, name: "turned about", ...drop(second, upside, [two, one], at + n, n), ...(n && { line: line.octave(-1) }) };
     },
     // The first words again, over the second's feet, and the tune on top of it.
-    both: () => [{ name: "all of it", bars: 8, heat: 1, over: way, ...drop(first, words, [one, two], at + 2 + turns++), drums: drop(second, words, [one, two], at + 1, 2).drums, bed: way.struck("x-----x---x-----"), tune: theme.octave(kind === "deep" ? 0 : 1), air: hits({ boom: "x" }, 32) }],
-    calm: () => [{ ...calm, name: "calm", heat: 0.4, tune: rand.pick(theme, theme.octave(-1), theme.mirror(5)).loud(0.9), bed: way.loud(0.65), line: line.fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }],
+    both: (times) => ({ ...loud, name: "all of it", ...drop(first, words, [one, two], at + 2 + times("turned", "both")), drums: drop(second, words, [one, two], at + 1, 2).drums, bed: way.struck("x-----x---x-----"), tune: theme.octave(kind === "deep" ? 0 : 1), air: hits({ boom: "x" }, 32) }),
+    calm: () => ({ ...calm, heat: 0.4, tune: rand.pick(theme, theme.octave(-1), theme.mirror(5)).loud(0.9), bed: way.loud(0.65), line: line.fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }),
     // The sub by itself says how the tune goes.
-    bare: () => [{ name: "bare", bars: 4, heat: 0.5, over: way, low: theme.take(16).map((e, i, a) => ({ ...e, slide: i + 1 < a.length })), drums: hits({ rim: "--------x-------", hat: "x-----x-----x---" }), line: join(rest(8), line.slice(8, 16)) }],
+    bare: () => ({ bars: 4, heat: 0.5, low: theme.take(16).map((e, i, a) => ({ ...e, slide: i + 1 < a.length })), drums: hits({ rim: "--------x-------", hat: "x-----x-----x---" }), line: join(rest(8), line.slice(8, 16)) }),
     // ---- And it is not where it was promised ----
-    slowly: () => [{ name: "too slow", bars: 2, heat: 0.92, pace: 0.5, over: way, ...talk("A-C-", words, [one, two, three]), low: word("^1:4 | ^1:4"), drums: hits({ kick: "X---------x-----", snare: "--------X-------" }) }, { name: "breath", bars: 1, heat: 0.6, over: way, drums: hits({ snare: "x-x-x-x-xxxx----" }), word: join(rest(3), cry) }],
-    hush: () => [{ name: "hush", bars: 2, heat: 0.45, over: way, tune: theme.take(8), drums: join(rest(4), hits({ rim: "x---x---x-x-----" })), word: join(rest(7), cry) }],
+    slowly: () => [
+      { name: "too slow", bars: 2, heat: 0.92, pace: 0.5, ...talk("A-C-", words, [one, two, three]), low: word("^1:4 | ^1:4"), drums: hits({ kick: "X---------x-----", snare: "--------X-------" }) },
+      { name: "breath", bars: 1, heat: 0.6, drums: hits({ snare: "x-x-x-x-xxxx----" }), word: join(rest(3), cry) },
+    ],
+    hush: () => ({ bars: 2, heat: 0.45, tune: theme.take(8), drums: join(rest(4), hits({ rim: "x---x---x-x-----" })), word: join(rest(7), cry) }),
     rewind: () => {
       const it = drop(first, words, [one, two], at);
-      const start = Object.fromEntries(Object.entries(it).map(([who, p]) => [who, p.take(8)]));
-      return [{ name: "drop", bars: 2, heat: 1, over: way, ...start, air: hits({ boom: "x" }, 8) }, { name: "rewind", bars: 1, heat: 0.7, over: way, drums: it.drums.take(4).fast(2).reverse().lasting(4), word: join(rest(2), notes`1:1@rewind`, rest(1)) }];
+      return [
+        { ...loud, name: "drop", bars: 2, ...it, air: hits({ boom: "x" }, 8) },
+        { name: "rewind", bars: 1, heat: 0.7, drums: it.drums.take(4).fast(2).reverse().lasting(4), word: join(rest(2), notes`1:1@rewind`, rest(1)) },
+      ];
     },
-    ash: () => {
-      const it = { ...calm, name: "ash", bars: 4, heat: 0.3, tune: theme.take(8).lasting(16), sweep: { bed: [0.8, 0.3] } };
-      if (ends === "word") return [{ ...it, heat: 0.4, tune: join(rest(8), theme.skip(28), rest(4)), bed: join(rest(4), way.take(12)), [one]: join(C, rest(14)), low: join(word("^1:2"), rest(14)), drums: hits({ kick: "X", crash: "X" }, 16) }];
-      if (ends === "slower") return [{ ...it, pace: [1, 0.55], tune: join(theme.take(4), theme.skip(24).take(8), rest(4)) }];
-      return [it];
-    },
+    ash: () => ({ ...calm, bars: 4, heat: 0.3, tune: theme.take(8).lasting(16), sweep: { bed: [0.8, 0.3] }, ...ash }),
   };
 
   // Before a drop there is less than nothing: a word, a hole, the tune's own end, or the growl that asks.
   const LETS = {
-    hole: (s) => leave(s, rand.pick(1, 2)), cry: (s) => into(leave(s, 1), 1, { word: cry }), tune: (s) => leave(s, 2, "tune", "line"),
+    hole: (s) => leave(s, rand.pick(1, 2)),
+    cry: (s) => into(leave(s, 1), 1, { word: cry }),
+    tune: (s) => leave(s, 2, "tune", "line"),
     asks: (s) => into(leave(s, 4), 4, { [two]: join(rest(1), word("^1:1/2@bite"), rest(1 / 2), B), low: rest(4) }),
     stutter: (s) => into(leave(s, 2), 2, { drums: hits({ kick: "X-X-XXX-" }) }),
+    none: (s) => s,
   };
-  let past = "";
-  const order = ordered(rand.pick(k.orders));
-  const scenes = order.flatMap(({ name, bars }, i) => {
-    const made = SCENES[name]().map((s) => (bars ? { ...s, bars } : s)), next = order[i + 1]?.name ?? "", hot = /drop|turned|both|rewind|slowly/;
-    if (!next || !hot.test(next) || /hush|rewind|slowly/.test(name)) return made;
+  const scenes = staged(rand.pick(k.orders), SCENES, LETS, (name, next, scene, past) => {
+    const hot = /drop|turned|both|rewind|slowly/;
+    if (!hot.test(next) || /hush|rewind|slowly/.test(name)) return null;
     // (From drop to drop only a beat is taken, and not always.)
-    const how = hot.test(name) ? rand.pick("cry", "none", "none") : rand.pick(Object.keys(LETS).filter((x) => x !== past && !(x === "tune" && !made.at(-1).tune)));
-    past = how;
-    return how === "none" ? made : [...made.slice(0, -1), LETS[how](made.at(-1))];
+    return hot.test(name) ? rand.pick("cry", "none", "none") : rand.pick(["hole", "cry", "tune", "asks", "stutter"].filter((x) => x !== past && (x !== "tune" || scene.tune)));
   });
   return song({
     title: rand.pick("iron", "wet", "concrete", "seismic", "hollow", "velvet", "feral", "blind", "copper", "swollen", "tidal", "rusted", "carbon", "midnight", "granite", "electric", "slow", "gutter") + " " + rand.pick("mouth", "lift", "tongue", "engine", "floor", "molar", "thunder", "basement", "throat", "crane", "pressure", "turbine", "stairwell", "gospel", "jaw", "tectonics", "boiler", "tunnel", "hammer"),
@@ -246,5 +252,5 @@ export default function dubstep(rand) {
       air: sweeps({ level: -5 }),
     },
     master: { loud: 1, top: -2, room: 3, dark: 0.35, size: 1.2, echo: 0.75 },
-  }, function* () { yield* scenes; });
+  }, function* () { for (const s of scenes) yield { over: way, ...s }; });
 }
