@@ -15,24 +15,17 @@ const smooth = (x) => x * x * (3 - 2 * x);
 /** What a note's bend does to its pitch `n` frames in: a hand sets out at `from` of it, takes `over`, and eases in and out. */
 export const pulled = (e, n, over, from = 0.12) => bent(e.bend, smooth(clamp((n / e.n - from) / over, 0, 1)));
 
-/** What can be asked of the hands on a string. */
+/** What can be asked of the hands on a string with a neck; and of a finger that is heard to rock it there. */
 export const HANDS = {
   bright: "where it is plucked: over the neck, round, to beside the bridge, all edge",
-  rock: "how wide a finger rocks the string; -1 not at all",
   pitch: "how far the string is pulled, or slid to: two semitones",
   rings: "how much of a hand lies on it: muted, to left ringing when its time is over",
 };
+export const ROCK = "how wide a finger rocks the string; -1 not at all";
 /** A finger's vibrato `s` seconds in, `often` a second: uneven, and mostly upward, for it can only stretch the string. */
-const rocked = (s, wide, often = 5.2) => 1 + wide * (0.35 + sine(s * often + 0.04 * sine(s * 0.9) + 0.75));
-/**
- * What a finger asked for `pitch` and `rock` does to a note `n` frames in; `sways` is how wide it can rock.
- * (A plucked note is loudest at once: a finger that waits rocks what is no longer heard. Half asked is three quarters done.)
- */
-export function fingered({ how, n: long }, n, rate, sways) {
-  if (!how) return 1;
-  const x = n / long, s = n / rate, rock = Math.max(0, asks(how.rock, x));
-  return 2 ** (asks(how.pitch, x) / 6) * rocked(s, sways * rock * (2 - rock) * Math.min(1, s * 8));
-}
+export const rocked = (s, wide, often = 5.2) => 1 + wide * (0.35 + sine(s * often + 0.04 * sine(s * 0.9) + 0.75));
+/** How far off its note a finger has a string `n` frames in. */
+export const slid = (e, n) => 2 ** (asks(e.how?.pitch, n / e.n) / 6);
 /** How much of a hand lies on a string struck `x` of the way through its note, and how many times longer it rings when that is over. */
 export const muted = ({ mute, how }, x) => (mute ? 1 : Math.max(0, -asks(how?.rings, x)));
 export const rings = ({ how }) => 2 ** (4 * Math.max(0, asks(how?.rings, 1)));
@@ -420,8 +413,8 @@ class Take {
 }
 
 /** What a guitarist can be asked for: one who sings over them has a finger that rocks, one who plays the riff a palm that lifts. */
-const RIFF = { bright: HANDS.bright, pitch: HANDS.pitch, rings: HANDS.rings, tone: ["tremolo", "squeal"] };
-const LEAD = { bright: HANDS.bright, pitch: HANDS.pitch, rock: HANDS.rock, tone: RIFF.tone };
+const RIFF = { bright: HANDS.bright, rings: HANDS.rings, tone: ["tremolo", "squeal"] };
+const LEAD = { bright: HANDS.bright, pitch: HANDS.pitch, rock: ROCK, tone: RIFF.tone };
 
 /**
  * A guitar and its amp: `thall`, `wall`, `black`, `doom`, `crunch`, `lead`.
@@ -469,7 +462,7 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
         const { e, n, every, left, held } = hold, { how = {} } = e, x = n / e.n, s = n / rate, rocks = asks(how.rock, x), squeal = e.tone === "squeal";
         // (Its vibrato is late.)
         const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 2.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
-        const sway = rocked(s, wide, squeal ? 6.4 : 5.2), pull = pulled(e, n, 0.7) * 2 ** (asks(how.pitch, x) / 6);
+        const sway = rocked(s, wide, squeal ? 6.4 : 5.2), pull = pulled(e, n, 0.7) * slid(e, n);
         const sings = squeal ? 1 : rig.sings * clamp((s - 1) / 3, 0, 1);
         hold.strokes(0.011 * rate, again);
         for (const t of takes) {
@@ -580,7 +573,7 @@ export const clean = ({ bright = 0.5, ...strip } = {}) => player(({ rate }) => {
         const { string, e, pan } = v;
         if (v.gain < 1e-4 || !string.on) continue;
         const lets = v.n + m > e.n ? keep(0.09 * rings(e), rate) : 1;
-        string.move(m, 0.04, pulled(e, v.n + m, 0.5, 0.2) * fingered(e, v.n, rate, 0.028));
+        string.move(m, 0.04, pulled(e, v.n + m, 0.5, 0.2) * slid(e, v.n));
         x.fill(0); string.add(x, 0, m);
         for (let i = 0; i < m; i++) { if (v.n++ >= e.n) v.gain *= lets; l.x[i] += x[i] * v.gain * (1 - pan); r.x[i] += x[i] * v.gain * pan; }
       }

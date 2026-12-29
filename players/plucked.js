@@ -8,7 +8,7 @@
 // the bridge knocks a box that has notes of its own.
 
 import { Noise, Svf, asks, clamp, hz, keep, player } from "./dsp.js";
-import { HANDS, PIECE, String_, every, filters, fingered, leant, muted, pass, pieces, pulled, rings } from "./guitar.js";
+import { HANDS, PIECE, ROCK, String_, every, filters, leant, muted, pass, pieces, pulled, rings, rocked, slid } from "./guitar.js";
 
 /**
  * What a row says. `ring`: seconds at A3, `fades` how that goes with pitch, and
@@ -34,7 +34,7 @@ const PLAIN = {
   octave: 4, level: -6, room: -14, loose: 0.004,
 };
 /** What can be asked where a string is stopped on a neck, where a finger rocks it there, and where each has its own and is left to ring anyway. */
-const NECK = { bright: HANDS.bright, pitch: HANDS.pitch, rings: HANDS.rings, tone: ["tremolo"] }, ROCKS = { ...NECK, rock: HANDS.rock }, FREE = { bright: HANDS.bright, tone: NECK.tone };
+const NECK = { ...HANDS, tone: ["tremolo"] }, ROCKS = { ...NECK, rock: ROCK }, FREE = { bright: HANDS.bright, tone: NECK.tone };
 
 /** An instrument by its row. */
 const strung = (row, strip = {}) => {
@@ -82,7 +82,8 @@ const strung = (row, strip = {}) => {
         pluck(v, leant(e, stroke, 1.08, 0.82, 0.09, hand), stroke % 2 === 1);
         v.wait = Math.max(0, Math.round(v.strokes * often - v.n - m + 0.004 * rate * (1 + hand.next())));
       } else if (v.wait >= 0) { pluck(v, e.vel, false); v.wait = -1; }
-      const pull = pulled(e, v.n, 0.6) * fingered(e, v.n, rate, k.sways);
+      // (A plucked note is loudest at once: a finger that waits rocks what is no longer heard. Half asked is three quarters done.)
+      const s = v.n / rate, rock = k.sways && Math.max(0, asks(e.how?.rock, v.n / e.n)), pull = pulled(e, v.n, 0.6) * slid(e, v.n) * rocked(s, k.sways * rock * (2 - rock) * Math.min(1, s * 8));
       one.fill(0);
       for (const s of strings) if (s.on) { s.move(m, 0.05, pull); s.add(one, 0, m); }
       for (let i = 0; i < m; i++) { mid[i] += one[i]; side[i] += one[i] * pan; box[i] += one[i]; }
@@ -152,7 +153,7 @@ const ROWS = {
   // Fitted to two: VSCO 2's concert harp and VCSL's folk harp (CC0).
   harp: { ring: 3.27, fades: 0.576, long: 2.45, share: 0.155, wear: 4.07, wears: 0.184, stiff: 0.000193, at: 0.212, ats: 0.386, slip: [0.000381, 6.44e-5], nail: 0.00548, knock: 0.123, knocks: 577, under: 145, over: 14000, tilt: -0.69, direct: 0.489, scrape: 0.0309, even: 4.5, stiffs: 0.8, body: [[109, 5.68, 0.386], [241, 10.6, 0.523], [287, 4.6, 1.28], [649, 7.66, 0.439], [1180, 9.42, 0.169]], lifted: 6, neck: false, strum: 0.02, most: 14, wide: 0.5, trim: -2 },
   // Fitted to two: FreePats' Spanish guitar (CC0) and the University of Iowa's.
-  nylon: { ring: 3.21, fades: 0.401, long: 3.95, share: 0.46, wear: 5.4, wears: 0.655, stiff: 5.57e-5, at: 0.206, ats: 0.246, slip: [0.000399, 0.000113], nail: 0.0522, knock: 0.228, knocks: 123, under: 128, over: 5590, tilt: 3.52, direct: 0.358, scrape: 0.0722, body: [[85.5, 7, 0.793], [218, 7, 1.21], [252, 7, 0.451], [436, 7, 0.271], [573, 7, 0.243], [1050, 4.69, 0.172]], sways: 0.022, trim: 4 },
+  nylon: { ring: 3.21, fades: 0.401, long: 3.95, share: 0.46, wear: 5.4, wears: 0.655, stiff: 5.57e-5, at: 0.206, ats: 0.246, slip: [0.000399, 0.000113], nail: 0.0522, knock: 0.228, knocks: 123, under: 128, over: 5590, tilt: 3.52, direct: 0.358, scrape: 0.0722, body: [[85.5, 7, 0.793], [218, 7, 1.21], [252, 7, 0.451], [436, 7, 0.271], [573, 7, 0.243], [1050, 4.69, 0.172]], trim: 4 },
   // Fitted to FSS (FreePats, GPL with an exception), a Seagull played with a pick.
   steel: { ring: 3.08, fades: 0.555, long: 1.9, share: 0.7, wear: 1.52, wears: -0.053, stiff: 0.000169, at: 0.0953, ats: -0.31, slip: [0.000101, 1.10e-5], nail: 0.266, knock: 0.259, knocks: 144, under: 95.5, over: 13200, tilt: -1.33, direct: 0.318, scrape: 0.0555, body: [[93.3, 6, 1.7], [202, 6, 1.62], [277, 6, 0.335], [429, 6, 0.101], [773, 4.72, 0.253], [1430, 6, 0.075]], trim: 10.5 },
   // Fitted to its near relative the dan tranh (VCSL, CC0): no koto was to be had.
@@ -163,7 +164,7 @@ const ROWS = {
   // Lute: gut in pairs, plucked with flesh.
   lute: { ring: 1.7, long: 2.6, courses: 2, cents: 2.5, wear: 13, stiff: 6e-5, at: 0.15, slip: [3.6e-4, 1.5e-4], nail: 0.03, knock: 0.2, knocks: 120, body: [[118, 9, 0.5], [182, 11, 0.6], [282, 11, 0.5], [425, 9, 0.4], [640, 8, 0.3], [1050, 6, 0.2]], under: 120, over: 4200, trim: 5.5 },
   // Oud: a finger on bare wood ends the string (it rings half as long), a long quill.
-  oud: { ring: 1.0, long: 3.2, courses: 2, cents: 3, wear: 17, stiff: 5e-5, at: 0.125, slip: [2.2e-4, 9e-5], nail: 0.1, knock: 0.35, knocks: 110, body: [[112, 10, 0.8], [196, 11, 0.8], [325, 10, 0.5], [540, 8, 0.3], [900, 6, 0.2]], under: 90, over: 2600, lifted: 0.09, bend: 0.004, sways: 0.028, trim: 4.5, octave: 3 },
+  oud: { ring: 1.0, long: 3.2, courses: 2, cents: 3, wear: 17, stiff: 5e-5, at: 0.125, slip: [2.2e-4, 9e-5], nail: 0.1, knock: 0.35, knocks: 110, body: [[112, 10, 0.8], [196, 11, 0.8], [325, 10, 0.5], [540, 8, 0.3], [900, 6, 0.2]], under: 90, over: 2600, lifted: 0.09, bend: 0.004, trim: 4.5, octave: 3 },
   // Kora: nylon over a high bridge on a skin on half a gourd, thumbs and forefingers, nothing stops it.
   kora: { ring: 1.6, long: 2.2, wear: 14, stiff: 1.5e-4, at: 0.22, slip: [2.4e-4, 1e-4], nail: 0.06, knock: 0.4, knocks: 140, body: [[140, 6, 0.7], [330, 7, 0.5], [620, 6, 0.4], [1150, 5, 0.3], [2100, 4, 0.2]], under: 100, over: 4600, lifted: 3, neck: false, strum: 0.015, most: 11, wide: 0.4, sympathy: 0.0006, others: 53, trim: 4 },
   // Kanun: three strings of nylon a note, ring picks, skins under the bridge.
