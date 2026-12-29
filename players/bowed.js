@@ -60,12 +60,15 @@ class Arm {
     this.vel = vel; this.tone = e.tone ?? "";
     this.even = this.box.evens(hz(e.midi));
     this.off = this.true + (this.own ? 4 : 2.5) * r();
+    const long = e.n / rate;
+    this.long = this.held = long;
     if (this.tone === "pizz") {
+      // (The bow is off: what it left goes on by itself.)
+      this.held = 0; this.from = this.pitch; this.glided = 0;
       this.finger ??= new Plucked(rate, hz(kind.strings[0] - 5), this.seed + 77);
       const { ring, dull, where } = kind.pizz, over = clamp((e.midi - kind.strings[0]) / 36, 0, 1.3);
       this.finger.pluck({ hz: hz(e.midi + this.off / 100), vel: 1.1 * this.even * vel ** 1.3 * (1 + 0.08 * r()), ring: ring * 2 ** (-1.4 * over) * (1 + 0.15 * r()), dull: dull * (1 - 0.35 * vel) * (1 - 0.6 * over), tip: 1.2 - 0.8 * vel, where: where * (1 + 0.25 * r()), thud: 0.5 });
-      this.finger.out = Math.exp(-1 / (rate * 60)); this.on = true;
-      if (this.amp > 0) this.left = 0;
+      this.finger.out = Math.exp(-1 / (rate * 60));
       return;
     }
     // Which string: the highest that has the note in the lower fifth or so of it, a low note on a low one.
@@ -73,8 +76,6 @@ class Arm {
     while (s + 1 < kind.strings.length && kind.strings[s + 1] <= e.midi) s++;
     const up = e.midi - kind.strings[s];
     this.sharp = kind.apart * (s - (kind.strings.length - 1) / 2) - 0.018 * Math.min(up, 24) + this.bright;
-    const long = e.n / rate;
-    this.long = this.held = long;
     this.slurred = was && (way.slur || before?.slide) && this.tone === "" && !e.hard;
     if (this.slurred) {
       // (A finger falls, or slides: the bow knows nothing of it but a breath less weight.)
@@ -162,12 +163,12 @@ class Arm {
       if (this.wait >= 0 && this.wait <= 0) this.start();
       let n = Math.min(LOOK, to - i);
       if (this.wait > 0) { n = Math.min(n, this.wait); this.wait -= n; }
-      if (this.on && this.tone !== "pizz" || this.amp > 4e-5) { this.look(n); this.string.run(out, i, i + n); }
+      if (this.on) { this.look(n); this.string.run(out, i, i + n); }
       if (this.finger?.on) this.finger.run(out, i, i + n);
       i += n;
     }
   }
-  get sounds() { return this.wait >= 0 || (this.on && this.tone !== "pizz") || this.amp > 4e-5 || !!this.finger?.on; }
+  get sounds() { return this.wait >= 0 || this.on || !!this.finger?.on; }
 }
 
 /** Which line each note is on, and which go under one bow (a map from each event to `{ line, slur, on, ... }`). */

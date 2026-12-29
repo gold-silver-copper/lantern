@@ -112,6 +112,13 @@ test("a note is held as long as it is written, under a slur or a slide too", () 
   }
 });
 
+test("a string that is plucked is no longer bowed", () => {
+  for (const [name, [make, low]] of Object.entries(ALL)) {
+    const [bow] = plays(make(), [[0, 2, low + 12]], 2), [both] = plays(make(), [[0, 2, low + 12], [2, 2, low + 14, { tone: "pizz" }]], 4), [finger] = plays(make(), [[2, 2, low + 14, { tone: "pizz" }]], 4);
+    assert.ok(rms(both, 3.2, 3.9) < rms(finger, 3.2, 3.9) + 0.03 * rms(bow, 1, 1.9), `${name}: ${rms(both, 3.2, 3.9)}, plucked alone ${rms(finger, 3.2, 3.9)}, bowed ${rms(bow, 1, 1.9)}`);
+  }
+});
+
 test("a note said again is not the same note, and the same song is", () => {
   const line = Array.from({ length: 4 }, (_, i) => [i * 0.4, 0.3, 64]);
   for (const make of [() => violin(), () => strings("violin"), () => violin({ seed: 2 })]) {
