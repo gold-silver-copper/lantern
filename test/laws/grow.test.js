@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, hits, notes } from "../../music/phrase.js";
-import { BEATEN, MOVES, RULES, grown, joined, made, matched, rewritten, size, spelled, undone, unlike } from "../../music/grow.js";
+import { BEATEN, MOVES, RULES, grown, joined, made, matched, rewritten, rulebook, size, spelled, undone, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 
 const tune = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 4:1 5:1/2 6:1/2 9:2 | 8:3 -:1`, way = chords`i | VI | iv | v`;
@@ -55,6 +55,28 @@ test("what one life has learnt another can begin with", () => {
   assert.ok(learnt.length > 0 && learnt.every((r) => (r.both || r.from) && !RULES.includes(r)));
   const names = new Set(learnt.map((r) => r.name)), after = Array.from({ length: 40 }, (_, i) => grown(random(`two/${i}`), "tune", { env: { tune }, way, many: 7, learnt: [...learnt], habits }));
   assert.ok(after.some((life) => life.some((x) => names.has(x.by))), "it is used");
+});
+
+test("a bad idea is not taken for being the best there was", () => {
+  // Whoever changes anything does worse: so nobody does, and it is tried again each time.
+  const good = (line) => (line === tune ? 0 : -3), stays = grown(random("no"), "tune", { env: { tune }, way, many: 6, good, falls: 1 });
+  assert.ok(stays.every((x) => x.term === "tune"));
+  assert.ok(grown(random("no"), "tune", { env: { tune }, way, many: 6, good }).some((x) => x.by));
+});
+
+test("no two songs are born with the same rules, and all can live by theirs", () => {
+  const keep = ["answers itself", "forgets"], books = Array.from({ length: 100 }, (_, i) => rulebook(random(`book/${i}`), RULES, { keep }));
+  assert.ok(new Set(books.map((b) => JSON.stringify(b.map(({ name, to }) => [name, to])))).size > 97);
+  for (const [i, book] of books.entries()) {
+    for (const name of keep) assert.deepEqual(book.find((r) => r.name === name), RULES.find((r) => r.name === name));
+    assert.equal(book.filter((r) => r.kin === "born").length, 2);
+    assert.ok(book.length >= RULES.length - 1 && !book.filter((r) => r.kin).some((r) => JSON.stringify(r.to).includes("one of")));
+    const life = grown(random(`life/${i}`), "tune", { env: { tune }, way, rules: book, many: 7 });
+    assert.ok(life.every((x) => x.line.len.is(tune.len)));
+  }
+  const used = books.flatMap((rules, i) => grown(random(`life/${i}`), "tune", { env: { tune }, way, rules, many: 7 }).map((x) => x.by)), kin = new Set(books.flat().filter((r) => r.kin === "born").map((r) => r.name));
+  assert.ok(used.filter((name) => kin.has(name)).length > 30, "what a song is born with it uses");
+  assert.deepEqual(rulebook(random("a"), RULES), rulebook(random("a"), RULES));
 });
 
 test("the same seed is the same life, and every move is used", () => {

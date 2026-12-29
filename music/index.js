@@ -4,4 +4,4 @@ export { phrase, rest, join, stack, notes, chords, inBars, hits, riff, soundsAt,
 export { song, readKey } from "./song.js";
 export { answers, best, hats, kicked, low808, riffs, said, stomped, trade, tune, RHYTHMS, IN_THREE } from "./compose.js";
 export { against, beneath, harmonise, moved, parallels, pitches, sounding, subject, under, written } from "./counterpoint.js";
-export { BEATEN, MOVES, RULES, grown, made, singable, spelled, unlike } from "./grow.js";
+export { BEATEN, MOVES, RULES, grown, made, rulebook, singable, spelled, unlike } from "./grow.js";
