@@ -8,7 +8,7 @@ import { perform, song, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
 import { SONGS } from "../../songs/index.js";
 import { parallels, sounding } from "../../music/counterpoint.js";
-import { bass, clean, drums, epiano, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
+import { bass, clean, drums, epiano, gaida, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
 import { sources } from "../../studio/host.js";
 import { view } from "../../engine/view.js";
@@ -290,6 +290,14 @@ test("who takes his time to begin after a silence is waited for", () => {
   const made = song({ bpm: 60, players: { x: slow } }, function* () { yield { bars: 2, x: notes`-:4 | 1:4` }; });
   const [L] = played(made, 8);
   assert.ok(rms(L, 223200, 232800) > 0.01);
+});
+
+test("a note held where one goes to is heard at once, and the next goes on from it", () => {
+  for (const [name, x] of Object.entries({ pad: pad(), gaida: gaida() })) {
+    const made = song({ bpm: 60, players: { x } }, function* () { yield { bars: 4, x: notes`1:12 | 2:4` }; });
+    const [through, [L]] = [played(made, 14)[0], played(made, 4, 10 * RATE)];
+    assert.ok(rms(L, 0, RATE) > 0.7 * rms(through, 10 * RATE, 11 * RATE), name);
+  }
 });
 
 test("every player can play what its songs ask of it", async () => {
