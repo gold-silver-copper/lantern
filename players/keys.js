@@ -345,7 +345,7 @@ export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chim
     // (`flux` is the field in its coil just now, `dc` what of its change is only drift.)
     return { bank, f, reach, rests, even: ((loud / Math.sqrt(48)) * 7.6) ** -0.7, flux: field(-rests), dc: 0, per: rate / (TAU * f) };
   };
-  const keys = new Keys(rate, { make, damper: (m) => [0.14 * 2 ** (-(m - 60) / 34), 2500], lands: () => tap.hit(0.004), brush: true });
+  const keys = new Keys(rate, { make, damper: (m) => [0.14 * 2 ** (-(m - 60) / 34), 2500], lands: () => tap.hit(0.004), brush: 0.03 });
   let turn = 0;
   return {
     note(e) {

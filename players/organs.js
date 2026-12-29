@@ -234,7 +234,7 @@ class Rotor {
 
 /** What who plays one can be asked for. */
 const WHEELS = {
-  force: "the pedal before its valve: louder is rougher",
+  force: "the pedal before its valve: louder is rougher, and brighter, for it moves the bass less",
   bright: "the drawbars over the key's own pitch, pushed in or pulled out as he strikes",
   rock: "the switch of its speaker: fast over a half, slow under it",
 };
@@ -253,11 +253,11 @@ export const tonewheels = ({ bars = "888000000", spin = 0, ping = 0.6, drive = 0
     const [cross, cross2, voice] = [new Svf(rate, 800, 0.707), new Svf(rate, 800, 0.707), new Svf(rate, 5600, 0.8)], hum = new Noise(9);
     const horn = new Rotor(rate, { reach: 0.19, slow: 0.8, fast: 6.8, up: 0.45, down: 0.6, way: 1, behind: 0.5 });
     const drum = new Rotor(rate, { reach: 0.12, slow: 0.67, fast: 5.7, up: 1.9, down: 1.6, way: -1, behind: 0.8 });
-    const through = 1 - keep(0.00009 / Math.max(0.05, click), rate), fall = keep(0.9 / 6.9, rate);
+    const lows = 1 - keep(0.00064, rate), through = 1 - keep(0.00009 / Math.max(0.05, click), rate), fall = keep(0.9 / 6.9, rate);
     /** A wheel turns whether it is heard or not: where it is as a contact closes on it. */
     const turning = (midi, frame) => { const f = wheel(midi); return { f: f / rate, p: ((frame * f) / rate) % 1, a: 0 }; };
     // What its valve lets through of nothing; whether the percussion's condenser is full, as it is when no key is down.
-    let [dc, full] = [0, true];
+    let [dc, full, bass] = [0, true, 0];
     return {
       note(e) {
         // (A key's nine contacts close one after another: that is its click.)
@@ -298,7 +298,9 @@ export const tonewheels = ({ bars = "888000000", spin = 0, ping = 0.6, drive = 0
         const more = foot.push(1.7) - was, push = 0.35 + 1.6 * drive, even = 0.62 / push ** 0.6, hiss = kept ? 0.0006 : 0;
         for (let i = 0; i < n; i++) {
           // The valve leans one way: what is loud turns warm before it turns rough.
-          let y = mix[i] * 0.3 * push * (was + (more * i) / n) + hum.next() * hiss;
+          const open = was + (more * i) / n;
+          bass += (mix[i] - bass) * lows;
+          let y = (mix[i] * open + bass * (Math.sqrt(Math.sqrt(open)) - open)) * 0.3 * push + hum.next() * hiss;
           y = (soft(y + 0.18) - soft(0.18)) * even;
           dc += (y - dc) * 0.003; y -= dc;
           cross.run(y); low[i] = cross2.run(cross.low);

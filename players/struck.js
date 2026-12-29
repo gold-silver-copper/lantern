@@ -113,10 +113,10 @@ export const block = () => new Float64Array(128);
  * vibraphone's bar and what its tube hears. `make(m, part, event)` gives one, still: `{ bank, ... }`.
  * `damper(m)` says how soon it dies once let go of: seconds to -60 dB, and the pitch (Hz) over which
  * sooner; or nothing, if it has none. `lands()` is told when one falls. While the `pedal` is down they wait for the next chord;
- * if they only `brush` what rings when the foot comes up and is down again at once, a little of it goes on under that.
+ * `brush` is how much of what rings goes on under that when the foot comes up and is down again at once.
  */
 export class Keys {
-  constructor(rate, { make, damper = () => null, lands = () => {}, brush = false }) {
+  constructor(rate, { make, damper = () => null, lands = () => {}, brush = 0 }) {
     Object.assign(this, { rate, make, damper, lands, brush });
     this.all = []; this.last = -Infinity; this.pedal = false;
   }
@@ -148,7 +148,7 @@ export class Keys {
     let kept = 0;
     for (const key of this.all) {
       key.at += n;
-      if (key.brushed > 0) { key.brushed -= n; key.bank.hush(keep(0.011, this.rate / n)); }
+      if (key.brushed > 0) { key.brushed -= n; key.bank.hush(this.brush ** (n / 0.02 / this.rate)); }
       if (key.held && (key.left -= n) <= 0) { key.held = false; if (!this.pedal) this.fall(key); }
       if (key.at >= key.force.length && (key.at & 1023) < n) key.bank.rest();
       if (key.bank.n) this.all[kept++] = key;
@@ -273,13 +273,13 @@ export function mallet([mass, contact, lean, power], times, vel) {
   const lies = contact * times ** lean;
   return { speed: SPEED * vel, mass, power, stiff: ((power + 1) * mass) / (2 * (lies / 2.9) ** (power + 1)), keeps: 0.2 };
 }
-/** The seconds a mallet that lies there for `lies` does so with the head that is asked for: on what sounds at `f` no longer than one swing. */
-const headed = (lies, { how }, f) => Math.min(lies / 5 ** asks(how?.bright, 0), Math.max(lies, 1 / f));
 /** What a stroke gives a thing `times` as high as the one its mallet is said for, against a full one. No two lie there as long. */
 function stroke({ mallet: [mass, contact, lean, power], even = 0, over = 1 }, times, e, hard, rate) {
-  const lies = headed(contact / hard, e, over * hz(e.midi) * times ** lean) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
-  // (What rings short is struck a little harder, that no end of the keys is lost: `even`.)
-  const by = times ** even / (rate * mass * SPEED * 1.8);
+  const head = asks(e.how?.bright, 0), usual = contact / hard;
+  // (A soft one stays no longer than one swing of what is heard.)
+  const lies = Math.min(usual / 5 ** head, Math.max(usual, 1 / (over * hz(e.midi) * times ** lean))) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
+  // (What rings short is struck a little harder, that no end of the keys is lost: `even`. And with a hard head, that wakes all of it, one strikes less hard.)
+  const by = (times ** even * 0.55 ** Math.max(0, head)) / (rate * mass * SPEED * 1.8);
   return blow(mallet([mass, lies, lean, power], times, clamp(e.vel, 0.02, 1)), rate).map((x) => x * by);
 }
 
@@ -314,7 +314,7 @@ export const struck = (it) => ({ ring = 1, hard = 1, motor = 5.2, wide = 0.5, ..
     });
     return { bank: new Bank(rate, modes), times };
   };
-  const bars = new Keys(rate, { make, damper: () => it.stops && [it.stops, 3000], brush: !!it.motor });
+  const bars = new Keys(rate, { make, damper: () => it.stops && [it.stops, 3000], brush: it.motor && 0.1 });
   let turns = 0;
   return {
     note(e) { bars.chord(e); for (const part of parts) bars.strike(e, ({ times }) => stroke(as(e.midi), times, e, hard, rate), part ? 0.05 : 0.22, part); },
