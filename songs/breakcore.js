@@ -5,7 +5,7 @@
 // from another kind of music walks in with the tune as it is just then, is thrown out,
 // and in the end is let stay, when the tune and what became of it are heard at once.
 import { answers, beneath, chords, hits, inBars, join, notes, readKey, rest, song, stack, tape, under } from "../music/index.js";
-import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, footed, footing, handsOf, hummed, knifeMoves, lived, lowMoves, onTwo, reached, rush, strokes, taped, tuneMoves, whole } from "../music/breakcore.js";
+import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, ear, footed, footing, handsOf, hummed, knifeMoves, lived, lowMoves, onTwo, reached, rush, strokes, taped, tuneMoves, whole } from "../music/breakcore.js";
 import { SAYS, cut, drawn, fits, hook, hush, keyUp, lines, sings, swung, tucked, walk, waltzed } from "../music/cut.js";
 import { accordion, acid, bell, cello, choir, churchbell, clarinet, clean, contrabass, drums, epiano, guitar, harpsichord, haze, lead, musicbox, ney, oud, piano, pluck, reese, scream, singer, siren, stab, strings, sub808, supersaw, sweeps, tambura, trombone, trumpet, tuba, vibraphone, violin, voice } from "../players/index.js";
 
@@ -69,20 +69,21 @@ const KINDS = {
   },
 };
 /**
- * How a song goes, as a grammar: a word that is here becomes one of these, the others are scenes. `grow` and
+ * How a song goes, as a grammar: a word that is here becomes one of these, the others are scenes. `grow`, `bare` and
  * `worse` are one step of the knife's life, `rush` is two in the time of one; after `wound` the rules are others.
  */
 const FORM = {
-  song: ["open early turn late end"],
-  open: ["window", "window door", "caught toy", "toy door", "guest", "caught"],
-  early: ["straight grow guest grow", "straight grow grow guest", "grow guest grow", "straight rush guest grow", "grow grow dial"],
-  turn: ["clearing wound", "halved clearing wound", "toy wound", "halved toy wound", "guest clearing wound", "clearing halved wound"],
-  late: ["grow rush", "rush grow", "grow stomp rush", "grow dial rush", "rush grow grow", "stomp grow rush"],
+  song: ["open early turn late end", "open early turn late end", "early turn late end", "open early remembers wound late end"],
+  open: ["window", "toy", "caught toy", "guest", "caught"],
+  begin: ["straight", "straight", "door"],
+  early: ["begin grow guest grow", "begin grow bare guest", "begin guest bare grow", "begin rush guest grow", "begin bare grow dial", "begin bare guest rush"],
+  turn: ["clearing wound", "halved clearing wound", "toy wound", "halved toy wound", "clearing halved wound", "halved wound"],
+  late: ["bare grow rush", "rush bare grow", "grow stomp rush", "grow dial rush", "rush grow bare", "stomp grow rush", "grow clearing rush grow"],
   end: ["worse remembers all leaving", "worse all leaving", "all worse leaving", "remembers all worse leaving", "worse clearing all leaving"],
 };
 const told = (rand, word) => (FORM[word] ? rand.pick(FORM[word]).split(" ").flatMap((x) => told(rand, x)) : [word]);
 /** Steps of the knife's life in some scenes. */
-const steps = (scenes) => scenes.reduce((n, x) => n + ({ grow: 1, worse: 1, rush: 2 }[x] ?? 0), 0);
+const steps = (scenes) => scenes.reduce((n, x) => n + ({ grow: 1, bare: 1, worse: 1, rush: 2 }[x] ?? 0), 0);
 /** One of a choice, and of what is itself a choice; what is none is taken as it is. */
 const chosen = (rand, from) => (Array.isArray(from) ? chosen(rand, rand.pick(from)) : from);
 
@@ -102,11 +103,12 @@ export function lives(rand, { k, key, scenes }) {
   const M = k.meter, U = M === 7 ? 4 : 8, high = readKey(key).tonic > 4, top = high ? 9 : 11, way = rand.pick(k.ways);
   const beats = [0, 1].map((i) => { const kit = rand.pick(k.kits); return { kit, bpm: rand.int(...KITS[kit].bpm), beat: breakbeat(rand.fork(`break ${i}`), kit) }; });
   const [{ beat }] = beats, theme = hook(rand.fork("tune"), way, { says: SAYS[rand.pick(k.says)], meter: M, bars: U, middle: high ? 2 : 4, high: top }).means(k.means);
-  const habits = new Map(), snares = handsOf(beat), all = steps(scenes), early = steps(scenes.slice(0, scenes.indexOf("wound")));
+  const habits = new Map(), snares = handsOf(beat), all = steps(scenes), early = steps(scenes.slice(0, scenes.lastIndexOf("wound")));
+  const apart = ear(beats), well = cutWell({ meter: M, snares });
   const voices = {
-    knife: { start: "knife", env: { knife: whole(M) }, way, moves: knifeMoves(M), rules: DRUMMER, wilder: MADMAN, good: (wild) => cutWell({ meter: M, snares, wild: wild ? 0.55 : 0.25 }), learnt: [] },
-    tune: { start: "tune", env: { tune: theme }, way, moves: tuneMoves(M), rules: SINGER, wilder: POSSESSED, good: () => hummed(theme, M), learnt: [] },
-    low: { start: "low", env: { low: footing(rand.fork("feet"), beat, M) }, way, moves: lowMoves(M), rules: WALKER, wilder: RUNNER, good: () => footed(M), learnt: [] },
+    knife: { start: "knife", env: { knife: whole(M) }, way, moves: knifeMoves(M), rules: DRUMMER, wilder: MADMAN, good: (x, _, wild) => well(x, wild ? 0.75 : 0.3), apart, learnt: [] },
+    tune: { start: "tune", env: { tune: theme }, way, moves: tuneMoves(M), rules: SINGER, wilder: POSSESSED, good: hummed(theme, M), learnt: [] },
+    low: { start: "low", env: { low: footing(rand.fork("feet"), beat, M) }, way, moves: lowMoves(M), rules: WALKER, wilder: RUNNER, good: footed(M), learnt: [] },
   };
   const live = (who, many, more = {}) => lived(rand.fork(`${who} ${more.before ? "after" : "before"}`), voices[who], many, { habits, ...more });
   const parts = (each) => { const before = Math.ceil(early / each); return [before, Math.ceil(all / each) - before]; };
@@ -117,7 +119,7 @@ export function lives(rand, { k, key, scenes }) {
   // (Chords come from the tune, once it has left home.)
   const within = tunes.map((x) => reached(x.line, -3, top)), taste = { 1: rand.between(0, 0.8), 4: rand.between(-0.4, 0.4), 6: rand.between(-0.4, 0.4) };
   const overs = within.map((line, i) => (i <= first ? way : under(line, { each: M, meter: M, taste })));
-  return { M, U, way, theme, beats, snares, habits, early, knives, tunes, lows, overs, learnt: Object.values(voices).flatMap((v) => v.learnt), sung: within.map((line, i) => fits(line, overs[i])) };
+  return { M, U, way, theme, apart, beats, snares, habits, early, knives, tunes, lows, overs, learnt: Object.values(voices).flatMap((v) => v.learnt), sung: within.map((line, i) => fits(line, overs[i])) };
 }
 
 export default function breakcore(rand) {
@@ -169,6 +171,8 @@ export default function breakcore(rand) {
         // (All stop, and only the tune goes on over the edge of the bar.)
         return r.chance(0.35) ? still(scene, (U / 2 - 1) * M + r.pick(1, 2), r.pick(1, 2), ["tune"]) : scene;
       },
+      // Nobody but the knife and the bass, or the knife and the tune: one hears what has become of it.
+      bare: () => { const now = band(++n), alone = r.chance(0.5); return { ...now, name: did(n), heat: alone ? 0.8 : 0.74, bed: null, other: null, [alone ? "tune" : "low"]: null, drums: ends(cuts[n]), air: alone ? at("boom", U) : null }; },
       rush: () => [0, 1].map((i) => { const now = band(++n), drums = i ? ends(cuts[n]) : cuts[n]; return part({ ...now, name: did(n), heat: 1, drums, ...(M !== 7 && !k.skank && { other: glitters(answers(r, now.tune, now.over, { step: 1 / 4, up: 7 })) }) }, i, 2); }),
       guest: (times) => {
         const { name, bars = U, heat = 0.66 } = one, { over, tune } = band(n), back = times > 1 && { heat: Math.max(heat, 0.8), drums: cuts[n].loud(0.85) };

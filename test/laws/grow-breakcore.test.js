@@ -40,7 +40,7 @@ test("the critic of breaks throws out what is planted", () => {
 });
 
 test("the critic of cuts throws out a machine gun, a hole, one word on and on, and a break without its hands", () => {
-  const good = cutWell({ meter: 4, snares: ["c", "g"], wild: 0.25 }), plain = whole(4);
+  const well = cutWell({ meter: 4, snares: ["c", "g"] }), good = (x) => well(x, 0.3), plain = whole(4);
   const cut = pieces(..."abcdefgh".split(""), "a", "b", "c4", "d", "e", "f", "g<", "h", ..."abcdefgh".split(""), "a", "a", "c", "c", "a", "a", "g6", "h");
   assert.ok(good(cut) > good(plain), "to be cut is better than not");
   const bad = { gun: pieces("c8", "c8", "g8", "g8"), hole: phrase(plain.events.filter((e) => e.at % 4 < 1), 16), "on and on": pieces("a", "b"), "no hands": pieces("a", "b", "e", "f", "i", "j", "m", "n") };
@@ -59,13 +59,21 @@ test("every step can be followed, and it ends far from where it began", () => {
   const means = { knives: [], tunes: [], lows: [] };
   for (const song of SONGS) for (const who of Object.keys(means)) {
     const life = song[who];
-    life.slice(1).forEach((x, i) => assert.ok(unlike(x.line, life[i].line) <= 0.45 + 1e-9, `${who}: ${spelled(x.term)}`));
-    means[who].push({ far: unlike(life.at(-1).line, life[0].line), half: unlike(life[song.early]?.line ?? life[1].line, life[0].line), still: life.slice(1).filter((x) => !x.by).length });
+    const apart = who === "knives" ? song.apart : unlike;
+    life.slice(1).forEach((x, i) => assert.ok(apart(x.line, life[i].line) <= 0.5 + 1e-9, `${who}: ${spelled(x.term)}`));
+    means[who].push({ far: apart(life.at(-1).line, life[0].line), half: apart(life[song.early]?.line ?? life[1].line, life[0].line), still: life.slice(1).filter((x) => !x.by).length });
   }
   for (const [who, all] of Object.entries(means)) assert.ok(mean(all.map((x) => x.still)) < 0.6, `${who} stand still`);
   assert.ok(mean(means.knives.map((x) => x.far)) > 0.6, `the knife gets ${mean(means.knives.map((x) => x.far))} far`);
   assert.ok(mean(means.knives.map((x) => x.far)) > mean(means.knives.map((x) => x.half)) + 0.12, "the second half goes further than the first");
   assert.ok(mean(means.tunes.map((x) => x.far)) > 0.45, `the tune gets ${mean(means.tunes.map((x) => x.far))} far`);
+});
+
+test("no rule is all there is", () => {
+  for (const who of ["knives", "tunes"]) {
+    const by = SONGS.flatMap((s) => s[who].slice(1).map((x) => x.by)).filter(Boolean), most = Math.max(...[...new Set(by)].map((b) => by.filter((x) => x === b).length));
+    assert.ok(most / by.length < 0.2, `${who}: one rule is ${(100 * most / by.length).toFixed(0)} in a hundred`);
+  }
 });
 
 test("a hundred songs end in a hundred places, by rules that were not there when they began", () => {

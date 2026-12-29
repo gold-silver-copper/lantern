@@ -7,12 +7,12 @@
 
 import { best } from "./compose.js";
 import { cut } from "./cut.js";
-import { MOVES, RULES, grown, singable } from "./grow.js";
+import { MOVES, RULES, grown, singable, unlike } from "./grow.js";
 import { chordAt, hits, inBars, join, phrase } from "./phrase.js";
 import { least, mod, q } from "./time.js";
 
 const count = (all, f) => all.filter(f).length, share = (all, f) => (all.length ? count(all, f) / all.length : 0);
-const beyond = (x, most) => Math.max(0, x - most);
+const beyond = (x, most) => Math.max(0, x - most), mean = (all) => (all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0);
 
 const LETTERS = "abcdefghijklmnop";
 
@@ -101,6 +101,8 @@ const barred = (meter) => ({
   ...MOVES,
   sticks: { terms: 1, make: (_, x, beats) => { const at = x.len.minus(meter); return join(x.take(at), x.skip(at).take(beats).loop(meter)); } },
   breathes: { terms: 1, make: (_, x) => join(x.bars(meter).map((b, i) => (i % 2 ? b.take(meter - 2).lasting(meter) : b))) },
+  // Every so many bars are another line's.
+  mixes: { terms: 2, make: (_, x, y, every) => { const other = y.bars(meter); return join(x.bars(meter).map((b, i) => (i % every === every - 1 ? other[i % other.length] : b))); } },
   answers: { terms: 2, make: (_, x, y, up) => join(x.bars(meter).map((b, i) => (i % 2 ? join(b.take(meter - 2), y.loop(x.len).slice(meter * (i - 1), meter * (i - 1) + 2).up(up)) : b))) },
 });
 /** What a knife can do: to `beat` of every so many bars, what is `done` a mark. */
@@ -141,14 +143,15 @@ const common = (...names) => RULES.filter((r) => names.includes(r.name));
 
 /** A drummer's: he can still be danced to. */
 export const DRUMMER = [
-  { name: "stutters", from: "?x", to: ["trips", "?x", any(0, 1, 2, 3), any(1, 2)] },
-  { name: "rolls", from: "?x", to: ["rolls", "?x", any(1, 2, 3), any(1, 2), any("3", "4", "4", "6")] },
-  { name: "says it again", from: "?x", to: ["copies", "?x", any(0, 0, 1), any(2, 3), any(1, 2)] },
-  { name: "reads on", from: "?x", to: ["reads", "?x", any(1, 2, 3), any(1, 2), any(2, 4, 8, -2)] },
-  { name: "goes backwards", from: "?x", to: ["marks", "?x", any(1, 2, 3), any(1, 2), "<"] },
+  { name: "stutters", from: "?x", to: ["trips", "?x", any(0, 1, 2, 3), any(1, 2, 2)] },
+  { name: "rolls", from: "?x", to: ["rolls", "?x", any(1, 2, 3), any(1, 2, 2), any("3", "4", "4", "6")] },
+  { name: "says it again", from: "?x", to: ["copies", "?x", any(0, 0, 1), any(2, 3), any(1, 2, 2)] },
+  { name: "reads on", from: "?x", to: ["reads", "?x", any(1, 2, 3), any(1, 2, 2), any(2, 4, 8, -2)] },
+  { name: "goes backwards", from: "?x", to: ["marks", "?x", any(1, 2, 3), 2, "<"], weight: 0.7 },
   { name: "holds its breath", from: "?x", to: ["holes", "?x", 2] },
-  { name: "answers itself", from: "?x", to: ["then", "?x", ["swap", "?x"]] },
-  { name: "comes late", from: "?x", to: ["then", "?x", ["late", "?x", any(1 / 2, 1, 3 / 2)]] },
+  { name: "answers itself", from: "?x", to: ["mixes", "?x", ["swap", "?x"], any(2, 4)] },
+  { name: "comes late", from: "?x", to: ["mixes", "?x", ["late", "?x", any(1 / 2, 1, 3 / 2)], any(2, 4)] },
+  ...common("changes its end"),
 ];
 /** A madman's: each is a drummer's gone too far. */
 export const MADMAN = [
@@ -159,24 +162,24 @@ export const MADMAN = [
   { name: "jumps", from: "?x", to: ["marks", "?x", any(0, 1, 2, 3), any(1, 2), any("^", "^", "v")] },
   { name: "wears out", from: "?x", to: ["marks", "?x", any(0, 1, 2, 3), any(1, 2), "#"] },
   { name: "drags", from: "?x", to: ["marks", "?x", any(1, 2, 3), any(1, 2), "~"] },
-  { name: "hurries", from: "?x", to: ["then", "?x", ["twice", "?x"]] },
+  { name: "hurries", from: "?x", to: ["mixes", "?x", ["twice", "?x"], any(2, 4)] },
   { name: "learns its own mistake", from: "?x", to: ["learns", "?x"], weight: 1.4 },
-  { name: "takes the other's rhythm", from: "?x", to: ["then", "?x", ["sung", "?x", "other"]], weight: 1.4 },
-  ...common("is stood on its head", "forgets"),
+  { name: "takes the other's rhythm", from: "?x", to: ["mixes", "?x", ["sung", "?x", "other"], any(2, 4)], weight: 1.6 },
+  ...common("is stood on its head"),
 ];
 export const SINGER = [
   ...common("answers itself", "asks higher", "changes its end", "is dressed", "holds its breath", "is answered"),
   { name: "stutters", from: "?x", to: ["trips", "?x", any(2, 2, 4)] },
   { name: "comes late", from: "?x", to: ["then", "?x", ["late", "?x", any(1 / 2, 1)]] },
-  { name: "says it again", from: "?x", to: ["then", ["swap", "?x"], "?x"] },
+  { name: "says it again", from: "?x", to: ["mixes", "?x", ["late", "?x", -4], any(2, 4)] },
 ];
 /** What a singer does who has listened to that knife for too long. */
 export const POSSESSED = [
-  ...common("is stood on its head", "goes backwards at the end", "is laid bare", "takes another's rhythm", "forgets"),
-  { name: "takes the other's rhythm", from: "?x", to: ["then", "?x", ["sung", "?x", "other"]], weight: 1.4 },
-  { name: "hurries", from: "?x", to: ["then", "?x", ["twice", "?x"]] },
-  { name: "tells a joke", from: "?x", to: ["jokes", "?x"] },
-  { name: "goes backwards", from: "?x", to: ["then", "?x", ["back", "?x"]] },
+  ...common("is stood on its head", "goes backwards at the end", "is laid bare", "takes another's rhythm"),
+  { name: "takes the other's rhythm", from: "?x", to: ["mixes", "?x", ["sung", "?x", "other"], any(2, 2, 4)], weight: 1.6 },
+  { name: "hurries", from: "?x", to: ["mixes", "?x", ["twice", "?x"], any(2, 4)] },
+  { name: "tells a joke", from: "?x", to: ["mixes", "?x", ["jokes", "?x"], any(2, 4)] },
+  { name: "goes backwards", from: "?x", to: ["mixes", "?x", ["back", "?x"], any(2, 4)] },
 ];
 export const WALKER = [
   ...common("changes its end", "holds its breath", "is laid bare", "forgets"),
@@ -193,36 +196,66 @@ export const RUNNER = [
  * change. Those it never used are gone, those the whole song has got used to weigh more, the wilder ones come in, and
  * what it learnt by itself (`learnt`, which it keeps) it goes on with. `other` is whom it listens to from there on.
  */
-export function lived(rand, { start, env, way, moves, rules, wilder, good, learnt }, many, { habits, before = [], other = null }) {
+export function lived(rand, { start, env, way, moves, rules, wilder, good, learnt, apart = unlike }, many, { habits, before = [], other = null }) {
   const used = new Set(before.map((x) => x.by)), wild = before.length > 0;
   const now = wild ? [...rules.filter((r) => used.has(r.name)), ...wilder].map((r) => ({ ...r, weight: (r.weight ?? 1) + 0.4 * Math.min(3, habits.get(r.name) ?? 0) })) : rules;
-  const life = grown(rand, before.at(-1)?.term ?? start, { env: { ...env, other }, way, moves, rules: now, many: many + 1, reach: wild ? 0.75 : 0.45, good: good(wild), habits, learnt, tries: 20 });
+  const home = env[start], life = grown(rand, before.at(-1)?.term ?? start, { env: { ...env, other }, way, moves, rules: now, many: many + 1, reach: wild ? 0.85 : 0.45, near: wild ? [0.1, 0.5] : [0.08, 0.4], habits, learnt, apart, tries: 22, most: 40,
+    // (`grown` knows how far it is from where these steps began; how far that is from home, only this does.)
+    good: (x, ctx) => good(x, ctx, wild) + (wild ? 2.5 : 0) * apart(x, home) });
   return [...before, ...life.slice(wild ? 1 : 0)];
 }
 
 // ---- The critics ----
 
 const times = (hit) => Number(/\d+/.exec(hit)?.[0] ?? 1);
+/** What is done to a piece, by kinds: turned round, rolled, drawn out, tuned, worn, from the other tape. */
+const DONE = [/</, /\d/, /~/, /[\^v]/, /#/, /^[A-P]/];
 /**
- * Of a cut: `wild` is how much of it ought to be marked. The snare is heard where a foot waits for it, something
- * is said twice so that the third time can be otherwise, and it is neither a machine gun nor a hole.
+ * Of a cut: the snare is heard where a foot waits for it; one bar is said twice so that the third time can be
+ * otherwise, and the fourth is not the second again; what is done to it is done in more ways than one; and it is
+ * neither a machine gun nor a hole. `wild` is how much of it ought not to be as it was taped.
  */
-export const cutWell = ({ meter, snares, wild }) => (x) => {
-  const bars = x.bars(meter).map((b) => b.events.map((e) => `${e.at}${e.hit}`).join(" ")), again = bars.length - new Set(bars).size;
-  const beats = Array.from({ length: Number(x.len) }, (_, t) => x.events.filter((e) => e.at >= t && e.at < t + 1)), struck = x.events.reduce((n, e) => n + times(e.hit), 0) / x.len;
-  const back = beats.filter((_, t) => (t % meter) % 2 === 1), held = share(back, (b) => b.some((e) => snares.includes(e.hit[0].toLowerCase())));
-  // (The same word on and on: twice is a phrase, three times a joke, five a fault.)
-  const stuck = Math.max(...beats.map((b, i) => { let n = 1; while (b.length && beats[i + n]?.map((e) => e.hit).join() === b.map((e) => e.hit).join()) n++; return n; }));
-  return -2.5 * Math.abs(share(x.events, (e) => e.hit.length > 1) - wild) + Math.min(held, 0.6) - 4 * beyond(share(beats, (b) => !b.length), 0.13) - 0.6 * beyond(struck, 5)
-    + (again === 1 || again === 2 ? 0.7 : again === 3 ? -0.7 : 0) - 0.8 * beyond(stuck, 4) - 0.5 * beyond(5, new Set(x.events.map((e) => e.hit[0].toLowerCase())).size);
+export const cutWell = ({ meter, snares }) => {
+  const words = (x) => Array.from({ length: Number(x.len) }, (_, t) => x.events.filter((e) => e.at >= t && e.at < t + 1)), said = (b) => b.map((e) => `${e.at % 1}${e.hit}`).join(), taped = words(whole(meter)).map(said);
+  return (x, wild) => {
+    const beats = words(x), now = beats.map(said), bars = Array.from({ length: x.len / meter }, (_, i) => now.slice(i * meter, (i + 1) * meter).join(" ")), again = bars.length - new Set(bars).size;
+    const back = beats.filter((_, t) => (t % meter) % 2 === 1), held = share(back, (b) => b.some((e) => snares.includes(e.hit[0].toLowerCase())));
+    // (The same word on and on: twice is a phrase, three times a joke, five a fault.)
+    const stuck = Math.max(...now.map((b, i) => { let n = 1; while (b && now[i + n] === b) n++; return n; }));
+    const ways = DONE.map((mark) => share(x.events, (e) => mark.test(e.hit)));
+    return -2 * Math.abs(share(now, (b, t) => b !== taped[t]) - wild) + Math.min(held, 0.6) - 4 * beyond(share(beats, (b) => !b.length), 0.13) - 0.6 * beyond(x.events.reduce((n, e) => n + times(e.hit), 0) / x.len, 5)
+      + (again === 1 ? 0.8 : again === 3 ? -0.8 : 0) - (bars[1] === bars[3] ? 0.5 : 0) - 0.8 * beyond(stuck, 4) - 0.5 * beyond(5, new Set(x.events.map((e) => e.hit[0].toLowerCase())).size)
+      + 0.25 * Math.min(4, count(ways, (w) => w > 0)) - 3 * ways.reduce((n, w) => n + beyond(w, 0.3), 0);
+  };
 };
-/** Of a tune that began as `seed`: it can be sung, one bar of it is still said in the rhythm it was known by, it leans on its chords, and does not nag. */
+/**
+ * How far apart two cuts are to an ear: by who is struck on each sixteenth once they are on the tape, and by what a
+ * piece has been through. `beats` are the breaks on the two tapes.
+ */
+export function ear(beats) {
+  const struck = beats.map(({ beat }) => beat.filter((e) => e.vel > 0.5 && /kick|bass|snare/.test(e.hit)).events.map((e) => [Number(e.at), e.hit])), known = new Map();
+  const hear = (x) => {
+    if (known.has(x)) return known.get(x);
+    const out = new Map(), put = (at, what) => { const k = Math.floor(4 * at + 0.01); out.set(k, new Set([...(out.get(k) ?? []), ...what])); };
+    x.events.forEach((e, i) => {
+      const letter = e.hit[0].toLowerCase(), from = LETTERS.indexOf(letter) / 2, long = Math.min(e.dur, (x.events[i + 1]?.at ?? x.len) - e.at), n = times(e.hit), each = long / n, slow = e.hit.includes("~") ? 2 : 1, marks = [...e.hit.slice(1).replace(/[\d/\\<~]/g, "")];
+      for (const [at, hit] of struck[letter === e.hit[0] ? 0 : 1]) { const d = mod(at - from, 8) * slow; if (d < each) for (let k = 0; k < n; k++) put(Number(e.at) + k * each + (e.hit.includes("<") ? Math.max(0, each - d - 0.25) : d), [hit, ...marks]); }
+    });
+    known.set(x, out);
+    return out;
+  };
+  return (a, b) => {
+    const [x, y] = [hear(a), hear(b)], all = [...new Set([...x.keys(), ...y.keys()])], none = new Set();
+    return mean(all.map((k) => { const [p, r] = [x.get(k) ?? none, y.get(k) ?? none]; return 1 - count([...p], (v) => r.has(v)) / Math.max(p.size, r.size); }));
+  };
+}
+/** Of a tune that began as `seed`: it can be sung, one bar of it is still said in the rhythm it was known by, it leans on its chords, does not nag, and is more than one bar. */
 export const hummed = (seed, meter) => {
   const beaten = (bar) => bar.events.map((e) => `${e.at}/${e.dur}`).join(), first = beaten(seed.bars(meter)[0]);
   return (x, { way }) => {
     const strong = x.events.filter((e) => e.dur >= 1), leans = way ? share(strong, (e) => chordAt(way, e.at).some((c) => mod(c - e.degree, 7) === 0)) : 1;
     const nags = share(x.events, (e, i, all) => i > 1 && e.degree === all[i - 1].degree && e.degree === all[i - 2].degree), short = share(x.events, (e) => e.dur < 1 / 2);
-    return singable(x) + 0.5 * Math.min(2, count(x.bars(meter), (b) => beaten(b) === first)) + 1.2 * leans - 4 * beyond(nags, 0.1) - 1.5 * beyond(short, 0.4) - (x.events.length < 8 ? 3 : 0);
+    return singable(x) + 0.5 * Math.min(2, count(x.bars(meter), (b) => beaten(b) === first)) + 1.2 * leans - 4 * beyond(nags, 0.1) - 1.5 * beyond(short, 0.4) - 0.5 * beyond(5, new Set(x.bars(meter).map((b) => b.events.map((e) => `${e.at}${e.degree}`).join())).size * (8 / x.bars(meter).length)) - (x.events.length < 8 ? 3 : 0);
   };
 };
 /** Of a bass: it is there on the first beat, and leaves the feet room. */
