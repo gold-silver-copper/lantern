@@ -4,7 +4,7 @@
 import { ZERO, q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
-import { MEANS, performed } from "./play.js";
+import { MEANS, performed, temper } from "./play.js";
 
 const TONICS = { c: 0, "c#": 1, db: 1, d: 2, "d#": 3, eb: 3, e: 4, f: 5, "f#": 6, gb: 6, g: 7, "g#": 8, ab: 8, a: 9, "a#": 10, bb: 10, b: 11 };
 export const SCALES = {
@@ -78,7 +78,7 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
   const names = Object.keys(made.players);
   const events = [];
   const sections = [];
-  const before = {};
+  const before = {}, tempers = Object.fromEntries(names.map((who) => [who, temper(random(`${made.seed}/${who}`))]));
   const { meter } = made;
   let bar = 0;
   // Where each section begins in beats and frames, and how its pace goes: 1 is
@@ -132,7 +132,7 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
       const end = player.rings ? len : len.minus(gap);
       const lines = line.loop(len);
       for (const e of lines.events) able(`${where}: ${who}`, player, e);
-      for (const e of performed(lines, { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, rand: random(`${made.seed}/${sections.length}/${who}`), flat, still }).events) {
+      for (const e of performed(lines, { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), flat, still }).events) {
         if (e.at >= end) continue;
         const at = start.plus(e.at);
         const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;

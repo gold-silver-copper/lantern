@@ -5,7 +5,7 @@
 // and a rave that somebody buried.
 import { song, hits, tape, join, stack, rest, notes, beneath, hats, low808, kicked } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
-import { air, counted, every, ground, journey, long, omen, phrased, upbeat, ways } from "../music/old.js";
+import { air, counted, every, ground, journey, long, omen, upbeat, ways } from "../music/old.js";
 import { bell, cello, choir, churchbell, clean, drums, epiano, guitar, haze, horn, lead, musicbox, organ, oboe, piano, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, trombone, tubular, viola, voice, witch } from "../players/index.js";
 
 const SPELLS = [["black", "white", "salt", "ash", "bone", "silver", "drowned", "opal", "grey", "crushed", "holy", "smoke", "winter", "mirror", "burnt", "third"], ["velvet", "chapel", "ritual", "teeth", "lace", "hours", "sister", "altar", "milk", "veil", "coven", "candle", "ghost", "swan", "prayer", "wrist", "garden", "lullaby", "antler", "moth"]];
@@ -235,7 +235,7 @@ const MODES = { chapel: ["minor", "phrygian", "harmonic"], drag: ["phrygian", "m
 
 export default function witchHouse(rand) {
   const kind = rand.pick(Object.keys(KINDS)), mode = rand.pick(MODES[kind]);
-  const tune = phrased(kind === "chapel" ? air(rand, { rhythm: rand.pick(rows("2 2 | 3 1 | 1 1 2"), rows("3 1 | 2 2 | 2 1 1"), rows("3/2 1/2 2 | 3 1 | 1 1 2"), rows("1 1 2 | 4 | 2 2")), leap: 0.4, top: 8, low: -1 }) : omen(rand, { quick: kind === "static" || kind === "rave" }));
+  const tune = kind === "chapel" ? air(rand, { rhythm: rand.pick(rows("2 2 | 3 1 | 1 1 2"), rows("3 1 | 2 2 | 2 1 1"), rows("3/2 1/2 2 | 3 1 | 1 1 2"), rows("1 1 2 | 4 | 2 2")), leap: 0.4, top: 8, low: -1 }) : omen(rand, { quick: kind === "static" || kind === "rave" }).means("aches");
   const sign = { ...SIGNS(rand, tune), tune }, { bpm, swing, who, low, deep, press, route, over, scenes, leaves, drums: kit = "machine" } = KINDS[kind](rand, mode, sign);
   const all = { ...scenes, sign: (n) => ({ name: sign.is, bars: 2, heat: 0.38, bare: true, sign: sign.says(n), pace: sign.pace ?? 1 }) };
   const sections = journey(rand, route, all, leaves, { bars: 8, over });

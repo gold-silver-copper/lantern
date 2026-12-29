@@ -206,7 +206,7 @@ export default function dubstep(rand) {
     both: (times) => ({ ...loud, name: "all of it", ...drop(first, words, [one, two], at + 2 + times("turned", "both")), drums: drop(second, words, [one, two], at + 1, 2).drums, bed: way.struck("x-----x---x-----"), tune: theme.octave(kind === "deep" ? 0 : 1), air: hits({ boom: "x" }, 32) }),
     calm: () => ({ ...calm, heat: 0.4, tune: rand.pick(theme, theme.octave(-1), theme.mirror(5)).loud(0.9), bed: way.loud(0.65), line: line.fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }),
     // The sub by itself says how the tune goes.
-    bare: () => ({ bars: 4, heat: 0.5, low: theme.take(16).map((e, i, a) => ({ ...e, slide: i + 1 < a.length })), drums: hits({ rim: "--------x-------", hat: "x-----x-----x---" }), line: join(rest(8), line.slice(8, 16)) }),
+    bare: () => ({ bars: 4, heat: 0.5, low: theme.take(16).map((e, i, a) => ({ ...e, slide: i + 1 < a.length, means: undefined })), drums: hits({ rim: "--------x-------", hat: "x-----x-----x---" }), line: join(rest(8), line.slice(8, 16)) }),
     // ---- And it is not where it was promised ----
     slowly: () => [
       { name: "too slow", bars: 2, heat: 0.92, pace: 0.5, ...talk("A-C-", words, [one, two, three]), low: word("^1:4 | ^1:4"), drums: hits({ kick: "X---------x-----", snare: "--------X-------" }) },
