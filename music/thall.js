@@ -16,7 +16,7 @@ import { RULES, grown, joined, singable, unlike } from "./grow.js";
 import { ownRules } from "./rules.js";
 import { floor, feet, plaint } from "./heavy.js";
 import { chordAt, hits, join, notes, rest, riff, stack } from "./phrase.js";
-import { mod, q } from "./time.js";
+import { least, mod, q } from "./time.js";
 
 // ---- Text ----
 
@@ -47,7 +47,7 @@ export function played(text) {
   const shown = spaced(text);
   return riff(shown.replace(/[\^_~]/g, "-").replaceAll("V", "v")).map((e) => {
     const [said] = cut(shown.slice(e.src.from).replaceAll(" ", "")), bend = bent(said) || e.bend;
-    return { ...e, src: { ...e.src, text: shown }, ...(bend && { bend }), ...(said.endsWith("~") && { slide: true }) };
+    return { ...e, src: { ...e.src, by: "strokes", text: shown }, ...(bend && { bend }), ...(said.endsWith("~") && { slide: true }) };
   });
 }
 
@@ -215,7 +215,6 @@ export const STROKES = [
   { name: "answers itself", from: "?x", to: ["meets", "?x", ["bends", "?x", ["one of", 1, 2, 3], -1]] },
   { name: "asks otherwise", from: "?x", to: ["asks", "?x", ["one of", 2, 3, 4, 6, 8], ["one of", 2, 3, 4, 5]] },
   { name: "lands later", from: "?x", to: ["lands", "?x", ["one of", 0, 2, 4, 6], ["one of", 3, 4, 6], ["one of", 0, 0, 2]] },
-  { name: "forgets", from: ["?move", "?x"], to: "?x", weight: 0.35 },
 ];
 const named = (...names) => STROKES.filter((r) => names.includes(r.name));
 /** What only takes away, or makes heavier: the rules of a breakdown, and one that no riff has before it. */
@@ -224,13 +223,41 @@ const FALLS = [
   { name: "sinks", from: "?x", to: ["bends", ["bends", "?x", ["one of", 0, 1, 2], -1], ["one of", 0, 1, 2], -1], weight: 1.8 },
 ];
 /** What makes a riff easier to follow. After the breakdown nobody needs it any more. */
-const KIND = ["gives one back", "comes home", "pulls an accent", "learns a note", "forgets"];
-/** The rules after the break: some are gone, and one is born, out of the two this song has used the most. */
-export function turned(rules, habits) {
-  const [a, b] = rules.toSorted((a, b) => (habits.get(b.name) ?? 0) - (habits.get(a.name) ?? 0));
-  return [...rules.filter((r) => !KIND.includes(r.name)), ...(b ? [joined(a, b)] : [])];
-}
+const KIND = ["gives one back", "comes home"];
 
+/** A rule's own name, without what has become of it: the last of what it does. */
+const plainly = (name) => name.split(", and ").at(-1).split(", ")[0];
+/** A program with another in the place of its `?x`. */
+const filled = (to, x) => (to === "?x" ? x : Array.isArray(to) ? to.map((part) => filled(part, x)) : to);
+/** Moves that say how a thing is to be: the second time they do nothing. The others do something to a stroke or to the end. */
+const SETS = ["eats", "homes", "asks", "lands"];
+const acts = (to) => Array.isArray(to) && (!SETS.includes(to[0]) || to.slice(1).some(acts));
+/** The same done to a later stroke. */
+const elsewhere = (to, on) => (!Array.isArray(to) ? to : to.map((part, k) => (k === 2 && ![...SETS, "loses", "meets", "bares"].includes(to[0]) ? part + on : elsewhere(part, on))));
+/** What was done to one program to make the next of it, as a piece of program: what was there before is `?x`. Nothing, if it was only taken back. */
+function done(was, is) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), hole = (x) => (same(x, was) ? "?x" : Array.isArray(x) ? x.map(hole) : x), to = hole(is);
+  if (JSON.stringify(to).includes("?x")) return to === "?x" ? null : to;
+  if (!Array.isArray(was) || !Array.isArray(is) || was[0] !== is[0]) return null;
+  const k = was.findIndex((x, i) => !same(x, is[i]));
+  return k > 0 && k <= TURNS[was[0]].terms ? done(was[k], is[k]) : null;
+}
+/**
+ * The rules a song has made for itself: every step of its `lives` is a piece of program, and
+ * can be done again, to another stroke, twice over, or in one breath with the step after it.
+ */
+export function reworked(...lives) {
+  const steps = lives.map((life) => life.slice(1).flatMap(({ by, term }, k) => { const to = by && !KIND.includes(plainly(by)) && done(life[k].term, term); return to ? [{ name: plainly(by), to }] : []; }));
+  const own = (name, to) => ({ name, from: "?x", to, weight: 2.2, voice: "riff" });
+  const alone = steps.flat().filter(({ to }) => acts(to)).flatMap(({ name, to }) => {
+    const places = [1, 2].map((on) => elsewhere(to, on)).filter((there) => JSON.stringify(there) !== JSON.stringify(to));
+    return [own(`${name}, again`, to), own(`${name}, twice over`, filled(to, to)), ...places.map((there) => own(`${name}, elsewhere`, there))];
+  });
+  const breaths = steps.flatMap((life) => life.slice(1).map((b, k) => own(`${life[k].name}, and ${b.name}, in one breath`, filled(b.to, life[k].to))));
+  return [...alone, ...breaths];
+}
+/** Whether a rule only takes away or makes heavier, as those of a breakdown do. */
+const heavy = ({ to }) => !JSON.stringify(to).match(/"(stutters|frets|hurries|pulls|loses|begins|asks)"/);
 /**
  * The same ideas in other hands, under the same names, so that what the riff has the habit
  * of the others take up: how a hand on a plate does it, and how a clean guitar.
@@ -305,6 +332,10 @@ export function steady(line) {
   return 2 * Math.min(0.7, Math.max(...count.values()) / at.length) - 2 * outside(at.length / line.len, 0.4, 2.2) - 0.3 * over(count.size, 3);
 }
 
+/** The degrees a clean guitar and who sings have to themselves, in keys as high as a seven-string's: over them a horn cracks and a fretboard ends. */
+export const REACH = { far: [-2, 10], lead: [-7, 11] };
+/** A degree an octave nearer, if it is out of reach. */
+const reached = (degree, [low, high]) => (degree > high ? degree - 7 : degree < low ? degree + 7 : degree);
 /** How much of a line is not of its chords. */
 const rubbing = (line, way) => line.events.filter((e) => !chordAt(way, Number(e.at)).some((d) => mod(d - e.degree, 7) === 0)).length / line.events.length;
 /** A clean guitar in a very large room: few notes, some of them wrong and most of them not, and none out of reach. */
@@ -312,7 +343,7 @@ export function haunts(line, { way }) {
   const d = line.events.map((e) => e.degree), many = d.length / line.len;
   if (d.length < 6) return -4;
   const [low, high] = [Math.min(...d), Math.max(...d)];
-  return -4 * outside(many, 0.25, 1.3) - 4 * outside(rubbing(line, way), 0.12, 0.45) - over(1, low) - over(high, 14) - 0.4 * over(high - low, 10) + 0.12 * Math.min(6, new Set(d).size);
+  return -4 * outside(many, 0.25, 1.3) - 4 * outside(rubbing(line, way), 0.12, 0.45) - 3 * over(REACH.far[0], low) - 3 * over(high, REACH.far[1]) - 0.4 * over(high - low, 10) + 0.12 * Math.min(6, new Set(d).size);
 }
 
 /** How often a line says the note it has just said. */
@@ -341,7 +372,7 @@ export function echo(cell, way, slow, order = [0, 2, 1]) {
     const at = from.plus(each.times(e.at));
     if (at >= 32) break;
     const chord = chordAt(way, Number(at)), rubs = e.fret || e.bend;
-    events.push({ at, degree: rubs ? chord[0] + 1 + (e.fret > 11 ? 7 : 0) : chord[order[k++ % order.length]] });
+    events.push({ at, degree: reached(rubs ? chord[0] + 1 + (e.fret > 11 ? 7 : 0) : chord[order[k++ % order.length]], REACH.far) });
   }
   const [first] = events, waits = first.at > 0 ? `-:${first.at} ` : "";
   return notes(waits + events.map((e, i) => `${e.degree}:${(events[i + 1]?.at ?? q(32)).minus(e.at)}`).join(" "));
@@ -351,7 +382,7 @@ export function echo(cell, way, slow, order = [0, 2, 1]) {
 
 /**
  * Everything a song is made of, as it grows. The riff goes slowly (`slow`), rushes, breaks,
- * goes on by other rules (`late`), and what is left of it at the very end has a life too.
+ * goes on by rules it has made itself (`late`), and what is left of it at the very end has a life too.
  * `before` and `after` are how many scenes it has on either side of the break: before it one
  * step in each, after it two. `ways` are the chords before it and after, `fond` the rules this
  * kind of thall leans to. The longer it lives, the more a riff has to tell.
@@ -361,10 +392,31 @@ export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   const rules = ownRules(rand, "riff", () => STROKES.map((r) => (fond.includes(r.name) ? { ...r, weight: (r.weight ?? 1) + 1 } : r)));
   const riffs = (name, start, more) => grown(rand.fork(name), start, { env: { seed }, moves: TURNS, rules, habits, learnt, apart: strange, falls: 0.7, most: 60, tries: 22, good: (x) => nods(x.text, { busy }), ...more });
   const tells = Math.round(12 * busy);
-  const slow = riffs("slow", "seed", { many: before + 1, near: [0.1, 0.34], reach: 0.45 });
+  // (While it goes slowly every step is a scene. To come home is not enough for one, so there it does so only with something else; and no step leads back to the seed.)
+  const [home, ...onwards] = ["comes home", "waits one longer", "pushes an accent"].map((name) => rules.find((r) => r.name === name)), homewards = home ? onwards.filter(Boolean).map((r) => ({ ...joined(home, r), weight: 0.8 })) : [];
+  const slow = riffs("slow", "seed", { many: before + 1, near: [0.1, 0.34], reach: 0.45, rules: [...rules.filter((r) => r !== home), ...homewards], good: (x) => nods(x.text, { busy }) - (x !== seed && strange(x, seed) < 0.05 ? 2 : 0) });
   const rush = riffs("rush", slow.at(-1).term, { many: 4, near: [0.12, 0.5], reach: 0.55, good: (x) => nods(x.text, { busy, tells: tells + 2 }) });
-  const late = riffs("late", rush.at(-1).term, { many: 2 * after + 1, near: [0.1, 0.46], reach: 0.6, rules: turned(rules, habits), good: (x) => nods(x.text, { busy, tells: tells + 4 }) + 1.5 * strange(x, seed) });
-  const became = late.at(-1), left = riffs("left", ["bares", became.term, 3], { many: 4, near: [0.08, 0.5], reach: 0.6, rules: ownRules(rand, "what is left of it", () => FALLS), learnt: [], good: (x) => nods(x.text, { busy: 0.14 }) + 1.5 * kin(x, became.line) });
+  /**
+   * After the break: a step at a time, by `given` rules without the kind ones, and by what the song has
+   * made itself of all it has done so far, which comes to mind twice as often. Nothing is done that was done in either of the last two steps.
+   */
+  const led = (name, start, { many, near, given, made, good }) => {
+    const life = riffs(name, start, { many: 1 });
+    while (life.length < many) {
+      const last = life.at(-1), recent = life.slice(-2).map(({ by }) => by && plainly(by)), own = made(life);
+      const been = (x) => life.some(({ line }) => line !== last.line && strange(line, x) < 0.05);
+      const pool = [...given.filter((r) => !KIND.includes(r.name)), ...own, ...own].filter((r) => !recent.includes(plainly(r.name)));
+      const [, next] = riffs(`${name} ${life.length}`, last.term, { many: 2, near, reach: 0.3, rules: pool, learnt: [], good: (x) => good(x) - (been(x) ? 1.5 : 0) });
+      life.push({ ...next, far: strange(next.line, life[0].line) });
+    }
+    return life;
+  };
+  const late = led("late", rush.at(-1).term, { many: 2 * after + 1, near: [0.1, 0.46], given: rules, made: (life) => reworked(slow, rush, life), good: (x) => nods(x.text, { busy, tells: tells + 4 }) + 1.5 * strange(x, seed) });
+  // (The breakdown is made by what the whole song has done to its riff.)
+  const became = late.at(-1), left = led("left", ["bares", became.term, 3], { many: 4, near: [0.08, 0.5], given: ownRules(rand, "what is left of it", () => FALLS), made: (life) => reworked(slow, rush, late, life).filter(heavy), good: (x) => nods(x.text, { busy: 0.14 }) + 1.5 * kin(x, became.line) });
+
+  // (Who listens hears what was done, and not whose idea it was.)
+  for (const { by } of [...late, ...left]) if (by && plainly(by) !== by) habits.set(plainly(by), (habits.get(plainly(by)) ?? 0) + 1);
 
   const others = (name, start, env, more) => grown(rand.fork(name), start, { env, habits, falls: 0.5, many: 5, tries: 10, ...more });
   // (Nobody has all the ideas there are: which, is the song's own.)
@@ -372,15 +424,23 @@ export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   const plates = others("plates", "hand", { hand: hits({ hat: "x".padEnd(every, "-") }).loop(32) }, { rules: ownRules(rand, "plates", () => knows(PLATES)), good: steady, reach: 0.6, near: [0.05, 0.55] });
   const drawn = rand.pick(2, 3, 4), order = rand.pick([0, 2, 1], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 0, 1]), ideas = ownRules(rand, "echo", () => knows(ECHOES)), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn, order) }, { way, rules: ideas, good: haunts, many });
   const echoes = [clean("echo", seed, ways[0], before + 1), clean("echoes", became.line, ways[1], after + 1)];
-  const tune = plaint(rand.fork("tune"), ways[0], { rhythms: RHYTHMS.broad, middle: 6, leap: 0.4, still: true }).means("aches");
-  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: ownRules(rand, "tune", () => SUNG), many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - x.events.filter((e) => e.degree < -2 || e.degree > 14).length });
-  return { habits, learnt, seed, slow, rush, late, left, plates, echoes, tunes };
+  const tune = plaint(rand.fork("tune"), ways[0], { rhythms: RHYTHMS.broad, middle: 3, leap: 0.4, still: true }).map((e) => ({ ...e, degree: reached(e.degree, REACH.lead) })).means("aches");
+  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: ownRules(rand, "tune", () => SUNG), many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - 3 * x.events.filter((e) => reached(e.degree, REACH.lead) !== e.degree).length });
+  return { habits, learnt: [...learnt, ...reworked(slow, rush, late, left)], seed, slow, rush, late, left, plates, echoes, tunes };
 }
 
 // ---- The band ----
 
 /** The body: guitars, bass and feet are one, and change in the same breath. (Its feet are in `drummed`.) */
-export const body = (line) => ({ riff: line, wall: wider(line), bass: floor(line), sub: floor(line) });
+export const body = (line) => ({ riff: choked(line), wall: doubled(line), bass: floor(line), sub: floor(line) });
+/**
+ * The riff as the lowest string can bear it. Under some 70 Hz a torn string is no note but
+ * puffs one can count, so what falls further than a fourth under the open string is choked
+ * after three sixteenths, for less than two of which it is down there. The bass goes on.
+ */
+export const choked = (line) => line.map((e) => (e.semis + (e.bend ?? 0) < -5 ? { ...e, dur: least(e.dur, q(3 / 4)) } : e));
+/** What the other guitarist plays with the riff: the same an octave over it, so that only one of them is down there. */
+export const doubled = (line) => wider(line).octave(1);
 /** What rings in it a fifth wider: the other guitarist's hand. */
 const wider = (line) => line.and(line.events.filter((e) => e.dur >= 1 && !e.semis && !e.bend).map((e) => ({ ...e, semis: 7 })));
 

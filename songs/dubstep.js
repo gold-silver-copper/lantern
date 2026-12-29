@@ -59,15 +59,8 @@ const LIVES = {
 const HOT = /drop|turned|fold|sings|feint/;
 const CRIES = ["1:1/2@come 1:1/2@on", "1:1/2@go 1:1/2@go", "1:1@bass", "1:1/2@fire 1:1/2@fire", "1:1/3@what 1:1/3@what 1:1/3@what", "1:1/2@drop 3:1/2@low"];
 
-/** The life last told. A song is written twice, once to be known and once to be played, and from the same chance comes the same life. */
-let latest = { by: null };
 /** What a song is made of before it begins, and all that will become of it. */
 export function material(rand) {
-  const by = rand.fork("life")();
-  if (latest.by !== by) latest = { by, life: begun(rand) };
-  return latest.life;
-}
-function begun(rand) {
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], life = [...told(LIVES[rand.pick(Object.keys(LIVES))], rand)].map((x) => ({ name: x.replace(/\d+$/, ""), bars: Number(/\d*$/.exec(x)[0]) })), often = (...names) => life.filter((s) => names.includes(s.name)).length;
   const mode = k.bright ? rand.pick("minor", "major", "lydian") : rand.pick("minor", "phrygian", "minor", "harmonic");
   const { hook: tune, way } = hook(rand, k.ways, { cells: k.sparse ? SPARSE : CELLS, plan: rand.pick("abacabph", "aeabaeph", "aiaeaiph", "abahpbah", "aabpaabh", "paeapaeh", "aiapbbih", "oaieoaph"), key: mode });
@@ -162,7 +155,7 @@ export default function dubstep(chance) {
       word: shout("go", { level: -5, room: -10 }),
       air: sweeps({ level: -5 }),
     },
-    master: { loud: 1, top: -2, room: 3, dark: 0.35, size: 1.2, echo: 0.75 },
+    master: { loud: 1, top: -1, room: 3, dark: 0.35, size: 1.2, echo: 0.75 },
   }, function* () {
     let past = "";
     for (const [n, { name, bars }] of life.entries()) {

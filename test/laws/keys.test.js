@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clavinet, epiano, harpsichord, piano } from "../../players/keys.js";
 import { accordion, bandoneon, organ, tonewheels } from "../../players/organs.js";
-import { RATE, bright, heard, off, rms, sine } from "./heard.js";
+import { RATE, RINGS, bright, heard, off, rms, sine } from "./heard.js";
 
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 const strings = { piano: piano(), harpsichord: harpsichord(), front: harpsichord({ stop: "front" }), full: harpsichord({ stop: "full" }), lute: harpsichord({ stop: "lute" }), clavinet: clavinet(), epiano: epiano({ tremolo: 0 }) };
@@ -35,7 +35,7 @@ test("dampers: a key let go is still soon, unless the pedal is down; and all is 
     assert.ok(rms(x, 3, 3.5) < 1e-4, `${name} is not silent`);
   }
   for (const make of [piano, epiano]) {
-    const x = mono(heard(make({ pedal: true }), [{ midi: 48, n: RATE / 4 }, { midi: 67, at: 1.5, n: RATE / 4 }], 2.6));
+    const x = mono(heard(make(), [{ midi: 48, n: RATE / 4, how: RINGS }, { midi: 67, at: 1.5, n: RATE / 4, how: RINGS }], 2.6));
     assert.ok(rms(x, 1.1, 1.4) > 0.15 * rms(x, 0.1, 0.25), "the pedal holds it");
     assert.ok(sine(x, hz(48), 2.1, 2.5) < 0.2 * sine(x, hz(48), 1, 1.4), "and lets it go for the next chord");
   }
@@ -89,4 +89,14 @@ test("the speaker takes its time to turn faster, and a stop there is not is told
   assert.throws(() => organ("tuba").make({ rate: RATE }), /no stop "tuba"/);
   assert.throws(() => harpsichord({ stop: "x" }).make({ rate: RATE }), /no stop "x"/);
   assert.throws(() => tonewheels({ bars: "99" }).make({ rate: RATE }), /drawbars/);
+});
+
+test("felt, box, bellows and drawbars make it brighter; what is let out is louder too; and nothing of it is out of tune", () => {
+  const asked = (p, name, v) => mono(heard(p, [{ midi: 60, n: 1.5 * RATE, how: { [name]: { points: [v, v], from: 0, to: 1 } } }], 1.5));
+  for (const [name, gesture] of [["piano", "bright"], ["tonewheels", "bright"], ["tonewheels", "force"], ["principal", "force"], ["reed", "force"], ["accordion", "force"], ["bandoneon", "force"]]) {
+    const p = strings[name] ?? winds[name], [dark, usual, edge] = [-1, 0, 1].map((v) => asked(p, gesture, v)), up = rms(edge, 0.2, 1.4) / rms(dark, 0.2, 1.4);
+    assert.ok(bright(edge, 0.02, 1) > 1.1 * bright(dark, 0.02, 1), `${name} ${gesture} is no brighter`);
+    assert.ok(gesture === "force" ? up > 2 && up < 6 : up > 0.6 && up < 1.7, `${name} ${gesture}: ${up} times as loud`);
+    for (const x of [dark, edge]) assert.ok(Math.abs(off(x, hz(60), 0.4, 1.4) - off(usual, hz(60), 0.4, 1.4)) <= 2, `${name} ${gesture} moves its pitch`);
+  }
 });

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
-import { STROKES, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
+import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import thall, { material } from "../../songs/thall.js";
@@ -36,6 +36,7 @@ test("each step can be followed, and the last is far from the first", () => {
   for (const [i, x] of lived.entries()) for (const [life, most] of [[x.slow, 0.34], [x.rush, 0.5], [x.late, 0.46], [x.left, 0.5]]) {
     life.slice(1).forEach((step, k) => assert.ok(strange(step.line, life[k].line) <= most + 1e-9, `song ${i + 1}: ${step.by}`));
   }
+  for (const [i, x] of lived.entries()) for (const step of x.slow.slice(1)) if (step.by) assert.ok(step.by !== "comes home" && strange(step.line, x.seed) >= 0.05, `song ${i + 1}: a scene for nothing, ${step.by}`);
   assert.ok(mean(lived.map((x) => strange(x.seed, x.late.at(-1).line))) > 0.5);
   const still = lived.flatMap((x) => [x.slow, x.rush, x.late, x.left].flatMap((life) => life.slice(1)));
   assert.ok(mean(still.map((x) => (x.by ? 0 : 1))) < 0.08, "it seldom stands still");
@@ -86,6 +87,14 @@ test("guitars, bass and feet are one body, all song long", () => {
   }
 });
 
+test("one guitar is down there, and it does not stay under its lowest string", () => {
+  for (const [i, all] of scenes.entries()) for (const x of all) if (x.riff) {
+    const where = `song ${i + 1}, ${x.name}`, low = new Set(x.riff.events.map((e) => String(e.at)));
+    for (const e of x.riff.events) assert.ok(e.semis + (e.bend ?? 0) >= -5 || e.dur <= 3 / 4, `${where}: ${e.bend} for ${e.dur}`);
+    if (x.wall?.events.some((e) => e.dur < 4)) for (const e of x.wall.events) assert.ok(e.oct === 1 || !low.has(String(e.at)), `${where}: two at ${e.at}`);
+  }
+});
+
 test("the snare stays where one nods", () => {
   for (const [i, all] of scenes.entries()) {
     const nodded = (x) => x.drums.bars().map((bar) => at(bar, (e) => e.hit === "snare" && e.vel === 1).join()), seen = new Set();
@@ -100,15 +109,31 @@ test("the snare stays where one nods", () => {
 
 test("nobody leaves his range, and a song is as long as one", () => {
   for (const [i, all] of scenes.entries()) {
-    for (const x of all) for (const who of ["far", "lead"]) for (const e of x[who]?.events ?? []) assert.ok(e.degree >= -3 && e.degree <= 16, `song ${i + 1}, ${x.name}: ${who} at ${e.degree}`);
-    const s = perform(write(thall, `thall/${i + 1}`)), seconds = s.sounding / s.rate;
+    for (const x of all) for (const who of ["far", "lead"]) for (const e of x[who]?.events ?? []) assert.ok(e.degree >= REACH[who][0] && e.degree <= REACH[who][1], `song ${i + 1}, ${x.name}: ${who} at ${e.degree}`);
+    const made = write(thall, `thall/${i + 1}`), s = perform(made), tops = { far: 88, lead: made.players.lead.octave > 3 ? 90 : 77, mouth: 60 };
+    for (const e of s.events) { const who = s.players[e.p]; if (who in tops) assert.ok(e.midi <= tops[who] && e.midi >= 40, `song ${i + 1}: ${who} at ${e.midi}`); }
+    const seconds = s.sounding / s.rate;
     assert.ok(seconds >= 80 && seconds <= 240, `song ${i + 1} lasts ${seconds} s`);
   }
+});
+
+test("what was done to a riff can be done again, elsewhere, twice, and two at once", () => {
+  const life = ["seed", ["waits", "seed", 2], ["bends", ["waits", "seed", 2], 1, -1]].map((term, k) => ({ term, by: [null, "waits one longer", "bends"][k] }));
+  const rules = reworked(life), of = (name) => rules.filter((r) => r.name === name).map((r) => r.to);
+  assert.deepEqual(of("waits one longer, again"), [["waits", "?x", 2]]);
+  assert.deepEqual(of("waits one longer, elsewhere"), [["waits", "?x", 3], ["waits", "?x", 4]]);
+  assert.deepEqual(of("bends, twice over"), [["bends", ["bends", "?x", 1, -1], 1, -1]]);
+  assert.deepEqual(of("waits one longer, and bends, in one breath"), [["bends", ["waits", "?x", 2], 1, -1]]);
+  // Deep down in the program too; and what was only taken back is no rule.
+  assert.deepEqual(reworked([{ term: ["eats", "seed", 1] }, { term: ["eats", ["rests", "seed", 3], 1], by: "leaves one out" }])[0].to, ["rests", "?x", 3]);
+  assert.deepEqual(reworked([{ term: ["waits", "seed", 1] }, { term: "seed", by: "waits one longer, undone" }]), []);
 });
 
 test("rules are born, and what the riff has learnt the other hands do too", () => {
   const own = new Set(STROKES.map((r) => r.name)), shared = (life) => life.filter((x) => x.by && own.has(x.by)).length;
   assert.ok(mean(lived.map((x) => x.learnt.length)) > 2);
   assert.ok(mean(lived.map((x) => shared(x.plates) + shared(x.echoes.flat()))) > 3);
-  assert.ok(lived.some((x) => x.late.some((step) => step.by?.includes(", and "))), "a rule that was born is used");
+  // After it breaks what the song has made itself leads. (What was only taken back is not counted.)
+  const after = lived.map((x) => [...x.late.slice(1), ...x.left.slice(1)]), mine = after.map((all) => all.filter(({ by }) => by && !own.has(by) && by !== "sinks" && !by.endsWith("undone")).length);
+  assert.ok(mean(mine) >= 2.5, `${mean(mine)} steps a song by rules of its own`);
 });

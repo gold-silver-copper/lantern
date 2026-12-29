@@ -85,7 +85,7 @@ export function ownRules(rand, voice, draw) {
   const more = Object.entries(given ?? {}).filter(([name]) => !texts.has(name)).map(([name, text]) => ({ ...readRule(name, text), kin: "given" }));
   const all = [...kept, ...more].map((r) => ({ ...r, voice: who }));
   book.rules.set(who, all);
-  return all;
+  return [...all];
 }
 /** Of the rules that everybody has, those that nobody has taken from a voice of this song. */
 export const stillThere = (rand, who, rules) => rules.filter((r) => !rand.book?.gone.has(`${who}/${r.name}`));

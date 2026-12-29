@@ -16,6 +16,7 @@ import { best } from "./compose.js";
 import { holes } from "./club.js";
 import { MOVES, joined, made, rewritten, size, undone, unlike } from "./grow.js";
 import { Phrase, noted, notes, onto, rest } from "./phrase.js";
+import { lived, ownRules } from "./rules.js";
 import { mod, q } from "./time.js";
 
 // ---- Moves ----
@@ -272,7 +273,7 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
   const hears = (x, one) => { (lives[x] ??= []).push(one); env[`${x}${lives[x].length - 1}`] = one.line; };
   for (const x of who) {
     hears(x, { term: voices[x].term, line: says(voices[x].term), by: null, step: 0, far: 0 });
-    rules[x] = RULES.filter((r) => r.who.includes(x));
+    rules[x] = ownRules(rand, x, () => RULES.filter((r) => r.who.includes(x)));
     most[x] = MOST;
   }
   const now = () => Object.fromEntries(who.map((x) => [x, age(x)]));
@@ -297,7 +298,7 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
     // (To stay as it is, is a choice too, if all else is worse.)
     const was = good(line);
     let kept = { score: was - 5 * much };
-    for (let i = 0; i < TRIES; i++) {
+    for (let i = 0; i < TRIES && rules[x].length; i++) {
       const by = rand.pick(rules[x]), next = rewritten(rand, term, meant(by), TRAP), luck = 0.5 * rand();
       if (!next || size(next) > most[x]) continue;
       const said = says(next), does = good(said), liked = 0.4 * ((by.weight ?? 1) * (leans[by.name] ?? 1) - 1) + 0.25 * Math.log(1 + (habits.get(by.name) ?? 0));
@@ -312,6 +313,7 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
     const { one, by } = kept;
     if (!one) { hears(x, { ...age(x), by: null, step: 0 }); return; }
     hears(x, one);
+    lived(rand, { ...one, rule: by });
     if (x === "way") sour = rubs(one.line, about.scale);
     habits.set(by.name, (habits.get(by.name) ?? 0) + 1);
     // Two that came one after the other are one from now on; and what was done can be undone.
@@ -328,7 +330,7 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
       if (theirs && Array.isArray(programs[other])) all.push({ by: `does what the ${other} had learnt`, term: theirs(leaf) });
       becomes(x, all, age(x).line, 0.55);
       rules[x] = rules[x].filter((r) => !tired.includes(r.name));
-      if (theirs && size(theirs("?x")) < 9) rules[x].push({ name: `all that the ${other} had learnt`, from: "?x", to: theirs("?x"), weight: 2 });
+      if (theirs && size(theirs("?x")) < 9) rules[x].push({ name: `all that the ${other} had learnt`, from: "?x", to: theirs("?x"), weight: 2, voice: x });
     }
   }
   // (A tune that comes home as it left has learnt nothing.)

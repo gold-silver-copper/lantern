@@ -7,7 +7,7 @@ import { perform, write } from "../../music/song.js";
 import { SONGS } from "../../songs/index.js";
 import { differ } from "../written.js";
 
-const SHOWN = ["breakcore", "dungeon-synth", "living", "witch-house", "thall"];
+const SHOWN = ["breakcore", "dungeon-synth", "living", "witch-house", "thall", "trap", "dubstep"];
 const file = async (text) => ({ ...(await import(`data:text/javascript,${encodeURIComponent(text)}`)).default });
 const song = async (genre, n, how) => { const made = write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`, how), score = perform(made); return { made, score, rules: ruled(made) }; };
 const within = (rule) => [rule, ...(rule.both ?? []).flatMap(within)];

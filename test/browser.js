@@ -170,6 +170,8 @@ try {
   check("and so can one of the genre", await showing((x) => x.includes("written out") && x.includes("level: -3.5")));
   // ---- The rules between them ----
   const there = () => f.run(() => !document.querySelector('[data-tab="rules"]').hidden);
+  await f.run(() => { lantern.go("salt-lantern", 1); });
+  await showing((x) => x.includes("A whole song by hand"));
   check("a genre that has no rules to show has no tab for them", !(await there()));
   await f.run(() => { lantern.go("breakcore", 3); });
   const first = await showing((x) => x.includes('seed: "breakcore/3"'));

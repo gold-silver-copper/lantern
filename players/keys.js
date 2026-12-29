@@ -2,7 +2,7 @@
 // piano's tines. A key's string is its partials, each rung by the push that sets
 // it going; when the key comes up a damper falls on it.
 
-import { Noise, Svf, TAU, chosen, clamp, db, hz, player, sine, soft } from "./dsp.js";
+import { Noise, Svf, TAU, asks, chosen, clamp, db, hz, keep, player, sine, soft } from "./dsp.js";
 import { Bank, Case, Keys, Tap, along, block, blow, mallet, own, strength } from "./struck.js";
 
 /**
@@ -102,12 +102,17 @@ function wire(rate, it, m, { f, high = m, place, side, most, top, beside, lean =
   return { modes: all.flatMap((p) => p.modes), heard: all.map((p) => p.heard) };
 }
 
+/** What a pianist can be asked for: the rest of his touch is how fast the key goes down, and when. */
+const CAN = {
+  bright: "the left foot: the hammers moved aside to where their felt is soft, or all the way back on the hard grooves the strings have cut in it",
+  rings: "the right foot: down over a fifth, until the next stroke",
+};
+
 /**
  * A grand piano; `worn` (0 to 1, or true) makes it an upright that has seen
- * better days, that far out of tune. With `pedal` the dampers stay up until the
- * next chord is struck.
+ * better days, that far out of tune.
  */
-export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ rate }) => {
+export const piano = ({ worn = 0, ...strip } = {}) => player(({ rate }) => {
   const it = worn ? { ...GRAND, ...UPRIGHT } : GRAND, off = clamp(Number(worn), 0, 1);
   const board = new Case(rate, WOOD, { tap: new Tap(77, 0.03, 0.9985) }), [sumL, sumR, oneL, oneR, drive] = [0, 1, 2, 3, 4].map(block);
   /** Cents a key is off the even scale. */
@@ -122,20 +127,22 @@ export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ r
     return { bank: new Bank(rate, [...modes, clang]), ring: new Bank(rate, [[at, 0.01, by * 2, 1, side], [at * 1.5, 0.008, by * 0.8, 1, side]]), ...common };
   };
   // (The bass rings on for half a second under its damper, and the top has none.)
-  const keys = new Keys(rate, { make, pedal, damper: (m) => m < 90 && [0.5 * 2 ** (-(m - 21) / 45), 1500] });
-  // Every string from E2 up by its lowest partial, a little off the scale as they all are: free while the pedal is down.
-  const free = pedal && new Bank(rate, Array.from({ length: 60 }, (_, i) => {
+  const keys = new Keys(rate, { make, damper: (m) => m < 90 && [0.5 * 2 ** (-(m - 21) / 45), 1500] });
+  // Every string from E2 up by its lowest partial, a little off the scale as they all are: free while the pedal is down. (Made when it first is.)
+  const strings = () => new Bank(rate, Array.from({ length: 60 }, (_, i) => {
     const m = 40 + i, f = hz(m + (cents(m) + 1.5 * own(m, 7)) / 100);
     // (The heavy ones low down hardly move for what the bridge gives them.)
     return [f, along(it.after, m) * 0.7, (f * f) / (f * f + 160000), gives(it, f), 0.6 * own(m, 8)];
   }));
+  // Those, and for how many frames more they are heard once it is up.
+  let free = null, left = 0;
 
   /** The hammer's push on a key. */
   const hammer = (e) => ({ bank, heard, f, place, knock }) => {
     const m = e.midi, vel = clamp(e.vel, 0.02, 1), round = rate / f, near = Math.max(1, Math.round(round * place));
     const force = blow({
       speed: 4.5 * vel ** 1.2, mass: along(it.mass, m), power: along(it.power, m),
-      stiff: along(it.stiff, m) * vel ** along(it.layer, m) * (1 + 0.12 * own(e.f % 9973, 3)),
+      stiff: along(it.stiff, m) * vel ** along(it.layer, m) * (1 + 0.12 * own(e.f % 9973, 3)) * 40 ** asks(e.how?.bright, 0),
       gives: along(it.gives, m), near, far: Math.max(1, Math.round(round) - near),
     }, rate);
     board.tap.hit(it.thud * knock * vel ** 3);
@@ -148,7 +155,8 @@ export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ r
   return {
     note(e) {
       // (The dampers brush every string on their way.)
-      if (keys.chord(e.f)) free.hush(0.25);
+      if (keys.chord(e)) free?.hush(0.25);
+      if (keys.pedal) { free ??= strings(); left = 0.3 * rate; }
       // (A hammer never meets a note's three strings twice alike: a decibel more of this partial, less of that.)
       keys.strike(e, hammer(e), 0.1);
     },
@@ -165,15 +173,17 @@ export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ r
         ring.run(drive, 0, sumL, sumR, 0, n);
       }
       keys.pass(n);
-      if (free) {
-        for (let i = 0; i < n; i++) drive[i] = (sumL[i] + sumR[i] + board.knocks[i] * 0.2) * it.answers * 0.0011;
+      if (left > 0) {
+        const { pedal } = keys;
+        if (!pedal) { free.hush(keep(0.025, rate / n)); left -= n; }
+        for (let i = 0; i < n; i++) drive[i] = pedal ? (sumL[i] + sumR[i] + board.knocks[i] * 0.2) * it.answers * 0.0011 : 0;
         free.run(drive, 0, sumL, sumR, 0, n);
       }
       board.run(sumL, sumR, 0, n);
       for (let i = 0; i < n; i++) { L[from + i] += sumL[i]; R[from + i] += sumR[i]; }
     },
   };
-}, { octave: 4, level: -5, trim: worn ? 5.2 : pedal ? 3.6 : 7.1, room: -16, ...strip });
+}, { octave: 4, level: -5, trim: worn ? 5.2 : 7.1, room: -16, ...strip }, CAN);
 
 // ---- Harpsichord ----
 
@@ -314,12 +324,14 @@ const TINES = {
 /** The field through a coil with the tip `w` widths off its middle. */
 const field = (w) => 1 / (1 + w * w);
 
+/** All that is left to who plays one, but how hard he strikes: its bark is in that. */
+const TINED = { rings: CAN.rings };
 /**
  * An electric piano: rubber hammers on steel tines before magnetic pickups. All its
  * bark is that field's: a tine struck hard swings right through it. `bark` is how close
- * the pickups stand, `tremolo` how far it swings from side to side, `pedal` keeps the dampers up.
+ * the pickups stand, `tremolo` how far it swings from side to side.
  */
-export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chime = 1, pedal = false, ...strip } = {}) => player(({ rate }) => {
+export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chime = 1, ...strip } = {}) => player(({ rate }) => {
   const it = TINES, harp = new Case(rate, it.harp, { wide: 0 }), tap = new Tap(23, 1, 0.9985), [tip, none, mix] = [block(), block(), block()];
   const [thud, tone] = [new Svf(rate, 110, 1.2), new Svf(rate, 9000, 0.7)];
   const make = (m) => {
@@ -333,12 +345,12 @@ export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chim
     // (`flux` is the field in its coil just now, `dc` what of its change is only drift.)
     return { bank, f, reach, rests, even: ((loud / Math.sqrt(48)) * 7.6) ** -0.7, flux: field(-rests), dc: 0, per: rate / (TAU * f) };
   };
-  const keys = new Keys(rate, { make, pedal, damper: (m) => [0.14 * 2 ** (-(m - 60) / 34), 2500], lands: () => tap.hit(0.004) });
+  const keys = new Keys(rate, { make, damper: (m) => [0.14 * 2 ** (-(m - 60) / 34), 2500], lands: () => tap.hit(0.004), brush: 0.03 });
   let turn = 0;
   return {
     note(e) {
       const m = e.midi, vel = clamp(e.vel, 0.02, 1);
-      keys.chord(e.f);
+      keys.chord(e);
       keys.strike(e, ({ f, reach }) => {
         // (No two strokes meet the rubber alike.)
         const lies = along(it.lies, m) * (1 + 0.12 * own((e.f % 9973) + m, 1)), force = blow({ ...mallet([0.012, lies, 0, 2.4], 1, vel), keeps: 0.1 }, rate);
@@ -376,4 +388,4 @@ export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chim
       }
     },
   };
-}, { octave: 4, level: -6, trim: -3.4, room: -17, ...strip });
+}, { octave: 4, level: -6, trim: -3.4, room: -17, ...strip }, TINED);

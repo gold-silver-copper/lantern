@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pedalled } from "../../laws/heard.js";
 
 export const HOME = fileURLToPath(new URL("../../..", import.meta.url));
 const REFS = join(HOME, "refs");
@@ -18,7 +19,7 @@ const Z = "Chordophones/Zithers/", I = "Idiophones/Struck Idiophones/", A = "Aer
 export const EXAM = [
   { name: "piano, Steinway, pedal up", make: (o) => o.piano(), struck: true, refs: many(["E", "G#"], [2, 3, 4, 5], (n, o) => vcsl(`${Z}Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_${n}${o}_vl3_rr1.wav`, midi(n, o + 1), 0.7)) },
   { name: "piano, Kawai", make: (o) => o.piano(), struck: true, refs: many([2, 3, 4], [0, 1, 2, 3, 4, 5, 6], (l, o) => vcsl(`${Z}Grand Piano, Kawai/Sustains/GPiano_sus_F#${o}_v${l}_rr1_Player.wav`, midi("F#", o + 2), [0, 0, 0.35, 0.65, 0.9][l])) },
-  { name: "piano, Steinway, pedal down", make: (o) => o.piano({ pedal: true }), struck: true, refs: many(["D", "G#"], [1, 2, 3, 4, 5, 6], (n, o) => [2, 4].map((l) => vcsl(`${Z}Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_${n}${o}_vl${l}_rr1.wav`, midi(n, o + 1), l === 2 ? 0.5 : 0.95))).flat() },
+  { name: "piano, Steinway, pedal down", make: (o) => pedalled(o.piano({ pedal: true })), struck: true, refs: many(["D", "G#"], [1, 2, 3, 4, 5, 6], (n, o) => [2, 4].map((l) => vcsl(`${Z}Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_${n}${o}_vl${l}_rr1.wav`, midi(n, o + 1), l === 2 ? 0.5 : 0.95))).flat() },
   { name: "piano worn, Knight", make: (o) => o.piano({ worn: 0.3 }), struck: true, refs: many(["D#", "F"], [1, 2, 3, 4, 5], (n, o) => [1, 2].map((l) => vcsl(`${Z}Upright Piano, Knight/Sustains/Player_vl${l}_rr1_${n}${o}.wav`, midi(n, o + 2), l === 1 ? 0.5 : 0.85))).flat() },
   { name: "harpsichord, a fifth maker", make: (o) => o.harpsichord(), struck: true, refs: many(["D#", "G", "A"], [1, 2, 3, 4], (n, o) => vcsl(`${Z}Harpsichord, Unk/Sustains/Harpsi4_Sus_Main_${n}${o}_rr1.wav`, midi(n, o + 2), 0.75)) },
   { name: "organ full, Renaissance", make: (o) => o.organ("full"), refs: many(["E", "G#"], [1, 2, 3, 4], (n, o) => vcsl(`${A}Full/RenOrgan_Full_Room_${n}${o}_rr1.wav`, midi(n, o + 3), 0.75)) },
@@ -26,7 +27,7 @@ export const EXAM = [
   { name: "tamtam, unfitted", make: (o) => o.tamtam(), struck: true, refs: [iowa(`${G}22tamtam.ff.aif`, 43, 0.8), vcsl(`${I}Gong 1/gong_fff.wav`, 49, 0.95), vcsl(`${I}Gong 1/gong_mf.wav`, 49, 0.5), iowa(`${G}20windgong.ff.aif`, 44, 0.8)] },
   { name: "gong, fitted to these", make: (o) => o.gong(), struck: true, refs: [["ff", 0.9], ["mf", 0.55]].map(([how, vel]) => iowa(`${G}thaigongs/thaigong.C4.${how}.aif`, 60.3, vel)) },
   { name: "marimba, Iowa", make: (o) => o.marimba(), struck: true, refs: [["Gb2", 42], ["F3", 53], ["C4", 60], ["F5", 77], ["C6", 84]].map(([n, m]) => iowa(`${P}Marimba/Marimba.yarn.ff.${n}.stereo.aif`, m)) },
-  { name: "vibraphone, Iowa", make: (o) => o.vibraphone({ motor: 0, pedal: true }), struck: true, refs: [["Gb3", 54], ["F4", 65], ["C5", 72], ["Gb5", 78]].map(([n, m]) => iowa(`${P}Vibraphone/Vibraphone.sustain.ff.${n}.stereo.aif`, m)) },
+  { name: "vibraphone, Iowa", make: (o) => pedalled(o.vibraphone({ motor: 0, pedal: true })), struck: true, refs: [["Gb3", 54], ["F4", 65], ["C5", 72], ["Gb5", 78]].map(([n, m]) => iowa(`${P}Vibraphone/Vibraphone.sustain.ff.${n}.stereo.aif`, m)) },
   { name: "xylophone, Iowa", make: (o) => o.xylophone(), struck: true, refs: [["F4", 65], ["F5", 77], ["F6", 89]].map(([n, m]) => iowa(`${P}Xylophone/Xylophone.hardrubber.ff.${n}.stereo.aif`, m)) },
   { name: "glockenspiel, Iowa brass", make: (o) => o.glockenspiel(), struck: true, refs: [["F5", 77], ["C6", 84], ["F6", 89], ["C7", 96]].map(([n, m]) => iowa(`${P}Bells/bells.brass.ff.${n}.stereo.aif`, m)) },
   { name: "tubular, D F B", make: (o) => o.tubular(), struck: true, refs: [["D4_v4_2", 62], ["F4_v4_1", 65], ["B4_v4_1", 71]].map(([n, m]) => vcsl(`${I}Tubular Bells 2/TB_hit_${n}.wav`, m, 0.9)) },
