@@ -6,8 +6,22 @@
 // it is how the harmonics come and go: each at its own time, on a wind that is
 // never quite steady, with air rushing over the lip.
 
-import { Noise, Svf, chosen, clamp, db, hz, keep, on, player, sine, soft } from "./dsp.js";
+import { Noise, Svf, asks, chosen, clamp, db, hz, keep, on, player, sine, soft } from "./dsp.js";
 import { Tap, along, block, own } from "./struck.js";
+
+/** The foot or the arm that all keys share: it does what the last note asks, and nothing at once. */
+class Limb {
+  force = 0; rock = 0; e = { n: 1 }; at = 0;
+  take(e) { this.e = e; this.at = 0; }
+  /** `n` frames on, `s` seconds. */
+  pass(n, s) {
+    const { e: { how = {}, n: long } } = this, by = Math.min(1, s * 35);
+    this.at += n;
+    for (const name of ["force", "rock"]) this[name] += (asks(how[name], this.at / long) - this[name]) * by;
+  }
+  /** How strong that makes what is under it: half as much, to half as much again. */
+  get push() { return 2 ** (this.force * (this.force > 0 ? 0.55 : 1)); }
+}
 
 const SIZE = 1024;
 /** Three tables side by side: the note, its next three harmonics, and what is over them. */
@@ -44,8 +58,8 @@ class Pipe {
   }
   /** Its key goes down for `n` frames; the wind is there after `wait`. */
   start(n, wait) { this.on = true; this.left = n; this.wait = wait; this.rough = 1; this.n = 0; }
-  /** On a wind of `was` going to `now` (1 is what it is tuned on). */
-  run(L, R, from, to, was, now) {
+  /** On a wind of `was` going to `now` (1 is what it is tuned on); `push`: how loud it is let be, and its upper harmonics by the square and the cube of that. */
+  run(L, R, from, to, was, now, push) {
     const { t, a, w, up, down, l, r, rate } = this;
     let i = from;
     if (this.wait > 0) { const n = Math.min(this.wait, to - from); this.wait -= n; i += n; if (i >= to) return true; }
@@ -53,8 +67,8 @@ class Pipe {
     this.left -= to - i;
     // (What is high in it hangs on little: it comes and goes with every breath.)
     for (let k = 1; k < 3; k++) w[k] += (this.slow.next() * this.lives * (k === 1 ? 0.12 : 0.4) + 1 - w[k]) * 0.09;
-    const goal = held ? now : 0, by = held ? up : down;
-    const [g0, g1, g2] = [goal, goal * w[1] * (held ? now : 1), goal * w[2] * (held ? now * now : 1)], [k0, k1, k2] = by;
+    const full = held ? now * push : 1, goal = held ? full : 0, by = held ? up : down;
+    const [g0, g1, g2] = [goal, goal * w[1] * full, goal * w[2] * (full * full)], [k0, k1, k2] = by;
     const bent = 1 + this.sways * 0.5 * ((was + now) / 2 - 1) - this.scoops * Math.exp(-this.n / rate / 0.03);
     const step = (this.f * bent) / rate;
     let [a0, a1, a2] = a, { p, rough } = this;
@@ -114,15 +128,20 @@ function strong(all) {
   return Math.sqrt([...by.values()].reduce((s, a) => s + a * a, 0));
 }
 
+/** What an organist can be asked for. */
+const PIPES = {
+  force: "the shutters of the box his pipes stand in: shut, soft and dull, to wide open",
+  rock: "the tremulant, that beats on the wind",
+};
 /**
  * One manual of a pipe organ with a stop drawn: `principal`, `flute`, `reed`,
- * `full`, `pedal`. Its keys know nothing of force. `tremulant` (0 to 1) rocks the wind.
+ * `full`, `pedal`. Its keys know nothing of force.
  */
-export const organ = (stop = "principal", { tremulant = 0, chiff = 1, ...strip } = {}) => {
+export const organ = (stop = "principal", { chiff = 1, ...strip } = {}) => {
   const kind = chosen(STOPS, stop, "stop"), { ranks } = kind;
   return player(({ rate }) => {
     // The pipes of each key once it has been played, and those that sound.
-    const keys = new Map(), live = [];
+    const keys = new Map(), live = [], foot = new Limb();
     const gust = new Noise(stop.length * 7 + 1), air = new Svf(rate, 700, 0.6), hiss = new Noise(5);
     let [wind, slow, sag, t, breath] = [1, 0, 0, 0, 0];
     const usual = [48, 53, 58, 63, 68, 73].reduce((s, m) => s + strong(voiced(ranks, m)) / 6, 0);
@@ -139,6 +158,7 @@ export const organ = (stop = "principal", { tremulant = 0, chiff = 1, ...strip }
     };
     return {
       note(e) {
+        foot.take(e);
         if (!keys.has(e.midi)) keys.set(e.midi, pipes(e.midi));
         keys.get(e.midi).forEach((p, k) => {
           const wait = Math.round((0.002 + 0.002 * (own(e.midi, k) + 1)) * rate);
@@ -150,21 +170,22 @@ export const organ = (stop = "principal", { tremulant = 0, chiff = 1, ...strip }
       run(L, R, from, to) {
         const s = (to - from) / rate;
         let draws = 0;
+        foot.pass(to - from, s);
         for (const p of live) if (p.left > 0) draws += p.draws;
         // The wind: what the pipes draw pulls it down before the bellows answer, and it is never still.
         sag += (draws * 0.004 - sag) * Math.min(1, s / 0.05);
         slow += (gust.next() - slow) * Math.min(1, s * 14);
         t += s;
-        const now = 1 - (sag - draws * 0.003) + slow * 0.03 + tremulant * 0.09 * sine(t * 5.6);
+        const now = 1 - (sag - draws * 0.003) + slow * 0.03 + Math.max(0, foot.rock) * 0.09 * sine(t * 5.6), { push } = foot;
         let kept = 0;
-        for (const p of live) if (p.run(L, R, from, to, wind, now)) live[kept++] = p;
+        for (const p of live) if (p.run(L, R, from, to, wind, now, push)) live[kept++] = p;
         live.length = kept;
         wind = now;
         const goal = kept ? 0.0016 : 0;
         for (let i = from; i < to; i++) { breath += (goal - breath) * 0.0004; const y = air.run(hiss.next()) * breath; L[i] += y; R[i] += y; }
       },
     };
-  }, { octave: 4, level: -6, room: -6, ...kind, ...strip });
+  }, { octave: 4, level: -6, room: -6, ...kind, ...strip }, PIPES);
 };
 
 // ---- Tonewheels ----
@@ -215,38 +236,44 @@ class Rotor {
   }
 }
 
+/** What who plays one can be asked for. */
+const WHEELS = {
+  force: "the pedal before its valve: louder is rougher",
+  bright: "the drawbars over the key's own pitch, pushed in or pulled out as he strikes",
+  rock: "the switch of its speaker: fast over a half, slow under it",
+};
 /**
  * A tonewheel organ. `bars` are its nine drawbars (0 to 8), `spin` how fast its
- * speaker turns (0 slow, 1 fast; nothing: fast where the music is hot), `ping` its
+ * speaker turns (0 slow, 1 fast), `ping` its
  * percussion, `drive` how hard its valve is pushed, `click` how loud its contacts are.
  */
-export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive = 0.4, click = 1, ...strip } = {}) => {
-  // (A drawbar's eight steps are 3 dB each.)
-  const drawn = [...String(bars)].map((c) => (c === "0" ? 0 : db(-3 * (8 - Number(c)))));
-  if (drawn.length !== 9 || drawn.some((x) => !Number.isFinite(x) || x > 1)) throw new RangeError(`drawbars "${bars}" (nine digits, 0 to 8)`);
-  const loud = drawn.filter((x) => x > db(-9)).length;
+export const tonewheels = ({ bars = "888000000", spin = 0, ping = 0.6, drive = 0.4, click = 1, ...strip } = {}) => {
+  if (!/^[0-8]{9}$/.test(bars)) throw new RangeError(`drawbars "${bars}" (nine digits, 0 to 8)`);
+  const drawn = [...bars].map(Number), loud = drawn.filter((x) => x > 5).length;
+  /** How loud drawbar `k` is, its upper ones moved by `x`. (Its eight steps are 3 dB each.) */
+  const draws = (k, x) => { const at = clamp(drawn[k] + (k > 2 ? 5 * x : 0), 0, 8); return at && db(-3 * (8 - at)); };
   return player(({ rate }) => {
-    const keys = [], [mix, low, high] = [block(), block(), block()];
+    const keys = [], foot = new Limb(), [mix, low, high] = [block(), block(), block()];
     const [cross, cross2, voice] = [new Svf(rate, 800, 0.707), new Svf(rate, 800, 0.707), new Svf(rate, 5600, 0.8)], hum = new Noise(9);
     const horn = new Rotor(rate, { reach: 0.19, slow: 0.8, fast: 6.8, up: 0.45, down: 0.6, way: 1, behind: 0.5 });
     const drum = new Rotor(rate, { reach: 0.12, slow: 0.67, fast: 5.7, up: 1.9, down: 1.6, way: -1, behind: 0.8 });
     const through = 1 - keep(0.00009 / Math.max(0.05, click), rate), fall = keep(0.9 / 6.9, rate);
     /** A wheel turns whether it is heard or not: where it is as a contact closes on it. */
     const turning = (midi, frame) => { const f = wheel(midi); return { f: f / rate, p: ((frame * f) / rate) % 1, a: 0 }; };
-    // How hot the music is; what its valve lets through of nothing; whether the percussion's condenser is full, as it is when no key is down.
-    let [hot, dc, full] = [0, 0, true];
+    // What its valve lets through of nothing; whether the percussion's condenser is full, as it is when no key is down.
+    let [dc, full] = [0, true];
     return {
       note(e) {
         // (A key's nine contacts close one after another: that is its click.)
-        const slow = 0.0015 + 0.005 * (1 - e.vel);
+        const slow = 0.0015 + 0.005 * (1 - e.vel), pulled = asks(e.how?.bright, 0);
         const contacts = AWAY.map((away, k) => ({
-          ...turning(e.midi + away, e.f), loud: drawn[k], at: Math.round(((k * slow) / 9 + (slow / 9) * (own(e.midi, k) + 1) * 0.5) * rate), off: Math.round(own(e.midi, k + 9) * 0.001 * rate + 0.001 * rate),
+          ...turning(e.midi + away, e.f), loud: draws(k, pulled), at: Math.round(((k * slow) / 9 + (slow / 9) * (own(e.midi, k) + 1) * 0.5) * rate), off: Math.round(own(e.midi, k + 9) * 0.001 * rate + 0.001 * rate),
           fades: 1,
         }));
         // (The percussion is one contact more, on a condenser that runs empty.)
         contacts.push({ ...turning(e.midi + 19, e.f), loud: full ? ping * 0.8 : 0, at: 0, off: 0, fades: fall });
         keys.push({ contacts: contacts.filter((c) => c.loud), left: e.n, n: 0 });
-        full = false; hot = e.heat ?? 0.5;
+        full = false; foot.take(e);
       },
       run(L, R, from, to) {
         const n = to - from;
@@ -270,21 +297,23 @@ export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive 
           if (sounds) keys[kept++] = key;
         }
         keys.length = kept;
-        const push = 0.35 + 1.6 * drive, even = 0.62 / push ** 0.6, hiss = kept ? 0.0006 : 0;
+        const was = foot.push;
+        foot.pass(n, n / rate);
+        const more = foot.push - was, push = 0.35 + 1.6 * drive, even = 0.62 / push ** 0.6, hiss = kept ? 0.0006 : 0;
         for (let i = 0; i < n; i++) {
           // The valve leans one way: what is loud turns warm before it turns rough.
-          let y = mix[i] * 0.3 * push + hum.next() * hiss;
+          let y = mix[i] * 0.3 * push * (was + (more * i) / n) + hum.next() * hiss;
           y = (soft(y + 0.18) - soft(0.18)) * even;
           dc += (y - dc) * 0.003; y -= dc;
           cross.run(y); low[i] = cross2.run(cross.low);
           high[i] = voice.run(y - low[i]);
         }
-        const fast = spin ?? (hot > 0.65 ? 1 : 0);
+        const fast = spin + foot.rock > 0.5 ? 1 : 0;
         horn.run(high, L, R, from, to, fast);
         drum.run(low, L, R, from, to, fast);
       },
     };
-  }, { octave: 4, level: -6, trim: -5.5 - 0.45 * Math.max(0, loud - 3), room: -16, ...strip });
+  }, { octave: 4, level: -6, trim: -5.5 - 0.45 * Math.max(0, loud - 3), room: -16, ...strip }, WHEELS);
 };
 
 // ---- Free reeds ----
@@ -301,13 +330,19 @@ const BOXES = {
   // Two an octave apart that never beat, long square boxes: its nose is forward.
   bandoneon: { of: freely(3.6, [[1100, 0.4, 5], [2600, 0.45, 4], [450, 0.4, -3]]), reeds: [[1, 0, 0, 1], [2, 0, 0.5, 0.5]], speaks: [4, 3, 5], level: 0.13, trim: -0.3 },
 };
+/** What the arm at the bellows can be asked for. */
+const BELLOWS = {
+  force: "how hard it leans on them: louder and brighter",
+  rock: "how far it shakes them to and fro",
+};
 /** The bellows: a hand that leans in, swells a little, and is never even. */
-const reeds = (box) => ({ shake = 0, ...strip } = {}) => player(({ rate }) => {
-  const keys = [], arm = new Noise(3), tap = new Tap(8, 1, 0.997), wood = new Svf(rate, 1300, 1.5), seen = { pitch: 0 };
+const reeds = (box) => (strip) => player(({ rate }) => {
+  const keys = [], arm = new Limb(), strays = new Noise(3), tap = new Tap(8, 1, 0.997), wood = new Svf(rate, 1300, 1.5), seen = { pitch: 0 };
   let [lean, sway, t] = [1, 0, 0];
   return {
     seen,
     note(e) {
+      arm.take(e);
       const force = 0.35 + 0.65 * e.vel;
       const all = box.reeds.map(([times, flat, apart, loud], k) => {
         const f = hz(e.midi) * times, id = e.midi * 8 + k;
@@ -326,14 +361,14 @@ const reeds = (box) => ({ shake = 0, ...strip } = {}) => player(({ rate }) => {
     },
     run(L, R, from, to) {
       const s = (to - from) / rate;
-      t += s; sway += (arm.next() - sway) * Math.min(1, s * 9);
-      const now = 1 + sway * 0.12 + 0.03 * sine(t * 0.7) + shake * 0.35 * sine(t * 6.5);
+      arm.pass(to - from, s); t += s; sway += (strays.next() - sway) * Math.min(1, s * 9);
+      const now = 1 + sway * 0.12 + 0.03 * sine(t * 0.7) + Math.max(0, arm.rock) * 0.3 * sine(t * 6.5), { push } = arm;
       let kept = 0;
       for (const key of keys) {
         let any = false;
         // (A held note is leant into, and eased before it ends.)
         const way = key.n / key.len, swell = 0.86 + 0.2 * Math.sin(Math.PI * Math.min(1, way)) ** 0.7;
-        for (const p of key.all) if (p.run(L, R, from, to, lean * swell, now * swell)) any = true;
+        for (const p of key.all) if (p.run(L, R, from, to, lean * swell, now * swell, push)) any = true;
         key.n += to - from;
         if (any) keys[kept++] = key; else tap.hit(0.012);
       }
@@ -341,7 +376,7 @@ const reeds = (box) => ({ shake = 0, ...strip } = {}) => player(({ rate }) => {
       for (let i = from; i < to; i++) { wood.run(tap.next()); L[i] += wood.band; R[i] += wood.band; }
     },
   };
-}, { octave: 4, level: -6, room: -15, trim: box.trim, ...strip });
-/** An accordion, its two middle reeds apart so that they beat; `shake` works the bellows to and fro. */
+}, { octave: 4, level: -6, room: -15, trim: box.trim, ...strip }, BELLOWS);
+/** An accordion, its two middle reeds apart so that they beat. */
 export const accordion = reeds(BOXES.accordion);
 export const bandoneon = reeds(BOXES.bandoneon);

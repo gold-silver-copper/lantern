@@ -4,7 +4,7 @@
 // mallet, long on the bar, cannot ring a high mode, and a harder stroke is
 // brighter: nothing scales a mode by hand.
 
-import { Noise, Poly, TAU, clamp, hz, keep, player, sine } from "./dsp.js";
+import { Noise, Poly, TAU, asks, clamp, hz, keep, player, sine } from "./dsp.js";
 
 /** Read between the points of `[[x, y], ...]`, evenly in ratios. */
 export function along(table, x) {
@@ -215,7 +215,7 @@ export function blow({ speed, mass, stiff, power, keeps = 0.1, gives = 0, near =
  * the loudness and the seconds lean with the pitch (powers), how far apart its two
  * are (a share of the pitch; nothing is round; under 0 they set out against each other, and the mode swells before it dies)], said at the note `at`. `mallet` is its
  * head's kg, the seconds it lies on a rigid thing at 1 m/s and how that leans with the
- * pitch, and Hertz's power. `even` is how much harder a player strikes what is higher (a power). `body` is what is knocked along with it: Hz, seconds, level. The rest is its strip.
+ * pitch, and Hertz's power. `even` is how much harder a player strikes what is higher (a power). `fixed`: what strikes it is no hand's to choose. `body` is what is knocked along with it: Hz, seconds, level. The rest is its strip.
  */
 export const THINGS = {
   // Rosewood arched until its overtones are two octaves and a third over that up, a tube under each bar.
@@ -230,18 +230,18 @@ export const THINGS = {
   balafon: { at: 60, even: 0.5, modes: [[1, 1, 1.17, 0, 0.382], [2.9, 0.43, 0.434, -0.8, -0.158], [5.6, 0.332, 0.574, -0.345, 0.0314], [9.2, 4, 0.112, 0.13, 1]], mallet: [0.03, 3.52e-4, 0.03, 1.8], body: [[210, 0.0109, 0.152], [530, 0.0643, 0.0628], [1250, 0.409, 0.142]], buzz: 0.35, octave: 4, level: -6, room: -16, trim: -6 },
   // The teeth of a steel comb: rods held at one end, plucked by a pin, on a small box. Nearly a pure note each, its octave and twelfth
   // 20 to 45 dB under it (the box does not follow it evenly), and the high ones soon gone (a box measured at eight teeth: 3 to 4 s at 1 kHz, 0.8 at 2.2).
-  musicbox: { at: 84, modes: [[1, 1, 3.4, 0, 1.5, 0.0004], [2.002, 0.05, 2.2, 0, 1.3], [3.004, 0.018, 1.8, 0, 1.2], [6.27, 0.16, 0.5, 0, 0.6], [17.5, 0.1, 0.12, 0, 0.5]], mallet: [0.004, 0.0001, 0, 1.5], body: [[620, 0.03, 0.03], [1450, 0.03, 0.05], [2900, 0.02, 0.05]], octave: 6, level: -7, room: -14, loose: 0.006, trim: -3.4 },
+  musicbox: { fixed: true, at: 84, modes: [[1, 1, 3.4, 0, 1.5, 0.0004], [2.002, 0.05, 2.2, 0, 1.3], [3.004, 0.018, 1.8, 0, 1.2], [6.27, 0.16, 0.5, 0, 0.6], [17.5, 0.1, 0.12, 0, 0.5]], mallet: [0.004, 0.0001, 0, 1.5], body: [[620, 0.03, 0.03], [1450, 0.03, 0.05], [2900, 0.02, 0.05]], octave: 6, level: -7, room: -14, loose: 0.006, trim: -3.4 },
   // A steel drum's dent, hammered until its next modes are its octave and twelfth: they take over from it.
   steelpan: { at: 66, modes: [[1, 1, 1.1, 0, 0.5, 0.0008], [2.003, 0.7, 0.9, 0, 0.5, 0.001], [3.01, 0.25, 0.5, 0, 0.5], [4.02, 0.2, 0.4, 0, 0.5], [5.13, 0.08, 0.25, 0, 0.5], [6.9, 0.05, 0.18, 0, 0.5]], late: [0, 0.018, 0.012, 0.01], mallet: [0.025, 0.0011, -0.3, 2.2], body: [[340, 0.12, 0.02], [760, 0.1, 0.02], [1500, 0.08, 0.02]], octave: 5, level: -6, room: -15, trim: 1.2 },
   // A brass tube struck at its cap. The note is not one of its modes: an ear hears it in the third to fifth, which lie at 2, 3 and 4 of it.
   tubular: { at: 66, even: 0.4, modes: [[0.63, 0.06, 5.18, 0, -0.2], [1.23, 0.115, 13.4, 0.8, -0.2, 6e-4], [2, 0.414, 19.9, -0.117, 1, 5e-4], [2.95, 0.809, 10.5, -0.407, 1, 4e-4], [4.05, 1.16, 4.51, -0.562, 1, 3e-4], [5.3, 0.532, 3.12, -0.8, 1], [6.65, 0.598, 2.21, -0.8, 1], [8.1, 0.42, 1.55, -0.8, 1], [9.7, 0.625, 1.38, -0.8, 1], [11.4, 0.469, 1.07, -0.8, 1], [13.3, 0.342, 1.23, 0.235, 0.909], [15.2, 0.619, 0.915, 0.8, 0.298]], mallet: [0.2, 3.67e-4, 0.335, 1.8], body: [[900, 0.6, 0.0476], [2400, 0.0134, 0.00993]], octave: 4, level: -8, room: -11, trim: -10.9 },
   // A founder's five (hum, prime, tierce, quint, nominal) and the rim's row over them (two bells of Szeged's cathedral).
-  churchbell: { at: 60, modes: [[0.5, 0.35, 26, 0, 1, 0.0012], [1, 0.25, 9.6, 0, 1, 0.001], [1.19, 0.25, 11.4, 0, 1, 0.003], [1.5, 0.04, 4.5, 0, 1], [2, 1, 8, 0, 1, 0.0008], [2.63, 0.063, 4.6, 0, 1], [3, 0.31, 5.7, 0, 1, 0.0006], [4.16, 0.35, 4.6, 0, 1, 0.0006], [5.42, 0.31, 3.4, 0, 1], [6.76, 0.1, 2.5, 0, 1], [8.15, 0.063, 1.8, 0, 1]], mallet: [8, 0.0016, -1, 3], octave: 3, level: -7, room: -9, trim: -10.3 },
+  churchbell: { fixed: true, at: 60, modes: [[0.5, 0.35, 26, 0, 1, 0.0012], [1, 0.25, 9.6, 0, 1, 0.001], [1.19, 0.25, 11.4, 0, 1, 0.003], [1.5, 0.04, 4.5, 0, 1], [2, 1, 8, 0, 1, 0.0008], [2.63, 0.063, 4.6, 0, 1], [3, 0.31, 5.7, 0, 1, 0.0006], [4.16, 0.35, 4.6, 0, 1, 0.0006], [5.42, 0.31, 3.4, 0, 1], [6.76, 0.1, 2.5, 0, 1], [8.15, 0.063, 1.8, 0, 1]], mallet: [8, 0.0016, -1, 3], octave: 3, level: -7, room: -9, trim: -10.3 },
   // A bowl beaten by hand: every mode a pair that beats (three bowls measured).
   bowl: { at: 60, modes: [[1, 1, 26, 0, 0.5, 0.008], [2.82, 0.6, 19, 0, 0.5, 0.005], [5.26, 0.4, 11, 0, 0.5, 0.004], [8.2, 0.25, 7.7, 0, 0.5, 0.003], [11.6, 0.15, 4, 0, 0.5, 0.003]], mallet: [0.05, 0.0014, -0.3, 2.2], octave: 4, level: -7, room: -12, trim: -11.7 },
   // A bell with no flare, swung at by a log: a crash of the whole shell, then a few low modes that ring for half a minute. Its two halves
   // are not alike, so each is a pair that beats, and the lowest swells for three seconds (Chomei-ji's bell, measured; Hojobo's lie at 1, 2.19 and 2.75: Nakanishi and others, 2004).
-  templebell: { at: 50, modes: [[1, 1.4, 34, 0, 0.7, -0.001], [2.36, 0.525, 26, 0, 0.7, 0.0012], [2.91, 0.477, 6, 0, 0.7, 0.0095], [3.24, 0.15, 7.3, 0, 0.7, 0.0053], [3.34, 0.586, 9.5, 0, 0.7], [5.71, 0.2, 8, 0, 0.6], [5.98, 0.124, 6, 0, 0.6], [7.21, 0.135, 5, 0, 0.6, 0.003], [7.56, 0.233, 4, 0, 0.6], [9.6, 0.226, 2, 0, 0.6], [12.1, 0.173, 1.4, 0, 0.6], [15.3, 0.237, 1, 0, 0.6], [19.4, 0.293, 0.7, 0, 0.5], [24.6, 0.385, 0.5, 0, 0.5], [31, 0.628, 0.4, 0, 0.5], [39, 0.308, 0.3, 0, 0.5], [48, 0.0123, 0.25, 0, 0.5]], mallet: [10, 3.73e-4, -0.7, 1.5], body: [[310, 0.25, 0.982], [900, 0.5, 0.058], [2300, 0.5, 0.191]], octave: 3, level: -7, room: -9, trim: -15.5 },
+  templebell: { fixed: true, at: 50, modes: [[1, 1.4, 34, 0, 0.7, -0.001], [2.36, 0.525, 26, 0, 0.7, 0.0012], [2.91, 0.477, 6, 0, 0.7, 0.0095], [3.24, 0.15, 7.3, 0, 0.7, 0.0053], [3.34, 0.586, 9.5, 0, 0.7], [5.71, 0.2, 8, 0, 0.6], [5.98, 0.124, 6, 0, 0.6], [7.21, 0.135, 5, 0, 0.6, 0.003], [7.56, 0.233, 4, 0, 0.6], [9.6, 0.226, 2, 0, 0.6], [12.1, 0.173, 1.4, 0, 0.6], [15.3, 0.237, 1, 0, 0.6], [19.4, 0.293, 0.7, 0, 0.5], [24.6, 0.385, 0.5, 0, 0.5], [31, 0.628, 0.4, 0, 0.5], [39, 0.308, 0.3, 0, 0.5], [48, 0.0123, 0.25, 0, 0.5]], mallet: [10, 3.73e-4, -0.7, 1.5], body: [[310, 0.25, 0.982], [900, 0.5, 0.058], [2300, 0.5, 0.191]], octave: 3, level: -7, room: -9, trim: -15.5 },
   // The gamelan's, as eight microphones round each heard them (Hohl, Graz 2008). A bronze slab: three partials as loud as each other,
   // the upper two gone in two seconds while the note rings on.
   saron: { at: 78, modes: [[1, 1, 14, 0, 0.6, 0.0006], [2, 0.12, 3, 0, 0.6], [2.43, 0.15, 2.2, 0, 0.6], [2.58, 0.8, 2.2, 0, 0.6], [3, 0.08, 1.6, 0, 0.6], [3.23, 0.12, 1.5, 0, 0.6], [4, 0.06, 1.2, 0, 0.5], [4.67, 0.15, 1.2, 0, 0.5], [4.84, 0.6, 1.6, 0, 0.5]], mallet: [0.12, 0.00035, 0, 1.5], body: [[260, 0.06, 0.05], [640, 0.05, 0.04]], stops: 0.1, pair: 5, octave: 5, level: -7, room: -15, trim: -5.8 },
@@ -255,6 +255,8 @@ export const THINGS = {
   // A hanging gong: its second lies flat of the octave, and the octave its own swing makes beats with it.
   kempul: { at: 43, modes: [[1, 1, 9, 0, 0.5, 0.004], [1.917, 0.8, 6, 0, 0.5], [2, 0.22, 4.5, 0, 0.5], [5.8, 0.2, 2.4, 0, 0.5], [6.3, 0.16, 2, 0, 0.5], [6.67, 0.14, 1.8, 0, 0.5], [8.27, 0.1, 0.8, 0, 0.5], [8.85, 0.08, 0.7, 0, 0.5], [10.3, 0.06, 0.6, 0, 0.5]], mallet: [0.25, 0.003, -0.5, 2.5], octave: 3, level: -6, room: -14, trim: -8.6 },
 };
+/** What one with a mallet can be asked for. */
+const CAN = { bright: "the mallet's head: on its soft side, twice as long on the thing, to a hard one half as long" };
 /** How hard a mallet comes at full loudness (m/s). */
 const SPEED = 3;
 
@@ -265,7 +267,7 @@ export function mallet([mass, contact, lean, power], times, vel) {
 }
 /** What a stroke gives a thing `times` as high as the one its mallet is said for, against a full one. No two lie there as long. */
 function stroke({ mallet: [mass, contact, lean, power], even = 0 }, times, e, hard, rate) {
-  const lies = (contact / hard) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
+  const lies = (contact / hard / 2 ** asks(e.how?.bright, 0)) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
   // (What rings short is struck a little harder, that no end of the keys is lost: `even`.)
   const by = times ** even / (rate * mass * SPEED * 1.8);
   return blow(mallet([mass, lies, lean, power], times, clamp(e.vel, 0.02, 1)), rate).map((x) => x * by);
@@ -326,7 +328,7 @@ export const struck = (it) => ({ ring = 1, hard = 1, motor = 5.2, pedal = false,
       box.run(L, R, from, to);
     },
   };
-}, { ...it, ...strip });
+}, { ...it, ...strip }, it.fixed ? undefined : CAN);
 
 export const { marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, templebell, bowl, saron, bonang, gong, kempul } = Object.fromEntries(Object.entries(THINGS).map(([kind, it]) => [kind, struck(it)]));
 
@@ -411,4 +413,4 @@ export const tamtam = ({ hard = 1, ring = 1, wide = 1, ...strip } = {}) => playe
     },
     run(L, R, from, to) { plates.run(L, R, from, to); },
   };
-}, { octave: 2, level: -7, room: -9, trim: -2.7, ...strip });
+}, { octave: 2, level: -7, room: -9, trim: -2.7, ...strip }, CAN);

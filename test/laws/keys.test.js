@@ -90,3 +90,13 @@ test("the speaker takes its time to turn faster, and a stop there is not is told
   assert.throws(() => harpsichord({ stop: "x" }).make({ rate: RATE }), /no stop "x"/);
   assert.throws(() => tonewheels({ bars: "99" }).make({ rate: RATE }), /drawbars/);
 });
+
+test("felt, box, bellows and drawbars make it brighter; what is let out is louder too; and nothing of it is out of tune", () => {
+  const asked = (p, name, v) => mono(heard(p, [{ midi: 60, n: 1.5 * RATE, how: { [name]: { points: [v, v], from: 0, to: 1 } } }], 1.5));
+  for (const [name, gesture] of [["piano", "bright"], ["tonewheels", "bright"], ["tonewheels", "force"], ["principal", "force"], ["reed", "force"], ["full", "force"], ["accordion", "force"], ["bandoneon", "force"]]) {
+    const p = strings[name] ?? winds[name], [dark, usual, edge] = [-1, 0, 1].map((v) => asked(p, gesture, v)), up = rms(edge, 0.2, 1.4) / rms(dark, 0.2, 1.4);
+    assert.ok(bright(edge, 0.02, 1) > 1.1 * bright(dark, 0.02, 1), `${name} ${gesture} is no brighter`);
+    assert.ok(gesture === "force" ? up > 2 && up < 6 : up > 0.6 && up < 1.7, `${name} ${gesture}: ${up} times as loud`);
+    for (const x of [dark, edge]) assert.ok(Math.abs(off(x, hz(60), 0.4, 1.4) - off(usual, hz(60), 0.4, 1.4)) <= 2, `${name} ${gesture} moves its pitch`);
+  }
+});

@@ -73,3 +73,13 @@ test("a tam-tam struck hard comes alight after the stroke, and struck softly onl
   assert.ok(top(1, 0.3, 0.6) > 1.1 * top(1, 0.03, 0.09), "it climbs");
   assert.ok(top(1, 0.3, 0.6) > 12 * top(0.25, 0.3, 0.6), "more than by its force");
 });
+
+test("a harder head is brighter, and hardly louder; and none is there to choose for a pin, a clapper or a log", () => {
+  for (const name of Object.keys(all)) {
+    const { can } = play[name]();
+    if (["musicbox", "churchbell", "templebell"].includes(name)) { assert.equal(can, undefined, name); continue; }
+    const [soft, hard] = [-1, 1].map((v) => heard(play[name](), [{ midi: all[name][1], n: RATE, how: { bright: { points: [v], from: 0, to: 1 } } }], 0.5)[0]), up = rms(hard, 0, 0.5) / rms(soft, 0, 0.5);
+    assert.ok(bright(hard, 0, 0.3) > 1.1 * bright(soft, 0, 0.3), `${name} is no brighter`);
+    assert.ok(up > 0.6 && up < 3, `${name}: ${up} times as loud`);
+  }
+});

@@ -2,7 +2,7 @@
 // piano's tines. A key's string is its partials, each rung by the push that sets
 // it going; when the key comes up a damper falls on it.
 
-import { Noise, Svf, TAU, chosen, clamp, db, hz, player, sine, soft } from "./dsp.js";
+import { Noise, Svf, TAU, asks, chosen, clamp, db, hz, player, sine, soft } from "./dsp.js";
 import { Bank, Case, Keys, Tap, along, block, blow, mallet, own, strength } from "./struck.js";
 
 /**
@@ -102,6 +102,9 @@ function wire(rate, it, m, { f, high = m, place, side, most, top, beside, lean =
   return { modes: all.flatMap((p) => p.modes), heard: all.map((p) => p.heard) };
 }
 
+/** What a pianist can be asked for: the rest of his touch is how fast the key goes down, and when. */
+const CAN = { bright: "the left foot: the hammers moved aside to where their felt is soft, or all the way back on the hard grooves the strings have cut in it" };
+
 /**
  * A grand piano; `worn` (0 to 1, or true) makes it an upright that has seen
  * better days, that far out of tune. With `pedal` the dampers stay up until the
@@ -135,7 +138,7 @@ export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ r
     const m = e.midi, vel = clamp(e.vel, 0.02, 1), round = rate / f, near = Math.max(1, Math.round(round * place));
     const force = blow({
       speed: 4.5 * vel ** 1.2, mass: along(it.mass, m), power: along(it.power, m),
-      stiff: along(it.stiff, m) * vel ** along(it.layer, m) * (1 + 0.12 * own(e.f % 9973, 3)),
+      stiff: along(it.stiff, m) * vel ** along(it.layer, m) * (1 + 0.12 * own(e.f % 9973, 3)) * 8 ** asks(e.how?.bright, 0),
       gives: along(it.gives, m), near, far: Math.max(1, Math.round(round) - near),
     }, rate);
     board.tap.hit(it.thud * knock * vel ** 3);
@@ -173,7 +176,7 @@ export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ r
       for (let i = 0; i < n; i++) { L[from + i] += sumL[i]; R[from + i] += sumR[i]; }
     },
   };
-}, { octave: 4, level: -5, trim: worn ? 5.2 : pedal ? 3.6 : 7.1, room: -16, ...strip });
+}, { octave: 4, level: -5, trim: worn ? 5.2 : pedal ? 3.6 : 7.1, room: -16, ...strip }, CAN);
 
 // ---- Harpsichord ----
 
