@@ -284,9 +284,10 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
   const thrice = (rules) => [...rules, ...rules, ...rules];
   const late = grown(rand.fork("turned"), turned, { ...mouth, env: after, good: eloquent, rules: [...changed(TALK, habits), ...LATER, ...thrice(own), ...learnt[0]], learnt: learnt[0], many: turns + 1, reach: 0.6, most: 32, tries: 18 });
   const treads = grown(rand.fork("steps"), feet.at(-1).term, { ...foot, good: dances, env: { beat, word: late[0].line }, rules: [...taught(changed(TREAD, habits), late).filter((r) => !(r.name in EMPTIES)), ...thrice(steps)], learnt: learnt[1], many: turns + 1, most: 26, tries: 12 });
-  // And home: the sentence it has learnt to make, and in it the word it began with, the right way round.
+  // And home: the sentence it has learnt to make, and in it the word it began with, the right way round and with nothing left out.
   // (Where that has put all of it into one mouth, the other has every second bar.)
-  const found = JSON.parse(JSON.stringify(late.at(-1).term).replaceAll('"unsaid"', '"say"')), alone = new Set(made(found, { env: after, moves: SPEECH }).events.map((e) => e.m % 2)).size < 2;
+  const whole = (t) => (t === "unsaid" ? "say" : !Array.isArray(t) ? t : t[0] === "thin" ? whole(t[1]) : t.map((x, i) => (i ? whole(x) : x)));
+  const found = whole(late.at(-1).term), alone = new Set(made(found, { env: after, moves: SPEECH }).events.map((e) => e.m % 2)).size < 2;
   const back = alone ? ["trade", found, ["mouth", found], 4] : found, homeward = made(back, { env: after, moves: SPEECH });
   const home = { term: back, line: homeward, by: "comes home with it", step: misheard(late.at(-1).line, homeward), far: misheard(early[0].line, homeward) };
   // (Neither the turn nor the way home is a step like the others: how far they go is told all the same.)

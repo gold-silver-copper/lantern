@@ -59,7 +59,7 @@ test("at the end it is known again: the word it began with, in the sentence it h
   const share = (k) => mean(LIVES.map((x) => known(x.talk[k(x)], x.talk[0].line.take(2))));
   const [turned, last] = [share((x) => x.turn), share((x) => x.home)];
   assert.ok(last > 0.35 && last > turned + 0.25, `${last} of its words, and ${turned} after the turn`);
-  for (const { talk, home } of LIVES) assert.ok(!JSON.stringify(talk[home].term).includes("unsaid"));
+  for (const { talk, home } of LIVES) assert.ok(!/"(unsaid|thin)"/.test(JSON.stringify(talk[home].term)), spelled(talk[home].term));
 });
 
 test("what the mouth got used to the feet take up", () => {
