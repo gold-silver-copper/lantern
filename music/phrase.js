@@ -11,7 +11,6 @@
 
 import { Q, ZERO, q, least, most } from "./time.js";
 
-const BAR = q(4);
 /** The most events one phrase may hold: a loop gone wrong is told, not waited for. */
 const MOST = 50000;
 
@@ -55,7 +54,7 @@ export class Phrase {
     const each = this.len.over(n);
     return Array.from({ length: n }, (_, i) => this.slice(each.times(i), each.times(i + 1)));
   }
-  bars() { return this.slices(Math.max(1, Math.ceil(this.len / 4))); }
+  bars(beats = 4) { return this.slices(Math.max(1, Math.ceil(this.len / beats))); }
 
   /** Round and round until it is `beats` long. */
   loop(beats) {
@@ -170,8 +169,8 @@ function words(strings, values) {
   return { text, found };
 }
 
-const whole = (at, text, word) => {
-  if (at.n % (4 * at.d) !== 0) {
+const whole = (at, text, word, beats) => {
+  if (at.n % (beats * at.d) !== 0) {
     throw new SyntaxError(`the bar line at beat ${at} is not on a bar: ${word} in \`${text.trim()}\``);
   }
 };
@@ -187,20 +186,20 @@ const REST = /^[-.](?::([\d./]+))?$/;
  * `^1` counts from the chord.
  * `-` is a rest; `|` has to stand on a bar.
  */
-export function notes(strings, ...values) {
+const read = (beats) => (strings, ...values) => {
   const { text, found } = words(strings, values);
   const events = [];
   let at = ZERO;
   for (const { word, from } of found) {
-    if (word === "|") { whole(at, text, word); continue; }
+    if (word === "|") { whole(at, text, word, beats); continue; }
     const silent = REST.exec(word);
     if (silent) { at = at.plus(silent[1] ?? 1); continue; }
     const m = NOTE.exec(word);
     if (!m) throw new SyntaxError(`notes cannot read "${word}" in \`${text.trim()}\``);
-    const [, over, degree, sharp, octaves, beats, marks] = m;
+    const [, over, degree, sharp, octaves, lasts, marks] = m;
     const [hard, slide] = [marks.includes("!"), marks.includes("~")];
     const [bend, wob, tone] = [/>(-?\d+)/, /\*([\d./]+)/, /@([a-z]+)/].map((x) => x.exec(marks)?.[1]);
-    const dur = q(beats ?? 1);
+    const dur = q(lasts ?? 1);
     const e = { at, dur, degree: Number(degree), vel: hard ? 1 : 0.75, src: { text, from, to: from + word.length } };
     if (over) e.over = true;
     if (sharp) e.semis = sharp === "#" ? 1 : -1;
@@ -214,7 +213,7 @@ export function notes(strings, ...values) {
     at = at.plus(dur);
   }
   return new Phrase(events, at);
-}
+};
 
 const FRETS = "0123456789abcdefghijklmn";
 
@@ -252,7 +251,7 @@ export function riff(text, step = 1 / 4) {
 const NUMERALS = ["i", "ii", "iii", "iv", "v", "vi", "vii"];
 
 /** Chords of the key by their numerals (`i VI | iv v7`); the key says which are minor. */
-export function chords(strings, ...values) {
+const harmony = (beats) => (strings, ...values) => {
   const { text, found } = words(strings, values);
   const bars = [[]];
   for (const w of found) w.word === "|" ? bars.push([]) : bars.at(-1).push(w);
@@ -262,14 +261,18 @@ export function chords(strings, ...values) {
     const root = m ? NUMERALS.indexOf(m[1].toLowerCase()) + 1 : 0;
     if (!root) throw new SyntaxError(`chords cannot read "${word}" in \`${text.trim()}\``);
     const over = { 7: [0, 2, 4, 6], 9: [0, 2, 6, 8], sus2: [0, 1, 4], sus4: [0, 3, 4], 5: [0, 4, 7] }[m[2]] ?? [0, 2, 4];
-    const dur = BAR.over(bar.length);
+    const dur = q(beats).over(bar.length);
     events.push({
-      at: BAR.times(k).plus(dur.times(i)), dur, vel: 0.7,
+      at: q(beats).times(k).plus(dur.times(i)), dur, vel: 0.7,
       chord: over.map((d) => root + d), src: { text, from, to: from + word.length },
     });
   }));
-  return new Phrase(events, BAR.times(bars.length));
-}
+  return new Phrase(events, q(beats).times(bars.length));
+};
+export const notes = read(4);
+export const chords = harmony(4);
+/** `notes` and `chords` for bars of another length: `const { notes, chords } = inBars(3)`. */
+export const inBars = (beats) => ({ notes: read(beats), chords: harmony(beats) });
 
 const STROKES = { x: 0.72, X: 1, o: 0.34 };
 

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { q } from "../../music/time.js";
-import { chords, hits, join, notes, rest, stack, tape } from "../../music/phrase.js";
+import { chords, hits, inBars, join, notes, rest, stack, tape } from "../../music/phrase.js";
 import { perform, song, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
 import { bass, bell, clean, drums, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
@@ -127,7 +127,7 @@ test("thall's guitars, bass and feet are one", async () => {
     const s = perform(await of("thall", n));
     const [riff, low, feet] = ["riff", "bass", "drums"].map((x) => s.players.indexOf(x));
     const x = s.sections[1];
-    const at = (p, test) => new Set(s.events.filter((e) => e.p === p && e.f >= x.f && e.f < x.f + x.n - s.perBar && test(e)).map((e) => e.f));
+    const at = (p, test) => new Set(s.events.filter((e) => e.p === p && e.f >= x.f && e.f < x.f + x.n - 4 * s.perBeat && test(e)).map((e) => e.f));
     const [a, b, c] = [at(riff, () => true), at(low, () => true), at(feet, (e) => e.hit === "kick")];
     assert.deepEqual([...a], [...b]);
     for (const f of a) assert.ok(c.has(f) || s.events.some((e) => e.f === f && e.p === riff && e.midi > 40), `song ${n} at ${f}`);
@@ -150,7 +150,7 @@ test("breakcore keeps its first and third beat however wild it is cut", async ()
     const worst = s.sections.find((x) => x.name === "worse");
     const starts = new Set(s.events.filter((e) => e.p === drums).map((e) => e.f));
     for (let b = 0; b < worst.bars - 1; b++) for (const beat of [0, 1]) {
-      const at = worst.f + (b + beat / 4) * s.perBar;
+      const at = worst.f + (4 * b + beat) * s.perBeat;
       assert.ok([-1, 0, 1].some((d) => starts.has(Math.round(at) + d)), `song ${n}, bar ${b}, beat ${beat + 1}`);
     }
   }
@@ -232,4 +232,20 @@ test("what a song says wrong is said back", () => {
   assert.throws(() => perform(song({ players: {} }, function* () { for (;;) yield { bars: 4 }; })), /more than/);
   assert.throws(() => song({ key: "h minor" }, function* () {}), /no key "h minor"/);
   assert.equal(random("a")(), random("a")());
+});
+
+test("a song may have three beats to a bar, and slow down", () => {
+  const { notes: three } = inBars(3);
+  assert.throws(() => three`1:1 2:1 | 3:3`, /bar line at beat 2/);
+  const made = song({ bpm: 120, meter: 3, players: { x: bell("keys") } }, function* () {
+    yield { bars: 2, x: three`1:1 2:1 3:1 | 5:3` };
+    yield { bars: 2, pace: [1, 0.5], x: three`1:1 2:1 3:1 | 5:3` };
+  });
+  const s = perform(made);
+  assert.deepEqual(s.at.slice(0, 3), [0, 72000, 144000]);
+  // From one pace to half of it, evenly: half as long again over the whole.
+  assert.ok(Math.abs(s.at[4] - s.at[2] - 144000 * 1.5) < 3);
+  assert.ok(s.at[4] - s.at[3] > s.at[3] - s.at[2]);
+  const f = s.events.map((e) => e.f);
+  for (const [e, bar] of [[4, 2], [7, 3]]) assert.ok(Math.abs(f[e] - s.at[bar]) < 0.02 * 48000);
 });

@@ -2,7 +2,7 @@
 // would, and keeps the best. They write notation, so that a page can show it.
 
 import { q } from "./time.js";
-import { hits, notes, rest, riff } from "./phrase.js";
+import { hits, inBars, notes, rest, riff } from "./phrase.js";
 
 const spell = (x) => String(q(x));
 const mod = (x, n) => ((x % n) + n) % n;
@@ -38,7 +38,7 @@ export const RHYTHMS = {
  * A tune over chords. Two bars are thought of and said again as the chords ask;
  * two others answer; it has one highest place, late, and comes home.
  */
-export function tune(rand, way, { rhythms = RHYTHMS.sung, middle = 5, form = rand.pick("aaba", "abab", "abac", "aabc"), leap = 0.22, home = 1, times = 60 } = {}) {
+export function tune(rand, way, { rhythms = RHYTHMS.sung, middle = 5, form = rand.pick("aaba", "abab", "abac", "aabc"), leap = 0.22, home = 1, times = 60, meter = 4 } = {}) {
   const line = () => {
     const thought = {};
     const out = [];
@@ -52,13 +52,13 @@ export function tune(rand, way, { rhythms = RHYTHMS.sung, middle = 5, form = ran
         const bar = 2 * unit + half;
         const last = bar === 2 * form.length - 1;
         let beat = 0;
-        let at = onto(middle + from + lift, chordAt(way, 4 * bar));
-        const said = last ? (rhythm.length > 3 && rand.chance(0.6) ? [rhythm[0], 4 - Math.abs(rhythm[0])] : [3, -1]) : rhythm;
+        let at = onto(middle + from + lift, chordAt(way, meter * bar));
+        const said = last ? (rhythm.length > 3 && rand.chance(0.6) ? [rhythm[0], meter - Math.abs(rhythm[0])] : [meter - 1, -1]) : rhythm;
         said.forEach((long, i) => {
           if (long < 0) { out.push({ bar, beat, long: -long }); beat -= long; return; }
           if (i) at += goes[i] ?? 0;
           // What is leant on is of the chord; what goes by need not be.
-          if (beat % 2 === 0 || long >= 1.5) at = onto(at, chordAt(way, 4 * bar + beat));
+          if (beat % 2 === 0 || long >= 1.5) at = onto(at, chordAt(way, meter * bar + beat));
           if (last && i === said.findLastIndex((x) => x > 0)) at = onto(at, [home]);
           out.push({ bar, beat, long, degree: at });
           beat += long;
@@ -85,7 +85,7 @@ export function tune(rand, way, { rhythms = RHYTHMS.sung, middle = 5, form = ran
   };
   const kept = best(times, line, good);
   const bars = Array.from({ length: 2 * form.length }, (_, b) => kept.filter((n) => n.bar === b).map((n) => `${n.degree ?? "-"}:${spell(n.long)}`).join(" "));
-  return notes(bars.join(" | "));
+  return inBars(meter).notes(bars.join(" | "));
 }
 
 /** Where a tune holds its breath, a few quick notes of the chord. */
@@ -140,6 +140,13 @@ export function low808(rand, { busy = 0.4, slide = 0.4 } = {}) {
   const [a, b] = [bar(false), bar(true)];
   return notes(`${a} | ${b} | ${a} | ${bar(true)}`);
 }
+
+/** Rhythms of a bar of three. */
+export const IN_THREE = {
+  broad: [[2, 1], [3], [3 / 2, 1 / 2, 1], [1, 2], [1, 1, 1]],
+  sung: [[1, 1 / 2, 1 / 2, 1], [3 / 2, 1 / 2, 1], [1, 1, 1], [2, 1 / 2, 1 / 2], [1 / 2, 1 / 2, 1, 1], [2, 1]],
+  quick: [[1 / 2, 1 / 2, 1 / 2, 1 / 2, 1], [1, 1 / 2, 1 / 2, 1 / 2, 1 / 2], [3 / 4, 1 / 4, 1, 1], [1 / 2, 1 / 2, 1 / 2, 1 / 2, 1 / 2, 1 / 2]],
+};
 
 /** What a riff's hand does in so many sixteenths. */
 const HANDS = {

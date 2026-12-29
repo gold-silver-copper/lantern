@@ -1,6 +1,7 @@
 // What sounds, as code: the section of the song that is heard, written out,
 // and a little light on each character as it is played.
 
+import { barOf } from "../engine/bars.js";
 import { page } from "./page.js";
 
 /** The colours of a genre: its ground, and one for each player in turn. */
@@ -54,7 +55,7 @@ export class Stage {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, w, h);
-    const bar = frame / score.perBar;
+    const bar = barOf(score.at, frame);
     const i = Math.max(0, score.sections.findLastIndex((s) => s.bar <= bar + 0.01));
     if (i !== this.at) { this.before = this.at >= 0 && playing ? { i: this.at, since: began } : null; this.at = i; }
     const quick = began - this.last < 100 ? (began - this.last) / 16.7 : 1;

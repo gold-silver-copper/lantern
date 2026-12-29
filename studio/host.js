@@ -1,11 +1,26 @@
 // The page's side of the sound: it opens versions of a song in the sandbox,
 // hands their ports to the worklet, and lets a new one take over on a bar.
 
-const FILES = [
-  "music/index.js", "music/time.js", "music/random.js", "music/phrase.js", "music/song.js", "music/compose.js",
-  "players/index.js", "players/dsp.js", "players/drums.js", "players/bass.js", "players/tone.js", "players/guitar.js",
-  "engine/render.js", "engine/view.js", "engine/worker.js",
-];
+import { barOf, frameOf } from "../engine/bars.js";
+
+/** What a song's thread begins with, and what a song may import: the rest is what they import. */
+const ROOTS = ["engine/worker.js", "music/index.js", "players/index.js"];
+
+/** Those files and all they need, by their paths. */
+async function sources() {
+  const files = {};
+  const fetched = async (path) => {
+    if (path in files) return;
+    files[path] = "";
+    const answer = await fetch(path);
+    if (!answer.ok) throw new Error(`${path} did not load (${answer.status})`);
+    files[path] = await answer.text();
+    const needs = [...files[path].matchAll(/^\s*(?:import|export)\b[^"';]*?\bfrom\s*["'](\.[^"']+)["']/gm)].map((m) => new URL(m[1], `http://x/${path}`).pathname.slice(1));
+    await Promise.all(needs.map(fetched));
+  };
+  await Promise.all(ROOTS.map(fetched));
+  return files;
+}
 /** Seconds a version may take to answer before it is ended. */
 const PATIENCE = 5;
 /** Seconds before a bar that a version is asked to be ready for it. */
@@ -20,9 +35,11 @@ function checked(v) {
   const rate = 48000;
   const frames = number(v.frames, rate, rate * 3600);
   const bars = number(v.bars, 1, 512);
+  const at = (Array.isArray(v.at) ? v.at : []).slice(0, 514);
+  if (at.length !== bars + 1 || at[0] !== 0 || at.some((f, i) => !(typeof f === "number" && f <= frames && (!i || f > at[i - 1])))) throw new TypeError("a score without its bars");
   return {
     title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 24), rate, frames, bars,
-    sounding: number(v.sounding, 1, frames), perBar: number(v.perBar, 1000, rate * 10),
+    sounding: number(v.sounding, 1, frames), at,
     players: (Array.isArray(v.players) ? v.players : []).slice(0, 16).map((p) => text(p, 24)),
     texts: (Array.isArray(v.texts) ? v.texts : []).slice(0, 2000).map((t) => text(t, 4000)),
     sections: (Array.isArray(v.sections) ? v.sections : []).slice(0, 128).map((s) => ({
@@ -45,12 +62,7 @@ export class Host {
   }
 
   async start() {
-    const files = {};
-    await Promise.all(FILES.map(async (f) => {
-      const answer = await fetch(f);
-      if (!answer.ok) throw new Error(`${f} did not load (${answer.status})`);
-      files[f] = await answer.text();
-    }));
+    const files = await sources();
     const frame = document.createElement("iframe");
     frame.setAttribute("sandbox", "allow-scripts");
     frame.hidden = true;
@@ -122,7 +134,7 @@ export class Host {
       if (v.done) v.done(new Error(text(m.fault, 500)));
       else this.failed(v, text(m.fault, 500), Number.isInteger(m.line) ? m.line : null);
     } else if (m.score) {
-      v.score = checked(m.score);
+      try { v.score = checked(m.score); } catch (e) { v.done ? v.done(e) : this.failed(v, e.message); return; }
       clearTimeout(v.timer);
       if (v.written) { v.written(); return; }
       this.told({ written: v.score });
@@ -150,11 +162,11 @@ export class Host {
     v.traces = [];
     if (v.keep && now && !this.status.ended) {
       const margin = MARGIN * 2 ** v.tries * 48000;
-      const bar = Math.ceil((this.status.frame + margin) / now.score.perBar);
-      if (bar < Math.min(v.score.bars, now.score.bars)) [v.bar, v.at] = [bar, Math.round(bar * now.score.perBar)];
+      const bar = Math.ceil(barOf(now.score.at, this.status.frame + margin));
+      if (bar < Math.min(v.score.bars, now.score.bars)) [v.bar, v.at] = [bar, frameOf(now.score.at, bar)];
       else [v.bar, v.at] = [0, null];
     }
-    const start = Math.round(Math.min(v.bar, v.score.bars - 1) * v.score.perBar);
+    const start = frameOf(v.score.at, Math.min(v.bar, v.score.bars - 1));
     const { port1, port2 } = new MessageChannel();
     this.out.port.postMessage({ drop: v.id });
     this.out.port.postMessage({ add: v.id, start, port: port1 }, [port1]);
