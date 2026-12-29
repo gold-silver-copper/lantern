@@ -32,7 +32,8 @@ function render() {
   if (!player) return;
   try {
     if (player.over) { if (!told) { told = true; postMessage({ ready: true }); } port.postMessage({ end: true }); player = null; return; }
-    if (owed >= ahead * score.rate) return;
+    // (Enough in hand: time for what will be needed later.)
+    if (owed >= ahead * score.rate) { if (player.prepare()) again(); return; }
     const n = Math.min(CHUNK, score.frames - player.position);
     const [l, r] = [new Float32Array(n), new Float32Array(n)];
     const t = performance.now();
