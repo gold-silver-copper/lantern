@@ -2,6 +2,9 @@
 
 import { Half, Svf, blep, clamp, hz, keep, player, sine, soft } from "./dsp.js";
 
+/** How far over its pitch a loud 808 begins: some 20 cents. */
+const SIGH = 0.012;
+
 /**
  * The 808: one long sine, driven until a telephone can hear it. A note marked
  * `~` slides into the next, which is not struck again.
@@ -12,6 +15,7 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
   const [fade, die] = [keep(0.014, rate), keep(ring, rate)];
   const [high, low] = [new Svf(rate), new Svf(rate)];
   high.set(105, 0.8); low.set(1900, 0.6);
+  let tick = 0;
   const seen = { pitch: 0, on: 0 };
   return {
     seen,
@@ -30,7 +34,10 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
         }
         f = to + (f - to) * move;
         const s = t++ / rate;
-        turns += (f * (1 + 2.2 * Math.exp(-s / 0.009))) / rate;
+        // As the circuit has it: over an octave up for some 6 ms, not a slide; and its pitch
+        // sinks with its strength, a sigh (Werner, Abel & Smith, DAFx 2014, on the TR-808).
+        const up = s < 0.0055 ? 1.35 : 1.35 * Math.exp(-(s - 0.0055) / 0.0022);
+        turns += (f * (1 + up + SIGH * amp * amp)) / rate;
         if (turns > 1) turns -= 1;
         level *= die;
         const want = left-- > 0 ? level : 0;
@@ -39,7 +46,9 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
         // Its floor stays a sine; beside it the same sine torn, without its bottom.
         const y = torn((x + 0.3 * x * x) * drive * (0.4 + 0.6 * amp) * 1.8, 0.35);
         high.run(y); low.run(high.high);
-        const z = (soft(x * 1.35) * 0.82 + low.low * grit) * amp;
+        // (The pulse that strikes it lasts 1 ms, and some of it is heard.)
+        if (s < 0.004) tick += ((s < 0.001 ? level : 0) - tick) * 0.35; else tick = 0;
+        const z = (soft(x * 1.35) * 0.82 + low.low * grit) * amp + tick * 0.45;
         L[i] += z; R[i] += z;
       }
       seen.on = Math.min(1, amp * 1.3); seen.pitch = 69 + 12 * Math.log2(f / 440);
