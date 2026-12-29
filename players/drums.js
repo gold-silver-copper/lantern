@@ -161,17 +161,19 @@ class Band {
       [this.x, this.y, this.p, this.q] = [0, 1, 2, 3].map(() => new Float32Array(512));
     }
   }
-  /** Makes what these events will need. */
+  /** What these events will need, as jobs in the order it is heard: who is not made by then is made when he is struck. */
   ready(events) {
+    const jobs = [];
     for (const e of events) {
       if (e.tape) continue;
       const hit = this.named(e), roll = this.roll(hit, e), all = this.kit.hits[roll?.of ?? hit].forces ?? FORCES;
       const most = nearest(e.vel, all), least = roll ? nearest(e.vel * Math.min(roll.from, roll.to) * SOFTEST, all) : most;
       for (const at of all) if (at >= least && at <= most) {
         const which = spoken(this.kit, roll?.of ?? hit, roll ? { vel: at } : e);
-        for (let k = 0; k < this.takes(which); k++) sound(this.name, which, at, k, this.rate, this.tuned(which, e));
+        for (let k = 0; k < this.takes(which); k++) { const midi = this.tuned(which, e); jobs.push([`${which}/${at}/${k}/${midi}`, () => sound(this.name, which, at, k, this.rate, midi)]); }
       }
     }
+    return [...new Map(jobs).values()];
   }
   /** Which drum is meant: a pitch alone is a kettle's. */
   named(e) {
@@ -304,16 +306,17 @@ function record({ beat, kit, bpm, worn, room }, songBpm, rate) {
 /** Whoever plays strokes and tapes: `break`, `studio`, `metal`, `blast`, `heavy`, `machine`, `gabber`, `march`, `hand`. */
 export const drums = (kit = "break", strip = {}) => player(({ rate, bpm }) => {
   const band = new Band(kit, rate), reels = new Map();
+  const reel = (tape) => { if (!reels.has(tape)) reels.set(tape, record(tape, bpm, rate)); return reels.get(tape); };
   let playing = [];
   return {
-    /** Records every tape of a song, and every stroke in it, before it begins. */
-    ready(events) {
-      for (const e of events) if (e.tape && !reels.has(e.tape)) reels.set(e.tape, record(e.tape, bpm, rate));
-      band.ready(events);
+    /** The tapes and strokes of a song, to be made while it plays. */
+    ready(all, from = 0) {
+      const events = all.filter((e) => e.f + e.n >= from);
+      return [...new Set(events.map((e) => e.tape).filter(Boolean))].map((tape) => () => reel(tape)).concat(band.ready(events));
     },
     note(e) {
       if (!e.tape) { band.note(e); return; }
-      const { l, r, perBeat } = reels.get(e.tape);
+      const { l, r, perBeat } = reel(e.tape);
       const speed = e.rate * (perBeat ? (bpm * perBeat) / (60 * rate) : 1);
       const from = e.from * perBeat;
       const len = l.length - 2;
