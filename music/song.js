@@ -2,8 +2,9 @@
 // it a score, which is what an engine plays: every event at its frame.
 
 import { ZERO, q } from "./time.js";
-import { Phrase, rest } from "./phrase.js";
+import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
+import { MEANS, performed, temper } from "./play.js";
 
 const TONICS = { c: 0, "c#": 1, db: 1, d: 2, "d#": 3, eb: 3, e: 4, f: 5, "f#": 6, gb: 6, g: 7, "g#": 8, ab: 8, a: 9, "a#": 10, bb: 10, b: 11 };
 export const SCALES = {
@@ -16,7 +17,7 @@ const MOST = { bars: 512, sections: 128, events: 100000, players: 16 };
 /** Seconds the last sounds ring on for. */
 const TAIL = 5;
 
-const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key"]);
+const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace"]);
 
 export function readKey(text) {
   const [tonic, mode = "minor"] = String(text).toLowerCase().split(/\s+/);
@@ -27,9 +28,10 @@ export function readKey(text) {
 }
 
 export function song(about, form) {
-  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, seed = 0, players = {}, master = {} } = about;
+  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, meter = 4, seed = 0, players = {}, master = {} } = about;
   if (!(bpm >= 40 && bpm <= 320)) throw new RangeError(`${bpm} bpm: a song goes at 40 to 320`);
   if (!(swing >= 0.5 && swing <= 0.75)) throw new RangeError(`swing goes from 0.5 (none) to 0.75, not ${swing}`);
+  if (!Number.isInteger(meter) || meter < 2 || meter > 12) throw new RangeError(`a bar has 2 to 12 beats, not ${meter}`);
   readKey(key);
   if (Object.keys(players).length > MOST.players) throw new RangeError(`at most ${MOST.players} players`);
   for (const [name, p] of Object.entries(players)) {
@@ -37,7 +39,7 @@ export function song(about, form) {
     if (typeof p?.make !== "function") throw new TypeError(`"${name}" is no player`);
   }
   if (typeof form !== "function") throw new TypeError("a song needs a form: function* () { yield { bars, ... } }");
-  return Object.freeze({ title, kind, bpm, key, swing, seed, players, master, form });
+  return Object.freeze({ title, kind, bpm, key, swing, meter, seed, players, master, form });
 }
 
 /** A degree of a key as a MIDI number. */
@@ -61,14 +63,33 @@ function voiced(pitches, before, middle) {
   return best;
 }
 
-export function perform(made, rate = 48000) {
+/** Nobody is asked for what he does not say he can do. */
+function able(who, { can }, { how, tone, means }) {
+  const none = (what, all) => { throw new RangeError(`${who} cannot be asked for ${what} (there ${all.length ? `is ${all.join(", ")}` : "are no gestures"})`); };
+  for (const name of Object.keys(how ?? {})) if (!can?.[name] || name === "tone") none(`"${name}"`, Object.keys(can ?? {}).filter((x) => x !== "tone"));
+  if (tone && can?.tone && !can.tone.includes(tone)) none(`"@${tone}"`, can.tone);
+  if (means && !MEANS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys(MEANS).join(", ")})`);
+}
+
+/** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. */
+export function perform(made, rate = 48000, { flat = false, still = false } = {}) {
   const perBeat = (60 / made.bpm) * rate;
   const rand = random(`${made.seed}/hands`);
   const names = Object.keys(made.players);
   const events = [];
   const sections = [];
-  const before = {};
+  const before = {}, tempers = Object.fromEntries(names.map((who) => [who, temper(random(`${made.seed}/${who}`))]));
+  const { meter } = made;
   let bar = 0;
+  // Where each section begins in beats and frames, and how its pace goes: 1 is
+  // the song's own, and it may change evenly from one to another.
+  const map = [];
+  let begins = 0;
+  const straight = (beat) => {
+    const m = map.findLast((x) => x.beat <= beat + 1e-9) ?? map[0];
+    const x = beat - m.beat;
+    return m.f + perBeat * (x / m.from + ((1 / m.to - 1 / m.from) * x * x) / (2 * m.beats));
+  };
 
   // A swung sixteenth: the second of each pair comes late.
   const frame = (at) => {
@@ -76,11 +97,13 @@ export function perform(made, rate = 48000) {
     const in_ = (at - pair) * 2;
     const s = made.swing;
     const bent = in_ < 0.5 ? in_ * 2 * s : s + (in_ - 0.5) * 2 * (1 - s);
-    return Math.round((pair + bent / 2) * perBeat);
+    return Math.round(straight(pair + bent / 2));
   };
 
-  for (const said of made.form({ rand: random(`${made.seed}/form`) })) {
-    const { bars = 4, heat = 0.7, name = "", over = null, sweep = {}, gap = 0 } = said;
+  // (A form may draw from the chance its song was written with: it is written anew each time, or a second telling would be another.)
+  const form = made.anew?.() ?? made.form;
+  for (const said of form({ rand: random(`${made.seed}/form`) })) {
+    const { bars = 4, heat = 0.7, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said;
     const key = readKey(said.key ?? made.key);
     const where = `section ${sections.length + 1}${name && ` (${name})`}`;
     if (!Number.isInteger(bars) || bars < 1) throw new RangeError(`${where}: ${bars} bars`);
@@ -90,8 +113,12 @@ export function perform(made, rate = 48000) {
       }
     }
     if (over && !(over instanceof Phrase)) throw new TypeError(`${where}: "over" wants chords`);
-    const start = q(4 * bar);
-    const len = q(4 * bars);
+    const [paceFrom, paceTo] = [pace].flat().length === 2 ? pace : [pace, pace];
+    if (!(paceFrom >= 0.25 && paceFrom <= 4 && paceTo >= 0.25 && paceTo <= 4)) throw new RangeError(`${where}: a pace goes from 0.25 to 4, not ${pace}`);
+    const start = q(meter * bar);
+    const len = q(meter * bars);
+    map.push({ beat: meter * bar, beats: meter * bars, f: begins, from: paceFrom, to: paceTo });
+    const ends = straight(meter * (bar + bars));
     const ground = (over ?? rest(4)).loop(len);
     const root = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur))?.chord?.[0] ?? 1;
 
@@ -103,14 +130,17 @@ export function perform(made, rate = 48000) {
       const octave = player.octave ?? 4;
       // (A gap is everyone silent before the section ends.)
       const end = player.rings ? len : len.minus(gap);
-      for (const e of line.loop(len).events) {
+      const lines = line.loop(len);
+      for (const e of lines.events) able(`${where}: ${who}`, player, e);
+      for (const e of performed(lines, { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), flat, still }).events) {
         if (e.at >= end) continue;
         const at = start.plus(e.at);
         const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;
-        const f = frame(Number(at)) + loose;
+        const f = frame(Number(at)) + loose + Math.round((e.late ?? 0) * rate);
         const to = Math.min(Number(e.at.plus(e.dur)), Number(end));
-        const n = Math.max(1, frame(Number(start) + to) + loose - f);
-        const common = { f, n, p, vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
+        const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
+        const { how } = part(e, 0, (to - e.at) / e.dur);
+        const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
         for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
         if (e.hit) events.push({ ...common, hit: e.hit });
         else if (e.tape) events.push({ ...common, tape: e.tape, from: e.from, rate: e.rate });
@@ -132,16 +162,18 @@ export function perform(made, rate = 48000) {
         if (events.length > MOST.events) throw new RangeError(`more than ${MOST.events} events`);
       }
     });
-    sections.push({ name, bar, bars, heat, sweep, f: Math.round(4 * bar * perBeat), n: Math.round(4 * bars * perBeat) });
+    sections.push({ name, bar, bars, heat, sweep, f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
+    begins = ends;
     bar += bars;
     if (bar > MOST.bars) throw new RangeError(`a song of more than ${MOST.bars} bars`);
     if (sections.length > MOST.sections) throw new RangeError(`more than ${MOST.sections} sections`);
   }
   if (!bar) throw new RangeError("the form yields no section");
   events.sort((a, b) => a.f - b.f || a.p - b.p);
-  const sounding = Math.round(4 * bar * perBeat);
+  const at = Array.from({ length: bar + 1 }, (_, b) => Math.round(b === bar ? begins : straight(meter * b)));
+  const sounding = at[bar];
   return {
-    title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, perBar: 4 * perBeat,
+    title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter,
     sounding, frames: sounding + TAIL * rate, players: names, sections, events,
   };
 }
@@ -150,5 +182,5 @@ export function perform(made, rate = 48000) {
 export function write(exported, seed) {
   const made = typeof exported === "function" ? exported(random(seed)) : exported;
   if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
-  return typeof exported === "function" ? Object.freeze({ ...made, seed }) : made;
+  return typeof exported === "function" ? Object.freeze({ ...made, seed, anew: () => exported(random(seed)).form }) : made;
 }

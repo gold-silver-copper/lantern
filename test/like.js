@@ -25,15 +25,28 @@ const N = 4096;
 const BANDS = 36, LOW = 40, HIGH = 14000;
 const MOMENTS = Array.from({ length: 26 }, (_, i) => 0.004 * (4 / 0.004) ** (i / 25));
 
+/** A recording that is not to be had now. */
+export class OutOfReach extends Error {}
+/** What was asked for in vain: it is not asked for again. */
+const refused = new Set();
+/** Fetches a recording into `file`. Who is told to wait does so, once, for as long as he is told (two minutes at most). */
+async function fetched(path, file) {
+  const url = FROM + path.split("/").map(encodeURIComponent).join("/");
+  let answer = refused.has(path) ? null : await fetch(url);
+  if (answer?.status === 429) {
+    const seconds = Math.min(120, Number(answer.headers.get("retry-after")) || 60);
+    console.log(`  told to wait: ${seconds} s`);
+    await new Promise((done) => setTimeout(done, seconds * 1000));
+    answer = await fetch(url);
+  }
+  if (!answer?.ok) { refused.add(path); throw new OutOfReach(`${path}: ${answer?.status ?? "refused before"}`); }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, new Uint8Array(await answer.arrayBuffer()));
+}
 /** A recording as one channel, from where it begins. */
 export async function real(path) {
   const file = path.startsWith("/") ? path : join(here, "refs", path);
-  if (!existsSync(file)) {
-    const answer = await fetch(FROM + path.split("/").map(encodeURIComponent).join("/"));
-    if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, new Uint8Array(await answer.arrayBuffer()));
-  }
+  if (!existsSync(file)) await fetched(path, file);
   const { stdout, stderr } = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-f", "f32le", "-ac", "1", "-ar", String(RATE), "-"], { maxBuffer: 2 ** 29 });
   if (!stdout?.length) throw new Error(`${path}: ${stderr}`);
   return onset(new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + (stdout.length & ~3))));
@@ -74,7 +87,7 @@ export function pitchOf(x, low = 25, high = 4500) {
   return RATE / (best + (a - c) / (2 * (a - 2 * b + c) || 1));
 }
 
-function spectrum(x, at) {
+export function spectrum(x, at) {
   const re = new Float64Array(N), im = new Float64Array(N);
   // (A short look at the stroke, a long one after it.)
   const n = Math.min(N, Math.max(256, Math.round(at * RATE * 1.6)));
@@ -130,8 +143,15 @@ export function plays(of, { midi, vel = 0.75, seconds = 2, total = seconds + 2, 
   return onset(L.map((v, i) => (v + R[i]) / 2));
 }
 
-/** `{ name, player, refs: [path or { path, vel, hit, ... }], struck }`: a row for each note, and their mean. */
-export async function compare({ name, player, refs, struck = false, ...how }, { save = false } = {}) {
+/** `{ name, player, refs: [path or { path, vel, hit, ... }], struck }`: a row for each note, and their mean (none, and what is `missing`, if a recording is out of reach). */
+export async function compare(row, how = {}) {
+  try { return await compared(row, how); } catch (e) {
+    // (A row that cannot be had whole is left out: some of it would be another measure.)
+    if (!(e instanceof OutOfReach)) throw e;
+    return { name: row.name, rows: [], mine: NaN, theirs: NaN, ratio: NaN, missing: e.message };
+  }
+}
+async function compared({ name, player, refs, struck = false, ...how }, { save = false }) {
   const notes = [];
   for (const r of refs) {
     const { path, ...said } = typeof r === "string" ? { path: r } : r;
@@ -160,12 +180,15 @@ export async function compare({ name, player, refs, struck = false, ...how }, { 
   return { name, rows, mine: mean(rows.map((r) => r.mine)), theirs: told.length ? mean(told.map((r) => r.theirs)) : NaN, ratio: told.length ? mean(told.map((r) => r.mine)) / mean(told.map((r) => r.theirs)) : NaN };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// (Not awaited here: a family's file may import this one.)
+async function main() {
   const [family, only] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const { default: all } = await import(`./like/${family}.js`);
   for (const one of all.filter((o) => !only || o.name === only)) {
     const r = await compare(one, { save: process.argv.includes("--save") });
+    if (r.missing) { console.log(`${r.name.padEnd(16)} left out: ${r.missing}`); continue; }
     console.log(`${r.name.padEnd(16)} mine ${r.mine.toFixed(1)}  theirs ${r.theirs.toFixed(1)}  ratio ${r.ratio.toFixed(2)}`);
     if (process.argv.includes("--all")) for (const x of r.rows) console.log(`    ${(x.midi?.toFixed(1) ?? "-").padStart(6)}  mine ${x.mine.toFixed(1)}  theirs ${x.theirs.toFixed(1)}  ${x.path}`);
   }
 }
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

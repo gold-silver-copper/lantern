@@ -1,0 +1,161 @@
+// What has to be true of guitars and all that is plucked.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { String_, bass, clean, guitar } from "../../players/guitar.js";
+import * as plucked from "../../players/plucked.js";
+
+const RATE = 48000, hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+const { harp, nylon, steel, lute, oud, koto, kora, kanun, tambura, sitar, tanpura } = plucked;
+const BOXES = { harp, nylon, steel, lute, oud, koto, kora, kanun, tambura, sitar, tanpura };
+const KINDS = ["thall", "wall", "black", "doom", "crunch", "lead"];
+const AMPED = Object.fromEntries(KINDS.map((k) => [k, (strip) => guitar(k, strip)]));
+const ALL = { ...BOXES, ...AMPED, bass, clean };
+/** Events (`at` and `long` in seconds) as a player plays them, dry. */
+function play(of, events, seconds, bpm = 120) {
+  const inst = of.make({ rate: RATE, bpm }), n = Math.round(seconds * RATE), L = new Float32Array(n), R = new Float32Array(n);
+  const all = events.map(({ at = 0, long = 1, ...e }) => ({ f: Math.round(at * RATE), n: Math.round(long * RATE), vel: 0.8, heat: 0.8, ...e }));
+  inst.ready?.(all);
+  const cuts = [...new Set([0, n, ...all.map((e) => e.f), ...Array.from({ length: Math.ceil(n / 128) }, (_, i) => i * 128)])].sort((a, b) => a - b);
+  cuts.forEach((from, i) => { for (const e of all) if (e.f === from) inst.note(e); if (cuts[i + 1] > from) inst.run(L, R, from, cuts[i + 1]); });
+  return [L, R];
+}
+const mono = ([L, R]) => L.map((v, i) => (v + R[i]) / 2);
+const rms = (x, a, b) => { let s = 0; for (let i = Math.round(a * RATE); i < Math.round(b * RATE); i++) s += x[i] ** 2; return Math.sqrt(s / ((b - a) * RATE)); };
+const db = (x) => 20 * Math.log10(x + 1e-12);
+/** Cents a note is off, by where its first partials are strongest together. */
+function off(x, f, from, to, stiff = 0) {
+  const a = Math.round(from * RATE), n = Math.round((to - from) * RATE);
+  let [best, at] = [0, 0];
+  for (let c = -80; c <= 80; c += 2) {
+    let power = 0;
+    for (const k of [1, 2, 3]) {
+      const w = (2 * Math.PI * k * f * 2 ** (c / 1200) * Math.sqrt((1 + stiff * k * k) / (1 + stiff))) / RATE;
+      let [p, q] = [0, 0];
+      for (let i = 0; i < n; i += 2) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); p += x[a + i] * h * Math.cos(w * i); q += x[a + i] * h * Math.sin(w * i); }
+      power += p * p + q * q;
+    }
+    if (power > best) [best, at] = [power, c];
+  }
+  return at;
+}
+/** How bright: the mean speed of the wave against its size, Hz. */
+const bright = (x, a, b) => { let [d, s] = [0, 0]; for (let i = Math.round(a * RATE) + 1; i < b * RATE; i++) { d += (x[i] - x[i - 1]) ** 2; s += x[i] ** 2; } return (Math.sqrt(d / s) * RATE) / (2 * Math.PI); };
+
+test("a string is in tune down to the lowest a riff has", () => {
+  for (const midi of [26, 30, 35, 40, 52, 64, 76]) for (const palm of [0, 0.75]) for (const stiff of [0, 1e-4]) {
+    const s = new String_(RATE, 3), x = new Float64Array(palm ? 24000 : 96000);
+    s.pluck({ f: hz(midi), vel: 0.8, palm, ring: 6, bright: 0.6, stiff });
+    for (let i = 0; i < x.length; i += 64) s.add(x, i, i + 64);
+    const cents = off(x, hz(midi), 0, x.length / RATE, stiff);
+    assert.ok(Math.abs(cents) <= 6, `note ${midi}, palm ${palm}, stiff ${stiff}: ${cents} cents`);
+  }
+});
+
+test("every instrument is in tune, sound, and silent when it is done", () => {
+  for (const [name, make] of Object.entries(ALL)) for (const midi of name === "lead" ? [57, 69] : name in BOXES ? [48, 60, 72] : name === "clean" ? [48, 64] : [28, 40]) {
+    const long = midi < 45 ? 3 : 1.2, x = mono(play(make(), [{ midi, long }], long));
+    assert.ok(x.every((v) => Math.abs(v) < 4), `${name} ${midi} is a number and no more than 4`);
+    // (Before a lead's vibrato comes in.)
+    const cents = off(x, hz(midi), 0.06, name === "lead" ? 0.3 : long - 0.2);
+    assert.ok(Math.abs(cents) <= (name === "lead" ? 10 : 6), `${name} ${midi} is ${cents} cents off`);
+  }
+  for (const [name, make] of Object.entries(ALL)) {
+    const x = mono(play(make(), [{ midi: 45, long: 0.5 }], 14));
+    assert.ok(db(rms(x, 13.5, 14)) < -80, `${name}: ${db(rms(x, 13.5, 14)).toFixed(0)} dB long after`);
+  }
+});
+
+test("a riff that stops is silent in 15 ms", () => {
+  for (const kind of ["thall", "wall"]) for (const mute of [false, true]) {
+    const x = mono(play(guitar(kind), [{ midi: 28, long: 0.4, mute }], 1));
+    const fall = db(rms(x, 0.415, 0.43)) - db(rms(x, 0.02, mute ? 0.08 : 0.4));
+    assert.ok(fall < -60, `${kind}${mute ? ", muted" : ""}: ${fall.toFixed(0)} dB after 15 ms`);
+  }
+});
+
+test("an open low string holds for four seconds and its weight never drops out", () => {
+  for (const kind of ["thall", "wall", "doom", "crunch"]) {
+    // (Of both sides, not of their sum: two players in mono take from each other, real ones too.)
+    const both = play(guitar(kind), [{ midi: 28, long: 4 }], 4), all = Array.from({ length: 12 }, (_, i) => db(Math.hypot(...both.map((x) => rms(x, 0.1 + i * 0.3, 0.1 + i * 0.3 + 0.2)))));
+    assert.ok(Math.max(...all) - Math.min(...all) < 6, `${kind}: ${all.map((v) => v.toFixed(0)).join(" ")}`);
+  }
+});
+
+test("no start, stop or repeat clicks: nothing jumps further than the sound itself does", () => {
+  for (const [name, make] of Object.entries(ALL)) {
+    const midi = name in BOXES || name === "clean" ? 55 : 33;
+    const x = mono(play(make(), [{ midi, long: 0.5 }, { at: 0.5, midi, long: 0.31 }], 1.2));
+    const jump = (a, b) => { let m = 0; for (let i = Math.round(a * RATE) + 2; i < b * RATE; i++) m = Math.max(m, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2])); return m; };
+    assert.ok(jump(0.805, 0.86) <= 1.2 * jump(0.5, 0.8) + 1e-4, `${name}: let go it jumps ${jump(0.805, 0.86)}, sounding ${jump(0.5, 0.8)}`);
+  }
+});
+
+test("harder is louder and brighter", () => {
+  for (const [name, make] of Object.entries(BOXES)) {
+    const [soft, hard] = [0.3, 1].map((vel) => mono(play(make(), [{ midi: 55, long: 1, vel }], 0.6)));
+    assert.ok(db(rms(hard, 0, 0.3)) > db(rms(soft, 0, 0.3)) + 6, `${name} is louder`);
+    assert.ok(bright(hard, 0, 0.15) > 1.1 * bright(soft, 0, 0.15), `${name}: ${bright(soft, 0, 0.15).toFixed(0)} Hz soft, ${bright(hard, 0, 0.15).toFixed(0)} hard`);
+  }
+});
+
+test("the same note again is not the same sound, and the same song is", () => {
+  for (const [name, make] of Object.entries(ALL)) {
+    const four = [0, 1, 2, 3].map((i) => ({ at: i, midi: name in BOXES ? 55 : 40, long: 0.2 }));
+    const x = mono(play(make(), four, 4)), y = mono(play(make(), four, 4));
+    assert.deepEqual(x, y, `${name} is the same twice`);
+    let [d, s] = [0, 0];
+    for (let i = 0; i < 9600; i++) { d += (x[2 * RATE + i] - x[3 * RATE + i]) ** 2; s += x[3 * RATE + i] ** 2; }
+    assert.ok(db(Math.sqrt(d / s)) > -30, `${name} repeats itself to ${db(Math.sqrt(d / s)).toFixed(0)} dB`);
+  }
+});
+
+test("a tremolo is as many strokes as it is asked, unlike, the first of a beat leant on", () => {
+  for (const [kind, wob, bpm] of [["black", 4, 200], ["black", 4, 150], ["black", 3, 180]]) {
+    const x = mono(play(guitar(kind, { pan: -0.7 }), [{ midi: 52, long: 2.4, tone: "tremolo", wob }], 2.5, bpm));
+    // Before each stroke the pick lies on the string: a gap, in dB, every so often.
+    const step = 144, e = Array.from({ length: Math.floor((2.4 * RATE) / step) - 1 }, (_, k) => { let s = 0; for (let i = Math.max(1, k * step); i < (k + 2) * step; i++) s += (x[i] - x[i - 1]) ** 2; return db(Math.sqrt(s / step) + 1e-4); });
+    const mean = e.reduce((a, b) => a + b) / e.length, often = (f) => Math.hypot(...[Math.cos, Math.sin].map((g) => e.reduce((s, v, k) => s + (v - mean) * g((2 * Math.PI * f * k * step) / RATE), 0)));
+    const want = (bpm / 60) * wob, best = Array.from({ length: 60 }, (_, i) => want * (0.6 + i / 60)).sort((a, b) => often(b) - often(a))[0];
+    assert.ok(Math.abs(best / want - 1) < 0.04, `${bpm} by ${wob}: ${want.toFixed(1)} a second asked, ${best.toFixed(1)} heard`);
+  }
+});
+
+test("a pan is one guitarist, and the one across is another", () => {
+  const riff = [{ midi: 40, long: 0.4 }, { at: 0.5, midi: 43, long: 0.4 }];
+  const [L, R] = play(guitar("black", { pan: -0.8 }), riff, 1), [K] = play(guitar("black", { pan: 0.8 }), riff, 1);
+  assert.deepEqual(L, R, "one take is in the middle of its strip");
+  let [d, s] = [0, 0];
+  L.forEach((v, i) => { d += (v - K[i]) ** 2; s += v * v; });
+  assert.ok(db(Math.sqrt(d / s)) > -12, `left and right differ by ${db(Math.sqrt(d / s)).toFixed(0)} dB`);
+  const [A, B] = play(guitar("thall"), riff, 1);
+  assert.notDeepEqual(A, B, "two takes are wide");
+});
+
+test("a slur goes on: as loud as it would have been, on the new note, with no new stroke", () => {
+  for (const [name, a, b] of [["lead", 64, 66], ["lead", 64, 69], ["nylon", 60, 62], ["steel", 60, 65], ["sitar", 60, 65], ["oud", 55, 57], ["clean", 60, 62]]) {
+    const x = mono(play(ALL[name](), [{ midi: a, long: 0.6, slide: true }, { at: 0.6, midi: b, long: 0.6 }], 1.2));
+    // (Against the same string left to ring: an oud's dies fast by itself.)
+    const rings = mono(play(ALL[name](), [{ midi: a, long: 1.2 }], 1.2));
+    assert.ok(db(rms(x, 0.65, 0.8)) > db(rms(rings, 0.65, 0.8)) - 7, `${name}: ${db(rms(rings, 0.65, 0.8)).toFixed(0)} dB left to ring, ${db(rms(x, 0.65, 0.8)).toFixed(0)} slurred`);
+    const cents = off(x, hz(b), 0.72, name === "lead" ? 0.88 : 1.15);
+    assert.ok(Math.abs(cents) <= 12, `${name} goes to ${b} and is ${cents} cents off`);
+  }
+});
+
+test("crunch cleans up under a soft hand", () => {
+  const [soft, hard] = [0.15, 1].map((vel) => mono(play(guitar("crunch"), [{ midi: 40, vel }], 1)));
+  assert.ok(db(rms(hard, 0.05, 0.5)) > db(rms(soft, 0.05, 0.5)) + 4 && bright(hard, 0.05, 0.5) > 1.2 * bright(soft, 0.05, 0.5), `${bright(soft, 0.05, 0.5).toFixed(0)} Hz soft, ${bright(hard, 0.05, 0.5).toFixed(0)} hard`);
+});
+
+test("a bend gets where it is sent, in tune", () => {
+  for (const [kind, midi, bend] of [["lead", 64, 2], ["thall", 40, -5], ["bass", 40, -5], ["sitar", 60, 3]]) {
+    const x = mono(play(ALL[kind](kind === "lead" ? { rig: { sways: 0 } } : {}), [{ midi, long: 1.6, bend }], 1.6));
+    const cents = off(x, hz(midi + bend), 1.36, 1.58);
+    assert.ok(Math.abs(cents) <= 10, `${kind}: ${cents} cents from the note it is bent to`);
+  }
+});
+
+test("a sitar's top comes up after the stroke, a guitar's only falls", () => {
+  const of = (make) => { const x = mono(play(make(), [{ midi: 48, long: 3 }], 2)); return bright(x, 0.6, 0.9) / bright(x, 0.02, 0.1); };
+  assert.ok(of(sitar) > 1.5 * of(steel), `sitar ${of(sitar).toFixed(2)}, steel ${of(steel).toFixed(2)}`);
+});

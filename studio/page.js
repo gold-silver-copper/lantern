@@ -27,12 +27,13 @@ function rows(text, wide) {
 
 /**
  * The page of section `i`: `{ lines, places }`. A line is pieces of text, each
- * with a kind (`word`, `say`, `name`, `aside` or none) and maybe a player; a
- * place, by player, drum, text and character, is where on the page it stands.
+ * with a kind (`word`, `say`, `name` or none) and maybe a player. `places` has, by
+ * player, drum and text, where that text stands: its characters from one to another,
+ * or `name`, a word that stands for the whole of it.
  */
 export function page(score, i, wide = 66) {
   const section = score.sections[i];
-  const [from, to] = [section.bar * score.perBar - 480, (section.bar + section.bars) * score.perBar - 480];
+  const [from, to] = [score.at[section.bar] - 480, score.at[section.bar + section.bars] - 480];
   const by = new Map();
   for (const [f, , t, , , p, what] of score.lit) {
     if (f < from || f >= to) continue;
@@ -46,7 +47,7 @@ export function page(score, i, wide = 66) {
   let col = 0;
   const put = (text, kind = "", p = -1) => { line.push({ text, kind, p, col }); col += text.length; };
   const end = () => { lines.push(line); line = []; col = 0; };
-  const mark = (key, at, long) => { if (!places.has(key)) places.set(key, []); places.get(key).push({ line: lines.length, col: at, long }); };
+  const mark = (p, what, t, place) => { const key = `${p}/${what}/${t}`; places.set(key, [...(places.get(key) ?? []), { line: lines.length, col, ...place }]); };
   /** A text between its quotes; more than one row if it is long. */
   const say = (t, p, what, open, close, indent) => {
     const text = score.texts[t];
@@ -55,10 +56,8 @@ export function page(score, i, wide = 66) {
     if (all.length > 1) end();
     all.forEach((r, k) => {
       if (all.length > 1) put(indent);
+      mark(p, what, t, { from: r.from, to: r.from + r.text.length });
       put(r.text, "say", p);
-      mark(`${p}/${what}/${t}`, col - r.text.length - r.from, 0);
-      places.get(`${p}/${what}/${t}`).at(-1).from = r.from;
-      places.get(`${p}/${what}/${t}`).at(-1).to = r.from + r.text.length;
       if (k < all.length - 1) end();
     });
     put(close, "say");
@@ -67,10 +66,11 @@ export function page(score, i, wide = 66) {
   put("yield", "word"); put(" {"); end();
   put("  name: "); put(JSON.stringify(section.name), "say"); put(`, bars: ${section.bars}, heat: ${Math.round(section.heat * 100) / 100},`); end();
 
+  const players = [...by].sort((a, b) => a[0] - b[0]);
   // Whose line a text is: the first who is no drummer.
   const owner = new Map();
-  for (const [p, own] of [...by].sort((a, b) => a[0] - b[0])) for (const [what, all] of own) if (!what) for (const t of all) if (!owner.has(t)) owner.set(t, p);
-  for (const [p, own] of [...by].sort((a, b) => a[0] - b[0])) {
+  for (const [p, own] of players) for (const t of own.get("") ?? []) if (!owner.has(t)) owner.set(t, p);
+  for (const [p, own] of players) {
     const name = score.players[p];
     const drums = [...own].filter(([what]) => what);
     put("  "); put(name, "name", p); put(": ");
@@ -85,7 +85,7 @@ export function page(score, i, wide = 66) {
         // (Feet that follow somebody's line are said to.)
         if (!strokes(score.texts[t]) && owner.has(t)) {
           const whose = `${tab(score.texts[t]) ? "stomped" : "kicked"}(${score.players[owner.get(t)]})`;
-          mark(`${p}/${what}/${t}/*`, col, whose.length); put(whose, "", p);
+          mark(p, what, t, { name: whose }); put(whose, "", p);
         } else say(t, p, what, '"', '"', " ".repeat(6 + long));
         put(all.length > 1 && k === all.length - 1 ? "]," : ","); end();
       });
@@ -99,7 +99,7 @@ export function page(score, i, wide = 66) {
       // The same as somebody else's.
       const names = [...new Set(others.map((t) => score.players[owner.get(t)]))].join(", ");
       const whole = others.length > 1 && names.includes(",") ? `[${names}]` : names;
-      for (const t of others) mark(`${p}//${t}/*`, col, whole.length);
+      for (const t of others) mark(p, "", t, { name: whole });
       put(whole, "", p); put(","); end();
       continue;
     }
@@ -111,7 +111,7 @@ export function page(score, i, wide = 66) {
       say(t, p, "", "`", "`", "    ");
       if (mine.length > 1) { put(","); end(); }
     });
-    for (const t of others) mark(`${p}//${t}/*`, 2, name.length);
+    for (const t of others) mark(p, "", t, { col: 2, name });
     if (mine.length > 1) put("  ]");
     put(","); end();
   }

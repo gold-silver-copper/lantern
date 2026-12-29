@@ -1,15 +1,35 @@
 # lantern
 
-Breakcore, dubstep, trap and thall, written in JavaScript and played by it. A song is
+Breakcore, dubstep, trap, thall, black metal, dungeon synth, baroque, witch
+house and songs that rewrite themselves, written in JavaScript and played by it.
+Every sound is worked out as it is needed: there is no recording in any song. A song is
 a file of ordinary JavaScript; change its text while it plays and you hear it
 from the next bar. There is nothing to install and nothing is built.
 
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
-`songs/salt-lantern.js` is the shortest whole song. `songs/breakcore.js`,
-`songs/dubstep.js`, `songs/trap.js` and `songs/thall.js` each write a song for
-every number, in one of four kinds.
+`songs/salt-lantern.js` is the shortest whole song. Every other file in `songs/`
+is a genre: it writes a song for every number, in one of four or five kinds.
+
+## The players
+
+| | |
+|---|---|
+| Bowed | violin, viola, cello, contrabass, erhu; `strings` is a section |
+| Blown | flute, clarinet, oboe, bassoon, recorder, shakuhachi, ney, bansuri, gaida; horn, trumpet, trombone, tuba |
+| Plucked | harp, nylon and steel guitar, lute, oud, koto, kora, kanun, tambura, sitar, tanpura |
+| Electric | `guitar` (thall, wall, black, doom, crunch, lead), bass, clean |
+| Keys | piano, harpsichord, clavinet, epiano, organ, tonewheels, accordion, bandoneon |
+| Struck | marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, bowl, gong, tamtam, saron, bonang, kempul |
+| Sung | singer, choir, monks, witch, scream, shout, voice, talkbox, theremin, saw |
+| Drums | nine kits: break, studio, metal, blast, heavy, machine, gabber, march, hand |
+| Synths | sub808, wobble, reese, acid, supersaw, haze, stab, siren, drone, lead, pad, bell, pluck, sweeps |
+
+Those that stand for a real instrument are measured against recordings of real
+ones where free ones are to be had (`npm run like bowed`). The recordings are
+only measured: they are not in this repository. Where there are none, a comment
+in the player's file says what its numbers rest on.
 
 ## Writing
 

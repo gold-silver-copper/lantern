@@ -1,5 +1,13 @@
-export { drums, sweeps } from "./drums.js";
+export { drums } from "./drums.js";
 export { sub808, wobble, reese } from "./bass.js";
-export { bell, pad, lead, pluck, voice } from "./tone.js";
 export { player, Poly } from "./dsp.js";
 export { guitar, bass, clean } from "./guitar.js";
+export { bell, pad, lead, pluck, acid, supersaw, haze, stab, siren, drone, sweeps } from "./synth.js";
+export { singer, choir, monks, witch, scream, shout, talkbox, theremin, saw, voice } from "./sung.js";
+export { violin, viola, cello, contrabass, erhu, strings } from "./bowed.js";
+export { flute, clarinet, oboe, bassoon, recorder, shakuhachi, ney, bansuri, gaida } from "./winds.js";
+export { horn, trumpet, trombone, tuba } from "./brass.js";
+export { piano, harpsichord, clavinet, epiano } from "./keys.js";
+export { organ, tonewheels, accordion, bandoneon } from "./organs.js";
+export { marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, templebell, bowl, saron, bonang, kempul, gong, tamtam } from "./struck.js";
+export { harp, nylon, steel, lute, oud, koto, kora, kanun, tambura, sitar, tanpura } from "./plucked.js";

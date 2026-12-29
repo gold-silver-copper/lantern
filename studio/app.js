@@ -3,7 +3,8 @@
 import { SONGS } from "../songs/index.js";
 import { Host } from "./host.js";
 import { wav } from "../engine/wav.js";
-import { Stage, look } from "./stage.js";
+import { RATE, barOf } from "../engine/bars.js";
+import { Stage, gone, look } from "./stage.js";
 
 const by = (id) => document.getElementById(id);
 const say = (text, bad = false) => { by("say").textContent = text; by("say").classList.toggle("bad", bad); };
@@ -17,14 +18,13 @@ const drafts = new Map();
 let at = { name: SONGS[0].file, number: 1 };
 let score = null;
 let places = [];
-let begun = false;
 
 const host = new Host((m) => {
   if (m.fault !== undefined) {
     say(m.line ? `Line ${m.line}: ${m.fault}` : m.fault, true);
     mark(m.line);
     if (host.now) by("say").append(" The version before goes on.");
-    else { ready(); if (begun) by("play").textContent = "Play again"; }
+    else { ready(); if (host.out) by("play").textContent = "Play again"; }
   }
   if (m.written) { mark(null); if (!host.now) show(m.written); }
   if (m.from) say(`Heard from bar ${m.from}.`);
@@ -49,10 +49,7 @@ const lights = globalThis.Highlight && CSS.highlights ? Object.fromEntries(["asi
   CSS.highlights.set(n, h);
   return [n, h];
 })) : null;
-const range = (from, to) => {
-  const r = new StaticRange({ startContainer: ink, startOffset: from, endContainer: ink, endOffset: Math.min(to, ink.length) });
-  return r;
-};
+const range = (from, to) => new StaticRange({ startContainer: ink, startOffset: from, endContainer: ink, endOffset: Math.min(to, ink.length) });
 const TOKEN = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\b(import|from|export|default|const|let|function|return|yield|for|of|if|else|new|null|true|false)\b/g;
 
 function paint() {
@@ -88,6 +85,7 @@ async function original(name) {
 
 /** Opens a song; it takes over at once. */
 async function go(name, number = 1) {
+  clearTimeout(typing);
   if (by("code").value && edited()) drafts.set(at.name, by("code").value);
   const code = drafts.get(name) ?? await original(name);
   await original(name);
@@ -136,20 +134,18 @@ by("revert").onclick = () => {
 async function play() {
   const button = by("play");
   try {
-    if (!begun) {
-      begun = true;
+    if (!host.out) {
       button.disabled = true;
       say(SETTING);
       await host.sound();
       // (Without an output device a browser never answers.)
       await Promise.race([host.context.resume(), new Promise((_, no) => setTimeout(() => no(new Error("This browser gives no sound. Is there a speaker or a headphone it can use?")), 4000))]);
-      if (host.coming?.score) host.begin(host.coming);
       return;
     }
     if (!host.now || host.status.ended) { button.disabled = true; host.open(at.name, by("code").value, seed()); return; }
     if (host.context.state === "running") { await host.pause(); button.textContent = "Play"; }
     else { await host.resume(); button.textContent = "Pause"; }
-  } catch (e) { begun = !!host.out; ready(); say(e.message, true); }
+  } catch (e) { ready(); say(e.message, true); }
 }
 by("play").onclick = play;
 by("next").onclick = next;
@@ -164,8 +160,8 @@ by("save").onclick = async () => {
   by("save").disabled = true;
   try {
     const name = `${at.name}-${at.number}.wav`;
-    const { chunks, rate } = await host.whole(at.name, by("code").value, seed(), (x) => { by("save").textContent = `Saving ${Math.round(x * 100)}%`; });
-    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([wav(chunks, rate)], { type: "audio/wav" })), download: name });
+    const { chunks } = await host.whole(at.name, by("code").value, seed(), (x) => { by("save").textContent = `Saving ${Math.round(x * 100)}%`; });
+    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([wav(chunks, RATE)], { type: "audio/wav" })), download: name });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     say(`Saved ${name}.`);
@@ -181,7 +177,7 @@ addEventListener("keydown", (e) => {
 });
 
 for (const { file } of SONGS) {
-  const b = Object.assign(document.createElement("button"), { type: "button", textContent: file.replace("-", " ") });
+  const b = Object.assign(document.createElement("button"), { type: "button", textContent: file.replaceAll("-", " ") });
   b.dataset.name = file;
   b.onclick = () => go(file, file === at.name ? at.number : 1);
   by("genres").append(b);
@@ -194,11 +190,9 @@ const AGES = 3;
 const inks = lights ? Array.from({ length: 16 * AGES }, (_, i) => { const h = new Highlight(); h.priority = 10 + (AGES - (i % AGES)); CSS.highlights.set(`p${i}`, h); return h; }) : [];
 const colours = document.head.appendChild(document.createElement("style"));
 const dark = () => { for (const h of inks) h.clear(); };
-let lit = { from: 0, on: new Map() };
 
 function show(s) {
   score = s;
-  lit = { from: 0, on: new Map() };
   dark();
   const { inks: css } = look(at.name);
   colours.textContent = css.flatMap((c, i) => [0, 1].flatMap((k) => { const n = (i + 8 * k) * AGES; return [
@@ -208,12 +202,12 @@ function show(s) {
   ]; })).join("\n");
   by("title").textContent = s.title;
   document.title = `${s.title} · lantern`;
-  by("about").textContent = `${s.kind || at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.sounding / s.rate)}`;
+  by("about").textContent = `${s.kind || at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.at.at(-1) / RATE)}`;
   by("form").replaceChildren(...s.sections.map((x) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: x.name || `${x.bar + 1}`, title: `${x.name} (bar ${x.bar + 1})` });
     b.style.setProperty("--heat", x.heat);
     b.style.flexGrow = x.bars;
-    b.onclick = () => { if (begun) host.open(at.name, by("code").value, seed(), { bar: x.bar }); };
+    b.onclick = () => { if (host.out) host.open(at.name, by("code").value, seed(), { bar: x.bar }); };
     return b;
   }));
   stage.open(s, at.name);
@@ -221,22 +215,12 @@ function show(s) {
 }
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
+/** The same in the song's own text: what sounds is lit where it is written. */
 function light(frame) {
-  if (!score) return;
-  // (Gone back: from the start of what could still sound.)
-  if (lit.last > frame) { lit = { from: 0, on: new Map() }; stage.forget(); }
-  lit.last = frame;
-  for (; lit.from < score.lit.length && score.lit[lit.from][0] <= frame; lit.from++) {
-    const [f, n, t, a, b, p] = score.lit[lit.from];
-    if (f + n < frame - score.perBar) continue;
-    stage.said(score.lit[lit.from]);
-    if (places[t] >= 0) lit.on.set(`${t}/${a}`, [f, f + Math.max(n * 0.92, 3000), places[t] + a, places[t] + b, p]);
-  }
-  if (!lights) return;
   dark();
-  for (const [k, [from, until, a, b, p]] of lit.on) {
-    if (until + 9000 < frame) { lit.on.delete(k); continue; }
-    inks[(p % 16) * AGES + (frame > until ? 2 : frame - from < 3600 ? 0 : 1)].add(range(a, b));
+  for (const s of stage.on.values()) {
+    const over = gone(s, frame), from = places[s.t];
+    if (from >= 0 && over < 9000) inks[(s.p % 16) * AGES + (over > 0 ? 2 : frame - s.f < 3600 ? 0 : 1)].add(range(from + s.a, from + s.b));
   }
 }
 
@@ -244,23 +228,26 @@ let slow = 0;
 function tick() {
   requestAnimationFrame(tick);
   if (document.hidden) return;
-  const frame = host.frame;
-  if (host.playing || !lit.on.size) light(frame);
-  stage.draw(frame, host.playing ? host.trace(frame) : null, host.playing);
+  const { frame, playing } = host;
+  // (What is heard is drawn until another song is heard, whatever is being written.)
+  if (stage.score) {
+    if (playing) { stage.hear(frame); if (lights) light(frame); }
+    stage.draw(frame, playing ? host.trace(frame) : null, playing);
+  }
   if (score && slow++ % 6 === 0) {
-    const bar = frame / score.perBar;
+    const bar = barOf(score.at, frame);
     score.sections.forEach((s, i) => {
       const b = by("form").children[i];
-      const here = begun && bar >= s.bar && bar < s.bar + s.bars;
+      const here = host.out && bar >= s.bar && bar < s.bar + s.bars;
       if ((b.getAttribute("aria-current") === "true") !== here) b.setAttribute("aria-current", String(here));
-      b.style.setProperty("--gone", begun ? Math.min(1, Math.max(0, (bar - s.bar) / s.bars)).toFixed(3) : 0);
+      b.style.setProperty("--gone", host.out ? Math.min(1, Math.max(0, (bar - s.bar) / s.bars)).toFixed(3) : 0);
     });
     const { lost, have } = host.status;
-    by("health").textContent = begun ? `${clock(frame / score.rate)}  ${(have / 48000).toFixed(1)} s in hand  ${(lost / 48).toFixed(0)} ms lost${host.cost ? `  ${(host.cost / 10).toFixed(1)}% of a core` : ""}` : "";
+    by("health").textContent = host.out ? `${clock(frame / RATE)}  ${(have / RATE).toFixed(1)} s in hand  ${(lost / 48).toFixed(0)} ms lost${host.cost ? `  ${(host.cost / 10).toFixed(1)}% of a core` : ""}` : "";
   }
 }
 
-globalThis.lantern = { host, go, get score() { return score; }, get lit() { return lit; }, stage };
+globalThis.lantern = { host, go, get score() { return score; }, stage };
 
 try {
   by("play").disabled = true;
