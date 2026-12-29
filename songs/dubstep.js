@@ -235,11 +235,11 @@ export default function dubstep(rand) {
     kind, bpm: rand.int(...k.bpm), swing: k.swing, key: `${rand.pick("d#", "e", "f", "f#", "g")} ${mode}`,
     players: {
       drums: drums("heavy", { level: -2.5, press: 0.4 }),
-      ...Object.fromEntries([one, two, three].map((w) => [w, wobble(w, { level: { deep: -3, wub: -4, tear: -7.5 }[w] ?? -5.5, sub: 0, goes: k.goes })])),
-      low: sub808({ level: -9, drive: 1.2, ring: 8, grit: 0.35, duck: 0.7 }),
+      ...Object.fromEntries([one, two, three].map((w) => [w, wobble(w, { level: { deep: -2.5, wub: -3.5, tear: -7 }[w] ?? -5, sub: 0, goes: k.goes })])),
+      low: sub808({ level: -10, drive: 1.2, ring: 8, grit: 0.35, duck: 0.7 }),
       tune: rand.pick(k.sparse
-        ? [() => epiano({ level: -3 }), () => flute({ level: -5, octave: 4, echo: -10 }), () => clean({ level: -4, echo: -12 }), () => voice("oo", { level: -6, echo: -10 })]
-        : [() => supersaw({ level: -6, open: 5200 }), () => clean({ level: -4 }), () => voice("ah", { level: -6 }), () => piano({ level: -4 }), () => strings("violin", { level: -6, players: 4 }), () => epiano({ level: -3 })])(),
+        ? [epiano({ level: -3 }), flute({ level: -5, octave: 4, echo: -10 }), clean({ level: -4, echo: -12 }), voice("oo", { level: -6, echo: -10 })]
+        : [supersaw({ level: -6, open: 5200 }), clean({ level: -4 }), voice("ah", { level: -6 }), piano({ level: -4 }), strings("violin", { level: -6, players: 4 }), epiano({ level: -3 })]),
       line: rand.pick([bell("glass", { level: -8, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -9 })]),
       bed: haze(k.bright ? "strings" : rand.pick("warm", "dark", "air"), { level: -10 }),
       word: shout("go", { level: -5, room: -10 }),
