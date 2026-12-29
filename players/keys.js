@@ -2,8 +2,8 @@
 // piano's tines. A key's string is its partials, each rung by the push that sets
 // it going; when the key comes up a damper falls on it.
 
-import { Noise, Svf, clamp, hz, player, sine, soft } from "./dsp.js";
-import { Bank, Case, Keys, Tap, along, block, blow, mallet, own, strength } from "./struck.js";
+import { Noise, TAU, clamp, db, hz, player, sine, soft } from "./dsp.js";
+import { Bank, Case, Keys, Tap, along, block, blow, filter, mallet, own, strength } from "./struck.js";
 
 /**
  * A piano as it is built, by the note (MIDI). The hammers' weights (kg), felt
@@ -78,7 +78,7 @@ function hills(f, by) {
 }
 
 /** What of a pitch a board gives the air. */
-const gives = (it, f) => along(it.board, f) * 10 ** (hills(f, it.uneven) / 20);
+const gives = (it, f) => along(it.board, f) * db(hills(f, it.uneven));
 
 /** The partials of a string as stiff as `b`: which, and its pitch. */
 function partials(f, b, most, top) {
@@ -89,19 +89,17 @@ function partials(f, b, most, top) {
  * The string of note `m`, by the tables of `it` for note `high`: every partial as a stroke at `place` moves it and the
  * board gives it out, `lean` how much less the higher ones are moved. They die soon while a note's strings move as one
  * (`prompt`); what those do against each other, `astray(k)` cents off, stays on them (`after`), told for the first `beside`.
- * `cloth(f)` is how much of its ring a stop leaves. Gives its bank, and how well each partial is heard.
+ * `cloth(f)` is how much of its ring a stop leaves. Gives its modes, and how well each partial is heard.
  */
 function wire(rate, it, m, { f, high = m, place, side, most, top, beside, lean = 0, loud = 1, cloth = () => 1, astray }) {
   const [b, prompt, after, dulls, left] = [it.bends, it.prompt, it.after, it.dulls, it.left].map((t) => along(t, high));
-  const bank = new Bank(2 * most + 1), heard = [];
-  for (const [k, at] of partials(f, b, most, top)) {
-    const push = (Math.sin(Math.PI * k * place) * (k & 1 ? 1 : -1)) / k ** lean, rings = cloth(at) / (1 + (at / dulls) ** 1.2);
-    const out = loud * gives(it, at), x = side + 0.3 * own(m, k + 40), [l, r] = [out * (1 - x), out * (1 + x)];
-    heard.push([at, push * out * hearing(at)]);
-    bank.add(rate, at, prompt * rings * (1 + 0.25 * own(m, k + 80)), push, l, r);
-    if (k <= beside) bank.add(rate, at * 2 ** (astray(k) / 1200), after * rings * (1 + 0.3 * own(m, k + 120)), push * left * 10 ** (0.35 * own(m, k + 200)), l, r);
-  }
-  return { bank, heard };
+  const all = partials(f, b, most, top).map(([k, at]) => {
+    const push = (Math.sin(Math.PI * k * place) * (k & 1 ? 1 : -1)) / k ** lean, rings = cloth(at) / (1 + (at / dulls) ** 1.2), out = loud * gives(it, at), x = side + 0.3 * own(m, k + 40);
+    const one = [at, prompt * rings * (1 + 0.25 * own(m, k + 80)), push, out, x];
+    const other = [at * 2 ** (astray(k) / 1200), after * rings * (1 + 0.3 * own(m, k + 120)), push * left * 10 ** (0.35 * own(m, k + 200)), out, x];
+    return { heard: [at, push * out * hearing(at)], modes: k <= beside ? [one, other] : [one] };
+  });
+  return { modes: all.flatMap((p) => p.modes), heard: all.map((p) => p.heard) };
 }
 
 /**
@@ -116,25 +114,21 @@ export const piano = ({ worn = 0, pedal = false, ...strip } = {}) => player(({ r
   const cents = (m) => it.stretch * stretched(m) + off * 9 * own(m, 1);
   const make = (m) => {
     const f = hz(m + cents(m) / 100), place = along(it.place, m), side = clamp((m - 64) / 44, -1, 1) * 0.3;
-    const { bank, heard } = wire(rate, it, m, { f, place, side, most: 110, top: 15000, beside: 44, astray: (k) => (it.apart + off * 5) * own(m, k % 3 + 300) + 0.1 * own(m, k + 400) });
-    let ring = null;
-    if (it.phantom && m < 66) {
-      const at = along(it.along, m), by = along(it.phantom, m) * along(it.board, at) * 0.0045 * at;
-      ring = new Bank(2);
-      ring.add(rate, at, 0.01, by * 2, 1 - side, 1 + side); ring.add(rate, at * 1.5, 0.008, by * 0.8, 1 - side, 1 + side);
-      bank.add(rate, at * (2.02 + 0.1 * own(m, 9)), 3.5, it.clang * Math.sin(Math.PI * place * 6), 0.4 * (1 - side), 0.4 * (1 + side));
-    }
-    return { bank, ring, heard: heard.slice(0, 39), f, place, knock: along(it.knock, m) };
+    const { modes, heard } = wire(rate, it, m, { f, place, side, most: 110, top: 15000, beside: 44, astray: (k) => (it.apart + off * 5) * own(m, k % 3 + 300) + 0.1 * own(m, k + 400) });
+    const common = { heard: heard.slice(0, 39), f, place, knock: along(it.knock, m) };
+    if (!it.phantom || m >= 66) return { bank: new Bank(rate, modes), ...common };
+    const at = along(it.along, m), by = along(it.phantom, m) * along(it.board, at) * 0.0045 * at;
+    const clang = [at * (2.02 + 0.1 * own(m, 9)), 3.5, it.clang * Math.sin(Math.PI * place * 6), 0.4, side];
+    return { bank: new Bank(rate, [...modes, clang]), ring: new Bank(rate, [[at, 0.01, by * 2, 1, side], [at * 1.5, 0.008, by * 0.8, 1, side]]), ...common };
   };
   // (The bass rings on for half a second under its damper, and the top has none.)
   const keys = new Keys(rate, { make, pedal, damper: (m) => m < 90 && [0.5 * 2 ** (-(m - 21) / 45), 1500] });
   // Every string from E1 up by its lowest partial, a little off the scale as they all are: free while the pedal is down.
-  const free = pedal ? new Bank(72) : null;
-  if (free) for (let m = 28; m < 100; m++) {
-    const f = hz(m + (cents(m) + 1.5 * own(m, 7)) / 100), a = gives(it, f), x = 0.6 * own(m, 8);
+  const free = pedal && new Bank(rate, Array.from({ length: 72 }, (_, i) => {
+    const m = 28 + i, f = hz(m + (cents(m) + 1.5 * own(m, 7)) / 100);
     // (The heavy ones low down hardly move for what the bridge gives them.)
-    free.add(rate, f, along(it.after, m) * 0.7, (f * f) / (f * f + 160000), a * (1 - x), a * (1 + x));
-  }
+    return [f, along(it.after, m) * 0.7, (f * f) / (f * f + 160000), gives(it, f), 0.6 * own(m, 8)];
+  }));
 
   /** The hammer's push on a key. */
   const hammer = (e) => ({ bank, heard, f, place, knock }) => {
@@ -216,20 +210,21 @@ const CASE = [[95, 0.5, 0.7], [142, 0.4, 0.9], [203, 0.35, 1], [275, 0.35, 0.5],
 /** `stop`: `front` (bright), `back` (rounder), `both`, `full` (and one an octave up), or `lute` (leather on the strings). */
 export const harpsichord = ({ stop = "back", ...strip } = {}) => {
   if (!JACKS[stop]) throw new RangeError(`no stop "${stop}" (there are ${Object.keys(JACKS).join(", ")})`);
-  const { jacks, trim, lute } = JACKS[stop], it = HARPSICHORD;
+  const { jacks, lute } = JACKS[stop], it = HARPSICHORD;
   return player(({ rate }) => {
     const noise = new Noise(31), board = new Case(rate, CASE, { tap: new Tap(32, 0.3, 0.9975) });
     // The quill scrapes along the wire as it bends it, the harder the nearer it is to slipping; then it slips off, a push some twentieth of a millisecond long.
     const slips = Math.max(2, Math.round((lute ? 2 : 1) * it.slip * 2 * rate)), bends = Math.round(0.003 * rate);
-    const quill = Float64Array.from({ length: bends + slips }, (_, i) => (i < bends ? it.scrape * noise.next() * (i / bends) ** 2 : 1 - Math.cos((2 * Math.PI * (i - bends + 0.5)) / slips)) / slips);
+    const quill = Float64Array.from({ length: bends + slips }, (_, i) => (i < bends ? it.scrape * noise.next() * (i / bends) ** 2 : 1 - Math.cos((TAU * (i - bends + 0.5)) / slips)) / slips);
     // (Two strings at one pitch are each other's: only one alone is told by its own two ways of swinging.)
     const alone = jacks.length === 1, [most, top, beside] = alone ? [110, 14000, 39] : [70, 9500, 0];
     const make = (m, part) => {
       const [times, place, , loud] = jacks[part];
-      return wire(rate, it, m, {
+      const { modes } = wire(rate, it, m, {
         f: hz(m + 0.013 * own(m, times * 10 + place * 100)) * times, high: m + 12 * Math.log2(times), place, loud, most, top, beside, lean: 1,
         side: clamp((m - 60) / 50, -0.5, 0.5) * 0.5, astray: (k) => it.apart * own(m, k + 300), cloth: (f) => (lute ? it.cloth / (1 + (f / it.muffles) ** 1.2) : 1),
       });
+      return { bank: new Bank(rate, modes) };
     };
     // (The jack falls back past the string, and its cloth lands on it.)
     const keys = new Keys(rate, { make, damper: (m) => [0.12 * 2 ** (-(m - 60) / 30), 2500], lands: () => board.tap.hit(0.005) });
@@ -253,7 +248,7 @@ export const harpsichord = ({ stop = "back", ...strip } = {}) => {
         board.run(L, R, from, to);
       },
     };
-  }, { octave: 4, level: -6, trim, room: -15, ...strip });
+  }, { octave: 4, level: -6, room: -15, ...JACKS[stop], ...strip });
 };
 
 // ---- Clavinet ----
@@ -265,15 +260,15 @@ export const harpsichord = ({ stop = "back", ...strip } = {}) => {
  * up, yarn round the string stills it at once.
  */
 export const clavinet = ({ thin = 1, round = 0.5, drive = 0.4, ...strip } = {}) => player(({ rate }) => {
-  const tap = new Tap(14, 0.12, 0.998), [low, peak, out] = [[5200, 0.7], [1700, 0.9], [70, 0.7]].map(([f, q]) => { const x = new Svf(rate); x.set(f, q); return x; }), [mix, other] = [block(), block()];
+  const tap = new Tap(14, 0.12, 0.998), [low, peak, out] = [filter(rate, 5200, 0.7), filter(rate, 1700, 0.9), filter(rate, 70, 0.7)], [mix, other] = [block(), block()];
   const make = (m, part, e) => {
-    const f = hz(m + 0.02 * own(m, 1)), long = Math.max(0.12, 0.977 - 0.01329 * (m - 29)), b = along([[29, 9e-5], [60, 4e-5], [88, 1e-4]], m), bank = new Bank(100);
+    const f = hz(m + 0.02 * own(m, 1)), long = Math.max(0.12, 0.977 - 0.01329 * (m - 29)), b = along([[29, 9e-5], [60, 4e-5], [88, 1e-4]], m);
     const rings = along([[29, 7], [48, 5], [60, 3.6], [72, 2.2], [88, 1.2]], m), sharp = 450 * (9000 / 450) ** clamp(e.vel, 0, 1);
-    for (const [k, at] of partials(f, b, 100, 13000)) {
+    const modes = partials(f, b, 100, 13000).map(([k, at]) => {
       const hears = thin * Math.sin((Math.PI * k * 0.04) / long) + round * Math.sin((Math.PI * k * 0.12) / long);
-      bank.add(rate, at, (rings * (1 + 0.25 * own(m, k + 50))) / (1 + (at / 2600) ** 1.1), 1, (1.32 * hears) / k / (1 + (at / sharp) ** 2) ** 0.75, 0);
-    }
-    return { bank };
+      return [at, (rings * (1 + 0.25 * own(m, k + 50))) / (1 + (at / 2600) ** 1.1), 1, (1.32 * hears) / k / (1 + (at / sharp) ** 2) ** 0.75, 0];
+    });
+    return { bank: new Bank(rate, modes) };
   };
   const keys = new Keys(rate, { make, damper: (m) => [0.09 * 2 ** (-(m - 60) / 40), 3000], lands: () => tap.hit(0.02) });
   return {
@@ -327,17 +322,17 @@ const field = (w) => 1 / (1 + w * w);
  */
 export const epiano = ({ bark = 1, tremolo = 0.4, speed = 4.8, drive = 0.3, chime = 1, pedal = false, ...strip } = {}) => player(({ rate }) => {
   const it = TINES, harp = new Case(rate, it.harp, { wide: 0 }), tap = new Tap(23, 1, 0.9985), [tip, none, mix] = [block(), block(), block()];
-  const [thud, tone] = [[110, 1.2], [9000, 0.7]].map(([f, q]) => { const x = new Svf(rate); x.set(f, q); return x; });
+  const [thud, tone] = [filter(rate, 110, 1.2), filter(rate, 9000, 0.7)];
   const make = (m) => {
-    const f = hz(m + 0.03 * own(m, 4)), reach = along(it.reach, m) * bark, rests = along(it.rests, m) + 0.28 * own(m, 3) * 0.6, bank = new Bank(4);
-    bank.add(rate, f, along(it.rings, m) * (1 + 0.2 * own(m, 2)), 1, 1, 0);
+    const f = hz(m + 0.03 * own(m, 4)), reach = along(it.reach, m) * bark, rests = along(it.rests, m) + 0.28 * own(m, 3) * 0.6;
     // (Struck near its root, the rod's higher ways of swinging: a bell for a moment.)
     const second = along(it.second, m) * (1 + 0.012 * own(m, 5)), bell = along(it.chime, m) * chime;
-    for (const [ratio, a, t] of [[1, 1, 1], [2.68, 0.45, 0.45], [4.95, 0.2, 0.2]]) bank.add(rate, f * second * ratio, along(it.bell, m) * t, a * bell * (1 + 0.3 * own(m, ratio * 9)), 1, 0);
+    const chimes = [[1, 1], [2.68, 0.45], [4.95, 0.2]].map(([ratio, a]) => [f * second * ratio, along(it.bell, m) * a, a * bell * (1 + 0.3 * own(m, ratio * 9)), 1, 0]);
+    const bank = new Bank(rate, [[f, along(it.rings, m) * (1 + 0.2 * own(m, 2)), 1, 1, 0], ...chimes]);
     // How loud it would be: what a technician evens between the keys.
     const swing = Array.from({ length: 49 }, (_, i) => field(0.7 * reach * sine(i / 48) - rests)), loud = Math.hypot(...swing.slice(1).map((x, i) => x - swing[i]));
     // (`flux` is the field in its coil just now, `dc` what of its change is only drift.)
-    return { bank, f, reach, rests, even: ((loud / Math.sqrt(48)) * 7.6) ** -0.7, flux: field(-rests), dc: 0, per: rate / (2 * Math.PI * f) };
+    return { bank, f, reach, rests, even: ((loud / Math.sqrt(48)) * 7.6) ** -0.7, flux: field(-rests), dc: 0, per: rate / (TAU * f) };
   };
   const keys = new Keys(rate, { make, pedal, damper: (m) => [0.14 * 2 ** (-(m - 60) / 34), 2500], lands: () => tap.hit(0.004) });
   let turn = 0;

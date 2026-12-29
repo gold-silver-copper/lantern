@@ -14,6 +14,8 @@ const vcsl = (path, m, vel) => ({ file: `vcsl/${path}`, from: VCSL + path, midi:
 const iowa = (path, m, vel = 0.95) => ({ file: `iowa/${path.split("/").at(-1)}`, from: IOWA + path, midi: m, vel });
 const Z = "Chordophones/Zithers/", I = "Idiophones/Struck Idiophones/", A = "Aerophones/Edge-blown Aerophones/Renaissance Organ/", P = "MIS Pitches - 2014/Percussion/", G = "MIS/Percussion/gongs & tamtams/";
 
+/** A Thai gong, struck hard and half as hard: what the gong here was made after. */
+export const THAI = ["ff", "mf"].map((how) => iowa(`${G}thaigongs/thaigong.C4.${how}.aif`, 60.3, how === "ff" ? 0.9 : 0.55));
 /** Each: who plays it (`make` of a version's players), whether it is struck, its recordings. */
 export const EXAM = [
   { name: "piano, Steinway, pedal up", make: (o) => o.piano(), struck: true, refs: many(["E", "G#"], [2, 3, 4, 5], (n, o) => vcsl(`${Z}Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_${n}${o}_vl3_rr1.wav`, midi(n, o + 1), 0.7)) },

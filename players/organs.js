@@ -6,8 +6,8 @@
 // it is how the harmonics come and go: each at its own time, on a wind that is
 // never quite steady, with air rushing over the lip.
 
-import { Noise, Svf, clamp, hz, keep, player, sine, soft } from "./dsp.js";
-import { Tap, along, block, own } from "./struck.js";
+import { Noise, clamp, db, hz, keep, player, sine, soft } from "./dsp.js";
+import { Tap, along, block, filter, own } from "./struck.js";
 
 const SIZE = 1024;
 /** Three tables side by side: the note, its next three harmonics, and what is over them. */
@@ -38,7 +38,7 @@ class Pipe {
     this.up = speaks.map((n) => 1 - keep(Math.max(0.004, Math.min(0.12, n / f)), rate));
     this.down = [6, 4, 2.5].map((n) => 1 - keep(clamp(n / f, 0.006, 0.09), rate));
     this.noise = new Noise(seed + 3); this.slow = new Noise(seed + 91);
-    this.lip = new Svf(rate); this.lip.set(Math.min(9000, f * 2.6), 2.2);
+    this.lip = filter(rate, Math.min(9000, f * 2.6), 2.2);
     this.fades = keep(clamp(9 / f, 0.012, 0.045), rate);
     this.on = false;
   }
@@ -73,7 +73,6 @@ class Pipe {
   }
 }
 
-const dB = (x) => 10 ** (x / 20);
 /** How strong harmonic `h` of a pipe is (dB), by what it is and its note. */
 const RANKS = {
   // A stopped pipe: the odd ones, the higher the fewer (read from an organ's stopped flute).
@@ -101,7 +100,7 @@ const voiced = (ranks, m) => ranks.map(([name, times, draw], k) => {
   let f = hz(m) * times;
   while (f > TOP) f /= 2;
   const high = 69 + 12 * Math.log2(f / 440);
-  return { rank, id, k, f, draw, times: f / hz(m), level: rank.level * draw * dB(0.8 * own(id, 4)), loud: (h) => dB(rank.of(h, high) + (h > 1 ? 2.5 * own(id, h + 20) : 0)) };
+  return { rank, id, k, f, draw, times: f / hz(m), level: rank.level * draw * db(0.8 * own(id, 4)), loud: (h) => db(rank.of(h, high) + (h > 1 ? 2.5 * own(id, h + 20) : 0)) };
 });
 /** How strong a key is, its ranks heard together. */
 function strong(all) {
@@ -121,12 +120,11 @@ function strong(all) {
  */
 export const organ = (stop = "principal", { tremulant = 0, chiff = 1, ...strip } = {}) => {
   if (!STOPS[stop]) throw new RangeError(`no stop "${stop}" (there are ${Object.keys(STOPS).join(", ")})`);
-  const { ranks, ...its } = STOPS[stop];
+  const { ranks } = STOPS[stop];
   return player(({ rate }) => {
     // The pipes of each key once it has been played, and those that sound.
     const keys = new Map(), live = [];
-    const gust = new Noise(stop.length * 7 + 1), air = new Svf(rate), hiss = new Noise(5);
-    air.set(700, 0.6);
+    const gust = new Noise(stop.length * 7 + 1), air = filter(rate, 700, 0.6), hiss = new Noise(5);
     let [wind, slow, sag, t, breath] = [1, 0, 0, 0, 0];
     const usual = [48, 53, 58, 63, 68, 73].reduce((s, m) => s + strong(voiced(ranks, m)) / 6, 0);
     const pipes = (m) => {
@@ -167,7 +165,7 @@ export const organ = (stop = "principal", { tremulant = 0, chiff = 1, ...strip }
         for (let i = from; i < to; i++) { breath += (goal - breath) * 0.0004; const y = air.run(hiss.next()) * breath; L[i] += y; R[i] += y; }
       },
     };
-  }, { octave: 4, level: -6, room: -6, ...its, ...strip });
+  }, { octave: 4, level: -6, room: -6, ...STOPS[stop], ...strip });
 };
 
 // ---- Tonewheels ----
@@ -204,10 +202,10 @@ class Rotor {
     this.turns(s);
     for (let i = 0; i < n; i++) line[(at + i) & 1023] = x[i];
     for (const ear of this.ears) {
-      const out = ear.side > 0 ? R : L, next = this.from(ear.side), [dd, dg, db] = next.map((v, k) => (v - ear.now[k]) / n);
+      const out = ear.side > 0 ? R : L, next = this.from(ear.side), [dd, dg, dl] = next.map((v, k) => (v - ear.now[k]) / n);
       let [[d, g, bright], dull] = [ear.now, ear.dull];
       for (let i = 0; i < n; i++) {
-        d += dd; g += dg; bright += db;
+        d += dd; g += dg; bright += dl;
         const w = d | 0, a = line[(at + i - w) & 1023], b = line[(at + i - w - 1) & 1023], y = a + (b - a) * (d - w);
         dull += (y - dull) * 0.18;
         out[from + i] += (dull + (y - dull) * bright) * g;
@@ -225,12 +223,12 @@ class Rotor {
  */
 export const tonewheels = ({ bars = "888000000", spin = null, ping = 0.6, drive = 0.4, click = 1, ...strip } = {}) => {
   // (A drawbar's eight steps are 3 dB each.)
-  const drawn = [...String(bars)].map((c) => (c === "0" ? 0 : dB(-3 * (8 - Number(c)))));
+  const drawn = [...String(bars)].map((c) => (c === "0" ? 0 : db(-3 * (8 - Number(c)))));
   if (drawn.length !== 9 || drawn.some((x) => !Number.isFinite(x) || x > 1)) throw new RangeError(`drawbars "${bars}" (nine digits, 0 to 8)`);
-  const loud = drawn.filter((x) => x > dB(-9)).length;
+  const loud = drawn.filter((x) => x > db(-9)).length;
   return player(({ rate }) => {
     const keys = [], [mix, low, high] = [block(), block(), block()];
-    const [cross, cross2, voice] = [[800, 0.707], [800, 0.707], [5600, 0.8]].map(([f, q]) => { const x = new Svf(rate); x.set(f, q); return x; }), hum = new Noise(9);
+    const [cross, cross2, voice] = [filter(rate, 800, 0.707), filter(rate, 800, 0.707), filter(rate, 5600, 0.8)], hum = new Noise(9);
     const horn = new Rotor(rate, { reach: 0.19, slow: 0.8, fast: 6.8, up: 0.45, down: 0.6, way: 1, behind: 0.5 });
     const drum = new Rotor(rate, { reach: 0.12, slow: 0.67, fast: 5.7, up: 1.9, down: 1.6, way: -1, behind: 0.8 });
     const through = 1 - keep(0.00009 / Math.max(0.05, click), rate), fall = keep(0.9 / 6.9, rate);
@@ -306,8 +304,7 @@ const BOXES = {
 };
 /** The bellows: a hand that leans in, swells a little, and is never even. */
 const reeds = (box) => ({ shake = 0, ...strip } = {}) => player(({ rate }) => {
-  const keys = [], arm = new Noise(3), tap = new Tap(8, 1, 0.997), wood = new Svf(rate), seen = { pitch: 0 };
-  wood.set(1300, 1.5);
+  const keys = [], arm = new Noise(3), tap = new Tap(8, 1, 0.997), wood = filter(rate, 1300, 1.5), seen = { pitch: 0 };
   let [lean, sway, t] = [1, 0, 0];
   return {
     seen,
@@ -318,7 +315,7 @@ const reeds = (box) => ({ shake = 0, ...strip } = {}) => player(({ rate }) => {
         const pipe = new Pipe(rate, {
           f: f * 2 ** ((apart * (0.8 + 0.2 * own(e.midi, 1)) + 1.2 * own(id, 2) - flat) / 1200),
           // (Leant on, a reed swings wider and is cut off more sharply.)
-          loud: (h) => dB(box.of(h, f) - (1 - force) * 5 * Math.log2(h) + 1.5 * own(id, h + 20)), speaks: box.speaks, chiff: 0.02,
+          loud: (h) => db(box.of(h, f) - (1 - force) * 5 * Math.log2(h) + 1.5 * own(id, h + 20)), speaks: box.speaks, chiff: 0.02,
           level: box.level * loud * force, side: clamp((e.midi - 62) / 40, -0.5, 0.5), sways: -0.12, scoops: 0.004, lives: 0.35, seed: id + (e.f % 97),
         });
         pipe.start(e.n, Math.round((0.001 + 0.004 * (1 - e.vel)) * rate * (1 + k * 0.4)));
@@ -345,7 +342,7 @@ const reeds = (box) => ({ shake = 0, ...strip } = {}) => player(({ rate }) => {
       for (let i = from; i < to; i++) { wood.run(tap.next()); L[i] += wood.band; R[i] += wood.band; }
     },
   };
-}, { octave: 4, level: -6, trim: box.trim, room: -15, ...strip });
+}, { octave: 4, level: -6, room: -15, trim: box.trim, ...strip });
 /** An accordion, its two middle reeds apart so that they beat; `shake` works the bellows to and fro. */
 export const accordion = reeds(BOXES.accordion);
 export const bandoneon = reeds(BOXES.bandoneon);
