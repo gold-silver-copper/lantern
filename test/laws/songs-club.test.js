@@ -34,6 +34,11 @@ test("who answers does it where the other is silent", () => {
   assert.deepEqual(holes(notes`1:2 -:2 | 3:4`), [[2, 2]]);
 });
 
+test("who answers the tune of a dubstep song is hardly ever without a word", () => {
+  const spoke = MANY.filter((n) => { const [, s] = made(dubstep, "dubstep", n); return s.events.some((e) => s.players[e.p] === "line"); });
+  assert.ok(spoke.length >= 0.75 * MANY.length, `in ${spoke.length} of ${MANY.length}`);
+});
+
 test("edits of a scene keep its length, and leave who is to stay", () => {
   const scene = { bars: 2, over: chords`i`, a: notes`1:1`, b: notes`2:4` };
   const s = leave(scene, 2, "a");
