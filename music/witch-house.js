@@ -1,0 +1,241 @@
+// Witch house's own: a tape that is copied from its copy, until the damage is the
+// music; what is born of the last copy; and a spell whose letters are rewritten.
+//
+//   const worn = copied(rand, seed, way);           seven generations, each a copy of the one before
+//   lost(seed, worn[4].line)                        what the fourth no longer says: somebody else has it
+//   follows(worn, 3, beat)                          the drums, through what was done to the tune
+//   const clean = born(rand, worn.at(-1), { tune: seed }, { seed, way });
+//
+// Damage is a program, so it can be run on anything: what became of the tune
+// becomes of the beat a round or two later.
+
+import { best, steps } from "./compose.js";
+import { MOVES, RULES, grown, made, unlike } from "./grow.js";
+import { hits, join, notes, rest, soundsAt, stack } from "./phrase.js";
+import { least, mod, q } from "./time.js";
+
+const sum = (all) => all.reduce((a, b) => a + b, 0);
+
+// ---- What a copy does ----
+
+/** A line heard only where another is silent, and cut off when that goes on. */
+export const inGaps = (line, ghost) => ghost.map((e) => {
+  if (soundsAt(line, e.at)) return null;
+  const next = line.events.find((o) => o.at > e.at);
+  return next ? { ...e, dur: least(e.dur, next.at.minus(e.at)) } : e;
+});
+const inBar = (x, bar, f) => join(x.bars().map((b, i) => (i === bar ? f(b) : b)));
+/** The note of a bar that is held the longest: that one sinks. (A bass counted from its chord stays on it.) */
+const sunk = (bar, by) => {
+  const long = bar.events.filter((e) => e.degree !== undefined && !e.over).reduce((a, e) => (a && a.dur >= e.dur ? a : e), null);
+  return bar.map((e) => (e === long ? { ...e, degree: e.degree - by, bend: -by / 2 } : e));
+};
+
+/** The moves of a tape that wears out, over those that every line has, and two for what comes after. */
+export const WEAR = {
+  ...MOVES,
+  // Nothing is left on it from there: what was held into it ends, what began in it is gone.
+  hole: { terms: 1, make: (_, x, at, wide) => x.take(at).lasting(x.len).and(x.filter((e) => e.at >= at + wide)) },
+  // From one bar on, so many bars are its first beats again and again.
+  stuck: { terms: 1, make: (_, x, bar, beats, many) => join(x.take(4 * bar), x.slice(4 * bar, 4 * bar + beats).loop(4 * many), x.skip(4 * (bar + many))) },
+  sinks: { terms: 1, make: (_, x, bar, by) => inBar(x, bar, (b) => sunk(b, by)) },
+  // Its second half at half the pace.
+  drags: { terms: 1, make: (_, x) => { const [a, b] = x.slices(2); return join(a, b.fast(1 / 2).take(b.len)); } },
+  // One bar spliced in the wrong way round.
+  wrong: { terms: 1, make: (_, x, bar) => inBar(x, bar, (b) => stack(b.reverse())) },
+  // The head jumps: the rest comes early, and leaves the dark at the end.
+  skips: { terms: 1, make: (_, x, at, wide) => join(x.take(at), x.skip(at + wide), rest(wide)) },
+  // A reel left lying prints itself through: what is to come is heard before it, where it is quiet.
+  prints: { terms: 1, make: (_, x, beats) => stack(x, inGaps(stack(x), join(x.skip(beats), rest(beats)).loud(0.45))) },
+  // Every note goes on until there is another, four beats at most: a hole becomes a held note.
+  rings: { terms: 1, make: (_, x) => {
+    const line = stack(x), next = (e) => line.events.find((o) => o.at > e.at)?.at ?? line.len;
+    return line.map((e) => ({ ...e, bend: undefined, dur: least(next(e).minus(e.at), q(4)) }));
+  } },
+  // Each bar a step over the one before, and then home.
+  climbs: { terms: 1, make: (_, x) => join(x.bars().map((b, i, all) => (i < all.length - 1 ? b.up(i) : b))) },
+};
+
+/** What becomes of a tape. A damage goes on from where it is: a hole widens, what stuck stays stuck, what sank sinks further. */
+export const COPIES = [
+  { name: "a hole in the tape", from: "?x", to: ["hole", "?x", ["one of", 2, 3, 5, 6, 7, 9, 10, 14], ["one of", 1, 2]] },
+  { name: "a hole widens", from: ["hole", "?x", "?at", 1], to: ["hole", "?x", "?at", 2] },
+  { name: "a hole swallows its bar", from: ["hole", "?x", "?at", 2], to: ["hole", "?x", "?at", 4] },
+  { name: "a bar sticks", from: "?x", to: ["stuck", "?x", ["one of", 1, 2, 3], 2, 1] },
+  { name: "it sticks closer", from: ["stuck", "?x", "?bar", 2, "?many"], to: ["stuck", "?x", "?bar", 1, "?many"] },
+  { name: "it stays stuck", from: ["stuck", "?x", 2, "?beats", 1], to: ["stuck", "?x", 2, "?beats", 2] },
+  { name: "a note sinks", from: "?x", to: ["sinks", "?x", ["one of", 0, 1, 2, 3], 1] },
+  { name: "it sinks further", from: ["sinks", "?x", "?bar", 1], to: ["sinks", "?x", "?bar", 3] },
+  { name: "the reel drags", from: "?x", to: ["drags", "?x"] },
+  { name: "a bar is spliced backwards", from: "?x", to: ["wrong", "?x", ["one of", 1, 2, 3]] },
+  { name: "the head jumps", from: "?x", to: ["skips", "?x", ["one of", 3, 6, 7, 11], 1] },
+  { name: "it prints through", from: "?x", to: ["prints", "?x", ["one of", 1, 2]] },
+  { name: "the small notes are gone", from: "?x", to: ["thin", "?x", 1] },
+];
+
+/** What may become of the last copy: its wounds close, or are sung; and it does what no tape could. */
+export const MENDS = [
+  { name: "a hole closes", from: ["hole", "?x", "?at", "?wide"], to: "?x" },
+  { name: "it comes unstuck", from: ["stuck", "?x", "?bar", "?beats", "?many"], to: "?x" },
+  { name: "it is pulled up", from: ["sinks", "?x", "?bar", "?by"], to: "?x" },
+  { name: "it runs true", from: ["drags", "?x"], to: "?x" },
+  { name: "it climbs", from: "?x", to: ["climbs", "?x"], weight: 1.8 },
+  { name: "the wound is said higher", from: ["sinks", "?x", "?bar", "?by"], to: ["sinks", ["up", "?x", 2], "?bar", "?by"] },
+  { name: "the stuck bar is answered", from: ["stuck", "?x", "?bar", "?beats", "?many"], to: ["then", "?x", ["climbs", "?x"]] },
+  ...RULES.filter(({ name }) => ["answers itself", "asks higher", "is dressed", "is answered", "finds its chords", "changes places"].includes(name)),
+];
+
+// ---- Who says what is worth keeping ----
+
+/** How many beats nobody sounds, each time that nobody does. */
+export function silences(line) {
+  const out = [];
+  let at = 0;
+  for (const e of stack(line).events) { if (e.at > at) out.push(e.at - at); at = Math.max(at, e.at + e.dur); }
+  return at < line.len ? [...out, line.len - at] : out;
+}
+const RANGE = [-2, 12];
+/** Every note where its voice has it. */
+const seated = (line) => stack(line).map((e) => {
+  let { degree } = e;
+  while (degree > RANGE[1]) degree -= 7;
+  while (degree < RANGE[0]) degree += 7;
+  return degree === e.degree ? e : { ...e, degree };
+});
+const outside = (d) => Math.max(0, Math.max(...d) - RANGE[1]) + Math.max(0, RANGE[0] - Math.min(...d));
+
+/**
+ * A worn copy is good if there is dark in it, in one piece rather than in crumbs; if one
+ * bar at least is nearly what it was; if it leans on the step over home or over the fifth;
+ * and if it has something to say: neither one note over and over nor hardly any.
+ */
+export const haunts = (seed) => {
+  const face = seed.take(4);
+  return (line) => {
+    const { events } = stack(line), d = events.map((e) => e.degree);
+    if (d.length < 4) return -9;
+    const dark = silences(line), much = sum(dark) / line.len, known = 1 - Math.min(...line.bars().map((b) => unlike(b, face)));
+    const stutter = Math.max(...d.map((v, i) => { const other = d.slice(i).findIndex((x) => x !== v); return other < 0 ? d.length - i : other; }));
+    const leans = events.filter((e) => (e.at % 2 === 0 || e.dur >= 1) && [2, 6].includes(mod(e.degree - 1, 7) + 1)).length / d.length;
+    let x = 1.8 * known + 1.2 * leans + 0.3 * Math.min(4, Math.max(0, ...dark));
+    x -= 4 * Math.max(0, 0.12 - much) + 5 * Math.max(0, much - 0.6) + 0.4 * Math.max(0, dark.length - 4);
+    x -= 0.8 * Math.max(0, stutter - 3) + 0.6 * Math.max(0, 4 - new Set(d).size) + 3 * (events.filter((e) => e.dur < 1 / 3).length / d.length);
+    return x - 0.5 * Math.max(0, events[0].at - 1) - 2 * outside(d);
+  };
+};
+
+/** On how many beats, of those where both sound, two lines are a step apart. */
+export function rubs(a, b) {
+  const both = Array.from({ length: Math.floor(a.len) }, (_, at) => [soundsAt(a, at)?.degree, soundsAt(b, at)?.degree]).filter((x) => !x.includes(undefined));
+  return both.filter(([x, y]) => [1, 6].includes(mod(x - y, 7))).length / (both.length || 1);
+}
+
+const RESTS = { 1: 1, 3: 0.6, 5: 0.6 };
+/**
+ * What is born is good if it can be sung in one breath: by step, few holes, one highest
+ * place and that over the seed's, and an end at rest; if it is not the seed; and if the seed
+ * can be heard under it, for once they are heard together.
+ */
+export const heals = (seed) => {
+  const roof = Math.max(...seed.events.map((e) => e.degree));
+  return (line) => {
+    const { events } = stack(line), d = events.map((e) => e.degree);
+    if (d.length < 5) return -9;
+    const goes = steps(d), share = (f) => goes.filter(f).length / goes.length, high = Math.max(...d);
+    let x = 2 * share((s) => s && Math.abs(s) <= 2) - 2.5 * share((s) => s === 0) - 3 * share((s) => Math.abs(s) > 5);
+    x += (high > roof ? 0.8 : 0) - 0.3 * (d.filter((v) => v === high).length - 1) + (RESTS[mod(d.at(-1) - 1, 7) + 1] ?? 0);
+    x -= 4 * Math.max(0, sum(silences(line)) / line.len - 0.2) + 2.5 * Math.max(0, d.length / line.len - 1.6) + 2 * outside(d);
+    return x - 3 * rubs(line, seed) + 2 * Math.min(0.7, unlike(line, seed));
+  };
+};
+
+/** Whether a beat can be walked to after all that: it begins where it began, three bars of four have something, and it has not become a drill. */
+export const stands = (was, is) => is.events.length > 0 && stack(is).events[0].at.is(stack(was).events[0].at)
+  && is.bars().filter((b) => b.events.length).length >= 3 && is.events.length <= 1.5 * was.events.length;
+
+// ---- Lives ----
+
+const told = (life, word) => life.map((x) => ({ ...x, line: seated(x.line).means(word) }));
+/** A seed and its copies, each made from the one before. `liked`: the rules that this tape has a weakness for; `habits` and `learnt` as `grown` has them. */
+export const copied = (rand, seed, way, { many = 7, liked = [], habits, learnt } = {}) => told(grown(rand, "tune", {
+  env: { tune: seed }, way, moves: WEAR, rules: [...COPIES, ...COPIES.filter((r) => liked.includes(r.name))],
+  many, near: [0.05, 0.4], reach: 0.8, good: haunts(seed), most: 24, habits, learnt,
+}), "aches");
+/**
+ * What the last copy gives birth to, step by step. First its silences ring; then its wounds
+ * close or are sung. Of what the copies have `learnt` it knows only how to take it back.
+ * `seed` is what it is to go with, and not to be.
+ */
+export const born = (rand, last, env, { seed, way, many = 5, habits, learnt = [] }) => told(grown(rand, ["rings", last.term], {
+  env, way, moves: WEAR, rules: [...MENDS, ...learnt.filter((r) => r.name.endsWith(", undone"))], many, near: [0.08, 0.5], reach: 0.8, good: heals(seed), most: 36, habits,
+}), "sings");
+
+/** What a line no longer says: its notes where nobody strikes now. Nothing is lost, somebody else has it. */
+export const lost = (seed, line) => seed.filter((e) => !line.events.some((o) => o.at.is(e.at)));
+
+/** What was done to a tune by its `k`th copy, done to another line; or by the latest before it after which that one still stands. */
+export function follows(life, k, line) {
+  for (let i = Math.min(k, life.length - 1); i > 0; i--) {
+    const worn = made(life[i].term, { env: { tune: line }, way: null, moves: WEAR });
+    if (stands(line, worn)) return worn;
+  }
+  return line;
+}
+
+/** A blow wherever something was lost, and on every bar's first beat; and a bass under each until the next. */
+export function blows(seed, line) {
+  const wounds = lost(seed, line).filter((e) => e.at % 4 !== 0).map(({ at, src }) => ({ at, src, dur: q(1 / 4), hit: "kick", vel: 1 }));
+  const struck = stack(hits({ kick: "X---------------" }).loop(line.len), wounds);
+  const low = WEAR.rings.make(null, struck).map(({ at, dur, src }) => ({ at, dur, src, degree: 1, over: true, hard: true, vel: 1 }));
+  return { struck, low };
+}
+
+// ---- Spells ----
+
+/** All the letters of a word rewritten at once, again and again from `a`: `{ a: "ab", b: "a" }` says a, ab, aba, abaab. */
+export function words(rules, many) {
+  const said = ["a"];
+  while (said.length < many) said.push([...said.at(-1)].map((c) => rules[c]).join(""));
+  return said;
+}
+export const backwards = (word) => [...word].reverse().join("");
+
+/**
+ * A word as it is chanted: each letter has its length, and what it says the first time, the
+ * second and so on, so that one can count. What is too long for its beats is said twice as fast.
+ */
+export function chanted(word, letters, beats = 16) {
+  const times = {};
+  const text = [...word].map((c) => {
+    const { long, says } = letters[c], n = times[c] ?? 0;
+    times[c] = n + 1;
+    return `${says[n % says.length]}:${q(long)}`;
+  }).join(" ");
+  const slow = notes(text).map((e, i) => ({ ...e, letter: word[i] })), line = slow.len > beats ? slow.fast(2) : slow;
+  return line.len > beats ? line.take(beats) : line.lasting(beats);
+}
+const DRUM = { a: "floor", b: "tom", c: "snare" };
+/** A chant by whoever has only drums: each letter is one of them. */
+export const drummed = (line) => line.map(({ at, src, letter }) => ({ at, src, dur: q(1 / 4), hit: DRUM[letter], vel: letter === "a" ? 0.95 : 0.7 }));
+
+/**
+ * A spell: how its three letters are rewritten, and what each says. A word begins with the
+ * whole word before it, for `a` always becomes `a` and something: so it grows as one listens.
+ * It is good if it grows steadily and not too fast, if no letter stutters, and if it can be hummed.
+ */
+export const spell = (rand) => best(60, () => {
+  const [a, b, c] = rand.pick([3 / 2, 1, 1 / 2], [2, 1, 3 / 2], [1, 3 / 2, 2], [3 / 2, 1 / 2, 1], [1, 1 / 2, 3 / 2]), home = rand.pick(1, 1, 5, 8);
+  return {
+    rules: { a: `a${rand.pick("b", "b", "bc", "c", "cb")}`, b: rand.pick("a", "c", "ac", "ca", "cb"), c: rand.pick("a", "b", "b", "ab", "ba") },
+    letters: {
+      a: { long: a, says: [home] },
+      b: { long: b, says: rand.pick([1, 2, 3], [1, 1, 2], [1, 3, 4], [-1, -2, -3], [1, 2, 4]).map((d) => home + d) },
+      c: { long: c, says: rand.pick([5, 6], [6, 5], [2, 1], [8, 5], [3, 2, 5], [6, 4]) },
+    },
+  };
+}, ({ rules, letters }) => {
+  const said = words(rules, 7), long = said.map((w) => w.length), d = chanted(said[4], letters).events.map((e) => e.degree);
+  let x = -Math.abs(long[4] - 7) - 0.3 * Math.abs(long[6] - 17) - 3 * long.slice(1).filter((n, i) => n <= long[i]).length;
+  x -= (3 * (said[6].match(/(.)\1/g) ?? []).length) / long[6] + 2 * (3 - new Set(said[4]).size);
+  return x - 0.5 * Math.max(0, 4 - new Set(d).size) - 0.8 * steps(d).filter((s) => Math.abs(s) > 5).length + rand();
+});

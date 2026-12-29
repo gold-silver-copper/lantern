@@ -1,0 +1,105 @@
+// Tapes that are copied from their copies, what is born of the last, and spells that grow.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { hits, join, notes, random, rest, unlike } from "../../music/index.js";
+import { made } from "../../music/grow.js";
+import { ground, omen } from "../../music/old.js";
+import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, lost, rubs, silences, spell, stands, words } from "../../music/witch-house.js";
+import { perform, write } from "../../music/song.js";
+import witchHouse from "../../songs/witch-house.js";
+
+const seed = notes`1:1 2:1 1:2 | 2:1 3:1 5:2 | 1:1 2:1 1:2 | 1:3 -:1`, wear = (term) => made(term, { env: { tune: seed }, moves: WEAR });
+const LIVES = Array.from({ length: 60 }, (_, i) => {
+  const rand = random(`tape/${i}`), all = omen(rand), tune = join(all.take(12), all.skip(28)), under = (x) => ground(x, "phrygian", 4), learnt = [];
+  const worn = copied(rand, tune, under(tune), { learnt }), end = worn.at(-1);
+  return { tune, worn, learnt, clean: born(rand, end, { tune }, { seed: tune, way: under(end.line), learnt }) };
+});
+const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length, song = (n) => perform(write(witchHouse, `witch-house/${n}`));
+
+test("every damage leaves a line as long as it was, and does what it says", () => {
+  const at = (line) => line.events.map((e) => `${e.at}:${e.degree}`).join(" ");
+  for (const term of [["hole", "tune", 14, 4], ["stuck", "tune", 2, 1, 2], ["sinks", "tune", 0, 1], ["drags", "tune"], ["wrong", "tune", 1], ["skips", "tune", 3, 1], ["prints", "tune", 1], ["rings", "tune"], ["climbs", "tune"]]) {
+    const line = wear(term);
+    assert.ok(line.len.is(16), term[0]);
+    for (const e of line.events) assert.ok(e.at >= 0 && e.at.plus(e.dur) <= 16 && e.dur > 0, term[0]);
+  }
+  assert.ok(wear(["hole", "tune", 4, 4]).events.every((e) => e.at < 4 || e.at >= 8));
+  assert.equal(at(wear(["stuck", "tune", 1, 2, 1])), "0:1 1:2 2:1 4:2 5:3 6:2 7:3 8:1 9:2 10:1 12:1");
+  assert.deepEqual(wear(["sinks", "tune", 0, 3]).events.slice(0, 3).map((e) => e.degree), [1, 2, -2]);
+  assert.deepEqual(silences(wear(["rings", ["hole", "tune", 4, 2]])), []);
+});
+
+test("each copy can be followed from the one before, and the last is far from the first", () => {
+  for (const { worn, clean } of LIVES) {
+    worn.slice(1).forEach((x, i) => assert.ok(x.step <= 0.4 + 1e-9 && unlike(x.line, worn[i].line) <= 0.55, x.by));
+    clean.slice(1).forEach((x) => assert.ok(x.step <= 0.5 + 1e-9, x.by));
+    for (const { line } of [...worn, ...clean]) for (const e of line.events) assert.ok(e.degree >= -2 && e.degree <= 12);
+  }
+  const far = (f) => mean(LIVES.map(f));
+  assert.ok(far(({ tune, worn }) => unlike(worn.at(-1).line, tune)) > 0.5);
+  assert.ok(far(({ tune, clean }) => unlike(clean.at(-1).line, tune)) > 0.5);
+  assert.ok(new Set(LIVES.map(({ clean }) => clean.at(-1).line.events.map((e) => `${e.at}:${e.degree}`).join())).size === 60);
+  assert.ok(mean(LIVES.map((l) => l.worn.slice(1).filter((x) => !x.by).length)) < 0.5, "copies stand still");
+});
+
+test("what is born is cleaner than the tape, and goes with the seed", () => {
+  const dark = (line) => silences(line).reduce((a, b) => a + b, 0) / 16;
+  assert.ok(mean(LIVES.map((l) => dark(l.worn.at(-1).line))) > 0.2, "there is dark in a worn tape");
+  assert.ok(mean(LIVES.map((l) => dark(l.clean.at(-1).line))) < 0.15, "and none in what is born");
+  assert.ok(mean(LIVES.map((l) => rubs(l.clean.at(-1).line, l.tune))) < 0.2);
+  assert.ok(LIVES.every((l) => l.learnt.length > 2), "it learns from what it did");
+});
+
+test("the critics throw out what is planted", () => {
+  const known = haunts(seed), worn = wear(["sinks", ["hole", "tune", 5, 3], 2, 3]);
+  for (const [what, bad] of [["nothing", rest(16)], ["one bar and then nothing", seed.take(4).lasting(16)], ["one note over and over", notes`1:1/2`.loop(16)], ["a drill", notes`1:1/4 2:1/4 5:1/4 6:1/4`.loop(16)], ["it begins too late", rest(6).lasting(16).and(seed.filter((e) => e.at >= 6))]]) assert.ok(known(bad) < known(worn) - 0.5, `${what}: ${known(bad)} against ${known(worn)}`);
+  const sung = notes`5:2 6:2 | 7:2 8:2 | 9:1 8:1 7:2 | 6:1 5:1 5:2`, clean = heals(seed);
+  for (const [what, bad] of [["the seed itself", seed], ["leaps", notes`1:1 9:1 0:1 10:1`.loop(16)], ["one note", notes`5:1`.loop(16)], ["holes", sung.filter((e) => e.at % 4 === 0)], ["a step beside the seed", seed.up(1)]]) assert.ok(clean(bad) < clean(sung) - 0.3, `${what}: ${clean(bad)} against ${clean(sung)}`);
+  const beat = hits({ kick: "X-----x---X-----", hat: "x-x-x-x-x-x-x-x-" }).loop(16);
+  assert.ok(stands(beat, beat));
+  for (const bad of [rest(16), beat.filter((e) => e.at >= 1), beat.take(4).lasting(16), beat.fast(2).loop(16)]) assert.ok(!stands(beat, bad));
+});
+
+test("nothing is lost: somebody else has it", () => {
+  for (const { tune, worn } of LIVES) for (const { line } of worn) {
+    const gone = lost(tune, line);
+    assert.ok(tune.events.every((e) => [...gone.events, ...line.events].some((o) => o.at.is(e.at))));
+    assert.ok(gone.events.every((e) => !line.events.some((o) => o.at.is(e.at))));
+    const { struck, low } = blows(tune, line);
+    assert.equal(struck.events.length, low.events.length);
+    assert.deepEqual(silences(low), []);
+    assert.ok(inGaps(line, tune).events.every((e) => !line.events.some((o) => o.at < e.at.plus(e.dur) && o.at.plus(o.dur) > e.at)));
+  }
+});
+
+test("the drums wear as the tune did, and still can be walked to", () => {
+  const beat = hits({ kick: "X-----x---X-----", snare: "--------X-------", hat: "x-x-x-x-x-x-x-x-" }).loop(16);
+  const after = LIVES.map(({ worn }) => follows(worn, 5, beat));
+  for (const x of after) assert.ok(x === beat || stands(beat, x));
+  assert.ok(after.filter((x) => unlike(x, beat) > 0.1).length > 40);
+});
+
+test("each word of a spell begins with the whole word before it, and is longer", () => {
+  assert.deepEqual(words({ a: "ab", b: "a" }, 5), ["a", "ab", "aba", "abaab", "abaababa"]);
+  const spells = Array.from({ length: 100 }, (_, i) => spell(random(`spell/${i}`)));
+  for (const { rules, letters } of spells) {
+    const all = words(rules, 7);
+    all.slice(1).forEach((w, i) => assert.ok(w.startsWith(all[i]) && w.length > all[i].length, all.join(" ")));
+    assert.ok(all[6].length >= 8 && all[6].length <= 40, all[6]);
+    for (const w of all) for (const said of [w, backwards(w)]) { const line = chanted(said, letters); assert.ok(line.len.is(16) && line.events.every((e) => e.at.plus(e.dur) <= 16)); }
+  }
+  assert.ok(new Set(spells.map((s) => JSON.stringify(s))).size > 85);
+});
+
+test("a hundred songs end in a hundred places, and the seed is heard beside what became of it, once", () => {
+  const ends = new Set();
+  for (let n = 1; n <= 100; n++) {
+    const s = song(n), both = s.sections.filter((x) => x.name === "both of them"), seconds = s.sounding / 48000;
+    assert.equal(both.length, 1, `song ${n}`);
+    assert.ok(seconds >= 80 && seconds <= 240, `song ${n} lasts ${seconds} s`);
+    const [clean, hook] = ["born", "hook"].map((who) => s.events.filter((e) => e.p === s.players.indexOf(who) && e.f >= both[0].f && e.f < both[0].f + both[0].n));
+    assert.ok(clean.length && hook.length, `song ${n}`);
+    ends.add(clean.map((e) => e.midi).join());
+  }
+  assert.ok(ends.size >= 98, `${ends.size} ends`);
+});
