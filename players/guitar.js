@@ -225,9 +225,9 @@ export class Amp {
 
 const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
-  thall: { gain: 20, tight: 92, boost: 6, mids: 1.5, bite: 0, body: 1.5, honk: -2.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065 },
+  thall: { gain: 20, tight: 92, boost: 6, mids: 1.5, bite: 0.5, body: 0.7, thump: 1, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065 },
   // The other guitarist, bigger and scooped.
-  wall: { gain: 24, tight: 72, boost: 4, mids: -2, bite: -2, body: 1.8, honk: -3, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, thud: 0.6, place: 0.065 },
+  wall: { gain: 24, tight: 72, boost: 4, mids: -1, bite: -1, body: 0.9, thump: 1.5, honk: -1, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, thud: 0.6, place: 0.065 },
   // Black metal: thin, cold, much top and no floor.
   black: { gain: 12, tight: 210, boost: 5, mids: -5, bite: 1, body: 0.3, box: 130, thump: -3, honk: -2, cone: 4, top: 6200, palm: 0.4, bright: 0.95, ring: 7, shut: 0.04, thud: 0.1, place: 0.06 },
   // Sludge: a dark string into all the gain there is, slow to stop.
