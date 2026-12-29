@@ -89,7 +89,7 @@ const KINDS = {
       // They sing it at each other; then each takes up the other's, and those who stood by and hummed have the words.
       all: (t) => ({ name: "the oldest and the newest", heat: 1, over: full.way, key: last, sings: "first", march: loud(t), first: join(full.old, full.young), second: join(full.young, full.old), choir: full.way.loop(16 * meter).how({ open: [-1, -0.9, -0.5, 0.6, 0.6] }), pipes: full.way, low: placed(t.figures.low, full.way, { low: true }), bell: every(full.way, T ? 2 : 4), harp: join(rest(8 * meter), placed(t.figures.hand, full.way)) }),
       going: (t) => ({ name: "going by", heat: 0.4, march: thin(t), over: full.way, first: closing(full), low: roots(full.way), sweep: { march: [0.8, 0.3], first: [0.8, 0.35], low: [0.8, 0.4] }, pace: [1, 0.86] }),
-      door: (t) => ({ name: "the door is shut", heat: 0.36, bell: every(t.way, 4), pipes: t.way.take(3 * meter).lasting(4 * meter), harp: t.tune.skip(4 * meter), march: hits({ tamtam: "X" }, 4 * meter), pace: [0.9, 0.6] }),
+      door: (t) => { const way = t.way.skip(4 * meter); return { name: "the door is shut", heat: 0.36, over: way, bell: every(way, 4), pipes: way.take(3 * meter).lasting(4 * meter), harp: t.tune.skip(4 * meter), march: hits({ tamtam: "X" }, 4 * meter), pace: [0.9, 0.6] }; },
     };
     return {
       meter, bpm,
@@ -122,7 +122,11 @@ const KINDS = {
     /** As many strokes as verses there have been. */
     const count = () => { verse++; return home(hits({ x: "X-------".repeat(Math.min(6, verse)).padEnd(128, "-") }).short(6)); };
     const scenes = {
-      bell: (t, n) => (t === life.at(-1) || n ? { name: "nobody", heat: 0.38, bell: every(t.way, 4), drone: t.roots, monks: life.at(-1).tune.skip(16), pace: [0.9, 0.7] } : { name: "one bell", heat: 0.38, bell: every(t.way, 4), drone: t.roots }),
+      bell: (t, n) => {
+        if (t !== life.at(-1) && !n) return { name: "one bell", heat: 0.38, bell: every(t.way, 4), drone: t.roots };
+        const way = t.way.skip(16);
+        return { name: "nobody", heat: 0.38, over: way, bell: every(way, 4), drone: roots(way), monks: t.tune.skip(16), pace: [0.9, 0.7] };
+      },
       alone: (t) => ({ name: "somebody, alone", heat: 0.38, sings: "song", song: t.tune.take(16) }),
       chant: (t) => ({ name: "the chant", heat: 0.5, sings: "monks", monks: t.tune, bell: count(), drone: t.roots }),
       hollow: (t) => ({ name: "hollow", heat: 0.58, sings: "above", above: t.tune, monks: t.tune.up(-3), drone: t.roots, bell: count() }),
@@ -138,7 +142,7 @@ const KINDS = {
       // It begins with their mouths shut: only when all are there does one hear that it has words.
       tenor: (t) => {
         const { old, young, way } = met(chant.fast(1 / 2), join(t.tune, t.tune), modeOf(t.key), meter), second = (line) => join(rest(32), line.skip(32));
-        return { name: "the old chant, slow as stone, and the new one over it", heat: 1, over: way, sings: "song", monks: old.how({ open: [-1, -1, -0.5, 0.3, 0.7] }), song: young, above: second(beneath(young, way)), breath: second(young.octave(1).loud(0.6)), pipes: way, drone: roots(way), bell: every(way, 2), hand: placed(t.figures.hand, way), drum: join(rest(32), t.beat.loop(32)), great: home(hits({ x: "X" }, 32)) };
+        return { name: "the old chant, slow as stone, and the new one over it", heat: 1, over: way, sings: "song", monks: old.how({ open: [-1, -1, -0.5, 0.3, 0.7] }), song: young, above: second(beneath(young, way)), breath: second(young.octave(1).loud(0.6)), pipes: way, drone: roots(way), bell: every(way, 2), hand: placed(t.figures.hand, way), drum: join(rest(32), t.beat.loop(32)), great: home(hits({ x: "X" }, 32)).short(1 / 8) };
       },
     };
     return {

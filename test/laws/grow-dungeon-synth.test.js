@@ -143,3 +143,10 @@ test("a song makes rules of its own and goes by them, and two songs have not the
   assert.deepEqual(far.to[3], ["one of", 3, -2]);
   assert.equal(strayed(RULES.trades), null);
 });
+
+test("a song ends on the chord its tune ends on", () => {
+  for (let n = 1; n <= 60; n++) {
+    const made = write(dungeonSynth, `dungeon-synth/${n}`), last = [...made.form({ rand: random("x") })].at(-1), beats = made.meter * last.bars;
+    assert.equal(soundsAt(last.over, mod(beats - 1, last.over.len)).chord[0], 1, `${n}: ${last.name}`);
+  }
+});
