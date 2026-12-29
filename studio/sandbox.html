@@ -19,12 +19,12 @@ const link = (path, text) => URL.createObjectURL(new Blob([text.replace(/^(\s*(?
 })], { type: "text/javascript" }));
 
 /** A worker for a song; from then on it and the page speak through `port`. */
-function open({ id, name, code, seed }, port) {
+function open({ id, name, code, seed, writes }, port) {
   try {
     const url = link(`songs/${name}.js`, code);
     const worker = new Worker(module("engine/worker.js"), { type: "module" });
     workers.set(id, worker);
-    worker.postMessage({ url, seed }, [port]);
+    worker.postMessage({ url, seed, writes }, [port]);
   } catch (e) { port.postMessage({ fault: e.message }); }
 }
 

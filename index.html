@@ -32,12 +32,18 @@
   </div>
   <main>
     <div class="bar">
+      <div id="tabs" role="group" aria-label="Which text is shown">
+        <button data-tab="song" type="button">This song</button><button data-tab="genre" type="button">The genre</button>
+      </div>
+      <p id="which"></p>
+    </div>
+    <div class="bar">
       <p id="say" role="status">Play it, then change the text: you hear it from the next bar.</p>
       <button id="revert" type="button" hidden>Undo my changes</button>
     </div>
     <div id="editor"><div class="sheet">
       <pre id="shown" aria-hidden="true"></pre>
-      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="The song's text"></textarea>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="which" aria-label="The text"></textarea>
     </div></div>
   </main>
 </div>

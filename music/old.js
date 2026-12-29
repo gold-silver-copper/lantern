@@ -157,7 +157,7 @@ export function stepped(way, says, meter) {
     else if (c === "-") { if (last) last.dur = last.dur.plus(step); }
     else {
       const degree = c === ">" ? root(Number(at.plus(step))) - 1 : root(Number(at)) + Number(c) - 1;
-      events.push(last = { at, dur: step, degree, vel: i ? 0.66 : 0.8, src: { text: says, from: i, to: i + 1 } });
+      events.push(last = { at, dur: step, degree, vel: i ? 0.66 : 0.8, src: { by: "stepped", text: says, from: i, to: i + 1 } });
     }
   }
   return phrase(events, way.len);

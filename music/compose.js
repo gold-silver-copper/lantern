@@ -170,10 +170,12 @@ export function riffs(rand, { long = rand.pick(5, 6, 7, 9, 10, 11, 13), air = 0.
   return riff(`${three.replace(/(.{16})/g, "$1 ")}${end}`);
 }
 
+/** A stroke is as long as a stroke, whatever it goes with. */
+const STROKE = q(1 / 4);
 /** The feet of a riff: a kick wherever the low string is struck. */
-export const stomped = (line) => line.map(({ at, dur, src, degree, semis = 0, vel }) => (degree === undefined || semis > 12 ? null : { at, dur, src, hit: "kick", vel: Math.max(0.6, vel) }));
+export const stomped = (line) => line.map(({ at, src, degree, semis = 0, vel }) => (degree === undefined || semis > 12 ? null : { at, dur: STROKE, src, hit: "kick", vel: Math.max(0.6, vel) }));
 /** The kick strikes where a bass is struck hard. */
-export const kicked = (line) => line.filter((e) => e.hard).map(({ at, dur, src }) => ({ at, dur, src, hit: "kick", vel: 0.95 }));
+export const kicked = (line) => line.filter((e) => e.hard).map(({ at, src }) => ({ at, dur: STROKE, src, hit: "kick", vel: 0.95 }));
 
 /** Turns taken: `trade(["a", x], ["b", y])` is a line for each, silent while another has it. */
 export function trade(...turns) {
