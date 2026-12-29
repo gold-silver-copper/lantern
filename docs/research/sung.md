@@ -32,7 +32,7 @@ zenodo.org/records/1193957, CC BY 4.0), the shriek and the growl to EMVD (CC BY
   *Used:* false folds closing on every second pulse; breath torn by them. *Not used:* every third.
 - **M. Tailleur and others (2024), EMVD dataset**. [arXiv 2406.17732](https://arxiv.org/abs/2406.17732), recordings CC BY 4.0.
   27 singers, clear and in four distorted techniques; the partials of the clear voice are wholly altered in the others.
-  *Used:* shriek and growl are fitted to the odd-numbered singers and judged by the even ones, as far off as this (dB; one of those from the nearest other: 7.8 and 7.4): shriek 12.0 before, 10.8 now; growl 11.1 before, 11.2 now, but nearer in how rough, how noisy and how bright it is.
+  *Used:* shriek and growl are fitted to the odd-numbered singers and judged by the even ones, as far off as this (dB; one of those from the nearest other: 7.8 and 7.4): shriek 12.0 before, 10.8 now; growl 11.1 before and now. In how rough, how noisy and how bright they are: shriek 15.3 off before, 9.9 now; growl 15.0 before, 10.9 now. (The fit's own run gave the shriek 7.9. Since then its numbers were rounded and the false folds' clock mended; which of them moved it was not measured apart. Either sends a scream down another course of chances, so part of the 7.9 was luck.)
 - **V. Kalbag, A. Lerch (2022), Scream detection in heavy metal music**. [arXiv 2205.05580](https://arxiv.org/abs/2205.05580).
   Sorts screams into high, mid and low fry and layered. *Not used:* its music has instruments in it.
 - **J. Engelberg, J. Schwartz, H. Gouzoules (2021), The emotional canvas of human screams**, PeerJ 9. [doi.org/10.7717/peerj.10990](https://doi.org/10.7717/peerj.10990).
