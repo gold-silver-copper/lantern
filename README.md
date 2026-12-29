@@ -45,7 +45,7 @@ in the player's file says what its numbers rest on.
 
 A song names its players and yields its sections; a phrase goes round until its
 section is over. `hits`, `notes` and the rest are described in
-`music/phrase.js`, what writes tunes, riffs, hats and 808s in
+`music/phrase.js`, what writes riffs, hats and 808s in
 `music/compose.js`, the players in `players/`. A player of your own is
 `player(({ rate, bpm }) => ({ note(event), run(L, R, from, to) }), strip)`.
 

@@ -1,9 +1,9 @@
-// What a heavy band writes with: riffs that have a gesture of their own, tunes
-// that ache, drummers who listen, a bass that goes somewhere, screams in phrases.
+// What a heavy band writes with: strokes that bend, tunes that ache, beats that are
+// kept, a bass that goes somewhere, screams in phrases.
 
 import { best, RHYTHMS, steps } from "./compose.js";
 import { against, pitches, written } from "./counterpoint.js";
-import { chordAt, hits, inBars, join, noted, onto, rest, riff, stack } from "./phrase.js";
+import { chordAt, hits, inBars, join, noted, onto, riff } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
 import { least, mod, q } from "./time.js";
 
@@ -33,80 +33,6 @@ export function strokes(text) {
     return { ...e, src: { ...e.src, by: "strokes", text }, ...(bend && { bend }), ...(goes.endsWith("~") && { slide: true }) };
   });
 }
-const inFours = (text) => text.replace(/(.{16})(?=.)/g, "$1 ");
-
-/** The gesture a riff is known by, four sixteenths, and what it grows to each time it is said again. */
-export const SIGNS = {
-  // A string pulled further every time.
-  pull: ["0--^", "1--^", "3--_", "V---"],
-  // An answer from ever higher up the neck.
-  neck: ["0-1-", "0-6-", "0-c-", "0-s-"],
-  // Slid home from further off.
-  slide: ["1-~0", "3-~0", "6-~0", "c-~0"],
-  // A stroke, and a small cold bell over it.
-  chime: ["0.c.", "0.d.", "0.i.", "0-s."],
-  // A burst with ever more to it.
-  burst: ["0-xx", "0-00", "0-01", "1000"],
-  // Two half steps rubbed together, and then the wrong one stays.
-  rub: ["0-10", "0-1-", "01--", "1---"],
-  // A hole where a stroke was.
-  hole: ["0-0-", "0-..", "0...", "...."],
-};
-/** What a hand does in so many sixteenths, and how many of them it strikes. */
-const HANDS = {
-  quick: { struck: 0.72, 1: ["x", "x", "0", "."], 2: ["xx", "0.", "0x", "x.", "0-"], 3: ["0--", "0.x", "xx0", "x.0", "..x"], 4: ["0---", "0-x.", "0..x", "xx0-", "0.xx"] },
-  // Every stroke is left to be heard.
-  slow: { struck: 0.3, 1: ["-", "-", "."], 2: ["--", "--", "..", "0-"], 3: ["---", "0--", "0--", "..."], 4: ["----", "0---", "0---", "0-..", "...."] },
-};
-/** What a cell does after its gesture: so many sixteenths, about `air` of them silence. */
-function tail(rand, long, air, hand) {
-  const draw = () => {
-    let text = "";
-    while (text.length < long) {
-      const n = Math.min(long - text.length, rand.pick(1, 2, 3, 3, 4));
-      text += text && rand.chance(air) ? ".".repeat(n) : rand.pick(hand[n]);
-    }
-    return text;
-  };
-  return best(30, draw, (text) => {
-    const part = (what) => (text.match(what)?.length ?? 0) / long;
-    return -4 * Math.abs(part(/[0x]/g) - hand.struck * (1 - air)) - 5 * Math.abs(part(/\./g) - air) + (/xx|0x|x0/.test(text) ? 0.4 : 0) - (/xxxxx/.test(text) ? 1 : 0);
-  });
-}
-
-/** How the fourth bar asks, and how the eighth lands: often nothing first, and then all of it. */
-const ASKS = ["0---0---0---....", "0-.0-.0-.0-.1---", "6---3---1---0---", "0-------0-0-0-0-", "xx0-xx0-xx0-1--^", "0---....1---0---", "0-0-....0-0-1---", "8---7---1-------"];
-const LANDS = ["0-------........", "........0---V---", "0---1---0---V---", "0-0-0-......v---", "....0-----..V---", "0--^....V-------", "0-..0-..0-------", "1---0-----......", "........xx0-----", "0---....s-------"];
-/** How often a cell comes round in three bars, and how long it is each time. */
-const LEANS = {
-  // In a length of its own, across the bar lines, until the turn cuts it off.
-  over: (long) => Array(Math.ceil(48 / long)).fill(long),
-  // Sooner and sooner.
-  closing: (long) => (long > 9 ? [16, 11, 8, 6, 4, 3] : [11, 9, 8, 7, 5, 4, 4]),
-  // In plain time, and only its last goes over.
-  plain: () => [16, 16, 8, 8],
-  // Two of its own and one cut short, as one counts seven.
-  limping: (long) => [long, long, 16 - (long % 8), long, long, long, long],
-};
-/**
- * A riff of eight bars: `riff.said(k)` is how it goes the `k`th time, when its
- * gesture has grown. It leans across three bars and is asked in the fourth; then
- * again, and what it lands on is the heaviest thing in it. One place at the end of
- * its cell is not the open string: that is what one hums. It turns otherwise than
- * the riff it is `not`; a `slow` hand leaves its strokes to ring.
- */
-export function gesture(rand, { long, air = 0.3, sign, lean = rand.pick("over", "over", "closing", "plain", "limping"), slow = false, not = {} }) {
-  const text = tail(rand, Math.max(long, 16) - 4, air, HANDS[slow ? "slow" : "quick"]);
-  const hummed = Math.max(0, text.slice(0, long - 4).search(/[0x][-.]*$/));
-  const rest = text.slice(0, hummed) + rand.pick("1", "3", "6") + text.slice(hummed + 1);
-  const [ask, land] = [ASKS.filter((x) => x !== not.ask), LANDS.filter((x) => x !== not.land)].map((all) => rand.pick(all));
-  const four = (k, end) => {
-    const cell = SIGNS[sign][Math.min(3, k)] + rest;
-    const three = LEANS[lean](long).map((n) => cell.slice(0, n)).join("").padEnd(48, "-").slice(0, 48);
-    return strokes(inFours(three + end));
-  };
-  return { lean, ask, land, said: (k = 0) => join(four(k, ask), four(k && k + 1, land)) };
-}
 
 /** What stands on its own in a bar: its first stroke, what is left to ring, what is bent. */
 const heft = (e) => (e.at.n === 0 ? 4 : 0) + (e.at % 2 === 0 ? 1.5 : e.at % 1 === 0 ? 0.6 : 0) + Math.min(2, Number(e.dur)) * 0.6 + (e.bend ? 1.2 : 0) + (e.semis ? 1 : 0) - (e.mute ? 2 : 0);
@@ -118,60 +44,13 @@ export const gutted = (line, keep, ring = 3 / 2) => join(line.bars().map((bar) =
     return { ...e, vel: 1, dur: least(q(ring), next.minus(e.at)) };
   });
 }));
-/** The breakdown of a riff: its first two bars in plain time, always struck on one, over and over, and how it lands. */
-export function broken(line, keep, ring) {
-  const [a, b, , asks] = gutted(line, keep, ring).bars();
-  return join(a, b, a, asks, a, b, a, line.bars()[7]);
-}
-/** Two guitars that finish each other's bars. */
-export const shared = (line) => [0, 1].map((k) => join(line.slices(16).map((cut, i) => (i % 2 === k ? cut : rest(cut.len)))));
 /** A riff on the roots of chords, wherever they go. */
 export const follows = (line, way) => line.map((e) => ({ ...e, degree: chordAt(way, Number(e.at))[0] }));
 /** What the bass has of a riff: all of it, but never up the neck. */
 export const floor = (line) => line.map(({ tone, ...e }) => (e.semis > 12 ? { ...e, semis: 0, bend: 0, vel: 0.9 } : e));
-/** Broken off sooner and sooner: four times half a riff's first two bars, four times half of that, and on. */
-export const closing = (line) => join([4, 2, 1, 1 / 2].map((beats, i) => line.take(beats).loop(4).loud(0.7 + (0.3 * i) / 4)));
 
 // ---- Who drums to a riff ----
 
-/** What a drummer says as a riff turns. */
-const RUNS = [
-  hits({ snare: "xoxX" }),
-  hits({ tom: "xx--", floor: "--xx" }),
-  hits({ snare: "X--X--X-", floor: "-xx-xx-x" }),
-  hits({ snare: "xxx---------", tom: "---xxx------" }, 1 / 6),
-  hits({ snare: "X-xx----", tom: "----xx--", floor: "------xX" }),
-  hits({ tom: "x-x-----", floor: "----x-xx", snare: "-x-x-x--" }),
-  hits({ snare: "xxxxxxxx", crash: "------X-" }),
-  hits({ snare: "X-----X-", china: "X-----X-" }),
-  hits({ snare: "3-3-", floor: "-x-x" }),
-];
-/**
- * A drummer to a riff. The feet are the riff's own; the hands keep the bar, touch
- * the snare where the riff is still, strike a plate with what it bends or lets
- * ring up the neck, and have something to say as it turns. `top` is what the
- * right hand has in a bar, or "riff": then it goes with the guitars too.
- */
-export function drummer(rand, line, { snare = "--------X-------", top = "x---x---x---x---", hand = "ride", ghosts = 3, accent = "china", runs = true } = {}) {
-  const quiet = rand.shuffle([2, 3, 5, 6, 7, 10, 11, 13, 14, 15]).slice(0, ghosts);
-  const [small, large] = [rand.pick(RUNS), rand.pick(RUNS)];
-  const turn = (b) => (b % 8 === 7 ? large : b % 4 === 3 && small.len <= 1 ? small : rest(0));
-  return join(line.bars().map((bar, b) => {
-    const struck = new Set(bar.events.map((e) => Math.floor(e.at * 4)));
-    const touched = [...snare].map((c, i) => (c === "-" && quiet.includes(i) && !struck.has(i) && snare[i - 1] !== "X" ? "o" : c)).join("");
-    const along = (test) => Array.from({ length: 16 }, (_, i) => (bar.events.some((e) => !e.mute && e.at * 4 === i && test(e)) ? "x" : "-")).join("");
-    const hands = stack(
-      hits({
-        snare: touched,
-        [hand]: top === "riff" ? along(() => true) : top,
-        ...(accent !== hand && { [accent]: along((e) => e.semis > 5 || e.bend || (e.semis && e.dur >= 1)) }),
-      }),
-      b % 8 === 0 && hits({ crash: "X" }, 4),
-    );
-    const run = runs ? turn(b) : rest(0);
-    return stack(join(hands.take(4 - run.len), run), feet(bar));
-  }));
-}
 /** A kick wherever a low string is struck. */
 export const feet = (line) => line.map(({ at, src, semis = 0, vel, mute }) => (semis > 15 ? null : { at, dur: q(1 / 4), src, hit: "kick", vel: mute ? 0.72 : Math.max(0.85, vel) }));
 

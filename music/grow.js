@@ -11,7 +11,7 @@
 // Whatever is written is a line as long as the first and ends: a move cannot
 // fail, only be a bad idea, and which ideas are kept is up to `good`.
 
-import { Phrase, chordAt, join, onto, rest, stack } from "./phrase.js";
+import { Phrase, chordAt, join, onto, stack } from "./phrase.js";
 import { mod } from "./time.js";
 
 /** So many beats from the start put last. */
