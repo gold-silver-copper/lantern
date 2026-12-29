@@ -202,9 +202,9 @@ class Blower {
     // (A finger off its hole and on again: a fourth or so up, for a twentieth of a second.)
     if (now.flick && s < 0.045) bent += 5;
     if (e.tone === "fall") {
-      // Off the note and down, from one of the tube's own notes to the next, the breath going too.
-      const x = clamp((s - Math.max(0.09, (now.long / rate) * 0.45)) / 0.42, 0, 1.3), y = 9 * x * x;
-      bent -= y - 0.12 * Math.sin(6.2832 * y); blown *= 1 - 0.55 * x;
+      // Down some three semitones in as many tenths of a second, slowly at first, and by then it is gone (22 falls of a trombone, VSCO 2).
+      const x = clamp((s - Math.max(0.1, (now.long / rate) * 0.5)) / 0.3, 0, 1.12);
+      bent -= 2.9 * x ** 1.5; blown *= 1 - 0.9 * x ** 1.6;
     }
     if (e.tone === "flutter") {
       // A rolled tongue shuts the breath off some 25 times a second, and never quite evenly.
