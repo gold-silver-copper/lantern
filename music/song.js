@@ -90,7 +90,9 @@ export function perform(made, rate = 48000) {
     return Math.round(straight(pair + bent / 2));
   };
 
-  for (const said of made.form({ rand: random(`${made.seed}/form`) })) {
+  // (A form may draw from the chance its song was written with: it is written anew each time, or a second telling would be another.)
+  const form = made.anew?.() ?? made.form;
+  for (const said of form({ rand: random(`${made.seed}/form`) })) {
     const { bars = 4, heat = 0.7, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said;
     const key = readKey(said.key ?? made.key);
     const where = `section ${sections.length + 1}${name && ` (${name})`}`;
@@ -167,5 +169,5 @@ export function perform(made, rate = 48000) {
 export function write(exported, seed) {
   const made = typeof exported === "function" ? exported(random(seed)) : exported;
   if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
-  return typeof exported === "function" ? Object.freeze({ ...made, seed }) : made;
+  return typeof exported === "function" ? Object.freeze({ ...made, seed, anew: () => exported(random(seed)).form }) : made;
 }

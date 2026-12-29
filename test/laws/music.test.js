@@ -60,6 +60,8 @@ test("the same seed is the same song, and another is another", async () => {
   for (const g of GENRES) {
     const [a, b, c] = [perform(await of(g, 5)), perform(await of(g, 5)), perform(await of(g, 6))];
     assert.deepEqual(view(a), view(b));
+    const once = await of(g, 5);
+    assert.deepEqual(view(perform(once)), view(perform(once)), `${g} is the same song when it is told again`);
     assert.notDeepEqual(view(a).lit, view(c).lit);
     const made = await of(g, 5);
     const [x, y] = [played(made, 3, a.sections[2].f), played(made, 3, a.sections[2].f)];
