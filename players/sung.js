@@ -223,8 +223,9 @@ function person(rate, joins, how) {
   // Nobody's mouth is another's: each of its rings a little off, and all of them by its length.
   // (People who sing together read one gesture, each in his own time: up to a tenth of a second behind.)
   const behind = 0.005 * how.loose * own(id, 28) * rate;
-  // (And where each goes when they come apart: semitones off, how lazily he follows, to which vowel.)
-  const place = 2.4 * (2 * own(id, 30) - 1), lazy = drawn(32, 3, 14), other = mouth["aeiou"[Math.floor(5 * own(id, 31))]];
+  // (And where each goes when they come apart: semitones off, how lazily he follows, to which vowel. Places by the
+  // golden cut of who he is: people who stand together never crowd on one side, as they do when it is drawn.)
+  const place = 2.6 * (2 * ((id * 0.618034) % 1) - 1), lazy = drawn(32, 3, 14), other = mouth["aeiou"[Math.floor(5 * own(id, 31))]];
   const strays = (which) => 1 + 0.06 * how.spread * (own(id, which) - 0.5);
   const rings = Array.from({ length: 5 }, (_, k) => ({ shift: strays(10 + k) / (how.size * strays(1)), wide: mouth.wide[k], aim: 0, f: 0, to: 0, g: 0, b: 0, c: 0, y1: 0, y2: 0 }));
   const collar = new Biquad(rate, "peak", 3000, 1.4), nasal = new Biquad(rate, "peak", 900, 1.6), hiss = new Svf(rate);
@@ -281,7 +282,8 @@ function person(rate, joins, how) {
   function sing(e, said, then) {
     const joined = follows(e), tied = joined && (last.slide || Math.abs(last.midi - e.midi) >= 0.05), fresh = !busy;
     count++;
-    const today = (which) => 2 * own(id * 17 + count, which) - 1;
+    // (`today` goes by how many notes he has sung, `here` by the note itself: the same for who jumps to it.)
+    const today = (which) => 2 * own(id * 17 + count, which) - 1, here = (which) => own(id * 17 + ((e.f + e.n) % 9973), which);
     glide.goal = hz(e.midi + off);
     note = {
       n: e.n, bend: e.bend ?? 0, how: e.how ?? {}, breaks: 0, leaps: 0, whisper: e.tone === "whisper" ? 1 : how.whisper,
@@ -291,8 +293,8 @@ function person(rate, joins, how) {
     for (const name in ask) if (fresh || !(name in note.how)) ask[name] = asks(note.how[name], 0);
     // (Read as it begins, as one feels it coming; a short note has no room for it.)
     const cracks = asks(note.how.cracks, 0);
-    if (own(id * 17 + count, 11) < cracks && e.n > 0.3 * rate) { note.breaks = Math.min(0.35 * e.n, drawn(33, 0.15, 0.3) * rate); note.leaps = 4 + 6 * cracks; }
-    wait = fresh ? Math.round(Math.round(how.late * rate) * (1 + 0.4 * today(4)) * (1 - up(-ask.apart))) + Math.round(Math.min(0.6 * rate, 0.5 * e.n) * up(ask.apart) * own(id * 17 + count, 12)) : 0;
+    if (here(11) < cracks && e.n > 0.3 * rate) { note.breaks = Math.min(0.35 * e.n, drawn(33, 0.15, 0.3) * rate); note.leaps = 4 + 6 * cracks; }
+    wait = fresh ? Math.round(Math.round(how.late * rate) * (1 + 0.4 * today(4)) * (1 - up(-ask.apart))) + Math.round(Math.min(0.6 * rate, 0.5 * e.n) * up(ask.apart) * here(12)) : 0;
     // (How much stays of the folds' hold, the breath and the vibrato: out of silence, in one breath, and struck again.)
     const [holds, breathes, swings] = fresh ? [0, 0, 0] : tied ? [1, 1, 0.6] : [0.25, 0.6, 0.3];
     caught *= holds; press *= breathes; glide.deep *= swings;
@@ -353,7 +355,7 @@ function person(rate, joins, how) {
     if (t > note.waits * (1 - 0.6 * up(rock))) glide.deep = near(glide.deep, (rock > 0 ? note.deep + rock * (0.25 + 0.5 * note.deep) : note.deep * (1 + rock)) * (1 + 3 * wander) * (1 - 0.8 * close), grows);
     const sway = glide.sways(often * (1 + uneven * 4 * unrest) * seconds);
     const restless = shakes * (1 - 0.8 * close);
-    let semis = glide.deep * sway - under + restless * 3 * unrest + restless * 1.2 * (sine(drift[0]) + sine(drift[1])) + note.bend * clamp((t / note.n - 0.3) / 0.6, 0, 1) + 2 * ask.pitch + cloud * (place + 0.7 * sine(drift[0])) - close * off;
+    let semis = glide.deep * sway - under + restless * 3 * unrest + restless * 1.2 * (sine(drift[0]) + sine(drift[1])) + note.bend * clamp((t / note.n - 0.3) / 0.6, 0, 1) + 2 * ask.pitch + cloud * (place + 0.5 * sine(drift[0])) - close * off;
     // (Broken into its upper register a voice is thin: the folds only touch.)
     const thin = !life && crack > 0 ? 1 : 0;
     if (life) semis += lives(); else if (thin) { crack -= seconds; semis += jump; }
@@ -486,6 +488,8 @@ const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, sco
   const singers = people.map((his) => ({ ...PLAIN, ...his })).map((his) => person(rate, touch, { ...his, vibrato: vibrato * his.vibrato, scoop: scoop * his.scoop, breath: breath * his.breath, effort: effort ?? his.effort }));
   const score = new Map(), seen = { pitch: 0, mouth: 0 };
   let count = 0;
+  /** A note by its end and its pitch: so it is known again when one jumps into it. */
+  const key = (e) => `${e.f + e.n} ${e.midi}`;
   const word = (e, i) => (e.tone && e.tone !== "whisper" && says(e.tone)) || all[i % all.length];
   return {
     seen, score, people: singers,
@@ -493,15 +497,15 @@ const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, sco
       // Notes of one moment say the same; a note slid into goes on with what was said, unless it has a word of its own.
       let last = null;
       for (const e of events) {
-        if (last?.f === e.f) continue;
+        if (last?.f === e.f) { score.set(key(e), last); continue; }
         const held = !!last?.slide && last.f + last.n >= e.f - touch;
         const goes = held && !e.tone, now = { ...e, held, goes, said: goes ? last.said : word(e, held ? 0 : count++) };
         if (last) last.next = now;
-        score.set(e.f, now); last = now;
+        score.set(key(e), now); last = now;
       }
     },
     note(e) {
-      const { said, goes, next } = score.get(e.f) ?? { said: word(e, count++) };
+      const { f, said, next, ...was } = score.get(key(e)), goes = was.goes || f !== e.f;
       // (Over notes slid into one another a syllable begins once, stays on its vowel, and ends once.)
       const end = said.at(-1), last = goes ? { on: [], vowels: end.vowels.slice(-1), off: end.off } : end;
       const sung = [...(goes ? [] : said.slice(0, -1)), next?.goes ? { ...last, off: [] } : last];

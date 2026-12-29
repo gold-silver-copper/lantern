@@ -112,7 +112,7 @@ test("words go round note by note, a slide keeps its syllable, a chord says one"
   const inst = singer("alto", { words: ["ma", "ri", "a"] }).make({ rate: RATE, bpm: 120 });
   const e = [0, 1, 2, 3].map((k) => ({ f: k * 4800, n: 4800, midi: 60 + k, vel: 0.7, slide: k === 0 }));
   inst.ready([...e, { ...e[3], midi: 67 }]);
-  assert.deepEqual(e.map((x) => inst.score.get(x.f).said[0].vowels[0]), ["a", "a", "i", "a"]);
+  assert.deepEqual(e.map((x) => inst.score.get(`${x.f + x.n} ${x.midi}`).said[0].vowels[0]), ["a", "a", "i", "a"]);
 });
 
 test("over notes slid into one another a syllable begins once and ends once, and each syllable is sung", () => {
@@ -130,6 +130,16 @@ test("over notes slid into one another a syllable begins once and ends once, and
   assert.ok(two.s(0.4, 0.5) > 2, "the second syllable is not begun");
   assert.ok(rms(two.x, 0.65, 0.95) > 0.6 * rms(two.plain, 0.65, 0.95), "the second syllable stays on its consonant");
 });
+
+test("who jumps into a held chord hears the word it was on, and all of it on the same", () => {
+  const inst = choir({ words: ["mo", "ri", "sa"] }).make({ rate: RATE, bpm: 120 }), at = 2 * RATE, said = [];
+  const chord = (f, n, ...midis) => midis.map((midi) => ({ f, n, midi, vel: 0.7 })), held = chord(RATE, 2 * RATE, 62, 69);
+  inst.ready([...chord(0, RATE, 60, 67), ...held, ...chord(3 * RATE, RATE, 60)]);
+  for (const who of inst.people) who.sing = (_, syllables) => said.push(syllables.map(({ on, vowels }) => [...on, ...vowels].join("")).join());
+  for (const e of held) inst.note({ ...e, f: at, n: e.f + e.n - at });
+  assert.deepEqual(said, new Array(6).fill("i"));
+});
+
 
 test("a whisper has no pitch, whoever whispers", () => {
   for (const of of [singer("alto"), choir(), scream("howl")]) {
