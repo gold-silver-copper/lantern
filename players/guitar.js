@@ -297,17 +297,17 @@ class Hold {
 const PLAIN = { stages: [20, 0.81], takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
-  thall: { gain: 20, tight: 92, boost: 6, mids: 1.5, bite: 0.5, body: 0.7, thump: 1, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065, trim: -10 },
+  thall: { mids: 1.03, bite: -1.45, body: 0.725, thump: 0.616, honk: 0.0211, cone: 4.33, top: 5890, gain: 13.4, tight: 92, boost: 12.2, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065, trim: -6, master: 0.71 },
   // The other guitarist, bigger and scooped.
-  wall: { gain: 24, tight: 72, boost: 4, mids: -1, bite: -1, body: 0.9, thump: 1.5, honk: -1, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, thud: 0.6, place: 0.065, trim: -9 },
+  wall: { mids: 0.158, bite: -2.27, body: 1, thump: 0.932, honk: -0.469, cone: 3.58, top: 5330, gain: 16.1, tight: 72, boost: 12.2, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, thud: 0.6, place: 0.065, trim: -5.5, master: 0.71 },
   // Black metal: thin, cold, much top and no floor.
-  black: { gain: 12, tight: 210, boost: 5, mids: -5, bite: 1, body: 0.3, box: 130, thump: -3, honk: -2, cone: 4, top: 6200, palm: 0.4, bright: 0.95, ring: 7, shut: 0.04, thud: 0.1, place: 0.06, trim: -7, cut: 110 },
+  black: { mids: -7.85, bite: -1.35, body: 0.899, thump: -1.55, honk: 4.95, cone: 0.891, top: 6200, gain: 8.04, tight: 210, boost: 12.2, box: 130, palm: 0.4, bright: 0.95, ring: 7, shut: 0.04, thud: 0.1, place: 0.06, trim: -1.5, cut: 110, master: 0.71 },
   // Sludge: a dark string into all the gain there is, slow to stop.
-  doom: { gain: 36, tight: 42, mids: 4, bite: -1.5, body: 1.2, box: 62, thump: 4, honk: 1, cone: 2.5, top: 4200, palm: 0.6, bright: 0.55, ring: 12, shut: 0.07, thud: 0.6, sings: 0.5, trim: -11, cut: 45 },
+  doom: { mids: 4.55, bite: -2.28, body: 1.14, thump: 4.49, honk: 1.53, cone: 2.76, top: 4280, gain: 24.1, tight: 42, box: 62, palm: 0.6, bright: 0.55, ring: 12, shut: 0.07, thud: 0.6, sings: 0.5, trim: -8.5, cut: 45, boost: 12.2, master: 0.71 },
   // An amp just past clean, that a soft hand cleans again. (Fitted to two rigs on one real guitar, FreePats' FSBS, CC0.)
-  crunch: { gain: 6.6, tight: 85, boost: 2.7, mids: -1, bite: 1.6, body: 0.72, thump: 3, honk: -3.9, cone: 3.5, top: 6500, master: 1.12, palm: 0.5, bright: 0.9, ring: 11, wear: 6, shut: 0.05, thud: 0.3, touch: 1.8, place: 0.062, trim: -8 },
+  crunch: { mids: -3.21, bite: -1.34, body: 1.03, thump: 1.67, honk: 1.13, cone: 3.11, top: 6680, gain: 4.42, tight: 85, boost: 12.2, master: 0.71, palm: 0.5, bright: 0.9, ring: 11, wear: 6, shut: 0.05, thud: 0.3, touch: 1.8, place: 0.062, trim: -4.5 },
   // One that sings over them.
-  lead: { gain: 18, tight: 170, mids: 3, honk: -1, cone: 2.5, top: 5200, palm: 0.4, bright: 0.65, ring: 14, shut: 0.05, takes: 1, sways: 0.0075, sings: 1, place: 0.085, from: 5, thud: 0, trim: -7.5, cut: 180, octave: 3, room: -10, echo: -14 },
+  lead: { mids: 1.17, bite: -0.753, body: 0.871, thump: 3.7, honk: 1.68, cone: 2.88, top: 5560, gain: 12.1, tight: 170, palm: 0.4, bright: 0.65, ring: 14, shut: 0.05, takes: 1, sways: 0.0075, sings: 1, place: 0.085, from: 5, thud: 0, trim: -4.5, cut: 180, octave: 3, room: -10, echo: -14, boost: 12.2, master: 0.71 },
 };
 /** Steel: its stiffness, thick and wound below, thin above, and more the shorter it is stopped. (Measured on FSBS and Guitar-TECHS: 2.3e-4 at C2, 1e-4 at A2, 4e-5 at D3 to B3.) */
 function steel(midi) {
