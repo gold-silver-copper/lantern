@@ -15,7 +15,7 @@ No runtime dependency, no build step, no framework, no WASM.
 ## A player
 
     export const flute = ({ breath = 0.3, ...strip } = {}) => player(({ rate, bpm }) => ({
-      seen,                       // optional { pitch, on, mouth }: what a page may show
+      seen,                       // optional { pitch, mouth }: what a page may show
       ready(events) {},           // optional: all its events, before the first
       note(event) {},             // now
       run(L, R, from, to) {},     // adds to both
@@ -53,5 +53,8 @@ plain sentences on why. Names are what a musician would say. Delete what is no
 longer used; no compatibility layers. Commit as the configured git user, with
 no AI credits or trailers.
 
-CI (`.github/workflows/ci.yml`) runs the laws and a Firefox. While working run
-only your own laws and measurements, not the whole suite.
+Nothing that computes runs on anybody's desk: no renders, fits, measurements,
+benchmarks or tests, by the owner's order. Locally: read, write, `node --check`.
+Everything else is a job of the Lab (`.github/workflows/lab.yml`), several to a
+batch, on your own branch; its output is in the log and in out/ as an artifact.
+CI (`.github/workflows/ci.yml`) runs the laws and a Firefox on every pull request.

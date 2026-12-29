@@ -1,0 +1,157 @@
+// What has to be true of those who sing.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Svf } from "../../players/dsp.js";
+import { SHAPES, choir, monks, pulses, saw, says, scream, shout, singer, talkbox, theremin, voice, witch } from "../../players/sung.js";
+
+const RATE = 48000;
+/** `events` of `[seconds, seconds long, midi, more]`, played dry. */
+function plays(of, events, seconds) {
+  const inst = of.make({ rate: RATE, bpm: 120 });
+  const all = events.map(([at, long, midi, more]) => ({ f: Math.round(at * RATE), n: Math.round(long * RATE), midi, vel: 0.75, heat: 0.7, ...more }));
+  inst.ready?.(all);
+  const n = Math.round(seconds * RATE), L = new Float32Array(n), R = new Float32Array(n);
+  let next = 0;
+  for (let i = 0; i < n;) {
+    while (next < all.length && all[next].f <= i) inst.note(all[next++]);
+    const to = Math.min(n, (Math.floor(i / 128) + 1) * 128, all[next]?.f ?? n);
+    inst.run(L, R, i, to);
+    i = to;
+  }
+  return [L, R];
+}
+const rms = (x, a, b) => { let s = 0; for (let i = Math.round(a * RATE); i < Math.round(b * RATE); i++) s += x[i] * x[i]; return Math.sqrt(s / ((b - a) * RATE)); };
+/** Cents off a pitch, by the strongest of sines near it. */
+function cents(x, midi, a, b, far = 60) {
+  const want = 440 * 2 ** ((midi - 69) / 12), from = Math.round(a * RATE), n = Math.round((b - a) * RATE);
+  let [best, at] = [0, 0];
+  for (let c = -far; c <= far; c += 2) {
+    const w = (2 * Math.PI * want * 2 ** (c / 1200)) / RATE;
+    let [p, q] = [0, 0];
+    for (let i = 0; i < n; i++) { const h = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); }
+    if (p * p + q * q > best) [best, at] = [p * p + q * q, c];
+  }
+  assert.ok(best > 0, `nothing sounds on ${midi}`);
+  return at;
+}
+const ALL = {
+  soprano: [singer("soprano"), 72], alto: [singer("alto"), 62], tenor: [singer("tenor"), 60], bass: [singer("bass"), 45], treble: [singer("treble"), 74], choir: [choir(), 60], monks: [monks(), 41], witch: [witch(), 64],
+  shriek: [scream("shriek"), 76], howl: [scream("howl"), 62], growl: [scream("growl"), 55], shout: [shout("hey"), 52], voice: [voice("ah"), 64], "small choir": [voice("oo", { choir: true }), 64], talkbox: [talkbox(), 52], theremin: [theremin(), 69], saw: [saw(), 76],
+};
+
+test("everyone is heard, is a number, is not too loud, and is silent when done", () => {
+  for (const [name, [of, midi]] of Object.entries(ALL)) {
+    const [L, R] = plays(of, [[0, 0.8, midi], [0.8, 0.5, midi + 2], [1.6, 0.1, midi - 3, { vel: 1 }]], 5);
+    for (let i = 0; i < L.length; i++) if (!(Math.abs(L[i]) < 6 && Math.abs(R[i]) < 6)) assert.fail(`${name}: ${L[i]}, ${R[i]} at ${i}`);
+    assert.ok(rms(L, 0.3, 0.8) > 0.01, `${name} is not heard`);
+    assert.equal(rms(L, 4.9, 5), 0, `${name} still sounds`);
+  }
+});
+
+test("the same notes are the same sound, and the same note again is not", () => {
+  for (const [name, [of, midi]] of Object.entries(ALL)) {
+    const score = [[0, 0.4, midi], [1.5, 0.4, midi]];
+    const [[a], [b]] = [plays(of, score, 2.4), plays(of, score, 2.4)];
+    assert.deepEqual(a, b, name);
+    if (name === "theremin") continue;
+    let far = 0;
+    for (let i = 0; i < 0.4 * RATE; i++) far += (a[i] - a[i + 1.5 * RATE]) ** 2;
+    assert.ok(Math.sqrt(far / (0.4 * RATE)) > 0.05 * rms(a, 0, 0.4), `${name} sings a note twice the same`);
+  }
+});
+
+test("they are in tune over their range", () => {
+  for (const [type, notes] of Object.entries({ soprano: [60, 70, 81], alto: [55, 65, 76], tenor: [48, 58, 69], bass: [38, 48, 62], treble: [60, 72, 81] })) for (const midi of notes) {
+    const [x] = plays(singer(type, { vibrato: 0 }), [[0, 2.2, midi]], 2.2);
+    const off = cents(x, midi, 0.7, 2.1);
+    assert.ok(Math.abs(off) <= 6, `${type} is ${off} cents off on ${midi}`);
+  }
+});
+
+test("harder is louder, and rings more: of the whole, more lies at 2.4 to 4.5 kHz", () => {
+  // (From pp to forte, of real singers: men 2.8 to 13.8 dB, half of them over 6; women 6 low down and 1 to 2 high up.)
+  const ring = (x) => { const [h, l] = [new Svf(RATE), new Svf(RATE)]; h.set(2400); l.set(4500); let [s, d] = [0, 0]; for (let i = 0; i < x.length; i++) { h.run(x[i]); l.run(h.high); if (i > 0.5 * RATE) { s += x[i] ** 2; d += l.low ** 2; } } return 10 * Math.log10(d / s); };
+  for (const [type, midi, more] of [["soprano", 67, 1], ["soprano", 77, 1], ["alto", 60, 4], ["tenor", 60, 2.8], ["bass", 48, 2.8]]) {
+    const [soft, hard] = [0.25, 0.9].map((vel) => plays(singer(type), [[0, 1.5, midi, { vel }]], 1.5)[0]);
+    assert.ok(rms(hard, 0.5, 1.4) > 2.5 * rms(soft, 0.5, 1.4), `${type}: louder`);
+    assert.ok(ring(hard) > ring(soft) + more, `${type} on ${midi}: ${ring(soft)} to ${ring(hard)} dB`);
+  }
+});
+
+test("a line in one breath has no hole in it, and one with rests has", () => {
+  const x = plays(singer("soprano"), [[0, 0.5, 69], [0.5, 0.5, 71], [1, 0.8, 72]], 2)[0];
+  for (const at of [0.5, 1]) for (let d = -0.06; d < 0.1; d += 0.02) assert.ok(rms(x, at + d, at + d + 0.02) > 0.25 * rms(x, 0.2, 1.6), `a hole at ${at + d}`);
+  const y = plays(singer("soprano"), [[0, 0.5, 69], [1.1, 0.5, 71]], 2)[0];
+  assert.ok(rms(y, 1, 1.1) < 0.01 * rms(y, 0.2, 0.5));
+});
+
+test("nothing clicks: no step stands out of what is round it", () => {
+  // (What lies over 12 kHz, a millisecond at a time, against its neighbours.)
+  for (const name of ["soprano", "bass", "choir", "theremin", "saw", "talkbox"]) {
+    const [of, midi] = ALL[name];
+    const [x] = plays(of, [[0, 0.7, midi], [0.7, 0.6, midi + 4], [1.3, 0.5, midi - 1]], 2.6);
+    let worst = 0;
+    for (let i = 2; i < x.length; i++) worst = Math.max(worst, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2]));
+    const starts = [0, 0.7, 1.3, 1.8].map((s) => { let m = 0; for (let i = Math.max(2, (s - 0.004) * RATE | 0); i < (s + 0.004) * RATE; i++) m = Math.max(m, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2])); return m; });
+    assert.ok(Math.max(...starts) <= worst * 1.0001 && starts[0] < worst * 0.5, `${name}: ${starts} of ${worst}`);
+  }
+});
+
+test("a word is read, or refused", () => {
+  assert.deepEqual(says("ma"), [{ on: ["m"], vowels: ["a"], off: [] }]);
+  assert.equal(says("rewind").length, 2);
+  assert.equal(says("sha")[0].on[0], "S");
+  assert.equal(says("q"), null);
+  assert.throws(() => singer("tenor", { words: ["q"] }).make({ rate: RATE, bpm: 120 }), /sing "q"/);
+  assert.throws(() => singer("baritone"), /no singer "baritone"/);
+  assert.throws(() => scream("moan"), /no scream "moan"/);
+  assert.throws(() => voice("uh"), /no vowel "uh"/);
+});
+
+test("words go round note by note, a slide keeps its syllable, a chord says one", () => {
+  const inst = singer("alto", { words: ["ma", "ri", "a"] }).make({ rate: RATE, bpm: 120 });
+  const e = [0, 1, 2, 3].map((k) => ({ f: k * 4800, n: 4800, midi: 60 + k, vel: 0.7, slide: k === 0 }));
+  inst.ready([...e, { ...e[3], midi: 67 }]);
+  assert.deepEqual(e.map((x) => inst.score.get(x.f).said[0].vowels[0]), ["a", "a", "i", "a"]);
+});
+
+test("over notes slid into one another a syllable begins once and ends once, and each syllable is sung", () => {
+  // (An s lies nearly all over 6 kHz. How much of it there is: against the same notes sung on a vowel alone.)
+  const over = (words, ...more) => {
+    const [x, plain] = [words, ["a"]].map((words) => plays(singer("alto", { words }), more, 2)[0]);
+    const high = (y, a, b) => { const f = new Svf(RATE, 6000); return rms(Float32Array.from(y, (v) => { f.run(v); return f.high; }), a, b); };
+    return { x, plain, s: (a, b) => high(x, a, b) / high(plain, a, b) };
+  };
+  const once = over(["sas"], [0, 0.5, 62, { slide: true }], [0.5, 0.5, 64, { slide: true }], [1, 0.6, 65]);
+  const [begins, first, second, ends] = [[0, 0.1], [0.38, 0.62], [0.88, 1.12], [1.5, 1.6]].map((at) => once.s(...at));
+  const what = `an s against none: ${[begins, first, second, ends].map((v) => v.toFixed(1))}`;
+  assert.ok(begins > 2 && ends > 2 && first < 1.5 && second < 1.5, what);
+  const two = over(["ma", "sa"], [0, 0.5, 62], [0.5, 0.5, 64, { slide: true }], [1, 0.5, 65]);
+  assert.ok(two.s(0.4, 0.5) > 2, "the second syllable is not begun");
+  assert.ok(rms(two.x, 0.65, 0.95) > 0.6 * rms(two.plain, 0.65, 0.95), "the second syllable stays on its consonant");
+});
+
+test("a whisper has no pitch, whoever whispers", () => {
+  for (const of of [singer("alto"), choir(), scream("howl")]) {
+    const peak = (more) => { const [x] = plays(of, [[0, 1.2, 60, { vel: 0.8, ...more }]], 1.2); let best = 0; for (let lag = 150; lag < 220; lag++) { let [s, a] = [0, 0]; for (let i = 24000; i < 48000; i++) { s += x[i] * x[i + lag]; a += x[i] ** 2; } best = Math.max(best, s / a); } return best; };
+    assert.ok(peak({ tone: "whisper" }) < 0.6 && peak({}) > 0.7);
+  }
+});
+
+test("a long scream lives: it is never the same for long, and is spent at its end", () => {
+  for (const [kind, midi] of [["shriek", 76], ["howl", 64], ["growl", 60]]) {
+    const [x] = plays(scream(kind), [[0, 5, midi]], 5.5);
+    const level = Array.from({ length: 20 }, (_, i) => rms(x, 0.25 * i, 0.25 * (i + 1)));
+    const top = Math.max(...level);
+    assert.ok(level.indexOf(top) > 2 && level.indexOf(top) < 17, `${kind} is loudest at ${level.indexOf(top) / 4} s`);
+    assert.ok(level[19] < 0.8 * top && level[19] > 0.05 * top, `${kind} ends at ${level[19] / top}`);
+  }
+});
+
+test("the folds' pulse has the slope it is said to have", () => {
+  // (The first partial over the second is 11.1 Rd - 7.6 dB: said to be Fant's, 1995, which we could not open.)
+  pulses().forEach((tables, k) => {
+    const x = tables.at(-1), at = (h) => { let [a, b] = [0, 0]; for (let i = 0; i < 2048; i++) { a += x[i] * Math.cos((2 * Math.PI * h * i) / 2048); b += x[i] * Math.sin((2 * Math.PI * h * i) / 2048); } return Math.hypot(a, b); };
+    if (SHAPES[k] <= 1.8) assert.ok(Math.abs(20 * Math.log10(at(1) / at(2)) - (11.1 * SHAPES[k] - 7.6)) < 1.2);
+  });
+});

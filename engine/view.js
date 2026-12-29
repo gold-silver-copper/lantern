@@ -9,7 +9,7 @@ export function view(score) {
     if (!known.has(t)) { known.set(t, texts.length); texts.push(t); }
     return known.get(t);
   };
-  const perBeat = score.perBar / 4;
+  const { perBeat } = score;
   // A row a sound: frame, frames, text, from where to where in it, player,
   // the drum it is (or nothing), how hard.
   const lit = [];
@@ -27,8 +27,8 @@ export function view(score) {
   }
   lit.sort((a, b) => a[0] - b[0]);
   return {
-    title: score.title, kind: score.kind, bpm: score.bpm, key: score.key, rate: score.rate, bars: score.bars, perBar: score.perBar,
-    frames: score.frames, sounding: score.sounding, players: score.players, texts, lit,
+    title: score.title, kind: score.kind, bpm: score.bpm, key: score.key, at: score.at,
+    frames: score.frames, players: score.players, texts, lit,
     tapes: [...new Set(score.events.filter((e) => e.tape).map((e) => e.p))],
     sections: score.sections.map(({ name, bar, bars, heat }) => ({ name, bar, bars, heat })),
   };

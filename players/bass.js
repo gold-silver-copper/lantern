@@ -1,6 +1,9 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { Half, Svf, blep, clamp, hz, keep, player, sine, soft } from "./dsp.js";
+import { Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
+
+/** How far over its pitch a loud 808 begins: some 20 cents. */
+const SIGH = 0.012;
 
 /**
  * The 808: one long sine, driven until a telephone can hear it. A note marked
@@ -10,9 +13,8 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
   let [turns, f, to, amp, level, left, t, bend, tied] = [0, 50, 50, 0, 0, 0, 1, null, false];
   const move = keep(glide, rate);
   const [fade, die] = [keep(0.014, rate), keep(ring, rate)];
-  const [high, low] = [new Svf(rate), new Svf(rate)];
-  high.set(105, 0.8); low.set(1900, 0.6);
-  const seen = { pitch: 0, on: 0 };
+  const high = new Svf(rate, 105, 0.8), low = new Svf(rate, 1900, 0.6), seen = { pitch: 0 };
+  let tick = 0;
   return {
     seen,
     note(e) {
@@ -22,7 +24,7 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
       bend = e.bend ? { from: target, to: target * 2 ** (e.bend / 12), n: e.n, i: 0 } : null;
     },
     run(L, R, from, end) {
-      if (left <= 0 && amp < 1e-5) { seen.on = 0; return; }
+      if (left <= 0 && amp < 1e-5) return;
       for (let i = from; i < end; i++) {
         if (bend) {
           const x = clamp((bend.i++ / bend.n - 0.2) / 0.55, 0, 1);
@@ -30,7 +32,10 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
         }
         f = to + (f - to) * move;
         const s = t++ / rate;
-        turns += (f * (1 + 2.2 * Math.exp(-s / 0.009))) / rate;
+        // As the circuit has it: over an octave up for some 6 ms, not a slide; and its pitch
+        // sinks with its strength, a sigh (Werner, Abel & Smith, DAFx 2014, on the TR-808).
+        const up = s < 0.0055 ? 1.35 : 1.35 * Math.exp(-(s - 0.0055) / 0.0022);
+        turns += (f * (1 + up + SIGH * amp * amp)) / rate;
         if (turns > 1) turns -= 1;
         level *= die;
         const want = left-- > 0 ? level : 0;
@@ -39,10 +44,12 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
         // Its floor stays a sine; beside it the same sine torn, without its bottom.
         const y = torn((x + 0.3 * x * x) * drive * (0.4 + 0.6 * amp) * 1.8, 0.35);
         high.run(y); low.run(high.high);
-        const z = (soft(x * 1.35) * 0.82 + low.low * grit) * amp;
+        // (The pulse that strikes it lasts 1 ms, and some of it is heard.)
+        if (s < 0.004) tick += ((s < 0.001 ? level : 0) - tick) * 0.35; else tick = 0;
+        const z = (soft(x * 1.35) * 0.82 + low.low * grit) * amp + tick * 0.45;
         L[i] += z; R[i] += z;
       }
-      seen.on = Math.min(1, amp * 1.3); seen.pitch = 69 + 12 * Math.log2(f / 440);
+      seen.pitch = 69 + 12 * Math.log2(f / 440);
     },
   };
 }, { octave: 1, level: -3, ...strip });
@@ -64,6 +71,24 @@ const WUBS = {
   growl: { fm: 0.68, ratio: 1, back: 0.95, push: [0.5, 4.4], cut: [190, 6800], res: 0.9, drive: 3.8, fold: 0.5, talk: 0.75, vowel: [[380, 780], [820, 1800]], shut: [150, 12000], ring: 1.8, octave: 1, apart: 12, open: 1.7 },
   // Short, square and hollow: riddim.
   bark: { fm: 0.3, ratio: 0.5, back: 0.2, push: [0.6, 2.2], cut: [170, 3400], res: 3.4, drive: 3.4, fold: 0.35, talk: 0.9, vowel: [[520, 900], [1150, 1500]], shut: [220, 5200], ring: 2.4, octave: 1, apart: 7, open: 1 },
+  // Two vowels, further apart than anybody's.
+  talk: { fm: 0.35, ratio: 1, back: 0.5, push: [0.4, 2.6], cut: [240, 6200], res: 1.2, drive: 3, fold: 0.15, talk: 1.5, vowel: [[290, 800], [2200, 1150]], shut: [260, 8000], ring: 1.2, octave: 1, apart: 10, open: 1 },
+  // A brass section of one.
+  horn: { fm: 0.15, ratio: 1, back: 0.2, push: [0.2, 1.6], cut: [260, 5200], res: 1.1, drive: 2.4, fold: 0.1, talk: 0.8, vowel: [[430, 620], [900, 1250]], shut: [420, 6500], ring: 1, octave: 1, apart: 16, open: 1.6 },
+  // A pipe somebody hums into.
+  hollow: { fm: 0.6, ratio: 0.5, back: 0, push: [0.3, 1.8], cut: [160, 2600], res: 4, drive: 2, fold: 0, talk: 0.7, vowel: [[260, 480], [620, 900]], shut: [180, 3800], ring: 2.6, octave: 1, apart: 6, open: 0.7 },
+  // Sheet metal: a ratio that is none.
+  metal: { fm: 0.95, ratio: 3.53, back: 0.7, push: [0.6, 5.5], cut: [500, 11000], res: 0.8, drive: 3.6, fold: 0.6, talk: 0.35, vowel: [[900, 1500], [2300, 3600]], shut: [420, 15000], ring: 1.4, octave: 0, apart: 13, open: 1.4 },
+  // A station that is nearly in tune.
+  radio: { fm: 0.5, ratio: 1.01, back: 1.2, push: [0.8, 3.5], cut: [700, 3600], res: 1.8, drive: 5, fold: 0.4, talk: 0.9, vowel: [[800, 1100], [1900, 2500]], shut: [900, 3400], ring: 1.8, octave: 1, apart: 5, open: 0.8 },
+  // Heard from under a lake.
+  water: { fm: 0.3, ratio: 2, back: 0.1, push: [0, 2.4], cut: [90, 900], res: 5, drive: 1.6, fold: 0, talk: 0.5, vowel: [[240, 420], [500, 800]], shut: [130, 1500], ring: 3, octave: 1, apart: 12, open: 0.9 },
+  // A grinder that has met something hard.
+  grind: { fm: 0.75, ratio: 0.5, back: 1.5, push: [1.2, 5], cut: [300, 7800], res: 1, drive: 5.4, fold: 0.85, talk: 0.5, vowel: [[500, 760], [1300, 2000]], shut: [260, 10000], ring: 1.6, octave: 1, apart: 15, open: 1.2 },
+  // Short and round: a bass that is plucked.
+  pluck: { fm: 0.4, ratio: 1, back: 0.3, push: [0.1, 3], cut: [120, 3800], res: 1.6, drive: 2, fold: 0, talk: 0.2, vowel: [[380, 700], [900, 1400]], shut: [140, 6000], ring: 1.2, octave: 0, apart: 8, open: 1.2 },
+  // Wide and slow: many colours of one chord.
+  colour: { fm: 0.55, ratio: 2, back: 0.35, push: [0.3, 2.6], cut: [400, 8200], res: 1.4, drive: 2.2, fold: 0.12, talk: 0.9, vowel: [[420, 850], [1300, 2300]], shut: [380, 11000], ring: 1.6, octave: 2, apart: 22, open: 0.8 },
   // Everything at once.
   tear: { fm: 0.85, ratio: 1.5, back: 1.35, push: [1.6, 6.5], cut: [420, 9500], res: 0.8, drive: 5, fold: 0.75, talk: 0.6, vowel: [[600, 1000], [1500, 2700]], shut: [380, 14000], ring: 1.2, octave: 1, apart: 19, open: 1.2 },
 };
@@ -78,13 +103,13 @@ class Throat {
     this.cut = [new Svf(this.over), new Svf(this.over)];
     this.half = new Half();
     this.vowel = [new Svf(rate), new Svf(rate)]; this.shut = [new Svf(rate), new Svf(rate)];
-    this.chest = new Svf(rate); this.chest.set(600, 0.6);
-    this.floor = new Svf(rate); this.floor.set(105, 0.7);
+    this.chest = new Svf(rate, 600, 0.6); this.floor = new Svf(rate, 105);
     this.p = 0.13 * k; this.q = 0.37 + 0.2 * k; this.r = 0.71 - 0.3 * k; this.m = 0; this.back = 0;
     this.tune = 2 ** (((k ? 1 : -1) * w.apart) / 2400);
   }
-  shape(mouth, hot) {
+  shape(mouth, hot, grit) {
     const { w } = this;
+    this.drive = w.drive * 2 ** (1.3 * grit); this.fold = clamp(w.fold + 0.4 * grit, 0, 1);
     const at = ([a, b], x) => a * (b / a) ** x;
     const top = 0.55 + 0.45 * hot;
     const c = Math.min(at(w.cut, mouth) * (mouth > 0.3 ? top : 1), 15000);
@@ -101,16 +126,14 @@ class Throat {
     const step = (f * this.tune * (1 << w.octave)) / this.over;
     let [x, y, body] = [0, 0, 0];
     for (let k = 0; k < 2; k++) {
-      this.m += step * w.ratio; if (this.m >= 1) this.m -= 1;
-      this.p += step; if (this.p >= 1) this.p -= 1;
-      this.q += step * 1.0064; if (this.q >= 1) this.q -= 1;
-      this.r += step * 0.9937; if (this.r >= 1) this.r -= 1;
+      this.m = on(this.m, step * w.ratio); this.p = on(this.p, step);
+      this.q = on(this.q, step * 1.0064); this.r = on(this.r, step * 0.9937);
       this.back = sine(this.m + 4 + this.back * w.back * 0.16);
       const pushed = sine(this.p + 8 + this.back * this.push);
       const saws = (2 * (this.p + this.q + this.r) - 3 - blep(this.p, step) - blep(this.q, step * 1.0064) - blep(this.r, step * 0.9937)) * 0.42;
       const z = this.cut[1].run(this.cut[0].run(saws + (pushed - saws) * w.fm));
       body = z;
-      const v = torn(z * w.drive, w.fold);
+      const v = torn(z * this.drive, this.fold);
       k ? (y = v) : (x = v);
     }
     let v = this.half.run(x, y) * 0.72 + this.chest.run(body) * 0.35;
@@ -129,22 +152,28 @@ const GOES = {
   blink: (x) => (x < 0.5 ? 1 : 0.06), bite: (x) => Math.exp(-x * 6),
 };
 
+/** What a wobble can be asked for. */
+const CAN = {
+  open: "how far its mouth opens, over what its turns do",
+  grit: "how hard it is torn",
+  turn: "how fast its mouth goes: nearly three times as fast at 1, a third at -1",
+  tone: Object.keys(GOES),
+};
+
 /**
  * The wobble. `*3` on a note is three turns of its mouth a beat; without one it
  * opens once and closes. `goes` is how: `round`, `fall`, `rise`, `blink`, `bite`
  * (a note's `tone` says it for that note). Its sub is a sine of its own.
  */
 export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = {}) => player(({ rate, bpm }) => {
-  const w = WUBS[kind];
-  if (!w) throw new RangeError(`no wobble "${kind}" (there are ${Object.keys(WUBS).join(", ")})`);
-  if (!GOES[goes]) throw new RangeError(`a mouth goes ${Object.keys(GOES).join(", ")}, not "${goes}"`);
+  const w = chosen(WUBS, kind, "wobble"), usual = chosen(GOES, goes, "way for a mouth");
   const sides = [new Throat(rate, w, 0), new Throat(rate, w, 1)];
   const low = { turns: 0, amp: 0 };
-  const wide = new Svf(rate); wide.set(170, 0.7);
-  let [f, to, left, long, amp, vel, t, wob, hot, bend, tied, way] = [50, 50, 0, 1, 0, 0, 0, 0, 0.7, 0, false, GOES[goes]];
-  let [mouth, eased] = [0, 0];
+  const wide = new Svf(rate, 170);
+  let [f, to, left, long, amp, vel, t, wob, hot, bend, tied, way] = [50, 50, 0, 1, 0, 0, 0, 0, 0.7, 0, false, usual];
+  let [mouth, eased, how, ahead] = [0, 0, {}, 0];
   const slide = keep(0.022, rate);
-  const seen = { pitch: 0, on: 0, mouth: 0 };
+  const seen = { pitch: 0, mouth: 0 };
   return {
     seen,
     note(e) {
@@ -152,25 +181,27 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
       if (!tied || left <= 0) { f = to; }
       t = 0;
       [left, long, vel, wob, hot, bend, tied] = [e.n, e.n, e.hard ? Math.min(1, e.vel * 1.1) : e.vel, e.wob ?? 0, e.heat, e.bend ?? 0, !!e.slide];
-      way = GOES[e.tone] ?? GOES[goes];
-      seen.pitch = e.midi; seen.on = 1;
+      way = GOES[e.tone] ?? usual; how = e.how ?? {}; ahead = 0;
+      seen.pitch = e.midi;
     },
     run(L, R, from, end) {
-      if (left <= 0 && amp < 1e-4) { seen.on = 0; seen.mouth = 0; return; }
+      if (left <= 0 && amp < 1e-4) { seen.mouth = 0; return; }
       for (let i = from; i < end; i++) {
         const s = t / rate;
         if (!(t & 15)) {
-          const turn = (s * wob * bpm) / 60;
+          const x = t / long, open = asks(how.open, x);
+          ahead += ((16 / rate) * wob * bpm * (2 ** (1.4 * asks(how.turn, x)) - 1)) / 60;
+          const turn = (s * wob * bpm) / 60 + ahead;
           mouth = wob ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (long / rate) * 0.5));
-          eased += (mouth - eased) * 0.13;
-          for (const x of sides) x.shape(eased, hot);
+          eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;
+          for (const side of sides) side.shape(eased, hot, asks(how.grit, x));
           seen.mouth = eased;
         }
         t++;
         const want = left-- > 0 ? vel : 0;
         amp += (want - amp) * (want > amp ? 0.012 : 0.007);
         f = to + (f - to) * slide;
-        const g = bend ? f * 2 ** ((bend / 12) * clamp((t / long - 0.15) / 0.75, 0, 1)) : f;
+        const g = f * bent(bend, t / long, 0.15, 0.75);
         const l = sides[0].run(g) * amp, r = sides[1].run(g) * amp;
         // (The two sides differ over 170 Hz only: under that a floor is in mono.)
         wide.run((l - r) * 0.5);
@@ -180,21 +211,19 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
         const under = (sine(low.turns) + 0.12 * sine(low.turns * 2)) * low.amp * sub;
         L[i] += mid + apart + under; R[i] += mid - apart + under;
       }
-      if (left <= 0) seen.on *= 0.8;
     },
   };
-}, { octave: 1, level: -7, room: -30, duck: 0.55, ...strip });
+}, { octave: 1, level: -7, trim: { deep: 1.7, pluck: 1.9, growl: 0.7, bark: -0.6, colour: -1.6 }[kind] ?? 0, room: -30, duck: 0.55, ...strip }, CAN);
 
 /** Three saws that beat against each other under a slow filter. */
 export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...strip } = {}) => player(({ rate }) => {
   const filters = [0, 1].map(() => [new Svf(rate), new Svf(rate)]);
-  const notch = [new Svf(rate), new Svf(rate)];
-  const floor = new Svf(rate); floor.set(150, 0.7);
+  const notch = [new Svf(rate), new Svf(rate)], floor = new Svf(rate, 150);
   let [f, to, left, amp, vel, t, s, tied, hot] = [50, 50, 0, 0, 0, 0, 0, false, 0.7];
   const ph = Float64Array.from([0, 0.33, 0.66, 0.2, 0.8]);
   const tune = [1, 1 + detune, 1 - detune, 1 + detune * 0.45, 1 - detune * 0.6];
   const slide = keep(0.035, rate);
-  const seen = { pitch: 0, on: 0 };
+  const seen = { pitch: 0 };
   return {
     seen,
     note(e) {
@@ -203,7 +232,7 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       [left, vel, tied, hot] = [e.n, e.vel, !!e.slide, e.heat]; seen.pitch = e.midi;
     },
     run(L, R, from, end) {
-      if (left <= 0 && amp < 1e-4) { seen.on = 0; return; }
+      if (left <= 0 && amp < 1e-4) return;
       for (let i = from; i < end; i++, t++) {
         if (!(t & 31)) {
           const x = open * (0.35 + hot) * (1 + 0.55 * sine((t / rate) * 0.31));
@@ -215,13 +244,10 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
         amp += (want - amp) * (want > amp ? 0.01 : 0.004);
         let [l, r] = [0, 0];
         for (let k = 0; k < 5; k++) {
-          const step = (f * tune[k]) / rate;
-          let p = ph[k] + step; if (p >= 1) p -= 1;
-          ph[k] = p;
-          const x = 2 * p - 1 - blep(p, step);
+          const step = (f * tune[k]) / rate, x = saw((ph[k] = on(ph[k], step)), step);
           if (k !== 2 && k !== 4) l += x; if (k !== 1 && k !== 3) r += x;
         }
-        s += f / rate; if (s >= 1) s -= 1;
+        s = on(s, f / rate);
         const [a, b] = filters;
         l = soft(a[1].run(a[0].run(l * 0.55)) * drive); r = soft(b[1].run(b[0].run(r * 0.55)) * drive);
         notch[0].run(l); notch[1].run(r); l -= notch[0].band * 0.75; r -= notch[1].band * 0.75;
@@ -229,7 +255,6 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
         const mid = (l + r) * 0.3, side = floor.high * 0.75, under = sine(s) * sub;
         L[i] += (mid + side + under) * amp; R[i] += (mid - side + under) * amp;
       }
-      seen.on = Math.min(1, amp * 1.3);
     },
   };
 }, { octave: 1, level: -9, duck: 0.4, ...strip });
