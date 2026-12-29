@@ -79,21 +79,6 @@ export function omen(rand, { quick = false } = {}) {
 
 // ---- Playing ----
 
-/**
- * As somebody plays it who knows where it goes: the first of a bar leans, what
- * goes by is lighter, a line swells to its highest note and lets go at its end;
- * `slur` ties what goes by step to the note before.
- */
-export function phrased(line, { meter = 4, bars = 4, slur = false } = {}) {
-  const long = meter * bars, top = Math.max(...line.events.map((e) => e.degree ?? 0));
-  return line.map((e, i, all) => {
-    const at = Number(e.at), x = (at % long) / long, beat = at % 1, next = all[i + 1];
-    const vel = e.vel * (0.86 + 0.2 * Math.sin(Math.PI * Math.min(1, x * 1.15)) + (at % meter === 0 ? 0.1 : beat ? -0.12 : 0) + (e.degree === top ? 0.1 : 0));
-    const tied = slur && next && beat === 0 && Number(e.dur) <= 1 && Math.abs(next.degree - e.degree) < 3 && next.degree !== e.degree;
-    return { ...e, vel: Math.min(1, vel), ...(tied && { slide: true }) };
-  });
-}
-
 /** With what a hand adds that has played it for years: a note struck from the one over it, a turn before it moves on, a run where it leaps. */
 export function graced(rand, line, much = 0.5) {
   const ways = (e, next) => {

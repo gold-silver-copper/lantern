@@ -81,15 +81,8 @@ export function hook(rand, ways, { cells, plan, key, middle = 5 }) {
     return x;
   };
   const { bars, way } = best(300, make, good);
-  return { hook: phrased(noted(bars)), way };
+  return { hook: noted(bars).means("sings"), way };
 }
-/** As somebody would play it: a bar leans on its first note and on its highest, what is quick goes by, and its last word is let fall. */
-const phrased = (line) => line.map((e, i, all) => {
-  const bar = all.filter((x) => Math.floor(x.at / 4) === Math.floor(e.at / 4)), high = Math.max(...bar.map((x) => x.degree));
-  const lean = e === bar[0] || (e.degree === high && e.degree !== bar[0].degree) ? 0.12 : e.at.d > 1 && e.dur < 1 ? -0.1 : 0;
-  return { ...e, vel: 0.75 + lean - (bar.length > 2 && e === bar.at(-1) && e.degree !== high ? 0.08 : 0) };
-});
-
 /** A line dressed for its return: what was held is turned about its neighbour, and falls back. */
 export const dressed = (line) => line.map((e) => (e.dur >= 1 && e.dur < 2 ? { ...e, dur: q(1 / 2) } : e)).and(line.events.filter((e) => e.dur >= 1 && e.dur < 2)
   .flatMap((e) => [[1 / 2, 1 / 4, 1], [3 / 4, Number(e.dur) - 3 / 4, 0]].map(([late, dur, by]) => ({ ...e, at: e.at.plus(late), dur: q(dur), degree: e.degree + by, vel: e.vel * 0.8 }))));

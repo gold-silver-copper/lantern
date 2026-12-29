@@ -91,16 +91,6 @@ export const heard = (rand, beat, tune, fills) => join(beat.loop(32).bars().map(
   const much = i % 4 === 3 ? 2 : i % 2 && room(tune, i) >= 2 ? 1 : 0;
   return much ? join(alive.take(4 - much), rand.pick(fills).skip(2 - much)) : alive;
 }));
-/** Leant on where it is strong, and grown towards its highest. */
-export function phrased(line) {
-  const high = Math.max(...line.events.map((e) => e.degree)), top = Number(line.events.find((e) => e.degree === high)?.at ?? 0), half = line.len / 2;
-  return line.map((e) => ({ ...e, vel: Math.min(1, 0.6 + (e.at.d === 1 ? 0.1 : 0) + (e.dur >= 3 / 2 ? 0.05 : 0) + 0.22 * Math.max(0, 1 - Math.abs(Number(e.at) - top) / half)) }));
-}
-/** Said in one breath: what goes on by a step is slid into. */
-export const legato = (line) => line.map((e, i, all) => {
-  const next = all[i + 1], step = Math.abs(next?.degree - e.degree);
-  return next?.at.is(e.at.plus(e.dur)) && next.at % 4 !== 0 && step > 0 && step <= 2 ? { ...e, slide: true } : e;
-});
 /** Every time in a phrase moved to another. */
 const bent = (line, to) => line.map((e) => { const at = to(e.at); return { ...e, at, dur: to(e.at.plus(e.dur)).minus(at) }; });
 /** Nothing over `top`, a MIDI number, for whoever plays in that octave: what is higher is sung an octave lower, or two. */
@@ -182,5 +172,5 @@ export function hook(rand, way, { says = SAYS.sung, middle = 4, meter = 4, bars 
     return x + Math.min(6, new Set(d).size);
   };
   const kept = best(90, write, good);
-  return phrased(noted(Array.from({ length: bars }, (_, b) => kept.filter((n) => n.bar === b)), meter));
+  return noted(Array.from({ length: bars }, (_, b) => kept.filter((n) => n.bar === b)), meter).means("sings");
 }

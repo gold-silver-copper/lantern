@@ -5,7 +5,7 @@
 // through them.
 import { song, hits, join, rest, stack, beneath } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
-import { AIRS, air, bones, counted, counter, every, graced, ground, journey, leading, long, phrased, round, stepped, transposed, ways } from "../music/old.js";
+import { AIRS, air, bones, counted, counter, every, graced, ground, journey, leading, long, round, stepped, transposed, ways } from "../music/old.js";
 import { accordion, bassoon, bowl, cello, choir, churchbell, contrabass, drums, flute, gaida, glockenspiel, gong, harp, harpsichord, haze, horn, kanun, lead, lute, monks, musicbox, ney, nylon, oboe, organ, oud, recorder, singer, strings, tamtam, trombone, trumpet, tubular, viola, violin } from "../players/index.js";
 
 /** Notes of the chord by the hand, one after another. */
@@ -62,9 +62,9 @@ const KINDS = {
   // A march and a hymn. From far off, or out of the gate; and it does not always go by.
   procession(rand, key, mode) {
     const meter = rand.pick(3, 3, 4), T = meter === 3;
-    const hymn = phrased(air(rand, { meter, from: [1, 3, 5, 5] })), way = ground(hymn, mode, meter), last = rand.pick(byDay(key), transposed(key, 2), key), full = ground(hymn, modeOf(last), meter, { each: T ? 3 : 2, more: { 1: 0.8 } });
+    const hymn = air(rand, { meter, from: [1, 3, 5, 5] }).means("sings"), way = ground(hymn, mode, meter), last = rand.pick(byDay(key), transposed(key, 2), key), full = ground(hymn, modeOf(last), meter, { each: T ? 3 : 2, more: { 1: 0.8 } });
     // (What the horns have between two hymns: another tune, in the bright key next door.)
-    const trio = phrased(air(rand.fork("trio"), { meter, from: [5, 3, 8], low: 0 })), light = ground(trio, "major", meter), third = near(key);
+    const trio = air(rand.fork("trio"), { meter, from: [5, 3, 8], low: 0 }).means("sings"), light = ground(trio, "major", meter), third = near(key);
     const [bass, side] = rand.pick(TREADS[meter]), one = "X" + "-".repeat(4 * meter - 1);
     const beat = { thin: hits({ bass }), march: hits({ bass, snare: side }), loud: hits({ bass, snare: side.replaceAll("o", "x"), cymbal: one, tambourine: "--x-".repeat(meter) }) };
     const turned = stack(hits({ bass: "X--- ".repeat(meter) }), long("roll", meter)), told = tellings(rand, hymn, way, mode, meter), hand = way.arp(1 / 2, rand.pick(HANDS[meter]));
@@ -104,7 +104,7 @@ const KINDS = {
   },
   // A chant on few notes, and a bell that counts its verses.
   crypt(rand, key, mode) {
-    const chant = phrased(air(rand, { rhythm: rand.pick(AIRS.chant), from: [1, 1, 3], top: 7, low: -2, leap: 0.3 }), { bars: 2 });
+    const chant = air(rand, { rhythm: rand.pick(AIRS.chant), from: [1, 1, 3], top: 7, low: -2, leap: 0.3 }).means("sings");
     const way = ground(chant, mode, 4, { each: 8, more: { 5: 0.5 } }), light = ground(chant, modeOf(byDay(key)), 4, { more: { 5: 0.5 } }), hollow = chant.up(-3), low = way.roots();
     const drip = way.arp(1 / 2, rand.pick([0, 4, 2, 5], [3, 2, 4, 1, 3, 0], [5, 3, 1])).filter(() => rand.chance(0.6)), told = tellings(rand, chant, way, mode, 4), own = ways(4);
     let verse = 0;
@@ -151,9 +151,9 @@ const KINDS = {
   // A song and a dance, a table and whoever comes in.
   hearth(rand, key, mode) {
     const meter = rand.pick(3, 3, 4), T = meter === 3;
-    const tale = phrased(air(rand, { meter, from: [1, 3, 5] }), { slur: true }), way = ground(tale, mode, meter);
+    const tale = air(rand, { meter, from: [1, 3, 5] }).means("sings"), way = ground(tale, mode, meter);
     const quick = T ? rand.pick(rows("1/2 1/2 1/2 1/2 1/2 1/2 | 1 1/2 1/2 1 | 1/2 1/2 1 1/2 1/2"), rows("1 1/2 1/2 1/2 1/2 | 1/2 1/2 2 | 1/2 1/2 1/2 1/2 1")) : rand.pick(rows("1/2 1/2 1/2 1/2 1 1 | 1 1/2 1/2 2 | 1/2 1/2 1 1/2 1/2 1"), rows("3/4 1/4 3/4 1/4 1 1 | 3/4 1/4 1 2 | 3/4 1/4 3/4 1/4 3/4 1/4 1"));
-    const jig = phrased(air(rand.fork("jig"), { meter, rhythm: quick, from: [5, 8, 3], top: 12, low: 0 })), step = ground(jig, mode, meter, { more: { 5: -0.4 } });
+    const jig = air(rand.fork("jig"), { meter, rhythm: quick, from: [5, 8, 3], top: 12, low: 0 }).means("shines"), step = ground(jig, mode, meter, { more: { 5: -0.4 } });
     const pick = (w) => w.arp(1 / 2, picked), picked = rand.pick(HANDS[meter]), strum = (w) => w.struck(T ? "X---x-x---x-" : "X---x-x-X-x-x-x-").short(0.7);
     const drum = hits(T ? { frame: rand.pick("X---o-x-o-x-", "X-x-o-x-oox-"), shaker: "x-o-x-o-x-o-" } : { frame: rand.pick("X--ox-o-X-o-x-oo", "X-o-x--xX-o-x-o-"), shaker: "x-o-x-o-x-o-x-o-" }), clap = hits(T ? { claps: "----x---x---" } : { claps: "----X-------X---" });
     const turns = (beat) => counted(beat, hits({ frame: rand.pick("xoxX", "ooxX", "x-X-", "33X-") }), meter);
@@ -193,8 +193,8 @@ const KINDS = {
   // A call and a doubt.
   quest(rand, key, mode) {
     const { meter, bpm, hooves, says, routes } = QUESTS[rand.pick(Object.keys(QUESTS))], T = meter === 3;
-    const call = phrased(air(rand, { meter, from: [1, 5, 1], leap: 1, top: 10 })), way = ground(call, mode, meter);
-    const doubt = phrased(air(rand.fork("doubt"), { meter, from: [3, 5, 6], leap: 0.4, top: 8 }), { slur: true }), dark = ground(doubt, mode, meter, { more: { 1: 0.5, 4: -0.3 } }), day = rand.chance(0.5) ? byDay(key) : transposed(key, 2), full = ground(call, modeOf(day), meter, { each: T ? 3 : 2, more: { 1: 0.8 } });
+    const call = air(rand, { meter, from: [1, 5, 1], leap: 1, top: 10 }).means("shines"), way = ground(call, mode, meter);
+    const doubt = air(rand.fork("doubt"), { meter, from: [3, 5, 6], leap: 0.4, top: 8 }).means("aches"), dark = ground(doubt, mode, meter, { more: { 1: 0.5, 4: -0.3 } }), day = rand.chance(0.5) ? byDay(key) : transposed(key, 2), full = ground(call, modeOf(day), meter, { each: T ? 3 : 2, more: { 1: 0.8 } });
     const hoof = rand.pick(hooves), foot = T ? "X-------x---" : rand.pick("X-------X---X---", "X-----X-X-------");
     const beaten = (b) => counted(b, hits(rand.pick({ frame: "xxXx", davul: "X-X-" }, { davul: "X-XX" }, { frame: "x-4-", davul: "X---" })), meter), ride = beaten(hits({ frame: hoof, davul: foot })), storm = hits({ davul: T ? "X-----X-x-x-" : "X-----X-X---X-X-", frame: T ? "x-xxx-xxxxx4" : "xxx-xxx-xxxxxx46" });
     const bow = (w) => w.struck(hoof.replaceAll("o", "-")).short(0.6), shake = (w) => w.with({ tone: "trem" }), strike = (w) => w.struck(T ? "X-------x-x-" : "X-----x-X-------").roots(), clash = hits({ cymbal: "X" }, 8 * meter);
@@ -228,7 +228,7 @@ const KINDS = {
   // One old keyboard in a cold room, and one theme: it is let go on until it is a place.
   vigil(rand, key, mode) {
     const meter = rand.pick(4, 4, 3);
-    const theme = phrased(air(rand, { meter, from: [1, 5, 3], top: 8 }), { slur: true }), way = ground(theme, mode, meter, { more: { 5: 0.3 } }), low = way.roots();
+    const theme = air(rand, { meter, from: [1, 5, 3], top: 8 }).means("sings"), way = ground(theme, mode, meter, { more: { 5: 0.3 } }), low = way.roots();
     const dream = ground(theme, mode, meter, { more: { 1: 1.6, 3: -0.4 }, last: [6, 4] }), own = ways(meter), walk = stepped(way, rand.pick(meter === 3 ? ["1->", "1-5"] : ["1--5", "1-5>", "1---1->-"]), meter), turn = way.arp(1 / 2, rand.pick(HANDS[meter]));
     const toll = way.struck(meter === 3 ? "X-------x---" : "X-----------x-x-").roots(), second = counter(rand, theme, way, mode, { meter }), over_ = counter(rand, theme, way, mode, { meter, up: true });
     const scenes = {

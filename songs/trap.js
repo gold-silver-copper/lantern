@@ -135,7 +135,7 @@ export default function trap(rand) {
   const low = line(rand);
   const few = low.map((e) => (e.hard && Number(e.at) % 4 < 2 ? e : null));
   // The 808 has the tune, and slides from each note of it to the next.
-  const sings = sung.map((e, i, all) => ({ ...e, vel: 0.85, slide: all[i + 1]?.at - e.at === Number(e.dur) }));
+  const sings = sung.map((e, i, all) => ({ ...e, vel: 0.85, slide: all[i + 1]?.at - e.at === Number(e.dur), means: undefined }));
 
   const clap = hits({ clap: k.limp ? rand.pick("--------X------- ------------X---", "--------X------- -----------X----", "--------X------- ----------X-----") : "--------X-------" });
   const [calm, busy] = [ticks(rand, k.halves, k.licks), ticks(rand, k.halves, k.licks)];
