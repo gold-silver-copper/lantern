@@ -37,14 +37,14 @@ function unrest(n, rate, hz, seed) {
 /**
  * One stroke on a cymbal, onto two microphones. `direct` is how loud the stick
  * leaves the modes at each of AT (dB), `fed` how loud they become as a hard
- * stroke's energy climbs from the low ones (von Karman's plate: by a power of
- * the force; Chaigne, Touze and Thomas 2005), in `rise` seconds at 1 kHz;
+ * stroke's energy climbs from the low ones (Woodhouse shows it on a cymbal: the
+ * harder it is hit the higher; the power of the force here is fitted), in `rise` seconds at 1 kHz;
  * `ring` seconds to -60 dB. `soft` is how much of the top a soft stroke lacks,
  * dB an octave over 600 Hz: neither the stick nor what climbs reaches as far
  * (Iowa's crashes and chinas: half as bright soft as hard). `stick` is the stick's own noise,
  * duller too when it is laid on softly and stays.
  *
- * A plate struck hard is in turbulence (the same authors): its high modes take
+ * A plate driven hard is in chaos (Chaigne, Touze and Thomas 2005): its high modes take
  * from each other and give, no two alike, and each is no line but a band.
  * `chaos` is how much of them that is, and how many Hz wide.
  */

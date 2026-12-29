@@ -36,7 +36,7 @@ export function head(rate, d, vel, seed, seconds) {
   const n = Math.round((seconds ?? Math.min(6, ring * 1.4 + 0.1)) * rate);
   const x = new Float32Array(n), die = dice(seed);
   const hit = clamp(at + 0.07 * near(die), 0.02, 0.94), pitch = hz * (1 + 0.0035 * near(die));
-  // (A soft stroke stays longer: Dahl 1997 has a tom's stick on it 1.5 times as long at a fifth of the force.)
+  // (A soft stroke stays longer: so a mallet does on a membrane reckoned in full, Bilbao, Torin and Chatziioannou 2012. How much longer is fitted.)
   const long = touch * (d.slow ? Math.max(0.08, vel) ** -d.slow : 1.45 - 0.75 * vel) * (1 + 0.08 * near(die));
   const modes = new Modes(700), first = SKIN[0][1];
   const load = 1 - air;
@@ -74,7 +74,7 @@ export function head(rate, d, vel, seed, seconds) {
  * head throws it, it flies and it lands, and each landing is a tick. Nothing
  * else makes the sound: why it comes late, why it follows the drum's own swing,
  * why a soft stroke has more of it for its drum and why it stops before the
- * drum does (Rossing, Bork, Zhao and Fystrom 1992; Bilbao 2012).
+ * drum does (Bilbao 2012; Torin 2016, whose wires first land 7 ms after the stroke).
  */
 export function wires(x, rate, w, vel, seed) {
   const { loud, slack = 0.012, spring = 210, keeps = 0.35, even = 0.6, low = 900, high = 7500, many = 22, lift = 0.0016, body = 0, tune = 420 } = w;
@@ -111,8 +111,8 @@ export function wires(x, rate, w, vel, seed) {
 }
 
 // A kettle holds air under its skin, and that and the air above draw the modes
-// that swing from side to side into a chord: 1, 1.5, 2, 2.44, 2.9 (Rossing
-// 1982; the recordings here say 1.49, 1.95). Those with a ring standing still
+// that swing from side to side into a chord: 1, 1.5, 2 (measured by
+// Christian and others in 1984, as Woodhouse gives it), and in the recordings here 1.49, 1.95, 2.40, 2.87. Those with a ring standing still
 // push air the same way all over and are gone at once: only a thump.
 const KETTLE = [[1, 1, 1], [1.497, 0.62, 1.55], [1.965, 0.5, 1.9], [2.43, 0.3, 1.8], [2.88, 0.2, 1.6], [3.36, 0.14, 1.3], [3.84, 0.1, 1.1]];
 const THUMP = [[0.86, 0.75, 0.2], [1.74, 0.42, 0.16], [2.62, 0.3, 0.13], [3.55, 0.2, 0.1], [4.6, 0.2, 0.09], [5.7, 0.16, 0.08], [7.1, 0.13, 0.07]];

@@ -90,7 +90,7 @@ const F = {
   metalSnare: { more: 0.628, hz: 183, ring: 0.236, damp: 0.139, air: 0.0231, at: 0.254, touch: 0.000203, tilt: -8.64, bend: 0.0455, split: 0.00546, stick: [0.0237, 974, 5810, 0.00645], chest: [0.12, 610, 2680, 0.156], wires: { loud: 12.8, slack: 0.00257, spring: 181, keeps: 0.37, even: 0.559, low: 250, high: 6240, lift: 0.00663, body: -5.6, tune: 439 }, ears: [131, -5.45, 5.25, -5.17, -3.25], send: 0.343 },
 };
 
-/** A crowd's hands: each a hollow between two palms that rings once (Repp 1987: from 700 to 2300 Hz, by how they are held). */
+/** A crowd's hands: each a hollow between two palms that rings once (from 700 to 2200 Hz here, by how they are held: a guess, then fitted). */
 function clapping(rate, { many, spread, dull = 1, t60 = 0.045 }, vel, seed) {
   const die = dice(seed), n = Math.round(0.45 * rate), [L, R] = [new Float32Array(n), new Float32Array(n)];
   for (let k = 0; k < many; k++) {

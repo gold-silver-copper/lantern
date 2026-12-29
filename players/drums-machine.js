@@ -1,8 +1,9 @@
 // The two drum machines, each voice the circuit that made it: Roland's TR-808
 // (filters on the edge of ringing, kicked by a pulse; six squares for metal)
-// and TR-909 (oscillators swept down onto their note). The 808's bass drum is
-// after Werner, Abel and Smith (DAFx-14); its snare and the metal of both after
-// Emilie Gillet's Plaits (MIT); all by way of the same models in Rust.
+// and TR-909 (oscillators swept down onto their note). All are the owner's own
+// models in Rust, written again; those name as their sources Werner, Abel and
+// Smith (DAFx-14) for the bass drum and Emilie Gillet's Plaits (MIT) for the
+// snare and the metal.
 
 import { Noise, Svf, blep, clamp, keep, soft } from "./dsp.js";
 import { dice } from "./drums-ring.js";
