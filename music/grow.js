@@ -136,6 +136,29 @@ export function undone(rule) {
   return { name: `${rule.name}, undone`, from: rule.to, to: rule.from };
 }
 
+/** Every number that is drawn when a rule is used, drawn now: this one's own. */
+const bent = (rand, to) => (!Array.isArray(to) ? to : to[0] === "one of" ? rand.pick(to.slice(1)) : to.map((x) => bent(rand, x)));
+/** One rule's words put in the place of another's: `?x` becomes what the first makes of it. */
+const within = (outer, inner) => (outer === "?x" ? inner : Array.isArray(outer) ? outer.map((x) => within(x, inner)) : outer);
+
+/**
+ * The rules one song is born with, out of its genre's: no two songs have the same. Some it
+ * never learnt (`lost`), some it does in one way of its own (`bent`), some are its alone, two
+ * rules grown into one (`born`); and to each it leans more or less. What its genre would not be
+ * itself without is in `keep`, by name. Each says by `kin` what has happened to it.
+ */
+export function rulebook(rand, rules, { lost = 3, bent: many = 3, born = 2, keep = [] } = {}) {
+  const spine = rules.filter((r) => keep.includes(r.name)), others = rand.shuffle(rules.filter((r) => !keep.includes(r.name)));
+  const left = others.slice(Math.min(lost, Math.max(0, others.length - 4))), free = left.filter((r) => !r.both && JSON.stringify(r.to).includes("one of"));
+  const own = new Set(free.slice(0, many)), whole = left.filter((r) => r.from === "?x" && Array.isArray(r.to));
+  const kids = Array.from({ length: whole.length > 3 ? born : 0 }, () => {
+    const [a, b] = rand.shuffle(whole);
+    return { name: `${a.name} and ${b.name}`, from: "?x", to: bent(rand, within(b.to, a.to)), weight: 1.6, kin: "born" };
+  });
+  const leans = (r) => ({ ...r, weight: (r.weight ?? 1) * rand.between(0.5, 1.6) });
+  return [...spine, ...left.map((r) => leans(own.has(r) ? { ...r, name: `${r.name}, its own way`, to: bent(rand, r.to), kin: "bent" } : r)), ...kids];
+}
+
 // ---- How far apart two lines are ----
 
 /** 0: the same; 1: nothing in common. By quarters of a beat: who is struck, and how high. */
