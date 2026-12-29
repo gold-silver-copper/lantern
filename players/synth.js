@@ -243,7 +243,11 @@ export const haze = (kind = "warm", { attack = 0.6, release = 1.1, open = 1, ...
   const none = new Float32Array(128);
   let quiet = 1e9;
   return {
-    note(e) { voices.note(e); quiet = 0; },
+    note(e) {
+      // (Its chorus turns by the song's clock, wherever the song was begun.)
+      if (!voices.voices.length && quiet > 8192) wide.t = e.f;
+      voices.note(e); quiet = 0;
+    },
     run(L, R, from, to) {
       if (!voices.voices.length && (quiet += to - from) > 8192) return;
       all.fill(0, from, to);
