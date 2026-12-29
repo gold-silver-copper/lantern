@@ -57,8 +57,8 @@ test("no edit changes how long a phrase is, but those that say so", () => {
 test("the same seed is the same song, and another is another", async () => {
   for (const g of GENRES) {
     const [a, b, c] = [perform(await of(g, 5)), perform(await of(g, 5)), perform(await of(g, 6))];
-    assert.deepEqual(view(a).page, view(b).page);
-    assert.notDeepEqual(view(a).page.events, view(c).page.events);
+    assert.deepEqual(view(a), view(b));
+    assert.notDeepEqual(view(a).lit, view(c).lit);
     const made = await of(g, 5);
     const [x, y] = [played(made, 3, a.sections[2].f), played(made, 3, a.sections[2].f)];
     assert.deepEqual(x, y, `${g} sounds the same twice`);
@@ -70,13 +70,13 @@ test("a hundred songs of each genre are written, and lit where they were", async
     const names = new Set();
     for (let n = 1; n <= 100; n++) {
       const s = perform(await of(g, n));
-      const v = view(s).page;
+      const v = view(s);
       names.add(v.title + v.key + v.bpm);
       const seconds = s.sounding / RATE;
       assert.ok(seconds > 60 && seconds < 270, `${g} ${n} lasts ${seconds} s`);
-      for (const [f, len, , what] of v.events) {
+      for (const { f, n: len, midi } of s.events) {
         assert.ok(Number.isInteger(f) && len > 0 && f < s.frames);
-        if (typeof what === "number") assert.ok(what >= 16 && what <= 108, `${g} ${n}: note ${what}`);
+        if (midi !== undefined) assert.ok(midi >= 16 && midi <= 108, `${g} ${n}: note ${midi}`);
       }
       for (const [, , t, a, b] of v.lit) assert.ok(v.texts[t].slice(a, b).trim().length > 0);
     }
@@ -173,6 +173,27 @@ test("pitched players are in tune", () => {
       if (a * a + b * b > best) [best, at] = [a * a + b * b, c];
     }
     assert.ok(Math.abs(at) <= 10, `${name} is ${at} cents off`);
+  }
+});
+
+test("a string is in tune down to the lowest a riff has", async () => {
+  const { String_ } = await import("../players/guitar.js");
+  for (const midi of [26, 30, 35, 40, 52, 64, 76]) for (const palm of [0, 0.75]) {
+    const f = 440 * 2 ** ((midi - 69) / 12), s = new String_(RATE, 3), n = palm ? 24000 : 96000;
+    s.pluck({ f, vel: 0.8, palm, ring: 6, bright: 0.6 });
+    const x = Float64Array.from({ length: n }, () => s.run());
+    let [best, at] = [0, 0];
+    for (let c = -80; c <= 80; c += 2) {
+      let power = 0;
+      for (const k of [1, 2, 3]) {
+        const w = (2 * Math.PI * k * f * 2 ** (c / 1200)) / RATE;
+        let [a, b] = [0, 0];
+        for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); a += x[i] * h * Math.cos(w * i); b += x[i] * h * Math.sin(w * i); }
+        power += a * a + b * b;
+      }
+      if (power > best) [best, at] = [power, c];
+    }
+    assert.ok(Math.abs(at) <= 6, `note ${midi}${palm ? ", muted," : ""} is ${at} cents off`);
   }
 });
 

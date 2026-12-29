@@ -4,11 +4,14 @@
 
 import { Biquad, Half, Noise, Svf, clamp, hz, keep, player, sine, soft } from "./dsp.js";
 
-class String_ {
+/** Under so many Hz a string only drifts. (Any faster, and taking that out would put a low string out of tune.) */
+const DRIFT = 0.4;
+
+export class String_ {
   constructor(rate, seed) {
     this.rate = rate; this.line = new Float32Array(4096);
     this.noise = new Noise(seed); this.at = 0; this.on = false;
-    this.dull = 0; this.last = 0; this.dc = 0;
+    this.dull = 0; this.last = 0; this.dc = 0; this.drift = (2 * Math.PI * DRIFT) / rate;
   }
   pluck({ f, vel, palm, ring, bright, pick = 0.12, pickup = 0.17 }) {
     const { line, noise, rate } = this;
@@ -44,7 +47,7 @@ class String_ {
     this.dull += (x - this.dull) * this.open;
     const y = (this.dull + this.last) * 0.5 * this.lose;
     this.last = this.dull;
-    this.dc += (y - this.dc) * 0.0012;
+    this.dc += (y - this.dc) * this.drift;
     line[at] = y - this.dc + 1e-20;
     this.at = (at + 1) & 4095;
     this.t++;
@@ -247,7 +250,7 @@ export const clean = ({ bright = 0.5, ...strip } = {}) => player(({ rate }) => {
         for (let k = 0; k < 2; k++) {
           const line = lines[k];
           line[at] = both[k] * 0.8 + both[1 - k] * 0.25;
-          const m = 380 + 130 * sine((t / rate) * 0.43 + 0.25 * k), w = m | 0, p = m - w;
+          const m = 380 + 45 * sine((t / rate) * 0.43 + 0.25 * k), w = m | 0, p = m - w;
           const a = line[(at - w + 2048) & 2047], b = line[(at - w + 2047) & 2047];
           let y = line[at] + (a + (b - a) * p) * 0.8;
           for (const f of tone[k]) y = f.run(y);

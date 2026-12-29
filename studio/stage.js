@@ -1,109 +1,205 @@
-// The picture: a genre's scene in light, and over it, in letters, the lines of
-// the song that sound just now, each character lit as it is played.
+// What sounds, as code: the section of the song that is heard, written out,
+// and a little light on each character as it is played.
 
-import { Light } from "./light.js";
-import { SCENES, See, look } from "./scenes.js";
+import { page } from "./page.js";
 
-/** Frames a line of text stays after it last said something. */
-const STAYS = 48000 * 2.4;
+/** The colours of a genre: its ground, and one for each player in turn. */
+const LOOKS = {
+  breakcore: { ground: ["#0f0a16", "#1b1226"], inks: ["#ff5f87", "#ffb84a", "#9a8cff", "#5fe6cb", "#ff9bd4", "#8fa0ff", "#fff0a0", "#b7a6da"] },
+  dubstep: { ground: ["#07120e", "#10201a"], inks: ["#eaf5d6", "#b4f45a", "#ff7ddf", "#4fe3c4", "#ffd75e", "#7cc4ff", "#c0a0ff", "#94c2ae"] },
+  trap: { ground: ["#090d1a", "#131b32"], inks: ["#e3eaff", "#ff8c55", "#86d8ff", "#cbb0ff", "#7f9ff0", "#ffd9a0", "#ffa6bf", "#a0b0dc"] },
+  thall: { ground: ["#100e0d", "#1d1816"], inks: ["#ece2d6", "#ff7c4c", "#ffbd70", "#e06a58", "#d59a80", "#a6d9e8", "#f3e4b8", "#8fb3c4"] },
+};
+export const look = (name) => LOOKS[name] ?? LOOKS.breakcore;
+
+const TEXT = "#cdc6d6", QUIET = "#8d8698", SAY = "#d9cba6", WORD = "#b9a7f0";
+/** Frames a character stays bright at least, and takes to go dark again. */
+const LEAST = 3000, GOING = 15000;
+const MOST = 140;
 
 export class Stage {
-  constructor(canvas, words) {
-    this.words = words;
-    this.pen = words.getContext("2d");
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.pen = canvas.getContext("2d");
     this.calm = matchMedia("(prefers-reduced-motion: reduce)");
-    try { this.light = new Light(canvas); } catch { this.light = null; }
-    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.light = null; });
-    canvas.addEventListener("webglcontextrestored", () => { try { this.light = new Light(canvas); } catch { this.light = null; } });
-    this.lines = new Map();
-    this.sharp = 1.5; this.slow = 0;
+    this.sparks = [];
+    this.on = new Map();
+    this.pages = new Map();
+    this.kick = 0; this.last = 0; this.cost = 0;
   }
 
-  open(score, name, reels) {
-    this.see = new See(score, reels);
-    this.score = score;
-    this.scene = SCENES[name] ?? SCENES.breakcore;
-    this.look = look(name);
-    this.lines.clear();
+  open(score, name) {
+    this.score = score; this.look = look(name);
+    this.pages.clear(); this.forget();
+    this.at = -1; this.before = null;
   }
-  reels(reels) { if (this.see) this.see.reels = reels; }
-  forget() { this.lines.clear(); }
+  forget() { this.on.clear(); this.sparks.length = 0; }
 
-  /** A player said one character (or word) of one of its texts. */
-  said(p, t, a, b, f, n, what) {
-    // (A row for each drum, and one for anybody else: what they say now, not what they said.)
-    const key = `${p}/${what}`;
-    let line = this.lines.get(key);
-    if (!line || line.t !== t) this.lines.set(key, (line = { p, t, what, on: new Map(), last: f, born: line?.born ?? f }));
-    line.last = Math.max(line.last, f + n);
-    line.on.set(a, [f, n, b]);
+  page(i) {
+    if (!this.pages.has(i)) this.pages.set(i, page(this.score, i));
+    return this.pages.get(i);
+  }
+
+  /** A player said some characters of one of its texts. */
+  said([f, n, t, a, b, p, what, vel]) {
+    this.on.set(`${p}/${what}/${t}/${a}`, { f, n, t, a, b, p, what, vel, fresh: true });
   }
 
   draw(frame, trace, playing) {
-    if (!this.score) return;
+    const { canvas, pen, score } = this;
+    if (!score) return;
     const began = performance.now();
-    if (this.light) {
-      const calm = this.calm.matches ? 0 : 1;
-      this.light.fit(this.sharp);
-      this.see.at(frame, trace);
-      const how = this.scene(this.light, this.see, this.look, playing ? calm : 0);
-      const [low, high] = this.look.ground;
-      this.light.show({ ...how, low, high: high.map((x) => x * (0.7 + 1.1 * this.see.heat)), t: frame / 48000 });
-    }
-    this.write(frame);
-    // (On a slow machine fewer dots, before fewer pictures.)
-    const cost = performance.now() - began;
-    this.slow += (cost - this.slow) * 0.05;
-    if (this.slow > 11 && this.sharp > 0.6) { this.sharp *= 0.85; this.slow = 6; }
+    const k = Math.min(2, devicePixelRatio || 1);
+    const [w, h] = [Math.round(canvas.clientWidth * k), Math.round(canvas.clientHeight * k)];
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, w, h);
+    const bar = frame / score.perBar;
+    const i = Math.max(0, score.sections.findLastIndex((s) => s.bar <= bar + 0.01));
+    if (i !== this.at) { this.before = this.at >= 0 && playing ? { i: this.at, since: began } : null; this.at = i; }
+    const quick = began - this.last < 100 ? (began - this.last) / 16.7 : 1;
+    this.last = began;
+    const calm = this.calm.matches;
+
+    // The page before goes up and out as this one comes.
+    const t = this.before ? Math.min(1, (began - this.before.since) / 260) : 1;
+    if (t < 1 && !calm) this.paint(this.page(this.before.i), w, h, k, { light: (1 - t) ** 2, up: -t * 26 * k });
+    else this.before = null;
+    this.kick *= 0.8 ** quick;
+    const at = this.paint(this.page(i), w, h, k, { light: t, up: (calm ? 0 : (1 - t) ** 2 * 26 + this.kick * 1.6) * k, head: score.sections[i], bar });
+    this.effects(this.page(i), at, frame, trace, k, playing && !calm, quick);
+    this.cost += (performance.now() - began - this.cost) * 0.05;
   }
 
-  write(frame) {
-    const { words, pen, score, look: { css } } = this;
-    const k = Math.min(2, devicePixelRatio || 1);
-    const [w, h] = [Math.round(words.clientWidth * k), Math.round(words.clientHeight * k)];
-    if (words.width !== w || words.height !== h) { words.width = w; words.height = h; }
-    pen.clearRect(0, 0, w, h);
-    for (const [key, line] of this.lines) if (frame > line.last + STAYS || frame < line.born - 4800) this.lines.delete(key);
-    const all = [...this.lines.values()].sort((a, b) => a.p - b.p || a.born - b.born);
-    if (!all.length) return;
-    const size = Math.max(9.5 * k, Math.min(16 * k, w / 62, (h * 0.36) / all.length / 1.5));
-    const row = size * 1.55;
+  /** The letters of a page as they are when nothing sounds. */
+  paint(page, w, h, k, { light, up, head, bar }) {
+    const { pen, look: { inks } } = this;
+    const pad = 20 * k;
+    pen.font = `100px ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace`;
+    const wide = pen.measureText("0").width / 100;
+    // As large as the whole of it fits.
+    const size = Math.max(8 * k, Math.min(21 * k, (w - 2 * pad) / (page.wide + 1) / wide, (h - 2 * pad) / page.lines.length / 1.5));
+    const at = { size, row: size * 1.5, letter: size * wide, x: pad, y: Math.max(pad, (h - page.lines.length * size * 1.5) / 2) + up };
+    pen.font = `${size}px ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace`;
+    at.letter = pen.measureText("0000000000").width / 10;
     pen.textBaseline = "middle";
-    const letter = (pen.font = `500 ${size}px ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace`, pen.measureText("0").width);
-    const left = 14 * k, side = Math.max(...all.map((l) => (l.what || score.players[l.p]).length)) * letter + 14 * k;
-    const room = Math.floor((w - left * 2 - side) / letter);
-    let y = h - all.length * row - 4 * k;
-    pen.fillStyle = `color-mix(in srgb, ${this.look.grounds[0]} 62%, transparent)`;
-    pen.fillRect(0, y - row * 0.4, w, h);
-    for (const line of all) {
-      const text = score.texts[line.t], ink = css[line.p % css.length];
-      const gone = Math.min(1, Math.max(0, (frame - line.last) / STAYS));
-      pen.globalAlpha = (1 - gone) ** 1.5;
-      pen.fillStyle = ink; pen.fillText(line.what || score.players[line.p], left, y + row / 2);
-      // (A long line is seen where it is being said.)
-      const now = [...line.on].reduce((a, b) => (b[1][0] > a[1][0] && b[1][0] <= frame ? b : a), [0, [-1e9]])[0];
-      const page = text.length <= room ? 0 : Math.min(Math.floor(now / (room * 0.8)) * Math.floor(room * 0.8), Math.max(0, text.length - room));
-      const x = left + side;
-      pen.fillStyle = "#cfc8d8";
-      pen.globalAlpha *= 0.72;
-      pen.fillText(text.slice(page, page + room), x, y + row / 2);
-      for (const [a, [f, n, b]] of line.on) {
-        const age = frame - f;
-        if (age < 0) continue;
-        const over = age - Math.max(n * 0.92, 3000);
-        if (over > 14000) { line.on.delete(a); continue; }
-        const light = over > 0 ? (1 - over / 14000) ** 2 * 0.6 : 0.6 + 0.4 * Math.exp(-age / 4000);
-        const [from, to] = [Math.max(a, page), Math.min(b, page + room)];
-        if (to <= from) continue;
+    pen.globalAlpha = light;
+    page.lines.forEach((line, i) => {
+      const y = at.y + (i + 0.5) * at.row;
+      for (const { text, kind, p, col } of line) {
+        pen.fillStyle = kind === "name" ? inks[p % inks.length] : kind === "say" ? SAY : kind === "word" ? WORD : TEXT;
+        pen.fillText(text, at.x + col * at.letter, y);
+      }
+    });
+    if (head) {
+      const now = Math.min(head.bars, Math.max(1, Math.floor(bar - head.bar + 0.01) + 1));
+      pen.fillStyle = QUIET;
+      pen.fillText(`// bar ${now} of ${head.bars}`, at.x + 9 * at.letter, at.y + 0.5 * at.row);
+    }
+    pen.globalAlpha = 1;
+    return at;
+  }
+
+  effects(page, at, frame, trace, k, lively, quick) {
+    const { pen, score, look: { inks, ground: [ground] } } = this;
+    const { size, row, letter } = at;
+    const wave = [];
+    for (const [key, s] of this.on) {
+      const age = frame - s.f;
+      const over = age - Math.max(s.n * 0.94, LEAST);
+      if (over > GOING || age < -9600) { this.on.delete(key); continue; }
+      if (age < 0) continue;
+      const ink = inks[s.p % inks.length];
+      const whole = page.places.get(`${s.p}/${s.what}/${s.t}/*`);
+      const cells = whole ?? (page.places.get(`${s.p}/${s.what}/${s.t}`) ?? []).filter((c) => c.from <= s.a && s.a < c.to).map((c) => ({ line: c.line, col: c.col + s.a, long: Math.min(s.b, c.to) - s.a }));
+      const sounding = over <= 0;
+      const fresh = Math.exp(-age / 2600);
+      const seen = trace ? { on: trace.seen[3 * s.p + 1], mouth: trace.seen[3 * s.p + 2], pitch: trace.seen[3 * s.p] } : null;
+      if (s.fresh && sounding) { s.pitch = seen?.pitch ?? 0; }
+      for (const c of cells) {
+        const x = at.x + c.col * letter, y = at.y + c.line * row, long = c.long * letter;
+        // A held sound is a bright field, one that has gone a tint that goes too.
+        const light = sounding ? 0.5 + 0.5 * fresh : 0.5 * (1 - over / GOING) ** 2;
+        // (What wobbles opens and shuts, and what is bent sinks or climbs.)
+        const mouth = sounding && seen?.mouth > 0 ? 0.3 + 0.7 * seen.mouth : 1;
+        const bent = sounding && seen && s.pitch && !s.what ? Math.max(-0.5, Math.min(0.5, (s.pitch - seen.pitch) / 14)) * row : 0;
+        const swell = lively ? fresh * size * 0.17 * (0.5 + s.vel) : 0;
+        const high = (row * 0.86 + 2 * swell) * mouth;
+        if (lively && fresh > 0.05) {
+          const r = size * (1.3 + 1.6 * s.vel), cx = x + long / 2, cy = y + row / 2 + bent;
+          const glow = pen.createRadialGradient(cx, cy, 0, cx, cy, r + long / 2);
+          glow.addColorStop(0, ink); glow.addColorStop(1, "transparent");
+          pen.globalAlpha = 0.34 * fresh * s.vel;
+          pen.fillStyle = glow;
+          pen.fillRect(cx - r - long, cy - r - long / 2, 2 * (r + long), 2 * r + long);
+        }
         pen.globalAlpha = light;
         pen.fillStyle = ink;
-        const swell = age < 3000 ? (1 - age / 3000) * size * 0.16 : 0;
-        pen.fillRect(x + (from - page) * letter - swell, y + row * 0.06 - swell, (to - from) * letter + 2 * swell, row * 0.88 + 2 * swell);
-        pen.fillStyle = "#0c0710";
-        pen.fillText(text.slice(from, to), x + (from - page) * letter, y + row / 2);
+        pen.beginPath();
+        pen.roundRect(x - swell - size * 0.08, y + (row - high) / 2 + bent, long + 2 * swell + size * 0.16, high, size * 0.2);
+        pen.fill();
+        // Its letters again: dark where they lie on the light, alight where they stand out of it.
+        const text = this.letters(page, c);
+        const big = lively && c.long < 12 ? 1 + 0.24 * fresh * s.vel : 1;
+        const say = (colour) => {
+          pen.fillStyle = colour;
+          pen.save();
+          pen.translate(x + long / 2, y + row / 2 + bent); pen.scale(big, big);
+          pen.fillText(text, -long / 2, 0);
+          pen.restore();
+        };
+        pen.globalAlpha = 1;
+        if (light < 0.42 || mouth < 1) say(ink);
+        if (light >= 0.42) { if (mouth < 1) { pen.save(); pen.clip(); say(ground); pen.restore(); } else say(ground); }
+        if (sounding && !s.what && !whole && age > 1500) wave.push({ x, y: y + row * 0.98 + Math.max(0, bent), long, p: s.p, ink });
+        if (lively && s.fresh && age < 4800 && s.vel >= 0.9 && !whole) this.burst(x + long / 2, y + row * 0.2, ink, k);
       }
-      pen.globalAlpha = 1;
-      y += row;
+      if (s.fresh && s.what === "kick" && age < 4800) this.kick = Math.max(this.kick, s.vel);
+      s.fresh = false;
+    }
+    // Under what is held, the sound of whoever holds it.
+    if (trace) {
+      pen.lineWidth = 1.3 * k;
+      for (const { x, y, long, p, ink } of wave) {
+        const from = p * 240;
+        let peak = 8;
+        for (let i = 0; i < 240; i++) peak = Math.max(peak, Math.abs(trace.scope[from + i]));
+        const n = Math.max(12, Math.round(long / (2 * k))), tall = row * 0.16 * Math.min(1, peak / 50);
+        pen.globalAlpha = 0.8;
+        pen.strokeStyle = ink;
+        pen.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const v = (trace.scope[from + Math.round((i / n) * 160)] / peak) * tall * Math.sin((Math.PI * i) / n);
+          i ? pen.lineTo(x + (long * i) / n, y - v) : pen.moveTo(x, y - v);
+        }
+        pen.stroke();
+      }
+    }
+    for (const s of this.sparks) {
+      s.x += s.vx * quick; s.y += s.vy * quick; s.vy += 0.09 * k * quick; s.life -= 0.035 * quick;
+      if (s.life <= 0) continue;
+      pen.globalAlpha = s.life ** 1.5;
+      pen.fillStyle = s.ink;
+      const r = 1.5 * k * s.life + 0.4 * k;
+      pen.fillRect(s.x - r, s.y - r, 2 * r, 2 * r);
+    }
+    this.sparks = this.sparks.filter((s) => s.life > 0);
+    pen.globalAlpha = 1;
+  }
+
+  letters(page, { line, col, long }) {
+    let out = "";
+    for (const piece of page.lines[line]) {
+      const a = Math.max(col, piece.col), b = Math.min(col + long, piece.col + piece.text.length);
+      if (b > a) out += piece.text.slice(a - piece.col, b - piece.col);
+    }
+    return out;
+  }
+
+  burst(x, y, ink, k) {
+    for (let i = 0; i < 5 && this.sparks.length < MOST; i++) {
+      const a = -Math.PI / 2 + (i - 2) * 0.42 + (Math.random() - 0.5) * 0.3, v = (1.1 + Math.random() * 1.5) * k;
+      this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.75 + 0.25 * Math.random(), ink });
     }
   }
 }

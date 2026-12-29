@@ -46,17 +46,11 @@ one browser; `Math.sin` and its kin may differ between two.
 
 ## What one sees
 
-Each genre has a scene (`studio/scenes.js`) drawn from what is heard and nothing
-else. With its sound a worker sends the page each player's own wave, its pitch
-and how far its mouth is open, before they are heard.
-
-- Breakcore: the break is a ring of tape, and every cut a chord across it.
-- Dubstep: mouths, open as far as the wobble's filter, its sound inside them.
-- Trap: a road at night that turns as the 808 slides; a gate at every clap.
-- Thall: eight strings, and which of them shakes, from which fret.
-
-Under it stand the lines of the song that sound just now, each character lit as
-it is played, and the same in the song's own text.
+On the left the section that is heard, written out as code: who plays, and the
+lines they play, whatever wrote them. Each character lights in its player's
+colour as it is played. What is struck hard throws a few sparks, a wobble's
+light opens and shuts as its filter does, and under what is held runs the sound
+of whoever holds it. On the right is the song's own file, to be changed.
 
 ## Checking
 

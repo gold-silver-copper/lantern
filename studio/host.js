@@ -28,7 +28,7 @@ function checked(v) {
     sections: (Array.isArray(v.sections) ? v.sections : []).slice(0, 128).map((s) => ({
       name: text(s.name, 40), bar: number(s.bar, 0, 512), bars: number(s.bars, 1, 512), heat: number(s.heat, 0, 1),
     })),
-    events: rows(v.events, 100000, 9), lit: rows(v.lit, 400000, 7),
+    lit: rows(v.lit, 400000, 8), tapes: (Array.isArray(v.tapes) ? v.tapes : []).slice(0, 16).filter(Number.isInteger),
   };
 }
 
@@ -136,8 +136,7 @@ export class Host {
         v.traces.push({ f, scope, seen });
         if (v.traces.length > 360) v.traces.splice(0, 60);
       }
-    } else if (Array.isArray(m.reels)) v.reels = m.reels.slice(0, 16).filter((r) => r instanceof Uint8Array && r.length === 720);
-    else if (m.ready) {
+    } else if (m.ready) {
       clearTimeout(v.timer);
       this.release(v);
     } else if (typeof m.cost === "number") this.cost = m.cost;

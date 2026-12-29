@@ -10,7 +10,7 @@ const CHUNK = 2400;
 /** Seconds in hand before it says that it may be heard. */
 const READY = 0.5;
 
-let score, song, player, port, tapes;
+let score, song, player, port;
 let ahead = 6;
 let owed = 0;
 let sent = 0;
@@ -21,23 +21,6 @@ let work = 0;
 const turn = new MessageChannel();
 turn.port1.onmessage = () => { turning = false; render(); };
 const again = () => { if (!turning) { turning = true; turn.port2.postMessage(0); } };
-
-/** A tape as a page draws it: how high it stands in each of its 720 parts. */
-function reel(tape) {
-  const out = new Uint8Array(720);
-  for (const s of player.strips) {
-    const r = s.inst.reels?.get(tape);
-    if (!r) continue;
-    const each = (r.l.length - 2) / out.length;
-    for (let k = 0; k < out.length; k++) {
-      let high = 0;
-      for (let i = Math.floor(k * each); i < (k + 1) * each; i++) high = Math.max(high, Math.abs(r.l[i]));
-      out[k] = Math.min(255, high * 255);
-    }
-    break;
-  }
-  return out;
-}
 
 const fault = (e) => {
   // The line of the song, where the browser says it: its own file is the last blob.
@@ -69,9 +52,7 @@ onmessage = async ({ data }) => {
       self.songURL = data.song;
       song = write((await import(data.song)).default, data.seed);
       score = perform(song);
-      const seen = view(score);
-      tapes = seen.tapes;
-      postMessage({ score: seen.page });
+      postMessage({ score: view(score) });
     } else if (data.begin !== undefined) {
       port?.close();
       port = data.port;
@@ -79,7 +60,6 @@ onmessage = async ({ data }) => {
       port.onmessage = ({ data: heard }) => { owed -= heard; again(); };
       [owed, sent, work, told] = [0, 0, 0, false];
       player = new Renderer(score, song, data.begin, data.trace ? (trace) => postMessage({ trace }, [trace.scope.buffer, trace.seen.buffer]) : null);
-      if (data.trace) postMessage({ reels: tapes.map(reel) });
       again();
     }
   } catch (e) { fault(e); }

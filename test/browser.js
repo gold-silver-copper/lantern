@@ -39,15 +39,19 @@ try {
     await f.run(() => { const i = lantern.score.sections.findIndex((s) => s.heat === 1); document.getElementById("form").children[i].click(); });
     await until((s) => s.now > before.now);
     const a = await state();
-    // The picture is of what is heard: traces come, something moves in each of two moments, and no shader fails.
+    // The code on the page is what is heard: characters light, and each of them has its place.
     await wait(1200);
     const seen = await f.run(async () => {
       const { host, stage } = lantern;
-      const look = () => { const gl = stage.light?.gl; if (!gl) return null; const c = document.createElement("canvas"); c.width = 64; c.height = 36; const x = c.getContext("2d"); return new Promise((r) => requestAnimationFrame(() => { x.drawImage(stage.light.canvas, 0, 0, 64, 36); r([...x.getImageData(0, 0, 64, 36).data]); })); };
-      const a = await look(); await new Promise((r) => setTimeout(r, 700)); const b = await look();
-      return { trace: !!host.trace(host.frame), gl: !!stage.light, moved: a && b ? a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length : 0, light: b ? b.reduce((s, x) => s + x, 0) / b.length - 64 : 0, rows: stage.lines.size, slow: stage.slow };
+      let [lit, placed] = [0, 0];
+      for (let i = 0; i < 20; i++) {
+        const page = stage.page(stage.at);
+        for (const s of stage.on.values()) if (host.frame >= s.f) { lit++; if (page.places.has(`${s.p}/${s.what}/${s.t}`) || page.places.has(`${s.p}/${s.what}/${s.t}/*`)) placed++; }
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      return { trace: !!host.trace(host.frame), lit, placed, cost: stage.cost, lines: stage.page(stage.at).lines.length };
     });
-    check(`${g}: its picture moves with what is heard`, seen.trace && seen.gl && seen.moved > 0.5 && seen.light > 1 && seen.rows > 2, `moved ${seen.moved.toFixed(1)}, light ${seen.light.toFixed(1)}, ${seen.rows} rows of text, ${seen.slow.toFixed(1)} ms a picture`);
+    check(`${g}: what is heard is lit on the page`, seen.trace && seen.lit > 40 && seen.placed / seen.lit > 0.9, `${seen.placed} of ${seen.lit} in place, ${seen.lines} lines, ${seen.cost.toFixed(1)} ms a picture`);
     await stall(100, 200, quick ? 4 : 15);
     await stall(1000, 1200, quick ? 2 : 5);
     await stall(4000, 4000, 4);

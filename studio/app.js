@@ -3,8 +3,7 @@
 import { SONGS } from "../songs/index.js";
 import { Host } from "./host.js";
 import { wav } from "../engine/wav.js";
-import { Stage } from "./stage.js";
-import { look } from "./scenes.js";
+import { Stage, look } from "./stage.js";
 
 const by = (id) => document.getElementById(id);
 const say = (text, bad = false) => { by("say").textContent = text; by("say").classList.toggle("bad", bad); };
@@ -101,10 +100,10 @@ async function go(name, number = 1) {
   by("number").disabled = by("next").disabled = !numbered;
   for (const b of by("genres").children) b.setAttribute("aria-pressed", String(b.dataset.name === name));
   by("revert").hidden = !edited();
-  const { css, grounds } = look(name);
+  const { inks: css, ground } = look(name);
   document.documentElement.style.setProperty("--hot", css[1]);
-  document.documentElement.style.setProperty("--ground", grounds[0]);
-  document.documentElement.style.setProperty("--raised", grounds[1]);
+  document.documentElement.style.setProperty("--ground", ground[0]);
+  document.documentElement.style.setProperty("--raised", ground[1]);
   score = null;
   paint();
   host.open(name, code, seed());
@@ -158,7 +157,7 @@ by("number").onchange = () => {
   const n = Math.round(Number(by("number").value));
   if (n >= 1 && n <= 999999) go(at.name, n); else by("number").value = at.number;
 };
-const view = () => { const bare = document.body.classList.toggle("bare"); by("view").setAttribute("aria-pressed", String(bare)); by("view").textContent = bare ? "Show the code" : "Hide the code"; };
+const view = () => { const bare = document.body.classList.toggle("bare"); by("view").setAttribute("aria-pressed", String(bare)); by("view").textContent = bare ? "Show the editor" : "Hide the editor"; };
 by("view").onclick = view;
 by("volume").oninput = () => host.loud(Number(by("volume").value) ** 2);
 by("save").onclick = async () => {
@@ -189,7 +188,7 @@ for (const { file } of SONGS) {
 }
 
 // ---- What sounds ----
-const stage = new Stage(by("light"), by("words"));
+const stage = new Stage(by("now"));
 /** A colour for each player, and three ages of it: struck, sounding, going. */
 const AGES = 3;
 const inks = lights ? Array.from({ length: 16 * AGES }, (_, i) => { const h = new Highlight(); h.priority = 10 + (AGES - (i % AGES)); CSS.highlights.set(`p${i}`, h); return h; }) : [];
@@ -201,7 +200,7 @@ function show(s) {
   score = s;
   lit = { from: 0, on: new Map() };
   dark();
-  const { css } = look(at.name);
+  const { inks: css } = look(at.name);
   colours.textContent = css.flatMap((c, i) => [0, 1].flatMap((k) => { const n = (i + 8 * k) * AGES; return [
     `::highlight(p${n}) { background-color: ${c}; color: #0c0710; }`,
     `::highlight(p${n + 1}) { background-color: color-mix(in srgb, ${c} 48%, #0c0710); color: #fff; }`,
@@ -217,7 +216,7 @@ function show(s) {
     b.onclick = () => { if (begun) host.open(at.name, by("code").value, seed(), { bar: x.bar }); };
     return b;
   }));
-  stage.open(s, at.name, host.now?.reels);
+  stage.open(s, at.name);
   place();
 }
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -228,9 +227,9 @@ function light(frame) {
   if (lit.last > frame) { lit = { from: 0, on: new Map() }; stage.forget(); }
   lit.last = frame;
   for (; lit.from < score.lit.length && score.lit[lit.from][0] <= frame; lit.from++) {
-    const [f, n, t, a, b, p, what] = score.lit[lit.from];
+    const [f, n, t, a, b, p] = score.lit[lit.from];
     if (f + n < frame - score.perBar) continue;
-    stage.said(p, t, a, b, f, n, typeof what === "string" ? what : "");
+    stage.said(score.lit[lit.from]);
     if (places[t] >= 0) lit.on.set(`${t}/${a}`, [f, f + Math.max(n * 0.92, 3000), places[t] + a, places[t] + b, p]);
   }
   if (!lights) return;
@@ -246,7 +245,6 @@ function tick() {
   requestAnimationFrame(tick);
   if (document.hidden) return;
   const frame = host.frame;
-  if (host.now?.reels) stage.reels(host.now.reels);
   if (host.playing || !lit.on.size) light(frame);
   stage.draw(frame, host.playing ? host.trace(frame) : null, host.playing);
   if (score && slow++ % 6 === 0) {

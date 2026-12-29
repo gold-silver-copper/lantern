@@ -124,7 +124,10 @@ export function perform(made, rate = 48000) {
           const degree = e.over ? e.degree + root(e.at) - 1 : e.degree;
           // (A bass over a chord stays in its own octave.)
           const low = e.over && root(e.at) > 5 ? -1 : 0;
-          events.push({ ...common, midi: pitch(key, degree, octave + (e.oct ?? 0) + low) + (e.semis ?? 0) });
+          let midi = pitch(key, degree, octave + (e.oct ?? 0) + low) + (e.semis ?? 0);
+          // (Under 30 Hz nobody hears a note, only the money it costs.)
+          while (e.over && midi < 23) midi += 12;
+          events.push({ ...common, midi });
         }
         if (events.length > MOST.events) throw new RangeError(`more than ${MOST.events} events`);
       }

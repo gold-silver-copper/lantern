@@ -93,15 +93,18 @@ export function answers(rand, sung, way, { step = 1 / 4, up = 7 } = {}) {
   const text = [];
   const n = Number(sung.len) / step;
   const held = (at) => sung.events.some((e) => e.at <= at && at < Number(e.at) + Math.min(1, Number(e.dur)));
-  let run = 0;
+  let [run, still] = [0, 0];
+  const waited = () => { if (still) text.push(`-:${spell(still)}`); still = 0; };
   for (let i = 0; i < n; i++) {
     const at = i * step;
-    if (i && at % 4 === 0) text.push("|");
-    if (held(at) || (run === 0 && !rand.chance(0.5))) { text.push(`-:${spell(step)}`); run = 0; continue; }
+    if (i && at % 4 === 0) { waited(); text.push("|"); }
+    if (held(at) || (run === 0 && !rand.chance(0.5))) { still += step; run = 0; continue; }
+    waited();
     const chord = chordAt(way, at);
     text.push(`${chord[(run * 2) % chord.length] + up}:${spell(step)}`);
     run = (run + 1) % 6;
   }
+  waited();
   return notes(text.join(" "));
 }
 

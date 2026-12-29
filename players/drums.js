@@ -291,9 +291,7 @@ export const drums = (kit = "break", strip = {}) => player(({ rate, bpm }) => {
   const stroke = strokes(kit, rate);
   const reels = new Map();
   let playing = [];
-  const seen = { on: 0, at: 0 };
   return {
-    seen, reels,
     /** Records every tape of a song before it begins. */
     ready(events) {
       for (const e of events) if (e.tape && !reels.has(e.tape)) reels.set(e.tape, record(e.tape, bpm, rate));
