@@ -91,7 +91,7 @@ export default function breakcore(rand) {
   const cry = (line) => line.filter((e) => Number(e.dur) >= 1).short(0.5);
 
   return song({
-    title: rand.pick("paper", "salt", "broken", "pale", "winter", "sugar", "last", "tin") + " " + rand.pick("cathedral", "knives", "harbour", "orchard", "teeth", "satellites", "ribbon", "aquarium"),
+    title: rand.pick("paper", "salt", "broken", "pale", "winter", "sugar", "last", "tin", "glass", "lemon", "electric", "tiny", "burnt", "plastic", "satin", "haunted", "wrong", "summer") + " " + rand.pick("cathedral", "knives", "harbour", "orchard", "teeth", "satellites", "ribbon", "aquarium", "carousel", "umbrella", "hospital", "fireworks", "piano", "parade", "sparrow", "telephone", "valentine", "bicycle", "snowglobe"),
     kind, bpm: rand.int(...k.bpm), key: `${rand.pick("c", "c#", "d", "e", "f", "g", "a")} ${rand.pick(k.keys)}`,
     players: {
       drums: drums("break", { level: -3, room: -26, press: 0.4 }),

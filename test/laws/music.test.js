@@ -273,3 +273,10 @@ test("a song may have three beats to a bar, and slow down", () => {
   const f = s.events.map((e) => e.f);
   for (const [e, bar] of [[4, 2], [7, 3]]) assert.ok(Math.abs(f[e] - s.at[bar]) < 0.02 * 48000);
 });
+
+test("who takes his time to begin after a silence is waited for", () => {
+  const slow = { ...bell("keys"), make: ({ rate }) => { let t = Infinity; return { note() { t = 0; }, run(L, R, from, to) { for (let i = from; i < to; i++, t++) if (t > 0.6 * rate && t < 0.9 * rate) L[i] += 0.3 * Math.sin(i * 0.1); } }; } };
+  const made = song({ bpm: 60, players: { x: slow } }, function* () { yield { bars: 2, x: notes`-:4 | 1:4` }; });
+  const [L] = played(made, 8);
+  assert.ok(rms(L, 223200, 232800) > 0.01);
+});

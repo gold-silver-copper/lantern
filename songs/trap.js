@@ -60,7 +60,7 @@ export default function trap(rand) {
   const slow = kind !== "rage" && rand.chance(0.3) ? 0.88 : 1;
 
   return song({
-    title: rand.pick("cold", "glass", "seven", "no", "black", "pale", "late", "velvet") + " " + rand.pick("phones", "exits", "winters", "halos", "receipts", "lobby", "saints", "teeth"),
+    title: rand.pick("cold", "glass", "seven", "no", "black", "pale", "late", "velvet", "chrome", "empty", "quiet", "nine", "wrong", "foreign", "marble", "double", "stolen", "neon") + " " + rand.pick("phones", "exits", "winters", "halos", "receipts", "lobby", "saints", "teeth", "pagers", "balcony", "motel", "alibi", "diamonds", "elevator", "curtains", "witness", "passports", "swimming pool", "sirens"),
     kind, bpm: Math.round(rand.int(...k.bpm) * slow), swing: rand.pick(0.5, 0.53, 0.56),
     key: `${rand.pick("c#", "d", "e", "f", "f#", "g")} ${rand.pick(k.keys)}`,
     players: {

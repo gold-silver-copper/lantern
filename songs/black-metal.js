@@ -69,7 +69,7 @@ export default function blackMetal(rand) {
   const figure = way.arp(1 / 2, rand.pick([0, 2, 4, 3, 2, 1], [0, 1, 2, 4, 3, 2], [2, 0, 1, 4]));
   const howl = (at, long) => join(rest(at), notes(`5:${long}`)).lasting(32);
 
-  const title = `${rand.pick("the", "a", "of", "under")} ${rand.pick("frozen", "nameless", "burnt", "moonless", "hollow", "ashen", "northern", "drowned")} ${rand.pick("throne", "forest", "winter", "procession", "wound", "steeple", "moor", "hour")}`;
+  const title = `${rand.pick("the", "a", "of", "under")} ${rand.pick("frozen", "nameless", "burnt", "moonless", "hollow", "ashen", "northern", "drowned", "wolfish", "blackened", "sleepless", "crownless", "bitter", "starless", "thorned")} ${rand.pick("throne", "forest", "winter", "procession", "wound", "steeple", "moor", "hour", "funeral", "lantern", "sky", "fjord", "crown", "silence", "psalm", "night", "grave", "mountain")}`;
   const players = {
     drums: drums("blast", { level: kind === "depressive" ? -4 : -6, room: -12 }),
     left: guitar("black", { level: -5, pan: -0.75, octave: 3 }),

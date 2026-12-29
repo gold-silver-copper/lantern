@@ -160,6 +160,8 @@ export class Renderer {
         const to = Math.max(from, e.f - begin);
         if (to > from) s.inst.run(sl, sr, from, to);
         s.inst.note(e);
+        // (It may take its time to be heard.)
+        s.quiet = -e.n;
         from = to;
       }
       if (from < BLOCK) s.inst.run(sl, sr, from, BLOCK);

@@ -5,7 +5,7 @@ import { song, chords, hits, tape, join, stack, rest, tune, notes, under, beneat
 import { bell, choir, churchbell, clean, drums, haze, lead, organ, reese, strings, sub808, sweeps, tubular, voice, witch } from "../players/index.js";
 
 const SPARSE = [[3, -1], [-1, 1, 2], [2, 2], [1, 1, -2], [3 / 2, 1 / 2, -2], [-2, 2], [4]];
-const SPELLS = [["black", "white", "salt", "ash", "bone", "silver", "drowned"], ["velvet", "chapel", "ritual", "teeth", "lace", "hours", "sister", "altar", "milk"]];
+const SPELLS = [["black", "white", "salt", "ash", "bone", "silver", "drowned", "opal", "grey", "crushed", "holy", "smoke", "winter", "mirror"], ["velvet", "chapel", "ritual", "teeth", "lace", "hours", "sister", "altar", "milk", "veil", "coven", "candle", "ghost", "swan", "prayer", "wrist", "garden", "lullaby"]];
 const DRESSED = (rand, text) => (rand.chance(0.5) ? `† ${text} †` : text.replaceAll("a", "▲").replaceAll("o", "0"));
 
 /** A tune with more and more of it missing: the same steps every time. */

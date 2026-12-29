@@ -64,7 +64,7 @@ export default function dubstep(rand) {
 
   const [first, second] = [drop(one, two), quick(two, one)];
   return song({
-    title: rand.pick("iron", "wet", "concrete", "seismic", "hollow", "velvet", "feral", "blind") + " " + rand.pick("mouth", "lift", "tongue", "engine", "floor", "molar", "thunder", "basement"),
+    title: rand.pick("iron", "wet", "concrete", "seismic", "hollow", "velvet", "feral", "blind", "copper", "swollen", "tidal", "rusted", "carbon", "midnight", "granite", "electric", "slow", "gutter") + " " + rand.pick("mouth", "lift", "tongue", "engine", "floor", "molar", "thunder", "basement", "throat", "crane", "pressure", "turbine", "stairwell", "gospel", "jaw", "tectonics", "boiler", "tunnel", "hammer"),
     kind, bpm: rand.int(...k.bpm), swing: k.swing, key: `${rand.pick("d#", "e", "f", "f#", "g")} ${k.bright ? rand.pick("minor", "major", "lydian") : rand.pick("minor", "phrygian", "minor", "harmonic")}`,
     players: {
       drums: drums("heavy", { level: -2.5, press: 0.4 }),

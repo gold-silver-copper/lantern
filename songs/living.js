@@ -79,7 +79,7 @@ export default function living(rand) {
   const parts = (way, i) => Object.fromEntries(Object.entries(k).filter(([w, f]) => typeof f === "function" && w !== "players").map(([w, f]) => [w, w === "beat" ? f(i, 5) : f(way, i)]).filter(([, l]) => l));
 
   return song({
-    title: `${rand.pick("a", "the", "one", "every")} ${rand.pick("slow", "small", "second", "patient", "salt", "green", "moving")} ${rand.pick("animal", "river", "garden", "engine", "weather", "letter", "tooth", "tide")}`,
+    title: `${rand.pick("a", "the", "one", "every")} ${rand.pick("slow", "small", "second", "patient", "salt", "green", "moving", "borrowed", "restless", "seventh", "quiet", "glad", "unfinished")} ${rand.pick("animal", "river", "garden", "engine", "weather", "letter", "tooth", "tide", "window", "machine", "orchard", "mirror", "ladder", "season", "stranger", "question")}`,
     kind, bpm: rand.int(...k.bpm), key: `${rand.pick("c", "d", "e", "f", "g", "a")} ${k.mode ?? rand.pick("minor", "dorian", "minor", "mixolydian")}`,
     players: { ...k.players, tune: LEADS[kind](rand), other: OTHERS(rand), bed: rand.pick(() => haze(rand.pick("warm", "strings", "glass"), { level: -11 }), () => choir({ level: -12 }), () => strings("viola", { level: -11, octave: 3 }))(), air: sweeps({ level: -8 }) },
     master: { loud: 0, room: 2.8, dark: 0.38, echo: 0.75, top: -2 },

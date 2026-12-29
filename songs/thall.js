@@ -55,7 +55,7 @@ export default function thall(rand) {
   const back = hits({ crash: "x" }, 4).reverse();
 
   return song({
-    title: rand.pick("rust", "pressure", "bone", "null", "slow", "grey", "fault", "marrow", "blind", "iron") + " " + rand.pick("machine", "ceiling", "orbit", "gate", "weight", "mirror", "spine", "tide", "room", "column"),
+    title: rand.pick("rust", "pressure", "bone", "null", "slow", "grey", "fault", "marrow", "blind", "iron", "dead", "deep", "cold", "ninth", "hollow", "bent", "sunken", "vast", "mute") + " " + rand.pick("machine", "ceiling", "orbit", "gate", "weight", "mirror", "spine", "tide", "room", "column", "engine", "axis", "horizon", "gravity", "colossus", "chamber", "plate", "shoulder", "trench", "monolith", "sleep"),
     kind, bpm: rand.int(...k.bpm), key: `${rand.pick("d", "d#", "e", "f", "f#")} ${rand.pick(k.keys)}`,
     players: {
       drums: drums("metal", { level: -3, press: 0.5, room: -22 }),
