@@ -107,6 +107,8 @@ export const legato = (line) => line.map((e, i, all) => {
 });
 /** Every time in a phrase moved to another. */
 const bent = (line, to) => line.map((e) => { const at = to(e.at); return { ...e, at, dur: to(e.at.plus(e.dur)).minus(at) }; });
+/** Nothing over `top`, a MIDI number, for whoever plays in that octave: what is higher is sung an octave lower, or two. */
+export const tucked = (line, key, octave, top) => line.map((e) => ({ ...e, degree: e.degree - 7 * Math.max(0, Math.ceil((pitch(readKey(key), e.degree, octave) - top) / 12)) }));
 /** A tune of four beats told in three: its last two go by in one. */
 export const waltzed = (line) => join(line.bars().map((bar) => bent(bar, (t) => (t <= 2 ? t : t.plus(2).over(2))).lasting(3)));
 /** Its eighths long and short, as a rider's are. */

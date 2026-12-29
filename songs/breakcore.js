@@ -5,7 +5,7 @@
 // done twice so that the third time can be otherwise). Somebody from another kind of
 // music walks in with the same tune, is thrown out, and in the end is let stay.
 import { answers, beneath, chords, hits, inBars, join, notes, readKey, rest, song, stack, tape } from "../music/index.js";
-import { BREAKS, SAYS, cut, drawn, fits, hook, hush, keyUp, lines, sings, swung, told, walk, waltzed } from "../music/cut.js";
+import { BREAKS, SAYS, cut, drawn, fits, hook, hush, keyUp, lines, sings, swung, told, tucked, walk, waltzed } from "../music/cut.js";
 import { accordion, acid, bell, cello, choir, churchbell, clarinet, clean, contrabass, drums, epiano, guitar, harpsichord, haze, lead, musicbox, ney, oud, piano, pluck, reese, scream, singer, siren, stab, strings, sub808, supersaw, sweeps, tambura, trombone, trumpet, tuba, vibraphone, violin, voice } from "../players/index.js";
 
 // ---- What the knife says, a beat a word ----
@@ -48,10 +48,10 @@ const DEEP = notes`^1:3/2! -:1/2 ^1:1/2 ^3:1/2 -:1/2 ^5,:1/2 | -:1/2 ^1:1! ^1:1/
 const { chords: seven, notes: sevens } = inBars(7);
 const SEVENS = [sevens`^1:3/2 ^1:3/2 ^1':1 ^1:3/2 ^5,:3/2 | ^1:3 ^1':1 ^7,:1 ^5,:2`, sevens`^1:1 ^1:1/2 ^1':1/2 -:1 ^1:1 ^5,:1 ^1:1 ^3:1`];
 
-/** What a kind has unless it says otherwise. Where there is a choice of players it is a list. */
+/** What a kind has unless it says otherwise. Where there is a choice of players it is a list. `top` is the highest `other` plays: a music box's glitter is the brightest there is. */
 const MOST = {
-  meter: 4,
-  other: [musicbox({ level: -2 }), pluck({ level: -4, bright: 0.95, octave: 4 }), lead({ level: -8, shape: "square", voices: 3, open: 4200 }), harpsichord({ level: -6 })],
+  meter: 4, top: 102,
+  other: [musicbox({ level: -2 }), pluck({ level: -4, bright: 0.95, octave: 4 }), lead({ level: -8, shape: "square", voices: 3, open: 4200 }), harpsichord({ level: -6, octave: 3 })],
   bed: ["warm", "strings", "air"].map((kind) => haze(kind, { level: -9 })),
 };
 const KINDS = {
@@ -59,31 +59,31 @@ const KINDS = {
   melodic: {
     bpm: [168, 184], keys: ["minor", "dorian", "major"], says: ["sung", "sung", "broad"], wild: 0, breaks: ["brother", "thinker", "drummer", "steamer"], guests: ["a waltz, suddenly", "after hours", "evensong", "a polka", "a harpsichord"],
     ways: [chords`VI7 | VII | v7 | i9`, chords`i9 | VI7 | III | VII`, chords`iv7 | v7 | i9 | VI7`, chords`IV7 | V | iii7 | vi7`, chords`i | v7 | VI7 | iv7`, chords`VI9 | i7 | VII | v7`],
-    tune: [bell("glass", { level: 0 }), pluck({ level: -2, octave: 4, bright: 0.85 }), supersaw({ level: -4, open: 6500 }), piano({ level: -1 }), epiano({ level: -1 })], low: reese({ level: -5, open: 850 }),
+    tune: [bell("glass", { level: 0 }), pluck({ level: -2, octave: 4, bright: 0.85 }), supersaw({ level: -4, open: 6500 }), piano({ level: -1 }), epiano({ level: -1 })], low: reese({ level: -6, open: 850 }),
   },
   // Sugar at 200: a square wave, major, and no mercy.
   sugar: {
     bpm: [192, 208], keys: ["major", "lydian", "major"], says: ["quick", "quick", "sung"], wild: 1, breaks: ["steamer", "brother", "drummer", "marcher"], guests: ["a polka", "a square", "a rave next door", "the band goes by", "a waltz, suddenly"],
     ways: [chords`IV | V | iii | vi`, chords`I | V | vi | IV`, chords`vi | IV | V | I`, chords`I | iii | IV | V`, chords`IV7 | iii7 | ii7 | V`],
-    tune: [lead({ level: -4, shape: "square", voices: 3, detune: 0.004, open: 5200 }), vibraphone({ level: -1, motor: 0 }), supersaw({ level: -4, open: 8000 })], low: reese({ level: -6, open: 1400, detune: 0.004 }),
+    tune: [lead({ level: -4, shape: "square", voices: 3, detune: 0.004, open: 5200 }), vibraphone({ level: -1, motor: 0 }), supersaw({ level: -4, open: 8000 })], low: reese({ level: -7, open: 1400, detune: 0.004 }),
   },
   // Cold rooms and kicks through too much of everything.
   dark: {
     bpm: [172, 190], keys: ["phrygian", "minor", "harmonic", "hijaz"], says: ["broad", "sung"], wild: 1, breaks: ["giant", "stumbler", "brother", "rider"], guests: ["metal", "a harpsichord", "evensong", "a caravan", "a rave next door"],
     ways: [chords`i | II | i | VII`, chords`i | VI | iv | II`, chords`i | i | II | v`, chords`i | iv | VI | v`, chords`VI | i | II | i`],
-    tune: [voice("oo", { choir: true, level: -3 }), bell("dark", { level: 0 }), clean({ level: -2 }), violin({ level: -2 })], low: [reese({ level: -3.5, open: 1100, drive: 4 }), acid({ level: -3, res: 0.9, drive: 3.4 })],
+    tune: [voice("oo", { choir: true, level: -3 }), bell("dark", { level: 0 }), clean({ level: -2 }), violin({ level: -2 })], low: [reese({ level: -4.5, open: 1100, drive: 4 }), acid({ level: -4, res: 0.9, drive: 3.4 })],
   },
   // Off beats and sound-system bass, at twice the speed anyone asked for.
   ragga: {
     bpm: [170, 184], keys: ["minor", "dorian", "phrygian"], says: ["holes"], wild: 0, breaks: ["thinker", "brother", "drummer", "rider"], guests: ["dub", "after hours", "the band goes by", "a rave next door", "a caravan"], skank: true,
     ways: [chords`i | VII | i | VII`, chords`i | iv | i | v`, chords`i | VII | VI | VII`, chords`i | i | iv | VII`],
-    tune: [["eh", "ah", "oh"].map((word) => voice(word, { level: -3, echo: -11 })), trombone({ level: -3, octave: 3, echo: -12 }), accordion({ level: -4, echo: -11 })], low: sub808({ level: -5.5, drive: 1.6, ring: 3, grit: 0.8 }), lows: [DEEP, LOWS[2]], other: ["organ", "rave"].map((kind) => stab(kind, { level: -7, echo: -13, octave: 3 })),
+    tune: [["eh", "ah", "oh"].map((word) => voice(word, { level: -3, echo: -11 })), trombone({ level: -3, octave: 3, echo: -12 }), accordion({ level: -4, echo: -11 })], low: sub808({ level: -6.5, drive: 1.6, ring: 3, grit: 0.8 }), lows: [DEEP, LOWS[2]], other: ["organ", "rave"].map((kind) => stab(kind, { level: -7, echo: -13, octave: 3 })),
   },
   // Four strings and seven beats to a bar: a quartet that owns a sampler.
   chamber: {
-    bpm: [170, 188], meter: 7, keys: ["minor", "harmonic", "dorian"], says: ["seven"], wild: 1, breaks: ["brother", "stumbler", "steamer", "marcher"], guests: ["metal", "evensong", "a square", "a caravan"],
+    bpm: [170, 188], meter: 7, top: 84, keys: ["minor", "harmonic", "dorian"], says: ["seven"], wild: 1, breaks: ["brother", "stumbler", "steamer", "marcher"], guests: ["metal", "evensong", "a square", "a caravan"],
     ways: [seven`i | VI | iv | v`, seven`i | v | VI | iv`, seven`VI7 | iv7 | i | v`, seven`i | III | iv | II`],
-    tune: [violin({ level: -1 }), strings("violin", { level: -1, players: 4 }), piano({ level: -1 })], low: reese({ level: -6, open: 900 }), lows: SEVENS, other: strings("viola", { level: -5, players: 6 }), bed: strings("cello", { level: -8, octave: 3 }),
+    tune: [violin({ level: -1 }), strings("violin", { level: -1, players: 4 }), piano({ level: -1 })], low: reese({ level: -7, open: 900 }), lows: SEVENS, other: strings("viola", { level: -5, players: 6 }), bed: strings("cello", { level: -8, octave: 3 }),
   },
 };
 /** The stories there are. Each is its scenes, in order; `?` is told by some and left out by others. */
@@ -118,10 +118,10 @@ export default function breakcore(rand) {
   const high = readKey(key).tonic > 4, theme = hook(rand.fork("tune"), way, { says, meter: M, bars: U, middle: high ? 2 : 4, high: high ? 9 : 11 });
   const second = hook(rand.fork("other tune"), away, { says: SAYS[inSeven ? "seven" : rand.pick("broad", "sung")], meter: M, bars: U, middle: high ? 3 : 5, high: high ? 9 : 12 });
   const [low, deep] = k.lows ?? rand.shuffle(LOWS);
-  // (No glitter over the top of a music box.)
-  const tucked = (line) => line.map((e) => ({ ...e, degree: e.degree > 8 ? e.degree - 7 * Math.ceil((e.degree - 8) / 7) : e.degree }));
-  const shimmer = tucked(way.arp(inSeven ? 1 / 2 : rand.pick(1 / 4, 1 / 4, 1 / 2), rand.pick([0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 3, 2, 4, 3, 5], [4, 3, 2, 1, 0, 2], [0, 2, 4, 2])));
-  const fast = inSeven ? pizz(shimmer) : tucked(answers(rand, theme, way, { step: 1 / 4, up: 7 }));
+  // Who glitters over it, as high as he goes.
+  const glitter = chosen(rand, k.other), reached = (line) => tucked(line, key, glitter.octave, k.top);
+  const shimmer = reached(way.arp(inSeven ? 1 / 2 : rand.pick(1 / 4, 1 / 4, 1 / 2), rand.pick([0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 3, 2, 4, 3, 5], [4, 3, 2, 1, 0, 2], [0, 2, 4, 2])));
+  const fast = inSeven ? pizz(shimmer) : reached(answers(rand, theme, way, { step: 1 / 4, up: 7 }));
   // What goes on beside the tune, and what does where it is wild.
   const skank = way.struck("--x---x---x---x-").short(0.7), [arp, busy] = k.skank ? [skank, skank] : [inSeven ? fast : shimmer, fast];
   const band = { low, bed: way, tune: theme, other: arp };
@@ -176,7 +176,7 @@ export default function breakcore(rand) {
       return rand.chance(0.6) ? still(drop, (U / 2 - 1) * M + rand.pick(1, 2), rand.pick(1, 2), ["tune"]) : drop;
     },
     torn: () => ({ ...band, heat: 1, low: deep, other: busy, drums: drummed(Math.min(2, k.wild + 1), theme), ...tellings[0], word: inSeven ? null : join(rest(28), notes`5:1/2 5:1/2 1':1/2 7:1/2 5:2>-12`) }),
-    other: () => ({ name: "the other side", heat: 0.9, over: away, tune: second, bed: away, low: deep, other: k.skank ? away.struck("--x---x-") : tucked(away.arp(1 / 2, [0, 2, 1, 3])), drums: drummed(0, second, 1) }),
+    other: () => ({ name: "the other side", heat: 0.9, over: away, tune: second, bed: away, low: deep, other: k.skank ? away.struck("--x---x-") : reached(away.arp(1 / 2, [0, 2, 1, 3])), drums: drummed(0, second, 1) }),
     stomp: () => ({ ...band, heat: 1, bed: null, low: way.roots(), tune: late(theme), word: cry, stomp: hits({ kick: "X---" }), drums: drummed(1, theme).loud(0.75), air: at("fall", U) }),
     halved: () => ({ ...band, name: "half of it", heat: 0.86, low: way.roots(), tune: theme.fast(1 / 2), other: null, drums: drawn(other), air: at("fall", U) }),
     clearing: () => ({ heat: 0.34, ...rand.pick([{ tune: theme, bed: way, key: light }, { toy: theme, bed: way }, { word: cry, other: arp.fast(1 / 2), bed: way }, { tune: second, over: away, bed: away }]), drums: rand.chance(0.5) ? join(rest(long / 2), drawn(loop).take(long / 2 - 2), rest(2)).loud(0.6) : null, sweep: { drums: [0.3, 0.55] } }),
@@ -219,7 +219,7 @@ export default function breakcore(rand) {
     title: rand.pick("paper", "salt", "broken", "pale", "winter", "sugar", "last", "tin", "glass", "lemon", "electric", "tiny", "burnt", "plastic", "satin", "haunted", "wrong", "summer") + " " + rand.pick("cathedral", "knives", "harbour", "orchard", "teeth", "satellites", "ribbon", "aquarium", "carousel", "umbrella", "hospital", "fireworks", "piano", "parade", "sparrow", "telephone", "valentine", "bicycle", "snowglobe"),
     kind, bpm, meter: M, key,
     players: {
-      drums: drums("break", { level: -2.5, room: -26, press: 0.4 }), stomp: drums("gabber", { level: -9, press: 0 }), low: chosen(rand, k.low), tune: chosen(rand, k.tune), other: chosen(rand, k.other), bed: chosen(rand, k.bed),
+      drums: drums("break", { level: -2.5, room: -26, press: 0.4 }), stomp: drums("gabber", { level: -9, press: 0 }), low: chosen(rand, k.low), tune: chosen(rand, k.tune), other: glitter, bed: chosen(rand, k.bed),
       word: voice(rand.pick("ah", "ee", "oh"), { level: -6 }), air: sweeps({ level: -7 }), toy: musicbox({ level: -3, octave: 5 }), ...cast[0], ...cast[1],
     },
     master: { loud: 0.5, room: 2.6, dark: 0.36, echo: 0.75, again: 0.4 },
