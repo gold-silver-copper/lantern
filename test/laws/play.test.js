@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, join, notes, stack } from "../../music/phrase.js";
+import { BEATS } from "../../music/groove.js";
 import { MEANS, performed } from "../../music/play.js";
 import { random } from "../../music/random.js";
 import { perform, song, write } from "../../music/song.js";
@@ -111,5 +112,5 @@ test("there is no gesture that no song asks for, and no meaning that nobody mean
     }
   }
   for (const [name, x] of Object.entries(TAUGHT)) assert.deepEqual([...asked.get(name)].sort(), gestures(x).sort(), name);
-  assert.deepEqual([...meant].sort(), Object.keys(MEANS).sort());
+  assert.deepEqual([...meant].sort(), Object.keys({ ...MEANS, ...BEATS }).sort());
 });
