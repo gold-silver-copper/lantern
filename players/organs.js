@@ -19,8 +19,8 @@ class Limb {
     this.at += n;
     for (const name of ["force", "rock"]) this[name] += (asks(how[name], this.at / long) - this[name]) * by;
   }
-  /** How strong that makes what is under it: half as much, to half as much again. */
-  get push() { return 2 ** (this.force * (this.force > 0 ? 0.55 : 1)); }
+  /** How strong that makes what is under it: half as much, to `most` doublings. */
+  push(most = 0.55) { return 2 ** (this.force * (this.force > 0 ? most : 1)); }
 }
 
 const SIZE = 1024;
@@ -129,10 +129,7 @@ function strong(all) {
 }
 
 /** What an organist can be asked for. */
-const PIPES = {
-  force: "the shutters of the box his pipes stand in: shut, soft and dull, to wide open",
-  rock: "the tremulant, that beats on the wind",
-};
+const PIPES = { force: "the shutters of the box his pipes stand in: shut, soft and dull, to wide open" };
 /**
  * One manual of a pipe organ with a stop drawn: `principal`, `flute`, `reed`,
  * `full`, `pedal`. Its keys know nothing of force.
@@ -143,7 +140,7 @@ export const organ = (stop = "principal", { chiff = 1, ...strip } = {}) => {
     // The pipes of each key once it has been played, and those that sound.
     const keys = new Map(), live = [], foot = new Limb();
     const gust = new Noise(stop.length * 7 + 1), air = new Svf(rate, 700, 0.6), hiss = new Noise(5);
-    let [wind, slow, sag, t, breath] = [1, 0, 0, 0, 0];
+    let [wind, slow, sag, breath] = [1, 0, 0, 0];
     const usual = [48, 53, 58, 63, 68, 73].reduce((s, m) => s + strong(voiced(ranks, m)) / 6, 0);
     const pipes = (m) => {
       const made = voiced(ranks, m), even = usual / strong(made);
@@ -175,8 +172,7 @@ export const organ = (stop = "principal", { chiff = 1, ...strip } = {}) => {
         // The wind: what the pipes draw pulls it down before the bellows answer, and it is never still.
         sag += (draws * 0.004 - sag) * Math.min(1, s / 0.05);
         slow += (gust.next() - slow) * Math.min(1, s * 14);
-        t += s;
-        const now = 1 - (sag - draws * 0.003) + slow * 0.03 + Math.max(0, foot.rock) * 0.09 * sine(t * 5.6), { push } = foot;
+        const now = 1 - (sag - draws * 0.003) + slow * 0.03, push = foot.push();
         let kept = 0;
         for (const p of live) if (p.run(L, R, from, to, wind, now, push)) live[kept++] = p;
         live.length = kept;
@@ -297,9 +293,9 @@ export const tonewheels = ({ bars = "888000000", spin = 0, ping = 0.6, drive = 0
           if (sounds) keys[kept++] = key;
         }
         keys.length = kept;
-        const was = foot.push ** 2;
+        const was = foot.push(1.7);
         foot.pass(n, n / rate);
-        const more = foot.push ** 2 - was, push = 0.35 + 1.6 * drive, even = 0.62 / push ** 0.6, hiss = kept ? 0.0006 : 0;
+        const more = foot.push(1.7) - was, push = 0.35 + 1.6 * drive, even = 0.62 / push ** 0.6, hiss = kept ? 0.0006 : 0;
         for (let i = 0; i < n; i++) {
           // The valve leans one way: what is loud turns warm before it turns rough.
           let y = mix[i] * 0.3 * push * (was + (more * i) / n) + hum.next() * hiss;
@@ -333,7 +329,7 @@ const BOXES = {
 /** What the arm at the bellows can be asked for. */
 const BELLOWS = {
   force: "how hard it leans on them: louder and brighter",
-  rock: "how far it shakes them to and fro",
+  rock: "how far it shakes them to and fro: at each turn there is nearly no air",
 };
 /** The bellows: a hand that leans in, swells a little, and is never even. */
 const reeds = (box) => (strip) => player(({ rate }) => {
@@ -362,7 +358,9 @@ const reeds = (box) => (strip) => player(({ rate }) => {
     run(L, R, from, to) {
       const s = (to - from) / rate;
       arm.pass(to - from, s); t += s; sway += (strays.next() - sway) * Math.min(1, s * 9);
-      const now = 1 + sway * 0.12 + 0.03 * sine(t * 0.7) + Math.max(0, arm.rock) * 0.3 * sine(t * 6.5), { push } = arm;
+      const now = 1 + sway * 0.12 + 0.03 * sine(t * 0.7);
+      // (Half a shake is most of one: the arm turns or it does not.)
+      const rock = Math.max(0, arm.rock), push = arm.push() * (1 + rock * (2 - rock) * (0.6 * sine(t * 6.5) - 0.25));
       let kept = 0;
       for (const key of keys) {
         let any = false;

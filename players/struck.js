@@ -112,11 +112,12 @@ export const block = () => new Float64Array(128);
  * stroke, and whether it is still held. A note may be several (`part`): a harpsichord's strings, a
  * vibraphone's bar and what its tube hears. `make(m, part, event)` gives one, still: `{ bank, ... }`.
  * `damper(m)` says how soon it dies once let go of: seconds to -60 dB, and the pitch (Hz) over which
- * sooner; or nothing, if it has none. `lands()` is told when one falls. While the `pedal` is down they wait for the next chord.
+ * sooner; or nothing, if it has none. `lands()` is told when one falls. While the `pedal` is down they wait for the next chord;
+ * if they only `brush` what rings when the foot comes up and is down again at once, a little of it goes on under that.
  */
 export class Keys {
-  constructor(rate, { make, damper = () => null, lands = () => {} }) {
-    Object.assign(this, { rate, make, damper, lands });
+  constructor(rate, { make, damper = () => null, lands = () => {}, brush = false }) {
+    Object.assign(this, { rate, make, damper, lands, brush });
     this.all = []; this.last = -Infinity; this.pedal = false;
   }
   /** Before a stroke: with the first of a chord the pedal comes up, and goes down again if its gesture `rings` asks for that. Whether it moved. */
@@ -124,8 +125,9 @@ export class Keys {
     const moves = f - this.last > 0.03 * this.rate;
     this.last = f;
     if (moves) {
-      for (const key of this.all) if (!key.held) this.fall(key);
+      const was = this.pedal;
       this.pedal = asks(how?.rings, 0) > 0.2;
+      for (const key of this.all) if (!key.held) { if (was && this.pedal && this.brush) key.brushed = 0.02 * this.rate; else this.fall(key); }
     }
     return moves;
   }
@@ -133,7 +135,7 @@ export class Keys {
   strike(e, force, by, part = 0) {
     let key = this.all.find((k) => k.m === e.midi && k.part === part && !k.off);
     if (!key) this.all.push((key = { ...this.make(e.midi, part, e), m: e.midi, part, off: false }));
-    Object.assign(key, { force: force(key), at: 0, left: e.n, held: true });
+    Object.assign(key, { force: force(key), at: 0, left: e.n, held: true, brushed: 0 });
     key.bank.wake(by, (e.f % 9973) + e.midi + part);
   }
   stop(key, damper) { key.off = true; key.bank.damp(...damper); }
@@ -146,6 +148,7 @@ export class Keys {
     let kept = 0;
     for (const key of this.all) {
       key.at += n;
+      if (key.brushed > 0) { key.brushed -= n; key.bank.hush(keep(0.011, this.rate / n)); }
       if (key.held && (key.left -= n) <= 0) { key.held = false; if (!this.pedal) this.fall(key); }
       if (key.at >= key.force.length && (key.at & 1023) < n) key.bank.rest();
       if (key.bank.n) this.all[kept++] = key;
@@ -218,7 +221,7 @@ export function blow({ speed, mass, stiff, power, keeps = 0.1, gives = 0, near =
  * the loudness and the seconds lean with the pitch (powers), how far apart its two
  * are (a share of the pitch; nothing is round; under 0 they set out against each other, and the mode swells before it dies)], said at the note `at`. `mallet` is its
  * head's kg, the seconds it lies on a rigid thing at 1 m/s and how that leans with the
- * pitch, and Hertz's power. `even` is how much harder a player strikes what is higher (a power). `fixed`: what strikes it is no hand's to choose. `body` is what is knocked along with it: Hz, seconds, level. The rest is its strip.
+ * pitch, and Hertz's power. `even` is how much harder a player strikes what is higher (a power). `fixed`: what strikes it is no hand's to choose. `over`: how far over the note lies what is heard of it. `body` is what is knocked along with it: Hz, seconds, level. The rest is its strip.
  */
 export const THINGS = {
   // Rosewood arched until its overtones are two octaves and a third over that up, a tube under each bar.
@@ -237,7 +240,7 @@ export const THINGS = {
   // A steel drum's dent, hammered until its next modes are its octave and twelfth: they take over from it.
   steelpan: { at: 66, modes: [[1, 1, 1.1, 0, 0.5, 0.0008], [2.003, 0.7, 0.9, 0, 0.5, 0.001], [3.01, 0.25, 0.5, 0, 0.5], [4.02, 0.2, 0.4, 0, 0.5], [5.13, 0.08, 0.25, 0, 0.5], [6.9, 0.05, 0.18, 0, 0.5]], late: [0, 0.018, 0.012, 0.01], mallet: [0.025, 0.0011, -0.3, 2.2], body: [[340, 0.12, 0.02], [760, 0.1, 0.02], [1500, 0.08, 0.02]], octave: 5, level: -6, room: -15, trim: 1.2 },
   // A brass tube struck at its cap. The note is not one of its modes: an ear hears it in the third to fifth, which lie at 2, 3 and 4 of it.
-  tubular: { at: 66, even: 0.4, modes: [[0.63, 0.06, 5.18, 0, -0.2], [1.23, 0.115, 13.4, 0.8, -0.2, 6e-4], [2, 0.414, 19.9, -0.117, 1, 5e-4], [2.95, 0.809, 10.5, -0.407, 1, 4e-4], [4.05, 1.16, 4.51, -0.562, 1, 3e-4], [5.3, 0.532, 3.12, -0.8, 1], [6.65, 0.598, 2.21, -0.8, 1], [8.1, 0.42, 1.55, -0.8, 1], [9.7, 0.625, 1.38, -0.8, 1], [11.4, 0.469, 1.07, -0.8, 1], [13.3, 0.342, 1.23, 0.235, 0.909], [15.2, 0.619, 0.915, 0.8, 0.298]], mallet: [0.2, 3.67e-4, 0.335, 1.8], body: [[900, 0.6, 0.0476], [2400, 0.0134, 0.00993]], octave: 4, level: -8, room: -11, trim: -10.9 },
+  tubular: { over: 5, at: 66, even: 0.4, modes: [[0.63, 0.06, 5.18, 0, -0.2], [1.23, 0.115, 13.4, 0.8, -0.2, 6e-4], [2, 0.414, 19.9, -0.117, 1, 5e-4], [2.95, 0.809, 10.5, -0.407, 1, 4e-4], [4.05, 1.16, 4.51, -0.562, 1, 3e-4], [5.3, 0.532, 3.12, -0.8, 1], [6.65, 0.598, 2.21, -0.8, 1], [8.1, 0.42, 1.55, -0.8, 1], [9.7, 0.625, 1.38, -0.8, 1], [11.4, 0.469, 1.07, -0.8, 1], [13.3, 0.342, 1.23, 0.235, 0.909], [15.2, 0.619, 0.915, 0.8, 0.298]], mallet: [0.2, 3.67e-4, 0.335, 1.8], body: [[900, 0.6, 0.0476], [2400, 0.0134, 0.00993]], octave: 4, level: -8, room: -11, trim: -10.9 },
   // A founder's five (hum, prime, tierce, quint, nominal) and the rim's row over them (two bells of Szeged's cathedral).
   churchbell: { fixed: true, at: 60, modes: [[0.5, 0.35, 26, 0, 1, 0.0012], [1, 0.25, 9.6, 0, 1, 0.001], [1.19, 0.25, 11.4, 0, 1, 0.003], [1.5, 0.04, 4.5, 0, 1], [2, 1, 8, 0, 1, 0.0008], [2.63, 0.063, 4.6, 0, 1], [3, 0.31, 5.7, 0, 1, 0.0006], [4.16, 0.35, 4.6, 0, 1, 0.0006], [5.42, 0.31, 3.4, 0, 1], [6.76, 0.1, 2.5, 0, 1], [8.15, 0.063, 1.8, 0, 1]], mallet: [8, 0.0016, -1, 3], octave: 3, level: -7, room: -9, trim: -10.3 },
   // A bowl beaten by hand: every mode a pair that beats (three bowls measured).
@@ -260,7 +263,7 @@ export const THINGS = {
 };
 /** What one with a mallet can be asked for. */
 const CAN = { bright: "the mallet's head: yarn, five times as long on the thing if that can still ring it, to bare wood, a fifth as long" };
-/** And where there are dampers. */
+/** And with a pedal. */
 const VIBES = { ...CAN, rings: "the pedal: down over a fifth, until the next stroke" };
 /** How hard a mallet comes at full loudness (m/s). */
 const SPEED = 3;
@@ -273,8 +276,8 @@ export function mallet([mass, contact, lean, power], times, vel) {
 /** The seconds a mallet that lies there for `lies` does so with the head that is asked for: on what sounds at `f` no longer than one swing. */
 const headed = (lies, { how }, f) => Math.min(lies / 5 ** asks(how?.bright, 0), Math.max(lies, 1 / f));
 /** What a stroke gives a thing `times` as high as the one its mallet is said for, against a full one. No two lie there as long. */
-function stroke({ mallet: [mass, contact, lean, power], even = 0 }, times, e, hard, rate) {
-  const lies = headed(contact / hard, e, hz(e.midi)) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
+function stroke({ mallet: [mass, contact, lean, power], even = 0, over = 1 }, times, e, hard, rate) {
+  const lies = headed(contact / hard, e, over * hz(e.midi) * times ** lean) * (1 + 0.12 * own((e.f % 9973) + e.midi, 1));
   // (What rings short is struck a little harder, that no end of the keys is lost: `even`.)
   const by = times ** even / (rate * mass * SPEED * 1.8);
   return blow(mallet([mass, lies, lean, power], times, clamp(e.vel, 0.02, 1)), rate).map((x) => x * by);
@@ -311,7 +314,7 @@ export const struck = (it) => ({ ring = 1, hard = 1, motor = 5.2, wide = 0.5, ..
     });
     return { bank: new Bank(rate, modes), times };
   };
-  const bars = new Keys(rate, { make, damper: () => it.stops && [it.stops, 3000] });
+  const bars = new Keys(rate, { make, damper: () => it.stops && [it.stops, 3000], brush: !!it.motor });
   let turns = 0;
   return {
     note(e) { bars.chord(e); for (const part of parts) bars.strike(e, ({ times }) => stroke(as(e.midi), times, e, hard, rate), part ? 0.05 : 0.22, part); },
@@ -335,7 +338,7 @@ export const struck = (it) => ({ ring = 1, hard = 1, motor = 5.2, wide = 0.5, ..
       box.run(L, R, from, to);
     },
   };
-}, { ...it, ...strip }, it.fixed ? undefined : it.stops ? VIBES : CAN);
+}, { ...it, ...strip }, it.fixed ? undefined : it.motor ? VIBES : CAN);
 
 export const { marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, templebell, bowl, saron, bonang, gong, kempul } = Object.fromEntries(Object.entries(THINGS).map(([kind, it]) => [kind, struck(it)]));
 
