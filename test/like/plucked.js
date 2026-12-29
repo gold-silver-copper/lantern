@@ -18,7 +18,9 @@
 // (All Karoryfer Samples, CC0.)
 //   steel kept   Shinyguitar and Emilyguitar
 //   clean kept   Black guitar and Shinyguitar's pickup
-//   bass kept    Growlybass and Swagbass
+//   bass kept    Growlybass (plucked so hard that it rattles on the frets) and Swagbass (dead flatwound strings)
+//   bass kept finger   Black And Blue Basses' Washburn AB-95: fingers, neck pickup
+//   bass kept pick     its blue one: a pick, bridge pickup
 //
 // The FreePats steel guitar has two forces; Iowa's guitar is cut before what is
 // heard between its notes.
@@ -117,10 +119,12 @@ const ROWS = {
     ...[["e2", 28], ["a2", 33], ["eb3", 39]].map(([n, midi]) => ["growly", n, karo("growlybass", "master", "sustain", `${n}_f_rr1.wav`), 3, 0.75, 0, midi]),
     ...[["gb2", 30], ["c3", 36], ["a2", 33], ["eb3", 39]].filter(([n]) => n !== "a2").map(([n, midi]) => ["swag", n, karo("swagbass", "master", "notes", `${n}_f_rr1.wav`), 3, 0.75, 0, midi]),
   ],
+  "bass kept finger": () => [["e2", "f", 28], ["a2", "f", 33], ["c3", "f", 36], ["eb3", "f", 39], ["a3", "f", 45], ["a2", "p", 33], ["eb3", "p", 39]].map(([n, how, midi]) => ["black", `${n}-${how}`, karo("black-and-blue-basses", "main", "Samples/darkblack/reg", `darkblack_${n}_${how}_rr1.wav`), 2.4, how === "f" ? 0.8 : 0.35, 0, midi]),
+  "bass kept pick": () => [["e2", 28], ["a2", 33], ["c3", 36], ["eb3", 39], ["a3", 45]].map(([n, midi]) => ["blue", n, karo("black-and-blue-basses", "main", "Samples/babyblue/reg", `babyblue_${n}_f_rr1.wav`), 2.4, 0.75, 0, midi]),
   "bass finger": () => ["E", "F#", "G#", "A#", "C", "D"].map((n) => ["finger", n, pack("finger", `finger/${n}.flac`), 2.4, 0.7]),
   "bass pick": () => ["E", "F#", "G#", "A#", "C", "D"].map((n) => ["picked", n, pack("picked", `pick/${n}.flac`), 2.4, 0.7]),
 };
-const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "bass kept": bass({ grit: 0 }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
+const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "bass kept": bass({ grit: 0 }), "bass kept finger": bass({ grit: 0 }), "bass kept pick": bass({ grit: 0, pick: true }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
 // (Only what is asked for is fetched.)
 const only = process.argv.slice(3).filter((a) => !a.startsWith("--"));
 export default await Promise.all(Object.entries(ROWS).filter(([name]) => !only.length || only.includes(name)).map(async ([name, notes]) => ({ name, player: PLAYERS[name], refs: await all(name, notes()), struck: true })));
