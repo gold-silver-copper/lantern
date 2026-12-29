@@ -6,6 +6,7 @@
 //   const five = band(rand, { env, voices, about });   about: { hum, scale, kind }
 //   five.grow(0.2);  five.now().tune.line               a step of about that much
 //   five.turn();                                       the beat switch
+//   five.home();                                       back, with all it has learnt
 //
 // At the switch a program stays and what it is about is another thing: the 808
 // may do in one blow what the tune took half a song to learn, and the other way about.
@@ -42,8 +43,6 @@ function rolls(_, x, at, long, n, lean) {
 /** Those of every genre, and trap's. */
 export const TRAP = {
   ...MOVES,
-  // (What is turned round has its last note first: here all go by who is first.)
-  back: { terms: 1, make: (_, x) => x.reverse().and([]) },
   rolls: { terms: 1, make: rolls },
   // A roll asks; half a line later another answers, thicker or thinner, and leans the other way.
   replies: { terms: 1, make: (_, x, at, long, n, lean) => rolls(_, rolls(_, x, at, long, n, lean), mod(at + 8, 16), long, n === 3 ? 4 : n === 4 ? 6 : 3, -lean) },
@@ -257,7 +256,7 @@ function apart(a, b) {
 /** How much worse than it was a line may do. */
 const FALLS = 1;
 /** How great a tree may be, how often one tries, and how small and how great a step may be. */
-const MOST = 32, TRIES = 12, NEAR = 0.05, FAR = 0.45;
+const MOST = 32, TRIES = 9, NEAR = 0.05, FAR = 0.45;
 /** Who may be handed whose program at the switch. */
 const HANDED = { tune: "low", low: "tune" };
 
@@ -278,26 +277,36 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
   }
   const now = () => Object.fromEntries(who.map((x) => [x, age(x)]));
   let sour = rubs(age("way").line, about.scale);
-  const judged = (x, line) => JUDGES[x](line, { ...about, ...Object.fromEntries(who.map((y) => [y, age(y).line])), sour });
+  /** Who judges a voice, told what is heard now. */
+  const judge = (x) => { const heard = { ...about, ...Object.fromEntries(who.map((y) => [y, age(y).line])), sour }; return (line) => JUDGES[x](line, heard); };
+  /** A voice made another at one blow, whichever of these `goes` best: `far` from `from`, and well in the ears of its judge. */
+  function becomes(x, all, from, far) {
+    const good = judge(x), before = age(x).line;
+    const one = best(all.length, (i) => ({ ...all[i], line: says(all[i].term) }), ({ line }) => good(line) - 3 * Math.abs(unlike(line, from) - far) + rand());
+    hears(x, { ...one, step: unlike(one.line, before), far: unlike(one.line, lives[x][0].line) });
+    if (x === "way") sour = rubs(one.line, about.scale);
+    // (A greater program has to have room to go on.)
+    most[x] = Math.max(MOST, size(one.term) + 12);
+  }
   /** A tree or a rule that names who is heard now. */
   const named = (term) => ["tune", "low", "way"].reduce((t, x) => put(t, x, `${x}${lives[x].length - 1}`), term);
   const meant = (r) => (r.both ? { ...r, both: r.both.map(meant) } : { ...r, to: named(r.to) });
 
   function step(x, much) {
-    const { term, line, by: before } = age(x), first = lives[x][0].line, been = lives[x].slice(0, -1);
+    const { term, line, by: before } = age(x), first = lives[x][0].line, been = lives[x].slice(0, -1), good = judge(x);
     // (To stay as it is, is a choice too, if all else is worse.)
-    const was = judged(x, line);
+    const was = good(line);
     let kept = { score: was - 5 * much };
     for (let i = 0; i < TRIES; i++) {
       const by = rand.pick(rules[x]), next = rewritten(rand, term, meant(by), TRAP), luck = 0.5 * rand();
       if (!next || size(next) > most[x]) continue;
-      const said = says(next), does = judged(x, said), liked = 0.4 * ((by.weight ?? 1) * (leans[by.name] ?? 1) - 1) + 0.25 * Math.log(1 + (habits.get(by.name) ?? 0));
-      const good = does + liked + luck - 0.03 * size(next);
+      const said = says(next), does = good(said), liked = 0.4 * ((by.weight ?? 1) * (leans[by.name] ?? 1) - 1) + 0.25 * Math.log(1 + (habits.get(by.name) ?? 0));
+      const near = does + liked + luck - 0.03 * size(next);
       // (What cannot win any more is not measured: `far` is worth 1.2 at the most.)
-      if (does < was - FALLS || good + 1.2 <= kept.score) continue;
+      if (does < was - FALLS || near + 1.2 <= kept.score) continue;
       const goes = apart(said, line);
       if (goes < NEAR || goes > FAR) continue;
-      const far = unlike(said, first), score = good - 5 * Math.abs(goes - much) + 1.2 * far;
+      const far = unlike(said, first), score = near - 5 * Math.abs(goes - much) + 1.2 * far;
       if (score > kept.score && !been.some((o) => apart(o.line, said) < NEAR)) kept = { score, by, one: { term: next, line: said, by: by.name, step: unlike(said, line), far } };
     }
     const { one, by } = kept;
@@ -314,19 +323,22 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
   function turn() {
     const programs = Object.fromEntries(who.map((x) => [x, age(x).term])), tired = [...habits].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name);
     for (const x of who) {
-      const { leaf, turns } = voices[x], before = age(x).line, other = HANDED[x], theirs = other && ((by) => put(programs[other], voices[other].leaf, by));
+      const { leaf, turns } = voices[x], other = HANDED[x], theirs = other && ((by) => put(programs[other], voices[other].leaf, by));
       const all = turns.map((on) => ({ by: "is about something else", term: put(programs[x], leaf, named(on)) }));
       if (theirs && Array.isArray(programs[other])) all.push({ by: `does what the ${other} had learnt`, term: theirs(leaf) });
-      const one = best(all.length, (i) => ({ ...all[i], line: says(all[i].term) }), ({ line }) => judged(x, line) - 3 * Math.abs(unlike(line, before) - 0.65) + rand());
-      hears(x, { ...one, step: unlike(one.line, before), far: unlike(one.line, lives[x][0].line) });
-      if (x === "way") sour = rubs(one.line, about.scale);
-      // (A program about more is a greater one, and has to have room to go on.)
-      most[x] = Math.max(MOST, size(one.term) + 12);
+      becomes(x, all, age(x).line, 0.55);
       rules[x] = rules[x].filter((r) => !tired.includes(r.name));
       if (theirs && size(theirs("?x")) < 9) rules[x].push({ name: `all that the ${other} had learnt`, from: "?x", to: theirs("?x"), weight: 2 });
     }
   }
-  return { now, habits, turn, grow(much, some = who) { for (const x of some) step(x, much); } };
+  /** The first half as it was at first, the second as it came to be: that is the song one knows, and one hears where it has been. */
+  function home() {
+    for (const x of ["way", "tune", "low"]) {
+      const [first, ...since] = lives[x];
+      becomes(x, since.slice(-8).map(({ term }) => ({ by: "is home again, with all it has learnt", term: ["then", first.term, term] })), first.line, 0.4);
+    }
+  }
+  return { now, habits, turn, home, grow(much, some = who) { for (const x of some) step(x, much); } };
 }
 
 // ---- What quotes ----
@@ -348,11 +360,12 @@ export function quoting(line, lines, { up = 0, words = null, from = 0 } = {}) {
   return rest(line.len).and(said);
 }
 
-/** The seed under what became of it: as it was if that can be, else later or in another place, wherever the two rub least. */
-export function together(now, seed, scale) {
+/** Another line put to a tune, to be heard with it: where the two rub least, and silent where they still would. */
+export function together(tune, line, scale) {
   const semis = (d) => scale[mod(d - 1, 7)] + 12 * Math.floor((d - 1) / 7), HURT = { 1: 1, 11: 1, 6: 0.5, 2: 0.25, 10: 0.25 };
   const both = (a, b) => Math.max(0, Math.min(a.at.plus(a.dur), b.at.plus(b.dur)) - Math.max(a.at, b.at));
-  const rub = (x) => now.events.reduce((s, a) => s + x.events.reduce((t, b) => t + both(a, b) * (HURT[mod(semis(a.degree) - semis(b.degree), 12)] ?? 0), 0), 0);
-  const all = [0, 2, 1].flatMap((late) => [0, -7, 7, 2, -2].map((up) => ({ line: TRAP.late.make(null, seed, late).up(up), cost: (late ? 0.4 : 0) + (up % 7 ? 0.8 : up ? 0.15 : 0) })));
-  return best(all.length, (i) => all[i], ({ line, cost }) => -rub(line) - cost).line;
+  const rub = (x) => tune.events.reduce((s, a) => s + x.events.reduce((t, b) => t + both(a, b) * (HURT[mod(semis(a.degree) - semis(b.degree), 12)] ?? 0), 0), 0);
+  const all = [0, 2, 1].flatMap((late) => [0, -7, 2, -2].map((up) => ({ line: TRAP.late.make(null, line, late).up(up), cost: (late ? 0.4 : 0) + (up % 7 ? 0.8 : up ? 0.15 : 0) })));
+  const placed = best(all.length, (i) => all[i], (x) => -rub(x.line) - x.cost).line;
+  return placed.filter((b) => !tune.events.some((a) => both(a, b) > 0 && HURT[mod(semis(a.degree) - semis(b.degree), 12)] === 1));
 }

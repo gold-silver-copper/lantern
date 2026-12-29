@@ -1,8 +1,8 @@
 // Trap. Three notes one hums an hour later, and what becomes of them. They, the
 // 808, the hats, a knock and the chords are programs that rewrite each other from
 // scene to scene (music/trap.js). In the middle the beat switches: the programs
-// stay, and what they are about is another thing. Near the end the three notes and
-// what they came to are heard at once.
+// stay, and what they are about is another thing. Then all comes home: half of it is
+// as it was and half as it came to be, and once the two sides are heard together.
 import { best, hits, join, kicked, made, notes, readKey, rest, song, stack, tape } from "../music/index.js";
 import { ROLL, back, closing, into, leave, staged, swell, under808, wait } from "../music/club.js";
 import { JUDGES, TRAP, band, beaten, hummed, quoting, rubs, together } from "../music/trap.js";
@@ -112,12 +112,16 @@ function lived(rand) {
       talk: { leaf: "knock", term: ["late", "knock", 2], turns: [["sung", "knock", "low"], ["late", "knock", 1]] },
     },
   });
-  const ages = order.map(sceneOf).map((name, i, all) => {
+  let away = false, back = false;
+  const ages = order.map(sceneOf).map((name, i) => {
     // (It is said twice before anything is done to it.)
-    if (i < 2 || !MUCH[name]) return [five.now()];
-    if (name === "other" && all.indexOf("other") === i) { five.turn(); return [five.now()]; }
+    if (i < 2) return [five.now()];
+    if (name === "other" && !away) { five.turn(); away = true; return [five.now()]; }
+    if (name !== "other" && away && !back) { five.home(); back = true; return [five.now()]; }
+    if (!MUCH[name]) return [five.now()];
     return [MUCH[name]].flat().map((much) => {
-      five.grow(much, [...(/all|float|other|both/.test(name) && rand.chance(0.6) ? ["way"] : []), "tune", "low", "hats", ...(rand.chance(0.6) ? ["talk"] : [])]);
+      // (Once home it does not run away again.)
+      five.grow(back ? much / 2 : much, [...(/all|float|other|both/.test(name) && rand.chance(0.6) ? ["way"] : []), "tune", "low", "hats", ...(name !== "rush" && rand.chance(0.7) ? ["talk"] : [])]);
       return five.now();
     });
   });
@@ -140,7 +144,7 @@ export default function trap(rand) {
   // (The tune may do as the 808 had learnt, but it is not one: it does not fall.)
   const plain = (line) => line.map(({ slide, bend, hard, ...e }) => e);
   const played = ({ way, tune, low, hats, talk }) => ({ way: chorded(way.line), tune: plain(tune.line), low: low.line, hats: leant(hats.line), talk: talk.line });
-  const home = played(ages[0][0]);
+  const home = played(ages[0][0]), wild = plain(ages[order.findLastIndex((x) => sceneOf(x) === "other")].at(-1).tune.line);
 
   const clap = hits({ clap: k.limp ? rand.pick("--------X------- ------------X---", "--------X------- -----------X----", "--------X------- ----------X-----") : "--------X-------" });
   /** Eight bars of a beat, the feet where the 808 strikes; at the end the snare says what the tune has just said, twice as fast. */
@@ -152,15 +156,14 @@ export default function trap(rand) {
 
   // Two remember while the tune breathes: one what it was at first and just before, one shouts it. Each has every other breath.
   const turn = rand.pick(0, 1), up = rand.pick(7, 7, 0);
-  const recalls = (tune, past) => quoting(tune, [seed, past], { up, from: turn }).means("speaks");
+  const within = (line) => line.map((e) => (e.degree > 12 ? { ...e, degree: e.degree - 7 } : e));
+  const recalls = (tune, past) => within(quoting(tune, [seed, past], { up, from: turn })).means("speaks");
   const shouts = (tune, past) => quoting(tune, [past, seed], { words: k.words, from: 1 - turn }).map((e) => ({ ...e, degree: mod(e.degree - 1, 7) + 1 }));
 
   // ---- How it begins, and how it ends ----
   const door = rand.pick([
     {},
     { bed: join(rest(16), home.way) },
-    // The tune the wrong way round, and then as it is.
-    { hook: join(seed.reverse(), seed).means("aches") },
     { bed: undefined, drums: join(rest(16), home.hats.loud(0.7)), sweep: { hook: [0.6, 0.9], drums: [0.5, 0.9] } },
   ]);
   const gone = rand.pick([
@@ -174,13 +177,12 @@ export default function trap(rand) {
     ({ low }) => ({ heat: 0.4, hook: undefined, low: join(sings({ low, tune: seed }).take(12), notes`1:4!>-12`), drums: hits({ snap: "--------x-------" }).loop(12).lasting(16) }),
   ]);
   // What a return has that the one before had not.
-  const returns = rand.shuffle([
+  const returns = [
     ({ tune }) => ({ far: tune.octave(1).loud(0.7).means("sings") }),
-    // Somebody else has the tune, and whose it was answers.
-    ({ tune, way }, past) => ({ other: join(tune.loud(1.2).means("sings"), recalls(tune, past)), hook: join(recalls(tune, past), tune.means("sings")), far: join(rest(16), way.roots().octave(1)) }),
     // Four bars of feet and hands alone; then the hats fall in.
     (now) => ({ drums: join(beat(now, now.low, now.talk).take(16), beat(now, now.low, now.hats, now.talk).skip(16)), far: join(rest(16), now.tune.octave(1).loud(0.7).means("sings")) }),
-  ]);
+  ];
+  const first = rand.pick(0, 1);
 
   const loud = ({ tune, low, way }) => ({ hook: tune.means("sings"), low, bed: way, air: hits({ boom: "x" }, 32) });
   /** Each scene of an age: `now`, the tune as it was before (`past`), how often it has been, and all the ages of a rush. */
@@ -191,11 +193,11 @@ export default function trap(rand) {
     hook: (now, past, times) => ({ ...loud(now), heat: 0.92, drums: beat(now, now.low, now.hats, now.talk), other: times("hook", "all") ? recalls(now.tune, past) : undefined }),
     all: (now, past, times) => {
       const before = times("hook", "all"), it = { ...loud(now), name: "hook", heat: 1, drums: beat(now, now.low, now.hats, now.talk), other: recalls(now.tune, past), word: shouts(now.tune, past), far: now.way.roots().octave(1), air: hits({ boom: "x", fall: "x" }, 32) };
-      return before > 1 ? { ...it, name: "all of it", ...returns[before % 3](now, past) } : it;
+      return before > 1 ? { ...it, name: "all of it", ...returns[(before + first) % 2](now) } : it;
     },
-    // The tune says only how it begins, and who talks has the room; the second time the 808 is all there and the other has the tune.
+    // The tune says only its first half, and who talks has the room; the second time the 808 is all there and the other has the tune.
     verse: (now, past, times) => {
-      const n = times("verse"), few = now.low.filter((e) => e.hard && e.at % 4 < 2), begins = now.tune.filter((e) => e.at < 4), it = { heat: 0.74 + 0.06 * Math.min(2, n), word: shouts(begins, past) };
+      const n = times("verse"), few = now.low.filter((e) => e.hard && e.at % 4 < 2), begins = now.tune.filter((e) => e.at < 8), it = { heat: 0.74 + 0.06 * Math.min(2, n), word: shouts(begins, past) };
       return n % 2
         ? { ...it, low: now.low, other: now.tune.filter((e) => e.at % 8 < 4).octave(-1).means("speaks"), bed: now.way, drums: beat(now, now.low, now.hats, now.talk) }
         : { ...it, low: few, hook: begins.means("speaks"), other: join(rest(8), begins.take(4).up(-2), rest(4)).means("speaks"), drums: beat(now, few, now.hats) };
@@ -206,8 +208,8 @@ export default function trap(rand) {
       return { ...loud(all), over: all.way, heat: 0.94, drums: beat({ tune: now.tune }, all.low, all.hats, all.talk), word: shouts(all.tune, seed) };
     },
     // Nobody hits anything.
-    float: (now, past) => ({ heat: 0.4, hook: (rand.chance(0.5) ? now.tune.octave(-1) : now.tune.fast(1 / 2)).means("aches"), bed: now.way, other: recalls(now.tune, past), far: join(rest(16), now.way.roots().octave(1)), drums: join(rest(28), back), sweep: { bed: [0.6, 1] } }),
-    climb: ({ tune, way }) => ({ heat: 0.56, hook: (rand.chance(0.5) ? closing(tune) : tune.up(1)).means("sings"), bed: way, drums: stack(swell(ROLL, 0.57, 40, rand.pick(0.8, 1)), join(rest(12), back)), air: hits({ rise: "x" }, 16), sweep: { drums: [0.45, 1], hook: [0.9, 0.5] } }),
+    float: (now, past) => ({ heat: 0.4, hook: now.tune.means("aches"), bed: now.way, other: recalls(now.tune, past), far: join(rest(16), now.way.roots().octave(1)), drums: join(rest(28), back), sweep: { bed: [0.6, 1] } }),
+    climb: ({ tune, way }) => ({ heat: 0.56, hook: (rand.chance(0.5) ? closing(tune) : tune).means("sings"), bed: way, drums: stack(swell(ROLL, 0.57, 40, rand.pick(0.8, 1)), join(rest(12), back)), air: hits({ rise: "x" }, 16), sweep: { drums: [0.45, 1], hook: [0.9, 0.5] } }),
     // It ought to come now. What comes is the tune, and a finger that snaps.
     false: ({ tune }) => ({ name: "not yet", heat: 0.6, hook: tune.means("sings"), drums: join(hits({ snap: "--------x-------" }).loop(12), hits({ snare: "x-x-xxxx33334466" })), sweep: { hook: [0.7, 1] } }),
     // The 808 has the tune, and slides from each note of it to the next.
@@ -216,8 +218,8 @@ export default function trap(rand) {
     stop: ({ tune }) => ({ heat: 0.8, pace: [1, 0.4], hook: tune.skip(12).means("aches"), low: notes`^1:4!>-12`, drums: hits({ kick: "X---x---x-------", hat: "x-x-x-x-x-------" }) }),
     // The same programs about another thing, somewhere else, at another pace.
     other: (now, past, times) => ({ ...loud(now), name: "other side", heat: 0.94, pace: k.other ?? 1, drums: k.club ? join(stack(club, now.hats.take(4)).loop(28), beat(now, now.low).skip(28)) : beat(now, now.low, now.hats, now.talk), ...(times("other") && { other: recalls(now.tune, past), word: shouts(now.tune, past) }) }),
-    // The three notes as they were, over the chords they had; then with what became of them.
-    both: (now) => ({ ...loud(now), name: "both", over: join(home.way, now.way), bed: join(home.way, now.way), heat: 0.96, hook: join(seed, now.tune).means("sings"), other: join(rest(16), together(now.tune, seed, scale).loud(1.2)).means("sings"), drums: join(beat(now, now.low, now.talk).take(16), beat(now, now.low, now.hats, now.talk).skip(16)) }),
+    // The tune as it was, over the chords it had; then as it came home, and with it what it was on the other side.
+    both: (now) => ({ ...loud(now), name: "both", over: join(home.way, now.way), bed: join(home.way, now.way), heat: 0.96, hook: join(seed, now.tune).means("sings"), other: join(rest(16), within(together(now.tune, wild, scale)).loud(1.2)).means("sings"), drums: join(beat(now, now.low, now.talk).take(16), beat(now, now.low, now.hats, now.talk).skip(16)) }),
     gone: (now) => ({ heat: 0.32, hook: now.tune.means("aches"), bed: now.way, ...gone(now) }),
   };
   let at = 0;
@@ -243,8 +245,8 @@ export default function trap(rand) {
     const ways = /hook|all|other|rush|both/.test(next) ? ["hush", "tune", "low", "hats", "shout", "clap"] : ["none", "hush", "hats", "low"];
     return rand.pick(ways.filter((x) => x !== past && (x !== "low" || scene.low)));
   });
-  // Some never come back from the other side: the seed is heard there.
-  const switched = scenes.findIndex((s) => s.name === "other side"), stays = rand.chance(0.4), away = `${AWAY[tonic]} ${mode}`;
+  // Some stay in the key of the other side.
+  const switched = scenes.findIndex((s) => s.name === "other side"), stays = rand.chance(0.25), away = `${AWAY[tonic]} ${mode}`;
   const placed = scenes.map((s, i) => (s.name === "other side" || (stays && i > switched) ? { ...s, key: away } : s));
   // Once, where it is wanted most, the beat comes in two bars after the tune.
   const late = rand.chance(0.3) ? placed.findLastIndex((s) => s.name === "all of it") : -1;
