@@ -4,10 +4,10 @@
 // are within three semitones, so that `theirs` is from one instrument to another. (Only of
 // sections and of bouncing bows there is one of each: there it is one take to the next.)
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cello, contrabass, strings, viola, violin } from "../../players/bowed.js";
+import { cello, contrabass, erhu, strings, viola, violin } from "../../players/bowed.js";
 import { wav } from "../../engine/wav.js";
 
 const here = fileURLToPath(new URL("../../refs/iowa/", import.meta.url));
@@ -58,11 +58,41 @@ async function out(dir, run, midi) {
   writeFileSync(file, new Uint8Array(wav([[best.y, best.y]], RATE)));
   return file;
 }
+/** A file out of an archive that is fetched whole, once: `tar` or `unzip` takes it out. */
+const refs = fileURLToPath(new URL("../../refs/", import.meta.url));
+const ARCHIVES = {
+  tinysol: { url: "https://zenodo.org/api/records/3685367/files/TinySOL.tar.gz/content", as: "TinySOL.tar.gz", open: ["tar", "xzf"], only: ["--wildcards", "./Strings/*"] },
+  erhupt: { url: "https://zenodo.org/api/records/4320991/files/ErhuPT.zip/content", as: "ErhuPT.zip", open: ["unzip", "-qo"], only: ["*11 classes*"] },
+};
+const opened = {};
+async function packed(name, file) {
+  const dir = join(refs, name), path = join(dir, file);
+  if (existsSync(path)) return path;
+  await (opened[name] ??= (async () => {
+    const { url, as, open: [how, ...flags], only } = ARCHIVES[name], archive = join(dir, as);
+    mkdirSync(dir, { recursive: true });
+    if (!existsSync(archive)) { const answer = await fetch(url); if (!answer.ok) throw new Error(`${url}: ${answer.status}`); writeFileSync(archive, new Uint8Array(await answer.arrayBuffer())); }
+    spawnSync(how, [...flags, archive, ...only], { cwd: dir });
+  })());
+  if (!existsSync(path)) throw new Error(`${name} has no ${file}`);
+  return path;
+}
 /** The pitch a file's name says (`up` octaves over that: not all count them alike). */
 const said = (name, up = 0) => { const [, letter, sharp, octave] = /(?:^|[_.])([A-G])([#b]?)(\d)/.exec(name); return 12 * (Number(octave) + 1 + up) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[letter] + (sharp === "#" ? 1 : sharp ? -1 : 0); };
 const vsco = (dir, all, vel, up = 1) => all.map((n) => ({ path: `Strings/${dir}${n}.wav`, vel, midi: said(n, up) }));
 const runs = (dir, all, vel) => Promise.all(all.map(async ([run, midi]) => { const path = await out(dir, run, midi); return { path, vel, midi: unlike(heard(path), midi).midi }; }));
 const singles = (dir, all, vel) => Promise.all(all.map(async (n) => ({ path: await single(dir, n), vel, midi: said(n.replace(/.*sul/, "")) })));
+/** Notes of TinySOL: one of each name, whatever string it is on (`N`: as it was played, not put in tune after). */
+const sol = async (dir, short, notes) => {
+  const at = `Strings/${dir}/ordinario`;
+  await packed("tinysol", `${at}/.`);
+  const all = readdirSync(join(refs, "tinysol", at)).sort();
+  return Object.entries(notes).flatMap(([force, names]) => names.map((name) => {
+    const these = all.filter((f) => f.startsWith(`${short}-ord-${name}-${force}-`)), file = these.find((f) => f.endsWith("-N.wav")) ?? these[0];
+    if (!file) throw new Error(`TinySOL has no ${dir} ${name} ${force}`);
+    return { path: join(refs, "tinysol", at, file), vel: { pp: 0.3, mf: 0.6, ff: 0.95 }[force], midi: said(name) };
+  }));
+};
 const violins = (d) => [[`Violin.arco.${d}.sulG.G3B3`, 55], [d === "pp" ? "Violin.arco.pp.sulG.B3Ab4" : d === "mf" ? "Violin.arco.mf.sulG.B3B4" : "Violin.arco.ff.sulG.C4Eb5", 60], [d === "pp" ? "Violin.arco.pp.sulD.D4Bb4" : d === "mf" ? "Violin.arco.mf.sulD.D4A4" : "Violin.arco.ff.sulD.D4B4", 65], [`Violin.arco.${d}.sulA.A4B4`, 70], [d === "pp" ? "Violin.arco.pp.sulE.E5A5" : `Violin.arco.${d}.sulE.E5B5`, 77], [d === "pp" ? "Violin.arco.pp.sulE.A5G6" : `Violin.arco.${d}.sulE.C6Gb7`, 84]];
 const violas = (d) => [[`Viola.arco.sulC.${d}.C3B3`, 48], [`Viola.arco.sulC.${d}.C3B3`, 53], [`Viola.arco.sulG.${d}.G3B3`, 57], [d === "pp" ? "Viola.arco.sulG.pp.Db4B4" : `Viola.arco.sulG.${d}.C4B4`, 62], [`Viola.arco.sulD.${d}.D4B4`, 67], [`Viola.arco.sulA.${d}.C5B5`, 74], [`Viola.arco.sulA.${d}.C5B5`, 81]];
 const cellos = (d) => [[`Cello.arco.${d}.sulC.C2${{ pp: "Gb2", mf: "Ab2", ff: "A2" }[d]}`, 37], [`Cello.arco.${d}.sulC.C2${{ pp: "Gb2", mf: "Ab2", ff: "A2" }[d]}`, 42], [d === "ff" ? "Cello.arco.ff.sulG.B2Bb3" : `Cello.arco.${d}.sulG.B2A3`, 48], [`Cello.arco.${d}.sulD.D3B3`, 53], [`Cello.arco.${d}.sulA.A3B3`, 58], [`Cello.arco.${d}.sulA.C4${{ pp: "Bb4", mf: "C5", ff: "B4" }[d]}`, 65]];
@@ -83,4 +113,12 @@ export default await Promise.all([
   row("violins", strings("violin"), false, vsco("Violin Section/susVib/VlnEns_susVib_", ["G2_v1", "B2_v1", "D3_v1", "F#3_v1", "A3_v1", "C4_v1", "E4_v1", "G4_v1", "B4_v1"], 0.5)),
   row("violas", strings("viola"), false, vsco("Viola Section/susvib/ViolaEns_susvib_", ["C2_v2_1", "E2_v2_1", "G2_v2_1", "B2_v2_1", "D3_v2_1", "F3_v2_1", "A3_v2_1", "C4_v2_1"], 0.85)),
   row("cellos", strings("cello"), false, vsco("Cello Section/susvib/susvib_", ["C1_v3_1", "E1_v3_1", "G1_v3_1", "B1_v3_1", "D2_v3_1", "F2_v3_1", "A2_v3_1", "C3_v3_1"], 0.85)),
+  // Kept back: nothing is fitted to these, and what is tuned is not tuned by them. TinySOL's instruments and
+  // players (IRCAM, CC BY), at three degrees of force, against Iowa's; and the test half of a dataset of erhu
+  // playing (ErhuPT, CC BY): another player and a darker erhu than the half the box is fitted to.
+  row("kept-violin", violin(), false, sol("Violin", "Vn", { pp: ["G3", "D4", "A#4", "F5", "C6"], mf: ["A3", "E4", "B4", "F#5", "D6"], ff: ["G3", "D4", "A#4", "F5", "C6"] })),
+  row("kept-viola", viola(), false, sol("Viola", "Va", { pp: ["C3", "G3", "D4", "A4", "E5"], mf: ["D3", "A3", "E4", "B4", "F#5"], ff: ["C3", "G3", "D4", "A4", "E5"] })),
+  row("kept-cello", cello(), false, sol("Violoncello", "Vc", { pp: ["C2", "G2", "D3", "A3", "E4"], mf: ["D2", "A2", "E3", "B3", "F#4"], ff: ["C2", "G2", "D3", "A3", "E4"] })),
+  row("kept-bass", contrabass(), false, sol("Contrabass", "Cb", { pp: ["E1", "A1", "D2", "G2", "D3"], mf: ["F#1", "B1", "E2", "A2", "E3"], ff: ["E1", "A1", "D2", "G2", "D3"] })),
+  row("kept-erhu", erhu(), false, Promise.all([["detache_02", 63.7], ["detache_04", 66.6], ["detache_05", 69], ["detache_07", 72.5], ["detache_15", 75.4], ["detache_10", 66.9], ["detache_14", 73.7], ["detache_19", 70.8]].map(async ([n, midi]) => ({ path: await packed("erhupt", `test_data/11 classes/detache/${n}.wav`), vel: 0.7, midi })))),
 ]);
