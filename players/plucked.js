@@ -8,7 +8,7 @@
 // the bridge knocks a box that has notes of its own.
 
 import { Noise, Svf, asks, clamp, hz, keep, player } from "./dsp.js";
-import { HANDS, PIECE, ROCK, String_, every, filters, leant, muted, pass, pieces, pulled, rings, rocked, slid } from "./guitar.js";
+import { HANDS, PIECE, String_, every, filters, leant, muted, pass, pieces, pulled, rings, slid } from "./guitar.js";
 
 /**
  * What a row says. `ring`: seconds at A3, `fades` how that goes with pitch, and
@@ -22,19 +22,18 @@ import { HANDS, PIECE, ROCK, String_, every, filters, leant, muted, pass, pieces
  * box. `body`: its notes, Hz, width (Q) and weight; `under`, `over`, `tilt`,
  * `direct`: the rest of the sound, from Hz, to Hz, dB at 2600, how much.
  * `lifted`: seconds it rings once let go; `neck`: whether one string can go on
- * to another note, and `sways` how wide a finger can rock it, part of its
- * pitch (0: that is not done, or not heard). `even`: how much louder the hand is an octave up, dB (what
+ * to another note. `even`: how much louder the hand is an octave up, dB (what
  * the recordings' notes have against each other). `sympathy`: how much of the
  * bridge gets into strings nobody plays, tuned from the note `others` up.
  * `most`: notes at once. The rest is its strip.
  */
 const PLAIN = {
   ring: 3, fades: 0.5, long: 3, share: 0.35, cents: 0.8, courses: 1, wear: 8, wears: 0.3, stiff: 6e-5, stiffs: 0.5, lies: 0, at: 0.14, ats: 0, slip: [2.4e-4, 7e-5], scrape: 0.05, bend: 0.003, even: 2,
-  nail: 0.05, knock: 0.2, knocks: 160, body: [[110, 8, 0.4], [220, 10, 0.5], [420, 8, 0.3], [800, 6, 0.2]], under: 120, over: 6000, tilt: 0, direct: 0.6, lifted: 0.12, neck: true, sways: 0, sympathy: 0, strum: 0.012, wide: 0.2, most: 12,
+  nail: 0.05, knock: 0.2, knocks: 160, body: [[110, 8, 0.4], [220, 10, 0.5], [420, 8, 0.3], [800, 6, 0.2]], under: 120, over: 6000, tilt: 0, direct: 0.6, lifted: 0.12, neck: true, sympathy: 0, strum: 0.012, wide: 0.2, most: 12,
   octave: 4, level: -6, room: -14, loose: 0.004,
 };
-/** What can be asked where a string is stopped on a neck, where a finger rocks it there, and where each has its own and is left to ring anyway. */
-const NECK = { ...HANDS, tone: ["tremolo"] }, ROCKS = { ...NECK, rock: ROCK }, FREE = { bright: HANDS.bright, tone: NECK.tone };
+/** What can be asked where a string is stopped on a neck, and where each has its own and is left to ring anyway. */
+const NECK = { ...HANDS, tone: ["tremolo"] }, FREE = { bright: HANDS.bright, tone: NECK.tone };
 
 /** An instrument by its row. */
 const strung = (row, strip = {}) => {
@@ -82,8 +81,7 @@ const strung = (row, strip = {}) => {
         pluck(v, leant(e, stroke, 1.08, 0.82, 0.09, hand), stroke % 2 === 1);
         v.wait = Math.max(0, Math.round(v.strokes * often - v.n - m + 0.004 * rate * (1 + hand.next())));
       } else if (v.wait >= 0) { pluck(v, e.vel, false); v.wait = -1; }
-      // (A plucked note is loudest at once: a finger that waits rocks what is no longer heard. Half asked is three quarters done.)
-      const s = v.n / rate, rock = k.sways && Math.max(0, asks(e.how?.rock, v.n / e.n)), pull = pulled(e, v.n, 0.6) * slid(e, v.n) * rocked(s, k.sways * rock * (2 - rock) * Math.min(1, s * 8));
+      const pull = pulled(e, v.n, 0.6) * slid(e, v.n);
       one.fill(0);
       for (const s of strings) if (s.on) { s.move(m, 0.05, pull); s.add(one, 0, m); }
       for (let i = 0; i < m; i++) { mid[i] += one[i]; side[i] += one[i] * pan; box[i] += one[i]; }
@@ -146,7 +144,7 @@ const strung = (row, strip = {}) => {
         });
       },
     };
-  }, { ...k, rings: true, ...strip }, k.neck ? (k.sways ? ROCKS : NECK) : FREE);
+  }, { ...k, rings: true, ...strip }, k.neck ? NECK : FREE);
 };
 
 const ROWS = {
@@ -173,7 +171,7 @@ const ROWS = {
   tambura: { ring: 1.8, long: 2.8, courses: 2, cents: 2.6, wear: 6, stiff: 1e-4, at: 0.1, slip: [1.5e-4, 4e-5], nail: 0.22, knock: 0.2, knocks: 190, body: [[190, 9, 0.4], [340, 10, 0.5], [560, 8, 0.4], [900, 7, 0.3], [2000, 4, 0.2]], under: 150, over: 8000, trim: 4.5 },
   // Sitar and tanpura: steel over a broad flat bridge, on which it lies down and lifts again. That shortens it once a
   // swing, so its low partials feed its high ones: the top comes up after the stroke (Siddiq 2012).
-  sitar: { ring: 9, long: 1.4, share: 0.25, cents: 1, wear: 1.8, stiff: 0, at: 0.1, slip: [9e-5, 4e-5], nail: 0.15, knock: 0.15, knocks: 160, body: [[160, 8, 0.4], [290, 8, 0.4], [510, 7, 0.4], [930, 6, 0.3], [1700, 4, 0.3]], under: 130, over: 7500, lifted: 0.4, lies: 8e-4, sympathy: 0.0012, others: 61, bend: 0.005, sways: 0.045, trim: 4 },
+  sitar: { ring: 9, long: 1.4, share: 0.25, cents: 1, wear: 1.8, stiff: 0, at: 0.1, slip: [9e-5, 4e-5], nail: 0.15, knock: 0.15, knocks: 160, body: [[160, 8, 0.4], [290, 8, 0.4], [510, 7, 0.4], [930, 6, 0.3], [1700, 4, 0.3]], under: 130, over: 7500, lifted: 0.4, lies: 8e-4, sympathy: 0.0012, others: 61, bend: 0.005, trim: 4 },
   tanpura: { ring: 16, long: 1.3, share: 0.3, cents: 1.4, wear: 1.2, stiff: 0, at: 0.25, slip: [3e-4, 1.6e-4], nail: 0.005, knock: 0.08, knocks: 95, body: [[95, 8, 0.5], [230, 8, 0.5], [420, 8, 0.4], [850, 6, 0.3], [1600, 4, 0.2]], under: 80, over: 6500, lifted: 5, neck: false, lies: 1.1e-3, most: 8, trim: -1, octave: 3 },
 };
 export const { harp, nylon, steel, koto, lute, oud, kora, kanun, tambura, sitar, tanpura } = Object.fromEntries(Object.entries(ROWS).map(([name, row]) => [name, (strip) => strung(row, strip)]));

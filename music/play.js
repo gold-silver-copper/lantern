@@ -40,7 +40,7 @@ export const MEANS = {
   // At the top of one's lungs, until there is nothing left.
   rages: { loud: [0.9, 1.15], waits: 0.05, lingers: 0.08, force: [-0.2, 1, "falls"], grit: [-0.2, 1, "grows"], open: [-0.3, 1, "falls"], pitch: [0, -1, "scoops"], air: [0, 0.8, "grows"] },
   // Look what I can do.
-  shines: { loud: [0.76, 1.24], waits: 0.04, lingers: 0.07, clips: 0.6, force: [-0.25, 0.8, "holds"], rock: [-0.5, 0.7, "holds"], bright: [-0.1, 1, "holds"], pitch: [0, -0.4, "scoops"], rings: [-0.6, 0.3, "holds"] },
+  shines: { loud: [0.76, 1.24], waits: 0.04, lingers: 0.07, clips: 0.6, force: [-0.25, 0.8, "holds"], rock: [-0.5, 0.7, "holds"], bright: [-0.1, 1, "holds"], pitch: [0, -0.4, "scoops"], rings: [-0.25, 0.4, "holds"] },
   // One of several who talk: every note its weight, and nobody waits for anybody.
   speaks: { loud: [0.86, 1.14], clips: 0.85, force: [-0.25, 0.6, "swells"], rock: [-0.6, 0.4, "blooms"], bright: [-0.25, 0.5, "holds"], rings: [-0.3, 0.3, "holds"] },
   // Chords held under somebody: what a bed does if nothing else is said of it.

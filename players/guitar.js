@@ -21,9 +21,9 @@ export const HANDS = {
   pitch: "how far the string is pulled, or slid to: two semitones",
   rings: "how much of a hand lies on it: muted, to left ringing when its time is over",
 };
-export const ROCK = "how wide a finger rocks the string; -1 not at all";
+const ROCK = "how wide a finger rocks the string; -1 not at all";
 /** A finger's vibrato `s` seconds in, `often` a second: uneven, and mostly upward, for it can only stretch the string. */
-export const rocked = (s, wide, often = 5.2) => 1 + wide * (0.35 + sine(s * often + 0.04 * sine(s * 0.9) + 0.75));
+const rocked = (s, wide, often = 5.2) => 1 + wide * (0.35 + sine(s * often + 0.04 * sine(s * 0.9) + 0.75));
 /** How far off its note a finger has a string `n` frames in. */
 export const slid = (e, n) => 2 ** (asks(e.how?.pitch, n / e.n) / 6);
 /** How much of a hand lies on a string struck `x` of the way through its note, and how many times longer it rings when that is over. */
