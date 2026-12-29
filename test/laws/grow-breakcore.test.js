@@ -105,6 +105,13 @@ test("whatever a knife does to whatever it is given, it is still pieces of tape"
   }
 });
 
+test("he who knew the break by its first bar does not know it at the end", () => {
+  const first = (x, M) => new Map([...x.heard].filter(([k]) => k < 4 * M));
+  const far = SONGS.map(({ knives, M }) => differ(first(knives.at(-1), M), first(knives[0], M)));
+  assert.ok(mean(far) > 0.5, `the first bar is ${mean(far)} from what it was`);
+  assert.ok(far.filter((x) => x < 0.1).length < 8, `${far.filter((x) => x < 0.1).length} songs end with the first bar they began with`);
+});
+
 test("a foot finds the floor, whatever is done to the tape", () => {
   for (const song of SONGS.slice(0, 40)) {
     for (const { line, tape: t } of song.knives) {

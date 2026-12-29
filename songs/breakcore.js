@@ -120,8 +120,10 @@ export function lives(rand, { k, key, scenes }) {
   const [half, then] = parts(2), sung = live("tune", half), cuts = live("knife", early).map((x) => ({ ...x, heard: first.hear(x.line), tape: first.sound(x.line) })), low = live("low", parts(3)[0]);
   // The turning point: each listens to another from here on, and the knife cuts what it has cut.
   const tunes = live("tune", then, { before: sung, other: strokes(beat, M) }), heard = tunes.at(-1).line;
-  const again = deck([cuts.at(-1).tape.take(8), tapes[1]], M), hands = handsOn(again, M);
-  const more = live("knife", all - early, { before: cuts, other: timed(heard, plain.len) }, { start: "knife", ...knife(again, hands.length ? hands : snares) });
+  const made = cuts.at(-1), again = deck([made.tape.slice(2 * M, 2 * M + 8), tapes[1]], M), hands = handsOn(again, M);
+  // (It is to go on from there, not to say the same once more.)
+  const anew = knife(again, hands.length ? hands : snares), turned = { ...anew, good: (x, ctx, wild) => anew.good(x, ctx, wild) - (differ(again.hear(x), made.heard) < 0.1 ? 3 : 0) };
+  const more = live("knife", all - early, { before: cuts, other: timed(heard, plain.len) }, { start: "knife", ...turned });
   const knives = more.map((x, i) => (i <= early ? x : { ...x, heard: again.hear(x.line), tape: again.sound(x.line) }));
   const lows = live("low", parts(3)[1], { before: low, other: heard });
   // (Chords come from the tune, once it has left home.)
@@ -166,12 +168,15 @@ export default function breakcore(rand) {
     /** A part of a scene that is as long as all of them: nobody loses his place in the tune. */
     const part = (scene, i, of) => ({ ...lines(scene, (line) => line.loop(long).slice((i * long) / of, ((i + 1) * long) / of)), bars: U / of });
 
+    /** Now and then only the second half of it. */
+    const shorter = (scene) => (r.chance(0.35) ? part(scene, 1, 2) : scene);
+
     const scenes = {
       window: () => ({ heat: 0.32, tune: theme, drums: join(rest(long - 4), hits({ crash: "x" }, 4).reverse()), sweep: { bed: [0.5, 0.8], drums: [0.35, 0.5] }, ...r.pick([{ bed: way }, { other: beside(way).loud(0.7) }, { bed: way, drums: cuts[0].loud(0.5) }]) }),
       // Four bars of how it will end, and nobody knows it.
       caught: () => still({ ...band(0), name: "caught", bars: 4, heat: 0.95, bed: null, tune: null, drums: cuts[last], air: at("fall", 4) }, 4 * M - 2, 2),
       door: () => ({ ...band(0), name: "next door", heat: 0.52, low: null, drums: ends(cuts[0]), sweep: { drums: [0.25, 0.9] }, air: late(at("rise", U / 2)), gap: r.pick(1 / 2, 1) }),
-      straight: () => ({ ...band(0), name: "as it was taped", heat: 0.7, bed: null, drums: ends(cuts[0]) }),
+      straight: () => shorter({ ...band(0), name: "as it was taped", heat: r.between(0.58, 0.78), bed: null, drums: ends(cuts[0]) }),
       toy: () => ({ name: r.pick("a small one", "somebody left the lid open", "very quietly"), bars: 4, heat: 0.36, toy: short, key: r.chance(0.4) ? light : key, pace: [0.95, 0.62] }),
       grow: () => {
         const now = band(++n), scene = { ...now, name: did(n), heat: Math.min(1, 0.88 + 0.03 * n), drums: ends(cuts[n], n % 2 ? now.tune : null), air: at("boom", U) };
@@ -179,7 +184,7 @@ export default function breakcore(rand) {
         return r.chance(0.35) ? still(scene, (U / 2 - 1) * M + r.pick(1, 2), r.pick(1, 2), ["tune"]) : scene;
       },
       // Nobody but the knife and the bass, or the knife and the tune: one hears what has become of it.
-      bare: () => { const now = band(++n), alone = r.chance(0.5); return { ...now, name: did(n), heat: alone ? 0.8 : 0.74, bed: null, other: null, [alone ? "tune" : "low"]: null, drums: ends(cuts[n]), air: alone ? at("boom", U) : null }; },
+      bare: () => { const now = band(++n), alone = r.chance(0.5); return shorter({ ...now, name: did(n), heat: r.between(0.66, 0.88), bed: null, other: null, [alone ? "tune" : "low"]: null, drums: ends(cuts[n]) }); },
       rush: () => [0, 1].map((i) => { const now = band(++n), drums = i ? ends(cuts[n]) : cuts[n]; return part({ ...now, name: did(n), heat: 1, drums, ...(M !== 7 && !k.skank && { other: glitters(answers(r, now.tune, now.over, { step: 1 / 4, up: 7 })) }) }, i, 2); }),
       guest: (times) => {
         const { name, bars = U, heat = 0.66 } = one, { over, tune } = band(n), back = times > 1 && { heat: Math.max(heat, 0.8), drums: cuts[n].loud(0.85) };
@@ -192,15 +197,15 @@ export default function breakcore(rand) {
         return [theirs, ours, theirs, ours].map((scene, i) => part(scene, i, 4));
       },
       stomp: () => { const now = band(n); return { ...now, heat: 1, bed: null, low: now.over.roots(), tune: late(now.tune), word: cry(now.tune), stomp, drums: ends(cuts[n]).loud(0.75), air: at("fall", U) }; },
-      halved: () => { const now = band(n); return { ...now, name: "half of it", heat: 0.86, low: now.over.roots(), tune: now.tune.fast(1 / 2), other: null, drums: drawn(other), air: at("fall", U) }; },
+      halved: () => { const now = band(n); return { ...now, name: "half of it", heat: r.between(0.74, 0.9), low: now.over.roots(), tune: now.tune.fast(1 / 2), other: null, drums: drawn(other), air: at("fall", U) }; },
       clearing: () => { const { over, tune } = band(n); return { heat: 0.34, over, bed: over, ...r.pick([{ tune, key: light }, { toy: tune }, { word: cry(tune), other: beside(over).fast(1 / 2) }]), drums: r.chance(0.5) ? join(rest(long / 2), drawn(loop).take(long / 2 - 2), rest(2)).loud(0.6) : null, sweep: { drums: [0.3, 0.55] } }; },
       // The tune's first bar climbs, what is on the tape goes round in shorter and shorter laps.
       wound: () => {
         const over = inBars(M).chords`v`, { tune } = band(n), laps = [4, 2, 1, 1 / 2].map((beats) => cuts[n].take(beats).loop(M));
-        return { name: "wound up", bars: 4, heat: 0.65, over, bed: over, tune: fits(join([0, 1, 2, 4].map((step) => tune.take(M).up(step))), over), drums: join(laps), air: at("rise", 4), sweep: { drums: [0.45, 1] }, gap: r.pick(1 / 2, 1, 2) };
+        return { name: "wound up", bars: 4, heat: r.between(0.5, 0.75), over, bed: over, tune: fits(join([0, 1, 2, 4].map((step) => tune.take(M).up(step))), over), drums: join(laps), air: at("rise", 4), sweep: { drums: [0.45, 1] }, gap: r.pick(1 / 2, 1, 2) };
       },
       // Only the tune, as nobody had touched it; the tape is found again under it.
-      remembers: () => ({ name: "how did it go", heat: 0.46, tune: theme, bed: way, drums: cuts[0], sweep: { drums: [0.15, 0.7], bed: [0.4, 0.8] }, gap: 1 }),
+      remembers: () => ({ name: "how did it go", heat: r.between(0.43, 0.6), tune: theme, bed: way, drums: cuts[0], sweep: { drums: [0.15, 0.7], bed: [0.4, 0.8] }, gap: 1 }),
       worse: () => { const now = band(n = last); return { ...now, heat: 1, tune: now.tune.octave(1).means("rages"), stomp: late(stomp), drums: ends(cuts[last]) }; },
       // The tune and what became of it, the break and what became of that.
       all: () => {
