@@ -62,6 +62,9 @@ test("those who judge throw out what is planted", () => {
     "all at once": notes(Array.from({ length: 32 }, (_, i) => `${i && i % 4 === 0 ? "| " : ""}${[1, 9, 2, 12][i % 4]}:1/2 ${[14, 3, 11, 0][i % 4]}:1/2`).join(" ")),
   };
   for (const [name, line] of Object.entries(planted)) assert.ok(judged([...all, { line }], tune).at(-1).ayes < 2, name);
+  // And where there is nothing else they are for none of it.
+  for (const { ayes } of judged(Object.values(planted).map((line) => ({ line })), tune)) assert.ok(ayes < 2);
+  assert.ok(judged([{ line: tune }], tune)[0].ayes >= 2, "the tune itself");
   const bad = { "nobody on the one": beat.filter((e) => e.at % 4 !== 0), "hardly there": beat.filter((e) => e.at < 1), "a storm": join(Array.from({ length: 64 }, () => beat.take(1 / 4))) };
   for (const [name, line] of Object.entries(bad)) assert.ok(drives(line, beat) < drives(beat, beat) - 0.5, name);
 });
@@ -72,20 +75,25 @@ test("two lines are moved out of each other's way", () => {
     assert.ok(agrees(moved, theme) >= agrees(far, theme) - 0.05);
     assert.ok(moved.events.every((e, i) => Math.abs(e.degree - far.events[i].degree) <= 2));
     const { two } = told.find((x) => x.word === "met");
-    assert.ok(agrees(two[0].line, two[1].line) > 0.1, `${agrees(two[0].line, two[1].line)}`);
+    assert.ok(agrees(two[0].line, two[1].line) > 0, `${agrees(two[0].line, two[1].line)}`);
   }
+  assert.ok(mean(MANY.map(({ told }) => { const { two: [a, b] } = told.find((x) => x.word === "met"); return apart(a.line, b.line); })) > 0.4, "they are two");
 });
 
 test("each step can be followed, and it gets far", () => {
   const far = [];
   for (const { told, theme, title } of MANY) {
-    for (const { word, was, now } of told) if (["kept", "turned"].includes(word)) {
+    for (const { word, was, now } of told) if (["kept", "turned", "born", "quick"].includes(word)) {
       assert.ok(now.step <= 0.6 && Math.abs(apart(was.line, now.line) - now.step) < 1e-9, `${title}: ${now.name} ${now.step}`);
       for (const [who, { line }] of Object.entries(now.voices)) assert.ok(apart(line, was.voices[who].line) <= 0.55 + 1e-9, `${title}: ${who}`);
     }
     far.push(apart(told.at(-1).now.line, theme));
   }
   assert.ok(mean(far) > 0.55, `${mean(far)}`);
+  // It is the first bars by which it is known: they do not stay what they were.
+  assert.ok(mean(MANY.map(({ told, theme }) => apart(told.at(-1).now.line.take(8), theme.take(8)))) > 0.4, "it begins as it always did");
+  // Where the rules are turned round it does not simply go back.
+  for (const { told, theme, title } of MANY) { const { now } = told.find((x) => x.word === "turned"); assert.ok(!now.step || apart(now.line, theme) >= 0.08, title); }
   assert.ok(new Set(MANY.map(({ told }) => spelled(told.at(-1).now.term) + told.map((x) => x.now.name).join())).size > 58);
 });
 
@@ -106,6 +114,8 @@ test("nobody leaves his range, and a song is told in its time", () => {
     const s = perform(write(living, `living/${n}`)), seconds = s.sounding / s.rate;
     assert.ok(seconds >= 80 && seconds <= 240, `song ${n} lasts ${seconds}`);
     const at = (who, low, high) => s.events.filter((e) => e.p === s.players.indexOf(who)).forEach((e) => assert.ok(e.midi >= low && e.midi <= high, `song ${n}: ${who} is asked for ${e.midi}`));
+    const hums = s.events.filter((e) => e.p === s.players.indexOf("jury") && e.how.open.points.length === 5);
+    assert.ok(hums.length, `song ${n}: the jury has nothing to say`);
     at("tune", 36, 100); at("other", 36, 100); at("second", 50, 98);
   }
 });

@@ -9,21 +9,24 @@ import { answers, chords, hats, hits, join, kicked, low808, notes, readKey, rest
 import { BREAKS, SAYS, cut, fits, heard, hook, hush, keyUp, lines } from "../music/cut.js";
 import { JUDGES, MOVES, STROKES, beside, differ, mind, seated, spoken } from "../music/living.js";
 import { best } from "../music/compose.js";
-import { chordAt } from "../music/phrase.js";
+import { Phrase, chordAt } from "../music/phrase.js";
+import { q } from "../music/time.js";
 import { bass, bell, cello, choir, clarinet, clean, drums, epiano, erhu, flute, guitar, harp, haze, marimba, nylon, oboe, piano, pluck, reese, strings, sub808, sweeps, vibraphone, viola, violin } from "../players/index.js";
 
 // ---- How it may go ----
 const STORY = {
-  song: ["opens gains breaks gains parts ends", "opens gains parts breaks gains ends", "opens gains breaks parts gains ends", "opens gains gains breaks parts ends", "opens parts gains breaks gains ends"],
+  song: ["opens gains breaks news parts ends", "opens gains parts breaks news ends", "opens gains breaks parts news ends", "opens parts gains breaks news ends"],
   opens: ["seed", "hums"],
   gains: ["asked", "kept asked", "asked kept", "refused kept", "regret kept", "kept regret asked", "asked refused kept", "kept kept"],
+  news: ["born rush kept", "born asked rush", "rush born asked", "refused born rush", "born regret rush kept", "rush born"],
+  rush: ["quick quick quick", "quick quick quick quick"],
   asked: ["ask yes kept"], refused: ["ask no"],
   breaks: ["stuck turned", "forgets turned", "undoes turned", "doubts turned", "stuck forgets turned"],
   parts: ["parted met"],
   ends: ["home all after", "all home after", "home all seed", "alone home all after"],
 };
 /** Bars of each word, where a bar is long and where it is short. */
-const BARS = { seed: [8, 8], hums: [8, 8], ask: [2, 4], yes: [4, 4], no: [4, 4], kept: [4, 8], regret: [4, 4], stuck: [4, 4], forgets: [6, 6], undoes: [5, 6], doubts: [4, 4], turned: [4, 8], parted: [4, 8], met: [8, 8], alone: [4, 4], home: [8, 16], all: [8, 8], after: [4, 4] };
+const BARS = { seed: [8, 8], hums: [8, 8], ask: [2, 4], yes: [4, 4], no: [4, 4], kept: [4, 8], born: [4, 8], quick: [2, 2], regret: [4, 4], stuck: [4, 4], forgets: [6, 6], undoes: [5, 6], doubts: [4, 4], turned: [4, 8], parted: [4, 8], met: [8, 8], alone: [4, 4], home: [8, 16], all: [8, 8], after: [4, 4] };
 
 // ---- What is under it ----
 /** Two beats at the end of a line, by who plays them. */
@@ -111,12 +114,18 @@ const counter = (way, t) => {
 };
 /** What is quick is for the fingers, and what is not for the breath. */
 const played = (t) => t.means(t.events.length > 1.4 * t.len ? "shines" : "sings");
+/** Three hum while they are asked, their mouths a little wider for each who is for it: at the end they say it out loud, or shut them. */
+const hummed = (chord, votes, passes) => {
+  let open = -1;
+  const mouth = Object.values(votes).map((yes) => (open += yes ? 0.35 : 0));
+  return new Phrase([{ ...chord, at: q(0), dur: q(12) }, { ...chord, at: q(12), dur: q(4) }], 16).how({ open: passes ? [-1, ...mouth, 1] : [-1, ...mouth.slice(0, 2), -1, -1], force: passes ? [-0.6, -0.4, 0, 1, 0.6] : [-0.6, -0.4, -0.3, -0.8, -1] });
+};
 /** Eight bars, each out of another line. */
 const barwise = (line) => join(Array.from({ length: 8 }, (_, i) => line(i).loop(32).slice(4 * i, 4 * i + 4)));
 
 /** All that is drawn for a song, and `think`, which is what then happens in it. */
 export function begun(rand) {
-  const name = rand.pick(Object.keys(KINDS)), kind = KINDS[name](rand.fork("under")), bpm = rand.int(...kind.bpm), small = bpm < 124 ? 0 : 1;
+  const name = rand.pick(Object.keys(KINDS)), kind = KINDS[name](rand.fork("under")), bpm = rand.int(...kind.bpm), small = bpm < 136 ? 0 : 1;
   const thing = rand.pick("animal", "river", "garden", "engine", "weather", "letter", "tooth", "tide", "window", "machine", "orchard", "mirror", "ladder", "season", "stranger", "question");
   const title = `${rand.pick("a", "the", "one", "every")} ${rand.pick("slow", "small", "second", "patient", "salt", "green", "moving", "borrowed", "restless", "seventh", "quiet", "glad", "unfinished")} ${thing}`;
   const key = `${rand.pick("c", "d", "e", "f", "g", "a")} ${rand.pick(kind.mode ?? ["minor", "dorian", "minor", "mixolydian"])}`, { tonic } = readKey(key);
@@ -152,7 +161,7 @@ export default function living(rand) {
   /** The tune where the bass is. */
   const deep = (t, g) => (kind.sings ? kind.sings(t, { low: g.voices.low.line }) : t.octave(1)).means("speaks");
 
-  const players = { ...kind.players, tune: lead[0], other: other[0], bed, second: strings("violin", { level: -9, players: 3 }), air: sweeps({ level: -8 }) };
+  const players = { ...kind.players, tune: lead[0], other: other[0], bed, second: strings("violin", { level: -9, players: 3 }), jury: choir({ level: -10, singers: 2 }), air: sweeps({ level: -8 }) };
   return song({ title, kind: name, bpm, key: begins, master: { loud: 0, room: 2.8, dark: 0.38, echo: 0.75, top: -2 }, players }, function* () {
     const told = think(), life = told.map((x) => x.now).filter((g, i, all) => all.findIndex((o) => o.line === g.line) === i), last = told.at(-1).now, many = Math.max(...life.map((g) => g.n));
     const boom = hits({ boom: "x" }, 32), rise = (from) => join(rest(from), hits({ rise: "x" }, from ? 8 : 16));
@@ -160,7 +169,7 @@ export default function living(rand) {
     /** Chords, and somebody over them. */
     const quiet = (over, more) => ({ bars: 4, heat: 0.36, over, bed: over, ...more });
     /** Of a scene of eight bars so many, those where what is new is. */
-    const newest = (section, bars, was, now) => { const from = bars < 8 ? differ(was.line, now.line, 16) : 0; return { ...lines(section, (line) => line.loop(32).slice(from, from + 4 * bars)), bars }; };
+    const newest = (section, bars, was, now) => { const from = bars < 8 ? differ(was.line, now.line, 4 * bars) : 0; return { ...lines(section, (line) => line.loop(32).slice(from, from + 4 * bars)), bars }; };
     /** So many beats of two lines from the same place, one after the other. */
     const compared = (a, b, beats) => { const at = differ(a.line, b.line, beats), both = (what) => join(what(a).loop(32).slice(at, at + beats), what(b).loop(32).slice(at, at + beats)); return { line: both((x) => x.line), way: both((x) => x.way) }; };
     /** Three are asked: each has the bar, as he would have it; and what most want they say together. */
@@ -169,7 +178,7 @@ export default function living(rand) {
       const says = (who) => { const k = Object.keys(may.votes).indexOf(who), own = join(rest(4 * k), may.votes[who] ? new_ : old, rest(4 * (2 - k)), won).means("speaks"); return who === "low" ? own.octave(1) : own; };
       const against = Object.keys(may.votes).find((who) => !may.votes[who]), over = [now, may][passes ? 1 : 0].way.loop(32).slice(at, at + 4);
       const no = JUDGES[against]?.no;
-      return { name: passes ? (against ? `two for it, though ${no}` : "all three would have it") : `no: ${no ?? "not today"}`, bars: 4, heat: 0.52, over, up: now.up, tune: says("tune"), second: says("second"), low: says("low"), other: join(rest(12), won.means("speaks")), beat: passes ? join(rest(12), now.voices.beat.line.slice(12, 16)) : null, air: passes ? rise(8) : null, gap: passes ? 0 : 2 };
+      return { name: passes ? (against ? `two for it, though ${no}` : "all three would have it") : `no: ${no ?? "not today"}`, bars: 4, heat: 0.52, over, up: now.up, tune: says("tune"), second: says("second"), low: says("low"), jury: hummed(over.events[0], may.votes, passes), other: join(rest(12), won.means("speaks")), beat: passes ? join(rest(12), now.voices.beat.line.slice(12, 16)) : null, air: passes ? rise(8) : null, gap: passes ? 0 : 2 };
     };
 
     const scenes = {
@@ -179,6 +188,8 @@ export default function living(rand) {
       ask: ({ now, may }) => { const bars = BARS.ask[small], { line, way } = compared(now, may, 2 * bars); return { name: `what if it ${may.by.name}?`, bars, heat: 0.42, over: way, up: now.up, other: line.means("speaks"), bed: way, gap: 1 / 2 }; },
       yes: (step) => vote(step, true), no: (step) => vote(step, false),
       kept: ({ was, now }) => ({ ...newest({ name: now.name, heat: heat(now), ...together(now) }, BARS.kept[small], was, now), air: now.crowd > 3 ? boom : null }),
+      born: ({ was, now }) => ({ ...newest({ name: now.name, heat: heat(now), ...together(now) }, BARS.born[small], was, now), air: boom }),
+      quick: ({ was, now }) => newest({ name: now.name, heat: heat(now), ...together(now) }, BARS.quick[small], was, now),
       // All of them go along with it for two bars, and stop.
       regret: ({ now, may }) => { const { line, way } = compared(now, may, 8); return hush({ name: `it ${may.by.name}? no`, bars: 4, heat: Math.max(0.5, heat(now)), ...together(now, { tune: line.loop(32), way }) }, 14, 2); },
       // A beat of it again and again, then half of it, then less.
@@ -186,12 +197,12 @@ export default function living(rand) {
       // One note of it, two, and then, quite sure of himself, he has it wrong.
       forgets: ({ now }) => { const [, second, third] = theme.events; return quiet(join(chords`VI | VI | iv | iv`, now.way.take(8)), { name: "how did it go", bars: 6, heat: 0.34, other: join(theme.take(second.at).lasting(8), theme.take(third.at).lasting(8), now.line.take(8).loud(1.2)).means("aches"), air: rise(16), gap: 1 }); },
       // Every thought unthought, the last first, quicker and quicker.
-      undoes: ({ back }) => back.map((g, i) => { const bars = i < 2 ? 2 : 1; return { ...together(g, { crowd: 5 - i }), name: g.n === 1 ? "only one thing left" : `not: ${g.name}`, bars, heat: 0.75 - 0.08 * i }; }),
+      undoes: ({ back }) => back.map((g, i) => { const bars = i < 2 ? 2 : 1; return { ...together(g, { crowd: 5 - i }), name: g.n === 1 ? "only one thing left" : `take back that it ${g.name}`, bars, heat: 0.75 - 0.08 * i }; }),
       doubts: () => ({ name: "it was simpler before", bars: 4, heat: 0.4, over: home, tune: theme.take(16).means("aches"), other: home.arp(1, [0, 2, 1, 2]).means("speaks") }),
       // The rules are turned round, and so is the band: the tune is where the bass was, and who had it plays the bass's part; till he takes it back.
       turned: ({ was, now }) => {
         const bars = BARS.turned[small], { low: floor_, ...all } = together(now, { crowd: Math.max(3, now.crowd) }), from = bars < 8 ? differ(was.line, now.line, 16) : 0, till = bars < 8 ? 32 : 16;
-        const sung = deep(now.line, now), upper = now.voices.low.line.loop(32).map(({ at, dur, vel, src }, i) => ({ at, dur, vel, src, degree: chordAt(now.way, at)[i % 3 ? 2 : 0] + (i % 2 ? 7 : 0), means: "speaks" }));
+        const sung = deep(now.line, now), slow = counter(now.way, now.line), upper = now.voices.low.line.loop(32).map(({ at, dur, vel, src }) => ({ at, dur, vel, src, degree: soundsAt(slow, at).degree, means: "speaks" }));
         const swapped = Object.fromEntries(band.filter((who) => who !== "beat" && (who === "low" || all[who] === floor_)).map((who) => [who, join(sung.take(till), floor_.loop(32).skip(till))]));
         return { ...lines({ ...all, ...swapped, tune: join(upper.take(till), all.tune.skip(till)), other: null }, (line) => line.loop(32).slice(from, from + 4 * bars)), name: `the other way round: ${now.name}`, bars, heat: 0.78, air: boom };
       },
@@ -212,7 +223,7 @@ export default function living(rand) {
       all: () => {
         const at = (i) => life[Math.round((i * (life.length - 1)) / 7)], under = Array.from({ length: 8 }, (_, i) => beneath(at(i), { way: home, tune: at(i).line, crowd: 9 }));
         const there = fits(barwise((i) => at(i).line), home), back = beside(fits(barwise((i) => at(7 - i).line), home), there, home);
-        return { ...Object.fromEntries(band.map((who) => [who, barwise((i) => under[i][who] ?? rest(32))])), over: home, bed: home, name: "all it ever was, from both ends", bars: 8, heat: 1, tune: played(there), other: played(back), second: counter(home, there), air: boom };
+        return { ...Object.fromEntries(band.map((who) => [who, barwise((i) => under[i][who] ?? rest(32))])), over: home, bed: home, name: "all it ever was, from both ends", bars: 8, heat: 1, tune: played(there), other: played(back), second: counter(home, there), jury: home.loop(32).how({ open: [-1, 0.2, 1], force: [-0.5, 0.6] }), air: boom };
       },
       // It is the seed again; but one bar of it has been somewhere.
       after: () => quiet(join(home.take(12), chords`i`), { name: "a seed that has been somewhere", [rand.fork("last").pick("tune", "other")]: join(theme.take(8), fits(last.line, home).slice(8, 12), theme.skip(28)), pace: [0.96, 0.6] }),

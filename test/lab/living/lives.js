@@ -52,7 +52,7 @@ async function text(n) {
   const { title, name, bpm, key, words, think, theme } = begun(random(`living/${n}`)), told = think(), made = write(living, `living/${n}`), s = perform(made);
   console.log(`\n==== ${n}. ${title}: ${name}, ${bpm} bpm, ${key}, ${(s.sounding / 48000).toFixed(0)} s: ${words.join(" ")}`);
   for (const { word, now, may, two } of told) {
-    if (["kept", "turned", "forgets", "met"].includes(word)) {
+    if (["kept", "turned", "born", "quick", "forgets", "met"].includes(word)) {
       console.log(`${word}: ${now.name} (step ${now.step.toFixed(2)}, from the seed ${apart(theme, now.line).toFixed(2)}, key +${now.up})\n    ${spelled(now.term)}\n    ${written(now.line)}`);
       for (const [who, v] of Object.entries(now.voices)) console.log(`    ${who}, which ${v.by?.name ?? "stays"}: ${spelled(v.term)}`);
     }
@@ -69,17 +69,19 @@ async function text(n) {
 if (what === "numbers") {
   const many = Number(given[1] ?? 100);
   for (const root of [given[0], "."]) await numbers(root, many);
-  const { begun } = await import("../../../songs/living.js"), { random } = await import("../../../music/random.js"), { THOUGHTS } = await import("../../../music/living.js");
-  const old = new Set(THOUGHTS.map((r) => r.name)), used = new Map(), births = [], kinds = {};
+  const { begun } = await import("../../../songs/living.js"), { random } = await import("../../../music/random.js"), { THOUGHTS, agrees, apart } = await import("../../../music/living.js");
+  const old = new Set(THOUGHTS.map((r) => r.name)), used = new Map(), births = [], opening = [], pair = [], many_ = [], kinds = {};
   let [own, split, still, voices, stood] = [0, 0, 0, 0, 0];
   for (let n = 1; n <= many; n++) {
-    const { name, think } = begun(random(`living/${n}`)), told = think(), made = told.filter((x) => ["kept", "turned"].includes(x.word)).map((x) => x.now);
+    const { name, think, theme } = begun(random(`living/${n}`)), told = think(), made = told.filter((x) => ["kept", "turned", "born", "quick"].includes(x.word)).map((x) => x.now);
     kinds[name] = (kinds[name] ?? 0) + 1;
+    opening.push(apart(told.at(-1).now.line.take(8), theme.take(8))); pair.push(told.find((x) => x.word === "met").two.map((x) => x.line)); many_.push(made.length);
     births.push(new Set(made.map((g) => g.name).filter((x) => !old.has(x))).size);
     if (made.some((g) => /does as the/.test(g.name)) || made.some((g) => Object.values(g.voices).some((v) => /does as the/.test(v.by?.name)))) own++;
-    split += told.filter((x) => x.word === "yes" && x.may.ayes === 2).length; still += made.filter((g) => g.name.startsWith("stays")).length;
+    split += told.filter((x) => x.word === "yes" && x.may.ayes === 2).length; still += made.filter((g) => g.name === "keeps still").length;
     for (const g of made) { used.set(g.name, (used.get(g.name) ?? 0) + 1); for (const v of Object.values(g.voices)) { voices++; if (!v.by) stood++; } }
   }
   console.log(`\nkinds ${JSON.stringify(kinds)}; new rules used in a song ${mean(births).toFixed(2)}; songs that use the rule they bore ${own}; votes of two to one ${split}; steps that stood still ${still}; of ${voices} steps under the tune ${stood} stood still`);
+  console.log(`rewritings a song ${mean(many_).toFixed(1)}; the first two bars at the end, unlike the seed's ${mean(opening).toFixed(2)}; two lives unlike ${mean(pair.map(([a, b]) => apart(a, b))).toFixed(2)}, and agree ${mean(pair.map(([a, b]) => agrees(a, b))).toFixed(2)}`);
   console.log([...used].sort((a, b) => b[1] - a[1]).map(([name, k]) => `${String(k).padStart(4)} ${name}`).slice(0, 70).join("\n"));
 } else for (const n of given) await text(n);

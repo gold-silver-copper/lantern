@@ -10,7 +10,7 @@
 
 import { steps } from "./compose.js";
 import { under } from "./counterpoint.js";
-import { MOVES as PLAIN, RULES as USUAL, BEATEN, joined, made, rewritten, singable, size, unlike } from "./grow.js";
+import { MOVES as PLAIN, RULES as USUAL, BEATEN, joined, made, rewritten, rulebook, singable, size, unlike } from "./grow.js";
 import { chordAt, join } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
 import { mod } from "./time.js";
@@ -106,19 +106,27 @@ const names = (x) => new Set(JSON.stringify(x).match(/\?\w+/g));
 const wild = (x, at = "") => (!Array.isArray(x) ? x : x[0] === "one of" ? `?drawn${at}` : x.map((y, i) => wild(y, `${at}${i}`)));
 /** What it did, it takes away again, wherever in a tree that stands by now: so the first thought may go, and the last stay without it. */
 export function unlearned(rule) {
-  if (rule.both) { const [a, b] = rule.both.map(unlearned); return a && b && { ...rule, name: `no longer ${rule.name}`, both: [b, a] }; }
+  if (rule.undoes) return rule.undoes;
+  const name = `no longer ${rule.name}`;
+  if (rule.both) { const [a, b] = rule.both.map(unlearned); return a && b && { name, both: [b, a], undoes: rule }; }
   const from = wild(rule.to);
-  return [...names(rule.from)].every((n) => names(from).has(n)) ? { name: `no longer ${rule.name}`, from, to: rule.from } : null;
+  return [...names(rule.from)].every((n) => names(from).has(n)) ? { name, from, to: rule.from, undoes: rule } : null;
 }
 /** Moves whose last number has a way it goes. */
 const GOES = new Set(["up", "climbs", "late", "slips", "answers"]);
 const minus = (n) => (Array.isArray(n) ? n.map((x) => (typeof x === "number" ? -x : x)) : -n);
 const facing = (x) => (!Array.isArray(x) ? x : x.map((y, i) => (GOES.has(x[0]) && i === x.length - 1 && !names(y).size ? minus(y) : facing(y))));
-/** Down where it went up, early where it came late. */
+/** What has no such number is done in a mirror: to the tune upside down, or from its end to its beginning, and that turned back again. */
+const MIRRORS = [["turn", "upside down", ["folds", "floods", "clings", "dress"]], ["back", "from the end", ["then", "hurries", "sticks", "stammers", "breathes", "twice", "answers"]]];
+const filled = (x, how) => (x === "?x" ? [how, "?x"] : Array.isArray(x) ? x.map((y) => filled(y, how)) : x);
+/** Down where it went up, early where it came late, at the beginning what it did at the end. */
 export function opposite(rule) {
-  if (rule.both) return null;
+  if (rule.faces) return rule.faces;
+  if (rule.both || rule.undoes) return null;
   const to = facing(rule.to);
-  return same(to, rule.to) ? null : { ...rule, name: `${rule.name}, the other way`, to };
+  if (!same(to, rule.to)) return { ...rule, name: `${rule.name}, the other way`, to, faces: rule };
+  const [how, said] = MIRRORS.find(([, , moves]) => moves.some((move) => JSON.stringify(to).includes(`"${move}"`))) ?? [];
+  return how && rule.from === "?x" ? { ...rule, name: `${rule.name}, ${said}`, to: [how, filled(to, how)], faces: rule } : null;
 }
 export const turnedRound = (rules) => rules.flatMap((rule) => [unlearned(rule), opposite(rule)]).filter(Boolean);
 
@@ -134,26 +142,33 @@ const ground = (bar) => {
   const all = bar.events.reduce((s, e) => s + Number(e.dur), 0);
   return all ? Math.max(...[1, 2, 3, 4, 5, 6, 7].map((root) => bar.events.reduce((s, e) => s + ([0, 2, 4].includes(mod(e.degree - root, 7)) ? Number(e.dur) : 0), 0))) / all : 0.5;
 };
-/** Three who play it, what each asks of it, and how he says no. */
+/** Three who play it: what each finds in it, the least he puts up with, and how he says no. */
 export const JUDGES = {
-  tune: { no: "nobody could sing that", finds: singable },
-  second: { no: "that is another tune", finds: (line, seed) => { const own = new Set(shapes(seed)), all = shapes(line); return all.length ? all.filter((x) => own.has(x)).length / all.length : 0; } },
-  low: { no: "there is nothing to stand on", finds: (line) => mean(line.bars().map(ground)) },
+  // (One note again and again is easy, and nothing to sing.)
+  tune: { no: "nobody could sing that", least: 0, finds: (line) => { const goes = steps(degrees(line)); return singable(line) - 3 * Math.max(0, goes.filter((s) => s === 0).length / (goes.length || 1) - 0.35); } },
+  second: { no: "that is another tune", least: 0.15, finds: (line, seed) => { const own = new Set(shapes(seed)), all = shapes(line); return all.length ? all.filter((x) => own.has(x)).length / all.length : 0; } },
+  low: { no: "there is nothing to stand on", least: 0.5, finds: (line) => mean(line.bars().map(ground)) },
 };
-/** Each idea with who is for it: a judge is for the better half of what he is shown. */
+/** Each idea with who is for it: a judge is for the better half of what he is shown, and for none of it if it is all bad. */
 export function judged(ideas, seed) {
   const votes = ideas.map(() => ({}));
-  for (const [who, { finds }] of Object.entries(JUDGES)) {
+  for (const [who, { finds, least }] of Object.entries(JUDGES)) {
     const found = ideas.map(({ line }) => finds(line, seed)), middle = [...found].sort((a, b) => a - b)[found.length >> 1];
-    found.forEach((x, i) => { votes[i][who] = x >= middle; });
+    found.forEach((x, i) => { votes[i][who] = x >= middle && x >= least; });
   }
   return ideas.map((x, i) => ({ ...x, votes: votes[i], ayes: Object.values(votes[i]).filter(Boolean).length }));
 }
-/** How well a beat or a low line still does its work: on the one, with its hard strokes, not too bare or too busy, and not four bars that have nothing to do with each other. */
+const struckBy = (e) => e.hit ?? (e.tape ? "tape" : "note");
+const counted = (line) => { const out = {}; for (const e of line.events) out[struckBy(e)] = (out[struckBy(e)] ?? 0) + 1; return out; };
+/**
+ * How well a beat or a low line still does its work: on the one, its hard strokes where they were and by
+ * whom they were, nobody in it far busier or idler than he was, and not four bars that have nothing to do with each other.
+ */
 export function drives(line, seed) {
-  const bars = line.bars(), on = (at) => line.events.some((e) => e.at.is(at)), hard = seed.events.filter((e) => e.vel >= 0.9), busy = Math.log2((line.events.length || 0.1) / seed.events.length);
-  return 2 * mean(bars.map((_, i) => (on(4 * i) ? 1 : 0))) + (hard.length ? mean(hard.map((e) => (on(e.at) ? 1 : 0))) : 0.5)
-    - Math.max(0, busy - 1.3) - 2 * Math.max(0, -busy - 0.3) - (new Set(bars.map((b) => b.events.map((e) => e.at).join())).size === bars.length ? 0.5 : 0);
+  const bars = line.bars(), on = (at, who) => line.events.some((e) => e.at.is(at) && struckBy(e) === who), one = [...new Set(seed.events.filter((e) => e.at.is(0)).map(struckBy))], hard = seed.events.filter((e) => e.vel >= 0.9);
+  const [now, was] = [counted(line), counted(seed)], strays = mean(Object.keys(was).map((who) => { const by = Math.log2((now[who] ?? 0.25) / was[who]); return Math.max(0, by - 1.3, -by - 0.7); }));
+  return 2 * mean(bars.map((_, i) => (one.some((who) => on(4 * i, who)) ? 1 : 0))) + (hard.length ? mean(hard.map((e) => (on(e.at, struckBy(e)) ? 1 : 0))) : 0.5)
+    - 1.5 * strays - (new Set(bars.map((b) => b.events.map((e) => e.at).join())).size === bars.length ? 0.5 : 0);
 }
 
 // ---- Two at once ----
@@ -161,7 +176,7 @@ export function drives(line, seed) {
 /** Which step is there at each half of a beat. */
 const sampled = (line) => { const out = Array(2 * Number(line.len)).fill(null); for (const e of line.events) for (let t = Math.ceil(2 * e.at); t < 2 * e.at.plus(e.dur); t++) out[t] = e.degree; return out; };
 /** Seconds and sevenths rub, thirds and sixths are sweet, an octave says little. */
-const SWEET = [0.5, -1, 1, 0.2, 0.7, 1, -1];
+const SWEET = [0.1, -1, 1, 0.2, 0.7, 1, -1];
 /** How well two lines go together, -1 to 1: where one is silent the other has room. */
 export const agrees = (a, b) => { const y = sampled(b); return mean(sampled(a).map((d, i) => (d === null && y[i] === null ? 0 : d === null || y[i] === null ? 0.4 : SWEET[mod(d - y[i], 7)]))); };
 /** A line moved out of another's way, a step or two where they would rub, onto the chord if it can be. */
@@ -186,22 +201,21 @@ const within = (line) => {
 // ---- Thinking ----
 
 /** A piece of tape is known by where it is from, as a stroke is by who is struck. */
-const known = (line) => line.map((e) => (e.tape ? { ...e, hit: `${Math.round(4 * e.from) % 32} ${e.rev} ${e.rate}` } : e));
+const known = (line) => (line.events[0]?.tape ? line.map((e) => ({ ...e, hit: `${Math.round(4 * e.from) % 32} ${e.rev} ${e.rate}` })) : line);
 /** How far two lines are apart, of strokes, of tape or of notes. */
 export const apart = (a, b) => unlike(known(a), known(b));
-/** What the rules make of a line in so many tries, each idea once, and none too near to it to be heard or too far to be followed. */
-export function ideas(rand, from, rules, { ctx, lines = new Map(), near = [0.1, 0.5], tries = 40, most = 24, shape = (x) => x }) {
+/** What the rules make of a line in so many tries, each idea once, and none too near to it to be heard or too far to be followed. (`most` is how big a tree may get, but for what a big one needs to go on.) */
+export function ideas(rand, from, rules, { ctx, lines = new Map(), near = [0.1, 0.5], tries = 32, most = 30, shape = (x) => x }) {
   const found = new Map();
   for (let i = 0; i < tries; i++) {
-    const by = rand.pick(rules), term = rewritten(rand, from.term, by, ctx.moves);
-    if (!term || size(term) > most || found.has(JSON.stringify(term))) continue;
+    // (To some rules he leans more than to others.)
+    const [one, two] = [rand.pick(rules), rand.pick(rules)], by = rand() * ((one.weight ?? 1) + (two.weight ?? 1)) < (one.weight ?? 1) ? one : two, term = rewritten(rand, from.term, by, ctx.moves);
+    if (!term || size(term) > Math.max(most, size(from.term) + 12) || found.has(JSON.stringify(term))) continue;
     const line = shape(made(term, ctx, lines)), step = apart(line, from.line);
     if (line.events.length && step >= near[0] && step <= near[1]) found.set(JSON.stringify(term), { term, line, by, step });
   }
   return [...found.values()];
 }
-/** The first that passes the first of the tests that anything passes. */
-const first = (all, ...tests) => tests.reduce((it, test) => it ?? all.find(test), undefined) ?? all[0];
 /** Bars that are remembered as they are now and not as they were; never the first. */
 const WRONG = [0b01101010, 0b00101110, 0b11100010, 0b01010110];
 const ALTERNATE = 0b10101010;
@@ -215,27 +229,42 @@ const ALTERNATE = 0b10101010;
  */
 export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, does = "does it all at once" }) {
   const habits = new Map(), often = (rule) => 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)), taste = Object.fromEntries([1, 3, 4, 6].map((root) => [root, root === 1 ? rand.between(0, 0.8) : rand.between(-0.4, 0.4)]));
-  const makes = words.filter((w) => ["kept", "turned", "met"].includes(w)).length, chordsUnder = (line) => under(line, { each: 4, taste });
+  const makes = words.filter((w) => ["kept", "turned", "born", "quick", "met"].includes(w)).length, chordsUnder = (line) => under(line, { each: 4, taste });
   const own = Object.fromEntries(Object.entries({ tune: theme, ...seeds }).map(([who, seed]) => [who, { ctx: { env: { seed }, way: who === "tune" ? home : null, moves: MOVES }, lines: new Map() }]));
-  let rules = THOUGHTS, now = { name: "a seed", term: "seed", line: theme, way: home, up: 0, by: null, step: 0, crowd: 0, n: 0, voices: Object.fromEntries(Object.entries(seeds).map(([who, line]) => [who, { term: "seed", line, by: null }])) };
+  let rules = rulebook(rand, THOUGHTS, { lost: 5, bent: 4, born: 2 }), now = { name: "a seed", term: "seed", line: theme, way: home, up: 0, by: null, step: 0, crowd: 0, n: 0, voices: Object.fromEntries(Object.entries(seeds).map(([who, line]) => [who, { term: "seed", line, by: null }])) };
   let asked = null, two = null;
-  const life = [now], much = theme.events.length;
+  const life = [now], much = theme.events.length, notes = (line) => line.events.map((e) => `${e.at} ${e.degree}`).join();
 
-  /** Ideas for the tune, judged, those he likes best first: as far from home as it is time to be, a little busier each time, and nowhere he has been. */
-  const thinks = (from = rules, near) => {
-    const all = ideas(rand, now, from, { ...own.tune, near, shape: within }), k = life.length / makes;
-    const likes = ({ line, by }) => -3 * Math.abs(apart(line, theme) - 0.3 - 0.5 * k) - Math.abs(line.events.length / much - 1 - 0.4 * k) - (life.some((g) => apart(g.line, line) < 0.08) ? 1.5 : 0) + often(by) + 0.6 * rand();
-    const liked = new Map(all.map((x) => [x, likes(x)]));
-    return all.length ? judged(all.sort((a, b) => liked.get(b) - liked.get(a)), theme) : [{ ...now, by: { name: "stays as it is" }, step: 0, votes: {}, ayes: 0 }];
+  /**
+   * Ideas for a tune, judged, those he likes best first: as far from the seed as it is time to be, the first two bars as much as
+   * all of it, for by those it is known; a little busier each time; and nowhere he has been.
+   */
+  const thinks = (from = rules, { near, at = now, tries, most } = {}) => {
+    const been = new Set(life.map((g) => notes(g.line))), k = life.length / makes, liked = new Map();
+    for (const x of ideas(rand, at, from, { ...own.tune, near, tries, most, shape: within })) {
+      const far = apart(x.line, theme), begins = apart(x.line.take(8), theme.take(8));
+      if (far >= 0.08 && !been.has(notes(x.line))) liked.set(x, -3 * Math.abs((far + begins) / 2 - 0.25 - 0.55 * k) - Math.abs(x.line.events.length / much - 1 - 0.4 * k) + often(x.by) + 0.6 * rand());
+    }
+    return judged([...liked.keys()].sort((a, b) => liked.get(b) - liked.get(a)), theme);
   };
-  const kept = (...tests) => first(thinks(), ...tests, (x) => x.ayes >= 2), refused = () => first(thinks(rules, [0.2, 0.7]), (x) => x.ayes === 1, (x) => x.ayes === 0);
+  const still = () => ({ ...now, by: { name: "keeps still" }, step: 0, votes: {}, ayes: 0 });
+  /** An idea of which this is true, the rather if that is too: he thinks again until there is one, and dares more each time. If there is none, the tune stays what it is. */
+  const sought = (test, { from = rules, near = [0.12, 0.5], far = 0.6, most, rather = test } = {}) => {
+    for (let i = 0; i < 6; i++) {
+      const all = thinks(from, { near: i < 2 ? near : [0.08, far], most }), it = all.find((x) => test(x) && rather(x)) ?? all.find(test);
+      if (it) return it;
+    }
+    return still();
+  };
+  const passes = (x) => x.ayes >= 2, kept = (how) => sought(passes, how), refused = () => sought((x) => x.ayes < 2, { near: [0.2, 0.7], far: 0.9, rather: (x) => x.ayes === 1 });
   const withChords = (x) => ({ ...x, way: chordsUnder(x.line) });
   /** What goes with the tune learns from it, the beat what it did last, the low end what it did before that. */
   const learns = (who, voice, by) => {
-    const lesson = by && struck(by), seed = own[who].ctx.env.seed, wants = 0.15 + (0.45 * life.length) / makes;
+    const lesson = by && struck(by), seed = own[who].ctx.env.seed, was = drives(voice.line, seed), wants = 0.15 + (0.45 * life.length) / makes;
     const all = ideas(rand, voice, [...strokes, ...(lesson ? Array(strokes.length >> 1).fill(lesson) : [])], { ...own[who], near: [0.05, 0.55], tries: 14 });
-    const good = ({ line, by }) => drives(line, seed) - 2 * Math.abs(apart(line, seed) - wants) + often(by) + (by === lesson ? 1 : 0) + 0.3 * rand();
-    const scored = all.map((x) => ({ x, good: good(x) }));
+    // (The best there is may still be bad: then it stays as it was.)
+    const scored = all.map((x) => ({ x, does: drives(x.line, seed) })).filter(({ does }) => does >= was - 0.6 && does >= 1.2)
+      .map(({ x, does }) => ({ x, good: does - 2 * Math.abs(apart(x.line, seed) - wants) + often(x.by) + (x.by === lesson ? 1 : 0) + 0.3 * rand() }));
     return scored.length ? scored.reduce((a, b) => (b.good > a.good ? b : a)).x : { ...voice, by: null };
   };
   const goOn = (x, more = {}) => {
@@ -252,25 +281,34 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
   };
 
   const acts = {
-    ask: (next) => { asked = withChords(next === "yes" ? kept((x) => x.ayes === 2) : refused()); return { may: asked }; },
+    ask: (next) => { asked = withChords(next === "yes" ? kept({ rather: (x) => x.ayes === 2 }) : refused()); return { may: asked }; },
     yes: () => ({ may: asked }), no: () => { const may = asked; asked = null; return { may }; },
     kept: () => { goOn(asked ?? kept()); asked = null; },
+    // All he has done to the seed, once more, and to what it has become.
+    born: () => {
+      const all = life.filter(({ term }) => size(term) >= 3 && size(term) <= 14 && JSON.stringify(term).includes('"seed"')).map(({ term }) => born(term, does));
+      const it = all.length ? sought(passes, { from: all, most: 60 }) : still();
+      goOn(it.step ? it : kept());
+    },
+    // It runs away with itself, and who goes with it cannot follow.
+    quick: () => { goOn(kept({ near: [0.18, 0.5] }), { voices: now.voices, crowd: now.crowd, up: now.up }); },
     regret: () => ({ may: withChords(refused()) }),
     stuck: () => { now = { ...now, crowd: 1 }; }, doubts: () => { now = { ...now, crowd: 1 }; },
     // How it began is remembered with what became of it in it: and that is what it is from now on.
     forgets: () => { const term = ["mixes", "seed", now.term, rand.pick(WRONG)], line = within(made(term, own.tune.ctx, own.tune.lines)); goOn({ term, line, by: { name: "remembers it wrong" }, step: apart(line, now.line) }, { crowd: 1, up: 0 }); },
     undoes: () => { const back = life.slice(1).reverse().slice(0, 5); now = { ...back.at(-1), crowd: 1 }; return { back }; },
-    // The rules themselves: what each did it now takes away, or does the other way. Afterwards half of the old ones are gone for good, and there is a new one.
+    // The rules themselves: what each did it now takes away, or does the other way, those first that have made the song what it is. Afterwards half of the old ones are gone for good.
     turned: () => {
-      const all = life.findLast(({ term }) => size(term) >= 3 && size(term) <= 9 && JSON.stringify(term).includes('"seed"')), round = turnedRound([...rules, ...life.map((g) => g.by).filter((by) => by?.to || by?.both)]);
+      const used = turnedRound(life.map((g) => g.by).filter((by) => by?.to || by?.both)), round = [...used, ...used, ...turnedRound(rules)];
       strokes = [...rand.shuffle(strokes).slice(0, strokes.length >> 1), ...turnedRound(strokes)];
-      goOn(first(thinks(round, [0.08, 0.6]), (x) => x.ayes >= 2));
-      rules = [...round, ...rand.shuffle(THOUGHTS).slice(0, THOUGHTS.length >> 1), ...(all ? Array(6).fill(born(all.term, does)) : [])];
+      goOn(kept({ from: round }));
+      rules = [...round, ...rand.shuffle(THOUGHTS).slice(0, THOUGHTS.length >> 1)];
     },
-    // One goes on by the rules, and the other by the same rules turned round: of all such pairs the one that sounds best together.
+    // One goes on by the rules, the other by the same rules turned round, two steps each: of all such pairs the one that sounds best together, and is two.
     parted: () => {
-      const [ones, others] = [rules, turnedRound(rules)].map((all) => thinks(all).slice(0, 8));
-      const pairs = ones.flatMap((a) => others.map((b) => ({ a, b, good: 2 * agrees(a.line, b.line) + Math.min(0.6, apart(a.line, b.line)) + 0.2 * (a.ayes + b.ayes) })));
+      const lives = (rules) => { const all = thinks(rules).slice(0, 4).flatMap((x) => [x, ...thinks(rules, { at: x, tries: 12 }).slice(0, 2).map((y) => ({ ...y, by: x.by }))]); return all.length ? all : [still()]; };
+      const [ones, others] = [lives(rules), lives(turnedRound(rules))];
+      const pairs = ones.flatMap((a) => others.map((b) => ({ a, b, good: 2 * agrees(a.line, b.line) + 2 * Math.min(0.7, apart(a.line, b.line)) + 0.2 * (a.ayes + b.ayes) })));
       const { a, b } = pairs.reduce((x, y) => (y.good > x.good ? y : x)), way = chordsUnder(a.line);
       two = [a, { ...b, line: beside(b.line, a.line, way) }].map((x) => ({ ...x, way }));
       return { two };
@@ -279,7 +317,7 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
     met: () => {
       const line = MOVES.mixes.make(null, two[0].line, two[1].line, ALTERNATE);
       own.tune.ctx.env.met = line;
-      goOn({ term: "met", line, by: { name: "is two that are one" }, step: apart(line, now.line), way: two[0].way }, { crowd: 9 });
+      goOn({ term: "met", line, by: { name: "is two at once" }, step: apart(line, now.line), way: two[0].way }, { crowd: 9 });
       return { two };
     },
   };
