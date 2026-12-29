@@ -1,0 +1,57 @@
+# Whatever computes runs here and not on anybody's desk: fits, renders, measurements.
+#   gh workflow run lab.yml --ref BRANCH -f jobs='["node test/like.js bowed --all", "node test/bench.js"]'
+# Each entry of `jobs` is a shell line of its own runner, two at a time; what it
+# leaves in out/ is kept for a week. `evening` is that version, beside this one.
+name: Lab
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: A JSON list of shell lines
+        required: true
+      minutes:
+        description: How long each may take
+        default: "45"
+# One batch a branch; the next waits.
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        line: ${{ fromJSON(inputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/cache@v4
+        with:
+          path: refs
+          key: refs-${{ github.ref_name }}-${{ github.run_id }}-${{ strategy.job-index }}
+          restore-keys: |
+            refs-${{ github.ref_name }}-
+      - run: |
+          mkdir -p out
+          if git rev-parse -q --verify refs/tags/evening >/dev/null; then git worktree add -q ../evening evening; fi
+      - name: Run
+        env:
+          LINE: ${{ matrix.line }}
+        run: |
+          set -o pipefail
+          bash -c "$LINE" 2>&1 | tee "out/log-${{ strategy.job-index }}.txt"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: out-${{ strategy.job-index }}
+          path: out
+          retention-days: 7
+          if-no-files-found: ignore
