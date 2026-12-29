@@ -74,7 +74,7 @@ export default function blackMetal(rand) {
     drums: drums("blast", { level: kind === "depressive" ? -4 : -6, room: -12 }),
     left: guitar("black", { level: -5, pan: -0.75, octave: 3 }),
     right: guitar("black", { level: -5, pan: 0.75, octave: 3 }),
-    chords: guitar("wall", { level: -9, octave: 2 }),
+    chords: guitar("wall", { level: -4, octave: 2 }),
     bass: bass({ level: -8, grit: 0.5, octave: 2 }),
     voice: scream(kind === "depressive" ? "howl" : "shriek", { level: -7, room: -6, echo: -12 }),
     bed: rand.pick([choir({ level: -13, room: -4 }), strings("viola", { level: -13, room: -4, octave: 3 }), organ("principal", { level: -15, room: -4, octave: 3 })]),

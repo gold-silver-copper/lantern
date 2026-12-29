@@ -48,7 +48,7 @@ const KINDS = {
   iron: (rand) => {
     const line = riffs(rand, { long: rand.pick(6, 7, 10), air: 0.3 }), other = riffs(rand.fork("b"), { long: rand.pick(5, 9, 11), air: 0.36 });
     const hands = hits({ snare: "--------X-------", ride: "x---x---x---x---" });
-    return { bpm: [104, 124], mode: "phrygian", players: { beat: drums("metal", { level: -4 }), low: bass({ level: -6 }), iron: guitar("thall", { level: -6 }), wall: guitar("wall", { level: -8 }) }, beat: (i) => stack(stomped(i % 2 ? other : line), hands.loop(16)), low: (way, i) => (i % 2 ? other : line), iron: (way, i) => (i % 2 ? other : line), wall: (way, i) => (i > 1 ? (i % 2 ? other : line) : null) };
+    return { bpm: [104, 124], mode: "phrygian", players: { beat: drums("metal", { level: -4 }), low: bass({ level: -6 }), iron: guitar("thall", { level: 2 }), wall: guitar("wall", { level: 0 }) }, beat: (i) => stack(stomped(i % 2 ? other : line), hands.loop(16)), low: (way, i) => (i % 2 ? other : line), iron: (way, i) => (i % 2 ? other : line), wall: (way, i) => (i > 1 ? (i % 2 ? other : line) : null) };
   },
   // An 808 that thickens under it.
   night: (rand) => {

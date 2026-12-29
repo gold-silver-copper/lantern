@@ -59,9 +59,9 @@ export default function thall(rand) {
     kind, bpm: rand.int(...k.bpm), key: `${rand.pick("d", "d#", "e", "f", "f#")} ${rand.pick(k.keys)}`,
     players: {
       drums: drums("metal", { level: -3, press: 0.5, room: -22 }),
-      riff: guitar("thall", { level: -3.5 }),
-      wall: guitar("wall", { level: -5.5 }),
-      bass: bass({ level: -4 }),
+      riff: guitar("thall", { level: 5 }),
+      wall: guitar("wall", { level: 3 }),
+      bass: bass({ level: -2 }),
       sub: sub808({ level: -11, drive: 1.3, ring: 2.5, grit: 0.2, duck: 0.5 }),
       far: clean({ level: -5, octave: 4 }),
       lead: rand.pick([guitar("lead", { level: -3 }), guitar("lead", { level: -3 }), voice("oo", { choir: true, level: -4 })]),
