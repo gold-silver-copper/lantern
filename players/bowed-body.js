@@ -39,11 +39,23 @@ export class Body {
       const r = (low * 2 ** (i / SPOTS)) / f, x = q * (r - 1 / r), d = 1 / (1 + x * x);
       return { re: sign * d, im: sign * d * x, near: d * d };
     }));
-    for (const m of modes) m.gain = 10 ** (want[clamp(Math.round(SPOTS * Math.log2(m.f / low)), 0, want.length - 1)] / 20);
+    modes.forEach((m, k) => {
+      m.gain = 10 ** (want[clamp(Math.round(SPOTS * Math.log2(m.f / low)), 0, want.length - 1)] / 20);
+      m.near = sum(answers.map((all) => all[k].near));
+    });
+    // (Loops, not maps and sums: a box is made while somebody waits, and those took four times as long.)
     for (let turn = 0; turn < 24; turn++) {
-      const power = answers.map((all) => sum(all.map((a, k) => a.re * modes[k].gain)) ** 2 + sum(all.map((a, k) => a.im * modes[k].gain)) ** 2);
+      const power = answers.map((all) => {
+        let [re, im] = [0, 0];
+        for (let k = 0; k < all.length; k++) { re += all[k].re * modes[k].gain; im += all[k].im * modes[k].gain; }
+        return re ** 2 + im ** 2;
+      });
       const off = want.map((w, i) => { const about = power.slice(Math.max(0, i - 2), i + 3); return w - 10 * Math.log10(sum(about) / about.length); });
-      modes.forEach((m, k) => { m.gain *= 10 ** (clamp(sum(answers.map((all, i) => all[k].near * off[i])) / sum(answers.map((all) => all[k].near)), -6, 6) / 32); });
+      modes.forEach((m, k) => {
+        let all = 0;
+        for (let i = 0; i < off.length; i++) all += answers[i][k].near * off[i];
+        m.gain *= 10 ** (clamp(all / m.near, -6, 6) / 32);
+      });
     }
     // Each: its two poles, how each ear hears it, and what it is at.
     this.modes = modes.map(({ f, q, sign, gain }) => {
