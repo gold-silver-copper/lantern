@@ -54,7 +54,9 @@ const F = {
 // ---- The drums all rock kits have ----
 /** (A plate rings long and is costly to make: fewer takes, and fewer strengths.) */
 const PLATE = { make: metal, takes: 3, down: 66, forces: [0.25, 0.5, 0.75, 1] };
-const HAT = { ...PLATE, side: 0.3, group: "hat", stops: 0.05 };
+/** A rock kit's: soft, plain and hard; what lies between is that recording, louder or softer. */
+const KEPT = { ...PLATE, forces: [0.25, 0.6, 1] };
+const HAT = { ...KEPT, side: 0.3, group: "hat", stops: 0.05 };
 const ROCK = {
   kick: { make: skin, gain: 0.42, takes: 5, group: "kick", stops: 0.03 },
   snare: { make: skin, gain: 0.38, takes: 6, gated: true },
@@ -65,10 +67,10 @@ const ROCK = {
   hat: { ...HAT, gain: 0.083, takes: 5 },
   open: { ...HAT, gain: 0.12, takes: 2 },
   foot: { ...HAT, gain: 0.06 },
-  ride: { ...PLATE, gain: 0.08, side: -0.35 },
-  bell: { ...PLATE, gain: 0.085, side: -0.32, takes: 2 },
-  crash: { ...PLATE, gain: 0.175, side: 0.38, takes: 2 },
-  china: { ...PLATE, gain: 0.2, side: -0.45, takes: 2 },
+  ride: { ...KEPT, gain: 0.08, side: -0.35 },
+  bell: { ...KEPT, gain: 0.085, side: -0.32, takes: 2 },
+  crash: { ...KEPT, gain: 0.175, side: 0.38, takes: 2 },
+  china: { ...KEPT, gain: 0.2, side: -0.45, takes: 2 },
 };
 /** Those, made of `d`; a ghost is the snare nearer its rim. */
 const rock = (d) => Object.fromEntries(Object.entries(ROCK).map(([hit, played]) => [hit, { ...played, d: hit === "ghost" ? { ...d.snare, at: 0.55 } : d[hit] }]));
