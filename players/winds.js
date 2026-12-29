@@ -198,16 +198,17 @@ class Blower {
     this.air = nearer(this.air, held ? 1 : 0, dt, held ? goes * 0.45 : goes);
     // Vibrato comes late, grows, and is never as wide or as quick twice.
     this.rocked += now.rocks * (1 + 0.09 * sway[1]) * dt;
-    this.grown += (Math.max(clamp((s - now.waits) / 0.5, 0, 1), rocking) - this.grown) * (dt * 8);
-    const own = 1 + Math.min(rocking, 0), more = Math.max(rocking, 0);
+    // (Asked for more, it comes sooner, and the first of it is the most.)
+    const own = 1 + Math.min(rocking, 0), sooner = Math.max(rocking, 0), more = sooner * (2 - sooner);
+    this.grown += (clamp((s - now.waits * (1 - sooner)) / (0.5 - 0.3 * sooner), 0, 1) - this.grown) * (dt * (8 + 16 * sooner));
     const rock = Math.sin(6.2832 * this.rocked) * this.grown * (1 + 0.25 * sway[0]);
     const cents = this.off + (kind.vibrato[2] * own + kind.wide[1] * more) * rock + kind.wavers[1] * (0.7 * sway[1] + 0.5 * sway[2]) + now.under * Math.exp(-s / (0.35 * kind.nods));
     let blown = force * this.breath * (1 + (kind.vibrato[1] * own + kind.wide[0] * more) * rock + kind.wavers[0] * (sway[0] + 0.6 * sway[2]));
     let rough = tied ? 0 : kind.chiff * (0.6 + 0.8 * force) * (e.hard ? 1.6 : 1) * Math.exp(-s / (rise * 1.2));
-    let bent = now.apart * Math.exp(-(s + dt) / kind.glides) + (e.bend ?? 0) * clamp((x - 0.3) / 0.6, 0, 1) + 2 * asks(how.pitch, x);
+    let bent = now.apart * Math.exp(-(s + dt) / kind.glides) + (e.bend ?? 0) * clamp((x - 0.3) / 0.6, 0, 1) + kind.slides * asks(how.pitch, x);
     if (rasp > 0) {
       // A growl: the voice shuts the breath off some 75 times a second, and more of it is pushed through, and is heard.
-      blown *= 1 + rasp * (0.35 - 0.85 * clamp(0.5 + Math.sin(6.2832 * 75 * s) + 0.2 * sway[2], 0, 1)); rough += 14 * rasp;
+      blown *= 1 + rasp * (0.45 - 1.1 * clamp(0.5 + Math.sin(6.2832 * 75 * s) + 0.2 * sway[2], 0, 1)); rough += 24 * rasp;
     }
     // (A finger off its hole and on again: a fourth or so up, for a twentieth of a second.)
     if (now.flick && s < 0.045) bent += 5;
@@ -313,12 +314,14 @@ const blown = (kind, ensemble = false) => ({ rate }) => {
 /** What anybody can be asked for who blows with his own mouth. */
 export const CAN = {
   force: "how hard he blows: louder, and brighter still",
-  rock: "how wide and how soon he rocks the note; -1 not at all",
   pitch: "how far lips and fingers have it off its note: two semitones",
   tone: ["stac", "flutter", "fall"],
 };
-/** And whose lips may let some of the breath by: not on the slit of a double reed, nor where a windway leads it. */
+/** Who rocks a note. A clarinet, a recorder, a horn or a tuba does not, and what others do is too little to be heard as more. */
+export const ROCKS = { ...CAN, rock: "how wide and how soon he rocks the note; -1 not at all" };
+/** Whose lips may let some of the breath by: not on the slit of a double reed, nor where a windway leads it. */
 const BREATHY = { ...CAN, air: "how much breath is heard beside the note: 1 nearly as much as there is note" };
+const FLUTES = { ...ROCKS, ...BREATHY };
 /**
  * What a kind is where its row says nothing else. Of its harmonics, in dB:
  * `body` by where they lie, from `low` Hz on, and `hard`, how that goes with
@@ -333,7 +336,8 @@ const BREATHY = { ...CAN, air: "how much breath is heard beside the note: 1 near
  * first; `chiff`: the air a tongue lets go; `scoop`: cents under the note where
  * it is begun, for `nods` seconds; `lets`: seconds to let go. `vibrato`: how many
  * a second, how much of the breath, how many cents, seconds before it begins;
- * `wide`: how much more of the breath and how many more cents it can be asked for;
+ * `wide`: how much more of the breath and how many more cents it can be asked for,
+ * and `slides`: how many semitones off its note;
  * `breathy`: how many dB more of its air (from a player's own to a few dB under the note).
  * `wavers`: how much breath and how many cents he is never sure of. Slurred,
  * `glides`: seconds to the next pitch, `crosses`: how many times a second the
@@ -343,8 +347,10 @@ const BREATHY = { ...CAN, air: "how much breath is heard beside the note: 1 near
  * And its strip, with a `trim` for one and for many, and what its player `can`
  * be asked for.
  */
+// (How wide is what players do: an oboist up to 31 cents either way in all, by Remley 1996; a flute's is mostly breath. The others by reason, for
+// want of a measurement: a head shaken over a shakuhachi, a ney or a bansuri, a trombone's slide.)
 const PLAIN = {
-  even: null, law: null, mute: null, loud: 18, airy: 16, strays: 0.3, swell: 0.5, opens: 0.3, dips: 0.3, lets: 0.035, scoop: 6, nods: 0.08, chiff: 0.36, vibrato: [5, 0, 0, 0.4], wide: [0.2, 26], wavers: [0.012, 2], glides: 0.006, crosses: 60, flicks: false, pipe: 0, breathy: 0,
+  even: null, law: null, mute: null, loud: 18, airy: 16, strays: 0.3, swell: 0.5, opens: 0.3, dips: 0.3, lets: 0.035, scoop: 6, nods: 0.08, chiff: 0.36, vibrato: [5, 0, 0, 0.4], wide: [0, 0], slides: 2, wavers: [0.012, 2], glides: 0.006, crosses: 60, flicks: false, pipe: 0, breathy: 0,
   octave: 4, level: -5, trims: [-0.8, 0.8], room: -14, cut: 120, can: CAN,
 };
 /** An instrument by its name and its row. */
@@ -356,12 +362,12 @@ export const wind = (name, row) => ({ ensemble, ...strip } = {}) => {
 // Its vibrato is breath: the note's own sine hardly moves, what is over it does. (Recorded: 4.9 a second, 1.4 dB.)
 const FLUTE = {
   low: 246, body: [0, -1.1, -0.9, -5.6, -11, -21, -36, -51, -59, -67], hard: [-9.6, -1.8, 2.9, 4, 3, 1.5], first: [7.8, 3.4, 7.4, 3.3, 5.3, 3], push: [-16, -1.9, -6.2, -1.2], air: [-82, -80, -72, -77, -79, -85, -86, -87, -99],
-  airy: 24, strays: 1.1, speaks: [0.032, 0.6, 2.6], chiff: 1.5, scoop: 9, lets: 0.045, vibrato: [4.9, 0.15, 5, 0.25], wavers: [0.03, 3.5], glides: 0.005, crosses: 55, pipe: 0.55, octave: 5, breathy: 36, can: BREATHY,
+  airy: 24, strays: 1.1, speaks: [0.032, 0.6, 2.6], chiff: 1.5, scoop: 9, lets: 0.045, vibrato: [4.9, 0.15, 5, 0.25], wavers: [0.03, 3.5], glides: 0.005, crosses: 55, pipe: 0.55, octave: 5, breathy: 36, wide: [0.4, 15], can: FLUTES,
 };
 // Bamboo, its holes under bare fingers: it slides from note to note. (Fitted to a bass bansuri and a Carnatic flute, both on Wikimedia Commons; how it answers force is a flute's.)
 const BANSURI = {
   low: 161, body: [-12, -2.9, 0, -5, -9, -14, -18, -21, -27, -34, -42], hard: [-10, -4, 2, 4, 3.5, 2, 1], first: [24, 15, 8, 4.5, -1.4, 1.7], push: [-16, -2, -5, -1], air: [-64, -67, -69, -72, -75, -81, -87, -93, -98],
-  loud: 16, airy: 20, strays: 1, speaks: [0.024, 0.5, 1.6], chiff: 0.84, scoop: 28, nods: 0.12, lets: 0.06, vibrato: [5, 0.05, 11, 0.45], wavers: [0.03, 5], glides: 0.03, crosses: 25, dips: 0.12, pipe: 0.6, room: -12, breathy: 30, can: BREATHY,
+  loud: 16, airy: 20, strays: 1, speaks: [0.024, 0.5, 1.6], chiff: 0.84, scoop: 28, nods: 0.12, lets: 0.06, vibrato: [5, 0.05, 11, 0.45], wavers: [0.03, 5], glides: 0.03, crosses: 25, dips: 0.12, pipe: 0.6, room: -12, breathy: 30, wide: [0.1, 60], can: FLUTES,
 };
 
 /** `@stac` is short, `@flutter` rolls the tongue, `@fall` falls off its end; `~` slurs. All take `ensemble`, too. */
@@ -374,7 +380,7 @@ export const clarinet = wind("clarinet", {
 // Two reeds on a narrow cone: every harmonic, and most about 1200 Hz, whatever the note.
 export const oboe = wind("oboe", {
   low: 233, body: [-3.1, -0.6, -2.9, -1.1, 0, -20, -22, -38, -59, -62, -65], hard: [-5.7, -3.7, -0.4, 2.4, 2.9, 2.5, 2], first: [-0.8, 4.3, 3.7, 3.8, 3.8, 2.6], push: [-8.9, -8.2, -4.7, -3.2], air: [-92, -84, -86, -85, -85, -93, -104, -107, -104],
-  loud: 14, airy: 10, strays: 0.15, speaks: [0.018, 0.5, 2.4], opens: 0.5, chiff: 0.2, scoop: 14, lets: 0.03, vibrato: [4.8, 0.075, 9, 0.35], wavers: [0.008, 1.8], glides: 0.004, crosses: 90,
+  loud: 14, airy: 10, strays: 0.15, speaks: [0.018, 0.5, 2.4], opens: 0.5, chiff: 0.2, scoop: 14, lets: 0.03, vibrato: [4.8, 0.075, 9, 0.35], wavers: [0.008, 1.8], glides: 0.004, crosses: 90, wide: [0.2, 22], can: ROCKS,
 });
 // Its loudest is about 500 Hz, wherever the note is: under it a low note has little of its own.
 export const bassoon = wind("bassoon", {
@@ -390,13 +396,13 @@ export const recorder = wind("recorder", {
 // Its player nods up into a note from under it (meri to kari), and shakes the head late and wide. (Fitted to an A of 440 Hz and, to 4.5 kHz, to an old record of Shika no Tone, both on Commons; how it answers force is a flute's.)
 export const shakuhachi = wind("shakuhachi", {
   low: 440, body: [0, -0.8, -4, -11, -16, -18, -21, -24, -27], hard: [-3, 1, 4, 4, 3, 1], first: [20, 7.4, 6.3, -2.7, -2.7, -6.3], push: [-16, -2, -5, -1], air: [-60, -60, -62, -63, -66, -73, -80, -87, -92],
-  loud: 16, airy: 26, strays: 1.3, speaks: [0.026, 0.5, 1.6], opens: 0.25, chiff: 2.72, scoop: 95, nods: 0.17, lets: 0.07, vibrato: [4.6, 0.13, 17, 0.6], wavers: [0.05, 7], glides: 0.028, crosses: 28, dips: 0.12, pipe: 0.66, room: -11, breathy: 22, can: BREATHY,
+  loud: 16, airy: 26, strays: 1.3, speaks: [0.026, 0.5, 1.6], opens: 0.25, chiff: 2.72, scoop: 95, nods: 0.17, lets: 0.07, vibrato: [4.6, 0.13, 17, 0.6], wavers: [0.05, 7], glides: 0.028, crosses: 28, dips: 0.12, pipe: 0.66, room: -11, breathy: 22, wide: [0.25, 60], can: FLUTES,
 });
 // A ney is blown over the bare rim of a cane, and half of the breath misses. No recording was to be had: a bansuri's tube with
 // a shakuhachi's edge and more air, set by reason and not by measure.
 export const ney = wind("ney", {
   ...BANSURI, body: BANSURI.body.map((x, i) => x - (i > 5 ? 3 : 0)), first: [19, 16, 11, 5, 1, 0], air: [-58, -57, -58, -60, -64, -72, -79, -86, -91],
-  strays: 1.3, chiff: 0.91, scoop: 40, vibrato: [5.2, 0.09, 13, 0.5], wavers: [0.045, 6], pipe: 0.66, glides: 0.022, room: -11, breathy: 22,
+  strays: 1.3, chiff: 0.91, scoop: 40, vibrato: [5.2, 0.09, 13, 0.5], wavers: [0.045, 6], pipe: 0.66, glides: 0.022, room: -11, breathy: 22, wide: [0.25, 50],
 });
 export const bansuri = wind("bansuri", BANSURI);
 
@@ -404,7 +410,7 @@ export const bansuri = wind("bansuri", BANSURI);
 // gaida in a street of Sofia, archive.org aporee_34245_39372, public domain; `air` is set by reason, for a street has its own.)
 const CHANTER = {
   ...PLAIN, name: "chanter", low: 328, body: [-0.5, 0, -3.2, -5.2, -9.6, -11, -18, -26, -34], hard: [0, 0], first: [-2.2, 7.5, 5.1, 4.7, 4.5, 0.9], push: [], air: [-86, -80, -78, -78, -80, -84, -88, -94, -100],
-  loud: 0, airy: 0, strays: 0.4, speaks: [0.006, 0.3, 0], opens: 0.1, chiff: 0, scoop: 4, lets: 0.02, vibrato: [5.6, 0.02, 9, 0.35], wide: [0, 35], wavers: [0.006, 3], glides: 0.003, crosses: 200, dips: 0.05, flicks: true,
+  loud: 0, airy: 0, strays: 0.4, speaks: [0.006, 0.3, 0], opens: 0.1, chiff: 0, scoop: 4, lets: 0.02, vibrato: [5.6, 0.02, 9, 0.35], slides: 3, wavers: [0.006, 3], glides: 0.003, crosses: 200, dips: 0.05, flicks: true,
 };
 // A drone is a cylinder with a single reed: odd harmonics as 1 / k, the even ones what the reed's shutting leaves, all let out at
 // one small end, which keeps back what is under 900 Hz and is dull over 1500. (By reason: in the street it could not be told apart.)
@@ -414,7 +420,7 @@ const DRONE = {
 };
 
 /** A gaida's player: the bag blows, so he has his fingers and no more. */
-const FINGERS = { rock: "how wide a finger shakes over the hole below; -1 not at all", pitch: CAN.pitch };
+const FINGERS = { pitch: "how far a finger still lies over the next hole: three semitones, the widest step of her scales" };
 
 /**
  * A gaida: a chanter that cannot stop, for it is blown from a bag, and its
