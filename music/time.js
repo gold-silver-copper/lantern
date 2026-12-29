@@ -52,5 +52,7 @@ export function q(x) {
   return new Q(c, d);
 }
 
+/** What is left of `x` when all the `n`s are taken from it, never less than nothing. */
+export const mod = (x, n) => ((x % n) + n) % n;
 export const least = (a, b) => (a <= b ? a : b);
 export const most = (a, b) => (a >= b ? a : b);
