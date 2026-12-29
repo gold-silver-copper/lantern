@@ -1,26 +1,29 @@
 // Metal: plates with hundreds of modes, a pair of them that shut on each
-// other, small ones that jingle, and a bent rod.
+// other, small ones that jingle, and a bent rod. Each gives the two sides of
+// one stroke, as those of drums-head.js do.
 
-import { Noise, clamp } from "./dsp.js";
-import { Modes, burst, curve, dice, near } from "./drums-ring.js";
+import { Noise, clamp, soft } from "./dsp.js";
+import { burst, dice, falls, heard, mode, near, pair, ringing } from "./drums-ring.js";
 
-/** Where curves of a plate are given, Hz. */
+/** Where a plate's six numbers of a kind are given, Hz. */
 const AT = [250, 600, 1400, 3200, 7000, 13000];
-const over = (values) => values.map((v, i) => [AT[i], v]);
+/** Such a number at any pitch, by octaves between two of them. */
+function curve(values, f) {
+  const i = AT.findIndex((at) => f < at);
+  if (i < 0) return values[5];
+  if (i === 0) return values[0];
+  return values[i - 1] + ((values[i] - values[i - 1]) * Math.log(f / AT[i - 1])) / Math.log(AT[i] / AT[i - 1]);
+}
 
-const cast = new Map();
 /** A plate's own modes: about as many in each stretch of pitch (as thin plates have), each as loud as it is and heard from its own side. */
-function bronze(seed, low, gap, high) {
-  const key = `${seed}/${low}/${gap}/${high}`;
-  if (cast.has(key)) return cast.get(key);
-  const die = dice(seed), modes = [];
+function bronze({ of, low, gap, high = 15500 }) {
+  const die = dice(of), modes = [];
   for (let f = low; f < high;) {
     const turn = die() * 1.57, side = die() < 0.5 ? -1 : 1;
     modes.push({ f, loud: 10 ** ((5 * near(die) - 2) / 20), l: Math.cos(turn), r: Math.sin(turn) * (f < 700 ? 1 : side), long: 1 + 0.3 * near(die) });
     // (Low ones come in close pairs, as a round plate has them; high up none can be told from the next, and fewer do.)
     f += gap * (1 + f / 5000) * (die() < 0.3 ? 0.12 : 0.35 + 1.75 * die());
   }
-  cast.set(key, modes);
   return modes;
 }
 
@@ -34,126 +37,126 @@ function unrest(n, rate, hz, seed) {
   return x;
 }
 
+/** How many parts of a plate wander each by itself. */
+const PARTS = 7;
 /**
  * One stroke on a cymbal, onto two microphones. `direct` is how loud the stick
  * leaves the modes at each of AT (dB), `fed` how loud they become as a hard
- * stroke's energy climbs from the low ones (von Karman's plate: by a power of
- * the force; Chaigne, Touze and Thomas 2005), in `rise` seconds at 1 kHz;
- * `ring` seconds to -60 dB. `soft` is how much of the top a soft stroke lacks,
- * dB an octave over 600 Hz: neither the stick nor what climbs reaches as far
- * (Iowa's crashes and chinas: half as bright soft as hard). `stick` is the stick's own noise,
- * duller too when it is laid on softly and stays.
+ * stroke's energy climbs from the low ones (Woodhouse shows it on a cymbal: the
+ * harder it is hit the higher; the power of the force, `climb`, is fitted), in
+ * `rise` seconds at 1 kHz; `ring` seconds to -60 dB. `soft` is how much of the
+ * top a soft stroke lacks, dB an octave over 600 Hz: neither the stick nor what
+ * climbs reaches as far (Iowa's crashes and chinas: half as bright soft as
+ * hard). `stick` is the stick's own noise, duller too when it is laid on softly
+ * and stays.
  *
- * A plate struck hard is in turbulence (the same authors): its high modes take
- * from each other and give, no two alike, and each is no line but a band.
- * `chaos` is how much of them that is, and how many Hz wide.
+ * A plate driven hard is in chaos (Chaigne, Touze and Thomas 2005): its high
+ * modes take from each other and give, no two alike, and each is no line but a
+ * band. `chaos` is how much of them that is, and how many Hz wide.
  */
-export function plate(rate, c, vel, seed, seconds) {
-  const { of = 1, low = 280, gap = 17, high = 15500, direct, fed, ring, rise = 0.03, climb = 1, soft = 3, stick, hush = 1, chaos: [wild, wide] = [0, 90] } = c;
-  const [d, e, t] = [over(direct), over(fed), over(ring)];
-  const die = dice(seed + 900), lows = new Modes(1024), highs = Array.from({ length: 7 }, () => new Modes(400)), plateau = 0.03;
-  const more = climb * 20 * Math.log10(Math.max(0.03, vel));
-  let [long, count] = [0, 0];
-  for (const m of bronze(of, low, gap, high)) {
-    const dull = m.f > 600 ? soft * (1 - vel) * Math.log2(m.f / 600) : 0;
-    const own = m.loud * (1 + 0.22 * near(die)) * plateau;
-    const a = own * 10 ** ((curve(d, m.f) - dull) / 20), b = own * 10 ** ((curve(e, m.f) + more - dull) / 20);
-    const t60 = Math.max(0.03, curve(t, m.f) * hush * clamp(m.long, 0.4, 2));
-    const turn = die(), modes = m.f < 900 ? lows : highs[count++ % 7];
-    long = Math.max(long, t60);
-    // (Up the plate it takes longer: the energy goes from each to the next.)
-    if (b > a * 0.03) modes.fed(m.f, a * m.l, a * m.r, t60, turn, rise * (m.f / 1000) ** 0.35, b / a);
-    else modes.add(m.f, a * m.l, a * m.r, t60, turn);
+function plate(rate, d, vel, seed) {
+  const { direct, fed, ring, rise, climb, soft: lacks, stick: [gain, from, to, t60], chaos: [wild, wide] } = d;
+  const die = dice(seed + 900), lows = [], highs = Array.from({ length: PARTS }, () => []), more = climb * 20 * Math.log10(Math.max(0.03, vel));
+  let count = 0;
+  for (const m of bronze(d)) {
+    const dull = m.f > 600 ? lacks * (1 - vel) * Math.log2(m.f / 600) : 0, own = m.loud * (1 + 0.22 * near(die)) * 0.03;
+    const a = own * 10 ** ((curve(direct, m.f) - dull) / 20), b = own * 10 ** ((curve(fed, m.f) + more - dull) / 20);
+    const long = Math.max(0.03, curve(ring, m.f) * clamp(m.long, 0.4, 2)), turn = die(), modes = m.f < 900 ? lows : highs[count++ % PARTS];
+    // What the stick leaves dies; what the others feed it is once more as much of it, less the same that dies while it is reached.
+    // (Up the plate that takes longer: the energy goes from each to the next.)
+    const k = b > a * 0.03 ? b / a : 0, [l, r] = [a * m.l, a * m.r];
+    modes.push(mode(m.f, l * (1 + k), r * (1 + k), long, turn));
+    if (k) modes.push(mode(m.f, -l * k, -r * k, 1 / (1 / long + 1 / (6.9 * (rise * (m.f / 1000) ** 0.35))), turn));
   }
-  const n = Math.round(Math.min(seconds ?? 6, long * 1.3 + 0.05) * rate);
-  const [L, R] = [new Float32Array(n), new Float32Array(n)];
-  // (Neighbours wander each by itself: were it together, the whole plate would flutter.)
-  const [H, K] = [new Float32Array(n), new Float32Array(n)], b = wild * vel ** 0.4, a = Math.sqrt(1 - b * b);
+  const longest = (modes) => modes.reduce((t, m) => Math.max(t, m.t60), 0);
+  const n = Math.round(Math.min(d.lasts ?? 6, longest([...lows, ...highs.flat()]) * 1.3 + 0.05) * rate), [L, R] = pair(n);
+  const b = wild * vel ** 0.4, a = Math.sqrt(1 - b * b), part = pair(n);
   highs.forEach((some, k) => {
-    if (!some.n) return;
-    if (!(b > 0)) { some.ring(L, R, rate); return; }
-    const end = Math.min(n, Math.round(some.longest() * 1.35 * rate)), [x, y] = [H.subarray(0, end), K.subarray(0, end)], g = unrest(end, rate, wide, seed + 41 + 7 * k);
-    x.fill(0); y.fill(0);
-    some.ring(x, y, rate, 72);
+    if (!b) { ringing(L, R, rate, some); return; }
+    const end = Math.min(n, Math.round(longest(some) * 1.35 * rate)), [x, y] = part.map((v) => v.subarray(0, end).fill(0)), g = unrest(end, rate, wide, seed + 41 + 7 * k);
+    ringing(x, y, rate, some, 72);
     // (Each side hears it a moment apart.)
     const late = 23 + 5 * k;
     for (let i = 0; i < end; i++) { L[i] += x[i] * (a + b * g[i]); R[i] += y[i] * (a + b * g[i < late ? i : i - late]); }
   });
-  lows.ring(L, R, rate);
-  if (stick) { const [gain, from, to, t60] = stick; burst(L, R, rate, seed, { low: from, high: Math.max(from * 1.5, to * vel ** 1.2), t60, gain: gain * (0.35 + 0.65 * vel), side: 0.4 }); }
-  // (What still rings where the recording ends is let go slowly.)
-  for (let i = 0, k = Math.round(n * 0.18); i < k; i++) { const g = i / k; L[n - 1 - i] *= g; R[n - 1 - i] *= g; }
-  // (Metal is not still in no time: the stick is on it for a fraction of a millisecond.)
-  const start = Math.round(0.0004 * rate);
-  for (let i = 0; i < start && i < n; i++) { const g = i / start; L[i] *= g; R[i] *= g; }
+  ringing(L, R, rate, lows);
+  burst([L, R], rate, seed, { low: from, high: Math.max(from * 1.5, to * vel ** 1.2), t60, gain: gain * (0.35 + 0.65 * vel), side: 0.4 });
+  // (What still rings where the recording ends is let go slowly; and metal is not still in no time: the stick is on it for a fraction of a millisecond.)
+  const end = Math.round(n * 0.18), start = Math.round(0.0004 * rate);
+  for (const x of [L, R]) {
+    for (let i = 0; i < end; i++) x[n - 1 - i] *= i / end;
+    for (let i = 0; i < start && i < n; i++) x[i] *= i / start;
+  }
   return [L, R];
 }
 
 /** What two plates lying on each other say while they ring: they touch where the low modes shut the gap, and each touch is a crackle. */
-export function chatter(L, R, rate, seed, { gain, t60, tight = 0.5, low = 3500, at = 330 }) {
-  const n = Math.min(L.length, Math.round(t60 * 1.3 * rate)), x = new Float32Array(n), y = new Float32Array(n);
-  const die = new Noise(seed + 333), [a, b, c] = [at, at * 1.37, at * 1.93].map((f) => (2 * Math.PI * f) / rate);
-  const fall = 10 ** (-3 / (t60 * rate));
-  let e = gain, was = 0;
+function chatter(L, R, rate, seed, { gain, t60, tight, low, at }) {
+  const n = Math.min(L.length, Math.round(t60 * 1.3 * rate)), die = new Noise(seed + 333), [a, b, c] = [at, at * 1.37, at * 1.93].map((f) => (2 * Math.PI * f) / rate);
+  const fall = falls(t60, rate), lp = Math.exp((-2 * Math.PI * low) / rate);
+  let [e, was, p, q] = [gain, 0, 0, 0];
   for (let i = 0; i < n; i++) {
-    const gap = (Math.sin(a * i) + 0.7 * Math.sin(b * i + 1) + 0.6 * Math.sin(c * i + 2)) / 2.3;
-    const shut = Math.max(0, gap - tight * 0.6), v = die.next();
+    const gap = (Math.sin(a * i) + 0.7 * Math.sin(b * i + 1) + 0.6 * Math.sin(c * i + 2)) / 2.3, shut = Math.max(0, gap - tight * 0.6);
     // (A touch is short and sharp: what changes of the noise, not the noise.)
-    const u = v * shut; x[i] = (u - was) * e; was = u; y[i] = die.next() * shut * e * 0.6;
-    e *= fall;
+    const u = die.next() * shut, x = Math.fround((u - was) * e), y = Math.fround(die.next() * shut * e * 0.6);
+    was = u; e *= fall;
+    p = x + (p - x) * lp; q = y + (q - y) * lp;
+    L[i] += x - p + (y - q); R[i] += x - p - (y - q);
   }
-  const lp = Math.exp((-2 * Math.PI * low) / rate);
-  let [p, q] = [0, 0];
-  for (let i = 0; i < n; i++) { p = x[i] + (p - x[i]) * lp; q = y[i] + (q - y[i]) * lp; const h = x[i] - p, k = y[i] - q; L[i] += h + k; R[i] += h - k; }
 }
 
-/** Small things that ring and are struck again and again: `of` pitches each with how loud and long, `hits` each when, who and how hard. */
-function jingled(L, R, rate, parts, hits) {
-  for (const { f, l, r, t60, who } of parts) {
-    const q = 10 ** (-3 / (t60 * rate)), w = (2 * Math.PI * f) / rate, c = 2 * q * Math.cos(w), d = q * q, s = Math.sin(w);
-    let [a, b, i] = [0, 0, 0];
-    const mine = hits.filter((h) => h.who === who);
-    for (let k = 0; k <= mine.length; k++) {
-      const next = Math.min(L.length, k < mine.length ? Math.round(mine[k].at * rate) : i + Math.round(t60 * 1.2 * rate));
-      for (; i < next; i++) { const x = c * a - d * b; b = a; a = x; L[i] += x * l; R[i] += x * r; }
-      if (k < mine.length) a += s * mine[k].hard * (0.7 + 0.6 * (((k * 0.618 + f * 0.01) % 1)));
-    }
+/** A plate; hats have a second one (`touching`), and what shuts on air pushes it (`air`: how loud, at what pitch, how long and how late). */
+export function metal(rate, d, vel, seed) {
+  const [L, R] = plate(rate, d, vel, seed);
+  if (d.touching) chatter(L, R, rate, seed, { ...d.touching, gain: d.touching.gain * vel ** 0.5 });
+  if (d.air) { const [gain, hz, t60, at] = d.air; burst([L, R], rate, seed * 3, { low: hz * 0.7, high: hz * 1.5, t60, rise: 0.002, gain, at }); }
+  for (const x of [L, R]) {
+    if (d.trash) for (let i = 0; i < x.length; i++) x[i] = soft(x[i] * d.trash * vel) / (d.trash * vel) ** 0.7;
+    heard(x, rate, [["high", d.cut ?? 60, 0.7], ["shelf", 9000, 0.7, d.top ?? 0]]);
   }
+  return [L, R];
 }
+
 /**
  * A tambourine: pairs of small plates on pins round a hoop. A stroke throws
  * them all; each lands when it does, and bounces, less each time.
  */
-export function tambourine(rate, j, vel, seed) {
-  const { pairs = 14, bounce = 0.55, first = 0.004, wait = 0.017, long = 0.3, dark = 0, skin = 0.15, skinHz = 420, low = 3900, thick = 1, bright = 2, seconds = 1.1 } = j;
-  const own = dice(17), die = dice(seed), n = Math.round(seconds * rate), [L, R] = [new Float32Array(n), new Float32Array(n)], parts = [], hits = [];
+export function tambourine(rate, { pairs, bounce, first, wait, long, dark, skin, skinHz, low, thick, bright }, vel, seed) {
+  const own = dice(17), die = dice(seed), [L, R] = pair(Math.round(1.1 * rate));
   for (let who = 0; who < pairs; who++) {
     const turn = own() * 1.57;
     // (Each cup rings at a few pitches of its own, most between 4 and 11 kHz.)
-    for (const r of [1, 1.03, 1.47, 1.53, 2.05, 2.55, 2.7]) {
+    const cups = [1, 1.03, 1.47, 1.53, 2.05, 2.55, 2.7].map((r) => {
       const f = low * r * (0.96 + 0.13 * own()) * (0.985 + 0.03 * own());
-      const a = 0.05 * (0.4 + own()) * r ** (-dark) * thick ** (r > 1.6 ? 1 : 0) * r ** ((-bright * (1 - vel)) / 6.02);
-      parts.push({ f, l: a * Math.cos(turn), r: a * Math.sin(turn), t60: long * (0.6 + 0.8 * own()) * r ** -0.5, who });
-    }
+      const a = 0.05 * (0.4 + own()) * r ** -dark * (r > 1.6 ? thick : 1) * r ** ((-bright * (1 - vel)) / 6.02);
+      return { f, l: a * Math.cos(turn), r: a * Math.sin(turn), t60: long * (0.6 + 0.8 * own()) * r ** -0.5 };
+    });
     let at = first * die() * 1.6, hard = vel * (0.5 + die()), gap = wait * (0.6 + 0.9 * die()) * (0.6 + 0.6 * vel);
-    for (let k = 0; k < 14 && hard > 0.004; k++) { hits.push({ at, who, hard }); at += gap; gap *= 0.86 + 0.2 * die(); hard *= bounce * (0.7 + 0.6 * die()); }
+    const hits = [];
+    for (let k = 0; k < 14 && hard > 0.004; k++) { hits.push({ at, hard }); at += gap; gap *= 0.86 + 0.2 * die(); hard *= bounce * (0.7 + 0.6 * die()); }
+    for (const { f, l, r, t60 } of cups) {
+      const q = falls(t60, rate), w = (2 * Math.PI * f) / rate, c = 2 * q * Math.cos(w), d = q * q, s = Math.sin(w);
+      let [a, b, i] = [0, 0, 0];
+      const ring = (to) => { for (; i < to && i < L.length; i++) { const x = c * a - d * b; b = a; a = x; L[i] += x * l; R[i] += x * r; } };
+      hits.forEach((hit, k) => { ring(Math.round(hit.at * rate)); a += s * hit.hard * (0.7 + 0.6 * ((k * 0.618 + f * 0.01) % 1)); });
+      ring(i + Math.round(t60 * 1.2 * rate));
+    }
   }
-  jingled(L, R, rate, parts, hits);
-  burst(L, R, rate, seed, { low: skinHz, high: skinHz * 7, t60: 0.035, gain: skin * vel });
+  burst([L, R], rate, seed, { low: skinHz, high: skinHz * 7, t60: 0.035, gain: skin * vel });
   return [L, R];
 }
 
 /** A steel rod bent in three, struck by another: what one of 9 inches rings at, `[Hz, dB, seconds]`, measured. */
 const ROD = [[1265, -20, 2.5], [1443, -2, 9], [2700, -9, 2.4], [3037, -27, 1.4], [3243, -11, 1.8], [3732, -9, 1.8], [3791, -18, 5], [3983, 0, 3.6], [5444, -13, 1.6], [6541, -20, 0.9], [6631, -13, 1.4], [7481, -15, 1.5], [7948, -17, 1.2], [9240, -17, 1.1], [10410, -15, 1], [11574, -14, 1], [11819, -9, 1.6], [12930, -13, 0.8], [14217, -13, 0.7], [15715, -14, 0.5]];
-export function triangle(rate, { hush = 1, tilt = 0, size = 1, low = 0, bright = 2.5, tick = 0.05 }, vel, seed, seconds) {
-  const die = dice(seed), modes = new Modes(120);
+export function triangle(rate, { hush, tilt, low, bright, tick }, vel, seed) {
+  const die = dice(seed), modes = [];
   for (const [f, loud, t] of ROD) {
-    const g = f * size, a = 0.1 * 10 ** ((loud + tilt * Math.log2(f / 4000) + (f < 2000 ? low : 0) - bright * (1 - vel) * Math.max(0, Math.log2(f / 3000)) + 1.6 * near(die)) / 20), turn = 0.3 + 0.9 * die();
+    const a = 0.1 * 10 ** ((loud + tilt * Math.log2(f / 4000) + (f < 2000 ? low : 0) - bright * (1 - vel) * Math.max(0, Math.log2(f / 3000)) + 1.6 * near(die)) / 20), turn = 0.3 + 0.9 * die();
     // (In two planes at once, a few Hz apart: how it shimmers.)
-    modes.add(g, a * Math.cos(turn), a * Math.sin(turn), t * hush, die()); modes.add(g * (1 + 0.0004 + 0.0009 * die()), a * 0.45 * Math.sin(turn), -a * 0.45 * Math.cos(turn), t * hush * 0.85, die());
+    modes.push(mode(f, a * Math.cos(turn), a * Math.sin(turn), t * hush, die()), mode(f * (1 + 0.0004 + 0.0009 * die()), a * 0.45 * Math.sin(turn), -a * 0.45 * Math.cos(turn), t * hush * 0.85, die()));
   }
-  const n = Math.round((seconds ?? 7 * Math.min(1, hush * 1.2)) * rate), [L, R] = [new Float32Array(n), new Float32Array(n)];
-  modes.ring(L, R, rate, 74);
-  burst(L, R, rate, seed, { low: 5000, high: 17000, t60: 0.006, gain: tick * vel, side: 0.3 });
+  const [L, R] = pair(Math.round(7 * Math.min(1, hush * 1.2) * rate));
+  ringing(L, R, rate, modes, 74);
+  burst([L, R], rate, seed, { low: 5000, high: 17000, t60: 0.006, gain: tick * vel, side: 0.3 });
   return [L, R];
 }

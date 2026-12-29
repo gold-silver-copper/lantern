@@ -149,7 +149,7 @@ test("crunch cleans up under a soft hand", () => {
 
 test("a bend gets where it is sent, in tune", () => {
   for (const [kind, midi, bend] of [["lead", 64, 2], ["thall", 40, -5], ["bass", 40, -5], ["sitar", 60, 3]]) {
-    const x = mono(play(ALL[kind](kind === "lead" ? { rig: { one: "still" } } : {}), [{ midi, long: 1.6, bend }], 1.6));
+    const x = mono(play(ALL[kind](kind === "lead" ? { rig: { sways: 0 } } : {}), [{ midi, long: 1.6, bend }], 1.6));
     const cents = off(x, hz(midi + bend), 1.36, 1.58);
     assert.ok(Math.abs(cents) <= 10, `${kind}: ${cents} cents from the note it is bent to`);
   }

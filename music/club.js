@@ -110,24 +110,25 @@ export function under808(rand, tune, { busy = 0.5, slide = 0.3, answers = true, 
   }).join(" ");
 }
 
-/** Where a line holds its breath for `least` beats or more: `[from, beats]`. */
-export function holes(line, least = 1) {
+/** Where a line holds its breath for a beat or more: `[from, beats]`. */
+export function holes(line) {
   const out = [];
   let at = 0;
   for (const e of [...line.events, { at: line.len, dur: 0 }]) {
-    if (e.at - at >= least) out.push([at, e.at - at]);
+    if (e.at - at >= 1) out.push([at, e.at - at]);
     at = Math.max(at, Number(e.at.plus(e.dur)));
   }
   return out;
 }
-/** In every other hole of a line, the first at `from`, what `say(at, i)` gives, `late` beats after the hole begins and cut to fit it. */
-export const inHoles = (line, say, { from = 0, late = 0 } = {}) => stack(rest(line.len),
-  ...holes(line, 1 + late).filter((_, i) => i % 2 === from).map(([at, long], i) => join(rest(at + late), say(at, i).take(long - late))));
-/** What answers a hook: its own last notes, an octave off, in the holes it leaves. */
-export const echoes = (line, { up = 7, from = 0 } = {}) => inHoles(line, (at) => {
-  const [x = 1, y = x] = line.events.filter((e) => e.at < at).slice(-2).map((e) => e.degree + up);
-  return notes(`${y}:1/2 ${x}:1/2 ${y}:1`);
-}, { from, late: 1 / 2 });
+/** In every other hole of a line, the first at `from`, what `say(at, long, i)` gives, cut to fit it. */
+export const inHoles = (line, say, from = 0) => stack(rest(line.len),
+  ...holes(line).filter((_, i) => i % 2 === from).map(([at, long], i) => join(rest(at), say(at, long, i).take(long))));
+/** What answers a hook: its own last notes, an octave up if they are not high already, in the holes it leaves; at once where there is little room. */
+export const echoes = (line, { up = 7, from = 0 } = {}) => inHoles(line, (at, long) => {
+  const said = line.events.filter((e) => e.at < at).slice(-2).map((e) => e.degree), lift = Math.max(...said) > 8 ? 0 : up;
+  const [x = 1, y = x] = said.map((degree) => degree + lift);
+  return join(rest(long < 3 / 2 ? 0 : 1 / 2), notes(`${y}:1/2 ${x}:1/2 ${y}:1`));
+}, from);
 
 /** Four bars of hats out of halves of a bar: a roll asks at the end of the second, another answers at the end of the last. */
 export function ticks(rand, halves, licks) {

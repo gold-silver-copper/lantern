@@ -9,9 +9,16 @@
 //   nylon    FreePats' Spanish guitar (CC0), University of Iowa's (free for any use)
 //   steel    FreePats' FSS Seagull (GPL, with an exception), one guitar
 //   koto     VCSL's dan tranh (CC0), a near relative; one instrument
-//   clean    straight from the pickup: FreePats' FSBS (CC0), two players of Guitar-TECHS (CC BY 4.0, Pedroza and others 2024)
+//   clean    straight from the pickup: FreePats' FSBS (CC0), two players of Guitar-TECHS (CC BY 4.0, Pedroza and others 2025)
 //   crunch   FSBS through two rigs
 //   bass     FreePats' Yamaha RBX, fingered and picked (CC0), one bass
+//
+// Rows that end in "kept" are kept back: nothing is ever fitted to them, they
+// are other instruments and other players, and two of them against each other.
+// (All Karoryfer Samples, CC0.)
+//   steel kept   Shinyguitar and Emilyguitar
+//   clean kept   Black guitar and Shinyguitar's pickup
+//   bass kept    Growlybass and Swagbass
 //
 // The FreePats steel guitar has two forces; Iowa's guitar is cut before what is
 // heard between its notes.
@@ -71,6 +78,7 @@ const techs = (who) => async () => {
   if (!existsSync(file)) { const zip = await fetched(`https://zenodo.org/api/records/14963133/files/${who}_singlenotes.zip/content`, join(refs, `techs/zip/${who}_singlenotes.zip`)); mkdirSync(dir, { recursive: true }); run("unzip", "-q", "-n", zip, "-d", dir); }
   return file;
 };
+const karo = (repo, branch, dir, file) => () => fetched(`https://raw.githubusercontent.com/sfzinstruments/karoryfer.${repo}/${branch}/${dir}/${file}`, join(refs, "karoryfer", repo + (dir.endsWith("electric") ? "-electric" : ""), file));
 const all = async (row, notes) => { const out = []; for (const [who, note, source, seconds, vel, from, midi] of notes) out.push({ path: await cut(`${row}-${who}-${note}`.replaceAll(" ", "-"), source, seconds, from), vel, ...(midi && { midi }) }); return out; };
 
 const FOLK = "Composite Chordophones/Folk Harp", TRANH = "Zithers/Dan Tranh/Normal";
@@ -92,14 +100,27 @@ const ROWS = {
   steel: () => [...[40, 43, 46, 50, 53, 57, 60, 64, 67, 72, 76].map((m) => ["fss", `HV_${m}`, pack("steel", `HV_${m}.wav`), 2.2, 0.8]), ...[40, 50, 56, 72].map((m) => ["fss", `MV_${m}`, pack("steel", `MV_${m}.wav`), 2.2, 0.5])],
   koto: () => ["B1", "D#2", "F#2", "B2", "D#3", "F#3", "B3", "D#4", "F#4"].flatMap((n) => [["f", 0.7], ["mf", 0.5]].filter(([v]) => n !== "B2" || v === "f").map(([v, vel]) => ["tranh", `${n}_${v}`, vcsl("tranh", `${n}_${v}_1.wav`, TRANH), 3, vel])),
   clean: () => [
-    ...["A2_s2_01", "D3_s3_01", "B3_s5_01"].map((n) => ["fsbs", n, pack("direct", `bridge/${n}.flac`), 2.5, 0.8]),
+    ...["A2_s2_01", "D3_s3_01", "B3_s5_01", "C5_s6_01", "D3_s3_soft_01"].map((n) => ["fsbs", n, pack("direct", `bridge/${n}.flac`), 2.5, n.includes("soft") ? 0.4 : 0.8]),
     ...["P1", "P2"].flatMap((w) => [[45, w === "P1" ? 19.97 : 19.93], [50, 39.98], [59, 75.97], [64, 168]].filter(([m]) => m !== 59 || w === "P2").map(([m, at]) => [w, m, techs(w), 2.5, 0.7, at])),
   ],
   crunch: () => ["C2_s1_01", "A2_s2_01", "D3_s3_01", "B3_s5_01", "C5_s6_01", "C2_s1_soft_01", "D3_s3_soft_01", "B3_s5_soft_01"].flatMap((n) => ["dist1", "dist2"].map((k) => [k, n, pack(k, `bridge/${n}.flac`), 3, n.includes("soft") ? 0.4 : 0.8])),
+  "steel kept": () => [
+    ...[["e2", 40], ["a2", 45], ["a3", 57], ["eb4", 63], ["a4", 69], ["eb5", 75]].map(([n, midi]) => ["shiny", n, karo("shinyguitar", "master", "Samples/acoustic", `${n}_vl4_rr1_1.wav`), 3, 0.8, 0, midi]),
+    ...[["e2", 40], ["a2", 45], ["a3", 57], ["eb4", 63], ["a4", 69], ["eb5", 75]].map(([n, midi]) => ["emily", n, karo("emilyguitar", "master", "notes", `${n}_f_rr1.wav`), 3, 0.8, 0, midi]),
+  ],
+  "steel kept soft": () => [["a2", 45], ["a3", 57], ["a4", 69]].flatMap(([n, midi]) => [["shiny", `${n}-soft`, karo("shinyguitar", "master", "Samples/acoustic", `${n}_vl2_rr1_1.wav`), 3, 0.4, 0, midi], ["emily", `${n}-soft`, karo("emilyguitar", "master", "notes", `${n}_p_rr1.wav`), 3, 0.35, 0, midi]]),
+  "clean kept": () => [
+    ...[["e3", 40], ["a3", 45], ["d4", 50], ["a4", 57], ["d5", 62], ["a5", 69]].map(([n, midi]) => ["black", n, karo("black-and-green-guitars", "main", "Samples/black/ord", `twang_${n}_f_rr1.wav`), 3, 0.8, 0, midi]),
+    ...[["e2", 40], ["a2", 45], ["eb3", 51], ["a3", 57], ["eb4", 63], ["a4", 69]].map(([n, midi]) => ["shiny", n, karo("shinyguitar", "master", "Samples/electric", `${n}_vl4_rr1_2.wav`), 3, 0.8, 0, midi]),
+  ],
+  "bass kept": () => [
+    ...[["e2", 28], ["a2", 33], ["eb3", 39]].map(([n, midi]) => ["growly", n, karo("growlybass", "master", "sustain", `${n}_f_rr1.wav`), 3, 0.75, 0, midi]),
+    ...[["gb2", 30], ["c3", 36], ["a2", 33], ["eb3", 39]].filter(([n]) => n !== "a2").map(([n, midi]) => ["swag", n, karo("swagbass", "master", "notes", `${n}_f_rr1.wav`), 3, 0.75, 0, midi]),
+  ],
   "bass finger": () => ["E", "F#", "G#", "A#", "C", "D"].map((n) => ["finger", n, pack("finger", `finger/${n}.flac`), 2.4, 0.7]),
   "bass pick": () => ["E", "F#", "G#", "A#", "C", "D"].map((n) => ["picked", n, pack("picked", `pick/${n}.flac`), 2.4, 0.7]),
 };
-const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
+const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "bass kept": bass({ grit: 0 }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
 // (Only what is asked for is fetched.)
 const only = process.argv[1]?.endsWith("like.js") ? process.argv.slice(3).find((a) => !a.startsWith("--")) : null;
 export default await Promise.all(Object.entries(ROWS).filter(([name]) => !only || name === only).map(async ([name, notes]) => ({ name, player: PLAYERS[name], refs: await all(name, notes()), struck: true })));
