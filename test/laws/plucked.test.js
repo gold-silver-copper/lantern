@@ -143,6 +143,31 @@ test("a slur goes on: as loud as it would have been, on the new note, with no ne
   }
 });
 
+test("a hand does what it is asked: darker over the neck, dead under the palm, ringing where it is let", () => {
+  const long = 1, asked = (of, midi, how, seconds = 2) => mono(play(of, [{ midi, long, how: Object.fromEntries(Object.entries(how).map(([k, v]) => [k, { points: [v], from: 0, to: 1 }])) }], seconds));
+  for (const [name, make] of Object.entries({ ...BOXES, bass, clean })) {
+    const of = make(), midi = name === "bass" ? 40 : 57, at = (how, a, b) => db(rms(asked(of, midi, how), a, b));
+    const [dark, round, edge] = [-1, 0, 1].map((v) => bright(asked(of, midi, { bright: v }), 0, 0.15));
+    assert.ok(dark < round && round < edge, `${name}: ${[dark, round, edge].map(Math.round)} Hz`);
+    if (!of.can.rings) continue;
+    const held = [-1, -0.5, -0.1, 0].map((v) => at({ rings: v }, 0.5, 0.9));
+    assert.ok(held.every((v, i) => !i || v > held[i - 1]), `${name}, less and less of a hand on it: ${held.map((v) => v.toFixed(0))} dB`);
+    assert.ok(at({ rings: 1 }, 1.1, 1.2) > at({}, 1.1, 1.2) + 6, `${name} is left ringing`);
+  }
+  // A palm is heard through any amp, and what is left ringing holds the gate open a while.
+  for (const kind of ["thall", "black"]) {
+    const [palm, own, lets] = [-1, 0, 1].map((v) => asked(guitar(kind), 40, { rings: v }));
+    assert.ok(bright(palm, 0.1, 0.4) < 0.9 * bright(own, 0.1, 0.4), `${kind} is no darker under the palm`);
+    assert.ok(db(rms(lets, 1.1, 1.2)) > db(rms(own, 1.1, 1.2)) + 6 && db(rms(lets, 1.6, 2)) < -80, `${kind} rings on, and stops`);
+  }
+  // A finger rocks, and what is pulled off its note comes back to it.
+  assert.notDeepEqual(asked(AMPED.lead(), 57, { rock: 1 }, 1), asked(AMPED.lead(), 57, {}, 1));
+  for (const [name, make] of Object.entries({ nylon, lute, clean })) {
+    const x = mono(play(make(), [{ midi: 57, long, how: { pitch: { points: [-1, 0, 0, 0, 0], from: 0, to: 1 } } }], long)), cents = off(x, hz(57), 0.4, 0.95);
+    assert.ok(Math.abs(cents) <= 6, `${name} is ${cents} cents off`);
+  }
+});
+
 test("crunch cleans up under a soft hand", () => {
   const [soft, hard] = [0.15, 1].map((vel) => mono(play(guitar("crunch"), [{ midi: 40, vel }], 1)));
   assert.ok(db(rms(hard, 0.05, 0.5)) > db(rms(soft, 0.05, 0.5)) + 4 && bright(hard, 0.05, 0.5) > 1.2 * bright(soft, 0.05, 0.5), `${bright(soft, 0.05, 0.5).toFixed(0)} Hz soft, ${bright(hard, 0.05, 0.5).toFixed(0)} hard`);

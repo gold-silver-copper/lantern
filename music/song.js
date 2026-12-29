@@ -102,7 +102,7 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
   };
 
   for (const said of made.form({ rand: random(`${made.seed}/form`) })) {
-    const { bars = 4, heat = 0.7, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said;
+    const { bars = 4, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said, heat = Math.round(100 * (said.heat ?? 0.7)) / 100;
     const key = readKey(said.key ?? made.key);
     const where = `section ${sections.length + 1}${name && ` (${name})`}`;
     if (!Number.isInteger(bars) || bars < 1) throw new RangeError(`${where}: ${bars} bars`);
@@ -129,7 +129,7 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
       const octave = player.octave ?? 4;
       // (A gap is everyone silent before the section ends.)
       const end = player.rings ? len : len.minus(gap);
-      const lines = line.loop(len);
+      const lines = line.loop(len).plain();
       for (const e of lines.events) able(`${where}: ${who}`, player, e);
       const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still };
       for (const e of grooved(performed(lines, asked), asked).events) {

@@ -1,17 +1,13 @@
 // A section of a song written out as code: who plays, and the very lines they
 // play, whatever wrote them. Every character that can sound knows its place.
 
-/** Whether a text is strokes, a character each. */
-const strokes = (t) => /^[xXo2-8\-| ]+$/.test(t) && !/:/.test(t);
-const tab = (t) => /^[0-9a-nxXvs.\-| ]+$/.test(t) && !/:/.test(t);
-const roman = (t) => /^[\sivIV0-9|sus]+$/.test(t) && /[iv]/i.test(t);
-
-/** A text in rows of a few bars, each with where it begins in the text. */
+/** A text in rows of a few bars, and in its own, each with where it begins in the text. */
 function rows(text, wide) {
   const out = [];
   let from = 0;
   while (from < text.length) {
-    let to = text.length;
+    const own = text.indexOf("\n", from);
+    let to = own < 0 ? text.length : own + 1;
     if (to - from > wide) {
       const near = text.slice(from, from + wide);
       const bar = near.lastIndexOf("|"), gap = near.lastIndexOf(" ");
@@ -83,8 +79,8 @@ export function page(score, i, wide = 66) {
         if (k) put(" ".repeat(long + 2)); else { put(what, "name", p); put(`: ${" ".repeat(long - what.length)}`); }
         if (all.length > 1) put(k ? " " : "[");
         // (Feet that follow somebody's line are said to.)
-        if (!strokes(score.texts[t]) && owner.has(t)) {
-          const whose = `${tab(score.texts[t]) ? "stomped" : "kicked"}(${score.players[owner.get(t)]})`;
+        if (score.by[t] !== "hits" && owner.has(t)) {
+          const whose = `${/riff|strokes/.test(score.by[t]) ? "stomped" : "kicked"}(${score.players[owner.get(t)]})`;
           mark(p, what, t, { name: whose }); put(whose, "", p);
         } else say(t, p, what, '"', '"', " ".repeat(6 + long));
         put(all.length > 1 && k === all.length - 1 ? "]," : ","); end();
@@ -106,8 +102,7 @@ export function page(score, i, wide = 66) {
     if (mine.length > 1) { put("["); end(); }
     mine.forEach((t) => {
       if (mine.length > 1) put("    ");
-      const text = score.texts[t];
-      put(strokes(text) ? "hits" : tab(text) ? "riff" : roman(text) ? "chords" : "notes");
+      put(score.by[t]);
       say(t, p, "", "`", "`", "    ");
       if (mine.length > 1) { put(","); end(); }
     });

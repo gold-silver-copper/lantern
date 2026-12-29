@@ -131,6 +131,44 @@ try {
   await type('let heat = 0.6; setTimeout(() => reportError(new Error("too late")), 6000);', "let heat = 0.6;");
   check("       and mended it plays again", await until((s) => s.now > 0 && s.wrong !== "bad"));
 
+  // ---- This song, and its genre ----
+  const shown = () => f.run(() => document.getElementById("code").value), turn = (tab) => f.run((tab) => document.querySelector(`[data-tab="${tab}"]`).click(), tab);
+  const showing = async (test) => { for (let i = 0; i < 200; i++) { const text = await shown(); if (test(text)) return text; await wait(50); } return null; };
+  const at = await state(); began = Date.now();
+  await f.run(() => { lantern.go("trap", 3); });
+  const own = await showing((x) => x.includes("written out")), wrote = Date.now() - began, playing = await until((s) => s.now > at.now);
+  check("a number is a song written out, and that is what plays", own && playing && own.includes("export default song({") && own.includes(JSON.stringify(playing.title.split(" · ")[0])), `${own?.length} characters, there after ${wrote} ms, heard after ${Date.now() - began}`);
+  await f.run(() => { const i = lantern.score.sections.findIndex((s) => s.heat === 1); document.getElementById("form").children[i].click(); });
+  await until((s) => s.now > playing.now);
+  await wait(1500);
+  const marked = await f.run(async () => { let most = 0; for (let i = 0; i < 30; i++) { most = Math.max(most, [...CSS.highlights].filter(([name]) => /^p\d/.test(name)).reduce((n, [, h]) => n + h.size, 0)); await new Promise((r) => setTimeout(r, 40)); } return most; });
+  check("what sounds is lit where it is written", marked > 0, `${marked} at once`);
+  const before = await state();
+  await type("press: 0.45", "press: 0.4");
+  check("a change in the song is heard from a bar", await until((s) => s.now > before.now && /^Heard from bar|^Your version/.test(s.say)));
+  const mine = await state();
+  await turn("genre");
+  const program = await showing((x) => x.includes("export default function trap"));
+  await wait(700);
+  check("the genre's program is there too, and to look at it changes nothing", program && (await state()).now === mine.now && await f.run(() => document.getElementById("revert").hidden));
+  await type("level: -3.5, press: 0.45", "level: -5.25, press: 0.45");
+  check("a change there is heard too", await until((s) => s.now > mine.now && s.wrong !== "bad"));
+  await turn("song");
+  check("the changed song is as it was left", await showing((x) => x.includes("press: 0.4 ")));
+  await f.run(() => { lantern.go("trap", 4); });
+  check("and the next one is written by the changed genre", await showing((x) => x.includes("written out") && x.includes("level: -5.25")));
+  await f.run(() => { lantern.go("trap", 3); });
+  await showing((x) => x.includes("press: 0.4 "));
+  await f.run(() => document.getElementById("revert").click());
+  check("a change can be undone", await showing((x) => x.includes("press: 0.45")));
+  await turn("genre"); await showing((x) => x.includes("export default function trap"));
+  await f.run(() => document.getElementById("revert").click());
+  await turn("song");
+  check("and so can one of the genre", await showing((x) => x.includes("written out") && x.includes("level: -3.5")));
+  await f.run(() => { location.hash = "#thall/7"; });
+  check("another song in the address is gone to", await showing((x) => x.includes('seed: "thall/7"')));
+  if (quick) { await f.run(() => { document.getElementById("editor").scrollTop = 0; }); await f.picture("out/song.png", 1600, 900); }
+
   const wavs = await f.run(async () => { const t = performance.now(); const { chunks, score } = await lantern.host.whole("trap", await (await fetch("songs/trap.js")).text(), "trap/2"); return { frames: chunks.reduce((n, [l]) => n + l.length, 0), want: score.frames, ms: performance.now() - t }; });
   check("a song is saved whole", wavs.frames === wavs.want, `${(wavs.want / 48000).toFixed(0)} s of music in ${(wavs.ms / 1000).toFixed(1)} s, another playing`);
   check("the page has nothing to complain of", !f.log.some((l) => l.startsWith("error") && !/Content-Security|NetworkError|WebSocket|can’t establish/.test(l)), f.log.filter((l) => l.startsWith("error")).slice(0, 3).join(" | "));

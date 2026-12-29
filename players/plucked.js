@@ -7,8 +7,8 @@
 // is broad and soft and lets go late, a nail or a quill is neither. What moves
 // the bridge knocks a box that has notes of its own.
 
-import { Noise, Svf, clamp, hz, keep, player } from "./dsp.js";
-import { PIECE, String_, every, filters, leant, pass, pieces, pulled } from "./guitar.js";
+import { Noise, Svf, asks, clamp, hz, keep, player } from "./dsp.js";
+import { HANDS, PIECE, String_, every, filters, leant, muted, pass, pieces, pulled, rings, slid } from "./guitar.js";
 
 /**
  * What a row says. `ring`: seconds at A3, `fades` how that goes with pitch, and
@@ -32,8 +32,8 @@ const PLAIN = {
   nail: 0.05, knock: 0.2, knocks: 160, body: [[110, 8, 0.4], [220, 10, 0.5], [420, 8, 0.3], [800, 6, 0.2]], under: 120, over: 6000, tilt: 0, direct: 0.6, lifted: 0.12, neck: true, sympathy: 0, strum: 0.012, wide: 0.2, most: 12,
   octave: 4, level: -6, room: -14, loose: 0.004,
 };
-/** Where a finger plucks and how hard, for a note that says so: over the neck, by the bridge. */
-const TONES = { tasto: { at: 0.33, hard: 0.6 }, pont: { at: 0.05 } };
+/** What can be asked where a string is stopped on a neck, and where each has its own and is left to ring anyway. */
+const NECK = { ...HANDS, tone: ["tremolo"] }, FREE = { bright: HANDS.bright, tone: NECK.tone };
 
 /** An instrument by its row. */
 const strung = (row, strip = {}) => {
@@ -55,14 +55,15 @@ const strung = (row, strip = {}) => {
     const loudness = ({ wait, strings }) => (wait >= 0 ? Infinity : Math.max(...strings.map((s) => s.level)));
     const free = (midi) => notes.find((v) => sounds(v) && Math.abs(v.e.midi - midi) < 0.02) ?? notes.find((v) => !sounds(v)) ?? notes.reduce((a, b) => (loudness(a) < loudness(b) ? a : b));
 
-    const pluck = ({ strings, e }, vel, up) => {
-      const f = hz(e.midi), high = Math.log2(f / 220), tone = TONES[e.tone] ?? {}, many = strings.length;
-      const hard = clamp(vel * (tone.hard ?? 1) + 0.05 * hand.next(), 0, 1), pick = clamp((tone.at ?? k.at * 2 ** (k.ats * high)) * (1 + 0.14 * hand.next()), 0.02, 0.5);
+    const pluck = ({ strings, e, n }, vel, up) => {
+      const f = hz(e.midi), high = Math.log2(f / 220), many = strings.length, x = n / e.n, edge = asks(e.how?.bright, x);
+      // (Nearer to the bridge it is more nail than flesh.)
+      const hard = Math.max(0, clamp(vel + 0.05 * hand.next(), 0, 1) + 0.5 * edge), pick = clamp(k.at * 2 ** (k.ats * high - 1.2 * edge) * (1 + 0.14 * hand.next()), 0.02, 0.5);
       const loud = vel ** 1.25 * 10 ** ((k.even * clamp(high, -2.2, 2.2)) / 20) * (1 + 0.05 * hand.next());
       strings.forEach((s, i) => {
         const part = k.courses > 1 ? (1 + 0.12 * hand.next()) / Math.sqrt(many) : i ? k.share : 1 - k.share;
         s.pluck({
-          f, vel: loud * part, up, pick, pickup: 0, palm: e.mute || e.tone === "mute" ? 0.35 : 0, ring: k.ring * 2 ** (-k.fades * high) * (i ? k.long : 1), wear: k.wear * 2 ** (k.wears * high),
+          f, vel: loud * part, up, pick, pickup: 0, palm: 0.35 * muted(e, x), ring: k.ring * 2 ** (-k.fades * high) * (i ? k.long : 1), wear: k.wear * 2 ** (k.wears * high),
           stiff: k.stiff * 2 ** (k.stiffs * 2 * high), lies: k.lies * (0.5 + vel), slip: k.slip[0] * (k.slip[1] / k.slip[0]) ** hard, scrape: k.scrape * hard, keeps: 0.3, sharp: k.bend * vel,
         });
         s.off = 2 ** (((i / (many - 1) - 0.5) * k.cents + 0.25 * hand.next()) / 1200); s.f = s.to = f * s.off; s.tune();
@@ -79,8 +80,8 @@ const strung = (row, strip = {}) => {
         const stroke = Math.round(e.f / often) + v.strokes++;
         pluck(v, leant(e, stroke, 1.08, 0.82, 0.09, hand), stroke % 2 === 1);
         v.wait = Math.max(0, Math.round(v.strokes * often - v.n - m + 0.004 * rate * (1 + hand.next())));
-      } else if (v.wait >= 0) { pluck(v, e.vel, e.tone === "up"); v.wait = -1; }
-      const pull = pulled(e, v.n, 0.6);
+      } else if (v.wait >= 0) { pluck(v, e.vel, false); v.wait = -1; }
+      const pull = pulled(e, v.n, 0.6) * slid(e, v.n);
       one.fill(0);
       for (const s of strings) if (s.on) { s.move(m, 0.05, pull); s.add(one, 0, m); }
       for (let i = 0; i < m; i++) { mid[i] += one[i]; side[i] += one[i] * pan; box[i] += one[i]; }
@@ -89,7 +90,7 @@ const strung = (row, strip = {}) => {
       v.n += m;
       if (v.n < end || v.n - m >= end) return;
       if (often) v.wait = -1;
-      for (const s of strings) { s.ring = Math.min(s.ring, k.lifted); s.tune(); }
+      for (const s of strings) { s.ring = Math.min(s.ring, k.lifted * rings(e)); s.tune(); }
     };
 
     return {
@@ -143,7 +144,7 @@ const strung = (row, strip = {}) => {
         });
       },
     };
-  }, { ...k, rings: true, ...strip });
+  }, { ...k, rings: true, ...strip }, k.neck ? NECK : FREE);
 };
 
 const ROWS = {

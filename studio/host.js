@@ -27,6 +27,8 @@ export async function sources(read = load) {
 }
 /** Seconds a version may go without a word before it is ended. */
 const PATIENCE = 5;
+/** The most characters a song may have that is written out. */
+const LONGEST = 400000;
 /** Seconds before a bar that a version is asked to be ready for it. */
 const MARGIN = 0.6;
 
@@ -41,7 +43,7 @@ function checked(v) {
   return {
     title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 24), frames, at,
     players: list(v.players, 16).map((p) => text(p, 24)), tapes: list(v.tapes, 16).filter(Number.isInteger),
-    texts: list(v.texts, 2000).map((t) => text(t, 4000)), lit: list(v.lit, 400000).filter((r) => Array.isArray(r) && r.length === 8),
+    texts: list(v.texts, 2000).map((t) => text(t, 4000)), by: list(v.by, 2000).map((t) => text(t, 12)), lit: list(v.lit, 400000).filter((r) => Array.isArray(r) && r.length === 8),
     sections: list(v.sections, 128).map((s) => ({ name: text(s.name, 40), bar: number(s.bar, 0, 512), bars: number(s.bars, 1, 512), heat: number(s.heat, 0, 1) })),
   };
 }
@@ -83,16 +85,31 @@ export class Host {
     if (this.coming?.score) this.begin(this.coming);
   }
 
-  /** A song in a worker of its own: `on` hears what it says until it is closed. */
-  run(name, code, seed, on) {
+  /** A song in a worker of its own: `on` hears what it says until it is closed. It plays, or `writes` its text. */
+  run(name, code, seed, on, writes = false) {
     const id = this.next++, { port1: port, port2 } = new MessageChannel();
     port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed }, "*", [port2]);
+    this.sandbox.postMessage({ id, name, code, seed, writes }, "*", [port2]);
     return {
       id,
       begin: (begin, sound, trace) => port.postMessage({ begin, trace }, [sound]),
       close: () => { port.onmessage = null; port.close(); this.sandbox.postMessage({ close: id }, "*"); },
     };
+  }
+
+  /** The song that a program writes for a seed, as the text of a file of its own. It comes out of the sandbox: it is shown, and run there like any other. */
+  async write(name, code, seed) {
+    let song, timer;
+    try {
+      return await new Promise((done, no) => {
+        song = this.run(name, code, seed, (m) => {
+          if (m.fault !== undefined) no(new Error(text(m.fault, 500)));
+          else if (typeof m.text !== "string" || m.text.length > LONGEST || /[^\n -~\u00a0-\u{10ffff}]/u.test(m.text)) no(new Error("what it wrote is no text of a song"));
+          else done(m.text);
+        }, true);
+        timer = setTimeout(() => no(new Error("it never finished writing")), PATIENCE * 1000);
+      });
+    } finally { clearTimeout(timer); song.close(); }
   }
 
   /** Opens a version of a song. `keep` has it take over at a bar of what is heard. */
