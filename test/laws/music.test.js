@@ -1,6 +1,7 @@
 // What has to be true of every song and player, whatever it sounds like.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { q } from "../../music/time.js";
 import { chords, hits, inBars, join, notes, rest, stack, tape } from "../../music/phrase.js";
 import { perform, song, write } from "../../music/song.js";
@@ -9,6 +10,7 @@ import { SONGS } from "../../songs/index.js";
 import { parallels, sounding } from "../../music/counterpoint.js";
 import { bass, clean, drums, epiano, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
+import { sources } from "../../studio/host.js";
 import { view } from "../../engine/view.js";
 
 const GENRES = SONGS.filter((s) => s.numbered).map((s) => s.file);
@@ -236,6 +238,11 @@ test("a wobble's mouth turns as often as it is asked", () => {
     const often = Array.from({ length: 80 }, (_, i) => 1 + i / 4).sort((a, b) => swell(b) - swell(a))[0];
     assert.ok(Math.abs(often - 2 * turns) <= 0.25, `asked for ${2 * turns} a second, it swells ${often} times`);
   }
+});
+
+test("the page has every file a song imports", async () => {
+  const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8"), files = await sources(read);
+  for (const { file } of SONGS) for (const [, path] of (await read(`songs/${file}.js`)).matchAll(/\bfrom\s*["']\.\.\/([^"']+)["']/g)) assert.ok(path in files, `${file} imports ${path}`);
 });
 
 test("a place gone to sounds as when it is played to", async () => {
