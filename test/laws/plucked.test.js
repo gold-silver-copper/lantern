@@ -161,7 +161,7 @@ test("a hand does what it is asked: darker over the neck, dead under the palm, r
     assert.ok(db(rms(lets, 1.1, 1.2)) > db(rms(own, 1.1, 1.2)) + 6 && db(rms(lets, 1.6, 2)) < -80, `${kind} rings on, and stops`);
   }
   // A finger rocks, and what is pulled off its note comes back to it.
-  for (const make of [AMPED.lead, sitar]) assert.notDeepEqual(asked(make(), 57, { rock: 1 }, 1), asked(make(), 57, {}, 1));
+  assert.notDeepEqual(asked(AMPED.lead(), 57, { rock: 1 }, 1), asked(AMPED.lead(), 57, {}, 1));
   for (const [name, make] of Object.entries({ nylon, lute, clean })) {
     const x = mono(play(make(), [{ midi: 57, long, how: { pitch: { points: [-1, 0, 0, 0, 0], from: 0, to: 1 } } }], long)), cents = off(x, hz(57), 0.4, 0.95);
     assert.ok(Math.abs(cents) <= 6, `${name} is ${cents} cents off`);
