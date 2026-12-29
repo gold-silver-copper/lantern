@@ -76,9 +76,12 @@ class Strip {
     this.squeeze = keep(0.0015, rate); this.ease = keep(0.09, rate); this.rate = rate;
   }
 
+  /** Has a note played. (It may take its time to be heard.) */
+  strike(e) { this.inst.note(e); this.quiet = -e.n; }
+
   /** Goes to a frame: what is held into it is struck there. */
   seek(at) {
-    for (let e; (e = this.events[this.next])?.f < at; this.next++) if (!e.hit && !e.tape && e.f + e.n > at) this.inst.note({ ...e, n: e.f + e.n - at, f: at });
+    for (let e; (e = this.events[this.next])?.f < at; this.next++) if (!e.hit && !e.tape && e.f + e.n > at) this.strike({ ...e, n: e.f + e.n - at, f: at });
   }
 
   /** The block that begins at a frame, into `L` and `R`. False if there is nothing in it. */
@@ -92,9 +95,7 @@ class Strip {
     while (due()) {
       const e = events[this.next++], to = Math.max(from, e.f - begin);
       if (to > from) inst.run(L, R, from, to);
-      inst.note(e);
-      // (It may take its time to be heard.)
-      this.quiet = -e.n;
+      this.strike(e);
       from = to;
     }
     if (from < BLOCK) inst.run(L, R, from, BLOCK);
