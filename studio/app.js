@@ -20,7 +20,7 @@ const SETTING = "Setting up the players.";
 
 /** The texts as they were, and what a visitor made of them, kept while they look at another: a genre by its name, a song by `name/number`, its rules by `name/number/rules`. */
 const originals = new Map(), drafts = new Map();
-/** What was written last for a song, by its own rules and by those a visitor has changed: `{ from, done }`. */
+/** What was written last for a song, by its own rules and by those a visitor has changed: `{ from, done, text }`, the text once it is there. */
 const writers = new Map();
 /** What is looked at; and which of the texts it is that is heard. */
 let at = { name: SONGS[0].file, number: 1, tab: "song" }, heard = "";
@@ -37,7 +37,8 @@ const host = new Host((m) => {
   if (m.written) { mark(null); if (!host.now) show(m.written); }
   if (m.from) say(`Heard from bar ${m.from}.`);
   if (m.playing) {
-    show(m.playing); ready(); ahead();
+    show(m.playing); ready();
+    clearTimeout(later); later = setTimeout(ahead, 4000);
     by("play").textContent = "Pause";
     if (by("say").textContent === SETTING || by("say").className === "bad") say(edited() ? "Your version plays." : HINT);
   }
@@ -51,8 +52,35 @@ const seed = () => `${at.name}/${at.number}`;
 const shows = ({ name, number, tab } = at) => (tab === "genre" || !numbered(name) ? name : `${name}/${number}${tab === "rules" ? "/rules" : ""}`);
 const edited = () => drafts.has(shows());
 const code = (which) => drafts.get(which) ?? originals.get(which);
-/** Has what is heard be this version of a text. (Rules make no sound: it is the song written by them.) */
-const open = (which, how) => { heard = which.replace(/\/rules$/, ""); host.open(at.name, code(heard), seed(), how); };
+/** What a song's text is written from: its genre's program and, if they were changed, its rules. */
+const origin = (song) => { const rules = drafts.get(`${song}/rules`) ?? ""; return { rules, key: rules ? `${song}/rules` : song, from: `${code(song.split("/")[0])}\0${rules}` }; };
+/** A song's own text, if it is at hand as it would be written now. */
+const textOf = (song) => { const { key, from } = origin(song), w = writers.get(key); return drafts.get(song) ?? (w?.from === from ? w.text : undefined); };
+/**
+ * Has what is heard be this version of a text, and gives that. (Rules make no sound: it is the song written by them.)
+ * A song that is not written out yet is heard at once from its genre's program, for it is the same; its text follows.
+ */
+function open(which, how) {
+  heard = which.replace(/\/rules$/, "");
+  const text = heard === at.name ? code(heard) : textOf(heard);
+  if (text !== undefined) return host.open(at.name, text, seed(), how);
+  const version = host.open(at.name, code(at.name), seed(), { ...how, rules: origin(heard).rules });
+  follow(version, heard).catch(() => {});
+  return version;
+}
+/** Has what plays be lit in the song's text as soon as there is one. */
+async function follow(version, song) {
+  await fetched(song);
+  const still = () => heard === song && !drafts.has(song) && (!host.now || host.now === version || host.coming === version);
+  if (!still()) return;
+  const seen = await host.look(at.name, originals.get(song), song);
+  if (!still() || !version.score) return;
+  // (Who never plays is not in the text; those who do keep their places.)
+  const { players } = version.score, place = seen.players.map((who) => players.indexOf(who));
+  Object.assign(seen, { players, tapes: seen.tapes.map((p) => place[p]), lit: seen.lit.map((r) => r.with(5, place[r[5]])) });
+  version.score = seen;
+  if (!host.now || host.now === version) show(seen);
+}
 
 // ---- The text ----
 const shown = by("shown");
@@ -89,11 +117,12 @@ function mark(line, which = heard) {
 }
 
 /** What the genre writes for a song, `{ text, rules }`: once, until the program or the rules are others. */
-function writes(song, rules = "") {
-  const [name] = song.split("/"), key = rules ? `${song}/rules` : song, from = `${code(name)}\0${rules}`;
+function writes(song, { rules, key, from }) {
+  const [name] = song.split("/");
   let w = writers.get(key);
   if (w?.from !== from) {
-    w = { from, done: host.write(name, code(name), song, rules) };
+    w = { from };
+    w.done = host.write(name, code(name), song, rules).then((all) => { w.text = all.text; return all; });
     writers.set(key, w);
     w.done.catch(() => writers.delete(key));
   }
@@ -109,11 +138,11 @@ async function fetched(which) {
   }
   if (!number) return;
   // (The rules can be looked at though no song comes of what has been made of them.)
-  const own = await writes(song), changed = drafts.get(`${song}/rules`);
+  const { from } = origin(name), own = await writes(song, { rules: "", key: song, from }), now = origin(song);
   originals.set(`${song}/rules`, own.rules);
   if (which !== song) return;
-  const { text } = changed ? await writes(song, changed) : own;
-  if (drafts.get(`${song}/rules`) === changed) originals.set(song, text);
+  const { text } = now.rules ? await writes(song, now) : own;
+  if (origin(song).from === now.from) originals.set(song, text);
 }
 
 /** Which texts there are, and what can be done with the one that is shown. */
@@ -127,7 +156,9 @@ function tabs() {
 
 /** Puts the text that is looked at on the page. */
 function lay() {
-  by("code").value = code(shows());
+  const text = code(shows());
+  by("code").value = text ?? "";
+  by("code").readOnly = text === undefined;
   by("editor").scrollTop = 0;
   tabs();
   by("which").textContent = numbered(at.name) ? WHICH[at.tab] : "";
@@ -137,16 +168,13 @@ function lay() {
 
 /** The last that was asked for: whoever comes back later than that is not wanted any more. */
 let asked = 0;
-/** Opens a song; it takes over at once. */
+/** Opens a song: it takes over at once, and its text comes when it is written. */
 async function go(name, number = 1, tab = at.tab) {
-  clearTimeout(typing); typing = 0;
-  const mine = ++asked, to = { name, number, tab };
-  let why = "";
-  // (What cannot be written out is heard from its genre's program, and that is shown.)
-  try { await fetched(shows(to)); if (tab === "rules" && numbered(name)) await fetched(`${name}/${number}`); } catch (e) { why = e.message; to.tab = drafts.has(`${name}/${number}/rules`) ? "rules" : "genre"; await fetched(name); }
+  clearTimeout(typing); clearTimeout(later); typing = 0;
+  const mine = ++asked;
+  await fetched(name);
   if (mine !== asked) return;
-  if (to.tab === "rules" && !code(shows(to))) to.tab = "song";
-  at = to;
+  at = { name, number, tab };
   history.replaceState(null, "", `#${name}/${number}`);
   by("number").value = number;
   by("number").disabled = by("next").disabled = !numbered(name);
@@ -157,10 +185,18 @@ async function go(name, number = 1, tab = at.tab) {
   document.documentElement.style.setProperty("--raised", ground[1]);
   score = null;
   lay();
-  open(why ? name : shows());
-  if (to.tab === "genre") fetched(`${name}/${number}`).then(tabs, () => {});
+  open(shows());
+  if (!numbered(name)) return;
+  let why = "";
+  try { await fetched(seed()); } catch (e) { why = e.message; }
+  if (mine !== asked) return;
+  if (code(shows()) === undefined || !code(shows())) at.tab = why ? "genre" : "song";
+  // (What is being changed already is not laid again.)
+  if (by("code").readOnly || code(shows()) !== by("code").value) lay(); else tabs();
   if (why) say(`This song cannot be written out: ${why}`, true);
 }
+/** The timer that waits until what plays has sound in hand. */
+let later = 0;
 /** Writes the next song out while this one plays, so that nobody waits for it. */
 const ahead = () => { if (numbered(at.name)) fetched(shows({ ...at, number: at.number + 1 })).catch(() => {}); };
 /** Shows the other text. What is heard goes on until one of them is changed. */
@@ -257,7 +293,8 @@ by("save").onclick = async () => {
   by("save").disabled = true;
   try {
     const name = `${at.name}-${at.number}.wav`;
-    const { chunks } = await host.whole(at.name, code(heard), seed(), (x) => { by("save").textContent = `Saving ${Math.round(x * 100)}%`; });
+    const text = await fetched(heard).then(() => code(heard), () => code(at.name));
+    const { chunks } = await host.whole(at.name, text, seed(), (x) => { by("save").textContent = `Saving ${Math.round(x * 100)}%`; });
     const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([wav(chunks, RATE)], { type: "audio/wav" })), download: name });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);

@@ -113,18 +113,31 @@ export class Host {
           else if (![m.text, m.rules].every(readable)) no(new Error("what it wrote is no text of a song"));
           else done({ text: m.text, rules: m.rules });
         }, { writes: true, rules });
-        timer = setTimeout(() => no(new Error("it never finished writing")), PATIENCE * 1000);
+        // (Nobody waits for it: the song plays meanwhile.)
+        timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
       });
     } finally { clearTimeout(timer); song?.close(); }
   }
 
-  /** Opens a version of a song. `keep` has it take over at a bar of what is heard. */
-  open(name, code, seed, { keep = false, bar = 0 } = {}) {
+  /** What a page is told of a song, without a sound of it. */
+  async look(name, code, seed) {
+    let song, timer;
+    try {
+      return await new Promise((done, no) => {
+        song = this.run(name, code, seed, (m) => { if (m.score) try { done(checked(m.score)); } catch (e) { no(e); } else if (m.fault !== undefined) no(new Error(text(m.fault, 500))); });
+        timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
+      });
+    } finally { clearTimeout(timer); song?.close(); }
+  }
+
+  /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard; `rules` are those its genre is to go by. */
+  open(name, code, seed, { keep = false, bar = 0, rules = "" } = {}) {
     if (this.coming) this.close(this.coming);
     const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, timer: 0 };
-    v.song = this.run(name, code, seed, (m) => this.heard(v, m));
+    v.song = this.run(name, code, seed, (m) => this.heard(v, m), { rules });
     this.coming = v;
     this.watch(v, "it never finished writing: is there a loop without an end?");
+    return v;
   }
 
   watch(v, why) {

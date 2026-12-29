@@ -137,9 +137,12 @@ try {
   const at = await state(); began = Date.now();
   await f.run(() => { lantern.go("trap", 3); });
   const own = await showing((x) => x.includes("written out")), wrote = Date.now() - began, playing = await until((s) => s.now > at.now);
-  check("a number is a song written out, and that is what plays", own && playing && own.includes("export default song({") && own.includes(JSON.stringify(playing.title.split(" · ")[0])), `${own?.length} characters, there after ${wrote} ms, heard after ${Date.now() - began}`);
+  check("a number is a song written out, and that is what plays", own && playing && own.includes("export default song({") && own.includes(JSON.stringify(playing.title.split(" · ")[0])), `${own?.length} characters, there after ${wrote} ms, both by ${Date.now() - began}`);
+  began = Date.now();
+  { const { now } = await state(); await f.run(() => { lantern.go("black-metal", 7); }); const s = await until((s) => s.now > now), heard = Date.now() - began; await showing((x) => x.includes('seed: "black-metal/7"')); console.log(`       a number nobody was ready for: heard after ${heard} ms, its text after ${Date.now() - began}`); await f.run(() => { lantern.go("trap", 3); }); await showing((x) => x.includes('seed: "trap/3"')); await until((x) => x.now > s.now); await wait(1500); }
+  const quiet = await state();
   await f.run(() => { const i = lantern.score.sections.findIndex((s) => s.heat === 1); document.getElementById("form").children[i].click(); });
-  await until((s) => s.now > playing.now);
+  await until((s) => s.now > quiet.now);
   await wait(1500);
   const marked = await f.run(async () => { let most = 0; for (let i = 0; i < 30; i++) { most = Math.max(most, [...CSS.highlights].filter(([name]) => /^p\d/.test(name)).reduce((n, [, h]) => n + h.size, 0)); await new Promise((r) => setTimeout(r, 40)); } return most; });
   check("what sounds is lit where it is written", marked > 0, `${marked} at once`);
