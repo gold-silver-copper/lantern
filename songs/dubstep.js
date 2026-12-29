@@ -7,10 +7,10 @@
 // sentence it has learnt to make, and in it the word it began with. That and the first
 // sentence are folded into each other, and what the growls had been saying all along
 // turns out to be the tune.
-import { song, chords, hits, join, stack, rest, notes, q } from "../music/index.js";
+import { song, chords, hits, join, stack, rest, notes, q, readKey } from "../music/index.js";
 import { ROLL, back, closing, echoes, hook, into, leave, swell } from "../music/club.js";
 import { told } from "../music/cut.js";
-import { SPEECH, fill, folded, lived, tread, word } from "../music/dubstep.js";
+import { SPEECH, fill, folded, lived, notUnder, tread, word } from "../music/dubstep.js";
 import { bell, clean, drums, epiano, flute, haze, musicbox, piano, shout, strings, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
 
 /** Whose mouths they are, how a word of theirs falls apart, and how much of it there is. */
@@ -78,6 +78,7 @@ function begun(rand) {
 export default function dubstep(chance) {
   const { kind, k, mode, life, tune: theme, way, talk, feet, low, tunes, turn } = material(chance), rand = chance.fork("stage");
   const [one, two, three] = [rand.pick(k.one), rand.pick(k.two), rand.pick(k.third)], last = talk.length - 1;
+  const key = `${rand.pick("f", "f#", "g", "g#", "a")} ${mode}`, { tonic } = readKey(key);
   /** A sentence, to each mouth what is his. */
   const throats = (line) => Object.fromEntries([one, two, three].map((who, m) => [who, line.filter((e) => e.m === m)]));
   // Under a note that is held there is room for an answer too.
@@ -144,9 +145,11 @@ export default function dubstep(chance) {
     asks: (s) => into(leave(s, 4), 4, { [two]: join(rest(2), SPEECH.ask.make({}, talk[i].line.take(2), 7)), low: rest(4) }),
     stutter: (s) => into(leave(s, 2), 2, { drums: feet[i].line.take(1 / 2).loop(1).fast(2).loop(2) }),
   };
+  /** No mouth goes under the first note of the key, and the sub not under the lowest string of a bass, 41 Hz. */
+  const lifted = (scene) => ({ ...scene, ...Object.fromEntries([[one, 24 + tonic], [two, 24 + tonic], [three, 24 + tonic], ["low", 28]].filter(([who]) => scene[who]).map(([who, lowest]) => [who, notUnder(scene[who].loop(4 * scene.bars), lowest, { key, way: scene.over })])) });
   return song({
     title: rand.pick("iron", "wet", "concrete", "seismic", "hollow", "velvet", "feral", "blind", "copper", "swollen", "tidal", "rusted", "carbon", "midnight", "granite", "electric", "slow", "gutter") + " " + rand.pick("mouth", "lift", "tongue", "engine", "floor", "molar", "thunder", "basement", "throat", "crane", "pressure", "turbine", "stairwell", "gospel", "jaw", "tectonics", "boiler", "tunnel", "hammer"),
-    kind, bpm: rand.int(...k.bpm), swing: k.swing ?? 0.5, key: `${rand.pick("d#", "e", "f", "f#", "g")} ${mode}`,
+    kind, bpm: rand.int(...k.bpm), swing: k.swing ?? 0.5, key,
     players: {
       drums: drums("heavy", { level: -2.5, press: 0.4 }),
       ...Object.fromEntries([one, two, three].map((w) => [w, wobble(w, { level: { deep: -2.5, wub: -3.5, tear: -7 }[w] ?? -5, sub: 0, goes: k.goes })])),
@@ -165,10 +168,10 @@ export default function dubstep(chance) {
     for (const [n, { name, bars }] of life.entries()) {
       const before = life.slice(0, n).filter((s) => s.name === name).length, next = life[n + 1]?.name ?? "";
       const made = [SCENES[name](before)].flat().map((s) => ({ name, over: way, ...s, bars: bars || s.bars || 8 })), scene = made.pop();
-      yield* made;
-      if (!HOT.test(next) || name === "feint" || HOT.test(name)) { yield scene; continue; }
+      yield* made.map(lifted);
+      if (!HOT.test(next) || name === "feint" || HOT.test(name)) { yield lifted(scene); continue; }
       past = rand.pick(Object.keys(LETS).filter((x) => x !== past && (x !== "tune" || scene.tune)));
-      yield LETS[past](scene);
+      yield lifted(LETS[past](scene));
     }
   });
 }

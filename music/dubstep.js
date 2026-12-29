@@ -7,7 +7,8 @@
 
 import { best } from "./compose.js";
 import { BEATEN, MOVES, RULES, grown, joined, made, size, spelled } from "./grow.js";
-import { hits, join, notes, phrase, rest, soundsAt, stack } from "./phrase.js";
+import { chordAt, hits, join, notes, phrase, rest, soundsAt, stack } from "./phrase.js";
+import { pitch, readKey } from "./song.js";
 import { least, mod, q } from "./time.js";
 
 /** Beats of a sentence, and of a word. */
@@ -219,6 +220,14 @@ export function fill(rand) {
 export const beneath = (own, mouth, flat) => own.map(({ at, dur, src }) => {
   const sung = soundsAt(mouth, at), it = sung?.dur >= dur ? sung : { degree: 1, over: !flat };
   return { at, dur, src, degree: mod(it.degree - 1, 7) + 1, ...(it.over && { over: true }), vel: 0.85 };
+});
+
+/** A bass line of octave 1 with nothing in it under `lowest` (midi), not where a note bends to either: what is goes up an octave. A buzz under some 70 Hz is heard as puffs and not as a note, and a mouth is all buzz. */
+export const notUnder = (line, lowest, { key, way }) => line.map((e) => {
+  const root = e.over ? chordAt(way, e.at)[0] : 1, oct = e.oct ?? 0;
+  // (Over a chord on six or seven a bass goes down to it: so it is performed.)
+  const at = pitch(readKey(key), e.degree + root - 1, 1 + oct - (root > 5 ? 1 : 0)) + Math.min(0, e.bend ?? 0);
+  return at < lowest ? { ...e, oct: oct + Math.ceil((lowest - at) / 12) } : e;
 });
 
 // ---- A life ----

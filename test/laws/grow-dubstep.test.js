@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hits, join, notes, rest } from "../../music/phrase.js";
 import { spelled } from "../../music/grow.js";
-import { perform, write } from "../../music/song.js";
+import { perform, readKey, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
 import { SENTENCE, SPEECH, TALK, TREAD, folded, misheard, nods, telling, tread, turnedAbout, word } from "../../music/dubstep.js";
 import dubstep, { material } from "../../songs/dubstep.js";
@@ -101,6 +101,11 @@ test("the seed and what became of it are heard together near the end, and nobody
     assert.ok(at > 0.6 && at < 0.95, `song ${n}: ${at}`);
     for (const who of ["tune", "line"]) assert.ok(s.events.some((e) => s.players[e.p] === who && e.f >= x.f && e.f < x.f + x.n), `song ${n}: ${who}`);
     for (const e of s.events) if (e.midi !== undefined) assert.ok(e.midi >= 16 && e.midi <= 108, `song ${n}, ${s.players[e.p]}: ${e.midi}`);
+    const song = write(dubstep, `dubstep/${n}`), { tonic } = readKey(song.key);
+    for (const e of s.events) {
+      const who = s.players[e.p], lowest = song.players[who].duck === 0.55 ? 24 + tonic : who === "low" ? 28 : 0;
+      assert.ok(e.midi === undefined || e.midi + Math.min(0, e.bend ?? 0) >= lowest, `song ${n}, ${who}: ${e.midi} bent by ${e.bend}, not under ${lowest}`);
+    }
     assert.ok(s.sounding > 80 * s.rate && s.sounding < 240 * s.rate, `song ${n}: ${s.sounding / s.rate} s`);
   }
 });
