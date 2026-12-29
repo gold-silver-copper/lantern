@@ -1,8 +1,10 @@
 # The violin family and the erhu: what was read, and what came of it
 
 Everything here was opened: read through, or searched for the parts named. "Tried" means
-built, and dropped: what it scored is at the end. The players are as they were before this was read, but for the erhu's
-box, which is on trial.
+built, and dropped: what it scored is at the end. The players are as they were before this was read.
+
+**Not decided: the erhu's measured box**, on the branch `inst/erhu`. What is missing is its score on the kept notes: Zenodo
+refused the recordings to the Lab (403). With them, `node test/lab/bowed/erhu.js OTHER` there says whether it passes.
 
 ## Sources
 
@@ -64,7 +66,7 @@ little more near 380 and 750 Hz. *Tried:* the mute's two small hills and how muc
 **W. Long and others.** Use of scanning laser technology to obtain the erhu vibroacoustic (Bull. Transilvania Univ. Braşov II, 15, 2022).
 <https://webbut.unitbv.ro/index.php/Series_II/article/download/2840/2523>
 An erhu's skin: the box's air at 120 Hz, the skin's modes at 820, 1570, 1870, 2080 and 2220 Hz, a thicket over 2.4 kHz.
-*Used:* to check the erhu's box fitted to recordings, which has its hill from 1.5 to 1.9 kHz. (The curve before was a guess and had a hole there.)
+*Used:* to check the erhu's box fitted to recordings (not in yet), which has its hill from 1.5 to 1.9 kHz. (The curve in use is a guess and has a hole there.)
 
 **S. Hu and others.** Influence of string register locations on vibratos among violoncellists (arXiv 2512.18162, 2025).
 <https://arxiv.org/abs/2512.18162>
@@ -86,7 +88,7 @@ Not read, because their sites ask that no machine does: Demoucron's thesis and o
 
 ## Recordings
 
-Fitted to: University of Iowa (1997; for the violin 2012 too), and the training half of ErhuPT (CC BY,
+Fitted to: University of Iowa (1997; for the violin 2012 too), and, for the box not in yet, the training half of ErhuPT (CC BY,
 <https://zenodo.org/records/4320991>). Tuned by: VSCO 2 CE (CC0). **Kept back, never fitted to:** TinySOL (CC BY,
 <https://zenodo.org/records/3685367>), violin, viola, cello and contrabass from soft to loud; the
 test half of ErhuPT, another player and instrument.
