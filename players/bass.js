@@ -58,11 +58,11 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
  * What a wobble is made of: how much of it is pushed sine (`fm`) or saw, how far
  * and how rough the push, the mouth's filter shut and open, the drive and how
  * much of that folds over, the vowel shut and open, and the filter that closes
- * on it all.
+ * on it all. (`octave`: over its sub. Under some 70 Hz a buzz is no note any more, but puffs.)
  */
 const WUBS = {
   // Round and low: the filter does the talking.
-  deep: { fm: 0.1, ratio: 1, back: 0, push: [0, 0.8], cut: [95, 1500], res: 1.9, drive: 1.8, fold: 0, talk: 0.15, vowel: [[320, 520], [760, 1100]], shut: [140, 3200], ring: 1, octave: 0, apart: 9, open: 0.6 },
+  deep: { fm: 0.1, ratio: 1, back: 0, push: [0, 0.8], cut: [95, 1500], res: 1.9, drive: 1.8, fold: 0, talk: 0.15, vowel: [[320, 520], [760, 1100]], shut: [140, 3200], ring: 1, octave: 1, apart: 9, open: 0.6 },
   // A wub as one hums it.
   wub: { fm: 0.05, ratio: 1, back: 0, push: [0, 1], cut: [130, 4200], res: 2.3, drive: 2.6, fold: 0.05, talk: 0.45, vowel: [[320, 740], [780, 1300]], shut: [140, 9000], ring: 1.4, octave: 1, apart: 14, open: 0.9 },
   // It says "yoi": the second resonance runs up while the first stays.
@@ -70,27 +70,27 @@ const WUBS = {
   // Throat and metal.
   growl: { fm: 0.68, ratio: 1, back: 0.95, push: [0.5, 4.4], cut: [190, 6800], res: 0.9, drive: 3.8, fold: 0.5, talk: 0.75, vowel: [[380, 780], [820, 1800]], shut: [150, 12000], ring: 1.8, octave: 1, apart: 12, open: 1.7 },
   // Short, square and hollow: riddim.
-  bark: { fm: 0.3, ratio: 0.5, back: 0.2, push: [0.6, 2.2], cut: [170, 3400], res: 3.4, drive: 3.4, fold: 0.35, talk: 0.9, vowel: [[520, 900], [1150, 1500]], shut: [220, 5200], ring: 2.4, octave: 1, apart: 7, open: 1 },
+  bark: { fm: 0.3, ratio: 2, back: 0.2, push: [0.6, 2.2], cut: [170, 3400], res: 3.4, drive: 3.4, fold: 0.35, talk: 0.9, vowel: [[520, 900], [1150, 1500]], shut: [220, 5200], ring: 2.4, octave: 1, apart: 7, open: 1 },
   // Two vowels, further apart than anybody's.
   talk: { fm: 0.35, ratio: 1, back: 0.5, push: [0.4, 2.6], cut: [240, 6200], res: 1.2, drive: 3, fold: 0.15, talk: 1.5, vowel: [[290, 800], [2200, 1150]], shut: [260, 8000], ring: 1.2, octave: 1, apart: 10, open: 1 },
   // A brass section of one.
   horn: { fm: 0.15, ratio: 1, back: 0.2, push: [0.2, 1.6], cut: [260, 5200], res: 1.1, drive: 2.4, fold: 0.1, talk: 0.8, vowel: [[430, 620], [900, 1250]], shut: [420, 6500], ring: 1, octave: 1, apart: 16, open: 1.6 },
   // A pipe somebody hums into.
-  hollow: { fm: 0.6, ratio: 0.5, back: 0, push: [0.3, 1.8], cut: [160, 2600], res: 4, drive: 2, fold: 0, talk: 0.7, vowel: [[260, 480], [620, 900]], shut: [180, 3800], ring: 2.6, octave: 1, apart: 6, open: 0.7 },
+  hollow: { fm: 0.6, ratio: 2, back: 0, push: [0.3, 1.8], cut: [160, 2600], res: 4, drive: 2, fold: 0, talk: 0.7, vowel: [[260, 480], [620, 900]], shut: [180, 3800], ring: 2.6, octave: 1, apart: 6, open: 0.7 },
   // Sheet metal: a ratio that is none.
   metal: { fm: 0.95, ratio: 3.53, back: 0.7, push: [0.6, 5.5], cut: [500, 11000], res: 0.8, drive: 3.6, fold: 0.6, talk: 0.35, vowel: [[900, 1500], [2300, 3600]], shut: [420, 15000], ring: 1.4, octave: 0, apart: 13, open: 1.4 },
   // A station that is nearly in tune.
   radio: { fm: 0.5, ratio: 1.01, back: 1.2, push: [0.8, 3.5], cut: [700, 3600], res: 1.8, drive: 5, fold: 0.4, talk: 0.9, vowel: [[800, 1100], [1900, 2500]], shut: [900, 3400], ring: 1.8, octave: 1, apart: 5, open: 0.8 },
   // Heard from under a lake.
-  water: { fm: 0.3, ratio: 2, back: 0.1, push: [0, 2.4], cut: [90, 900], res: 5, drive: 1.6, fold: 0, talk: 0.5, vowel: [[240, 420], [500, 800]], shut: [130, 1500], ring: 3, octave: 1, apart: 12, open: 0.9 },
+  water: { fm: 0.3, ratio: 2, back: 0.1, push: [0, 2.4], cut: [180, 1300], res: 5, drive: 1.6, fold: 0, talk: 0.5, vowel: [[240, 420], [500, 800]], shut: [260, 2000], ring: 3, octave: 1, apart: 12, open: 0.9 },
   // A grinder that has met something hard.
-  grind: { fm: 0.75, ratio: 0.5, back: 1.5, push: [1.2, 5], cut: [300, 7800], res: 1, drive: 5.4, fold: 0.85, talk: 0.5, vowel: [[500, 760], [1300, 2000]], shut: [260, 10000], ring: 1.6, octave: 1, apart: 15, open: 1.2 },
+  grind: { fm: 0.75, ratio: 1, back: 1.5, push: [1.2, 5], cut: [300, 7800], res: 1, drive: 5.4, fold: 0.85, talk: 0.5, vowel: [[500, 760], [1300, 2000]], shut: [260, 10000], ring: 1.6, octave: 1, apart: 15, open: 1.2 },
   // Short and round: a bass that is plucked.
-  pluck: { fm: 0.4, ratio: 1, back: 0.3, push: [0.1, 3], cut: [120, 3800], res: 1.6, drive: 2, fold: 0, talk: 0.2, vowel: [[380, 700], [900, 1400]], shut: [140, 6000], ring: 1.2, octave: 0, apart: 8, open: 1.2 },
+  pluck: { fm: 0.4, ratio: 1, back: 0.3, push: [0.1, 3], cut: [120, 3800], res: 1.6, drive: 2, fold: 0, talk: 0.2, vowel: [[380, 700], [900, 1400]], shut: [140, 6000], ring: 1.2, octave: 1, apart: 8, open: 1.2 },
   // Wide and slow: many colours of one chord.
   colour: { fm: 0.55, ratio: 2, back: 0.35, push: [0.3, 2.6], cut: [400, 8200], res: 1.4, drive: 2.2, fold: 0.12, talk: 0.9, vowel: [[420, 850], [1300, 2300]], shut: [380, 11000], ring: 1.6, octave: 2, apart: 22, open: 0.8 },
   // Everything at once.
-  tear: { fm: 0.85, ratio: 1.5, back: 1.35, push: [1.6, 6.5], cut: [420, 9500], res: 0.8, drive: 5, fold: 0.75, talk: 0.6, vowel: [[600, 1000], [1500, 2700]], shut: [380, 14000], ring: 1.2, octave: 1, apart: 19, open: 1.2 },
+  tear: { fm: 0.85, ratio: 2, back: 1.35, push: [1.6, 6.5], cut: [420, 9500], res: 0.8, drive: 5, fold: 0.75, talk: 0.6, vowel: [[600, 1000], [1500, 2700]], shut: [380, 14000], ring: 1.2, octave: 1, apart: 19, open: 1.2 },
 };
 
 /** Clipped, and more and more of it folded over instead. */
@@ -114,7 +114,7 @@ class Throat {
     const top = 0.55 + 0.45 * hot;
     const c = Math.min(at(w.cut, mouth) * (mouth > 0.3 ? top : 1), 15000);
     this.cut[0].set(c, 0.6); this.cut[1].set(c, w.res);
-    this.vowel[0].set(at(w.vowel[0], mouth), 5); this.vowel[1].set(at(w.vowel[1], mouth), 6.5);
+    this.vowel[0].set(at(w.vowel[0], mouth), 3); this.vowel[1].set(at(w.vowel[1], mouth), 5.5);
     const s = Math.min(at(w.shut, mouth) * top, 16000);
     this.shut[0].set(s, 0.6); this.shut[1].set(s, w.ring);
     this.push = (w.push[0] + (w.push[1] - w.push[0]) * mouth) / 6.283;
