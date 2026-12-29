@@ -142,7 +142,7 @@ class Blower {
     this.next = null; this.now = null; this.old = null; this.blend = 1; this.b0 = 0; this.f0 = 0; this.g0 = 0; this.d0 = 0; this.still = 0;
   }
   /** The next note: `tied` goes on from the one before, on the same breath. */
-  play(e, tied, after = 0) { this.next = { e, tied, wait: Math.round((after + this.late * (1 + 0.4 * this.noise.next())) * this.rate) }; }
+  play(e, tied, after = 0) { this.next = { e, tied: tied && !!this.now, wait: Math.round((after + this.late * (1 + 0.4 * this.noise.next())) * this.rate) }; }
   begin({ e, tied }) {
     const { kind, rate, noise } = this, f = hz(e.midi);
     const key = Math.round(e.midi * 2) / 2;

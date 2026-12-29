@@ -27,8 +27,8 @@ export function view(score) {
   }
   lit.sort((a, b) => a[0] - b[0]);
   return {
-    title: score.title, kind: score.kind, bpm: score.bpm, key: score.key, rate: score.rate, bars: score.bars, at: score.at,
-    frames: score.frames, sounding: score.sounding, players: score.players, texts, lit,
+    title: score.title, kind: score.kind, bpm: score.bpm, key: score.key, at: score.at,
+    frames: score.frames, players: score.players, texts, lit,
     tapes: [...new Set(score.events.filter((e) => e.tape).map((e) => e.p))],
     sections: score.sections.map(({ name, bar, bars, heat }) => ({ name, bar, bars, heat })),
   };
