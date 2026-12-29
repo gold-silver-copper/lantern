@@ -27,11 +27,11 @@ function heard(file) {
   const { stdout } = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-f", "f32le", "-ac", "1", "-ar", String(RATE), "-"], { maxBuffer: 2 ** 29 });
   return new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + (stdout.length & ~3)));
 }
-/** How unlike a note of `midi` it is, and what it is nearest to: how little like itself after one period of that, less how little after half of one. */
+/** How unlike a note of `midi` it is, and what it is nearest to: how little like itself after one period of that, less how little after a part of one. */
 function unlike(x, midi) {
   const n = 6000, at = Math.min(x.length >> 2, Math.max(0, x.length - 9000)), off = (t) => { let [e, all] = [0, 1e-12]; for (let i = at; i < at + n; i++) { const [a, b] = [x[i] ?? 0, x[i + t] ?? 0]; e += (a - b) ** 2; all += a * a + b * b; } return e / all; };
   let [whole, half, near] = [2, 2, midi];
-  for (let c = -80; c <= 80; c += 8) { const t = RATE / (440 * 2 ** ((midi - 69 + c / 100) / 12)); const e = off(Math.round(t)); if (e < whole) { whole = e; near = midi + c / 100; } half = Math.min(half, off(Math.round(t / 2))); }
+  for (let c = -80; c <= 80; c += 8) { const t = RATE / (440 * 2 ** ((midi - 69 + c / 100) / 12)); const e = off(Math.round(t)); if (e < whole) { whole = e; near = midi + c / 100; } for (const k of [2, 3, 5]) half = Math.min(half, off(Math.round(t / k))); }
   return { off: whole - 0.5 * Math.min(1, half), midi: near };
 }
 /** One note out of a run of 1997, cut where it is loud, and its long tail left out. */
@@ -40,14 +40,15 @@ async function out(dir, run, midi) {
   if (existsSync(file)) return file;
   const x = heard(await fetched(`MIS/Strings/${dir}/${run}.aiff`, join(here, "old", `${run}.aiff`)));
   const n = 480, level = Float64Array.from({ length: Math.floor(x.length / n) }, (_, i) => { let e = 0; for (let k = 0; k < n; k++) e += x[i * n + k] ** 2; return 10 * Math.log10(e / n + 1e-12); });
-  const least = Float64Array.from(level).sort()[Math.floor(level.length * 0.9)] - 30;
+  // (Over the tape's own noise, where that is near: a soft bass is hardly over it.)
+  const all = level.filter((v) => v > -100).sort(), at = (p) => all[Math.floor(all.length * p)], least = Math.max(at(0.9) - 30, at(0.04) + 6);
   let best = null;
   for (let i = 0; i < level.length; i++) {
     if (level[i] < least) continue;
     let j = i, last = i;
     for (; j < level.length && j - last < 20; j++) if (level[j] > least) last = j;
-    if (last - i > 60) {
-      const y = x.subarray(Math.max(0, i - 10) * n, Math.min(level.length, last + 60) * n), { off } = unlike(y, midi);
+    if (last - i > 100) {
+      const y = x.subarray(Math.max(0, i - 2) * n, Math.min(level.length, last + 60) * n), { off } = unlike(y, midi);
       if (!best || off < best.off) best = { off, y };
     }
     i = j;

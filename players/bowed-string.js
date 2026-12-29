@@ -6,11 +6,15 @@
 // that makes it a bow is in when and how it lets go, so that is what is played
 // here, one letting go after the other: a start lets go twice a period or more
 // until the string has settled, no two periods are quite as long, a harder bow
-// makes the corner sharper, and the rosin hisses while the string slides.
+// makes the corner sharper, and the rosin hisses while the string slides. The hair lies
+// at a place: partials with a node there it hardly moves, those between it moves more,
+// and as the bow wanders, they come and go.
 
 import { Noise, clamp } from "./dsp.js";
 
 const LATE = 2;
+/** How much of a partial is missing where the bow lies on its node (the rest is what the hair's width leaves). */
+const NODE = 0.3;
 /** A step made round over four samples (the integral of a cubic B-spline), less the step. */
 function round(x) {
   const a = x < 0 ? -x : x;
@@ -28,17 +32,19 @@ export class Bowed {
     this.phase = 0.5; this.fell = 0; this.next = 1; this.half = 0; this.left = 1;
     this.y1 = this.y2 = 0; this.n1 = 0; this.slides = 0;
     this.amp = 0; this.step = 0.01; this.open1 = this.open2 = 0.5;
-    // What a hand sets: hz, how loud, how sharp the corner is (Hz), how rough the start still is, the rosin.
-    this.hz = 200; this.loud = 0; this.corner = 4000; this.rough = 0; this.hiss = 0.01; this.uneven = 0.001;
+    // What a hand sets: hz, how loud, how sharp the corner is (Hz), how rough the start still is, the rosin, and how hard the hair has just come down.
+    this.hz = 200; this.loud = 0; this.corner = 4000; this.rough = 0; this.hiss = 0.01; this.uneven = 0.001; this.place = 0.11; this.tap = 0;
+    this.past = new Float64Array(2048); this.now = 0; this.was = 0.11;
   }
   /** From where its hand was to where it is, over the samples from `from` to `to`, added to `out`. */
   run(out, from, to) {
-    const { soon, noise, rate, uneven, rough, hiss } = this;
+    const { soon, noise, rate, uneven, rough, hiss, past } = this;
     const n = to - from;
     const toStep = this.hz / rate, more = (toStep - this.step) / n, louder = (this.loud - this.amp) / n;
     const a1 = 1 - Math.exp((-6.2832 * clamp(this.corner, 60, rate * 0.4)) / rate), a2 = 1 - Math.exp((-6.2832 * clamp(this.corner * 1.9, 60, rate * 0.45)) / rate);
-    const dies = 1 - clamp(9 * toStep, 0.001, 0.2);
-    let { phase, fell, next, half, left, y1, y2, n1, slides, amp, step, at } = this;
+    const fades = Math.exp(-1 / (0.006 * rate)), dies = 1 - clamp(9 * toStep, 0.001, 0.2);
+    const moves = (this.place - this.was) / n;
+    let { phase, fell, next, half, left, y1, y2, n1, slides, amp, step, at, was, now, tap } = this;
     for (let i = from; i < to; i++) {
       step += more; amp += louder; phase += step;
       if (half && phase >= half) {
@@ -60,20 +66,23 @@ export class Bowed {
         if (turn > 64) { phase -= 64; fell -= 64; next -= 64; if (half) half -= 64; }
       }
       const saw = phase - fell - 0.5;
-      const j = (at + 6) & 7;
-      soon[j] += saw;
       // (Two samples late, so that a step can be round before it falls.)
-      const k = (at + 4) & 7;
-      const late = soon[k]; soon[k] = 0;
+      soon[(at + LATE) & 7] += saw;
+      const late = soon[at]; soon[at] = 0;
+      past[now] = late; was += moves;
+      const back = Math.min(2040, was / step), whole = back | 0, there = past[(now - whole) & 2047];
+      const other = there + (past[(now - whole - 1) & 2047] - there) * (back - whole);
+      now = (now + 1) & 2047;
       slides *= dies;
       n1 = noise.next();
-      const x = (late + n1 * hiss * (0.35 + slides)) * amp;
+      const x = (late - NODE * other + n1 * hiss * (0.35 + slides)) * amp + n1 * tap;
+      tap *= fades;
       y1 += (x - y1) * a1; y2 += (y1 - y2) * a2;
       out[i] += y2;
       at = (at + 1) & 7;
     }
     this.phase = phase; this.fell = fell; this.next = next; this.half = half; this.left = left; this.at = at;
-    this.y1 = y1; this.y2 = y2; this.n1 = n1; this.slides = slides; this.amp = this.loud; this.step = toStep;
+    this.y1 = y1; this.y2 = y2; this.n1 = n1; this.slides = slides; this.amp = this.loud; this.step = toStep; this.now = now; this.tap = tap; this.was = this.place;
   }
 }
 
