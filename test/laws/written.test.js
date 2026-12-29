@@ -37,7 +37,7 @@ test("a text written out from a text is that text", async () => {
 });
 
 test("what no song says yet can be written too", async () => {
-  const tune = notes`5:3/2~ 6:1/2_ 1+3+8:2%33 | ^1:1>-2 3#7:1 -:1 2b,:1*3@bite`;
+  const tune = notes`5:3/2~ 6:1/2_ 1+3+8:2%33 | ^1:1>-2 3#7:1 -:1 2b,:1*3@pizz`;
   await again(one({ x: tune, d: hits({ kick: "a-b-", hat: "x-3-" }, 1 / 4, { a: 41, b: "20'3.5 - 90,12" }) }));
   await again(one({ x: tune.means("aches"), over: chords`i7:3/2 -:1/2 VI:2 | iv v` }, { x: violin(), d: drums() }));
   await again(one({ x: tune.how({ rock: [0, 1, 0.3] }) }, { x: violin() }));
