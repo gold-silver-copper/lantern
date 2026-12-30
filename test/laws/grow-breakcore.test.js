@@ -84,7 +84,8 @@ test("whatever a knife does to whatever it is given, it is still pieces of tape"
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
 const SONGS = Array.from({ length: 100 }, (_, i) => {
   const seed = `breakcore/${i + 1}`, made = write(breakcore, seed), rand = random(seed), about = decided(rand);
-  return { seed, name: about.k.name, ...lives(rand.fork("lives"), about), score: perform(made), ways: [...made.form()].map((s) => s.over) };
+  const form = [...made.form()], home = form.find((s) => s.name === about.k.name);
+  return { seed, name: about.k.name, rhythm: home.bed.events.map((e) => e.at).join(), ...lives(rand.fork("lives"), about), score: perform(made), ways: form.map((s) => s.over) };
 });
 
 test("every step can be followed", () => {
@@ -204,4 +205,29 @@ test("the bass never spends half a beat a semitone from the root", () => {
     }
   }
   assert.equal(faults.length, 0, faults.join("\n"));
+});
+
+test("a band does not repeat a take, and 36 songs apart only one part can be the same", () => {
+  const all = Array.from({ length: 108 }, (_, i) => decided(random(`breakcore/${i + 1}`)).k);
+  const beat = (k) => JSON.stringify([k.splice, k.kick, k.feet?.events.map((e) => [e.at, e.dur, e.degree, e.oct])]);
+  for (const [i, a] of all.entries()) for (let j = i + 1; j < all.length; j++) {
+    const b = all[j];
+    if (a.name !== b.name) continue;
+    const same = [beat(a) === beat(b), a.route === b.route, a.tune === b.tune && a.bed === b.bed && a.other === b.other && a.guests.join() === b.guests.join()];
+    if (j < 36) assert.ok(!same[0] || a.route.split(" |")[0] !== b.route.split(" |")[0], `${a.name} repeats its opening and beat`);
+    assert.ok(same.filter(Boolean).length <= (j - i === 36 ? 1 : 2), `${a.name} ${i + 1} and ${j + 1}: beat, route, voices: ${same}`);
+  }
+});
+
+test("in the first 36, no two breaks have the same strokes and chord rhythm", () => {
+  const seen = new Map();
+  for (const { seed, knives, rhythm } of SONGS.slice(0, 36)) {
+    const strokes = [...knives[0].heard].map(([at, what]) => `${at}:${[...what].sort()}`), key = `${strokes}/${rhythm}`;
+    assert.ok(!seen.has(key), `${seed} repeats ${seen.get(key)}`);
+    seen.set(key, seed);
+  }
+});
+
+test("the break comes in within ten seconds", () => {
+  for (const { seed, score } of SONGS) assert.ok(score.events.some((e) => e.tape && e.f < 10 * score.rate), seed);
 });
