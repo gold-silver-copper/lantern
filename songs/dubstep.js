@@ -37,9 +37,9 @@ const KINDS = {
   // Almost nothing, very low.
   deep: {
     goes: [
-      "under climb drop drop calm climb4? drop turned turned all says ash",
-      "under climb4 drop drop drop calm4 climb4 turned all says turned ash",
-      "under climb4 drop drop calm climb drop turned turned all says ash",
+      "under4 climb4 drop drop calm4 climb4? drop turned turned all says ash",
+      "under4 climb4 drop drop drop calm4 climb4 turned all says turned ash",
+      "under4 climb4 drop drop calm4 climb4 drop turned turned all says ash",
     ],
     bpm: [138, 141], swing: 0.56, one: ["deep", "water"], two: ["wub", "hollow", "pluck"], third: ["yoi", "talk"], lips: "round", sparse: true,
     says: { teeth: 0.1, threes: 0.1, air: 0.25, wobs: [1, 2, 3] }, busy: 0.12, ways: [chords`i7 | iv7 | i7 | v7`, chords`i9 | VI7 | iv7 | i9`, chords`i7 | i7 | II | i7`],

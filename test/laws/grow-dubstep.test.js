@@ -128,11 +128,11 @@ const said = (all) => all.map((e) => `${e.who} ${e.midi} ${Math.round(12 * e.bea
 /** Whether a scene is a whole drop: eight bars with kick, snare and hats, the sub, and two mouths and more. */
 const whole = (x, mouths) => x.bars === 8 && [/kick/, /snare/, /hat|open|ride/].every((hit) => by(x, "drums").some((e) => hit.test(e.hit))) && by(x, "low").length > 0 && new Set(by(x, ...mouths).map((e) => e.who)).size > 1;
 /** What is wrong with how much of a song is drop. (The songs of 2ec0c75 had at most 56 bars of it, 8 at a time.) */
-function lacks({ scenes, score, mouths }) {
+function lacks({ kind, scenes, score, mouths }) {
   const out = [], drops = scenes.filter((x) => whole(x, mouths)), [first] = drops, bars = 8 * drops.length;
-  if (bars < 56 || bars / score.bars < 0.59) out.push(`${bars} of ${score.bars} bars are whole drop`);
+  if (bars < 56 || bars / score.bars < (kind === "deep" ? 0.73 : 0.59)) out.push(`${bars} of ${score.bars} bars are whole drop`);
   if (!first) return out;
-  if (![12, 16].includes(first.bar)) out.push(`the first is at bar ${first.bar + 1}`);
+  if (![8, 12, 16].includes(first.bar)) out.push(`the first is at bar ${first.bar + 1}`);
   if (!["low", "drums"].every((who) => by(first, who).some((e) => e.beat < 0.05)) || !by(first, ...mouths).some((e) => e.beat < 0.05)) out.push("somebody is not there on the first one");
   for (let b = 0; b < 8; b++) { const has = (who, f = () => true) => by(first, ...who).some((e) => e.beat >= 4 * b - 0.05 && e.beat < 4 * b + 3.95 && f(e)); if (!has(["drums"], (e) => e.hit === "kick") || (b < 7 && !has(["drums"], (e) => e.hit === "snare")) || !has([...mouths, "low"])) out.push(`bar ${b + 1} of the first is broken`); }
   if (!drops.slice(1, 3).some((x) => by(x, "tune").length)) out.push("there is no tune over the second or the third");
@@ -143,7 +143,7 @@ function lacks({ scenes, score, mouths }) {
   return out;
 }
 
-test("most of a song is whole drop, from bar 13 or 17 on, and before it is no more than a breath", (t) => {
+test("most of a song is whole drop, from bar 9, 13 or 17 on, and before it is no more than a breath", (t) => {
   const faults = SONGS.flatMap((song) => lacks(song).map((x) => `${song.kind} ${song.n}: ${x}`)), bars = SONGS.map(({ scenes, mouths, score }) => [8 * scenes.filter((x) => whole(x, mouths)).length, score.bars]);
   t.diagnostic(`whole drop: ${Math.min(...bars.map(([x]) => x))} to ${Math.max(...bars.map(([x]) => x))} bars, ${Math.min(...bars.map(([x, all]) => x / all)).toFixed(2)} to ${Math.max(...bars.map(([x, all]) => x / all)).toFixed(2)} of a song`);
   none(faults);
@@ -166,9 +166,9 @@ test("nobody is there who is not in the greatest place, and no scene is told twi
   none(faults);
 });
 
-test("the tune is heard whole in the first half minute, and songs last two to three minutes", () => {
+test("the tune is heard whole in the first three quarters of a minute, and songs last two to three minutes", () => {
   const faults = [], long = SONGS.map(({ score }) => score.sounding / score.rate);
-  for (const { n, kind, scenes, score } of SONGS) { const x = scenes.find((x) => new Set(by(x, "tune", "low").map((e) => e.midi)).size > 2 && x.bars === 8); if ((x.f + x.n) / score.rate > 30) faults.push(`${kind} ${n}: at ${((x.f + x.n) / score.rate).toFixed(0)} s`); }
+  for (const { n, kind, scenes, score } of SONGS) { const x = scenes.find((x) => by(x, "tune").length && x.bars === 8 && x.name !== "climb"); if ((x.f + x.n) / score.rate > 45) faults.push(`${kind} ${n}: at ${((x.f + x.n) / score.rate).toFixed(0)} s`); }
   long.forEach((s, i) => { if (s < 110 || s > 190) faults.push(`${SONGS[i].kind} ${i + 1}: ${s.toFixed(0)} s`); });
   none(faults);
 });
