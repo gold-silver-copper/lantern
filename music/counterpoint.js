@@ -481,10 +481,11 @@ export function loom(rand, seats, meter = 4) {
      */
     weave(k, { roots, each = 1, given = {}, free = [], loose = [], rhythm, held = 0.4, width = 12 }) {
       const { root, chord } = over(k, roots, each), lines = { ...given }, was = { ...last };
+      const seamed = (name) => [{ at: -1, long: 1, midi: was[name] }, ...lines[name]];
       for (const name of [floor, ...names].filter((n, i, all) => free.includes(n) && all.indexOf(n) === i)) {
         const own = lines[name] ?? [], others = names.filter((n) => lines[n] && n !== name).map((n) => lines[n]);
         // What stood in each as this begins: parallels are heard over a seam too.
-        const heard = Object.fromEntries(names.filter((n) => lines[n]).map((n) => [n, [{ at: -1, long: 1, midi: was[n] }, ...lines[n]]]));
+        const heard = Object.fromEntries(names.filter((n) => lines[n]).map((n) => [n, seamed(n)]));
         const { from, ...where } = place(name, k, chord, heard);
         const line = against(rand, [...where.higher, ...where.lower], rhythm(name, others, Math.round(own.length && ends(own))), { ...where, from: own.at(-1)?.midi ?? from, width, holds: true });
         lines[name] = [...own, ...(name === floor ? line : suspended(rand, line, others, held))];
@@ -495,7 +496,7 @@ export function loom(rand, seats, meter = 4) {
       const own = [...names].reverse().filter((n) => free.includes(n) || loose.includes(n));
       for (const name of [...own, ...own]) {
         const [low, high] = seats[name].range, from = !loose.includes(name) && given[name]?.length ? ends(given[name]) : 0;
-        lines[name] = mended(lines[name], names.filter((n) => lines[n] && n !== name).map((n) => lines[n]), { scale, rests, low, high, from });
+        lines[name] = mended(seamed(name), names.filter((n) => lines[n] && n !== name).map(seamed), { scale, rests, low, high, from }).slice(1);
       }
       for (const name of names) if (lines[name]) last[name] = lines[name].at(-1).midi;
       return lines;
