@@ -20,7 +20,7 @@ const MOST = { bars: 512, sections: 128, events: 100000, players: 16 };
 /** Seconds the last sounds ring on for. */
 const TAIL = 5;
 
-const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace", "ride"]);
+const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace"]);
 
 export function readKey(text) {
   const [tonic, mode = "minor"] = String(text).toLowerCase().split(/\s+/);
@@ -104,7 +104,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   };
 
   for (const said of made.form({ rand: random(`${made.seed}/form`) })) {
-    const { bars = 4, name = "", over = null, sweep = {}, gap = 0, pace = 1, ride = 0 } = said, heat = Math.round(100 * (said.heat ?? 0.7)) / 100;
+    const { bars = 4, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said, heat = Math.round(100 * (said.heat ?? 0.7)) / 100;
     const key = readKey(said.key ?? made.key);
     const where = `section ${sections.length + 1}${name && ` (${name})`}`;
     if (!Number.isInteger(bars) || bars < 1) throw new RangeError(`${where}: ${bars} bars`);
@@ -116,9 +116,6 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     if (over && !(over instanceof Phrase)) throw new TypeError(`${where}: "over" wants chords`);
     const [paceFrom, paceTo] = [pace].flat().length === 2 ? pace : [pace, pace];
     if (!(paceFrom >= 0.25 && paceFrom <= 4 && paceTo >= 0.25 && paceTo <= 4)) throw new RangeError(`${where}: a pace goes from 0.25 to 4, not ${pace}`);
-    // (How far the whole of it is held back, in dB, or from how far to how far: what comes later has room to be greater.)
-    const rides = [ride].flat().length === 2 ? ride : [ride, ride];
-    if (!rides.every((x) => x >= -24 && x <= 0)) throw new RangeError(`${where}: a ride goes from -24 to 0 dB, not ${ride}`);
     const start = q(meter * bar);
     const len = q(meter * bars);
     map.push({ beat: meter * bar, beats: meter * bars, f: begins, from: paceFrom, to: paceTo });
@@ -169,7 +166,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
         if (events.length > MOST.events) throw new RangeError(`more than ${MOST.events} events`);
       }
     });
-    sections.push({ name, bar, bars, heat, sweep, ride: rides, f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
+    sections.push({ name, bar, bars, heat, sweep, f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
     begins = ends;
     bar += bars;
     if (bar > MOST.bars) throw new RangeError(`a song of more than ${MOST.bars} bars`);

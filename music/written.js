@@ -668,9 +668,9 @@ export function written(song) {
 
   const field = (name, value) => (name === value ? name : `${name}: ${value}`);
   const told = sections.map((s, i) => {
-    const { name = "", bars, heat = 0.7, key, sweep, gap, pace, ride } = s, own = jobs.filter((job) => job.i === i);
+    const { name = "", bars, heat = 0.7, key, sweep, gap, pace } = s, own = jobs.filter((job) => job.i === i);
     const moves = Object.entries(sweep ?? {}).filter(([who]) => playing.includes(who));
-    const all = [`name: ${JSON.stringify(name)}`, `bars: ${bars}`, `heat: ${hundredths(heat) / 100}`, key && key !== song.key && `key: ${JSON.stringify(key)}`, pace !== undefined && `pace: ${literal(pace)}`, gap && `gap: ${beats(gap)}`, ride && `ride: ${literal(ride)}`, moves.length && `sweep: ${literal(Object.fromEntries(moves))}`, ...own.map(({ who, node }) => field(who, text(node)))].filter(Boolean);
+    const all = [`name: ${JSON.stringify(name)}`, `bars: ${bars}`, `heat: ${hundredths(heat) / 100}`, key && key !== song.key && `key: ${JSON.stringify(key)}`, pace !== undefined && `pace: ${literal(pace)}`, gap && `gap: ${beats(gap)}`, moves.length && `sweep: ${literal(Object.fromEntries(moves))}`, ...own.map(({ who, node }) => field(who, text(node)))].filter(Boolean);
     // As much in a row as one takes in at a glance.
     const rows = [[]];
     for (const x of all) { if (rows.at(-1).length && (x.includes("\n") || rows.at(-1).join(", ").length + x.length > 100 || rows.at(-1).at(-1).includes("\n"))) rows.push([]); rows.at(-1).push(x); }
