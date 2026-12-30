@@ -15,7 +15,8 @@ import { best, RHYTHMS } from "./compose.js";
 import { RULES, grown, joined, singable, unlike } from "./grow.js";
 import { ownRules } from "./rules.js";
 import { floor, feet, plaint } from "./heavy.js";
-import { chordAt, hits, join, notes, rest, riff, stack } from "./phrase.js";
+import { chordAt, hits, join, notes, rest, riff, soundsAt, stack } from "./phrase.js";
+import { SCALES } from "./song.js";
 import { least, mod, q } from "./time.js";
 
 // ---- Text ----
@@ -259,8 +260,8 @@ export function reworked(...lives) {
 /** Whether a rule only takes away or makes heavier, as those of a breakdown do. */
 const heavy = ({ to }) => !JSON.stringify(to).match(/"(stutters|frets|hurries|pulls|loses|begins|asks)"/);
 /**
- * The same ideas in other hands, under the same names, so that what the riff has the habit
- * of the others take up: how a hand on a plate does it, and how a clean guitar.
+ * The same ideas in another hand, under the same names, so that what the riff has the habit
+ * of a hand on a plate takes up.
  */
 export const PLATES = [
   { name: "waits one longer", from: "?x", to: ["late", "?x", 1 / 2] },
@@ -274,19 +275,6 @@ export const PLATES = [
   { name: "learns a note", from: "?x", to: ["both", "?x", ["again", "?x", ["one of", 3 / 4, 3 / 2, 5 / 2]]] },
   { name: "pushes an accent", from: "?x", to: ["then", "?x", ["again", "?x", ["one of", 3 / 2, 5 / 4]]] },
   { name: "waits longer still", from: ["again", "?x", "?n"], to: ["again", ["late", "?x", 1 / 2], "?n"] },
-];
-export const ECHOES = [
-  { name: "waits one longer", from: "?x", to: ["late", "?x", ["one of", 1 / 2, 1]] },
-  { name: "goes over the bar line", from: "?x", to: ["again", "?x", ["one of", 5 / 2, 7 / 2, 9 / 2, 11 / 2]] },
-  { name: "comes home", from: ["again", "?x", "?n"], to: "?x" },
-  { name: "begins elsewhere", from: "?x", to: ["swap", "?x"] },
-  { name: "bends", from: "?x", to: ["then", "?x", ["up", "?x", -1]] },
-  { name: "bends further", from: ["up", "?x", "?n"], to: ["up", ["up", "?x", "?n"], -1] },
-  { name: "learns a note", from: "?x", to: ["dress", "?x"] },
-  { name: "cries from up the neck", from: "?x", to: ["then", "?x", ["up", "?x", ["one of", 3, 4]]] },
-  { name: "leaves one out", from: "?x", to: ["breathes", "?x"] },
-  { name: "lets one ring", from: "?x", to: ["half", "?x"] },
-  { name: "answers itself", from: "?x", to: ["then", "?x", ["turn", "?x"]] },
 ];
 /** Who sings may do what any tune does, but not stick at its end; and one thing more: he takes the riff's own gaps. */
 const SUNG = [...RULES.filter((r) => r.name !== "changes its end"), { name: "sings the riff's gaps", from: "?x", to: ["sung", "?x", "far"], weight: 2 }];
@@ -334,18 +322,8 @@ export function steady(line) {
 
 /** The degrees a clean guitar and who sings have to themselves, in keys as high as a seven-string's: over them a horn cracks and a fretboard ends. */
 export const REACH = { far: [-2, 10], lead: [-7, 11] };
-/** A degree an octave nearer, if it is out of reach. */
-const reached = (degree, [low, high]) => (degree > high ? degree - 7 : degree < low ? degree + 7 : degree);
-/** How much of a line is not of its chords. */
-const rubbing = (line, way) => line.events.filter((e) => !chordAt(way, Number(e.at)).some((d) => mod(d - e.degree, 7) === 0)).length / line.events.length;
-/** A clean guitar in a very large room: few notes, some of them wrong and most of them not, and none out of reach. */
-export function haunts(line, { way }) {
-  const d = line.events.map((e) => e.degree), many = d.length / line.len;
-  if (d.length < 6) return -4;
-  const [low, high] = [Math.min(...d), Math.max(...d)];
-  return -4 * outside(many, 0.25, 1.3) - 4 * outside(rubbing(line, way), 0.12, 0.45) - 3 * over(REACH.far[0], low) - 3 * over(high, REACH.far[1]) - 0.4 * over(high - low, 10) + 0.12 * Math.min(6, new Set(d).size);
-}
-
+/** A degree by octaves nearer, if it is out of reach. */
+export const reached = (degree, [low, high]) => (degree > high ? reached(degree - 7, [low, high]) : degree < low ? degree + 7 : degree);
 /** How often a line says the note it has just said. */
 const repeated = (line) => line.events.filter((e, i, all) => i && e.degree === all[i - 1].degree).length / line.events.length;
 
@@ -422,12 +400,64 @@ export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   // (Nobody has all the ideas there are: which, is the song's own.)
   const knows = (rules) => rand.shuffle(rules).slice(0, 7);
   const plates = others("plates", "hand", { hand: hits({ hat: "x".padEnd(every, "-") }).loop(32) }, { rules: ownRules(rand, "plates", () => knows(PLATES)), good: steady, reach: 0.6, near: [0.05, 0.55] });
-  const drawn = rand.pick(2, 3, 4), order = rand.pick([0, 2, 1], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 0, 1]), ideas = ownRules(rand, "echo", () => knows(ECHOES)), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn, order) }, { way, rules: ideas, good: haunts, many });
-  const echoes = [clean("echo", seed, ways[0], before + 1), clean("echoes", became.line, ways[1], after + 1)];
+  // (What he who sings may take the gaps of: the cell, many times slower.)
+  const far = echo(seed.cell, ways[0], rand.pick(2, 3, 4));
   const tune = plaint(rand.fork("tune"), ways[0], { rhythms: RHYTHMS.broad, middle: 3, leap: 0.4, still: true }).map((e) => ({ ...e, degree: reached(e.degree, REACH.lead) })).means("aches");
-  const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: ownRules(rand, "tune", () => SUNG), many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - 3 * x.events.filter((e) => reached(e.degree, REACH.lead) !== e.degree).length });
-  return { habits, learnt: [...learnt, ...reworked(slow, rush, late, left)], seed, slow, rush, late, left, plates, echoes, tunes };
+  const tunes = others("sung", "tune", { tune, far }, { way: ways[1], rules: ownRules(rand, "tune", () => SUNG), many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - 3 * x.events.filter((e) => reached(e.degree, REACH.lead) !== e.degree).length });
+  return { habits, learnt: [...learnt, ...reworked(slow, rush, late, left)], seed, slow, rush, late, left, plates, tunes };
 }
+
+/** Of a life so many steps, in their order: each the one of its time that one nods to best. What only goes far is not played. */
+export function grooving(life, many, busy) {
+  const done = life.filter((x) => x.by), steps = done.length < many ? life : done, own = (x) => nods(x.line.text, { busy });
+  return Array.from({ length: many }, (_, i) => steps.slice(Math.floor((i * steps.length) / many), Math.floor(((i + 1) * steps.length) / many)).reduce((a, b) => (own(b) > own(a) ? b : a)));
+}
+
+// ---- Where the one is ----
+
+/**
+ * A cell as a wheel in a wheel: its rhythm goes round in a length of its own against the bar, and
+ * its pitches, one more of them than it has strokes or a few, go round against its rhythm. All three
+ * begin together, and after so many `bars` they do again, and never before that. Where only the
+ * rhythm is home, `rounds` times, it is by a wrong note.
+ */
+export function wheel(rand, cell) {
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a), both = gcd(cell.length, 16), round = cell.length / both, cells = 16 / both;
+  const own = cut(cell).filter((said) => said !== "." && said[0] !== "x").map((said) => said[0]);
+  const ways = Array.from({ length: 12 - own.length }, (_, i) => own.length + 1 + i).map((many) => ({ many, rounds: many / gcd(cells * own.length, many) })).filter(({ rounds }) => rounds * round <= 48);
+  const { many, rounds } = ways.reduce((a, b) => (Math.abs(b.rounds * round - 40) < Math.abs(a.rounds * round - 40) ? b : a));
+  const pitches = [...own, ...Array(many - own.length - 1).fill("0"), rand.pick(["1", "3", "6", "8"].filter((fret) => !own.includes(fret)))];
+  let n = 0;
+  const text = cut(cell.repeat(rounds * cells)).map((said) => (said === "." || said[0] === "x" ? said : pitches[n++ % many] + said.slice(1))).join("");
+  return { text, bars: rounds * round, rounds };
+}
+/** What is struck in a line from one beat to another. (What rings into it is not struck again.) */
+export const passage = (line, from, to) => line.filter((e) => e.at >= from && e.at < to).late(-from).lasting(to - from);
+/** Four bars of a line that stop so many beats before their end: the last stroke rings till there, and then nobody does. */
+export const holed = (line, hole) => {
+  const end = q(16 - hole);
+  return passage(line, 0, 16 - hole).map(({ mute, slide, ...e }, i, all) => (i < all.length - 1 ? { ...e, ...(mute && { mute }), ...(slide && { slide }) } : { ...e, dur: end.minus(e.at) })).lasting(16);
+};
+/** Three bars in which every gap of a cell is three sixteenths: its strokes one after the other, sixteen of them, and four are half a bar of a time that is slower by a third. */
+export const threes = (cell) => { const all = heard(cell); return played(Array.from({ length: 16 }, (_, i) => all[i % all.length]).map((e) => (e.mute ? "x.." : `${e.said[0]}--`)).join("")); };
+
+// ---- The only harmony there is ----
+
+/** Which chords hang over a thall band: those a third away, which share a note and no key, and the one a semitone off. None of them leads home. */
+export const HANGS = { thirds: 0.1, borrowed: 0.5, low: 0.2, moves: { 4: -0.5, 8: -0.5, 1: -0.3, 11: -0.3, 3: -0.2, 9: -0.2 } };
+/** Chords of a `mode` with what makes them hang: on one with a great third its great seventh, on another its ninth. */
+export function hung(way, mode) {
+  const scale = SCALES[mode];
+  return way.map((e) => {
+    const [root, third] = e.chord, step = (d) => mod(d - 1, 7) + 1, high = (d) => scale[step(d) - 1] + 12 * Math.floor((d - 1) / 7) + (e.turns?.[step(d)] ?? 0);
+    const [up, semis] = high(third) - high(root) === 4 ? [6, 11] : [8, 14], by = (e.turns?.[step(root + up)] ?? 0) + high(root) + semis - high(root + up);
+    if (Math.abs(by) > 1) return e;
+    const { [step(root + up)]: was, ...others } = e.turns ?? {}, turns = { ...others, ...(by && { [step(root + up)]: by }) };
+    return { ...e, chord: [...e.chord, root + up], turns: Object.keys(turns).length ? turns : undefined };
+  });
+}
+/** A riff on the roots of chords, wherever they go, turned roots too. */
+export const stands = (line, way) => line.map((e) => { const { chord: [root], turns } = soundsAt(way, e.at); return { ...e, degree: root, semis: e.semis + (turns?.[mod(root - 1, 7) + 1] ?? 0) }; });
 
 // ---- The band ----
 
@@ -444,8 +474,6 @@ export const doubled = (line) => wider(line).octave(1);
 /** What rings in it a fifth wider: the other guitarist's hand. */
 const wider = (line) => line.and(line.events.filter((e) => e.dur >= 1 && !e.semis && !e.bend).map((e) => ({ ...e, semis: 7 })));
 
-/** Two guitars that finish each other's bars: each has every other half of one, and what he strikes there he lets ring. */
-export const parted = (line) => [0, 1].map((k) => line.filter((e) => Math.floor(e.at / 2) % 2 === k));
 
 /** The first sixteenths of a cell said on the skins: what is choked on the snare, what is held on the toms, and down. */
 function spoken(cell, long) {
@@ -456,9 +484,10 @@ function spoken(cell, long) {
  * Who drums to a line. The feet are the riff's, and nobody else's; the snare stays where one
  * nods, whatever is played; a hand keeps its `plate`, and with the other strikes what bends,
  * or rings up the neck. Where the riff is still he touches the snare, and as it turns he
- * says the beginning of its `cell`.
+ * says the beginning of its `cell`, if it `runs`; and every four bars, if it is to be known
+ * where the one is, there is a `crash`.
  */
-export function drummed(rand, line, { cell, plate, hand = "ride", accent = "china", snare = "--------X-------", ghosts = 3 }) {
+export function drummed(rand, line, { cell, plate, hand = "ride", accent = "china", snare = "--------X-------", ghosts = 3, runs = true, crash = true }) {
   const steps = Math.round(4 * line.len), struck = new Set(line.events.map((e) => Math.round(4 * e.at))), quiet = rand.shuffle([2, 3, 5, 6, 7, 10, 11, 14, 15]).slice(0, ghosts);
   const row = (test) => spaced(Array.from({ length: steps }, (_, i) => test(i)).join(""));
   const marks = new Set(line.events.filter((e) => e.bend || e.semis > 5 || (e.semis && e.dur >= 1)).map((e) => Math.round(4 * e.at)));
@@ -466,9 +495,9 @@ export function drummed(rand, line, { cell, plate, hand = "ride", accent = "chin
   const hands = stack(
     plate.loop(line.len).with({ hit: hand }),
     hits({ snare: row((i) => (quiet.includes(i % 16) && !struck.has(i) && snare[i % 16] === "-" ? "o" : "-")), [accent]: row((i) => (marks.has(i) ? "x" : "-")) }),
-    hits({ crash: "X" }, 16).loop(line.len),
+    crash && hits({ crash: "X" }, 16).loop(line.len),
   );
-  const [small, large] = [rand.chance(0.5) && steps > 64 ? 4 : 0, 7].map((n) => (n ? spoken(cell, n) : rest(0)));
+  const [small, large] = [rand.chance(0.5) && steps > 64 ? 4 : 0, 7].map((n) => (n && runs ? spoken(cell, n) : rest(0)));
   const turn = join(hands.take(q(16).minus(small.len)), small, hands.slice(16, line.len.minus(large.len)), large);
   const nod = new Set(back.events.map((e) => String(e.at)));
   return stack((steps > 64 ? turn : join(hands.take(line.len.minus(large.len)), large)).filter((e) => e.hit !== "snare" || !nod.has(String(e.at))), back, feet(line));

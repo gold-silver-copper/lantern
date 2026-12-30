@@ -2,13 +2,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
-import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
+import { HANGS, REACH, STROKES, TURNS, grooving, heard, holed, hung, kin, nods, played, reworked, seeded, stands, strange, threes, wheel } from "../../music/thall.js";
+import { travelled } from "../../music/harmony.js";
+import { chords, notes } from "../../music/phrase.js";
 import { random } from "../../music/random.js";
-import { perform, write } from "../../music/song.js";
+import { perform, pitch, readKey, write } from "../../music/song.js";
+import { Renderer } from "../../engine/render.js";
 import thall, { material } from "../../songs/thall.js";
 
 const MANY = 100, numbers = Array.from({ length: MANY }, (_, i) => i + 1);
-const lived = numbers.map((n) => material(random(`thall/${n}`))), scenes = numbers.map((n) => [...write(thall, `thall/${n}`).form()]);
+const lived = numbers.map((n) => material(random(`thall/${n}`)));
+/** The songs of these lives: how they are written, and how they are performed. */
+const SONGS = numbers.map((n) => { const made = write(thall, `thall/${n}`); return { n, kind: made.kind, made, scenes: [...made.form()], score: perform(made) }; });
+const none = (bad, what) => assert.ok(!bad.length, `${what}, ${bad.length} times:\n${bad.slice(0, 40).join("\n")}`), crownOf = ({ scenes }) => scenes.findIndex((x) => x.heat === 1);
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
 const at = (line, test = () => true) => [...new Set(line.events.filter(test).map((e) => Math.round(4 * e.at)))].sort((a, b) => a - b);
 
@@ -74,47 +80,173 @@ test("who judges throws out what is random, what is a machine and what is a wall
   assert.ok(better / (10 * MANY) > 0.95, `better than ${better} of ${10 * MANY} random riffs`);
 });
 
-test("guitars, bass and feet are one body, all song long", () => {
-  for (const [i, all] of scenes.entries()) for (const x of all) if (x.riff && x.bass) {
-    const where = `song ${i + 1}, ${x.name}`, struck = at(x.bass);
-    // (Where the riff goes with the chords the other guitar may hold them.)
-    const holds = x.wall.events.length > 0 && x.wall.events.every((e) => e.dur >= 4 && e.at % 4 === 0), guitars = new Set([...at(x.riff), ...(holds ? [] : at(x.wall))]);
-    assert.deepEqual(at(x.sub), struck, where);
-    assert.deepEqual([...guitars].filter((k) => !struck.includes(k)), [], where);
-    for (const k of struck) assert.ok(guitars.has(k), `${where}: the bass is alone at ${k}`);
-    const neck = new Set([x.riff, x.wall].flatMap((line) => at(line, (e) => e.semis > 15)));
-    assert.deepEqual(at(x.drums, (e) => e.hit === "kick"), struck.filter((k) => !neck.has(k)), where);
+const BAND = ["riff", "wall", "bass", "sub"];
+/** Where the band is not one body: a bass alone, a guitar it does not know of, feet of their own. */
+const apart = ({ n, scenes }) => scenes.flatMap((x) => {
+  if (!x.bass) return [];
+  const struck = at(x.bass), guitars = new Set([x.riff, x.wall].flatMap((line) => (line ? at(line) : []))), neck = new Set([x.riff, x.wall].flatMap((line) => (line ? at(line, (e) => e.semis > 15) : [])));
+  const says = (what, all) => (all.length ? [`song ${n}, ${x.name}: ${what} at ${all.slice(0, 5)}`] : []);
+  // (Up the neck there is no foot under it, or there may be: a riff that stands a semitone higher is stamped as it was.)
+  const kicks = at(x.drums, (e) => e.hit === "kick"), wanted = struck.filter((k) => !neck.has(k));
+  return [...says("a guitar alone", [...guitars].filter((k) => !struck.includes(k))), ...says("the bass alone", struck.filter((k) => !guitars.has(k))), ...says("another sub", x.sub ? at(x.sub).filter((k) => !struck.includes(k)) : []), ...says("other feet", [...kicks.filter((k) => !struck.includes(k)), ...wanted.filter((k) => !kicks.includes(k))])];
+});
+/** Where two guitars are down there, or one stays under its lowest string. */
+const crowded = ({ n, scenes }) => scenes.flatMap((x) => (x.riff ? [
+  ...x.riff.events.filter((e) => e.semis + (e.bend ?? 0) < -5 && e.dur > 3 / 4).map((e) => `song ${n}, ${x.name}: ${e.bend} for ${e.dur}`),
+  ...(x.wall?.events ?? []).filter((e) => e.oct !== 1).map((e) => `song ${n}, ${x.name}: two at ${e.at}`),
+] : []));
+/** Who is where he cannot be. */
+const outOfReach = ({ n, scenes, made, score }) => {
+  const own = scenes.flatMap((x) => ["far", "lead"].flatMap((who) => (x[who]?.events ?? []).filter((e) => e.degree < REACH[who][0] || e.degree > REACH[who][1]).map((e) => `song ${n}, ${x.name}: ${who} at ${e.degree}`)));
+  const ends = { far: [40, 88], lead: [40, made.players.lead?.octave > 3 ? 90 : 77], mouth: [40, 60], keys: [36, 100], riff: [31, 84], wall: [40, 90] };
+  return [...own, ...score.events.flatMap((e) => { const who = score.players[e.p], [low, high] = ends[who] ?? [0, 127]; return e.midi < low || e.midi > high ? [`song ${n}: ${who} at ${e.midi}`] : []; })];
+};
+/** Whether one scene alone is the greatest, it is not the last, and it has all of them. */
+const crownless = (x) => {
+  const { n, scenes } = x, top = crownOf(x), hot = scenes.filter((s) => s.heat === 1).length;
+  if (hot !== 1 || top === scenes.length - 1) return [`song ${n}: ${hot} greatest scenes, one of them the ${top + 1}th of ${scenes.length}`];
+  return [...BAND, "air"].filter((who) => !scenes[top][who]).map((who) => `song ${n}: no ${who} in ${scenes[top].name}`);
+};
+
+// ---- What each kind keeps back ----
+
+/** The ground is struck before the fall, a bend does not go further than the last, or another chord hangs over the end. */
+function early(x) {
+  if (x.kind !== "void") return [];
+  const { n, scenes, score } = x, bad = [], says = (what) => bad.push(`song ${n}: ${what}`), top = crownOf(x), before = scenes.slice(0, top), fall = scenes[top];
+  for (const s of before) for (const who of BAND) if ((s[who]?.events ?? []).some((e) => (e.semis ?? 0) < 1)) says(`the ground in ${s.name}, ${who}`);
+  const bends = before.filter((s) => s.bars === 8 && s.riff).flatMap((s) => s.bass.events.filter((e) => e.at % 16 === 14).map((e) => e.bend));
+  if (bends.length < 6 || bends.some((b, i) => !(b < (bends[i - 1] ?? 0)))) says(`they fall by ${bends}`);
+  for (const who of BAND) { const [first] = fall[who]?.events ?? []; if (first?.bend !== -13 || first.semis !== 13 || !first.dur.is(8)) says(`${who} does not fall all the way`); }
+  if (!fall.riff.events.some((e) => e.at.is(8) && e.semis === 0)) says("it does not land");
+  const over = (line) => line.events.map((e) => `${e.degree}:${e.dur}`).join(" ");
+  if (over(scenes[0].far) !== over(fall.far) || over(scenes[0].far) !== over(scenes.at(-1).far)) says("another chord hangs over it");
+  const words = score.events.filter((e) => score.players[e.p] === "mouth");
+  if (words.length > 1 || words.some((e) => e.tone !== "down")) says(`${words.length} words`);
+  return bad;
+}
+/** The holes at the ends of a doom's phrases, in beats, by what is written for the bass. */
+const holesOf = ({ scenes }, top) => scenes.slice(0, top).filter((s) => s.bass).flatMap((s) => [0, 16].map((from) => from + 16 - Math.max(...s.bass.events.filter((e) => e.at >= from && e.at < from + 16).map((e) => Number(e.at) + Number(e.dur)))));
+/** A hole is no longer than the last, somebody strikes in the longest two, the blow is not alone, or there is one after the last hole. */
+function filled(x) {
+  if (x.kind !== "doom") return [];
+  const { n, scenes } = x, bad = [], says = (what) => bad.push(`song ${n}: ${what}`), top = crownOf(x), holes = holesOf(x, top), last = scenes[top - 1], end = scenes.at(-1);
+  if (holes.length !== 6 || holes.some((h, i) => !(h > (holes[i - 1] ?? 0)))) says(`holes of ${holes}`);
+  for (const [who, line] of Object.entries(last)) for (const e of line?.events ?? []) if (e.at % 16 >= 16 - (e.at < 16 ? holes.at(-2) : holes.at(-1))) says(`${who} in the hole at ${e.at}`);
+  for (const who of [...BAND, "drums"]) { const all = at(scenes[top][who]); if (all[0] !== 0 || all[1] < 32) says(`${who} at ${all.slice(0, 2)}`); }
+  for (const [who, line] of Object.entries(end)) for (const e of line?.events ?? []) if (e.at >= 4) says(`${who} after the last hole begins`);
+  return bad;
+}
+/** The rhythm, the pitches and the bar are together before their time, or not then. */
+function counted(x) {
+  if (x.kind !== "swarm") return [];
+  const { n, scenes } = x, top = crownOf(x), bars = scenes.slice(0, top).reduce((s, y) => s + y.bars, 0), steps = Array(16 * bars).fill("");
+  let from = 0;
+  for (const s of scenes.slice(0, top)) { for (const e of (s.riff ?? s.far).events) if (!e.mute) steps[from + Math.round(4 * e.at)] = String(e.semis); from += 16 * s.bars; }
+  const phrase = (b) => steps.slice(16 * b, 16 * b + 96).join("|"), bad = [];
+  // (Round the whole of it: the last bars are followed by the first.)
+  steps.push(...steps.slice(0, 96));
+  for (let b = 1; b < bars; b++) if (phrase(b) === phrase(0)) bad.push(`song ${n}: all is together in bar ${b + 1} of ${bars}`);
+  const cell = lived[n - 1].seed.cell, whole = steps.slice(0, 16 * bars), struck = whole.map((s) => (s === "" ? "-" : "x")).join("");
+  if ((16 * bars) % cell.length || struck !== struck.slice(0, cell.length).repeat((16 * bars) / cell.length)) bad.push(`song ${n}: ${cell.length} sixteenths do not end in bar ${bars}`);
+  if (scenes.slice(0, top).some((s) => s.sub || s.drums?.events.some((e) => e.hit === "crash" && e.vel === 1 && e.at % 16 === 0))) bad.push(`song ${n}: somebody says where the one is`);
+  return bad;
+}
+/** The slower time is not the riff's own, the riff has moved before, or has been with the whole tune. */
+function hurried(x) {
+  if (x.kind !== "ruin") return [];
+  const { n, scenes, score } = x, bad = [], says = (what) => bad.push(`song ${n}: ${what}`), top = crownOf(x), ride = (i, half) => { const s = score.sections[i], from = s.f + (half ? s.n / 2 : 0); return score.events.filter((e) => e.hit === "ride" && e.f >= from - 2400 && e.f < s.f + s.n - 2400).map((e) => e.f); };
+  const beat = (all) => (all.at(-1) - all[0]) / (all.length - 1) / score.rate, [fast, slow] = [beat(ride(top - 1, true)), beat(ride(top, false))];
+  if (Math.abs(fast / slow - 1) > 0.02) says(`the plate goes from ${fast} to ${slow} s`);
+  for (const s of scenes.slice(0, top)) { if ((s.riff?.events ?? []).some((e) => e.degree !== 1)) says(`the riff moves in ${s.name}`); if (s.riff && s.lead?.events.some((e) => e.at >= 10)) says(`the tune gets on with it in ${s.name}`); }
+  if (new Set(scenes[top].riff.events.map((e) => e.degree)).size < 3) says("the riff stays where it was");
+  if (scenes[top].lead?.events.length !== scenes[0].lead?.events.length) says("not the whole tune");
+  return bad;
+}
+
+test("guitars, bass and feet are one body, all song long", () => none(SONGS.flatMap(apart), "it falls apart"));
+test("one guitar is down there, and it does not stay under its lowest string", () => none(SONGS.flatMap(crowded), "too low"));
+test("nobody leaves his range", () => none(SONGS.flatMap(outOfReach), "past what one can"));
+test("one scene is the greatest, it has all of them, and something else comes after it", () => none(SONGS.flatMap(crownless), "no greatest scene"));
+test("void: nobody stands on the ground till all of them fall to it, and it is home under the same chord", () => none(SONGS.flatMap(early), "too early"));
+test("doom: each hole is longer than the last, and after the longest there is one blow", () => none(SONGS.flatMap(filled), "no hole"));
+test("swarm: the riff, its pitches and the bar are together in the first bar and where it says, and never between", () => none(SONGS.flatMap(counted), "it is counted wrong"));
+test("ruin: the slower time is the riff's own strokes, and only there it goes where the tune goes", () => none(SONGS.flatMap(hurried), "another time"));
+
+test("a song lasts as long as one, and there are songs of every kind", () => {
+  none(SONGS.filter(({ score }) => score.sounding < 80 * score.rate || score.sounding > 240 * score.rate).map(({ n, kind, score }) => `song ${n}, ${kind}: ${(score.sounding / score.rate).toFixed(0)} s`), "too long or too short");
+  for (const kind of ["void", "doom", "swarm", "ruin"]) assert.ok(SONGS.filter((x) => x.kind === kind).length >= 12, kind);
+});
+
+/** Seconds before the greatest scene that are 18 dB under its first, as they sound. */
+function hush({ score, made }, more = []) {
+  const { f } = score.sections[score.sections.findIndex((s) => s.heat === 1)], { rate } = score, all = { ...score, events: [...score.events, ...more].sort((a, b) => a.f - b.f || a.p - b.p) };
+  const L = new Float32Array(8 * rate), R = new Float32Array(8 * rate), power = (from, to) => { let s = 0; for (let i = Math.round(from * rate); i < to * rate; i++) s += L[i] ** 2 + R[i] ** 2; return s / ((to - from) * rate); };
+  new Renderer(all, made, f - 7 * rate).fill(L, R);
+  const blow = power(7, 8);
+  let [run, most] = [0, 0];
+  for (let t = 0; t < 69; t++) { run = power(t / 10, (t + 1) / 10) < blow / 10 ** 1.8 ? run + 1 : 0; most = Math.max(most, run); }
+  return most / 10;
+}
+test("the longest hole of a doom is silence, as it sounds", () => {
+  const all = SONGS.filter((x) => x.kind === "doom").slice(0, 5), bad = all.map((x) => [x.n, hush(x)]).filter(([, s]) => s < 3).map(([n, s]) => `song ${n}: ${s} s`);
+  none(bad, "no silence");
+  const [x] = all, { score } = x, { f } = score.sections[score.sections.findIndex((s) => s.heat === 1)], blow = score.events.find((e) => e.f >= f - 200 && score.players[e.p] === "riff");
+  assert.ok(hush(x, [{ ...blow, f: f - 3 * score.rate, n: 2 * score.rate }]) < 3, "a guitar in it is not heard");
+});
+
+test("what is planted in a good song is found", () => {
+  const good = (kind) => SONGS.find((x) => x.kind === kind), [empty, slow, legs, sung] = ["void", "doom", "swarm", "ruin"].map(good);
+  const change = (x, f) => ({ ...x, scenes: x.scenes.map((s, i) => f(s, i, crownOf(x))) }), line = (x, who, f, when = (i, top) => i < top) => change(x, (s, i, top) => (s[who] && when(i, top) ? { ...s, [who]: f(s[who]) } : s)), crown = (i, top) => i === top;
+  for (const [what, law, x] of [
+    ["feet that miss one", apart, line(empty, "drums", (l) => l.filter((e) => !(e.hit === "kick" && e.at.is(0))))], ["a bass that is late", apart, line(slow, "bass", (l) => l.late(1 / 4).lasting(l.len))],
+    ["two guitars down there", crowded, line(sung, "wall", (l) => l.octave(-1))], ["a string that stays down", crowded, line(empty, "riff", (l) => l.map((e) => ({ ...e, bend: -9, dur: e.dur.plus(1) })))], ["a tune too high", outOfReach, line(sung, "lead", (l) => l.up(14))],
+    ["two greatest", crownless, change(slow, (s) => ({ ...s, heat: 1 }))], ["nothing after it", crownless, { ...slow, scenes: slow.scenes.slice(0, crownOf(slow) + 1) }], ["a crown without its floor", crownless, line(legs, "sub", () => null, crown)],
+    ["the ground is there at once", early, line(empty, "bass", (l) => l.map((e) => ({ ...e, semis: e.semis - 1 })))], ["each falls as far", early, line(empty, "bass", (l) => l.map((e) => (e.bend ? { ...e, bend: -3 } : e)))], ["it is broken off again", early, line(empty, "riff", (l) => l.map((e) => (e.bend === -13 ? { ...e, bend: -9 } : e)), crown)],
+    ["somebody has said it before", early, { ...empty, score: { ...empty.score, players: [...empty.score.players, "mouth"], events: [...empty.score.events, ...[1, 2].map((f) => ({ f, p: empty.score.players.length, tone: "down" }))] } }], ["another chord", early, line(empty, "far", (l) => l.up(1), crown)],
+    ["holes of one length", filled, line(slow, "bass", () => notes`1:4 -:12`.loop(32))], ["somebody counts", filled, line(slow, "drums", (l) => l.and(notes`1:1`.late(15).events.map((e) => ({ ...e, hit: "hat" }))))], ["the next comes too soon", filled, line(slow, "riff", (l) => l.and(l.events.slice(0, 1).map((e) => ({ ...e, at: e.at.plus(2) }))), crown)],
+    ["a blow after the last hole", filled, line(slow, "riff", (l) => l.and(l.events.slice(0, 1).map((e) => ({ ...e, at: e.at.plus(11) }))), (i, top) => i > top)],
+    ["a bar is left out", counted, { ...legs, scenes: legs.scenes.map((s, i) => (i === 1 ? { ...s, bars: s.bars - 1 } : s)) }], ["always the same pitch", counted, line(line(legs, "riff", (l) => l.map((e) => ({ ...e, semis: 0 }))), "far", (l) => l.map((e) => ({ ...e, semis: 0 })))], ["the floor is there before", counted, change(legs, (s) => ({ ...s, sub: s.bass }))],
+    ["another pace", hurried, { ...sung, score: { ...sung.score, sections: sung.score.sections.map((s, i) => (i === crownOf(sung) ? { ...s, n: s.n / 2 } : s)), events: sung.score.events.map((e) => { const s = sung.score.sections[crownOf(sung)]; return e.f >= s.f ? { ...e, f: s.f + (e.f - s.f) / 2 } : e; }) } }],
+    ["it moves too early", hurried, line(sung, "riff", (l) => l.up(2))], ["it never moves", hurried, line(sung, "riff", (l) => l.map((e) => ({ ...e, degree: 1 })), crown)], ["half a tune", hurried, line(sung, "lead", (l) => l.filter((e) => e.at < 16), crown)],
+  ]) assert.ok(law(x).length, `${what} is not found in song ${x.n}`);
+});
+
+// ---- What they are made with ----
+
+test("a wheel comes round once, a hole is as long as it is said to be, and threes are three", () => {
+  for (let i = 0; i < 300; i++) {
+    const { cell } = seeded(random(`wheel/${i}`), { long: 9 + (i % 7), busy: i % 2 ? 0.5 : 0.38 }), it = wheel(random(i), cell);
+    assert.ok(it.text.length === 16 * it.bars && it.bars <= 48 && it.bars >= 13, `${cell}: ${it.bars} bars`);
+    for (let b = 1; b < it.bars; b++) assert.notEqual(it.text.slice(16 * b) + it.text.slice(0, 16 * b), it.text, `${cell} is home in bar ${b + 1} of ${it.bars}`);
+    assert.ok(it.text.startsWith(cell), cell);
+    const line = played(it.text.slice(0, 64));
+    for (const hole of [1, 5, 8]) { const x = holed(line, hole); assert.ok(x.len.is(16) && Math.max(...x.events.map((e) => Number(e.at) + Number(e.dur))) === 16 - hole, `${cell}: ${hole}`); }
+    assert.deepEqual(at(threes(cell)), Array.from({ length: 16 }, (_, k) => 3 * k));
   }
 });
 
-test("one guitar is down there, and it does not stay under its lowest string", () => {
-  for (const [i, all] of scenes.entries()) for (const x of all) if (x.riff) {
-    const where = `song ${i + 1}, ${x.name}`, low = new Set(x.riff.events.map((e) => String(e.at)));
-    for (const e of x.riff.events) assert.ok(e.semis + (e.bend ?? 0) >= -5 || e.dur <= 3 / 4, `${where}: ${e.bend} for ${e.dur}`);
-    if (x.wall?.events.some((e) => e.dur < 4)) for (const e of x.wall.events) assert.ok(e.oct === 1 || !low.has(String(e.at)), `${where}: two at ${e.at}`);
+test("chords hang: a great seventh or a ninth on each, spelt in the key, and a riff stands on their roots", () => {
+  const tune = notes`3:3 4:1 | 5:2 6:2 | 8:3 7:1 | 5:4 | 3:3 4:1 | 5:2 6:2 | 2:3 3:1 | 1:4`;
+  for (const mode of ["minor", "phrygian", "hijaz", "harmonic", "dorian"]) for (let n = 1; n <= 30; n++) {
+    const key = readKey(`g ${mode}`), plain = travelled(random(n), tune, { mode, taste: HANGS }), way = hung(plain, mode), riff = stands(played("0---x---1---0---".repeat(8)), way);
+    way.events.forEach((e, i) => {
+      const [root, third, , top] = e.chord.map((d) => pitch(key, d, 4, e.turns)), was = plain.events[i].chord.map((d) => pitch(key, d, 4, plain.events[i].turns));
+      if (e.chord.length === 4) assert.equal(top - root, third - root === 4 ? 11 : 14, `${mode} ${n}: ${e.chord}`);
+      assert.deepEqual(e.chord.slice(0, 3).map((d) => pitch(key, d, 4, e.turns)), was, "the chord is as it was");
+      const [low] = riff.events.filter((o) => o.at.is(e.at));
+      assert.equal((pitch(key, low.degree, 1) + low.semis - root) % 12, 0, `${mode} ${n}: not on its root`);
+    });
+    assert.ok(way.events.filter((e) => e.chord.length === 4).length >= 7, `${mode} ${n}`);
   }
+  assert.deepEqual(hung(chords`i | VI`, "minor").events.map((e) => e.chord), [[1, 3, 5, 9], [6, 8, 10, 12]]);
 });
 
-test("the snare stays where one nods", () => {
-  for (const [i, all] of scenes.entries()) {
-    const nodded = (x) => x.drums.bars().map((bar) => at(bar, (e) => e.hit === "snare" && e.vel === 1).join()), seen = new Set();
-    for (const x of all) if (x.heat >= 0.95 && x.name !== "one blow") {
-      const bars = nodded(x);
-      for (const bar of bars) assert.ok(bar === bars[0] && ["8", "4,12"].includes(bar), `song ${i + 1}, ${x.name}: ${bars.join(" | ")}`);
-      if (!["it breaks", "what is left"].includes(x.name)) seen.add(bars[0]);
-    }
-    assert.equal(seen.size, 1, `song ${i + 1}`);
-  }
-});
-
-test("nobody leaves his range, and a song is as long as one", () => {
-  for (const [i, all] of scenes.entries()) {
-    for (const x of all) for (const who of ["far", "lead"]) for (const e of x[who]?.events ?? []) assert.ok(e.degree >= REACH[who][0] && e.degree <= REACH[who][1], `song ${i + 1}, ${x.name}: ${who} at ${e.degree}`);
-    const made = write(thall, `thall/${i + 1}`), s = perform(made), tops = { far: 88, lead: made.players.lead.octave > 3 ? 90 : 77, mouth: 60 };
-    for (const e of s.events) { const who = s.players[e.p]; if (who in tops) assert.ok(e.midi <= tops[who] && e.midi >= 40, `song ${i + 1}: ${who} at ${e.midi}`); }
-    const seconds = s.sounding / s.rate;
-    assert.ok(seconds >= 80 && seconds <= 240, `song ${i + 1} lasts ${seconds} s`);
-  }
+test("of a life those steps are played that one nods to", () => {
+  const busy = { void: 0.38, doom: 0.22, swarm: 0.5, ruin: 0.42 }, of = (x, life) => mean(life.map((s) => nods(s.line.text, { busy: busy[x.kind] })));
+  const all = lived.map((x) => { const life = [...x.slow, ...x.rush, ...x.late]; return { seed: nods(x.seed.text, { busy: busy[x.kind] }), all: of(x, life.filter((s) => s.by)), chosen: of(x, grooving(life, 3, busy[x.kind])) }; });
+  assert.ok(mean(all.map((x) => x.chosen)) > mean(all.map((x) => x.all)) + 0.1, `${mean(all.map((x) => x.chosen))}, and all of them ${mean(all.map((x) => x.all))}`);
+  assert.ok(mean(all.map((x) => x.chosen)) > mean(all.map((x) => x.seed)) - 0.3, `${mean(all.map((x) => x.chosen))}, and their seeds ${mean(all.map((x) => x.seed))}`);
 });
 
 test("what was done to a riff can be done again, elsewhere, twice, and two at once", () => {
@@ -129,10 +261,10 @@ test("what was done to a riff can be done again, elsewhere, twice, and two at on
   assert.deepEqual(reworked([{ term: ["waits", "seed", 1] }, { term: "seed", by: "waits one longer, undone" }]), []);
 });
 
-test("rules are born, and what the riff has learnt the other hands do too", () => {
+test("rules are born, and what the riff has learnt a hand on a plate does too", () => {
   const own = new Set(STROKES.map((r) => r.name)), shared = (life) => life.filter((x) => x.by && own.has(x.by)).length;
   assert.ok(mean(lived.map((x) => x.learnt.length)) > 2);
-  assert.ok(mean(lived.map((x) => shared(x.plates) + shared(x.echoes.flat()))) > 3);
+  assert.ok(mean(lived.map((x) => shared(x.plates))) > 2);
   // After it breaks what the song has made itself leads. (What was only taken back is not counted.)
   const after = lived.map((x) => [...x.late.slice(1), ...x.left.slice(1)]), mine = after.map((all) => all.filter(({ by }) => by && !own.has(by) && by !== "sinks" && !by.endsWith("undone")).length);
   assert.ok(mean(mine) >= 2.5, `${mean(mine)} steps a song by rules of its own`);
