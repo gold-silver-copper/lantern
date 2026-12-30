@@ -168,7 +168,7 @@ const songs = Array.from({ length: 100 }, (_, i) => {
 });
 const lines = (section) => Object.entries(section).filter(([who, x]) => who !== "over" && x?.events?.length), sung = ([, x]) => x.events.some((e) => ["sings", "shines"].includes(e.means));
 /** The scenes where somebody who has a tune says a word whole. */
-const saying = (sections, word, meter) => sections.filter((s) => lines(s).filter(sung).some(([, x]) => x.take(Math.max(meter, x.len - (s.gap ?? 0))).bars(meter).some((bar) => saysWord(bar, word))));
+const saying = (sections, word, meter) => sections.filter((s) => lines(s).filter(sung).some(([, x]) => x.bars(meter).some((bar) => saysWord(bar, word))));
 
 test("the word of a tune is heard early, is broken off when it is lost, is once whole low down, and is whole again at the greatest place", () => {
   const wrong = [];
@@ -235,7 +235,12 @@ test("what comes at last is a crowd in the open, one voice under stone, and one 
       assert.deepEqual(lines(at).filter(([, x]) => x.skip(27).take(5).events.length).map(([who]) => who), [], `${n}`);
     }
     if (kind === "vigil") assert.deepEqual(lines(at).filter(([, x]) => x.take(7 * meter).events.length).map(([who]) => who).filter((who) => who !== "turn"), ["lead"], `${n}`);
-    if (["vigil", "hearth"].includes(kind)) assert.ok((sections[crown - 1].gap * 60) / made.bpm >= 3.9, `${n}: ${sections[crown - 1].gap} beats of silence before it`);
+    if (["vigil", "hearth"].includes(kind)) {
+      // (Counted in what is written for each: who plucks does not heed a gap.)
+      const beats = Math.floor((3.9 * made.bpm) / 60), loud = (s) => lines(s).filter(([, x]) => { const whole = x.loop(s.bars * meter); return whole.skip(whole.len - beats).events.length; }).map(([who]) => who);
+      assert.deepEqual(loud(sections[crown - 1]), [], `${n}, ${kind}: not ${beats} beats of silence`);
+      assert.ok(loud(sections[crown - 2]).length, "planted: a scene that goes on is heard to");
+    }
   }
 });
 

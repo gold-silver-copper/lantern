@@ -14,7 +14,7 @@ import { rows } from "./counterpoint.js";
 import { grown, joined, made, rulebook, unlike } from "./grow.js";
 import { TASTES, standing, travelled } from "./harmony.js";
 import { ownRules, stillThere } from "./rules.js";
-import { ground, journey, transposed } from "./old.js";
+import { ground, journey, leading, transposed } from "./old.js";
 import { Phrase, chordAt, inBars, join, rest, soundsAt, stack } from "./phrase.js";
 import { readKey } from "./song.js";
 import { ZERO, mod, q } from "./time.js";
@@ -539,7 +539,9 @@ export function chronicle(rand, { plan, life, lost, word, hides, scenes, ways, m
     if (i === hints) { const { alone, within } = sunk(t, word, meter); Object.assign(t, { hidden: alone, deep: within(t.roots), ...(t.low && { low: within(t.low) }) }); }
     const scene = scenes[name](t, n);
     been[name] = n + 1;
-    return { bars, over: t.way, key: t.key, ...(i === hints && { bare: true }), ...scene, ...(hush && i === crown - 1 && { gap: hush, bare: true }), name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
+    const all = { bars, over: t.way, key: t.key, ...(i === hints && { bare: true }), ...scene, name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
+    // (Written, and no `gap`: through that whoever plucks plays on.)
+    return hush && i === crown - 1 ? { ...leading(all, meter, {}, hush), bare: true } : all;
   });
   if (waits) all.splice(crown, 0, waiting(all[crown], halted(life[0].tune, word, meter), meter, waits));
   return journey(rand, all.map((_, i) => i).join(" "), Object.fromEntries(all.map((scene, i) => [i, () => scene])), ways, {}, comes);
