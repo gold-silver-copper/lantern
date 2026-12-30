@@ -1,4 +1,4 @@
-// node test/lab/guitar-hands.js pairs|strokes|numbers|touch|sweep|bass|references OLD [NEW ...]. Each argument is a checkout.
+// node test/lab/guitar-hands.js pairs|strokes|numbers|touch|sweep|bass|palm|references OLD [NEW ...]. Each argument is a checkout.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { laid } from "../pairs.js";
@@ -120,7 +120,7 @@ if (job === "numbers" || job === "sweep") for (const { root, guitar, String_ } o
 
 // Guitar-TECHS, Pedroza et al. (CC BY 4.0, Zenodo 14963133), P1, bridge pickup.
 // The first twelve 4-second slots on the low E string. Align each by its own onset, not the MIDI clock.
-if (job === "references") {
+if (job === "references" || job === "palm") {
   const report = (name, notes) => {
     const all = notes.map((note) => {
       const x = onset(note), top = new Biquad(rate, "high", 500);
@@ -128,9 +128,37 @@ if (job === "references") {
       return [x, x.map((v) => top.run(v))].flatMap((y) => [50, 200].map((ms) => 10 * Math.log10(energy(y, 0, 960) / (energy(y, ms * 48, 960) + 1e-15))));
     });
     const median = all[0].map((_, i) => all.map((x) => x[i]).sort((a, b) => a - b)[all.length >> 1]);
+    if (job === "palm") return median;
     console.log(`${name}: median drop from attack to 50/200 ms, then above 500 Hz, dB: ${median.map((v) => v.toFixed(2)).join(" ")}`);
   };
-  for (const mute of [false, true]) {
+  if (job === "palm") {
+    const target = [1.53, 6.85, 6.30, 17.33], rows = [];
+    const { hand, add } = String_.prototype;
+    for (const palm of [0.6, 0.75, 0.95]) for (const loss of palm === 0.6 ? [0, 6, 12, 18, 24, 30] : [18]) for (const scale of palm === 0.6 ? [0.25, 0.5, 0.75, 1, 1.5, 2, 3] : [1]) {
+      String_.prototype.hand = function (pressure, ring) {
+        hand.call(this, pressure, ring);
+        this.ring = 60 / (60 / ring + loss * (pressure / 0.6) ** 3);
+        this.heel *= scale; this.edge *= scale; this.tune();
+      };
+      const notes = Array.from({ length: 12 }, (_, i) => {
+        const n = 19200, x = new Float32Array(n), coil = pickup(rate, RIGS.thall);
+        let at = 0;
+        String_.prototype.add = function (out, a, b) {
+          add.call(this, out, a, b);
+          for (let k = a; k < b; k++) x[at++] = coil.run(out[k]);
+        };
+        const inst = guitar("thall", { pan: -0.7, rig: { palm } }).make({ rate, bpm: 120 }), [L, R] = stereo(128);
+        inst.note({ f: 0, n, midi: 40 + i, mute: true, heat: 1, vel: 0.8 });
+        for (let f = 0; f < n; f += 128) inst.run(L, R, 0, 128);
+        return x;
+      });
+      const values = report("palm", notes), error = Math.max(...values.map((v, i) => Math.abs(v - target[i])));
+      rows.push({ error, palm, loss, scale, values });
+    }
+    Object.assign(String_.prototype, { hand, add });
+    for (const { error, palm, loss, scale, values } of rows.sort((a, b) => a.error - b.error)) console.log(`palm ${palm} loss ${loss} scale ${scale}: DI ${values.map((v) => v.toFixed(2)).join(" ")} max error ${error.toFixed(2)} dB`);
+  }
+  if (job === "references") for (const mute of [false, true]) {
     const label = mute ? "palm" : "open";
     const track = await real(resolve(`refs/techs/${label}.wav`));
     const notes = Array.from({ length: 12 }, (_, i) => track.subarray(Math.max(0, (4 * i - 0.2) * rate), (4 * i + 1.5) * rate));

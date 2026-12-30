@@ -82,7 +82,7 @@ test("the pitch lift goes with the energy left in the wire", () => {
   const lift = (palm) => {
     const s = new String_(RATE, 3), x = new Float64Array(12000);
     s.pluck({ f: hz(28), length: 0.7, vel: 1, sharp: 0.004, palm, ring: 6 });
-    for (let i = 0; i < x.length; i += 32) { s.move(32, 0.03); s.add(x, i, i + 32); }
+    for (let i = 0; i < x.length; i += 32) { s.press(palm); s.move(32, 0.03); s.add(x, i, i + 32); }
     return s.stretch;
   };
   assert.ok(lift(0.9) < lift(0) * 0.1);
@@ -131,6 +131,14 @@ test("a hand can come down on a ringing note without picking again", () => {
   const [open, stopped] = [0, -1].map((v) => mono(play(guitar("thall"), [{ midi: 28, long: 1, how: { rings: { points: [0, 0, v, v, v], from: 0, to: 1 } } }], 1)));
   assert.deepEqual(open.slice(0, RATE / 4), stopped.slice(0, RATE / 4));
   assert.ok(db(rms(stopped, 0.75, 0.9)) < db(rms(open, 0.75, 0.9)) - 15);
+});
+
+test("a muted low chug carries to the last beat of the pick before the gate shuts", () => {
+  for (const kind of ["chug", "thall"]) for (const long of [0.075, 0.15]) {
+    const x = mono(play(guitar(kind), [{ midi: 28, long, mute: true }], long + 0.05));
+    const tail = db(rms(x, long - 0.03, long)) - db(rms(x, 0.01, 0.04));
+    assert.ok(tail > -12, `${kind} lost ${-tail} dB before ${long} seconds`);
+  }
 });
 
 test("a riff that stops is silent in 15 ms", () => {

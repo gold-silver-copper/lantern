@@ -128,13 +128,14 @@ export class String_ {
   /** A hand on it: how heavy (0 to 1), and the seconds it rings with none. */
   hand(palm, ring) {
     this.free = ring;
-    // The low modes die in a fraction of a second (Guitar-TECHS DI). Other plucked instruments use a soft finger at the end.
+    // Guitar-TECHS P1 loses 6.85 dB in 200 ms under the palm, including the upper partials.
+    // Take .6 as that pressure. The steeper rise for a heavier palm is a guess.
     const lies = Math.min(1, palm / 0.3);
-    this.ring = Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
+    this.ring = this.length ? 60 / (60 / ring + 18 * (palm / 0.6) ** 3) : Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
     this.pressure = palm;
     this.palm = this.length || !palm ? 1 : 1 - Math.exp((-TAU * 5200 * 0.12 ** palm) / this.rate / lies ** 2);
-    this.heel = this.length ? palm * (0.3 - 0.2 * palm) : 0;
-    this.edge = this.length ? palm * (0.1 + 0.2 * palm) : 0;
+    this.heel = this.length ? palm * 0.12 : 0;
+    this.edge = this.length ? palm * 0.07 : 0;
     const w = (TAU * 1000) / this.rate, c = Math.max(1e-9, this.loses / (this.f * 4.343 * w * w));
     this.wear = clamp((Math.sqrt(1 + 4 * c) - 1) / (2 * c), 0.03, 1);
     this.tune();
