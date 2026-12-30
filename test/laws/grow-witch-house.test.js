@@ -6,7 +6,7 @@ import { made } from "../../music/grow.js";
 import { ground, omen } from "../../music/old.js";
 import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, kinship, lost, rubs, scar, silences, spell, stands, stuckness, words } from "../../music/witch-house.js";
 import { perform, write } from "../../music/song.js";
-import witchHouse from "../../songs/witch-house.js";
+import witchHouse, { character } from "../../songs/witch-house.js";
 
 const seed = notes`1:1 2:1 1:2 | 2:1 3:1 5:2 | 1:1 2:1 1:2 | 1:3 -:1`, wear = (term) => made(term, { env: { tune: seed }, moves: WEAR });
 const LIVES = Array.from({ length: 60 }, (_, i) => {
@@ -94,7 +94,7 @@ test("nothing is lost: somebody else has it", () => {
     const gone = lost(tune, line);
     assert.ok(tune.events.every((e) => [...gone.events, ...line.events].some((o) => o.at.is(e.at))));
     assert.ok(gone.events.every((e) => !line.events.some((o) => o.at.is(e.at))));
-    const { struck, low } = blows(tune, [line]);
+    const { struck, low } = blows(tune, [line], hits({ kick: "X-----x--------- X---------X-----" }).loop(16));
     assert.equal(struck.events.length, low.events.length);
     assert.deepEqual(silences(low), []);
     assert.ok(inGaps(line, tune).events.every((e) => !line.events.some((o) => o.at < e.at.plus(e.dur) && o.at.plus(o.dur) > e.at)));
@@ -120,32 +120,59 @@ test("each word of a spell begins with the whole word before it, and is longer",
   assert.ok(new Set(spells.map((s) => JSON.stringify(s))).size > 85);
 });
 
-const SONGS = Array.from({ length: 100 }, (_, i) => { const made = write(witchHouse, `witch-house/${i + 1}`); return { n: i + 1, sections: [...made.form()], score: perform(made) }; });
-const FLOOR = ["low", "deep"], TUNE = ["hook", "chop", "born", "she", "all", "under", "guest"], BED = ["pipes", "haze", "wall"], HATS = ["hat", "ride", "open"];
-/** For each bar whether all of the genre is there: a kick and an 808, a hand on three, hats, a bed, and a tune. (Hats and tune may hold their breath for a bar.) */
-function whole({ score: { at, bars, events, players } }) {
-  const who = (e) => players[e.p], in_ = (e, b) => e.f >= at[b] - 1200 && e.f < at[b + 1] - 1200, sounds = (e, b) => e.f < at[b + 1] && e.f + e.n > at[b];
-  return Array.from({ length: bars }, (_, b) => {
-    const now = events.filter((e) => in_(e, b)), near = events.filter((e) => in_(e, b) || (b && in_(e, b - 1))), three = at[b] + (at[b + 1] - at[b]) / 2;
-    return now.some((e) => who(e) === "drums" && e.hit === "kick") && events.some((e) => FLOOR.includes(who(e)) && sounds(e, b)) && now.some((e) => ["snare", "clap"].includes(e.hit) && Math.abs(e.f - three) < 3000)
-      && near.some((e) => HATS.includes(e.hit)) && events.some((e) => BED.includes(who(e)) && sounds(e, b)) && events.some((e) => TUNE.includes(who(e)) && (sounds(e, b) || (b && sounds(e, b - 1))));
+const SONGS = Array.from({ length: 100 }, (_, i) => { const made = write(witchHouse, `witch-house/${i + 1}`); return { n: i + 1, players: made.players, sections: [...made.form()], score: perform(made) }; });
+
+test("each character gets a turn, never twice running", () => {
+  const seen = new Set();
+  let last;
+  for (const { n, players, score } of SONGS) {
+    const c = character(random(`witch-house/${n}`));
+    assert.equal(players.hook, c.hook);
+    assert.equal(score.kind, c.kind);
+    assert.notEqual(c.name, last);
+    seen.add(c.name);
+    last = c.name;
+    if (n % 12 === 0) { assert.equal(seen.size, 12); seen.clear(); }
+  }
+});
+
+test("one bass from E1 up, and every voice in its reach", () => {
+  const reach = { low: [28, 40], hook: [46, 84], other: [46, 78], born: [60, 84], hum: [48, 81], she: [60, 84], all: [45, 84], doors: [48, 84], guest: [36, 86] };
+  for (const { n, players, score } of SONGS) {
+    let until = 0;
+    assert.ok(players.low.duck > 0, `song ${n}: nobody gives way to the kick`);
+    for (const e of score.events) {
+      if (e.hit || e.tape) continue;
+      const who = score.players[e.p], [low, high] = reach[who] ?? [36, 100];
+      assert.ok(e.midi >= low && e.midi <= high, `song ${n}: ${who} at ${e.midi}`);
+      if (who === "low") {
+        assert.ok(e.f >= until, `song ${n}: two bass notes together`);
+        until = e.f + e.n;
+      }
+    }
+  }
+});
+
+/** A hand may fall on either side of three. A tune can leave holes in the beat. */
+function groove({ n, score: { at, events, players, bars } }) {
+  const who = (e) => players[e.p], all = Array.from({ length: bars }, (_, b) => {
+    const now = events.filter((e) => e.f >= at[b] && e.f < at[b + 1]), drum = (...which) => now.some((e) => who(e) === "drums" && which.includes(e.hit));
+    return drum("kick") && drum("snare", "clap") && drum("hat", "ride", "open") && ["bed", "low"].every((p) => now.some((e) => who(e) === p));
   });
-}
-const longest = (all) => all.reduce(([run, most], x) => (x ? [run + 1, Math.max(most, run + 1)] : [0, most]), [0, 0])[1];
-/** What is wrong with a song's groove: it comes late, breaks off, or is too seldom there; its triplets are missing; two kicks go at once. */
-function groove(x) {
-  const { at, events, players } = x.score, all = whole(x), first = all.indexOf(true), share = all.filter(Boolean).length / all.length, hats = events.filter((e) => players[e.p] === "drums" && e.hit === "hat" && e.f >= at[first] - 1200 && e.f < at[first + 1] - 1200).length;
+  const start = all.findIndex((_, i) => i + 8 <= bars && all.slice(i, i + 8).every(Boolean));
   return [
-    !(first >= 0 && first <= 4) && `begins in bar ${first + 1}`, longest(all) < 8 && `at most ${longest(all)} bars unbroken`, share < 0.6 && `${share.toFixed(2)} of its bars`, hats < 11 && `${hats} hats where it begins`,
+    (start < 0 || start > 8) && `no eight bars together by bar nine`,
+    !events.some((e) => who(e) === "hook" && e.f < at[9]) && "no tune by bar nine",
+    all.filter(Boolean).length < 0.6 * bars && "the band is too seldom there",
     new Set(events.filter((e) => e.hit === "kick").map((e) => e.p)).size > 1 && "two who kick",
-  ].filter(Boolean).map((what) => `song ${x.n}: ${what}`);
+  ].filter(Boolean).map((what) => `song ${n}: ${what}`);
 }
 
-test("the beat is right by bar five, for eight bars and more, and for most of a song", () => {
+test("the whole beat with bass and chords by bar nine, for eight bars on end", () => {
   const wrong = SONGS.flatMap(groove);
   assert.equal(wrong.length, 0, wrong.join("\n"));
   const [x] = SONGS, only = (f) => ({ ...x, score: { ...x.score, events: x.score.events.filter(f) } }), { at, players } = x.score;
-  for (const [what, bad] of [["no snare", only((e) => !["snare", "clap"].includes(e.hit))], ["no 808", only((e) => players[e.p] !== "low")], ["nobody till bar nine", only((e) => e.f >= at[8])], ["no bed", only((e) => !BED.includes(players[e.p]))], ["every sixth bar is empty", only((e) => at.findLastIndex((f) => f <= e.f) % 6)]]) assert.ok(groove(bad).length, what);
+  for (const [what, bad] of [["no snare", only((e) => !["snare", "clap"].includes(e.hit))], ["no bass", only((e) => players[e.p] !== "low")], ["nobody till bar ten", only((e) => e.f >= at[9])], ["no bed", only((e) => players[e.p] !== "bed")], ["every sixth bar is empty", only((e) => at.findLastIndex((f) => f <= e.f) % 6)]]) assert.ok(groove(bad).length, what);
 });
 
 test("no chord turns a note, and the four bars come home as they were learnt", () => {
@@ -154,7 +181,7 @@ test("no chord turns a note, and the four bars come home as they were learnt", (
     const learnt = sections.find((s) => !s.sign), home = sections.findLast((s) => s.heat === 1), says = (line) => line.events.map((e) => `${e.at}:${e.degree}`).join(" "), chords = (line) => line.events.map((e) => `${e.chord}`).join(" ");
     if (sections.some((s) => s.over?.events.some((e) => e.turns))) wrong.push(`song ${n}: a chord out of the key`);
     if (learnt.name === "one letter") continue;
-    const tune = learnt.hook ?? learnt.chop, [own, way] = [home.hook, home.over.loop(32)];
+    const tune = learnt.hook, [own, way] = [home.hook, home.over.loop(32)];
     const same = home.all ? says(own.take(8)) === says(tune.take(8)) && says(own.skip(24)) === says(tune.skip(8)) && chords(way.take(8)) === chords(learnt.over.take(8)) : says(own.skip(16)) === says(tune) && chords(way.skip(16)) === chords(learnt.over);
     if (!same) wrong.push(`song ${n}: it comes home as another`);
   }

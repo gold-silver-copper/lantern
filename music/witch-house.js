@@ -12,7 +12,7 @@
 import { best, steps } from "./compose.js";
 import { MOVES, RULES, grown, made, unlike } from "./grow.js";
 import { lived, ownRules } from "./rules.js";
-import { hits, join, notes, rest, soundsAt, stack } from "./phrase.js";
+import { join, notes, rest, soundsAt, stack } from "./phrase.js";
 import { least, mod, q } from "./time.js";
 
 const sum = (all) => all.reduce((a, b) => a + b, 0);
@@ -227,10 +227,11 @@ export function follows(life, k, line) {
   return line;
 }
 
-/** A blow wherever something was lost in any of these copies, for a scar stays; and in every bar on the first beat and before the last; and a bass under each until the next. */
-export function blows(seed, copies) {
-  const wounds = seed.filter((e) => ![0, 2.5].includes(e.at % 4) && copies.some((x) => lost(seed, x).events.some((o) => o.at.is(e.at)))).map(({ at, src }) => ({ at, src, dur: q(1 / 4), hit: "kick", vel: 1 }));
-  const struck = stack(hits({ kick: "X---------X-----" }).loop(seed.len), wounds);
+/** A blow wherever something was lost in any of these copies, for a scar stays; the two written bars go on, a bass under each until the next. */
+export function blows(seed, copies, kicks) {
+  const gone = new Set(copies.flatMap((x) => lost(seed, x).events.map((e) => Number(e.at))));
+  const wounds = seed.filter((e) => gone.has(Number(e.at)) && !kicks.events.some((x) => x.at.is(e.at))).map(({ at, src }) => ({ at, src, dur: q(1 / 4), hit: "kick", vel: 1 }));
+  const struck = stack(kicks, wounds);
   const low = WEAR.rings.make(null, struck).map(({ at, dur, src }) => ({ at, dur, src, degree: 1, over: true, hard: true, vel: 1 }));
   return { struck, low };
 }
@@ -283,3 +284,16 @@ export const spell = (rand) => best(60, () => {
   x -= (3 * (said[6].match(/(.)\1/g) ?? []).length) / long[6] + 2 * (3 - new Set(said[4]).size);
   return x - 0.5 * Math.max(0, 4 - new Set(d).size) - 0.8 * steps(d).filter((s) => Math.abs(s) > 5).length + rand();
 });
+
+/** Make room in a chord for the long notes of a copy. Never turn the copy to fit. */
+export function roomFor(way, lines, scale) {
+  const held = lines.flatMap((line) => line.loop(way.len).events.filter((e) => e.dur >= 1));
+  const step = (d) => scale[mod(d - 1, 7)];
+  return way.map((e) => {
+    const against = held.filter((x) => Math.min(e.at + e.dur, x.at + x.dur) - Math.max(e.at, x.at) >= 1);
+    const left = e.chord.filter((d) => !against.some((x) => [1, 11].includes(Math.abs(step(d) - step(x.degree)))));
+    if (left.length === e.chord.length) return e;
+    const root = left[0] ?? mod(against[0].degree - 1, 7) + 1;
+    return { ...e, chord: left.length > 1 ? left : [root, root + 7] };
+  });
+}
