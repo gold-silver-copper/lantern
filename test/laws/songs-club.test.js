@@ -64,16 +64,16 @@ test("no two of ten trap or dubstep songs go the same way for long", () => {
   }
 });
 
-test("trap's 808 and its kick are one blow, and the clap is where a head nods", () => {
+test("trap's 808 and its kick are one blow, and the backbeat is where a head nods: on three, or on two and four", () => {
   for (const n of MANY) {
     const [m, s] = made(trap, "trap", n);
     const [low, drums] = ["low", "drums"].map((x) => s.players.indexOf(x));
     for (const x of s.sections.filter((x) => x.name === "hook")) {
-      const all = inside(s, x), kicks = new Set(all.filter((e) => e.p === drums && e.hit === "kick").map((e) => e.f)), claps = all.filter((e) => e.hit === "clap").map((e) => e.f);
+      const all = inside(s, x), kicks = new Set(all.filter((e) => e.p === drums && e.hit === "kick").map((e) => e.f)), claps = all.filter((e) => ["clap", "snare", "snap", "rim"].includes(e.hit)).map((e) => e.f), on = (beat) => claps.some((f) => Math.abs(f - x.f - beat * s.perBeat) < 3);
       // (The last bar turns it over.)
       const till = x.f + x.n - 4 * s.perBeat - 100;
       for (const e of all) if (e.p === low && e.hard && e.f < till) assert.ok(kicks.has(e.f), `song ${n}, ${x.name}`);
-      for (let b = 0; b < x.bars - 1; b++) assert.ok(m.kind === "drill" && b % 2 ? true : claps.some((f) => Math.abs(f - x.f - (4 * b + 2) * s.perBeat) < 3), `song ${n}, ${x.name}, bar ${b + 1}`);
+      for (let b = 0; b < x.bars - 1; b++) assert.ok(m.kind === "drill" && b % 2 ? true : on(4 * b + 2) || (on(4 * b + 1) && on(4 * b + 3)), `song ${n}, ${x.name}, bar ${b + 1}`);
     }
   }
 });

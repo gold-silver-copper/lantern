@@ -1,0 +1,6 @@
+// How loud, how bright and how long each drum of a kit is, beside its elder.
+import { drums } from "../../../players/index.js";
+const one = (kit, hit) => { const inst = drums(kit).make({ rate: 48000, bpm: 140 }), e = { f: 0, n: 6000, hit, vel: 0.9, heat: 0.9 }, L = new Float32Array(96000), R = new Float32Array(96000); for (const j of inst.ready?.([e], 0) ?? []) while (j.make()); inst.note(e); inst.run(L, R, 0, 96000);
+  let peak = 0, sum = 0, d = 0, n = 0; const env = []; for (let i = 0; i < 96000; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); if (i < 4800) { sum += L[i] ** 2 + R[i] ** 2; d += (L[i] - (L[i - 1] ?? 0)) ** 2; n += L[i] ** 2; } if (i % 480 === 479) env.push(Math.hypot(...L.subarray(i - 479, i + 1))); }
+  const top = Math.max(...env), long = env.findLastIndex((x) => x > top / 100) / 100; return `${(10 * Math.log10(sum / 9600)).toFixed(1).padStart(6)} dB ${(Math.sqrt(d / n) * 7640 | 0).toString().padStart(5)} Hz ${long.toFixed(2)} s`; };
+for (const kits of [["machine", "tight", "dusty", "wide"], ["heavy", "tight-heavy", "dub", "steel"]]) for (const hit of ["kick", "snare", "clap", "hat", "open", "rim"]) { console.log(hit); for (const kit of kits) console.log(`  ${kit.padEnd(12)} ${one(kit, hit)}`); }
