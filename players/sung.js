@@ -130,6 +130,8 @@ const CONSONANTS = {
   b: { to: [200, 1100, 2150], voice: 0.12, shut: 0.35, at: 900, q: 0.7, long: 0.05 }, d: { to: [200, 1600, 2600], voice: 0.12, shut: 0.45, at: 3900, q: 1, long: 0.045 }, g: { to: [200, 1990, 2850], voice: 0.12, shut: 0.45, back: true, q: 2, long: 0.05 },
   p: { to: [400, 1100, 2150], shut: 0.6, at: 900, q: 0.6, puff: 0.045, long: 0.07 }, t: { to: [400, 1600, 2600], shut: 0.8, at: 4300, q: 1, puff: 0.04, long: 0.06 }, k: { to: [300, 1990, 2850], shut: 0.8, back: true, q: 2, puff: 0.05, long: 0.065 },
 };
+/** Where a shut mouth rings that only hums: rounder than an m on its way to a vowel. */
+const HUM = [250, 1000, 2200];
 /** What a shut mouth does when it opens. */
 const lets = ({ shut, back, at, q, puff }) => ({ back, voice: puff ? 0 : 1, breath: puff ? 0.7 : 0, burst: shut, at, q, quick: 0.012 });
 
@@ -155,9 +157,10 @@ function plans(seconds, said, then, { begun, fresh }) {
       }
       if (sound.shut) { add(at, vowels[0], lets(sound)); at += sound.puff ?? 0.008; }
     });
-    // (A double vowel is held on its first half, however long the note, and turns at the end.)
+    // (A double vowel is held on its first half, however long the note, and turns at the end. Three are no word but a
+    // howl: it is through the first two within half a second, and stays on the last.)
     const end = (i + 1) * share, last = vowels.at(-1), shuts = end - off.reduce((s, c) => s + Math.min(CONSONANTS[c].long, share * 0.22), 0);
-    vowels.forEach((vowel, k) => add(k ? Math.max(at + (end - at) * 0.35 * k, shuts - 0.2 * (vowels.length - k)) : at, vowel, { voice: 1, quick: 0 }));
+    vowels.forEach((vowel, k) => add(!k ? at : vowels.length > 2 ? at + (Math.min(end - at, 0.9) * (0.32 + 0.4 * k)) / (vowels.length - 1) : Math.max(at + (end - at) * 0.35, shuts - 0.2), vowel, { voice: 1, quick: 0 }));
     before(end, off, last, { from: at, most: share * 0.22 });
     for (const c of off) if (CONSONANTS[c].shut) add(end - 0.003, last, lets(CONSONANTS[c]));
   });
@@ -379,8 +382,8 @@ function person(rate, joins, how) {
     const goes = part(want.quick), tuned = how.tune * f0 * 0.98, slack = 1 + 0.5 * (1 - caught);
     const { open, bright } = ask, jaw = 1 + 0.41 * up(open), lips = 1 + 0.12 * bright;
     const astray = 0.9 * up(ask.apart) * (0.5 + 0.5 * sine(drift[1]));
-    /** Where a ring lies: on the way to a vowel of his own, moved by jaw and lips, and by a jaw that shuts to where an m has it. */
-    const lies = (ring, k) => near(near(ring.f, other[k] * ring.shift, astray) * (k ? lips : jaw), k < 3 ? CONSONANTS.m.to[k] * ring.shift : ring.f, 0.9 * up(-open));
+    /** Where a ring lies: on the way to a vowel of his own, moved by jaw and lips, and by a jaw that shuts. */
+    const lies = (ring, k) => near(near(ring.f, other[k] * ring.shift, astray) * (k ? lips : jaw), k < 3 ? HUM[k] * ring.shift : ring.f, 0.9 * up(-open));
     for (const ring of rings) { ring.to = near(ring.to, ring.aim, goes); ring.f = near(ring.f, ring.to, goes); }
     const first = lies(rings[0], 0), lift = Math.max(0, tuned - first);
     // (Who sings overtones brings the second and the third ring together on one partial, and presses hard: Bergevin and others 2020.)

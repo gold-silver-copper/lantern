@@ -152,7 +152,8 @@ test("a double vowel is held on its first half and turns at the end, however lon
 test("a whisper has no pitch, whoever whispers", () => {
   for (const of of [singer("alto"), choir(), scream("howl")]) {
     const peak = (more) => { const [x] = plays(of, [[0, 1.2, 60, { vel: 0.8, ...more }]], 1.2); let best = 0; for (let lag = 150; lag < 220; lag++) { let [s, a] = [0, 0]; for (let i = 24000; i < 48000; i++) { s += x[i] * x[i + lag]; a += x[i] ** 2; } best = Math.max(best, s / a); } return best; };
-    assert.ok(peak({ tone: "whisper" }) < 0.6 && peak({}) > 0.7);
+    const [whispered, sung] = [peak({ tone: "whisper" }), peak({})];
+    assert.ok(whispered < 0.6 && sung > 0.7, `it repeats itself: whispered ${whispered}, sung ${sung}`);
   }
 });
 
@@ -179,7 +180,8 @@ test("a jaw that shuts hums, breath takes the tone's place, and one who is not t
   const sung = (how, own = {}) => plays(singer("soprano", own), [[0, 2.4, 67, { how: Object.fromEntries(Object.entries(how).map(([name, v]) => [name, { points: [v], from: 0, to: 1 }])) }]], 2.4)[0];
   const over = (x, f) => { const s = new Svf(RATE, f); return rms(Float32Array.from(x, (v) => { s.run(v); return s.high; }), 1, 2.2) / rms(x, 1, 2.2); };
   const plain = sung({});
-  assert.ok(over(sung({ open: -1 }), 1500) < 0.5 * over(plain, 1500));
+  const [shut, open] = [over(sung({ open: -1 }), 1500), over(plain, 1500)];
+  assert.ok(shut < 0.5 * open, `over 1500 Hz: ${shut} shut, ${open} open`);
   // (Breath does not repeat itself: how much of what lies over 2.5 kHz is not there again a period later, twentieth by twentieth of a second.)
   const breath = (how) => {
     const s = new Svf(RATE, 2500), x = Float32Array.from(sung(how, { vibrato: 0 }), (v) => { s.run(v); return s.high; }), n = RATE / 20, period = RATE / (440 * 2 ** (-2 / 12));
