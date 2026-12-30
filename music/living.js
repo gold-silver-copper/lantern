@@ -9,12 +9,13 @@
 // gives what happened, word by word, and plays nothing: how that sounds is the song's.
 
 import { steps } from "./compose.js";
-import { under } from "./counterpoint.js";
+import { room } from "./cut.js";
+import { chordOn, travelled } from "./harmony.js";
 import { lived, ownRules, stillThere } from "./rules.js";
 import { MOVES as PLAIN, RULES as USUAL, BEATEN, joined, made, rewritten, rulebook, singable, size, unlike } from "./grow.js";
-import { chordAt, join } from "./phrase.js";
-import { pitch, readKey } from "./song.js";
-import { mod } from "./time.js";
+import { chordAt, join, phrase, rest } from "./phrase.js";
+import { SCALES, pitch, readKey } from "./song.js";
+import { mod, q } from "./time.js";
 
 const degrees = (line) => line.events.map((e) => e.degree).filter((d) => d !== undefined);
 const mean = (all) => all.reduce((a, b) => a + b, 0) / (all.length || 1);
@@ -209,6 +210,33 @@ const within = (line) => {
   return line.map((e) => { const d = e.degree + up; return { ...e, degree: d > 12 ? d - 7 * Math.ceil((d - 12) / 7) : d < -2 ? d + 7 * Math.ceil((-2 - d) / 7) : d }; });
 };
 
+// ---- What is kept back ----
+
+/** A line that does not say how it ends: in its last bar nobody comes to rest on the first step. */
+export function unsaid(line) {
+  const last = line.events.at(-1);
+  return last && last.at >= line.len.minus(4) && mod(last.degree - 1, 7) === 0 ? unsaid(line.filter((e) => e !== last)) : line;
+}
+/** How badly notes sit with a chord, in beats. */
+const rubs = (notes, chord) => notes.reduce((s, e) => s + (chord.some((c) => mod(c - e.degree, 7) === 0) ? 0 : Number(e.dur)), 0);
+/** The seed's own chords made whole: they are led home, for the first time, and are there with the last note of the `theme`. */
+export function whole(theme, home, mode) {
+  const lead = chordOn(7, "seventh", mode), { at: lands } = theme.events.at(-1), cost = (from) => rubs(theme.events.filter((e) => e.at >= from && e.at < lands), lead.chord) / (lands - from) - 0.1 * (lands - from);
+  const from = [24, 26, 27, 28].filter((at) => at < lands).reduce((a, at) => (cost(at) < cost(a) ? at : a)), ways = home.loop(32);
+  return join(ways.take(from), phrase([{ at: q(0), dur: lands.minus(from), vel: 0.7, ...lead }], lands.minus(from)), phrase([{ at: q(0), dur: ways.len.minus(lands), vel: 0.7, chord: [1, 3, 5] }], ways.len.minus(lands)));
+}
+/** Whether a chord is that which leads home. */
+export const leadsHome = (e) => !!e?.chord && mod(e.chord[0], 7) === 5 && !!e.turns?.[7];
+/** A bar at somebody else's door: the chord that leads to any step but home, and nobody goes in. `bar` is what is sung there. */
+export function door(rand, bar, mode) {
+  const all = SCALES[mode].slice(1).map((root) => chordOn(root + 7, "seventh", mode)).map((it) => ({ it, cost: rubs(bar.events, it.chord) + rand() })), { it } = all.reduce((a, b) => (b.cost < a.cost ? b : a));
+  return phrase([{ at: q(0), dur: q(4), vel: 0.7, ...it }], 4);
+}
+/** Something in a length of its own, round and round against everybody's bar, `till` it is where they are; then what comes `after`. */
+export const askew = (piece, till, after) => join(piece.loop(till), after.loop(32).skip(till));
+/** A drummer who only puts in a word: the first beat of a bar, and the end of it where the tune leaves him room. */
+export const putsIn = (beat, tune) => join(beat.loop(32).bars().map((bar, i) => join(bar.take(1), rest(1), room(tune, i) >= 1 ? bar.skip(2) : rest(2))));
+
 // ---- Thinking ----
 
 /** A piece of tape is known by where it is from, as a stroke is by who is struck. */
@@ -234,16 +262,20 @@ const ALTERNATE = 0b10101010;
 /**
  * What becomes of a tune, `theme` over the chords `home`, and of the lines in `seeds` that go
  * with it, while a story is told: `[{ word, was, now, may, two, back }]`, a step for each word.
- * `now` is a generation: `{ name, term, line, way, up, by, step, crowd, n, voices }`, `up` how
- * many semitones from home and `crowd` how many have joined in. `may` is an idea with its
- * `votes`, `two` a tune's two lives, `back` what is taken back.
+ * `now` is a generation: `{ name, term, line, way, up, by, step, won, round, n, voices }`, `up` how
+ * many semitones from home, `won` which of the judges it has on its side, `round` whether the rules have
+ * been turned. `may` is an idea with its `votes`, `two` a tune's two lives, `back` what is taken back.
+ * Each idea has chords that argue for it, by the `taste` of its kind; they never close.
  */
-export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, does = "does it all at once" }) {
-  const habits = new Map(), often = (rule) => 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)), taste = Object.fromEntries([1, 3, 4, 6].map((root) => [root, root === 1 ? rand.between(0, 0.8) : rand.between(-0.4, 0.4)]));
-  const makes = words.filter((w) => ["kept", "turned", "born", "quick", "met"].includes(w)).length, chordsUnder = (line) => under(line, { each: 4, taste });
+export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, does = "does it all at once", mode = "minor", taste = {} }) {
+  const habits = new Map(), often = (rule) => 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)), luck = [0, 1, 2, 3].reduce((sum) => sum + rand.between(0.1, 0.2), 0);
+  const makes = words.filter((w) => ["kept", "turned", "born", "quick", "met"].includes(w)).length;
+  let ways = 0;
+  /** (Once the rules are turned they change twice a bar.) */
+  const chordsUnder = (line, ends = null) => { const own = rand.fork(`way ${ways++}`); return travelled(own, line, { mode, taste, luck, each: turned ? 2 : 4, ends: ends ?? own.pick("open", "open", "evaded"), half: own.pick("open", null) }); };
   const own = Object.fromEntries(Object.entries({ tune: theme, ...seeds }).map(([who, seed]) => [who, { ctx: { env: { seed }, way: who === "tune" ? home : null, moves: MOVES }, lines: new Map() }]));
   // (No two begin with the same rules; what is done in a way of its own is still called what it is.)
-  let rules = ownRules(rand, "tune", () => rulebook(rand, THOUGHTS, { lost: 5, bent: 4, born: 2 }).map((rule) => ({ ...rule, name: rule.name.replace(", its own way", "") }))), now = { name: "a seed", term: "seed", line: theme, way: home, up: 0, by: null, step: 0, crowd: 0, n: 0, voices: Object.fromEntries(Object.entries(seeds).map(([who, line]) => [who, { term: "seed", line, by: null }])) };
+  let rules = ownRules(rand, "tune", () => rulebook(rand, THOUGHTS, { lost: 5, bent: 4, born: 2 }).map((rule) => ({ ...rule, name: rule.name.replace(", its own way", "") }))), now = { name: "a seed", term: "seed", line: theme, way: home, up: 0, by: null, step: 0, won: [], round: false, n: 0, voices: Object.fromEntries(Object.entries(seeds).map(([who, line]) => [who, { term: "seed", line, by: null }])) };
   strokes = ownRules(rand, "beat", () => strokes);
   const thoughts = stillThere(rand, "tune", THOUGHTS);
   let asked = null, two = null, turned = false;
@@ -287,9 +319,9 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
   const goOn = (x, more = {}) => {
     const { by } = x, before = now.by, climb = rand.pick(2, 3, 5), n = life.length;
     now = {
-      name: by.name, term: x.term, line: x.line, way: x.way ?? chordsUnder(x.line), by, step: x.step, n,
-      // (They come one by one; nor are all of them there until the rules have been turned round. After all at once it is few again.)
-      crowd: Math.min(turned ? 9 : 3, (now.crowd > 8 ? 2 : now.crowd) + 1),
+      name: by.name, term: x.term, line: x.line, way: x.way ?? chordsUnder(x.line), by, step: x.step, n, round: turned,
+      // (Who is for it is won over, and stays.)
+      won: [...new Set([...now.won, ...Object.keys(x.votes ?? {}).filter((who) => x.votes[who])])],
       up: n > 1 && now.up + climb <= 7 && rand.chance(0.45) ? now.up + climb : now.up,
       voices: Object.fromEntries(Object.entries(now.voices).map(([who, voice], late) => [who, n % 2 === late ? voice : learns(who, voice, life.at(-1 - late)?.by)])), ...more,
     };
@@ -301,9 +333,13 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
     if (before && before !== by && !before.both && !by.both && by.to && before.to) rules = [...rules, joined(before, by)];
   };
 
+  /** Something breaks, and who was won over is gone. */
+  const leave = () => { now = { ...now, won: [] }; };
   const acts = {
     ask: (next) => { asked = withChords(next === "yes" ? kept({ rather: (x) => x.ayes === 2 }) : refused()); return { may: asked }; },
-    yes: () => ({ may: asked }), no: () => { const may = asked; asked = null; return { may }; },
+    yes: () => ({ may: asked }),
+    // (Refused twice, and nobody is left.)
+    no: (next) => { const may = asked; asked = null; if (next === "turned") leave(); return { may }; },
     kept: () => { goOn(asked ?? kept()); asked = null; },
     // All he has done to the seed, once more, and to what it has become.
     born: () => {
@@ -312,18 +348,18 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
       goOn(it.step ? it : kept());
     },
     // It runs away with itself, and who goes with it cannot follow.
-    quick: () => { goOn(kept({ near: [0.18, 0.5] }), { voices: now.voices, crowd: now.crowd, up: now.up }); },
+    quick: () => { goOn(kept({ near: [0.18, 0.5] }), { voices: now.voices, up: now.up }); },
     regret: () => ({ may: withChords(refused()) }),
-    stuck: () => { now = { ...now, crowd: 1 }; }, doubts: () => { now = { ...now, crowd: 1 }; },
+    stuck: () => leave(), doubts: () => leave(),
     // How it began is remembered with what became of it in it: and that is what it is from now on.
-    forgets: () => { const term = ["mixes", "seed", now.term, rand.pick(WRONG)], line = within(made(term, own.tune.ctx, own.tune.lines)); goOn({ term, line, by: { name: "remembers it wrong" }, step: apart(line, now.line) }, { crowd: 1, up: 0 }); },
-    undoes: () => { const back = life.slice(1).reverse().slice(0, 5); now = { ...back.at(-1), crowd: 1 }; return { back }; },
+    forgets: () => { const term = ["mixes", "seed", now.term, rand.pick(WRONG)], line = within(made(term, own.tune.ctx, own.tune.lines)); goOn({ term, line, by: { name: "remembers it wrong" }, step: apart(line, now.line) }, { won: [], up: 0 }); },
+    undoes: () => { const back = life.slice(1).reverse().slice(0, 5); now = { ...back.at(-1), won: [] }; return { back }; },
     // The rules themselves: what each did it now takes away, or does the other way, those first that have made the song what it is. Afterwards half of the old ones are gone for good.
     turned: () => {
       const used = turnedRound(life.map((g) => g.by).filter((by) => by?.to || by?.both)), round = [...used, ...used, ...turnedRound(rules)];
       strokes = [...rand.shuffle(strokes).slice(0, strokes.length >> 1), ...turnedRound(strokes)];
-      goOn(kept({ from: round, spare: turnedRound(thoughts) }));
       turned = true;
+      goOn(kept({ from: round, spare: turnedRound(thoughts) }));
       rules = [...round, ...stillThere(rand, "tune", rand.shuffle(THOUGHTS).slice(0, THOUGHTS.length >> 1))];
     },
     // One goes on by the rules, the other by the same rules turned round, two steps each: of all such pairs the one that sounds best together, and is two.
@@ -334,7 +370,7 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
       };
       const [ones, others] = [lives(rules), lives(turnedRound(rules))];
       const pairs = ones.flatMap((a) => others.map((b) => ({ a, b, good: 2 * agrees(a.line, b.line) + 2 * Math.min(0.7, apart(a.line, b.line)) + 0.2 * (a.ayes + b.ayes) })));
-      const { a, b } = pairs.reduce((x, y) => (y.good > x.good ? y : x)), way = chordsUnder(a.line);
+      const { a, b } = pairs.reduce((x, y) => (y.good > x.good ? y : x)), way = chordsUnder(a.line, "evaded");
       two = [a, { ...b, line: beside(b.line, a.line, way) }].map((x) => ({ ...x, way }));
       return { two };
     },
@@ -342,7 +378,7 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
     met: () => {
       const line = MOVES.mixes.make(null, two[0].line, two[1].line, ALTERNATE);
       own.tune.ctx.env.met = line;
-      goOn({ term: "met", line, by: { name: "is two at once" }, step: apart(line, now.line), way: two[0].way }, { crowd: 9 });
+      goOn({ term: "met", line, by: { name: "is two at once" }, step: apart(line, now.line), way: two[0].way });
       return { two };
     },
   };
