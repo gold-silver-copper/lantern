@@ -174,7 +174,7 @@ export class String_ {
     if (Math.abs(now / this.tuned - 1) > 1e-6) { this.tune(now); this.tuned = this.f; }
   }
   /** The pick briefly muffles the sound. How much keeps swinging is a separate matter. */
-  rest() { this.still = 0.45; }
+  rest(still) { this.still = still; }
   /** Adds what is heard of it to `out`. */
   add(out, from, to) {
     if (this.f !== this.tuned) this.tune();
@@ -391,7 +391,7 @@ class Hold {
  * hand cleans it; `sings`: how much of the amp gets back into a long note;
  * `sways`: how wide a finger's vibrato is. The rest is its strip.
  */
-const PLAIN = { takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
+const PLAIN = { takes: 2, still: 0.45, contact: 0.004, keeps: 0.45, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
   thall: { gain: 20, tight: 190, boost: 6, mids: 1.5, bite: 0.5, body: 0.4, thump: 0, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, place: 0.065, trim: -10 },
@@ -440,6 +440,9 @@ function pickup(rate, { bright, cable = 470 }) {
   return low;
 }
 
+// The Lab reamps a direct recording through this same rig.
+export { Amp, RIGS, pickup };
+
 /** One guitarist: strings under two hands, the pick, a pickup, and all that follows. */
 class Take {
   constructor(rate, rig, k, seed) {
@@ -485,7 +488,7 @@ class Take {
     string.pluck({
       f, pick, pickup: clamp(rig.place * along, 0.05, 0.4), coils: 0.009 / length, up,
       vel: force, bright: clamp(rig.bright * (1 - 0.15 * lies) + (up ? 0.06 : 0) + 0.3 * edge + 0.04 * hand.next(), 0, 1),
-      palm, length, travel, axial, scrape: 0.35 * force, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? 0.45 : 0.12,
+      palm, length, travel, axial, scrape: 0.35 * force, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? rig.keeps : 0.12,
       ring: (squeal ? 9 : rig.ring) * clamp((110 / f) ** 0.35, 0.3, 1.3), wear: rig.wear,
     });
     string.midi = midi; string.stopped = false;
@@ -609,13 +612,13 @@ export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) =
         const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 2.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
         const along = slid(e, n), pressure = rig.palm * muted(e, x);
         const sings = squeal ? 1 : rig.sings * clamp((s - 1) / 3, 0, 1);
-        hold.strokes(0.004 * rate + PIECE, again);
+        hold.strokes(Math.round(rig.contact * rate) + PIECE, again);
         // Stop this piece at the next pick, even halfway through a block.
-        const touch = Math.min(Math.round(0.004 * rate), Math.round(every * 0.06));
+        const touch = Math.min(Math.round(rig.contact * rate), Math.round(every * 0.12));
         for (const t of takes) for (const l of t.late) {
           l.at = Math.min(l.at, Math.max(0, left - 1));
           if (l.at > touch) m = Math.min(m, l.at - touch);
-          else if (l.at > 0) { l.string.rest(); m = Math.min(m, l.at); }
+          else if (l.at > 0) { l.string.rest(rig.still); m = Math.min(m, l.at); }
         }
         for (const t of takes) {
           let pending = 0;

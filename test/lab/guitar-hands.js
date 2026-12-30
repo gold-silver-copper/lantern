@@ -1,13 +1,14 @@
-// node test/lab/guitar-hands.js pairs|strokes|numbers|sweep|bass|references OLD [NEW ...]. Each argument is a checkout.
+// node test/lab/guitar-hands.js pairs|strokes|numbers|touch|sweep|bass|references OLD [NEW ...]. Each argument is a checkout.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { laid } from "../pairs.js";
 import { Biquad } from "../../players/dsp.js";
 import { onset, real } from "../like.js";
 import { played } from "./heavy-sounds.js";
+import { Amp, RIGS, String_, guitar, pickup } from "../../players/guitar.js";
 
 const rate = 48000, [job, ...roots] = process.argv.slice(2), stereo = (n) => [new Float32Array(n), new Float32Array(n)];
-const trees = await Promise.all(roots.map(async (root) => {
+const trees = job === "touch" ? [] : await Promise.all(roots.map(async (root) => {
   const load = (path) => import(pathToFileURL(resolve(root, path)));
   const [{ perform, write }, { Renderer }, { String_, guitar, bass }, { asked }] = await Promise.all([load("music/song.js"), load("engine/render.js"), load("players/guitar.js"), load("players/dsp.js")]);
   const song = async (genre, n) => {
@@ -48,7 +49,7 @@ if (job === "strokes") for (const { root, song, asked, String_ } of trees) {
   const original = String_.prototype.pluck, [L, R] = stereo(128);
   let askedFor = 0, missed = 0, extra = 0, begin = 0, hits = [];
   String_.prototype.pluck = function (how) {
-    if (how.keeps === 0.45) hits.push(begin);
+    if (how.keeps !== 0.12) hits.push(begin);
     original.call(this, how);
   };
   for (let number = 1; number <= 36; number++) {
@@ -162,4 +163,80 @@ if (job === "bass") for (const grit of [0, 0.6, 1]) for (const midi of [23, 26, 
   });
   console.log(`bass ${midi} grit ${grit}, <120 Hz at 50/600/1100 ms: ${levels.map((row) => row.map((v) => v.toFixed(2)).join(" ")).join(" -> ")} dB`);
   if (levels.some((row) => row.some((v, i) => !Number.isFinite(v) || v < levels[0][i] - 1.5))) process.exitCode = 1;
+}
+
+// One clock per take: measure the DI and reamp at the same contact times. A dip is the loss in
+// the quietest 3 ms just before release, against the preceding sustain. Also report the edge against the trough.
+const median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1];
+const filtered = (x, ...filters) => x.map((v) => { for (const b of filters) v = b.run(v); return v; });
+const treble = (x) => filtered(x, new Biquad(rate, "high", 2000), new Biquad(rate, "low", 6000));
+function touch(x, hits) {
+  const top = treble(x), low = filtered(x, new Biquad(rate, "low", 500));
+  const db = (y, f, ms, width) => 10 * Math.log10(energy(y, f + ms * 48, width * 48) + 1e-15);
+  const dips = (y, f) => Math.min(...[-5, -4, -3, -2, -1, 0].map((k) => db(y, f, k, 3)));
+  const points = hits.filter((f) => f > 48 * 30 && f + 48 * 50 < x.length);
+  if (!points.length) throw new Error("no complete strokes");
+  return [
+    median(points.map((f) => db(x, f, -25, 10) - dips(x, f))),
+    median(points.map((f) => db(top, f, 0, 10) - db(top, f, 35, 10))),
+    median(points.map((f) => db(top, f, 0, 10) - dips(top, f))),
+    median(points.map((f) => db(low, f, -5, 10) - db(low, f, 35, 10))),
+  ].map((v) => v.toFixed(2)).join(" ");
+}
+
+// Detect rises in broadband power, not in the top band we want to measure. Keep local maxima a half-stroke apart.
+function releases(x, gap) {
+  const env = Array.from({ length: Math.floor(x.length / 48) - 4 }, (_, i) => energy(x, i * 48, 192));
+  const floor = median(env) * 0.1, slopes = env.map((v, i) => Math.log((v + floor) / ((env[i - 4] ?? v) + floor)));
+  const hits = [];
+  for (let i = gap; i < env.length - gap; i++) {
+    if (slopes[i] <= 0 || env[i] < floor || slopes[i] < Math.max(...slopes.slice(i - gap, i + gap))) continue;
+    hits.push(i * 48);
+  }
+  return hits;
+}
+function trial(step, still, ms, keeps, scrape, count = 40) {
+  const n = step * count, [L, R] = stereo(n), di = new Float32Array(n), coil = pickup(rate, RIGS.black);
+  const inst = guitar("black", { pan: -0.7, rig: { still, contact: ms / 1000, keeps } }).make({ rate, bpm: rate * 60 / (4 * step) });
+  const add = String_.prototype.add, pluck = String_.prototype.pluck;
+  let at = 0;
+  String_.prototype.pluck = function (how) { pluck.call(this, { ...how, scrape: scrape * how.vel }); };
+  String_.prototype.add = function (out, a, b) {
+    add.call(this, out, a, b);
+    for (let i = a; i < b; i++) di[at++] = coil.run(out[i]);
+  };
+  inst.note({ f: 0, n, midi: 52, vel: 0.85, heat: 1, tone: "tremolo", wob: 4 });
+  for (let f = 0; f < n; f += 128) inst.run(L, R, f, Math.min(n, f + 128));
+  String_.prototype.add = add; String_.prototype.pluck = pluck;
+  const hits = Array.from({ length: count - 1 }, (_, i) => (i + 1) * step);
+  return `DI ${touch(di, hits)} box ${touch(L, hits)}`;
+}
+if (job === "touch") {
+  console.log("dB: dip, 2–6k attack vs +35 ms, 2–6k attack vs trough, <500 Hz continuity");
+  const track = async (name) => real(resolve(`refs/techs/${name}`));
+  if (roots.includes("fixed")) for (const step of [3600, 24000]) for (const still of [0.08, 0.15, 0.25, 0.35]) for (const ms of [2, 4, 6]) for (const keeps of [0.25, 0.45, 0.65]) console.log(`${step / 48} ms ${still} ${ms} ${keeps}`, trial(step, still, ms, keeps, 0.35, step > 3600 ? 16 : 40));
+  if (roots.includes("bm")) {
+    const x = await track("bm.ogg"), hits = releases(x, 32);
+    const steps = hits.slice(1).map((f, i) => f - hits[i]), step = median(steps.filter((v) => v > 0.04 * rate && v < 0.17 * rate));
+    console.log("CC0 Tremolo_picking-BM.ogg: intervals ms", steps.slice(0, 30).map((v) => v / 48).join(" "));
+    const stable = hits.filter((_, i) => [steps[i - 1], steps[i]].every((v) => Math.abs(v / step - 1) < 0.3));
+    console.log(`CC0 ${stable.length}/${hits.length} regular, ${rate / step} Hz: ${touch(x, stable)}`);
+    for (const still of [0.08, 0.15, 0.25, 0.35]) for (const ms of [2, 4, 6]) for (const keeps of [0.25, 0.45, 0.65]) console.log(`BM ${still} ${ms} ${keeps}`, trial(step, still, ms, keeps, 0.35));
+  }
+  if (roots.includes("scales")) {
+    for (const name of ["directinput", "micamp"]) {
+      const x = await track(`${name}.wav`), hits = releases(x, 220);
+      const regular = hits.filter((f, i) => Math.abs((hits[i + 1] - f) / rate - 0.5) < 0.08 && Math.abs((f - hits[i - 1]) / rate - 0.5) < 0.08);
+      console.log(`Guitar-TECHS P1 E major ${name} ${regular.length}/${hits.length} regular, 2 Hz: ${touch(x, regular)}`);
+      if (name === "directinput") {
+        const level = Math.sqrt(median(regular.map((f) => energy(x, f, 480))));
+        for (const rms of [0.1, 0.2, 0.4]) {
+          const amp = new Amp(rate, RIGS.black), y = x.map((v) => v * rms / level);
+          amp.run(y, y.length);
+          console.log(`P1 through black at ${rms} RMS: ${touch(y, regular)}`);
+        }
+      }
+    }
+    for (const scrape of [0, 0.08, 0.2, 0.35, 0.6]) console.log(`scrape ${scrape}`, trial(rate / 2, 0.45, 4, 0.45, scrape, 20));
+  }
 }
