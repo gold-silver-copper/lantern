@@ -3,10 +3,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, hits, join, notes, rest, tape } from "../../music/phrase.js";
 import { rewritten, spelled } from "../../music/grow.js";
-import { perform, write } from "../../music/song.js";
+import { perform, readKey, write } from "../../music/song.js";
+import { asked } from "../../players/dsp.js";
 import { random } from "../../music/random.js";
-import { MOVES, STROKES, THOUGHTS, agrees, apart, bears, beside, born, drives, ideas, judged, opposite, seated, struck, turnedRound, unlearned } from "../../music/living.js";
-import living, { begun } from "../../songs/living.js";
+import { MOVES, STROKES, THOUGHTS, agrees, apart, bears, beside, born, drives, grates, ideas, judged, onGrid, opposite, retimed, seated, struck, turnedRound, unlearned, yielding } from "../../music/living.js";
+import living, { CHARACTERS, begun } from "../../songs/living.js";
 
 const tune = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 4:1 5:1/2 6:1/2 9:2 | 8:3 -:1 | 5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 10:3/2 9:1/2 8:2 | 7:1 8:3`, way = chords`i | VI | iv | v`;
 const beat = hits({ kick: "X-----x-X-------", snare: "----X-------X--o", hat: "x-x-x-x-x-x-x-x-" }).loop(16);
@@ -127,15 +128,49 @@ test("in every song one thing is asked and answered, the rules are turned and th
   }
 });
 
-test("all of them play from the ninth bar on, eight bars without a hole, and for six bars of ten in the whole song", () => {
-  /** Whether drums, bass, chords and somebody with a tune are there in a bar. */
-  const whole = (x, bar) => { const there = (who) => x[who]?.loop(4 * x.bars).events.some((e) => e.at < 4 * bar + 4 && e.at.plus(e.dur) > 4 * bar); return ["beat", "low", "bed"].every(there) && ["tune", "other", "guest"].some(there); };
+test("a song's character goes by its number: all are reached, neighbours never share one, and no two have a beat, a kit, a bass or a way to begin in common", () => {
+  const names = Object.keys(CHARACTERS), kinds = SONGS.map(({ made }) => made.kind);
+  assert.deepEqual([...new Set(kinds.slice(0, names.length))].sort(), [...names].sort());
+  assert.deepEqual(kinds.flatMap((kind, i) => (i && kind === kinds[i - 1] ? [i + 1] : [])), [], "a song with the character of the one before");
+  assert.ok(names.includes(begun(random("somebody")).name), "who has no number is somebody too");
+  const all = Object.values(CHARACTERS), struck = (e) => (e.tape ? e.tape.beat.events : [e]).map((x) => `${e.at} ${x.at} ${x.hit ?? x.degree}`).join(), said = (line) => line.events.map(struck).join(" ");
+  const own = { beat: (c) => said(c.beat), low: (c) => [c.low].flat().map((line) => line.events.map((e) => `${e.at} ${e.dur}`).join()).join(" or "), opening: (c) => c.opens.name, tune: (c) => asked.get(c.seats.tune[0].make).name, band: (c) => { const it = asked.get((c.players.beat ?? c.seats.beat[0]).make); return `${it.name} ${it.given[0]}`; } };
+  for (const [what, of] of Object.entries(own)) assert.equal(new Set(all.map(of)).size, all.length, what);
+});
+
+/** Whether beat, bass, chords and somebody with a tune are there in a bar. */
+const whole = (x, bar, meter) => { const there = (who) => x[who]?.loop(meter * x.bars).events.some((e) => e.at < meter * (bar + 1) && e.at.plus(e.dur) > meter * bar); return ["beat", "low", "bed"].every(there) && ["tune", "other", "guest"].some(there); };
+const missing = ({ n, made, sections }) => {
+  const bars = sections.flatMap((x) => Array.from({ length: x.bars }, (_, bar) => whole(x, bar, made.meter))), share = bars.filter(Boolean).length / bars.length, first = bars.findIndex((_, i) => i + 8 <= bars.length && bars.slice(i, i + 8).every(Boolean));
+  return [(first < 0 || first > 8) && `${n}: eight bars of all of them ${first < 0 ? "never" : `from bar ${first + 1}`}`, share < 0.6 && `${n}: ${share.toFixed(2)} of its bars`].filter(Boolean);
+};
+test("all of them play by the ninth bar, eight bars without a hole, and for six bars of ten in the whole song", () => {
+  none(SONGS.flatMap(missing));
+  for (const who of ["beat", "low", "bed"]) assert.ok(missing({ ...SONGS[0], sections: SONGS[0].sections.map((x) => ({ ...x, [who]: null })) }).length, `nobody misses the ${who}`);
+});
+
+test("a line in another metre has every note, each in its place, and comes back as it was", () => {
+  const even = Array(8).fill(1 / 2), walks = Object.values(CHARACTERS).filter((c) => c.halves);
+  assert.ok(walks.length >= 2);
+  for (const { halves, meter } of walks) {
+    assert.equal(halves.reduce((a, b) => a + b, 0), meter);
+    const told = retimed(tune, even, halves), back = retimed(told, halves, even);
+    assert.ok(told.len.is(8 * meter) && back.len.is(tune.len));
+    back.events.forEach((e, i) => assert.ok(e.at.is(tune.events[i].at) && e.dur.is(tune.events[i].dur)));
+    for (const e of tune.events.filter((e) => e.at % 4 === 0)) assert.ok(told.events.some((o) => o.degree === e.degree && o.at.is((meter * e.at) / 4)), "what is on the one stays there");
+  }
+  const twice = onGrid(hits({ kick: "x--x" }, 1 / 8).loop(4));
+  assert.equal(new Set(twice.events.map((e) => `${e.at}`)).size, twice.events.length);
+  assert.ok(twice.events.every((e) => (4 * e.at) % 1 === 0 && e.at < twice.len));
+});
+
+test("chords make room for what is held over them, and the tune for nobody", () => {
+  const { scale } = readKey("c minor"), [first, second] = yielding(chords`i | VI`, [notes`6:4 | 6:4`], scale).events;
+  assert.deepEqual([first.chord, second.chord], [[1, 3], [6, 8, 10]]);
   const faults = [];
-  for (const { n, sections } of SONGS) {
-    const bars = sections.flatMap((x) => Array.from({ length: x.bars }, (_, bar) => whole(x, bar))), share = bars.filter(Boolean).length / bars.length;
-    if (!bars.slice(8, 16).every(Boolean)) faults.push(`${n}: not all in bars 9 to 16`);
-    if (share < 0.6) faults.push(`${n}: ${share.toFixed(2)} of its bars`);
-    if (sections.slice(0, -1).some((x) => x.bars % 8)) faults.push(`${n}: ${sections.map((x) => x.bars)}`);
+  for (const { n, made, sections } of SONGS) for (const x of sections) {
+    const { scale: own } = readKey(x.key), beats = made.meter * x.bars, held = (line) => (line ? line.loop(beats).events.filter((e) => e.degree !== undefined && e.dur >= made.meter / 2) : []), chords = x.bed ? x.bed.loop(beats).events.filter((e) => e.chord && e.dur >= 1) : [];
+    for (const e of held(x.tune)) for (const c of chords) if (c.at < e.at.plus(e.dur) && c.at.plus(c.dur) > e.at && c.chord.some((d) => grates(own, d, e.degree))) faults.push(`${n}, ${made.kind}, ${x.name}: ${c.chord} under ${e.degree} at ${e.at}`);
   }
   none(faults);
 });
@@ -143,22 +178,29 @@ test("all of them play from the ninth bar on, eight bars without a hole, and for
 test("no chord turns a note, and at home and at both ends the tune is as it was learnt, to its last note", () => {
   const faults = [];
   for (const { n, sections } of SONGS) {
-    const { theme } = begun(random(`living/${n}`)), has = (line, tune) => tune.events.every((e) => line?.events.some((o) => o.at.is(e.at) && o.degree === e.degree));
+    const { theme, timed } = begun(random(`living/${n}`)), has = (line, tune) => timed(tune).events.every((e) => line?.events.some((o) => o.at.is(e.at) && o.degree === e.degree));
     for (const x of sections) if (x.over.events.some((e) => e.turns)) faults.push(`${n}: "${x.name}" turns a step`);
-    const first = sections[0], home = sections.find((x) => x.name.startsWith("home, and"));
-    if (!has(first.tune ?? first.other, theme) || !has(home.tune, theme) || !has(sections.at(-1).tune, join(theme.take(8), theme.skip(24)))) faults.push(`${n}: another tune`);
+    const first = sections.find((x) => x.name === "a seed"), home = sections.find((x) => x.name.startsWith("home, and"));
+    if (sections.indexOf(first) !== 1 || !has(first.tune, theme) || !has(home.tune, theme) || !has(sections.at(-1).tune, join(theme.take(8), theme.skip(24)))) faults.push(`${n}: another tune`);
   }
   none(faults);
 });
 
-test("nobody leaves his range, and a song is told in its time", () => {
+test("nobody leaves his range, no bass goes under 41 Hz or beside another, and a song is told in its time", () => {
   assert.deepEqual(seated(notes`1:1 30:1 -20:1`, "c minor", { octave: 4 }, [55, 98]).events.map((e) => e.oct), [0, -1, 3]);
+  for (const [name, { seats }] of Object.entries(CHARACTERS)) for (const [who, [, low, high]] of Object.entries(seats)) assert.ok(high - low >= 12 && low >= (["low", "iron"].includes(who) ? 28 : 40), `${name}: ${who} from ${low} to ${high}`);
+  const faults = [];
   for (const { n, made } of SONGS) {
-    const s = perform(made), seconds = s.sounding / s.rate;
-    assert.ok(seconds >= 80 && seconds <= 240, `song ${n} lasts ${seconds}`);
-    const at = (who, low, high) => s.events.filter((e) => e.p === s.players.indexOf(who)).forEach((e) => assert.ok(e.midi >= low && e.midi <= high, `song ${n}: ${who} is asked for ${e.midi}`));
-    const hums = s.events.filter((e) => e.p === s.players.indexOf("jury") && e.how.open.points.length === 5);
-    assert.ok(hums.length, `song ${n}: the jury has nothing to say`);
-    at("tune", 36, 100); at("other", 36, 100); at("second", 50, 98);
+    const s = perform(made), seconds = s.sounding / s.rate, { seats, hums } = CHARACTERS[made.kind];
+    if (!(seconds >= 80 && seconds <= 240)) faults.push(`song ${n} lasts ${seconds}`);
+    for (const [who, [, low, high]] of Object.entries(seats)) {
+      // (Asked alone the lowest goes an octave higher; a fret is over the note it is counted from.)
+      const top = Math.max(high, who === "low" ? low + 24 : 0) + (["low", "iron", "wall"].includes(who) && seats.iron ? 12 : 0), p = s.players.indexOf(who);
+      for (const e of s.events) if (e.p === p && !(e.midi >= low && e.midi <= top)) faults.push(`song ${n}, ${made.kind}: ${who} is asked for ${e.midi}`);
+    }
+    const low = s.players.indexOf("low"), own = s.events.filter((e) => e.p === low);
+    for (const [i, e] of own.entries()) if (own[i + 1]?.f < e.f + 0.5 * e.n) faults.push(`song ${n}: two notes in the bass at once`);
+    if (hums && !s.events.some((e) => e.p === s.players.indexOf("jury") && e.how.open.points.length === 5)) faults.push(`song ${n}: the jury has nothing to say`);
   }
+  none(faults);
 });
