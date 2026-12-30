@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Box, cabinet } from "../../players/cabinet.js";
 import { realFft } from "../../players/convolve.js";
 import { Noise, asked } from "../../players/dsp.js";
-import { filters, pass } from "../../players/guitar.js";
+import { filters, pass } from "../../players/dsp.js";
 import { perform, write } from "../../music/song.js";
 import { Renderer } from "../../engine/render.js";
 import { laid } from "../pairs.js";

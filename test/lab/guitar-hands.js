@@ -6,6 +6,7 @@ import { Biquad } from "../../players/dsp.js";
 import { onset, real } from "../like.js";
 import { played } from "./heavy-sounds.js";
 import { Amp, RIGS, String_, guitar, pickup } from "../../players/guitar.js";
+import { Box, impedance } from "../../players/cabinet.js";
 
 const rate = 48000, [job, ...roots] = process.argv.slice(2), stereo = (n) => [new Float32Array(n), new Float32Array(n)];
 const trees = job === "touch" ? [] : await Promise.all(roots.map(async (root) => {
@@ -134,11 +135,10 @@ if (job === "references" || job === "palm") {
   if (job === "palm") {
     const target = [1.53, 6.85, 6.30, 17.33], rows = [];
     const { hand, add } = String_.prototype;
-    for (const palm of [0.6, 0.75, 0.95]) for (const loss of palm === 0.6 ? [0, 6, 12, 18, 24, 30] : [18]) for (const scale of palm === 0.6 ? [0.25, 0.5, 0.75, 1, 1.5, 2, 3] : [1]) {
+    for (const palm of [0.6, 0.75, 0.95]) for (const heel of palm === 0.6 ? [0.12, 0.24, 0.36, 0.48, 0.6, 0.72] : [0.72]) for (const edge of palm === 0.6 ? [0, 0.035, 0.07, 0.105, 0.14] : [0.07]) {
       String_.prototype.hand = function (pressure, ring) {
         hand.call(this, pressure, ring);
-        this.ring = 60 / (60 / ring + loss * (pressure / 0.6) ** 3);
-        this.heel *= scale; this.edge *= scale; this.tune();
+        this.heel = heel * pressure; this.edge = edge * pressure; this.tune();
       };
       const notes = Array.from({ length: 12 }, (_, i) => {
         const n = 19200, x = new Float32Array(n), coil = pickup(rate, RIGS.thall);
@@ -153,10 +153,10 @@ if (job === "references" || job === "palm") {
         return x;
       });
       const values = report("palm", notes), error = Math.max(...values.map((v, i) => Math.abs(v - target[i])));
-      rows.push({ error, palm, loss, scale, values });
+      rows.push({ error, palm, heel, edge, values });
     }
     Object.assign(String_.prototype, { hand, add });
-    for (const { error, palm, loss, scale, values } of rows.sort((a, b) => a.error - b.error)) console.log(`palm ${palm} loss ${loss} scale ${scale}: DI ${values.map((v) => v.toFixed(2)).join(" ")} max error ${error.toFixed(2)} dB`);
+    for (const { error, palm, heel, edge, values } of rows.sort((a, b) => a.error - b.error)) console.log(`palm ${palm} heel ${heel} edge ${edge}: DI ${values.map((v) => v.toFixed(2)).join(" ")} max error ${error.toFixed(2)} dB`);
   }
   if (job === "references") for (const mute of [false, true]) {
     const label = mute ? "palm" : "open";
@@ -223,9 +223,9 @@ function releases(x, gap) {
   }
   return hits;
 }
-function trial(step, still, ms, keeps, scrape, count = 40, diagnose = false) {
-  const n = step * count, [L, R] = stereo(n), di = new Float32Array(n), coil = pickup(rate, RIGS.black);
-  const inst = guitar("black", { pan: -0.7, rig: { still, contact: ms / 1000, keeps } }).make({ rate, bpm: rate * 60 / (4 * step) });
+function trial(step, still, ms, keeps, scrape, count = 40, diagnose = false, kind = "black", midi = 52, mute = false) {
+  const n = step * count, [L, R] = stereo(n), di = new Float32Array(n), coil = pickup(rate, RIGS[kind]);
+  const inst = guitar(kind, { pan: -0.7, rig: { still, contact: ms / 1000, keeps } }).make({ rate, bpm: rate * 60 / (4 * step) });
   const add = String_.prototype.add, pluck = String_.prototype.pluck;
   let at = 0;
   String_.prototype.pluck = function (how) { pluck.call(this, { ...how, scrape: scrape * how.vel }); };
@@ -233,20 +233,24 @@ function trial(step, still, ms, keeps, scrape, count = 40, diagnose = false) {
     add.call(this, out, a, b);
     for (let i = a; i < b; i++) di[at++] = coil.run(out[i]);
   };
-  inst.note({ f: 0, n, midi: 52, vel: 0.85, heat: 1, tone: "tremolo", wob: 4 });
+  inst.note({ f: 0, n, midi, mute, vel: 0.85, heat: 1, tone: "tremolo", wob: 4 });
   for (let f = 0; f < n; f += 128) inst.run(L, R, f, Math.min(n, f + 128));
   String_.prototype.add = add; String_.prototype.pluck = pluck;
   const hits = Array.from({ length: count - 1 }, (_, i) => (i + 1) * step);
   if (diagnose) {
     const rise = (x) => [-2, 0, 2, 4, 6, 10, 20, 35].map((ms) => median(hits.map((f) => 10 * Math.log10(energy(x, f + 48 * ms, 192) / energy(x, f + 48 * 35, 192)))).toFixed(2)).join(" ");
-    console.log(`${step / 48} ms keeps ${keeps}: 2–6 kHz at -2/0/2/4/6/10/20/35 ms DI ${rise(treble(di))} box ${rise(treble(L))}`);
+    console.log(`${kind} ${midi} ${step / 48} ms keeps ${keeps}: 2–6 kHz at -2/0/2/4/6/10/20/35 ms DI ${rise(treble(di))} box ${rise(treble(L))}`);
   }
   return `DI ${touch(di, hits)} box ${touch(L, hits)}`;
 }
 if (job === "touch") {
   console.log("dB: dip, 2–6k attack vs +35 ms, 2–6k attack vs trough, <500 Hz continuity");
   const track = async (name) => real(resolve(`refs/techs/${name}`));
-  if (roots.includes("rise")) for (const step of [2880, 3600]) for (const keeps of [0, 0.45, 0.65]) console.log(trial(step, 0.25, 4, keeps, 0.35, 40, true));
+  if (roots.includes("rise")) for (const step of [2880, 3600]) for (const keeps of [0, 0.45, 0.65]) {
+    console.log(trial(step, 0.05, 6, keeps, 0.35, 40, true));
+    console.log(trial(step, 0.05, 6, keeps, 0.35, 40, true, "thall", 28, true));
+  }
+  if (roots.includes("speed")) for (const step of [2880, 3600, 4500, 4800, 5333]) for (const still of [0.01, 0.05, 0.15, 0.25]) for (const ms of [4, 6, 8]) console.log(`${step} frames ${still} ${ms}`, trial(step, still, ms, 0.45, 0.35));
   if (roots.includes("fixed")) for (const step of [3600, 24000]) for (const still of [0.08, 0.15, 0.25, 0.35]) for (const ms of [2, 4, 6]) for (const keeps of [0.25, 0.45, 0.65]) console.log(`${step / 48} ms ${still} ${ms} ${keeps}`, trial(step, still, ms, keeps, 0.35, step > 3600 ? 16 : 40));
   if (roots.includes("bm")) {
     const x = await track("bm.ogg"), hits = releases(x, 32);
@@ -264,8 +268,11 @@ if (job === "touch") {
       if (name === "directinput") {
         const level = Math.sqrt(median(regular.map((f) => energy(x, f, 480))));
         for (const rms of [0.1, 0.2, 0.4]) {
-          const amp = new Amp(rate, RIGS.black), y = x.map((v) => v * rms / level);
-          amp.run(y, y.length);
+          const cab = "black", box = new Box(rate, { cab }), amp = new Amp(rate, { ...RIGS.black, load: impedance({ cab }) }), y = x.map((v) => v * rms / level);
+          for (let i = 0; i < y.length; i += 32) {
+            const block = y.subarray(i, i + 32);
+            amp.run(block, block.length); box.run(block, block.length);
+          }
           console.log(`P1 through black at ${rms} RMS: ${touch(y, regular)}`);
         }
       }

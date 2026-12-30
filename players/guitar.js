@@ -5,7 +5,7 @@
 import { random } from "../music/random.js";
 import { Amp, Gate } from "./amp.js";
 import { Box, impedance } from "./cabinet.js";
-import { Biquad, Noise, Svf, TAU, asks, bent, chosen, clamp, hz, keep, player, sine, soft } from "./dsp.js";
+import { Biquad, Noise, PIECE, Svf, TAU, asks, bent, chosen, clamp, filters, hz, keep, pass, pieces, player, sine, soft } from "./dsp.js";
 
 /** A string's wave is kept in this many places, less one. */
 const MASK = 4095;
@@ -33,21 +33,6 @@ export const slid = (e, n) => 2 ** (asks(e.how?.pitch, n / e.n) / 6);
 /** How much of a hand lies on a string struck `x` of the way through its note, and how many times longer it rings when that is over. */
 export const muted = ({ mute, how }, x) => (mute ? 1 : Math.max(0, -asks(how?.rings, x)));
 export const rings = ({ how }) => 2 ** (4 * Math.max(0, asks(how?.rings, 1)));
-
-/** A stretch is worked in pieces of this many frames: as often as a hand moves. */
-export const PIECE = 32;
-export const pieces = (from, to, play) => { for (let a = from; a < to; a += PIECE) play(a, Math.min(PIECE, to - a)); };
-
-/** Filters in a row, each as `Biquad` has it, and the first `n` of `x` through them. */
-export const filters = (rate, ...all) => all.filter(Boolean).map((how) => new Biquad(rate, ...how));
-export function pass(all, x, n) {
-  for (const q of all) {
-    const { b0, b1, b2, a1, a2 } = q;
-    let { x: u, y: v } = q;
-    for (let i = 0; i < n; i++) { const s = x[i], y = b0 * s + u; u = b1 * s - a1 * y + v + 1e-20; v = b2 * s - a2 * y; x[i] = y; }
-    q.x = u; q.y = v;
-  }
-}
 
 /** Frames from one stroke to the next of a note that is picked over and over; 0 for any other. */
 export const every = (e, beat) => (e.tone === "tremolo" ? beat / (e.wob || 4) : 0);
@@ -93,6 +78,7 @@ export class String_ {
     if (length && !this.on && this.t) { this.line.fill(0); this.stages.fill(0); this.worn = 0; }
     Object.assign(this, { f, to: f, length, pickup, coils, lies, scrape, sharp, glide, loses: wear });
     this.stiff = stiff > 0 ? this.stiffened(stiff) : 0;
+    this.palmed = palm > 0;
     this.hand(length ? 0.5 * palm : palm, ring);
     this.n = Math.max(4, Math.round(this.rate / f));
     this.width = Math.max(1, pick * this.n); this.back = -pick / (1 - pick);
@@ -131,12 +117,14 @@ export class String_ {
   hand(palm, ring) {
     this.free = ring;
     // Guitar-TECHS P1 loses 6.85 dB in 200 ms under the palm, including the upper partials.
-    // Take .6 as that pressure. The steeper rise for a heavier palm is a guess.
+    // At .6 the patches alone take the energy. Heavier pressure is extrapolated.
+    // A hand coming down on a free string stops it across its width instead.
+    const loss = this.palmed ? 500 * Math.max(0, palm - 0.6) ** 2 : 300 * palm ** 2;
     const lies = Math.min(1, palm / 0.3);
-    this.ring = this.length ? 60 / (60 / ring + 18 * (palm / 0.6) ** 3) : Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
+    this.ring = this.length ? 60 / (60 / ring + loss) : Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
     this.pressure = palm;
     this.palm = this.length || !palm ? 1 : 1 - Math.exp((-TAU * 5200 * 0.12 ** palm) / this.rate / lies ** 2);
-    this.heel = this.length ? palm * 0.12 : 0;
+    this.heel = this.length ? palm * 0.72 : 0;
     this.edge = this.length ? palm * 0.07 : 0;
     const w = (TAU * 1000) / this.rate, c = Math.max(1e-9, this.loses / (this.f * 4.343 * w * w));
     this.wear = clamp((Math.sqrt(1 + 4 * c) - 1) / (2 * c), 0.03, 1);
@@ -187,7 +175,8 @@ export class String_ {
     // The bridge reflection travels twice the distance to the centre. Between coils it travels the spacing once (Zollner 2.8.3).
     const period = this.rate / this.f, reflected = period * this.pickup, across = period * this.coils;
     const n1 = reflected | 0, d1 = reflected - n1, n2 = across | 0, d2 = across - n2;
-    const n3 = (reflected + across) | 0, d3 = reflected + across - n3, sets = 1 - keep(0.0008, this.rate);
+    // The pick leans in slowly but releases at the speed the string slips off its tip.
+    const n3 = (reflected + across) | 0, d3 = reflected + across - n3, sets = still === 1 ? this.slip : 1 - keep(0.0008, this.rate);
     const distance = period * this.fret, stop = distance | 0, part = distance - stop, travel = this.travel;
     let height = this.height;
     let { at, worn, under, lift, lean, hush } = this, [p0, p1, p2, p3, p4] = stages, peak = 0, energy = 0;
@@ -329,7 +318,7 @@ class Hold {
  * `sways`: how wide a finger's vibrato is. The rest is its strip.
  */
 // Pick contact fitted to the dip in Tremolo_picking-BM (CC0), 3 dB at 16.7 strokes per second.
-const PLAIN = { takes: 2, still: 0.25, contact: 0.004, keeps: 0.45, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
+const PLAIN = { takes: 2, still: 0.05, contact: 0.006, keeps: 0.45, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 export const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
   thall: { pedal: ["screamer", { drive: 0, tone: 0.65 }], head: ["peavey", { gain: 0.15, treble: 0.6, middle: 0.4, low: 0.5, presence: 0.5, deep: 0.5 }], times: 4, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, place: 0.065, trim: -4.7 },
