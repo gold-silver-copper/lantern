@@ -15,7 +15,7 @@
 import { best } from "./compose.js";
 import { holes } from "./club.js";
 import { LEADS, MOVES, joined, made, rewritten, size, undone, unlike } from "./grow.js";
-import { Phrase, noted, notes, onto, rest } from "./phrase.js";
+import { Phrase, join, noted, notes, onto, rest } from "./phrase.js";
 import { lived, ownRules } from "./rules.js";
 import { least, mod, q } from "./time.js";
 
