@@ -2,6 +2,7 @@
 // bursts of noise, and microphones. Each works on a whole stroke at once.
 
 import { Biquad, Noise, TAU, clamp, keep, soft } from "./dsp.js";
+import { between } from "./tape.js";
 
 /** Even numbers from 0 to 1, of their own seed. */
 export function dice(seed) {
@@ -18,12 +19,6 @@ export const falls = (s, rate) => 10 ** (-3 / (s * rate));
 export const pair = (n) => [new Float32Array(n), new Float32Array(n)];
 /** A sound at `i`, which was silent before it began. */
 const since = (x, i) => (i < 0 ? 0 : x[i]);
-
-/** A sound `t` of the way from its sample `k` to the next, by the four about it. */
-export function between(x, k, t) {
-  const a = x[k ? k - 1 : 0], b = x[k], c = x[k + 1], d = x[k + 2 < x.length ? k + 2 : k + 1];
-  return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-}
 
 // (A half-band filter for what lies under a fifth of the lower rate: its images are 66 dB down.)
 const HALF = [1, 3, 5, 7].map((k) => (Math.sin((Math.PI * k) / 2) / ((Math.PI * k) / 2)) * (0.5 + 0.5 * Math.cos((Math.PI * k) / 9)) ** 1.15);

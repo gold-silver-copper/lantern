@@ -1,6 +1,7 @@
 // A song: who plays, and a generator that yields its sections. `perform` makes
 // it a score, which is what an engine plays: every event at its frame.
 
+import { asked } from "../players/dsp.js";
 import { q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
@@ -81,6 +82,42 @@ function able(who, { can }, { how, tone, means }) {
   if (means && !MEANS[means] && !BEATS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys({ ...MEANS, ...BEATS }).join(", ")})`);
 }
 
+/** The longest tape of a line and all of them together, in seconds; and how hot whoever is recorded plays. */
+const LONGEST = 60, TOGETHER = 240, PLAYED = 0.8;
+/** Players of a song's own have no name to be known again by: so they are numbered. */
+const strangers = new WeakMap();
+let many = 0;
+function known({ make, pan, cut, trim }) {
+  if (!asked.has(make) && !strangers.has(make)) strangers.set(make, ++many);
+  const it = asked.get(make);
+  return [it ? [it.name, it.given] : strangers.get(make), pan, cut, trim];
+}
+/**
+ * The tapes of a score: `on(reel, key)` is the reel with what is played on it, every event at its frame, and with a
+ * `print` that is the same for two that sound the same.
+ */
+function recordings(song_, rate, how) {
+  const done = new Map(), prints = new Map(), unplaced = ({ src, p, ...e }) => e;
+  const played = (reel, key) => {
+    const { beat, player, over } = reel, bpm = reel.bpm ?? song_.bpm, bars = Math.ceil(beat.len / 4), seconds = (60 / bpm) * beat.len;
+    if (seconds > LONGEST) throw new RangeError(`a tape of ${Math.round(seconds)} s: ${LONGEST} are the most`);
+    return perform(song({ bpm, key, seed: "tape", players: { taped: player } }, function* () { yield { bars, heat: PLAYED, over, taped: beat.lasting(4 * bars) }; }), rate, how).events.map(unplaced);
+  };
+  return (reel, sectionKey) => {
+    const { beat, kit, player, bpm, worn, room } = reel, key = player ? reel.key ?? sectionKey : null;
+    if (!done.has(reel)) done.set(reel, new Map());
+    const own = done.get(reel);
+    if (!own.has(key)) {
+      const events = player ? played(reel, key) : beat.events.map(({ at, dur, ...e }) => ({ ...unplaced(e), at: `${at}`, dur: `${dur}` }));
+      const print = JSON.stringify([kit ?? known(player), bpm, worn, room, `${beat.len}`, events]);
+      if (player) prints.set(print, (60 / (bpm ?? song_.bpm)) * beat.len);
+      if ([...prints.values()].reduce((a, b) => a + b, 0) > TOGETHER) throw new RangeError(`the tapes of a song last ${TOGETHER} s at most, all of them together`);
+      own.set(key, Object.freeze({ ...reel, ...(player && { key, events }), print }));
+    }
+    return own.get(key);
+  };
+}
+
 /** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. `on` is called now and then while it is at it. */
 export function perform(made, rate = 48000, { flat = false, still = false, on = () => {} } = {}) {
   const perBeat = (60 / made.bpm) * rate;
@@ -89,7 +126,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   const events = [];
   const sections = [];
   const before = {}, tempers = Object.fromEntries(names.map((who) => [who, temper(random(`${made.seed}/${who}`))]));
-  const { meter } = made;
+  const { meter } = made, recorded = recordings(made, rate, { flat, still, on });
   let bar = 0;
   // Where each section begins in beats and frames, and how its pace goes: 1 is
   // the song's own, and it may change evenly from one to another.
@@ -155,7 +192,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
         const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
         for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
         if (e.hit) events.push({ ...common, hit: e.hit });
-        else if (e.tape) events.push({ ...common, tape: e.tape, from: e.from, rate: e.rate });
+        else if (e.tape) events.push({ ...common, tape: recorded(e.tape, said.key ?? made.key), from: e.from, rate: e.rate });
         else if (e.chord) {
           const oct = octave + (e.oct ?? 0);
           const turns = e.turns ?? under(e.at)?.turns, raw = e.chord.map((d) => pitch(key, d, oct, turns));

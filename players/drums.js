@@ -1,12 +1,13 @@
 // Whoever plays drums. A stroke is made once, as a short recording of what it
 // physically is (drums-head.js, drums-plate.js, drums-machine.js), as hard as
 // it is struck and several times over; then it only has to be played, which
-// costs next to nothing. The room they all stand in is played live. A tape is
-// a whole beat by a kit, through a tired compressor.
+// costs next to nothing. The room they all stand in is played live. A whole beat
+// can be on a tape, and that be cut (tape.js).
 
-import { Noise, Room, Svf, asks, chosen, clamp, keep, player, sine, soft } from "./dsp.js";
+import { Room, asks, chosen, clamp, keep, player, soft } from "./dsp.js";
 import { KITS } from "./drums-kits.js";
-import { between, dice, pair, trimmed } from "./drums-ring.js";
+import { dice, pair, trimmed } from "./drums-ring.js";
+import { Front, Playing, Tapes } from "./tape.js";
 
 /** How hard strokes are made; one between two is the nearer, a little louder or softer. */
 const FORCES = [0.12, 0.24, 0.36, 0.5, 0.66, 0.82, 1];
@@ -65,91 +66,13 @@ function sound(kit, hit, vel, take, rate, midi) {
   return s;
 }
 
-/**
- * A recording being played: from a sample `at`, any speed and either way round,
- * for so many `frames`, let in over `into` of them and out over `edge`, after
- * `wait`. A tape may be crushed (every so many samples one) or slowed at the
- * same pitch.
- */
-class Playing {
-  constructor([l, r = l], { at, step, gain, side = 0, frames, into = 0, edge, crush = 1, slow = 1, grain, wait = 0, tint = 0, send = 0 }) {
-    Object.assign(this, { l, r, at, step, gl: gain * Math.min(1, 1 - side), gr: gain * Math.min(1, 1 + side), frames, into, edge, crush, slow, grain, tint, send });
-    // Its samples so far; what lies under its top on either side; how much a hand on it has left of it, and leaves each sample.
-    this.i = -wait; this.a = this.b = 0; this.left = this.leaves = 1;
-  }
-  /** Adds itself to L and R, and what the room hears of it to `x`, `y`. Says whether there is more. */
-  run(L, R, from, to, x, y) {
-    const silent = clamp(-this.i, 0, to - from);
-    this.i += silent;
-    if (this.step === 1 && this.crush === 1 && this.slow === 1) return this.plain(L, R, from + silent, to, x, y);
-    const { l, r, step, gl, gr, frames, into, edge, crush, slow, grain, send, leaves } = this, last = l.length - 2;
-    let { at, i, left } = this;
-    for (let n = from + silent; n < to; n++, i++) {
-      if (i >= frames || at < 0 || at > last) return false;
-      let [u, v] = [0, 0];
-      if (slow !== 1) {
-        // Two grains that hand over to each other, and one hears it.
-        const half = grain / 2;
-        for (let g = 0; g < 2; g++) {
-          const t = i + g * half, k = Math.floor(t / grain), z = t - k * grain, p = at + (((k * grain - g * half) / slow) + z) * step;
-          if (p < 0 || p > last) continue;
-          const w = p | 0, part = p - w, much = 0.5 - 0.5 * sine(z / grain + 0.25);
-          u += (l[w] + (l[w + 1] - l[w]) * part) * much; v += (r[w] + (r[w + 1] - r[w]) * part) * much;
-        }
-      } else {
-        const k = crush > 1 ? Math.floor(at / crush) * crush : at | 0;
-        // (Between two samples by four: by those two alone a cymbal would lose its top.)
-        if (crush > 1) { u = l[k]; v = r[k]; } else { u = between(l, k, at - k); v = between(r, k, at - k); }
-        at += step;
-      }
-      const e = (left *= leaves) * (i < into ? i / into : frames - i < edge ? (frames - i) / edge : 1);
-      u *= gl * e; v *= gr * e;
-      L[n] += u; R[n] += v;
-      if (send) { x[n] += u * send; y[n] += v * send; }
-    }
-    this.at = at; this.i = i; this.left = left;
-    return left > 1e-4 && i < frames;
-  }
-  /** As it was made, which most are: it begins with its own attack, and no two are quite as bright (`tint`). Nearly all the work there is, so nothing else is asked. */
-  plain(L, R, from, to, x, y) {
-    const { l, r, gl, gr, frames, edge, tint, send, leaves } = this, end = Math.min(to, from + l.length - this.at, from + frames - this.i), out = frames - this.i - edge;
-    let { at, a, b, left } = this;
-    for (let n = from; n < end; n++, at++) {
-      a += (l[at] - a) * 0.35; b += (r[at] - b) * 0.35; left *= leaves;
-      const e = n - from > out ? (left * (out + edge - n + from)) / edge : left, u = (l[at] + tint * (l[at] - a)) * gl * e, v = (r[at] + tint * (r[at] - b)) * gr * e;
-      L[n] += u; R[n] += v;
-      if (send) { x[n] += u * send; y[n] += v * send; }
-    }
-    this.at = at; this.a = a; this.b = b; this.left = left; this.i += to - from;
-    return at < l.length && left > 1e-4 && this.i < frames;
-  }
-  /** A hand, a pedal or a beater on it: out of the way in `s` seconds. */
-  stop(rate, s) { this.leaves = Math.min(this.leaves, keep(s / 3, rate)); }
-}
-
-/** A record's kit stands in front of one, not around: the two sides brought to `wide` of what they do not share, and to less and less of it under 350 Hz. What both share is left as it was. */
-class Front {
-  constructor(rate, wide) { this.wide = wide / 2; this.a = 1 - Math.exp((-2 * Math.PI * 350) / rate); this.u = this.v = 0; }
-  run(l, r, n) {
-    const { a, wide } = this;
-    let { u, v } = this;
-    for (let i = 0; i < n; i++) {
-      const mid = 0.5 * (l[i] + r[i]), side = wide * (l[i] - r[i]);
-      u += (side - u) * a; const once = side - u;
-      v += (once - v) * a;
-      l[i] = mid + once - v; r[i] = mid - once + v;
-    }
-    this.u = Math.abs(u) < 1e-12 ? 0 : u; this.v = Math.abs(v) < 1e-12 ? 0 : v;
-  }
-}
-
 /** How any drum is rolled that has no roll of its own (seconds between strokes, how hard at first and at the end), and the softest stroke of a roll against what it is at there. */
 const ROLLED = { every: 0.074, from: 0.8, to: 1 }, SOFTEST = 0.84;
 /** The most samples a kit is asked for at once. */
 const PART = 512;
 
 /** A kit with somebody at it, in its room. */
-class Band {
+export class Band {
   constructor(name, rate) {
     const { room: { seconds, dark, size, wide = 0.4 } } = this.kit = chosen(KITS, name, "kit");
     this.name = name; this.rate = rate;
@@ -264,74 +187,16 @@ class Band {
   }
 }
 
-/** Seconds of a tape's end that are played before its beginning, unkept, so that it loops. */
-const ROUND = 3;
-/** A tape's sound: its beat, recorded a stroke at a time and no further than somebody asks for. (What is recorded is the same, whoever asks and when.) */
-class Reel {
-  constructor({ beat, kit, bpm, worn, room }, songBpm, rate) {
-    const perBeat = (60 / (bpm ?? songBpm)) * rate, samples = (beats) => Math.round(Number(beats) * perBeat), len = samples(beat.len), before = Math.min(len, ROUND * rate);
-    const strokes = beat.events.map((e) => ({ ...e, f: samples(e.at), n: samples(e.dur) })).sort((x, y) => x.f - y.f);
-    Object.assign(this, { perBeat, len, worn, wet: room, sides: pair(len + 2), band: new Band(kit, rate), small: new Room(rate, 0.42, 0.35, 0.34), front: new Front(rate, 0.75), hiss: new Noise(9) });
-    this.strokes = [...strokes.filter((e) => e.f >= len - before).map((e) => ({ ...e, f: e.f - len })), ...strokes];
-    this.tops = [0, 1].map(() => new Svf(rate, 17000 - 8500 * worn, 0.7));
-    this.fall = keep(0.09, rate); this.rise = keep(0.002, rate); this.level = 0;
-    // The sample it has come to, and the stroke that is next.
-    this.at = -before; this.next = 0;
-  }
-  /** Records on to the next stroke. Whether it is still not as long as `to`. */
-  more(to) {
-    const { sides: [l, r], len, strokes, band } = this;
-    if (this.at >= to) return false;
-    const e = strokes[this.next], till = Math.min(e?.f ?? len, this.at < 0 ? 0 : len);
-    if (till > this.at) this.record(till - this.at);
-    if (e?.f === this.at) { band.note(e); this.next++; }
-    if (this.at === len) { l[len] = l[0]; r[len] = r[0]; }
-    return this.at < to;
-  }
-  record(n) {
-    const { sides, band, small, front, hiss, tops: [tl, tr], fall, rise, worn, wet, at } = this, [L, R] = pair(n), [wl, wr] = pair(n);
-    band.run(L, R, 0, n);
-    small.run(L, R, wl, wr, 0, n);
-    let { level } = this;
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [L[i] + wl[i] * wet, R[i] + wr[i] * wet], x = Math.max(Math.abs(a), Math.abs(b));
-      level = x + (level - x) * (x > level ? rise : fall);
-      const g = (1.5 + worn) / (0.35 + level * (0.9 + worn)), z = hiss.next() * 0.0012 * worn;
-      L[i] = tl.run(soft(a * g + z)) * 0.8; R[i] = tr.run(soft(b * g + z)) * 0.8;
-    }
-    this.level = level;
-    // (Its small room was on both sides of it.)
-    front.run(L, R, n);
-    if (at >= 0) { sides[0].set(L, at); sides[1].set(R, at); }
-    this.at = at + n;
-  }
-  /** How a cut of it is played: from which sample, how fast, and up to which it is heard. */
-  cut({ from, rate: speed, rev, n, slow = 1, grain = 0.05 }, songBpm, rate) {
-    const { perBeat, len } = this, fast = speed * ((songBpm * perBeat) / (60 * rate)), at = Math.round(clamp(from * perBeat + (rev ? (n * fast) / slow : 0), 0, len)), long = Math.round(grain * rate);
-    return { at, step: rev ? -fast : fast, slow, grain: long, to: Math.min(len, Math.ceil(at + 4 + (rev ? 0 : fast * (n / Math.min(1, slow) + (slow === 1 ? 0 : long))))) };
-  }
-}
-
 /** Whoever plays strokes and tapes: `break`, `studio`, `metal`, `blast`, `heavy` (and `tight-heavy`, `dub`, `steel`), `machine` (and `tight`, `dusty`, `wide`), `gabber`, `march`, `hand`. */
-export const drums = (kit = "break", strip = {}) => player(({ rate, bpm }) => {
-  const band = new Band(kit, rate), reels = new Map();
-  const reel = (tape) => { if (!reels.has(tape)) reels.set(tape, new Reel(tape, bpm, rate)); return reels.get(tape); };
-  let playing = [];
+export const drums = (kit = "break", strip = {}) => player((time) => {
+  const { rate } = time, band = new Band(kit, rate), tapes = new Tapes(time, (name) => new Band(name, rate));
   return {
-    /** The tapes and strokes of a song, to be made while it plays: a tape as far as each cut of it is heard. */
-    ready(all, from = 0) {
-      const events = all.filter((e) => e.f + e.n >= from);
-      return [...events.filter((e) => e.tape).map((e) => ({ at: e.f, first: true, make: () => { const it = reel(e.tape); return it.more(it.cut(e, bpm, rate).to); } })), ...band.ready(events.filter((e) => !e.tape))];
-    },
-    note(e) {
-      if (!e.tape) { band.note(e); return; }
-      const it = reel(e.tape), { to, ...how } = it.cut(e, bpm, rate), edge = Math.min(e.n >> 1, Math.round(0.0012 * rate)) || 1;
-      // (Mostly it is there already.)
-      while (it.more(to));
-      playing.push(new Playing(it.sides, { ...how, gain: e.vel, frames: e.n, into: edge, edge, crush: e.crush }));
-    },
+    /** The tapes and strokes of a song, to be made while it plays. */
+    ready(all, from = 0) { return [...tapes.ready(all, from), ...band.ready(all.filter((e) => !e.tape && e.f + e.n >= from))]; },
+    note(e) { if (e.tape) tapes.note(e); else band.note(e); },
+    resume(e, elapsed) { tapes.note(e, elapsed); },
     run(L, R, from, to) {
-      playing = playing.filter((p) => p.run(L, R, from, to));
+      tapes.run(L, R, from, to);
       band.run(L, R, from, to);
     },
   };
