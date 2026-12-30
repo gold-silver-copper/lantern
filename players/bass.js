@@ -1,6 +1,6 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { Floor, HOLE, Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
+import { Clock, Floor, HOLE, Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
 
 /** How far over its pitch a loud 808 begins: some 20 cents. */
 const SIGH = 0.012;
@@ -166,13 +166,15 @@ const CAN = {
  * opens once and closes. `goes` is how: `round`, `fall`, `rise`, `blink`, `bite`
  * (a note's `tone` says it for that note). Its sub is a sine of its own.
  */
-export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = {}) => player(({ rate, bpm }) => {
+export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = {}) => player((time) => {
+  const { rate } = time, clock = new Clock(time);
   const w = chosen(WUBS, kind, "wobble"), usual = chosen(GOES, goes, "way for a mouth");
   const sides = [new Throat(rate, w, 0), new Throat(rate, w, 1)];
   const low = { turns: 0, amp: 0 };
   const wide = new Floor(rate, 170);
   let [f, to, left, long, amp, vel, t, wob, hot, bend, tied, way] = [50, 50, 0, 1, 0, 0, 0, 0, 0.7, 0, false, usual];
   let [mouth, eased, how, ahead] = [0, 0, {}, 0];
+  let start = 0, first = 0;
   const slide = keep(0.022, rate);
   const seen = { pitch: 0, mouth: 0 };
   return {
@@ -183,6 +185,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
       t = 0;
       [left, long, vel, wob, hot, bend, tied] = [e.n, e.n, e.hard ? Math.min(1, e.vel * 1.1) : e.vel, e.wob ?? 0, e.heat, e.bend ?? 0, !!e.slide];
       way = GOES[e.tone] ?? usual; how = e.how ?? {}; ahead = 0;
+      start = e.f ?? 0; first = clock.at(start).beat;
       seen.pitch = e.midi;
     },
     run(L, R, from, end) {
@@ -191,8 +194,9 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
         const s = t / rate;
         if (!(t & 15)) {
           const x = t / long, open = asks(how.open, x);
-          ahead += ((16 / rate) * wob * bpm * (2 ** (1.4 * asks(how.turn, x)) - 1)) / 60;
-          const turn = (s * wob * bpm) / 60 + ahead;
+          const beat = clock.at(start + t).beat;
+          if (how.turn) ahead += (clock.at(start + t + 16).beat - beat) * wob * (2 ** (1.4 * asks(how.turn, x)) - 1);
+          const turn = (beat - first) * wob + ahead;
           mouth = wob ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (long / rate) * 0.5));
           eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;
           for (const side of sides) side.shape(eased, hot, asks(how.grit, x));

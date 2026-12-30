@@ -67,8 +67,8 @@ const WIDE = TRACE * (BLOCK / THIN);
 
 /** One player at the desk: his instrument, what he has yet to play, and how his strip stands. */
 class Strip {
-  constructor(name, p, of, { rate, bpm, events, sections }) {
-    Object.assign(this, { name, p, of, inst: of.make({ rate, bpm }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, quiet: 1e9 });
+  constructor(name, p, of, { rate, bpm, clock, events, sections }) {
+    Object.assign(this, { name, p, of, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, quiet: 1e9 });
     const gain = db(of.level + of.trim), filters = (f) => [new Svf(rate, f), new Svf(rate, f)];
     this.left = gain * Math.min(1, 1 - of.pan); this.right = gain * Math.min(1, 1 + of.pan);
     this.room = of.room > -50 ? db(of.room) : 0; this.echo = of.echo > -50 ? db(of.echo) : 0;

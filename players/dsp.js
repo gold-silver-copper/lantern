@@ -10,6 +10,26 @@ export const HOLE = 0.004;
 /** What a one-pole keeps each sample to be 63% there in `s` seconds. */
 export const keep = (s, rate) => Math.exp(-1 / Math.max(1, s * rate));
 
+/** The straight beat and pace at a score frame. `at` moves and returns this cursor. */
+export class Clock {
+  constructor({ rate, bpm, clock = [] }) {
+    this.perBeat = (60 / bpm) * rate; this.clock = clock; this.i = 0;
+  }
+  at(frame) {
+    const { clock, perBeat } = this;
+    while (this.i && clock[this.i].f > frame) this.i--;
+    while (clock[this.i + 1]?.f <= frame) this.i++;
+    const m = clock[this.i];
+    if (!m) { this.beat = frame / perBeat; this.pace = 1; return this; }
+    // Seconds per beat are linear in beats. Invert the integral without subtracting nearly equal roots.
+    const t = (frame - m.f) / perBeat, a = 1 / m.from, b = 1 / m.to, end = (a + b) * m.beats / 2;
+    const x = clamp(t, 0, end), period = Math.sqrt(a * a + 2 * x * (b - a) / m.beats);
+    this.beat = m.beat + 2 * x / (a + period) + (t - x) / period;
+    this.pace = 1 / period;
+    return this;
+  }
+}
+
 const SIZE = 4096;
 const SINE = Float64Array.from({ length: SIZE + 1 }, (_, i) => Math.sin((TAU * i) / SIZE));
 /** A sine of turns (1 is once round), of a phase that is not negative. */
@@ -250,7 +270,7 @@ export function asks(gesture, x) {
 
 /**
  * A player: how its strip stands (`level` in dB, alike for all: `trim` is what
- * makes them so), and `make({ rate, bpm })`, which gives
+ * makes them so), and `make({ rate, bpm, clock })`, which gives
  * `{ note(event), run(L, R, from, to) }`. A song may bring one of its own. `can` is
  * what it can be asked for, each with what that does: gestures by name, and `tone`,
  * the words a note may say. Nothing else may be asked of it.

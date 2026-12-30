@@ -5,6 +5,7 @@ import { Renderer } from "../../engine/render.js";
 import { perform, song } from "../../music/song.js";
 import { notes } from "../../music/phrase.js";
 import { player } from "../../players/dsp.js";
+import { wobble } from "../../players/bass.js";
 
 const rate = 48000;
 const one = (x, line, section = {}) => song({ players: { x } }, function* () { yield { bars: 1, x: line, ...section }; });
@@ -32,5 +33,19 @@ test("a hard left tone narrows towards the bass without crossing the middle", ()
     assert.ok(energy(L) > energy(R), `${hz} Hz`);
     if (hz === 40) assert.ok(energy(R) > 0.9 * energy(L));
     if (hz === 1000) assert.ok(energy(R) < 0.001 * energy(L));
+  }
+});
+
+test("three turns per beat stay three under a change of pace", () => {
+  for (const pace of [0.5, [1, 0.5], [0.5, 1]]) {
+    const d = desk(one(wobble(), notes`1:4*3`, { pace }));
+    let open = false, turns = 0;
+    while (d.at < d.score.sounding) {
+      d.block();
+      const { mouth } = d.strips[0].inst.seen;
+      if (!open && mouth > 0.7) { open = true; turns++; }
+      if (mouth < 0.3) open = false;
+    }
+    assert.equal(turns, 12, `pace ${pace}`);
   }
 });

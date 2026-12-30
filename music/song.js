@@ -187,7 +187,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   const sounding = at[bar];
   return {
     title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter,
-    sounding, frames: sounding + TAIL * rate, players: names, sections, events,
+    clock: map, sounding, frames: sounding + TAIL * rate, players: names, sections, events,
   };
 }
 
