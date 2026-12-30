@@ -349,7 +349,7 @@ export function unheard(first, lines, len, meter, least) {
 }
 
 /**
- * The whole life: `{ kind, nature, meter, bpm, key, tonic, mode, first, last, home, scenes, habits, learnt }`.
+ * The whole life: `{ kind, nature, meter, bpm, key, tonic, mode, first, last, scenes, habits, learnt }`.
  * Each scene has `passes`, eight bars each: `{ tune, second, way, beat, lost, by }`.
  */
 function lived(rand, goBy) {
@@ -431,7 +431,7 @@ function lived(rand, goBy) {
   const last = now.tune, was = { tune: first, way: way(ground), lost: last }, hidden = kind === "depressive" && { second: last };
   const as = { WEAR: hidden, RUIN: hidden, BACK: !hidden && { ...was, second: beneath(first, way(ground)) }, HOME: { ...was, second: last } };
   return {
-    kind, nature, meter, bpm, key, tonic, mode, first, last, home, habits, learnt,
+    kind, nature, meter, bpm, key, tonic, mode, first, last, habits, learnt,
     scenes: told.map((s) => ({ ...s, passes: s.passes.map((p) => ({ ...p, ...as[s.act] })) })),
   };
 }
