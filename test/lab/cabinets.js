@@ -2,18 +2,21 @@
 // Usage: node test/lab/cabinets.js [measure|cost|pairs|all]
 //
 // Real miked cabinet references (measured only, never shipped):
-//   micbuffa/WebAudio-Guitar-Amplifier-Simulator (MIT License)
-//   https://github.com/micbuffa/WebAudio-Guitar-Amplifier-Simulator
-//   assets/impulses/cabinet/{Marshall1960,marshall-4_impact,voxCustomBrightM930OnAxis1,FenderChampAxisStereo,Block Inside}.wav
+//   Reference set (5): micbuffa/WebAudio-Guitar-Amplifier-Simulator (MIT License)
+//     https://github.com/micbuffa/WebAudio-Guitar-Amplifier-Simulator
+//     assets/impulses/cabinet/{Marshall1960,marshall-4_impact,voxCustomBrightM930OnAxis1,FenderChampAxisStereo,Block Inside}.wav
+//   Held-out set (2): olegkapitonov/spiceAmp (GPL-3.0, measured only)
+//     https://github.com/olegkapitonov/spiceAmp
+//     Models/Cabinets/{4x12_impulse,2x12_impulse}.wav
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { Box, CABINETS, cabinet } from "../../players/cabinet.js";
+import { Box, cabinet } from "../../players/cabinet.js";
 import { realFft } from "../../players/convolve.js";
-import { Biquad, Noise, asked } from "../../players/dsp.js";
+import { Noise, asked } from "../../players/dsp.js";
 import { filters, pass } from "../../players/guitar.js";
 import { perform, write } from "../../music/song.js";
 import { Renderer } from "../../engine/render.js";
@@ -24,13 +27,18 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REFS = join(ROOT, "refs", "cabs");
 const JOB = process.argv[2] ?? "all";
 
-const REAL_BASE = "https://raw.githubusercontent.com/micbuffa/WebAudio-Guitar-Amplifier-Simulator/master/assets/impulses/cabinet/";
-const REAL_CABS = [
-  "Marshall1960.wav",
-  "marshall-4_impact.wav",
-  "voxCustomBrightM930OnAxis1.wav",
-  "FenderChampAxisStereo.wav",
-  "Block Inside.wav",
+const MICBUFFA = "https://raw.githubusercontent.com/micbuffa/WebAudio-Guitar-Amplifier-Simulator/master/assets/impulses/cabinet/";
+const SPICEAMP = "https://raw.githubusercontent.com/olegkapitonov/spiceAmp/master/Models/Cabinets/";
+const REF_CABS = [
+  ["Marshall1960.wav", `${MICBUFFA}Marshall1960.wav`],
+  ["marshall-4_impact.wav", `${MICBUFFA}marshall-4_impact.wav`],
+  ["voxCustomBrightM930OnAxis1.wav", `${MICBUFFA}voxCustomBrightM930OnAxis1.wav`],
+  ["FenderChampAxisStereo.wav", `${MICBUFFA}FenderChampAxisStereo.wav`],
+  ["Block Inside.wav", `${MICBUFFA}Block%20Inside.wav`],
+];
+const HELD_CABS = [
+  ["spiceAmp-4x12.wav", `${SPICEAMP}4x12_impulse.wav`],
+  ["spiceAmp-2x12.wav", `${SPICEAMP}2x12_impulse.wav`],
 ];
 
 // Old 7-biquad box parameters from RIGS in players/guitar.js:320-343.
@@ -51,10 +59,9 @@ const OLD_BOXES = {
 const THIRDS = [63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300];
 const RIG_NAMES = Object.keys(OLD_BOXES);
 
-async function fetchRealIr(name) {
+async function fetchRealIr(name, url) {
   const file = join(REFS, name);
   if (!existsSync(file)) {
-    const url = REAL_BASE + encodeURIComponent(name);
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
     mkdirSync(dirname(file), { recursive: true });
@@ -78,7 +85,7 @@ function oldBoxIr({ box = 84, thump = 3.5, honk = 0, cone = 1.5, top = 4400 }) {
   return Float32Array.from(x);
 }
 
-/** Third-octave profile (mean-centered 125-4000 Hz), peak density (/oct in 0.5-5 kHz) and >5 kHz cliff (dB). */
+/** Third-octave profile (mean-centered 125-4000 Hz), peak density (/oct), 1/12-about-1/3 ripple (dB) and >5 kHz cliff (dB). */
 function analyzeIr(ir) {
   const n = 8192, bins = (n >> 1) + 1, df = RATE / n;
   const buf = new Float64Array(n);
@@ -95,7 +102,6 @@ function analyzeIr(ir) {
     return 10 * Math.log10(s / Math.max(1, hi - lo + 1) + 1e-24);
   };
   const thirds = THIRDS.map((fc) => bandPower(fc * 2 ** (-1 / 6), fc * 2 ** (1 / 6)));
-  // Normalize to mean 0 dB across 125..4000 Hz (indices 3..18).
   let mean = 0;
   for (let i = 3; i <= 18; i++) mean += thirds[i];
   mean /= 16;
@@ -114,8 +120,17 @@ function analyzeIr(ir) {
     }
   }
   const density = peaks / Math.log2(5000 / 500);
+
+  // Fine ripple: standard deviation of 1/12-octave band levels about their surrounding 1/3-octave level (250..5000 Hz).
+  const diffs = [];
+  for (let f = 250; f <= 5000; f *= 2 ** (1 / 12)) {
+    diffs.push(bandPower(f * 2 ** (-1 / 24), f * 2 ** (1 / 24)) - bandPower(f * 2 ** (-1 / 6), f * 2 ** (1 / 6)));
+  }
+  const dMean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+  const ripple = Math.sqrt(diffs.reduce((a, b) => a + (b - dMean) ** 2, 0) / diffs.length);
+
   const cliff = bandPower(2800, 4200) - bandPower(6000, 8500);
-  return { norm, density, cliff };
+  return { norm, density, ripple, cliff };
 }
 
 function bandDist(a, b) {
@@ -160,37 +175,39 @@ async function loadGuitarWithNewBox() {
 }
 
 if (JOB === "measure" || JOB === "all") {
-  console.log("=== MEASURE: 10 seeds/rig vs real miked cabinets (micbuffa WebAudio-Guitar-Amplifier-Simulator, MIT) ===");
-  console.log(`Source: ${REAL_BASE}`);
-  const reals = [];
-  for (const name of REAL_CABS) reals.push({ name, ...analyzeIr(await fetchRealIr(name)) });
+  console.log("=== MEASURE: 10 seeds/rig vs 5 ref real cabs (micbuffa, MIT) and 2 held-out cabs (spiceAmp, GPL-3.0) ===");
+  const refs = [], held = [];
+  for (const [name, url] of REF_CABS) refs.push({ name, ...analyzeIr(await fetchRealIr(name, url)) });
+  for (const [name, url] of HELD_CABS) held.push({ name, ...analyzeIr(await fetchRealIr(name, url)) });
+  const allReal = [...refs, ...held];
 
   let pairSum = 0, pairN = 0;
-  for (let i = 0; i < reals.length; i++) for (let j = i + 1; j < reals.length; j++) {
-    pairSum += bandDist(reals[i].norm, reals[j].norm); pairN++;
+  for (let i = 0; i < allReal.length; i++) for (let j = i + 1; j < allReal.length; j++) {
+    pairSum += bandDist(allReal[i].norm, allReal[j].norm); pairN++;
   }
   const realBetween = pairSum / pairN;
-  const realDensity = reals.reduce((a, r) => a + r.density, 0) / reals.length;
-  const realCliff = reals.reduce((a, r) => a + r.cliff, 0) / reals.length;
-  console.log(`Real cabs (${reals.length}): pairwise 1/3-oct dist = ${realBetween.toFixed(2)} dB, peak density = ${realDensity.toFixed(2)}/oct, >5kHz cliff = ${realCliff.toFixed(1)} dB`);
-  for (const r of reals) console.log(`  real ${r.name.padEnd(32)} density=${r.density.toFixed(2)}/oct  cliff=${r.cliff.toFixed(1)} dB`);
+  const meanOf = (list, key) => list.reduce((a, r) => a + r[key], 0) / list.length;
+  console.log(`Real cabs (${allReal.length}): pairwise 1/3-oct=${realBetween.toFixed(2)} dB, density=${meanOf(allReal, "density").toFixed(2)}/oct, ripple=${meanOf(allReal, "ripple").toFixed(2)} dB, cliff=${meanOf(allReal, "cliff").toFixed(1)} dB`);
+  for (const r of refs) console.log(`  ref  ${r.name.padEnd(32)} density=${r.density.toFixed(2)}/oct  ripple=${r.ripple.toFixed(2)} dB  cliff=${r.cliff.toFixed(1)} dB`);
+  for (const r of held) console.log(`  held ${r.name.padEnd(32)} density=${r.density.toFixed(2)}/oct  ripple=${r.ripple.toFixed(2)} dB  cliff=${r.cliff.toFixed(1)} dB`);
 
-  console.log("\nrig      oldDist  newMin(10s)  ratio   oldDens  newDens  oldCliff  newCliff");
+  console.log("\nrig      oldRef  newRef  oldHeld  newHeld  oldDens  newDens  oldRip  newRip  oldClf  newClf");
   for (const name of RIG_NAMES) {
     const oldA = analyzeIr(oldBoxIr(OLD_BOXES[name]));
-    const oldDist = Math.min(...reals.map((r) => bandDist(oldA.norm, r.norm)));
-    let dSum = 0, densSum = 0, cliffSum = 0, count = 0;
+    const oldRef = Math.min(...refs.map((r) => bandDist(oldA.norm, r.norm)));
+    const oldHeld = Math.min(...held.map((r) => bandDist(oldA.norm, r.norm)));
+    let rSum = 0, hSum = 0, densSum = 0, ripSum = 0, clfSum = 0, count = 0;
     for (let seed = 1; seed <= 10; seed++) {
       const [L, R] = cabinet({ cab: name, rate: RATE, seed });
       for (const ir of [L, R]) {
         const a = analyzeIr(ir);
-        dSum += Math.min(...reals.map((r) => bandDist(a.norm, r.norm)));
-        densSum += a.density; cliffSum += a.cliff; count++;
+        rSum += Math.min(...refs.map((r) => bandDist(a.norm, r.norm)));
+        hSum += Math.min(...held.map((r) => bandDist(a.norm, r.norm)));
+        densSum += a.density; ripSum += a.ripple; clfSum += a.cliff; count++;
       }
     }
-    const newDist = dSum / count, newDens = densSum / count, newCliff = cliffSum / count;
     console.log(
-      `${name.padEnd(8)} ${oldDist.toFixed(2).padStart(7)}  ${newDist.toFixed(2).padStart(11)}  ${(newDist / realBetween).toFixed(2).padStart(5)}   ${oldA.density.toFixed(2).padStart(7)}  ${newDens.toFixed(2).padStart(7)}  ${oldA.cliff.toFixed(1).padStart(8)}  ${newCliff.toFixed(1).padStart(8)}`,
+      `${name.padEnd(8)} ${oldRef.toFixed(2).padStart(6)}  ${(rSum / count).toFixed(2).padStart(6)}  ${oldHeld.toFixed(2).padStart(7)}  ${(hSum / count).toFixed(2).padStart(7)}  ${oldA.density.toFixed(2).padStart(7)}  ${(densSum / count).toFixed(2).padStart(7)}  ${oldA.ripple.toFixed(2).padStart(6)}  ${(ripSum / count).toFixed(2).padStart(6)}  ${oldA.cliff.toFixed(1).padStart(6)}  ${(clfSum / count).toFixed(1).padStart(6)}`,
     );
   }
 }
@@ -199,9 +216,8 @@ if (JOB === "cost" || JOB === "all") {
   console.log("\n=== COST: cold init (2 sides) and steady-state convolution (ms CPU per audio second) ===");
   const noise = new Noise(99), block = new Float64Array(128), seconds = 10, blocks = (seconds * RATE) / 128;
   for (const name of RIG_NAMES) {
-    // Unique high seed guarantees uncached cold build of both sides.
     const t0 = performance.now();
-    const [L, R] = cabinet({ cab: name, rate: RATE, seed: 9000 + RIG_NAMES.indexOf(name) });
+    const [L] = cabinet({ cab: name, rate: RATE, seed: 9000 + RIG_NAMES.indexOf(name) });
     const initMs = performance.now() - t0;
 
     const box = new Box(RATE, { cab: name, seed: 11 }, 0);
