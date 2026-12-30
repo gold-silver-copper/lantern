@@ -134,11 +134,10 @@ if (job === "references" || job === "palm") {
   if (job === "palm") {
     const target = [1.53, 6.85, 6.30, 17.33], rows = [];
     const { hand, add } = String_.prototype;
-    for (const palm of [0.6, 0.75, 0.95]) for (const loss of palm === 0.6 ? [0, 6, 12, 18, 24, 30] : [18]) for (const scale of palm === 0.6 ? [0.25, 0.5, 0.75, 1, 1.5, 2, 3] : [1]) {
+    for (const palm of [0.6, 0.75, 0.95]) for (const heel of palm === 0.6 ? [0.12, 0.24, 0.36, 0.48, 0.6, 0.72] : [0.24]) for (const edge of palm === 0.6 ? [0, 0.035, 0.07, 0.105, 0.14] : [0.14]) {
       String_.prototype.hand = function (pressure, ring) {
         hand.call(this, pressure, ring);
-        this.ring = 60 / (60 / ring + loss * (pressure / 0.6) ** 3);
-        this.heel *= scale; this.edge *= scale; this.tune();
+        this.heel = heel * pressure; this.edge = edge * pressure; this.tune();
       };
       const notes = Array.from({ length: 12 }, (_, i) => {
         const n = 19200, x = new Float32Array(n), coil = pickup(rate, RIGS.thall);
@@ -153,10 +152,10 @@ if (job === "references" || job === "palm") {
         return x;
       });
       const values = report("palm", notes), error = Math.max(...values.map((v, i) => Math.abs(v - target[i])));
-      rows.push({ error, palm, loss, scale, values });
+      rows.push({ error, palm, heel, edge, values });
     }
     Object.assign(String_.prototype, { hand, add });
-    for (const { error, palm, loss, scale, values } of rows.sort((a, b) => a.error - b.error)) console.log(`palm ${palm} loss ${loss} scale ${scale}: DI ${values.map((v) => v.toFixed(2)).join(" ")} max error ${error.toFixed(2)} dB`);
+    for (const { error, palm, heel, edge, values } of rows.sort((a, b) => a.error - b.error)) console.log(`palm ${palm} heel ${heel} edge ${edge}: DI ${values.map((v) => v.toFixed(2)).join(" ")} max error ${error.toFixed(2)} dB`);
   }
   if (job === "references") for (const mute of [false, true]) {
     const label = mute ? "palm" : "open";

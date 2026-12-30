@@ -93,6 +93,7 @@ export class String_ {
     if (length && !this.on && this.t) { this.line.fill(0); this.stages.fill(0); this.worn = 0; }
     Object.assign(this, { f, to: f, length, pickup, coils, lies, scrape, sharp, glide, loses: wear });
     this.stiff = stiff > 0 ? this.stiffened(stiff) : 0;
+    this.palmed = palm > 0;
     this.hand(length ? 0.5 * palm : palm, ring);
     this.n = Math.max(4, Math.round(this.rate / f));
     this.width = Math.max(1, pick * this.n); this.back = -pick / (1 - pick);
@@ -131,13 +132,15 @@ export class String_ {
   hand(palm, ring) {
     this.free = ring;
     // Guitar-TECHS P1 loses 6.85 dB in 200 ms under the palm, including the upper partials.
-    // Take .6 as that pressure. The steeper rise for a heavier palm is a guess.
+    // At .6 the patches alone take the energy. Heavier pressure is extrapolated.
+    // A hand coming down on a free string stops it across its width instead.
+    const loss = this.palmed ? 500 * Math.max(0, palm - 0.6) ** 2 : 300 * palm ** 2;
     const lies = Math.min(1, palm / 0.3);
-    this.ring = this.length ? 60 / (60 / ring + 18 * (palm / 0.6) ** 3) : Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
+    this.ring = this.length ? 60 / (60 / ring + loss) : Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
     this.pressure = palm;
     this.palm = this.length || !palm ? 1 : 1 - Math.exp((-TAU * 5200 * 0.12 ** palm) / this.rate / lies ** 2);
-    this.heel = this.length ? palm * 0.12 : 0;
-    this.edge = this.length ? palm * 0.07 : 0;
+    this.heel = this.length ? palm * 0.24 : 0;
+    this.edge = this.length ? palm * 0.14 : 0;
     const w = (TAU * 1000) / this.rate, c = Math.max(1e-9, this.loses / (this.f * 4.343 * w * w));
     this.wear = clamp((Math.sqrt(1 + 4 * c) - 1) / (2 * c), 0.03, 1);
     this.tune();
