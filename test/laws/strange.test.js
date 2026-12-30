@@ -2,6 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { strange } from "../../players/index.js";
+import { invented } from "../../music/invented.js";
+import { random } from "../../music/random.js";
 import { RATE, bright, heard, off, rms } from "./heard.js";
 
 const hz = (m) => 440 * 2 ** ((m - 69) / 12), mono = ([L, R]) => L.map((v, i) => (v + R[i]) / 2);
@@ -11,6 +13,8 @@ const ALL = [["bow", "strings", 40, 84], ["pluck", "throat", 36, 72], ["breath",
 test("only the pairs worth having are there", () => {
   for (const { of } of ALL) of();
   assert.throws(() => strange({ by: "bow", on: "throat" }), /no instrument "bow on throat" \(there are bow on strings/);
+  assert.throws(() => strange({ says: "uq" }), /says "uq"/);
+  assert.throws(() => strange({ of: "churchbell" }), /no bell "churchbell"/);
 });
 
 test("they are in tune within five cents", () => {
@@ -57,4 +61,21 @@ test("no note is said twice alike, and the same song is the same twice", () => {
     assert.deepEqual(a, again);
     assert.ok(a.some((v, i) => Math.abs(v - b[i]) > 1e-3), name);
   }
+});
+
+test("a song's own instrument is the same for its seed, another for others, and can be played whatever it is", () => {
+  const one = (i) => invented(random(`song/${i}`)), midis = [45, 58, 71], names = new Set();
+  for (let i = 0; i < 24; i++) {
+    const { name, player } = one(i), x = mono(heard(player, [{ midi: midis[i % 3], n: 2 * RATE }], 8.5)), c = off(x, hz(midis[i % 3]), 0.5, 1.9), l = 20 * Math.log10(rms(x, 0.2, 1.9));
+    names.add(name);
+    assert.ok(Math.abs(c) <= 5, `${name} is ${c} cents off`);
+    assert.ok(l > -32 && l < -12, `${name}: ${l} dB`);
+    assert.ok(rms(x, 7.5, 8.5) < 1e-4, `${name} still sounds`);
+    if (i < 3) { const again = one(i); assert.equal(again.name, name); assert.deepEqual(mono(heard(again.player, [{ midi: 57 }], 1)), mono(heard(player, [{ midi: 57 }], 1))); }
+  }
+  assert.ok(names.size > 18, [...names].join(", "));
+  // Who asks for one draws nothing else differently.
+  const [a, b] = [random("x"), random("x")];
+  invented(a);
+  assert.equal(a(), b());
 });

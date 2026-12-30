@@ -6,7 +6,9 @@
 //   strange({ by: "pluck", on: "throat" })     a string that has a mouth for its box
 //   strange({ by: "breath", on: "bell" })      a temple bell that is never struck, but blown over
 //
-// `seed` is which one of its kind it is.
+// `seed` is which one of its kind it is, and `ring` how many times as long it rings. A throat has
+// a `size` (times a man's) and three vowels it `says`; strings are up to so many cents `apart`;
+// a bell is `of` a kind there is, `templebell`, `bowl`, `saron` or `bonang`.
 
 import { Bowed, Plucked } from "./bowed-string.js";
 import { Noise, Poly, TAU, asks, bent, chosen, clamp, hz, keep, on as onward, player, sine } from "./dsp.js";
@@ -27,9 +29,9 @@ const DIES = 6.907755;
 // how much noise it has at a pitch, by which its loudness is known before it sounds; `fill(x, n, t, pitch)`, its next `n`
 // samples added to `x`, `t` frames in and `pitch` times as high as its note; and `on`, whether it still pushes.
 const PUSHES = {
-  /** A bow, drawn evenly: nothing it holds could follow a hand that rocks. */
+  /** A bow, drawn evenly: nothing it holds could follow a hand that rocks. A light one leaves the string's corner round: these strings are long, and take a heavy one. */
   bow(rate, e, f, id) {
-    const string = new Bowed(rate, id), corner = 3200 * 2 ** (2 * (e.vel - 0.7));
+    const string = new Bowed(rate, id), corner = 2000 * 2 ** (3 * (e.vel - 0.7));
     string.step = f / rate; string.uneven = 0.0008; string.rough = 0.3 * e.vel; string.corner = corner;
     return {
       on: true, tones: Array.from({ length: 26 }, (_, k) => [f * (k + 1), 1 / (Math.PI * (k + 1)) / (1 + (f * (k + 1) / corner) ** 2)]), hiss: () => 0,
@@ -37,7 +39,7 @@ const PUSHES = {
         const often = rate / n, force = asks(e.how?.force, t / e.n), edge = asks(e.how?.bright, t / e.n), goal = t < e.n ? 2 ** (1.3 * force) : 0;
         string.hz = f * pitch;
         string.loud = goal + (string.loud - goal) * keep(goal ? 0.09 : 0.05, often);
-        string.place = 0.1 * 2 ** (-1.2 * edge); string.corner = corner * 2 ** (1.1 * force + 1.6 * edge);
+        string.place = 0.1 * 2 ** (-1.2 * edge); string.corner = corner * 2 ** (1.6 * force + 2 * edge);
         string.rough *= keep(0.04, often); string.hiss = 0.006 * goal;
         string.run(x, 0, n);
         this.on = string.loud > 1e-5;
@@ -104,23 +106,21 @@ function stays(rate, modes, e, damped) {
 }
 /** A grand piano's strings but that a bow holds them, which pulls every partial true: `GRAND`, with nothing of their stiffness. */
 const PULLED = { ...GRAND, bends: [[21, 1e-12], [108, 1e-12]] };
-/** How a mouth goes over a plucked note: these vowels, a tenth of a second to the second, six to the last. */
-const SAYS = ["u", "a", "o"];
 
-// `(rate, e, f, id)` gives a thing's `modes`, as `Bank` has them, and the `bank` they are in; `looks(t, pitch, pushed)`, once a look; `on`.
+// `(rate, e, f, id, made)`, where `made` is what was asked of its maker, gives a thing's `modes`, as `Bank` has them, and the `bank` they are in; `looks(t, pitch, pushed)`, once a look; `on`.
 const THROUGH = {
   /** Three octaves of partials, the low ones two and two; without a damper they would outlast the song. */
-  strings(rate, e, f, id) {
-    const m = e.midi, { modes } = wire(rate, PULLED, m, { f, place: along(GRAND.place, m), side: clamp((m - 64) / 44, -1, 1) * 0.3, most: 26, top: 9000, beside: 8, astray: (k) => 0.6 * own(m, (k % 3) + 300) });
-    return stays(rate, modes.map(([at, t60, ...more]) => [at, Math.min(t60, 5), ...more]), e, [1.3, 2500]);
+  strings(rate, e, f, id, { ring, apart }) {
+    const m = e.midi, { modes } = wire(rate, PULLED, m, { f, place: along(GRAND.place, m), side: clamp((m - 64) / 44, -1, 1) * 0.3, most: 26, top: 9000, beside: 8, astray: (k) => apart * own(m, (k % 3) + 300) });
+    return stays(rate, modes.map(([at, t60, ...more]) => [at, Math.min(t60, 5) * ring, ...more]), e, [1.3 * ring, 2500]);
   },
-  /** A man's throat: five hollows one behind the other, which is these five side by side. It sets off shut, opens, and closes a little. */
-  throat(rate, e, f, id) {
+  /** A man's throat: five hollows one behind the other, which is these five side by side. It is a tenth of a second on its way to the second vowel, and six to the last. */
+  throat(rate, e, f, id, { size, says }) {
     const { wide, ...mouth } = MOUTHS.man, strays = wide.map((_, k) => 1 + 0.03 * own(id, k)), at = new Float64Array(5);
-    /** Where it rings at a place along `SAYS`, the jaw `open` more or less. */
+    /** Where it rings at a place along what it says, the jaw `open` more or less. */
     const lies = (x, open) => {
-      const i = Math.min(x | 0, SAYS.length - 2), [a, b] = [mouth[SAYS[i]], mouth[SAYS[i + 1]]];
-      for (let k = 0; k < 5; k++) at[k] = a[k] * (b[k] / a[k]) ** (x - i) * strays[k] * 2 ** ([0.75, 0.35][k] * open || 0);
+      const i = Math.min(x | 0, 1), [a, b] = [mouth[says[i]], mouth[says[i + 1]]];
+      for (let k = 0; k < 5; k++) at[k] = a[k] * (b[k] / a[k]) ** (x - i) * (strays[k] / size) * 2 ** ([0.75, 0.35][k] * open || 0);
     };
     /** How much of the whole the `k`th gives. */
     const share = (k) => {
@@ -144,13 +144,14 @@ const THROUGH = {
       },
     };
   },
-  /** The temple bell, as small as its note is high; one that is blown over is not let ring half a minute. */
-  bell(rate, e, f, id) {
-    const modes = THINGS.templebell.modes.flatMap(([ratio, loud, secs, , , apart = 0], k) => {
-      const t60 = Math.min(secs, 3.6), side = k ? 0.5 * own(id, k) : 0;
+  /** A bell as small as its note is high; one that is blown over is not let ring half a minute. */
+  bell(rate, e, f, id, { ring, of }) {
+    const modes = THINGS[of].modes.flatMap(([ratio, loud, secs, , , beats = 0], k) => {
+      // (The two of its lowest, which is its note, are no further apart than leaves it one.)
+      const apart = k ? beats : Math.min(beats, 0.002), t60 = Math.min(secs, 3.6) * ring, side = k ? 0.5 * own(id, k) : 0;
       return apart > 0 ? [[f * ratio * (1 - 0.3 * apart), t60, 1, 0.7 * loud, side], [f * ratio * (1 + 0.7 * apart), t60, 1, 0.5 * loud, -side]] : [[f * ratio, t60, 1, loud, side]];
     });
-    return stays(rate, modes, e, [2.4, 4000]);
+    return stays(rate, modes, e, [2.4 * ring, 4000]);
   },
 };
 
@@ -176,20 +177,25 @@ function wakes(modes, { tones, hiss }, s, rate) {
  * louder a harder note is (a power); `can`: what it can be asked for. The rest is its strip.
  */
 const PAIRS = {
-  "bow on strings": { beside: 0.03, leans: 1.4, octave: 3, level: -7, room: -10, can: { force: "the weight of the bow: louder and brighter", bright: "where it lies: far along the strings, dark, to beside the bridge, all edge" } },
+  "bow on strings": { beside: 0.03, leans: 1.4, octave: 3, level: -7, trim: 6.8, room: -10, can: { force: "the weight of the bow: louder and brighter", bright: "where it lies: far along the strings, dark, to beside the bridge, all edge" } },
   "pluck on throat": { beside: 0.1, leans: 1.2, octave: 3, level: -7, room: -14, can: { open: "the jaw: all but shut, to wide open", bright: "where it is plucked: round, to all edge" } },
   "breath on bell": { beside: 0.012, leans: 1.3, octave: 4, level: -8, room: -8, can: { force: "how hard one blows: louder, and more of the crown of the bell wakes" } },
 };
 
-export const strange = ({ by = "bow", on = "strings", seed = 1, ...strip } = {}) => {
-  const { beside, leans, can, ...stands } = chosen(PAIRS, `${by} on ${on}`, "instrument");
+/** The vowels a throat has, and the bells whose lowest is their note and their loudest. */
+const VOWELS = /^[aeioux]{3}$/, BELLS = ["templebell", "bowl", "saron", "bonang"];
+
+export const strange = ({ by = "bow", on = "strings", seed = 1, ring = 1, apart = 0.6, size = 1, says = "uao", of = "templebell", ...strip } = {}) => {
+  const { beside, leans, can, ...stands } = chosen(PAIRS, `${by} on ${on}`, "instrument"), made = { ring, apart, size, says, of };
+  if (!VOWELS.test(says)) throw new RangeError(`no throat says "${says}": three of a, e, i, o, u and x`);
+  if (!BELLS.includes(of)) throw new RangeError(`no bell "${of}" (there are ${BELLS.join(", ")})`);
   return player(({ rate }) => {
     const x = block();
     return new Poly((e) => {
-      const f = hz(e.midi), id = Math.round((e.f % 9973) + 31 * e.midi + 977 * seed), hand = PUSHES[by](rate, e, f, id), thing = THROUGH[on](rate, e, f, id);
-      // How loud the push makes what it meets, and how loud it is by itself: so each can be as loud as it should.
+      const f = hz(e.midi), id = Math.round((e.f % 9973) + 31 * e.midi + 977 * seed), hand = PUSHES[by](rate, e, f, id), thing = THROUGH[on](rate, e, f, id, made);
+      // How loud the push makes what it meets, and how loud it is by itself: so each can be as loud as it should. (Of a hard one more is heard past it: hair, nail, wind.)
       const met = Math.sqrt(wakes(thing.modes, hand, 0.5, rate)), bare = Math.sqrt(hand.tones.reduce((a, [, much]) => a + much ** 2 / 2, 0) + hand.hiss(f) ** 2 / 40);
-      const loud = (LOUD * clamp(e.vel, 0.02, 1) ** leans) / met, past = (beside * met) / bare;
+      const loud = (LOUD * clamp(e.vel, 0.02, 1) ** leans) / met, past = (beside * met * 2 ** (3 * (e.vel - 0.7))) / bare;
       let t = 0;
       return { run(L, R, from, to) {
         for (let a = from; a < to; a += LOOK) {

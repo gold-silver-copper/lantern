@@ -6,6 +6,8 @@ import { wav } from "../../../engine/wav.js";
 import * as PLAYERS from "../../../players/index.js";
 import { heard, off } from "../../laws/heard.js";
 import { level } from "../../level.js";
+import { invented } from "../../../music/invented.js";
+import { random } from "../../../music/random.js";
 import { distance, unfolds } from "../../like.js";
 
 const RATE = 48000, NOTES = [48, 57, 66], hz = (m) => 440 * 2 ** ((m - 69) / 12), mono = ([L, R]) => L.map((v, i) => (v + R[i]) / 2);
@@ -21,14 +23,17 @@ function rough(x, from) {
   for (let k = 9; k < mag.length - 1; k++) if (mag[k] > top * 0.01 && mag[k] >= mag[k - 1] && mag[k] > mag[k + 1]) peaks.push([(k * RATE) / n, mag[k] / top]);
   let [sum, all] = [0, 0];
   peaks.forEach(([f, a], i) => { all += a * a; for (const [g, b] of peaks.slice(i + 1)) { const d = (0.24 * (g - f)) / (0.021 * f + 19); sum += a * b * (Math.exp(-3.5 * d) - Math.exp(-5.75 * d)); } });
-  return sum / all;
+  return all ? sum / all : 0;
 }
 const loud = (x, a) => { let s = 0; for (let i = Math.round(a * RATE); i < (a + 0.05) * RATE; i++) s += (x[i] ?? 0) ** 2; return 10 * Math.log10(s / (0.05 * RATE) + 1e-12); };
 const known = (make) => NOTES.map((midi) => { const x = mono(heard(make(), [{ midi, n: 1.5 * RATE, vel: 0.7 }], 3)); return { seen: unfolds(x), rough: rough(x, 0.6 * RATE) }; });
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length, apart = (a, b) => mean(a.map(({ seen }, i) => distance(seen, b[i].seen)));
 
 const all = new Map();
-for (const [name, make] of [...rest, ...PAIRS]) try { all.set(name, known(make)); } catch (e) { console.log(`${name}: ${e.message}`); }
+for (const [name, make] of [...rest, ...PAIRS]) try {
+  const it = known(make), silent = it.some(({ seen }) => seen.every((bands) => bands.every((v) => v > -1e-9))), broken = it.some(({ seen, rough }) => !Number.isFinite(rough) || seen.some((bands) => bands.some((v) => !Number.isFinite(v))));
+  if (silent || broken) console.log(`left out: ${name}, ${silent ? "silent" : "no number"} on one of these notes`); else all.set(name, it);
+} catch (e) { console.log(`left out: ${name}, ${e.message}`); }
 const nearest = (name) => [...all].filter(([other]) => other !== name).map(([other, it]) => [other, apart(all.get(name), it)]).sort((a, b) => a[1] - b[1]);
 const usual = rest.filter(([name]) => all.has(name)).map(([name]) => [name, nearest(name)[0][1], mean(all.get(name).map((x) => x.rough))]);
 const spread = (k) => { const s = usual.map((x) => x[k]).sort((a, b) => a - b); return [0.1, 0.5, 0.9].map((p) => s[Math.floor(p * (s.length - 1))].toFixed(k === 1 ? 1 : 3)).join(" / "); };
@@ -43,7 +48,7 @@ for (const [name, make] of PAIRS) {
     const gone = (by) => (l.findLastIndex((v) => v > top - by) + 1) * 0.05 - 2;
     console.log(`  ${midi}: ${off(x, hz(midi), 0.5, 1.9)} cents; within 6 dB of its top after ${when((v) => v > top - 6).toFixed(2)} s; ${gone(20).toFixed(2)}, ${gone(60).toFixed(2)} s after its end 20 and 60 dB down; each half second ${l.filter((_, i) => i % 10 === 4).slice(0, 10).map((v) => v.toFixed(0)).join(" ")}`);
   }
-  const [L, R] = heard(make(), PHRASE.map(([at, long, up]) => ({ at, n: long * 0.95 * RATE, midi: 50 + up, vel: 0.7 })), 11), peak = Math.max(...L.map(Math.abs), ...R.map(Math.abs));
+  const [L, R] = heard(make(), PHRASE.map(([at, long, up]) => ({ at, n: long * 0.95 * RATE, midi: 50 + up, vel: 0.7 })), 11), peak = [L, R].reduce((top, side) => side.reduce((a, v) => Math.max(a, Math.abs(v)), top), 0);
   writeFileSync(`out/${name.replaceAll(" ", "-")}.wav`, new Uint8Array(wav([[L.map((v) => (0.6 * v) / peak), R.map((v) => (0.6 * v) / peak)]], RATE)));
   // What a line, a note at a time and all of it ringing on, and a chord cost, by turns with a violin.
   for (const [what, notes] of [["a line", Array.from({ length: 24 }, (_, i) => ({ f: i * 12000, n: 11500, midi: 55 + (i * 5) % 14 }))], ["a chord", [48, 55, 60, 64].map((midi) => ({ f: 0, n: 5 * RATE, midi }))]]) {
@@ -53,3 +58,11 @@ for (const [name, make] of PAIRS) {
     console.log(`  ${what}: ${a.toFixed(1)} ms/s, a violin ${b.toFixed(1)}: ${(a / b).toFixed(2)}`);
   }
 }
+
+// What songs would be given: each in tune, as loud as anybody, and how far from the others.
+const ones = Array.from({ length: 18 }, (_, i) => invented(random(`judge/${i}`))), kept = ones.map(({ player }) => known(() => player));
+console.log("");
+ones.forEach(({ name, by, on, player }, i) => {
+  const cents = NOTES.map((midi) => off(mono(heard(player, [{ midi, n: 2 * RATE }], 2)), hz(midi), 0.5, 1.9)), next = Math.min(...kept.flatMap((it, j) => (j === i ? [] : [apart(kept[i], it)])));
+  console.log(`${name.padEnd(30)} ${`${by} on ${on}`.padEnd(16)} level ${level(player).toFixed(1)}, ${cents.join(" ")} cents, rough ${mean(kept[i].map((x) => x.rough)).toFixed(3)}, ${next.toFixed(1)} dB from the nearest invented`);
+});
