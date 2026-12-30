@@ -71,11 +71,11 @@ function hands(rand, parts, plan, threes) {
   };
   /**
    * From one key to another: a `bit` of the subject on chord after chord, somebody close behind with
-   * the same, and after two turns and a half it leaves by the door of the other key. With `chain`, two hold what makes the other bitter.
+   * the same but for a note that would rub, and after two turns and a half it leaves by the door of the other key. With `chain`, two hold what makes the other bitter.
    */
   const bridge = (name, k, to, line, who, { there = [...who, floor], chain = false, busy = 0.35, ...how } = {}) => {
     const roots = bridged(rand, k, to, chain), given = chain ? Object.fromEntries(chained(roots, 2).map((l, i) => [who[i], parts.put(who[i], k, l)])) : parts.spun(k, bit(rand, line, 4), roots, { each: 4, voices: who });
-    const lines = parts.weave(k, { roots, each: 2, given, held: 0.7, free: there.filter((v) => !given[v] || ends(given[v]) < 9), rhythm: (_, others, from) => free(rand, 10, others, { busy, from, threes }) });
+    const lines = parts.weave(k, { roots, each: 2, given, held: 0.7, loose: chain ? [] : who.slice(1), free: there.filter((v) => !given[v] || ends(given[v]) < 9), rhythm: (_, others, from) => free(rand, 10, others, { busy, from, threes }) });
     push(name, k, joined(lines, progress([{ k: to, root: 5, bass: rand.pick(5, 7), beats: 2 }], there, { busy }).lines, 10), 12, how);
   };
   return { progress, scene, bridge, push };
@@ -435,7 +435,7 @@ function passacaglia(rand, key, church, bpm) {
     const at = lines[who].findIndex((n) => n.at > 21 - 1e-6), near = (p) => Math.abs(p - lines[who][at].midi);
     return at < 0 ? lines : { ...lines, [who]: lines[who].map((n, i) => (i === at ? { ...n, midi: k.all.filter((p) => p % 12 === sixth).reduce((a, p) => (near(p) < near(a) ? p : a)) } : n)) };
   };
-  /** Eight bars: what each voice has, one bar said again on every chord (each fourth time in the mirror) or how it holds, over a gait of the bass or without it (`null`); what is `given` is already written. Over its last note is not home, unless it `rests`. */
+  /** Eight bars: what each voice has, one bar said again on every chord (each fourth time in the mirror; the second to have one gives way by a note where they go in parallel) or how it holds, over a gait of the bass or without it (`null`); what is `given` is already written. Over its last note is not home, unless it `rests`. */
   const turn = (name, heat, made, { k = home, gait = usual, given = {}, liked = {}, rests = false, ...more } = {}) => {
     const own = Object.entries(made), figures = own.filter(([, what]) => Array.isArray(what)), way = roots(liked, rests ? [1] : [6, 4]);
     let lines = { ...given, ...(gait && { pedal: bass(k, gait) }) };
@@ -447,7 +447,7 @@ function passacaglia(rand, key, church, bpm) {
     }
     const others = own.filter(([, what]) => !Array.isArray(what)).map(([voice]) => voice);
     lines = parts.weave(k, {
-      roots: way, each: 3, given: lines, free: others, held: 0.8, width: 10,
+      roots: way, each: 3, given: lines, free: others, loose: figures.slice(1).map(([voice]) => voice), held: 0.8, width: 10,
       rhythm: (voice) => paced(3, [...Array.from({ length: 7 }, () => r.pick(HOLDS[made[voice]])), [2, 1]]),
     });
     plan.push({ name, bars: 8, heat, key: k.key, ...parts.said(k, rests ? lines : elsewhere(k, lines, others), 24), ...more });
