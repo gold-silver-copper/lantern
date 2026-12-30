@@ -199,7 +199,9 @@ export class Renderer {
     this.score = score; this.tell = tell; this.blocks = 0;
     // (Where an echo swells it is played from where that begins, unless the machine is slow.)
     const from = Math.min(start - before * rate, before < BEFORE ? start : Math.max(swells(score, start), start - SWELL * rate));
-    this.at = Math.max(0, from);
+    // (A fader goes straight from block to block: so where one moves the blocks lie as they do for who hears it from the beginning.)
+    const lies = score.desk || score.sections.some((x) => x.move) ? BLOCK : 1;
+    this.at = Math.max(0, Math.floor(from / lies) * lies);
     this.desk = new Desk(score, m, this.at, BLOCK);
     this.strips = players.map((name, p) => new Strip(name, p, song.players[name], score, this.desk));
     this.near = new Map();
