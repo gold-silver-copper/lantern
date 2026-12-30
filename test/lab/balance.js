@@ -5,7 +5,7 @@ import { perform, write } from "../../music/song.js";
 import { spectrum } from "../like.js";
 
 const RATE = 48000, SECONDS = 8, [genre, from, to] = process.argv.slice(2), { default: exported } = await import(`../../songs/${genre}.js`);
-const TUNES = ["hook", "tune", "first", "lead", "solo", "left", "born", "second", "riff"], power = (x) => 10 ** (x / 10), median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1], every = [];
+const TUNES = ["tune", "hook", "first", "lead", "solo", "left", "born", "second", "riff"], power = (x) => 10 ** (x / 10), median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1], every = [];
 for (let n = Number(from); n <= to; n++) {
   const made = write(exported, `${genre}/${n}`), score = perform(made), who = (s) => {
     // (Who only comes in as the time is over is not there yet: he has to sound for a second of it, or to be a drummer.)
