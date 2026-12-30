@@ -330,3 +330,5 @@ export const torn = (line) => {
     return (was = goes && e.at.plus(e.dur) - since > 7 ? { ...e, from: was.from } : e);
   });
 };
+/** How often a chord has the root that the two before it had. */
+export const stands = (over) => count(over.events, ({ chord: [root] }, i, all) => i > 1 && root === all[i - 1].chord[0] && root === all[i - 2].chord[0]);

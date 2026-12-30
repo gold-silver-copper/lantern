@@ -1,12 +1,12 @@
 // Breakcore that rewrites itself: a break out of a grammar, a knife with habits, and lives that can be followed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hits, notes, phrase, tape } from "../../music/phrase.js";
+import { chords, hits, join, notes, phrase, tape } from "../../music/phrase.js";
 import { made, rewritten, spelled, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { q } from "../../music/time.js";
-import { DRUMMER, KITS, MADMAN, breakbeat, cutWell, danced, deck, differ, footed, funky, handsOf, hummed, knifeMoves, laps, timed, torn, whole } from "../../music/breakcore.js";
+import { DRUMMER, KITS, MADMAN, breakbeat, cutWell, danced, deck, differ, footed, funky, handsOf, hummed, knifeMoves, laps, stands, timed, torn, whole } from "../../music/breakcore.js";
 import { KITS as DRUMS } from "../../players/drums-kits.js";
 import breakcore, { decided, lives } from "../../songs/breakcore.js";
 
@@ -152,7 +152,7 @@ test("nobody leaves his range, and a song is as long as a song", () => {
 });
 
 // ---- What nobody lets finish, and where it does ----
-const PLAYED = Array.from({ length: 60 }, (_, i) => { const n = i + 1, made = write(breakcore, `breakcore/${n}`), score = perform(made), great = score.sections.findIndex((x) => x.name === "all of it"); return { n, kind: made.kind, score, great, s: score.sections }; });
+const PLAYED = Array.from({ length: 60 }, (_, i) => { const n = i + 1, made = write(breakcore, `breakcore/${n}`), score = perform(made), great = score.sections.findIndex((x) => x.name === "all of it"); return { n, kind: made.kind, made, score, great, s: score.sections }; });
 const by = (score, who) => score.events.filter((e) => e.p === score.players.indexOf(who));
 const inside = (x, all) => all.filter((e) => e.f >= x.f - 1 && e.f < x.f + x.n - 1);
 /** Nothing is wrong, or all that is. */
@@ -228,6 +228,17 @@ test("what is kept for the greatest place is not there before it: a room, both s
     if (kind === "ragga" && Math.min(...who(till, "low").map((e) => e.midi)) <= Math.min(...who(there, "low").map((e) => e.midi)) + 4) faults.push(`${kind} ${n}: the bass is as low before`);
   }
   none(faults);
+});
+
+test("chords that lead home do not stand still for a third bar", () => {
+  const faults = [];
+  for (const song of PLAYED) {
+    const { n, kind, made, great } = song, all = [...made.form()].slice(great, great + around(song).length).map((x) => x.over);
+    // (Ragga stays where it is; and in the dark and the melodic they are led the second time.)
+    if (kind !== "ragga" && stands(join(/dark|melodic/.test(kind) ? all.at(-1) : all))) faults.push(`${kind} ${n}`);
+  }
+  none(faults);
+  assert.equal(stands(chords`i | VI | VI | VI7 | i | i`), 1);
 });
 
 test("in the dark nobody stomps before all fall into step, and the laps are what they are called", () => {

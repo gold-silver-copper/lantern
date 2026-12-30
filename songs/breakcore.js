@@ -13,9 +13,11 @@
 // kept for it: in sugar both sides, in the dark the stomp, in ragga how low the bass goes, in
 // chamber music all who have a bow. Then all is worse than ever.
 // Somebody from another kind of music walks in, is thrown out, and there is let stay.
-import { answers, beneath, chords, hits, inBars, join, notes, readKey, rest, song, stack, under } from "../music/index.js";
+import { answers, beneath, best, chords, hits, inBars, join, notes, readKey, rest, song, stack, under } from "../music/index.js";
 import { TASTES, travelled } from "../music/harmony.js";
-import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, danced, deck, differ, footed, footing, handsOf, handsOn, hummed, inRoom, knifeMoves, laps, lived, lowMoves, onTwo, reached, recorded, rush, strokes, timed, torn, tuneMoves, whole } from "../music/breakcore.js";
+import { chordAt } from "../music/phrase.js";
+import { pitch } from "../music/song.js";
+import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, danced, deck, differ, footed, footing, handsOf, handsOn, hummed, inRoom, knifeMoves, laps, lived, lowMoves, onTwo, reached, recorded, rush, stands, strokes, timed, torn, tuneMoves, whole } from "../music/breakcore.js";
 import { SAYS, cut, drawn, fits, hook, hush, lines, sings, swung, tucked, walk, waltzed } from "../music/cut.js";
 import { rulebook, unlike } from "../music/grow.js";
 import { growing, ownRules, ownSeed } from "../music/rules.js";
@@ -159,8 +161,8 @@ export function lives(rand, { k, key, scenes }) {
   const anew = knife(again, hands.length ? hands : snares), turned = { ...anew, good: (x, ctx, wild) => anew.good(x, ctx, wild) - (differ(again.hear(x), made.heard) < 0.1 ? 3 : 0) };
   const more = live("knife", all - early + SPARE, { before: cuts, other: timed(heard, plain.len) }, { start: "knife", ...turned });
   const knives = more.map((x, i) => (i < cuts.length ? x : { ...x, heard: again.hear(x.line), tape: again.sound(x.line) }));
-  /** The last so many of them, and where it did the same twice running only the second. */
-  const told = (some, many) => { const other = some.filter((x, i) => x.by && x.by !== some[i + 1]?.by); return (other.length < many ? some : other).slice(-many); };
+  /** The last so many of them; and of two that did the same, or are hardly to be told apart, only the second. */
+  const told = (some, many) => { const other = some.reduceRight((after, x) => (x.by && !(after.length && (x.by === after[0].by || differ(x.heard, after[0].heard) < 0.08)) ? [x, ...after] : after), []); return (other.length < many ? some : other).slice(-many); };
   const path = [knives[0], ...told(knives.slice(1, cuts.length), early), ...told(knives.slice(cuts.length), all - early)];
   const lows = live("low", parts(3)[1], { before: low, other: heard });
   // (Chords come from the tune, once it has left home.)
@@ -194,8 +196,9 @@ export default function breakcore(rand) {
     const beside = (over) => (k.skank ? over.struck("--x---x---x---x-").short(0.7) : M === 7 ? pizz(glitters(over.arp(step, order))) : glitters(over.arp(step, order)));
     /** A tune without its last bar, till it has been home. */
     const cutOff = (line) => (home ? line : line.take(line.len.minus(M)).lasting(line.len));
-    // (A bass as one hears it from the street, till one is let in.)
-    const band = (i) => { const t = Math.min(sung.length - 1, Math.ceil(i / 2)), low = lows[Math.min(lows.length - 1, Math.ceil(i / 3))].line; return { over: overs[t], tune: cutOff(sung[t]), low: kind === "ragga" && !home ? low.octave(1) : low, other: beside(overs[t]) }; };
+    /** A bass as one hears it from the street: nothing of it is under some 70 Hz. */
+    const outside = (low, over) => low.loop(long).map((e) => { const [root] = chordAt(over, e.at), midi = pitch(readKey(key), e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0)); return { ...e, oct: (e.oct ?? 0) + Math.max(0, Math.ceil((38 - midi) / 12)) }; });
+    const band = (i) => { const t = Math.min(sung.length - 1, Math.ceil(i / 2)), low = lows[Math.min(lows.length - 1, Math.ceil(i / 3))].line; return { over: overs[t], tune: cutOff(sung[t]), low: kind === "ragga" && !home ? outside(low, overs[t]) : low, other: beside(overs[t]) }; };
     /** A tape as long as a scene, its last four beats running out of it; where there is a tune, the drum says its first notes back half way. */
     const ends = (line, tune = null) => {
       const all = line.loop(long), mid = long / 2, said = tune ? join(all.take(mid - 2), sings(onSnare, tune.take(4).fast(2), key, bpm), all.skip(mid)) : all;
@@ -212,8 +215,8 @@ export default function breakcore(rand) {
     const spoken = r.fork("word").chance(0.4), syllables = (many) => notes(["re", "mem"].slice(0, many).map((x) => `5:1/2@${x}`).join(" "));
 
     // ---- Where all is whole ----
-    /** The tune, and chords that lead it home. */
-    const led = (tune) => [tune, travelled(r.fork("home"), tune, { mode: key.split(" ")[1], taste: k.taste, half: tune.len > long ? "open" : null })];
+    /** The tune, and chords that lead it home: the first that come to mind and do not stand still on the way. */
+    const led = (tune) => [tune, best(12, (i) => travelled(r.fork(i ? `home ${i}` : "home"), tune, { mode: key.split(" ")[1], taste: k.taste, half: tune.len > long ? "open" : null, luck: i ? 1 : 0.5 }), (over) => -stands(over))];
     /** The tune and its chords there, by kinds: at half its pace; with the beat that was missing in each bar, and from its second bar again; or twice, and the second time it is led. */
     const wholly = {
       sugar: () => led(theme.fast(1 / 2)),
