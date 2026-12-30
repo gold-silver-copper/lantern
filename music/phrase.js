@@ -39,8 +39,8 @@ export class Phrase {
   }
   filter(f) { return new Phrase(this.events.filter(f), this.len); }
   with(more) { return this.map((e) => ({ ...e, ...more })); }
-  /** As it is heard, and can be written down: in order, how hard in hundredths, how high in cents, a place on a tape in 960ths of a beat. */
-  plain() { return new Phrase(this.events.map(plain).sort((a, b) => a.at - b.at), this.len); }
+  /** As it is heard, and can be written down: in order, how hard in hundredths, how high in cents, a place on a tape in 960ths of a beat; what lasts no time is not heard. */
+  plain() { return new Phrase(this.events.filter((e) => e.dur > 0).map(plain).sort((a, b) => a.at - b.at), this.len); }
 
   // ---- Time ----
   late(beats) { return this.map((e) => ({ ...e, at: e.at.plus(beats) })).lasting(this.len.plus(beats)); }
