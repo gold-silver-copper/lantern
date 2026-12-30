@@ -157,7 +157,10 @@ test("one bass from E1 up, and every voice in its reach", () => {
 function groove({ n, score: { at, events, players, bars } }) {
   const who = (e) => players[e.p], all = Array.from({ length: bars }, (_, b) => {
     const now = events.filter((e) => e.f >= at[b] && e.f < at[b + 1]), drum = (...which) => now.some((e) => who(e) === "drums" && which.includes(e.hit));
-    return drum("kick") && now.some((e) => who(e) === "drums" && ["snare", "clap"].includes(e.hit) && Math.abs(e.f - (at[b] + at[b + 1]) / 2) <= 1) && drum("hat", "ride", "open") && ["bed", "low"].every((p) => now.some((e) => who(e) === p));
+    const bar = at[b + 1] - at[b], three = at[b] + bar / 2;
+    // A hand can stray a little either way. A sixteenth late is another beat.
+    const blow = now.some((e) => who(e) === "drums" && ["snare", "clap"].includes(e.hit) && Math.abs(e.f - three) <= bar / 32);
+    return drum("kick") && blow && drum("hat", "ride", "open") && ["bed", "low"].every((p) => now.some((e) => who(e) === p));
   });
   const start = all.findIndex((_, i) => i + 8 <= bars && all.slice(i, i + 8).every(Boolean));
   return [
@@ -172,6 +175,8 @@ test("the whole beat with bass and chords by bar nine, for eight bars on end", (
   const wrong = SONGS.flatMap(groove);
   assert.equal(wrong.length, 0, wrong.join("\n"));
   const [x] = SONGS, only = (f) => ({ ...x, score: { ...x.score, events: x.score.events.filter(f) } }), { at, players } = x.score;
+  const late = x.score.events.map((e) => (["snare", "clap"].includes(e.hit) ? { ...e, f: e.f + Math.round(x.score.perBeat / 4) } : e));
+  assert.ok(groove({ ...x, score: { ...x.score, events: late } }).length, "a sixteenth after three");
   for (const [what, bad] of [["no snare", only((e) => !["snare", "clap"].includes(e.hit))], ["no bass", only((e) => players[e.p] !== "low")], ["nobody till bar ten", only((e) => e.f >= at[9])], ["no bed", only((e) => players[e.p] !== "bed")], ["every sixth bar is empty", only((e) => at.findLastIndex((f) => f <= e.f) % 6)]]) assert.ok(groove(bad).length, what);
 });
 
