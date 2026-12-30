@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { hits, join, notes, random, rest, unlike } from "../../music/index.js";
 import { made } from "../../music/grow.js";
 import { ground, omen } from "../../music/old.js";
-import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, kinship, lost, rubs, scar, silences, spell, stands, stuckness, words } from "../../music/witch-house.js";
-import { perform, write } from "../../music/song.js";
+import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, kinship, lost, roomFor, rubs, scar, silences, spell, stands, stuckness, words } from "../../music/witch-house.js";
+import { perform, readKey, write } from "../../music/song.js";
 import witchHouse, { character } from "../../songs/witch-house.js";
 
 const seed = notes`1:1 2:1 1:2 | 2:1 3:1 5:2 | 1:1 2:1 1:2 | 1:3 -:1`, wear = (term) => made(term, { env: { tune: seed }, moves: WEAR });
@@ -153,11 +153,14 @@ test("one bass from E1 up, and every voice in its reach", () => {
   }
 });
 
-/** A hand may fall on either side of three. A tune can leave holes in the beat. */
+/** The blow on three, whatever the hats are doing. A tune can leave holes in the beat. */
 function groove({ n, score: { at, events, players, bars } }) {
   const who = (e) => players[e.p], all = Array.from({ length: bars }, (_, b) => {
     const now = events.filter((e) => e.f >= at[b] && e.f < at[b + 1]), drum = (...which) => now.some((e) => who(e) === "drums" && which.includes(e.hit));
-    return drum("kick") && drum("snare", "clap") && drum("hat", "ride", "open") && ["bed", "low"].every((p) => now.some((e) => who(e) === p));
+    const bar = at[b + 1] - at[b], three = at[b] + bar / 2;
+    // A hand can stray a little either way. A sixteenth late is another beat.
+    const blow = now.some((e) => who(e) === "drums" && ["snare", "clap"].includes(e.hit) && Math.abs(e.f - three) <= bar / 32);
+    return drum("kick") && blow && drum("hat", "ride", "open") && ["bed", "low"].every((p) => now.some((e) => who(e) === p));
   });
   const start = all.findIndex((_, i) => i + 8 <= bars && all.slice(i, i + 8).every(Boolean));
   return [
@@ -172,6 +175,8 @@ test("the whole beat with bass and chords by bar nine, for eight bars on end", (
   const wrong = SONGS.flatMap(groove);
   assert.equal(wrong.length, 0, wrong.join("\n"));
   const [x] = SONGS, only = (f) => ({ ...x, score: { ...x.score, events: x.score.events.filter(f) } }), { at, players } = x.score;
+  const late = x.score.events.map((e) => (["snare", "clap"].includes(e.hit) ? { ...e, f: e.f + Math.round(x.score.perBeat / 4) } : e));
+  assert.ok(groove({ ...x, score: { ...x.score, events: late } }).length, "a sixteenth after three");
   for (const [what, bad] of [["no snare", only((e) => !["snare", "clap"].includes(e.hit))], ["no bass", only((e) => players[e.p] !== "low")], ["nobody till bar ten", only((e) => e.f >= at[9])], ["no bed", only((e) => players[e.p] !== "bed")], ["every sixth bar is empty", only((e) => at.findLastIndex((f) => f <= e.f) % 6)]]) assert.ok(groove(bad).length, what);
 });
 
@@ -215,4 +220,32 @@ test("no two players hold a semitone or minor ninth, and the viola keeps clear o
     }
   }
   assert.equal(wrong.length, 0, wrong.join("\n"));
+});
+
+test("a note held for two beats belongs to its chord or is its sixth, seventh or ninth", () => {
+  const wrong = [];
+  for (const { n, sections, score } of SONGS) {
+    const { scale } = readKey(score.key), step = (d) => scale[((d - 1) % 7 + 7) % 7];
+    for (const s of sections) {
+      if (!s.over) continue;
+      for (const who of ["hook", "other", "born", "hum", "she", "all", "doors", "guest"]) {
+        if (!s[who]) continue;
+        for (const e of s[who].loop(s.bars * 4).events.filter((x) => x.dur >= 2)) {
+          for (const c of s.over.events) {
+            if (Math.min(c.at + c.dur, e.at + e.dur) - Math.max(c.at, e.at) < 2) continue;
+            const interval = (step(e.degree) - step(c.chord[0]) + 12) % 12;
+            if (interval !== 6 && (c.chord.some((d) => step(d) === step(e.degree)) || [2, 8, 9, 10, 11].includes(interval))) continue;
+            wrong.push(`song ${n}, ${score.key}, ${s.name}, beat ${Math.max(c.at, e.at) + 1}: ${who} ${e.degree} over ${c.chord.join("+")} (${interval} semitones)`);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(wrong.length, 0, wrong.join("\n"));
+});
+
+test("vespers: move the A chord, never the D sharp held above it", () => {
+  const { scale } = readKey("g# phrygian"), line = notes("2:1 5:3"), way = roomFor(notes("2+4+6:4"), [line], scale);
+  assert.equal(line.events.at(-1).degree, 5);
+  assert.ok(way.events.every((e) => e.chord[0] !== 2));
 });
