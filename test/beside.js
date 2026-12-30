@@ -9,8 +9,8 @@ const again = (what, text, n) => { const key = `${what}: ${text}`; same.set(key,
 for (let n = Number(from); n <= to; n++) {
   const made = write(exported, `${genre}/${n}`), s = perform(made), { meter } = s, step = s.perBeat / 4, who = (e) => s.players[e.p];
   const sounds = (p) => { const it = asked.get(made.players[p].make); return it ? `${it.name}${it.given.filter((x) => typeof x === "string").map((x) => ` ${x}`).join("")}` : "?"; };
-  // (The first scene of the first half with the most players in it.)
-  const scenes = s.sections.map((x) => ({ ...x, own: s.events.filter((e) => e.f >= x.f - 200 && e.f < x.f + x.n - 200) })).map((x) => ({ ...x, who: [...new Set(x.own.map(who))] })), half = scenes.slice(0, Math.max(1, Math.ceil(scenes.length / 2)));
+  // (The first scene of the first half with the most players in the bars that are shown.)
+  const scenes = s.sections.map((x) => ({ ...x, own: s.events.filter((e) => e.f >= x.f - 200 && e.f < x.f + x.n - 200) })).map((x) => ({ ...x, who: [...new Set(x.own.filter((e) => e.f < x.f + (Math.min(many, x.bars) / x.bars) * x.n - 200).map(who))] })), half = scenes.slice(0, Math.max(1, Math.ceil(scenes.length / 2)));
   const at = half.find((x) => x.who.length === Math.max(...half.map((y) => y.who.length)));
   console.log(`\n== ${genre} ${n}: ${made.kind}, ${made.key}, ${made.bpm} bpm, ${meter}/4${made.swing > 0.5 ? ", all of it swung (drums are shown straight)" : ""}; ${s.sections.map((x) => `${x.name.slice(0, 18)} ${x.bars}`).join(", ")}`);
   console.log(`   ${at.who.map((p) => `${p}=${sounds(p)}`).join(", ")}; from "${at.name.slice(0, 40)}", bar ${at.bar + 1}`);
