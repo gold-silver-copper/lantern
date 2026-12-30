@@ -14,6 +14,7 @@
 import { best, RHYTHMS } from "./compose.js";
 import { RULES, grown, joined, singable, unlike } from "./grow.js";
 import { ownRules } from "./rules.js";
+import { pitch, readKey } from "./song.js";
 import { floor, feet, plaint } from "./heavy.js";
 import { chordAt, hits, join, notes, phrase, rest, riff, stack } from "./phrase.js";
 import { least, mod, q } from "./time.js";
@@ -347,14 +348,35 @@ const repeated = (line) => line.events.filter((e, i, all) => i && e.degree === a
 
 // ---- Seeds ----
 
-/** A riff's first cell: a stroke that is held, and then bursts, strokes and holes; its last stroke is what one hums, one of the frets `hums`. `air` is how much of it is holes, `homes` after how many sixteenths it may begin anew. */
-export function seeded(rand, { long, busy, air = 0.35, hums: frets = ["1", "3", "6"], homes = [48, 48, 32, 16] }) {
+/**
+ * Puts what one knows this music by into a cell, a list of its strokes: each of the `marks` on a stroke of its own, the
+ * longest that can bear it. `^` and `_` bend it, so often as they are written, and `~` slides it into the next; `V` is
+ * the string let fall, into the hole after it, and `s` a squeal: neither takes the first stroke's place, or that of the
+ * one that is hummed. If none can be borne the first gives way by a tone.
+ */
+function signed(rand, all, marks) {
+  let done = 0;
+  for (const mark of marks) {
+    const struck = all.flatMap((said, k) => (said === "." ? [] : [k])), other = mark === "V" || mark === "s";
+    const can = rand.shuffle(struck.filter((k) => !/[\^_~Vs]/.test(all[k]) && (other ? k > 0 && k !== struck.at(-1) : all[k][0] !== "x" && all[k].length > mark.length && (mark !== "~" || (all[k + 1] ?? ".") !== "."))));
+    if (!can.length) continue;
+    const k = can.reduce((a, b) => (all[b].length > all[a].length ? b : a));
+    let holes = 0;
+    if (mark === "V") while (holes < 2 && all[k + 1 + holes] === ".") holes++;
+    all.splice(k, 1 + holes, other ? mark.padEnd(all[k].length + holes, "-") : all[k].slice(0, -mark.length) + mark);
+    done++;
+  }
+  if (marks.length && !done) all[0] = `${all[0].slice(0, -1)}_`;
+}
+/** A riff's first cell: a stroke that is held, and then bursts, strokes and holes; its last stroke is what one hums, one of the frets `hums`. `air` is how much of it is holes, `homes` after how many sixteenths it may begin anew, `signs` what of `signed` it may have in it, one of them: `"__ V"` is a deep bend and a fall. */
+export function seeded(rand, { long, busy, air = 0.35, hums: frets = ["1", "3", "6"], homes = [48, 48, 32, 16], signs = [] }) {
   const slow = busy < 0.3, some = (c, from, to) => c.repeat(rand.int(from, to));
   const draw = () => {
     let cell = `0${some("-", 1, slow ? 4 : 2)}`;
     while (cell.length < long) cell += rand.chance(air) ? some(".", 1, 3) : rand.chance(slow ? 0.1 : 0.45) ? some("x", 1, 3) : `0${some("-", 0, slow ? 5 : 2)}`;
     const all = cut(cell.slice(0, long)), last = all.findLastIndex((said, k) => k && said !== ".");
     if (last > 0) all[last] = rand.pick(frets) + all[last].slice(1);
+    if (signs.length) signed(rand, all, rand.pick(signs).split(" "));
     const apart = rand.pick(2, 3, 4, 4, 6);
     return new Riff({ cell: all.join(""), home: rand.pick(homes), eats: 0, ask: [apart, rand.int(2, Math.floor(16 / apart))], land: [rand.pick(0, 4, 8), rand.pick(3, 4, 6), 0] });
   };
@@ -382,10 +404,10 @@ export function echo(cell, way, slow, order = [0, 2, 1]) {
  * `before` and `after` are how many scenes it has on either side of the break: before it one
  * step in each, after it two. `ways` are the chords before it and after, `fond` the rules this
  * character leans to, `hand` what a drummer's hand does before anything has become of it; `longs`, `busy`,
- * `air`, `hums` and `homes` are its first cell's. The longer it lives, the more a riff has to tell.
+ * `air`, `hums`, `homes` and `signs` are its first cell's. The longer it lives, the more a riff has to tell.
  */
-export function lives(rand, { longs, busy, air, hums, homes, fond, before, after, ways, hand }) {
-  const habits = new Map(), learnt = [], seed = seeded(rand, { long: rand.pick(longs), busy, air, hums, homes });
+export function lives(rand, { longs, busy, air, hums, homes, signs, fond, before, after, ways, hand }) {
+  const habits = new Map(), learnt = [], seed = seeded(rand, { long: rand.pick(longs), busy, air, hums, homes, signs });
   const rules = ownRules(rand, "riff", () => STROKES.map((r) => (fond.includes(r.name) ? { ...r, weight: (r.weight ?? 1) + 1 } : r)));
   const riffs = (name, start, more) => grown(rand.fork(name), start, { env: { seed }, moves: TURNS, rules, habits, learnt, apart: strange, falls: 0.7, most: 60, tries: 22, good: (x) => nods(x.text, { busy }), ...more });
   const tells = Math.round(12 * busy);
@@ -444,6 +466,10 @@ const LOWS = {
 };
 /** The body: guitars, bass and feet are one, and change in the same breath. (Its feet are in `drummed`.) */
 export const body = (line, { second = "doubles", low = "one", way = null } = {}) => ({ riff: choked(line), wall: SECONDS[second](line, way), ...LOWS[low](line) });
+/** The lowest string there is on a bass, 41 Hz. */
+const LOWEST = 28;
+/** What a bass, or the sine under it, has in a `key`: on every chord but home the root under home, where there is a string for it. Guitars may leap; a floor may not. */
+export const settled = (line, key) => { const k = readKey(key); return line.map((e) => (e.degree > 1 && pitch(k, e.degree, e.oct ?? 0) >= LOWEST ? { ...e, oct: (e.oct ?? 0) - 1 } : e)); };
 /** Roots and fifths that stand for as long as their chords do. */
 export const standing = (way) => { const roots = way.roots().octave(1); return roots.and(roots.with({ semis: 7 })); };
 /** Each stroke for as long as nobody strikes the next. (What is bent keeps its time, or it would bend slower than the guitars; what is choked is choked.) */
