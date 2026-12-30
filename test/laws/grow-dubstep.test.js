@@ -102,6 +102,9 @@ test("every character is somebody's, and has a groove: the kick on the one, the 
     t.diagnostic(`${name}: ${LIVES.flatMap((x, i) => (x.c === c ? [i + 1] : [])).join(" ")}`);
     assert.ok(LIVES.some((x) => x.c === c), name);
   }
+  assert.deepEqual(LIVES.flatMap(({ c }, i) => (i && c === LIVES[i - 1].c ? [i + 1] : [])), [], "a song with the character of the one before");
+  // (These two somebody knows.)
+  assert.ok(LIVES[1].c === CHARACTERS.smoke && LIVES[3].c === CHARACTERS["the usual"]);
 });
 
 test("no two songs have one tune", () => {

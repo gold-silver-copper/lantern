@@ -69,7 +69,8 @@ const KINDS = {
 /**
  * Whole characters, by kind. `beat`: two bars, the snare on three and the kick on the one. `low`: who has no word for it has a sub
  * that says what the growls said; one is `struck` with the kick, one `walks`. `chords`: a rhythm they are struck in, or
- * `held`, `broken`, or `one` note of them. `begins`: the first scenes, up to the drop.
+ * `held`, `broken`, or `one` note of them. `begins`: the first scenes, up to the drop. Songs of a kind have them in turn, by
+ * their number, so that no two in a row have the same.
  */
 export const CHARACTERS = {
   // Half time as everybody knows it, and a few violins.
@@ -84,6 +85,10 @@ export const CHARACTERS = {
   "the press": { kind: "brostep", kit: "steel", chords: "held", begins: "speaks climb4",
     beat: hits({ kick: "X-----x--------- X--x--x---------", snare: "--------X-------", clap: "--------x-------", hat: "xoxxxoxxxoxxxoxo", china: "---------------- ------------x---" }),
     bed: haze("warm", { level: -11, attack: 0.08 }), tune: lead({ level: -6, shape: "square", drive: 1.2, open: 4200 }), line: pluck({ level: -8, octave: 4, echo: -12 }) },
+  // A stadium: a ride in quarters, a choir, and one at a piano whom everybody can hear.
+  "the arena": { kind: "brostep", kit: "heavy", low: "walks", chords: "held", begins: "alone climb4",
+    beat: hits({ kick: "X------------x-- X------x-----x--", snare: "--------X-------", clap: "--------x-------", ride: "x---x---x---x---", tom: "---------------- ----------x-----" }),
+    bed: voice("ah", { choir: true, octave: 3, level: -13 }), tune: piano({ level: -4 }), line: vibraphone({ level: -8, echo: -12 }) },
   // It swings in threes, and the sub is the kick.
   "in threes": { kind: "riddim", kit: "tight-heavy", low: "struck", chords: "one", begins: "feet sleep climb4",
     beat: hits({ kick: "X----x---x-- X----x---x-x", snare: "------X-----", hat: "x-xx-xx-xx-x" }, 1 / 3),
@@ -96,10 +101,6 @@ export const CHARACTERS = {
   "vespers": { kind: "riddim", kit: "heavy", chords: "held", begins: "opens climb",
     beat: hits({ kick: "X--------------- X---------x--x--", snare: "--------X-------", open: "--x---x---x---x-", foot: "x---x---x---x---" }),
     bed: voice("oh", { choir: true, octave: 3, level: -13 }), tune: voice("ah", { level: -6 }), line: vibraphone({ level: -8, echo: -12 }) },
-  // A cellar: almost nothing, and a flute.
-  "smoke": { kind: "deep", kit: "heavy", chords: "------x---x---x-", begins: "under4 climb4",
-    beat: hits({ kick: "X----------x---- X---------------", snare: "--------X-------", hat: "x-x-x-x-x-x-x-xo x-x-x-x-x---x---" }),
-    bed: haze("dark", { level: -10, attack: 0.08 }), tune: flute({ level: -5, octave: 4, echo: -10 }), line: bell("glass", { level: -8, echo: -10 }) },
   // Steppers: the kick on all four, a sub that walks, an organ off the beat.
   "steppers": { kind: "deep", kit: "dub", low: "walks", chords: "--x---x---x---x-", begins: "chords4 climb4",
     beat: hits({ kick: "X---X---X---X---", snare: "--------X-------", rim: "---x------x----- ---x------x--x--", hat: "--x---x---x---x-" }),
@@ -108,6 +109,14 @@ export const CHARACTERS = {
   "the night bus": { kind: "deep", kit: "dub", low: "struck", chords: "broken", begins: "feet climb4",
     beat: hits({ kick: "X---------x----- X--x------x-----", snare: "--------X-------", rim: "------x-------x- ------x-----x---", foot: "x-xxx-x-x-xxx-x-" }),
     bed: epiano({ level: -9, octave: 3, tremolo: 0.7 }), tune: clean({ level: -4, echo: -12 }), line: vibraphone({ level: -8, echo: -12 }) },
+  // A cellar: almost nothing, and a flute.
+  "smoke": { kind: "deep", kit: "heavy", chords: "------x---x---x-", begins: "under4 climb4",
+    beat: hits({ kick: "X----------x---- X---------------", snare: "--------X-------", hat: "x-x-x-x-x-x-x-xo x-x-x-x-x---x---" }),
+    bed: haze("dark", { level: -10, attack: 0.08 }), tune: flute({ level: -5, octave: 4, echo: -10 }), line: bell("glass", { level: -8, echo: -10 }) },
+  // Toms far down, a pad that holds one note, and somebody who strikes bars of metal.
+  "the well": { kind: "deep", kit: "tight-heavy", chords: "one", begins: "feet climb4",
+    beat: hits({ kick: "X--------------- X--x----------x-", snare: "--------X-------", tom: "------x---x----- ------x---x--x--", rim: "---x--------x---", foot: "x---x---x---x---" }),
+    bed: haze("air", { level: -8, attack: 0.2 }), tune: vibraphone({ level: -3, echo: -12 }), line: flute({ level: -9, octave: 4, echo: -9 }) },
   // Nobody asked: it is there at once.
   "the saw": { kind: "tearout", kit: "steel", chords: "x-----x--------- x--x--x---------", begins: "sudden sleep climb4",
     beat: hits({ kick: "X--x--x--------- X--x--x-------x-", snare: "--------X-------", hat: "x-x-x-x-x-x-x-x-", china: "x---------------" }),
@@ -120,14 +129,30 @@ export const CHARACTERS = {
   "the wire": { kind: "tearout", kit: "tight-heavy", chords: "held", begins: "alone climb4",
     beat: hits({ kick: "X----------x--x- X-x--------x----", snare: "--------X-------", ghost: "-----o---------- -----o--------o-", ride: "x-x-x-x-x-x-x-x-" }),
     bed: haze("dark", { level: -10, attack: 0.08 }), tune: piano({ level: -4 }), line: pluck({ level: -8, octave: 4, echo: -12 }) },
+  // Feet that stutter, the sub in them, and a piano hit with the whole arm.
+  "the drill": { kind: "tearout", kit: "tight-heavy", low: "struck", chords: "x--------------- ------------x---", begins: "speaks climb4",
+    beat: hits({ kick: "X-xx--x--------- X-xx----------xx", snare: "--------X-------", hat: "x---x---x---x-xx x---x---x-x-x---" }),
+    bed: piano({ level: -7, octave: 3 }), tune: lead({ level: -6, shape: "square", drive: 1.2, open: 4200 }), line: bell("glass", { level: -8, echo: -10 }) },
+  // Everything is a chord: feet and growl have the one, and the chords what is left.
+  "neon": { kind: "colour", kit: "tight-heavy", low: "struck", chords: "----x--x------x- ----x--x--x-----", begins: "chords climb4",
+    beat: hits({ kick: "X--x------x----- X-----x-----x---", snare: "--------X-------", clap: "--------x-------", hat: "x-xxx-xxx-xxx-xx" }),
+    bed: supersaw({ level: -11, octave: 3, open: 4200, release: 0.22 }), tune: pluck({ level: -4, octave: 4, bright: 0.8, echo: -16 }), line: musicbox({ level: -8, octave: 5, echo: -9 }) },
   // Wide and slow: chords that stand like weather, and somebody singing.
   "weather": { kind: "colour", kit: "heavy", chords: "held", begins: "opens climb",
     beat: hits({ kick: "X-----x--------- X---------x-----", snare: "--------X-------", hat: "x-x-x-x-x-x-x-x-", open: "---------------- --------------x-" }),
     bed: haze("strings", { level: -10 }), tune: voice("ah", { level: -6 }), line: bell("glass", { level: -8, echo: -10 }) },
-  // Everything is a chord, and they are struck in fives and threes.
-  "neon": { kind: "colour", kit: "tight-heavy", low: "struck", chords: "x--x--x---x--x-- x--x--x---x-x---", begins: "chords climb4",
-    beat: hits({ kick: "X--x--x---x----- X--x--x---x-x---", snare: "--------X-------", clap: "--------x-------", hat: "x-xxx-xxx-xxx-xx" }),
-    bed: supersaw({ level: -11, octave: 3, open: 4200, release: 0.22 }), tune: pluck({ level: -4, octave: 4, bright: 0.8, echo: -16 }), line: musicbox({ level: -8, octave: 5, echo: -9 }) },
+  // Lighter on its feet: a shuffle of ghosts, an electric piano off the beat, a sub that walks.
+  "the garage": { kind: "colour", kit: "dub", low: "walks", chords: "--x---x---x---x-", begins: "feet8 climb4",
+    beat: hits({ kick: "X------x--x----- X---------x---x-", snare: "--------X-------", ghost: "---o--o------o-- ---o--o-----o--o", open: "--x---x---x---x-" }),
+    bed: epiano({ level: -8, octave: 3 }), tune: voice("oo", { level: -5, echo: -12 }), line: bell("glass", { level: -8, echo: -10 }) },
+  // Hardly a beat, and all of it broken chords; the tune is somebody at a guitar.
+  "the music box": { kind: "colour", kit: "heavy", chords: "broken", begins: "alone climb4",
+    beat: hits({ kick: "X--------------- X-------------x-", snare: "--------X-------", foot: "x---x---x---x---", rim: "-------------x-- ----------x--x--" }),
+    bed: vibraphone({ level: -8, octave: 3, echo: -14 }), tune: clean({ level: -4, echo: -12 }), line: musicbox({ level: -8, octave: 5, echo: -9 }) },
+  // A chapel that swings: three to a beat on the ride, an organ held under it.
+  "sunday": { kind: "colour", kit: "steel", chords: "held", begins: "speaks climb4",
+    beat: hits({ kick: "X----x------ X-------x--x", snare: "------X-----", ride: "x-xx-xx-xx-x", clap: "------x-----" }, 1 / 3),
+    bed: tonewheels({ level: -12, octave: 3 }), tune: supersaw({ level: -6, open: 5200 }), line: vibraphone({ level: -8, echo: -12 }) },
 };
 /** What else a sub may do in a drop than say what the growls said; `flat` counts from the key and not from the chord. */
 const LOWS = { struck: stamped, walks: () => notes`^1:3/2 ^1:1/2 ^3:1~ ^5:1 | ^1:3/2 ^1:1/2 ^5:1~ ^3:1`.loop(32) };
@@ -142,7 +167,8 @@ export function material(rand) {
   for (let left = rand.pick(2, 1, 2, 1, 1, 1, 0, 2, 1); left > 0; left--) rand();
   const mode = k.bright ? rand.pick("minor", "major", "lydian") : rand.pick("minor", "phrygian", "minor", "harmonic");
   const { hook: tune, way } = hook(rand, k.ways, { cells: k.sparse ? SPARSE : CELLS, plan: rand.pick("abacabph", "aeabaeph", "aiaeaiph", "abahpbah", "aabpaabh", "paeapaeh", "aiapbbih", "oaieoaph"), key: mode });
-  const c = rand.fork("character").pick(Object.values(CHARACTERS).filter((c) => c.kind === kind)), text = ownSeed(rand, ["talk", "talk, once it has turned about"], () => word(rand, k.says)), beat = ownSeed(rand, ["feet"], () => c.beat.loop(16));
+  const own = Object.values(CHARACTERS).filter((c) => c.kind === kind), c = own[(/\/(\d+)$/.exec(rand.seed)?.[1] ?? rand.fork("character").int(0, 99)) % own.length];
+  const text = ownSeed(rand, ["talk", "talk, once it has turned about"], () => word(rand, k.says)), beat = ownSeed(rand, ["feet"], () => c.beat.loop(16));
   // (Here its feet were drawn, stroke by stroke. What it says was written after them, and stays as it was.)
   for (let left = 256 + rand.pick(8, 8, 12, 10); left > 0; left--) rand();
   return { kind, k, c, mode, tune, way, text, ...lived(growing(rand), { text, beat, tune, way, flat: k.says.flat, drops: 3, turns: 3, tunes: 6 }) };
