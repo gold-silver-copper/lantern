@@ -4,7 +4,7 @@
 // way round; where the song slows down so does the tape, and it falls in pitch, as a machine does.
 
 import { part } from "../music/phrase.js";
-import { Clock, Noise, Room, Svf, TAU, clamp, db, keep, sine, soft } from "./dsp.js";
+import { Clock, Noise, Room, Svf, clamp, db, keep, sine, soft } from "./dsp.js";
 
 /** Two sides of nothing yet. */
 const pair = (n) => [new Float32Array(n), new Float32Array(n)];
@@ -89,22 +89,19 @@ export class Playing {
   stop(rate, s) { this.leaves = Math.min(this.leaves, keep(s / 3, rate)); }
 }
 
-/**
- * A record's kit stands in front of one, not around: the two sides brought to `wide` of what they do not share, and to less and less
- * of it under 350 Hz. What both share is left as it was: a break strikes there. (By one pole: it never turns the
- * difference by more than a quarter, so nothing comes out on the other side.)
- */
+/** A record's kit stands in front of one, not around: the two sides brought to `wide` of what they do not share, and to less and less of it under 350 Hz. What both share is left as it was. */
 export class Front {
-  constructor(rate, wide) { this.wide = wide / 2; this.a = 1 - Math.exp((-TAU * 350) / rate); this.low = 0; }
+  constructor(rate, wide) { this.wide = wide / 2; this.a = 1 - Math.exp((-2 * Math.PI * 350) / rate); this.u = this.v = 0; }
   run(l, r, n) {
     const { a, wide } = this;
-    let { low } = this;
+    let { u, v } = this;
     for (let i = 0; i < n; i++) {
       const mid = 0.5 * (l[i] + r[i]), side = wide * (l[i] - r[i]);
-      low += (side - low) * a;
-      l[i] = mid + side - low; r[i] = mid - side + low;
+      u += (side - u) * a; const once = side - u;
+      v += (once - v) * a;
+      l[i] = mid + once - v; r[i] = mid - once + v;
     }
-    this.low = Math.abs(low) < 1e-12 ? 0 : low;
+    this.u = Math.abs(u) < 1e-12 ? 0 : u; this.v = Math.abs(v) < 1e-12 ? 0 : v;
   }
 }
 
