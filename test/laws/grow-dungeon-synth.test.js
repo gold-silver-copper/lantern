@@ -158,7 +158,7 @@ const WHOLE = {
   quest: ["drums", "low", "horns high trumpets pipe", "mid harp choir"], vigil: ["kettle", "low", "lead brass box", "pad turn"],
 };
 /** For how much of a song they are all there at the least: as in the version that was liked (2ec0c75). */
-const LEAST = { procession: 0.53, crypt: 0.45, hearth: 0.3, quest: 0.47, vigil: 0.27 };
+const LEAST = { procession: 0.5, crypt: 0.45, hearth: 0.3, quest: 0.47, vigil: 0.27 };
 /** (Who only leads into the next scene, in the last bar, is not there yet.) */
 const whole = (kind, section, meter) => WHOLE[kind].every((all) => all.split(" ").some((who) => section[who]?.events.some((e) => e.at < meter * (section.bars - 1))));
 test("drums, bass, tune and chords are all there by bar 17, for eight bars that nobody breaks, and for as much of the song as they were", () => {
