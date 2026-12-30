@@ -1,8 +1,8 @@
 // The life of a black metal song. One tune of eight bars wears away, a note at a
-// time, until hardly anything stands. Out of the ruin another tune grows, and what
-// decides which of its notes live is how they sound against the first: it is a
-// stranger until the two are heard together, and then each turns out to be what the
-// other was missing. What of that is heard, and when, is another story in each kind.
+// time, until hardly anything stands; what it has lost others pick up. Out of the
+// ruin another tune grows, and what decides which of its notes live is how they
+// sound against the first: it is a stranger until the two are heard together, and
+// then each turns out to be what the other was missing.
 //
 // The second guitar, the ground and the feet have lives of their own by rules of
 // the same names, and one set of habits: what the tune has learnt to do they do too.
@@ -10,9 +10,8 @@
 import { best, IN_THREE, RHYTHMS } from "./compose.js";
 import { beneath, harmonise, numbered } from "./counterpoint.js";
 import { grown, unlike } from "./grow.js";
-import { travelled } from "./harmony.js";
 import { plaint, sour } from "./heavy.js";
-import { Phrase, chordAt, hits, join, noted, onto, stack } from "./phrase.js";
+import { Phrase, chordAt, hits, noted, onto, stack } from "./phrase.js";
 import { forget, lived as wroteDown, ownRules } from "./rules.js";
 import { mod, q } from "./time.js";
 
@@ -265,54 +264,32 @@ export const NATURES = {
 };
 
 /**
- * How a song goes, as a grammar: each act is one of what stands there, a scene with the bars it lasts if not
- * eight. In `WEAR` and `GROW` the tune is rewritten, at the first `RUIN` it breaks; what is in none of them has a tune
- * as it was, or as it became. No two kinds go to the same place:
- *
- * raw: two guitars and a drummer, from key to key and thinner each time; they stop; and there is a floor.
- * atmospheric: one storm that comes nearer for as long as one can bear it, and nothing on it changes; till a chord does.
- * depressive: what is in the storm from its first bar is heard when the rest of it has worn away. (It has grown where nobody heard it.)
- * pagan: from fire to fire, louder each time; and then they sing.
+ * How a song goes, as a grammar: each act is one of what stands there, a scene with the bars it lasts if not eight. `WEAR`
+ * and `GROW` are where the tune is rewritten; what is in neither is as it was then. One quiet place: the ruin, or in what sinks before it is home.
  */
 const FORMS = {
   raw: {
-    OPEN: ["cold.4", "wind.4", "cold.4 lone", "wind.4 lone"], WEAR: ["hack storm blows", "storm.16 hack", "hack storm.16", "storm blows storm"], RUIN: ["lone"],
-    GROW: ["hack storm.16", "storm hack storm", "storm.16", "blows storm.16"], BACK: ["stop"], HOME: "floor.16", LEAVE: ["hack cut.2", "cut.2", "storm cut.2", "ring.2"],
+    OPEN: ["cold.4 storm.16", "bones.4 storm.16", "wind.4 hack", "cold.4 hack"], WEAR: ["hack storm.16 crawl", "storm.16 hack crawl", "hack storm.16", "crawl hack storm.16", "storm.16 crawl hack"], RUIN: ["ruin", "bones", "stop.4 ruin"],
+    GROW: ["hack storm.16 hack", "crawl hack storm.16", "hack crawl storm.16", "crawl storm.16 hack"], BACK: ["cold.4", "bones.4", "wind.4"], HOME: ["floor.16"], LEAVE: ["cut.2", "ring.2", "bones.4 cut.2", "ring.2"],
   },
   atmospheric: {
-    OPEN: ["alone", "rain", "wind.4 alone", "wind.4 rain"], WEAR: ["storm.24", "storm.32", "storm.16 crawl", "storm.24 crawl"], RUIN: ["storm", "crawl"],
-    GROW: ["storm.32", "storm.24", "crawl storm.24", "storm.16 crawl storm"], BACK: ["storm", "crawl"], HOME: "light.16", LEAVE: ["going", "going.16", "going far.4", "going rain"],
+    OPEN: ["alone walk", "rain storm.16", "wind.4 walk", "rain walk"], WEAR: ["storm.16 walk storm.16", "storm.16 crawl.16", "storm.16 walk", "walk storm.16 crawl"], RUIN: ["ruin"],
+    GROW: ["walk storm.16", "crawl storm.16", "climb storm.16", "walk climb storm.16"], BACK: ["climb", "wind.4"], HOME: ["home.16"], LEAVE: ["rain", "far.4", "alone", "ring.2 far.4"],
   },
   depressive: {
-    OPEN: ["rain", "wind.4 rain", "rain walk"], WEAR: ["storm.24", "walk storm.16", "storm walk storm", "storm.16 walk"], RUIN: ["storm", "walk", "crawl"],
-    GROW: ["storm.24"], BACK: ["stop alone"], HOME: "again.16", LEAVE: ["no", "no.4", "far.4 no.4"],
+    OPEN: ["rain walk", "alone walk", "bones.4 walk", "rain storm"], WEAR: ["storm walk", "walk storm", "storm.16"], RUIN: ["storm"],
+    GROW: ["crawl storm", "walk storm", "climb storm", "storm.16"], BACK: ["alone"], HOME: ["home.16"], LEAVE: ["rain.4", "far.4", "alone.4"],
   },
   pagan: {
-    OPEN: ["gate dance", "fire dance", "wind.4 dance", "alone dance"], WEAR: ["storm.16 arms", "storm dance storm", "hack storm.16", "arms storm.16"], RUIN: ["fire", "ruin"],
-    GROW: ["dance storm.16", "arms climb storm", "hack arms storm"], BACK: ["climb", "gate", "alone climb"], HOME: "hymn.16", LEAVE: ["fire", "gate cut.2", "ring.2", "alone"],
+    OPEN: ["gate dance", "fire dance", "wind.4 dance", "alone dance"], WEAR: ["storm.16 sworn storm.16", "storm.16 dance storm.16", "hack storm.16 sworn", "storm.16 hack storm.16"], RUIN: ["ruin", "fire"],
+    GROW: ["dance storm.16", "sworn climb storm.16", "dance climb storm.16", "hack sworn storm.16"], BACK: ["climb", "wind.4"], HOME: ["home.16"], LEAVE: ["fire", "gate cut.2", "ring.2", "alone", "dance ring.2"],
   },
 };
-const ACTS = ["OPEN", "WEAR", "RUIN", "GROW", "BACK", "HOME", "LEAVE"];
-/** How many strokes, from and to, the drummer has to a beat where there is a beat, for each eight bars. */
-const [WALKS, HACKS, BLASTS] = [[1.8, 2.8], [3.6, 4.8], [4.8, 6.4]];
-const STROKES = { walk: [WALKS], dance: [[2.4, 3.2]], arms: [[2.2, 3]], hack: [HACKS], crawl: [WALKS], storm: [BLASTS], lone: [BLASTS], going: [BLASTS], light: [BLASTS], again: [BLASTS], hymn: [BLASTS], floor: [WALKS, BLASTS] };
+/** How many strokes, from and to, the drummer has to a beat, where there is a beat; and in the next eight bars, if they are others. */
+const STROKES = { walk: [1.8, 2.8], dance: [2.4, 3.2], sworn: [2.2, 3], hack: [3.6, 4.8], crawl: [1.8, 2.8], storm: [4.8, 7], home: [5.6, 7], floor: [1.8, 2.8, 4.8, 7] };
 
-/** The scenes of a song, `{ word, act, bars }`; what grows unheard is `silent`. (One draw an act, so that the tune after it is the same whatever the forms are.) */
-const formed = (rand, kind) => ACTS.flatMap((act) => {
-  const all = FORMS[kind][act];
-  return (Array.isArray(all) ? rand.pick(all) : all).split(" ").map((said) => { const [word, bars = 8] = said.split("."); return { word, act, bars: Number(bars), silent: kind === "depressive" && act === "GROW" }; });
-});
-
-/**
- * Where chords go that know no dominant. North: a neighbour a semitone off, and what the key has in its other mode; but
- * never a great third on home. Frost: minor beside minor, a third away.
- */
-const NORTH = { low: 0.5, borrowed: 0.5, moves: { 8: -0.3, 3: -0.3, 1: -0.4, 11: -0.4, 10: -0.2, 2: -0.1 } };
-const FROST = { thirds: 0.2, low: 0.4, moves: { 3: -0.4, 4: -0.4, 8: -0.4, 9: -0.4, 1: -0.3, 11: -0.3 } };
-/** What has to be turned in a mode for it to be the light one of the same home. */
-const LIGHT = { minor: { 3: 1, 6: 1, 7: 1 }, dorian: { 3: 1, 7: 1 } };
-/** A ground in the light: the same roots, but for those that would lead home (or have no fifth there), and everything over them turned. */
-const lit = (roots, mode) => roots.map(({ degree, ...e }) => { const r = { 5: 3, 7: 2 }[degree] ?? degree; return { ...e, chord: [r, r + 2, r + 4], turns: LIGHT[mode] }; });
+/** The scenes of a song, `{ word, act, bars }`. */
+const formed = (rand, kind) => Object.entries(FORMS[kind]).flatMap(([act, all]) => (act === "HOME" ? all[0] : rand.pick(all)).split(" ").map((said) => { const [word, bars = 8] = said.split("."); return { word, act, bars: Number(bars) }; }));
 
 /** Two bars of raw riff that leans on the step over home, the same pushed about, and again. */
 function riff(rand, meter) {
@@ -362,9 +339,6 @@ export const lost = (first, now) => first.filter((e) => !now.events.some((n) => 
  */
 export const missed = (notes, sounds) => notes.filter((n) => !sounds.some((o) => o.tone === n.tone && Math.min(o.to, n.to) - Math.max(o.from, n.from) >= 0.42 * (n.to - n.from)));
 
-/** A tune on other chords: what is leant on goes to the nearest of their notes. */
-export const settled = (tune, way) => tune.map((e) => (e.at % 2 === 0 || e.dur >= 3 / 2 ? { ...e, degree: onto(e.degree, chordAt(way, e.at)) } : e));
-
 /** What of the first tune nobody has in `len` beats, if these `lines` have less than so much of it in any eight bars; else nothing. */
 export function unheard(first, lines, len, meter, least) {
   const read = (line) => line.loop(len).events.map((e) => ({ from: Number(e.at), to: e.at + e.dur, tone: mod(e.degree, 7) }));
@@ -396,7 +370,6 @@ function lived(rand, goBy) {
   const habits = new Map(nature.loves.map((name) => [name, 4])), learnt = { tune: [], second: [], ground: [], beat: [] };
   const MOVES = { tune: moves(meter), second: moves(meter, [-6, 16]), ground: groundMoves(wrong), beat: beatMoves(meter) }, tunes = { rules: goBy.wears };
   // What has been done over and over is left alone for a while.
-  let blast = null;
   const often = new Map(), fresh = (rules) => rules.filter((x) => (often.get(x.name) ?? 0) < 3), storms = [];
   const full = first.events.length / BARS, ends = Math.min(4.2, full * rand.between(1, 1.35)), left = scenes.filter((s) => s.act === "WEAR"), right = scenes.filter((s) => s.act === "GROW");
   const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left), 6), grows = rushing(rand.int(15, 20), passes(right), 8);
@@ -422,57 +395,44 @@ function lived(rand, goBy) {
       else goes("second", Math.min(3, many), { rules: goBy.second, env: { first }, good: (x) => 0.6 * aching(x, { way: under, meter, wants: busy, middle: nature.middle - 3 }) + 5 * concord(x, now.tune, meter) - 2 * (unlike(x, now.tune) < 0.3) });
     }
     // (He has further to go between a walk and a storm than any tune.)
-    // (In the one storm nothing changes that one can point at: it has one beat.)
-    if (blast && strokes > 4) now = { ...now, beat: blast };
-    else for (let i = 0; strokes && i < 4 && (i === 0 || Math.abs(now.beat.events.length / now.beat.len - strokes) > 0.9); i++) goes("beat", 1, { rules: goBy.beats, env: { tune: now.tune }, far: 0.3, near: [0.02, 0.8], good: (x) => pounding(x, strokes) + 3 * Math.min(0.5, ...storms.map((b) => unlike(x, b))) });
+    for (let i = 0; strokes && i < 4 && (i === 0 || Math.abs(now.beat.events.length / now.beat.len - strokes) > 0.9); i++) goes("beat", 1, { rules: goBy.beats, env: { tune: now.tune }, far: 0.3, near: [0.02, 0.8], good: (x) => pounding(x, strokes) + 3 * Math.min(0.5, ...storms.map((b) => unlike(x, b))) });
     if (strokes > 4) storms.push(now.beat);
-    if (strokes > 4 && kind === "atmospheric") blast = now.beat;
     return { ...now, way: way(now.ground), lost: lost(first, now.tune), first, by };
   };
 
   // ---- And how it goes ----
   const between = (a, b, k, n) => a + ((b - a) * (k + 1)) / n, thinnest = Math.min(1.1, 0.6 * full);
   let [worn, risen, turned] = [0, 0, false];
-  const told = scenes.map(({ word, act, bars, silent }) => {
-    const much = rand(), strokesIn = (i) => { const all = STROKES[word], [least, most] = all?.[i % all.length] ?? [0, 0]; return least + (most - least) * much; }, strokes = strokesIn(0);
+  const told = scenes.map(({ word, act, bars }) => {
+    const all = STROKES[word] ?? [0, 0], much = rand(), strokes = (i) => { const k = (2 * i) % all.length; return all[k] + (all[k + 1] - all[k]) * much; };
     if (act === "RUIN" && !turned) {
       // It breaks: three at once, or more if it had little time to wear; and then the rules themselves are others.
-      const broken = turn(wears.length < 3 ? 5 : 3, thinnest, strokes);
+      const broken = turn(wears.length < 3 ? 5 : 3, thinnest, strokes(0));
       tunes.rules = [...goBy.grows, ...born(habits, goBy.wears, goBy.remembers)];
       learnt.second.length = 0;
       often.clear();
       // (Of what it learnt while it wore it keeps the last.)
       learnt.tune.splice(0, Math.max(0, learnt.tune.length - 1));
       turned = true;
-      return { word, act, bars, silent, passes: [broken] };
+      return { word, act, bars, passes: [broken] };
     }
     const one = (_, i) => {
-      if (act === "WEAR") return turn(wears[worn++], between(full, thinnest, worn - 1, wears.length), strokes);
+      if (act === "WEAR") return turn(wears[worn++], between(full, thinnest, worn - 1, wears.length), strokes(i));
       // What it becomes is chosen by the ear of the first: that is who it will meet.
       // (One that has only found the old again by half time has more to do.)
-      if (act === "GROW") return turn(grows[risen++] + (2 * risen > grows.length && unlike(now.tune, first) < 0.5 ? 2 : 0), between(thinnest, ends, risen - 1, grows.length), strokes, {
+      if (act === "GROW") return turn(grows[risen++] + (2 * risen > grows.length && unlike(now.tune, first) < 0.5 ? 2 : 0), between(thinnest, ends, risen - 1, grows.length), strokes(i), {
         more: (x) => (4 + 8 * (risen / grows.length)) * concord(x, first, meter) + 8 * Math.min(0.65, unlike(x, first)), recalls: Math.ceil(BARS / grows.length) + 1,
       });
-      return turn(0, 0, strokesIn(i));
+      return turn(0, 0, strokes(i));
     };
-    return { word, act, bars, silent, passes: Array.from({ length: Math.ceil(bars / BARS) }, one) };
+    return { word, act, bars, passes: Array.from({ length: Math.ceil(bars / BARS) }, one) };
   });
-  // (They meet at home, and end there, whatever lies between.)
-  const last = now.tune, home = way(under(stack(first, last)).map((e, i) => (i % (BARS - 1) ? e : { ...e, degree: 1 })));
-  const elsewhere = (taste, ...lines) => travelled(rand.fork("elsewhere"), stack(...lines), { mode, meter, taste, luck: 0.3 });
-  const was = { tune: first, second: beneath(first, way(ground)), way: way(ground), lost: last };
-  /** What a scene has of all this where the kind says otherwise. */
-  const as = {
-    raw: { BACK: was, HOME: { tune: first, second: last, way: home } },
-    // It has long been somewhere else; and goes to the light by the two steps under it.
-    atmospheric: { GROW: (p) => ({ way: elsewhere(NORTH, p.tune, p.second) }), BACK: (p) => { const goes = join(elsewhere(NORTH, p.tune, p.second).take((BARS - 2) * meter), numbered([wrong.includes(6) ? 4 : 6, 7], { each: meter, meter })); return { way: goes, tune: settled(p.tune, goes), second: settled(p.second, goes) }; }, HOME: () => ({ tune: first, second: last, way: lit(ground, mode) }), LEAVE: was },
-    depressive: { OPEN: { second: last }, WEAR: { second: last }, RUIN: { second: last }, BACK: { tune: last }, HOME: (_, i) => ({ tune: first, second: last, way: i ? elsewhere(FROST, first, last) : way(ground) }), LEAVE: was },
-    pagan: { BACK: was, HOME: { tune: first, second: last, way: way(ground) } },
-  }[kind];
-  const having = (act, p, i) => ({ ...p, ...(typeof as[act] === "function" ? as[act](p, i) : as[act]) });
+  // What was learnt comes home as it was learnt, on the chords it had, and what became of it is beside it. (In what sinks that is in the storm from the first.)
+  const last = now.tune, was = { tune: first, way: way(ground), lost: last }, hidden = kind === "depressive" && { second: last };
+  const as = { WEAR: hidden, RUIN: hidden, BACK: !hidden && { ...was, second: beneath(first, way(ground)) }, HOME: { ...was, second: last } };
   return {
     kind, nature, meter, bpm, key, tonic, mode, first, last, home, habits, learnt,
-    scenes: told.map((s) => ({ ...s, passes: s.passes.map((p, i) => having(s.act, p, i)) })),
+    scenes: told.map((s) => ({ ...s, passes: s.passes.map((p) => ({ ...p, ...as[s.act] })) })),
   };
 }
 
@@ -493,9 +453,8 @@ function drumSeed(rand, meter, tune) {
   return it.reaches.make(null, it.rides.make(null, it.lands.make(null, it.learns.make(null, bare, tune), rand.pick(1, 1, 2)), 1), rand.pick("ride", "ride", "open", "hat"));
 }
 
-/** Eight bars of a beat under a tune: a crash where it sets out, a china at the tune's height, and the tune's last bar said on the skins at the end. `plain`: nothing but the beat. */
-export function drummed(beat, tune, meter, runs = 1, plain = false) {
-  if (plain) return drawn(beat).loop(BARS * meter);
+/** Eight bars of a beat under a tune: a crash where it sets out, a china at the tune's height, and the tune's last bar said on the skins at the end. */
+export function drummed(beat, tune, meter, runs = 1) {
   const len = BARS * meter, high = Math.max(...tune.events.map((e) => e.degree)), low = Math.min(...tune.events.map((e) => e.degree)), top = tune.events.find((e) => e.degree === high);
   const from = len - runs, third = (high - low) / 3 || 1, on = beats(tune.fast(1 / 4)), marks = [{ at: q(0), dur: q(meter), hit: "crash", vel: 1 }];
   if (top.at >= meter && top.at < from) marks.push({ at: top.at, dur: q(1 / 4), hit: "china", vel: 0.8 });
