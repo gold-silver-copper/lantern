@@ -90,12 +90,18 @@ export function ownRules(rand, voice, draw) {
 /** Of the rules that everybody has, those that nobody has taken from a voice of this song. */
 export const stillThere = (rand, who, rules) => rules.filter((r) => !rand.book?.gone.has(`${who}/${r.name}`));
 
+/** What was written down so far is of a life that was given up. */
+export const forget = (rand) => { if (rand.book) rand.book.lives.length = 0; };
 /** Writes down what became of a line by a rule. */
 export const lived = (rand, { rule, term, line }) => { rand.book?.lives.push({ rule, term, line }); };
 
 // ---- The file ----
 
 const plain = (name) => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name));
+/** A text between quotes, in the kind that it does not hold itself. */
+const quoted = (text) => (text.includes("\"") && !text.includes("'") ? `'${text.replaceAll("\\", "\\\\")}'` : JSON.stringify(text));
+/** A long remark in lines as wide as a page. */
+const remark = (text) => text.split(" ").reduce((rows, word) => { if (rows.at(-1).length + word.length > 74) rows.push("//  "); rows.push(`${rows.pop()} ${word}`); return rows; }, ["//"]);
 /** The rules in a rule, for one can be made of two. */
 const within = (rule) => [rule, ...(rule.both ?? []).flatMap(within)];
 /** The rules a song went by as the text of a file, or nothing where its genre does not say them. (They are known once it has been told.) */
@@ -108,7 +114,7 @@ export function ruled(song) {
     const once = all.filter((r, i) => all.findIndex((o) => o.name === r.name) === i);
     const said = parts.flatMap(([title, is]) => {
       const own = once.filter(is).sort((a, b) => did(b) - did(a));
-      return own.length ? [`    // ${title}`, ...own.flatMap((r) => [...(r.was ? [`    // (It was: ${tree(r.from)} → ${tree(r.was)})`] : []), `    ${plain(r.name)}: ${JSON.stringify(spelledRule(r))},${did(r) ? "" : " // not used"}`])] : [];
+      return own.length ? [`    // ${title}`, ...own.flatMap((r) => [...(r.was ? [`    // (It was: ${tree(r.from)} → ${tree(r.was)})`] : []), `    ${plain(r.name)}: ${quoted(spelledRule(r))},${did(r) ? "" : " // not used"}`])] : [];
     });
     // (What it made of these by itself is told; to change it is to change what it was made of.)
     const made = lives.map(({ rule }) => rule).filter((r, i, them) => r.voice === who && !once.some((o) => o.name === r.name) && them.findIndex((o) => o.name === r.name) === i);
@@ -117,10 +123,9 @@ export function ruled(song) {
   });
   const told = [...rules.keys()].map((who) => [who, lives.filter(({ rule }) => within(rule).some((u) => u.voice === who)).map(({ rule }) => rule.name)]).filter(([, names]) => names.length);
   return [
-    `// ${song.title.replace(/\s+/g, " ")}: the rules it was written by. Change one, or take its line away: the song is written anew.`,
-    "// On the left what may become what is on the right. A bare word is any line or number, what is in quotes the",
-    "// song's own; 1|2|4 is drawn each time; ×2 is liked twice as well.",
-    "//", ...told.map(([who, names]) => `// ${who}: ${names.join("; ")}`), "",
+    ...remark(`${song.title.replace(/\s+/g, " ")}: the rules it was written by. Change one, or take its line away: the song is written anew.`),
+    ...remark("On the left what may become what is on the right. A bare word is any line or number, what is in quotes the song's own; 1|2|4 is drawn each time; ×2 is liked twice as well."),
+    "//", ...told.flatMap(([who, names]) => remark(`${who}: ${names.join("; ")}`)), "",
     "export default {", ...blocks, "};", "",
   ].join("\n");
 }
