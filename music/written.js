@@ -150,8 +150,9 @@ const SHORT = 14, PART = 40;
 
 /** Writes lines of so many beats a bar down, and knows what it has written. */
 class Hand {
-  constructor(meter) {
-    this.meter = meter; this.read = inBars(meter);
+  /** `turning`: whether some chord of the song turns the key, for then a note is no fret. */
+  constructor(meter, turning = false) {
+    this.meter = meter; this.turning = turning; this.read = inBars(meter);
     /** Everything written, by what it sounds like. */
     this.known = new Map(); this.bars = new Map(); this.barred = new WeakMap(); this.touches = new Map();
     /** What others are said by: whole lines, their bars, and by shape what is made of them. */
@@ -361,6 +362,8 @@ class Hand {
     const [e] = p.events, how = pointsOf(e), [{ from, to }] = Object.values(e.how);
     let long, late;
     try { long = q(Math.round((960 * e.dur) / (to - from)) / 960); late = q(Math.round(960 * (from * long - e.at)) / 960); } catch { return null; }
+    // (Drawn over what comes after a silence: the silence first.)
+    if (late < 0) { const wait = q(0).minus(late), node = p.events.every((e) => e.at >= wait) && this.say(p.skip(wait)); return node ? this.told(p, join(rest(wait), node.value), [node], (x) => `join(rest(${beats(wait)}), ${x})`) : null; }
     const node = this.say(line), text = `.how(${literal(how)})`;
     if (late.is(0) && long.is(p.len)) return this.told(p, node.value.how(how), [node], (x) => x + text);
     const drawn = join(rest(late), node.value).lasting(long).how(how).slice(late, late.plus(p.len));
@@ -386,6 +389,8 @@ class Hand {
   fretted(p) {
     const { events } = p, struck = events.some((e) => e.mute || Math.abs(e.semis ?? 0) > 1);
     if (events.some((e) => e.chord || e.over || !whole(e.at * 4) || !whole(e.dur * 4) || e.wob)) return null;
+    // (A fret stays where it is whatever the chord turns, and a note does not.)
+    if (this.turning && events.some((e) => e.semis === undefined)) return null;
     if (!same(events.map((e) => e.degree))) {
       if (!struck) return null;
       const line = p.map((e) => ({ ...e, degree: 1 })), way = this.ways.find(({ value }) => alike(follows(line, value), p));
@@ -614,8 +619,8 @@ const harmony = (way) => way.map(({ at, dur, chord, turns, src }) => chord && { 
 
 /** A song as the text of a file that plays it. */
 export function written(song) {
-  const { meter } = song, hand = new Hand(meter), names = Object.keys(song.players);
   const sections = [...song.form({ rand: random(`${song.seed}/form`) })].map((s) => ({ bars: 4, ...s }));
+  const { meter } = song, hand = new Hand(meter, sections.some((s) => s.over?.events.some((e) => e.turns))), names = Object.keys(song.players);
   // Who plays what: a line as long as it is ever heard.
   const jobs = sections.flatMap((s, i) => ["over", ...names].filter((who) => s[who]?.events.length).map((who) => ({ i, who, line: who === "over" ? harmony(s[who]) : s[who].plain(), beats: meter * s.bars }))).filter(({ line, beats: long }) => line.loop(long).events.length);
   const longest = new Map();
