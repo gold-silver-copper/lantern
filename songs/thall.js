@@ -407,7 +407,7 @@ export default function thall(rand) {
     breath: () => quiet({ name: "under his breath", bars: 4, bed: null, far: high.octave(-1), drums: hits({ rim: HALF }) }),
 
     // One guitar in the next room; a count; the bass alone; and who drums, alone.
-    behind: () => quiet({ name: "behind a wall", bars: 4, heat: 0.4, riff: choked(goes(seed.line)), sweep: { riff: [0.14, 0.4], bed: [0.2, 0.45] } }),
+    behind: () => quiet({ name: "behind a wall", bars: 4, heat: 0.4, riff: choked(goes(seed.line)).loud(0.6), bed: way().loud(0.4), sweep: { riff: [0.1, 0.3] } }),
     count: () => ({ name: "one, two, three, four", bars: 1, heat: 0.7, over: way(), drums: hits({ hat: "X---", snare: "x---" }).loop(4) }),
     thumb: () => { const { bass, sub } = body(goes(seed.line), { second: "silent", low: c.low }); return { name: "the lowest string", heat: 0.85, over: way(), bass, sub }; },
     drummer: () => ({ name: "a drummer", heat: 0.7, over: way(), drums: band(seed).drums }),
