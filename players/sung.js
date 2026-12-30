@@ -157,8 +157,8 @@ function plans(seconds, said, then, { begun, fresh }) {
       }
       if (sound.shut) { add(at, vowels[0], lets(sound)); at += sound.puff ?? 0.008; }
     });
-    // (A double vowel is held on its first half, however long the note, and turns at the end. Three are no word but a
-    // howl: it is through the first two within half a second, and stays on the last.)
+    // (A double vowel is held on its first half, however long the note, and turns at the end. Three, a howl or
+    // a "fire", go by at once: he is through two of them within half a second, and stays on the last.)
     const end = (i + 1) * share, last = vowels.at(-1), shuts = end - off.reduce((s, c) => s + Math.min(CONSONANTS[c].long, share * 0.22), 0);
     vowels.forEach((vowel, k) => add(!k ? at : vowels.length > 2 ? at + (Math.min(end - at, 0.9) * (0.32 + 0.4 * k)) / (vowels.length - 1) : Math.max(at + (end - at) * 0.35, shuts - 0.2), vowel, { voice: 1, quick: 0 }));
     before(end, off, last, { from: at, most: share * 0.22 });
