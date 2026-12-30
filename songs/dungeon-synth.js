@@ -5,7 +5,7 @@
 // keyboard in an attic, a table that is danced on, men under a mountain, a
 // harpsichord that nobody sits at. There are twelve, each with its own bar, its own
 // floor and its own way to say a chord, and twelve songs in a row are twelve places.
-import { song, hits, inBars, join, rest, beneath } from "../music/index.js";
+import { song, hits, inBars, join, rest, stack, beneath } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
 import { air, bones, counter, every, leading, long, transposed, ways } from "../music/old.js";
 import { chronicle, dancing, housed, leaning, met, placed, planned, roots, story, struck } from "../music/dungeon-synth.js";
@@ -158,14 +158,19 @@ export const CHARACTERS = [
     ages: ["plain", "plain", "plain"], rules: { first: "sequence graced twice lifted water", then: "trades settled mended water upbeat" },
     forms: { song: "=opens.4 full go lost more both.16 =ends.4", go: "runs second | answer runs | second runs", more: "runs second | years+3 runs | full years+3" },
     says: { full: ["its right hand", "it has four hands"], second: "something in the air has the tune", answer: "it asks, and the air answers", years: "whoever has sat here", both: "it plays against itself, as it was" },
-    scenes: ({ base, close }) => ({
-      opens: (t) => ({ name: "it begins by itself", heat: 0.4, hand: t.hand, pace: [0.55, 1] }),
-      runs: (t, n) => ({ ...base.full(t, 1), name: n ? "and faster" : "faster than anybody asked", heat: 0.92, pace: n ? [1.04, 1.2] : [1, 1.14] }),
-      lost: (t) => ({ name: "it listens", heat: 0.42, sings: "second", second: t.tune.means("aches"), hand: t.hand.filter((e) => e.at % 7 < 4), low: t.roots, pace: [0.8, 0.9] }),
-      ends: () => ({ name: "a string breaks", heat: 0.38, first: close.tune, bed: close.way.loud(0.45), low: roots(close.way).loud(0.45), sweep: { first: [0.7, 0.3] }, pace: [1.1, 0.5] }),
-    }),
+    scenes: ({ base, close }) => {
+      // (No key of it can be struck harder: when it gets out of hand there are more of them, the octave of the tune and whole chords on the one and the five. No guest is let in then.)
+      const more = (scene, way) => ({ ...scene, first: stack(scene.first, scene.first.octave(1)), bed: struck(way, "X---------------X-----------", 0.9), low: scene.low.loud(1.25) });
+      return {
+        opens: (t) => ({ name: "it begins by itself", heat: 0.4, hand: t.hand, pace: [0.55, 1] }),
+        both: (t) => { const all = base.both(t); return more(all, all.over); },
+        runs: (t, n) => ({ ...more(base.full(t, 1), t.way), name: n ? "and faster" : "faster than anybody asked", heat: 0.92, bare: true, pace: n ? [1.04, 1.2] : [1, 1.14] }),
+        lost: (t) => ({ name: "it listens", heat: 0.42, sings: "second", second: t.tune.means("aches"), hand: t.hand.filter((e) => e.at % 7 < 4), low: t.roots, pace: [0.8, 0.9] }),
+        ends: () => ({ name: "a string breaks", heat: 0.38, first: close.tune, bed: close.way.loud(0.45), low: roots(close.way).loud(0.45), sweep: { first: [0.7, 0.3] }, pace: [1.1, 0.5] }),
+      };
+    },
     players: { first: harpsichord({ level: -5, stop: "full", octave: 4, pan: 0.2 }), second: theremin({ level: -8, octave: 4 }), hand: harpsichord({ level: -8, octave: 3, pan: -0.25 }), bed: harpsichord({ level: -7, octave: 3, stop: "lute" }), low: bassoon({ level: -5 }) },
-    reach: { first: [57, 89], hand: [48, 79], low: [34, 50] }, master: { room: 3, dark: 0.3, size: 1.4 },
+    reach: { first: [53, 101], hand: [48, 79], low: [34, 50] }, master: { room: 3, dark: 0.3, size: 1.4 },
   },
   // Iron on iron in a hall of stone, and all of them sing it, low, on bare fifths.
   {
