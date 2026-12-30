@@ -112,10 +112,26 @@ test("the same note again is not the same sound, and the same song is", () => {
   }
 });
 
+test("a tremolo rings through a change on a fractional beat and ends on its last stroke", (t) => {
+  const bpm = 197, step = RATE * 60 / bpm / 4, frames = [], pluck = String_.prototype.pluck;
+  t.mock.method(String_.prototype, "pluck", function (how) {
+    frames.push(this.at);
+    if (frames.length > 1) assert.ok(this.hush >= 0.44, "the pick has not silenced the string");
+    pluck.call(this, how);
+    if (frames.length > 1) assert.ok(this.keeps >= 0.4, "the new stroke meets the old one");
+  });
+  const events = Array.from({ length: 8 }, (_, k) => {
+    const f = Math.round(3 * k * step);
+    return { at: f / RATE, long: (Math.round(3 * (k + 1) * step) - f) / RATE, midi: 50 + k, tone: "tremolo", wob: 4 };
+  });
+  play(guitar("black", { pan: -0.7 }), events, 2, bpm);
+  assert.deepEqual(frames, Array.from({ length: 24 }, (_, i) => Math.round(i * step) % 4096));
+});
+
 test("a tremolo is as many strokes as it is asked, unlike, the first of a beat leant on", () => {
   for (const [kind, wob, bpm] of [["black", 4, 200], ["black", 4, 150], ["black", 3, 180], ["cold", 4, 200], ["hollow", 4, 160], ["ember", 4, 150]]) {
     const x = mono(play(guitar(kind, { pan: -0.7 }), [{ midi: 52, long: 2.4, tone: "tremolo", wob }], 2.5, bpm));
-    // Before each stroke the pick lies on the string: a gap, in dB, every so often.
+    // The edge of the pick pulses at the asked rate, without silencing the string.
     const step = 144, e = Array.from({ length: Math.floor((2.4 * RATE) / step) - 1 }, (_, k) => { let s = 0; for (let i = Math.max(1, k * step); i < (k + 2) * step; i++) s += (x[i] - x[i - 1]) ** 2; return db(Math.sqrt(s / step) + 1e-4); });
     const mean = e.reduce((a, b) => a + b) / e.length, often = (f) => Math.hypot(...[Math.cos, Math.sin].map((g) => e.reduce((s, v, k) => s + (v - mean) * g((2 * Math.PI * f * k * step) / RATE), 0)));
     const want = (bpm / 60) * wob, best = Array.from({ length: 60 }, (_, i) => want * (0.6 + i / 60)).sort((a, b) => often(b) - often(a))[0];

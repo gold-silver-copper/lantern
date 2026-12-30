@@ -88,10 +88,10 @@ export class String_ {
     this.hand(palm, ring);
     this.n = Math.max(4, Math.round(this.rate / f));
     this.width = Math.max(1, pick * this.n); this.back = -pick / (1 - pick);
-    this.force = up ? -vel : vel; this.keeps = this.on ? Math.min(keeps, this.hush) : 1; this.met = this.hush;
+    this.force = up ? -vel : vel; this.keeps = this.on ? keeps : 1;
     this.slip = 1 - Math.exp(-1 / Math.max(0.2, slip * this.rate)); this.s1 = this.s2 = 0;
     this.on = true; this.level = Math.max(this.level, vel); this.t = 0;
-    this.stroke = this.hush = this.still = 1;
+    this.stroke = this.still = 1;
   }
   /** Allpasses hold the low partials back more than the high: those run ahead, sharp, as on stiff steel. Theirs, for an inharmonicity. */
   stiffened(b) {
@@ -137,8 +137,8 @@ export class String_ {
     const now = this.f * sway * (1 + this.sharp * Math.exp(-this.t / this.rate / settles));
     if (Math.abs(now / this.tuned - 1) > 1e-6) { this.tune(now); this.tuned = this.f; }
   }
-  /** The pick lies on it before it lets go, and stops it. */
-  rest() { this.still = 0.01; }
+  /** The pick briefly muffles the sound. How much keeps swinging is a separate matter. */
+  rest() { this.still = 0.45; }
   /** Adds what is heard of it to `out`. */
   add(out, from, to) {
     if (this.f !== this.tuned) this.tune();
@@ -189,9 +189,9 @@ export class String_ {
   }
   /** One sample of a stroke: pulled aside, the string goes back as a pulse as wide as the place is far along. */
   struck(y) {
-    const { n, keeps, met, back } = this, i = this.stroke++ - 1;
+    const { n, keeps, back } = this, i = this.stroke++ - 1;
     // (The stroke before is not cut off: it goes down to what is kept of it in 48 samples, and after a round comes as it is.)
-    if (keeps < 1) y *= i < 48 ? met + ((keeps - met) * i) / 48 : i < n ? keeps : i < n + 48 ? keeps + ((1 - keeps) * (i - n)) / 48 : 1;
+    if (keeps < 1) y *= i < 48 ? 1 + ((keeps - 1) * i) / 48 : i < n ? keeps : i < n + 48 ? keeps + ((1 - keeps) * (i - n)) / 48 : 1;
     let u = 0;
     if (i < n) {
       const edge = this.width - i;
@@ -286,22 +286,23 @@ class Hold {
   get every() { return every(this.e, this.beat); }
   take(e) {
     // (A tremolo that goes on to another note goes on as it was.)
-    this.next = this.every && every(e, this.beat) && this.left > -PIECE ? Math.max(0, this.next) % every(e, this.beat) : 0;
+    this.next = this.every && this.every === every(e, this.beat) && this.left >= 0 ? this.next : 0;
     this.e = e; this.n = 0; this.long = e.n; this.quiet = 0;
   }
   /** The strokes of a tremolo that come in the next `ahead` frames: which, counted from the song's first beat, and in how many. */
   strokes(ahead, strike) {
     const { every, e, n } = this;
-    if (every && this.left > 0) for (; this.next < ahead; this.next += every) strike(Math.round(Math.round(e.f / every) + (n + this.next) / every), this.next);
+    // The next note owns the stroke on its first frame. Booking it early would lose it when the chord changes.
+    if (every && this.left > 0) for (; Math.round(this.next) < Math.min(ahead, this.left); this.next += every) strike(Math.round((e.f + n + this.next) / every), Math.round(this.next));
   }
   /** Plays by pieces, until he has rested. */
   run(from, to, play) {
     if (this.quiet > this.rests) return;
-    pieces(from, to, (a, m) => {
-      play(a, m);
-      if (this.left <= 0) this.quiet += m;
-      this.n += m; this.next -= m;
-    });
+    for (let a = from; a < to;) {
+      const m = Math.min(PIECE, to - a), played = play(a, m) ?? m;
+      if (this.left <= 0) this.quiet += played;
+      this.n += played; this.next -= played; a += played;
+    }
   }
 }
 
@@ -448,7 +449,7 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
     const again = (k, after) => {
       for (const t of takes) {
         const { hand } = t, up = k % 2 === 1, v = leant(hold.e, k, 1.08, 0.84, 0.08, hand), place = 0.015 * hand.next();
-        const late = after + t.k * 0.0025 * rate + 0.0018 * rate * (1 + hand.next());
+        const late = after + (other ? t.k * 0.0025 * rate + 0.0018 * rate * (1 + hand.next()) : 0);
         chord.forEach((midi, i) => t.meets(i, midi, late, up ? chord.length - 1 - i : i, { v, up, place }));
       }
     };
@@ -476,14 +477,21 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
         const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 2.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
         const sway = rocked(s, wide, squeal ? 6.4 : 5.2), pull = pulled(e, n, 0.7) * slid(e, n);
         const sings = squeal ? 1 : rig.sings * clamp((s - 1) / 3, 0, 1);
-        hold.strokes(0.011 * rate, again);
+        hold.strokes(0.004 * rate + PIECE, again);
+        // Stop this piece at the next pick, even halfway through a block.
+        const touch = Math.min(Math.round(0.004 * rate), Math.round(every * 0.06));
+        for (const t of takes) for (const l of t.late) {
+          l.at = Math.min(l.at, Math.max(0, left - 1));
+          if (l.at > touch) m = Math.min(m, l.at - touch);
+          else if (l.at > 0) { l.string.rest(); m = Math.min(m, l.at); }
+        }
         for (const t of takes) {
+          let pending = 0;
           for (const l of t.late) {
-            if (every && l.at < Math.min(0.0085 * rate, every * 0.12)) l.string.rest();
-            if (l.at < m) t.strike(l, e, x);
-            l.at -= m;
+            if (!l.at) t.strike(l, e, x);
+            else { l.at -= m; t.late[pending++] = l; }
           }
-          if (t.late.length) t.late = t.late.filter((l) => l.at >= 0);
+          t.late.length = pending;
           for (const string of t.strings) if (string.on) string.move(m, 0.03, pull, sway);
           t.play(m, held);
           if (sings && left > 0 && t.strings[0].on) t.feed(t.strings[0], sings, m);
@@ -496,6 +504,7 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
           if (other) { apart.run(x - other.x[i]); still.run(apart.high); y -= still.high; }
           L[a + i] += x * g; R[a + i] += y * g;
         }
+        return m;
       }),
     };
   }, { ...rig, ...strip }, rig.sways ? LEAD : RIFF);
