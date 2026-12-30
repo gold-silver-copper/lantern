@@ -1,7 +1,9 @@
-// node test/lab/guitar-hands.js pairs|strokes|numbers OLD [NEW ...]. Each argument is a checkout.
+// node test/lab/guitar-hands.js pairs|strokes|numbers|references OLD [NEW ...]. Each argument is a checkout.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { laid } from "../pairs.js";
+import { Biquad } from "../../players/dsp.js";
+import { onset, real } from "../like.js";
 
 const rate = 48000, [job, ...roots] = process.argv.slice(2), stereo = (n) => [new Float32Array(n), new Float32Array(n)];
 const trees = await Promise.all(roots.map(async (root) => {
@@ -99,5 +101,41 @@ if (job === "numbers") for (const { root, guitar } of trees) {
     const dip = median((f) => db(f, -25, 10) - Math.min(...[-5, -4, -3, -2, -1, 0].map((k) => db(f, k, 3))));
     const attack = median((f) => db(f, 0, 10) - db(f, 50, 10));
     console.log(`${root} ${kind} ${pitches} ${mute ? "palm" : "open"}: dip ${dip} dB, attack vs +50 ms ${attack} dB, ${cost.toFixed(2)} ms/s/take`);
+  }
+}
+
+// Guitar-TECHS, Pedroza et al. (CC BY 4.0, Zenodo 14963133), P1, bridge pickup.
+// The first twelve 4-second slots on the low E string. Align each by its own onset, not the MIDI clock.
+if (job === "references") {
+  const report = (name, notes) => {
+    const all = notes.map((note) => {
+      const x = onset(note), top = new Biquad(rate, "high", 500);
+      if (x.length < rate * 0.3 || energy(x) < 1e-12) throw new Error(`Missing attack: ${name}`);
+      return [x, x.map((v) => top.run(v))].flatMap((y) => [50, 200].map((ms) => 10 * Math.log10(energy(y, 0, 960) / (energy(y, ms * 48, 960) + 1e-15))));
+    });
+    const median = all[0].map((_, i) => all.map((x) => x[i]).sort((a, b) => a - b)[all.length >> 1]);
+    console.log(`${name}: median drop from attack to 50/200 ms, then above 500 Hz, dB: ${median.map((v) => v.toFixed(2)).join(" ")}`);
+  };
+  for (const mute of [false, true]) {
+    const label = mute ? "palm" : "open";
+    const track = await real(resolve(`refs/techs/${label}.wav`));
+    const notes = Array.from({ length: 12 }, (_, i) => track.subarray(Math.max(0, (4 * i - 0.2) * rate), (4 * i + 1.5) * rate));
+    report(`P1 ${label} DI`, notes);
+    for (const { root, String_, guitar } of trees) {
+      const add = String_.prototype.add;
+      const dry = notes.map((_, i) => {
+        const inst = guitar("thall", { pan: -0.7 }).make({ rate, bpm: 120 }), x = new Float32Array(rate), [L, R] = stereo(128);
+        let at = 0;
+        String_.prototype.add = function (out, a, b) {
+          add.call(this, out, a, b);
+          for (let k = a; k < b; k++) x[at++] = out[k];
+        };
+        inst.note({ f: 0, n: rate, midi: 40 + i, mute, heat: 1, vel: 0.8 });
+        for (let f = 0; f < rate; f += 128) inst.run(L, R, 0, 128);
+        return x;
+      });
+      String_.prototype.add = add;
+      report(`${root} ${label} string before electronics`, dry);
+    }
   }
 }
