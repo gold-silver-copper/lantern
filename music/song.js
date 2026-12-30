@@ -4,7 +4,7 @@
 import { asked } from "../players/dsp.js";
 import { q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
-import { random } from "./random.js";
+import { mark, random } from "./random.js";
 import { inherited, lineage, namedAfter, parentsOf } from "./children.js";
 import { notebook } from "./rules.js";
 import { BEATS, grooved } from "./groove.js";
@@ -98,24 +98,31 @@ function known({ make, pan, cut, trim }) {
  */
 function recordings(song_, rate, how) {
   const done = new Map(), prints = new Map(), unplaced = ({ src, p, ...e }) => e;
-  const played = (reel, key) => {
-    const { beat, player, over } = reel, bpm = reel.bpm ?? song_.bpm, bars = Math.ceil(beat.len / 4), seconds = (60 / bpm) * beat.len;
-    if (seconds > LONGEST) throw new RangeError(`a tape of ${Math.round(seconds)} s: ${LONGEST} are the most`);
+  const played = ({ beat, player, over }, key, bpm) => {
+    const bars = Math.ceil(beat.len / 4);
     return perform(song({ bpm, key, seed: "tape", players: { taped: player } }, function* () { yield { bars, heat: PLAYED, over, taped: beat.lasting(4 * bars) }; }), rate, how).events.map(unplaced);
   };
-  return (reel, sectionKey) => {
-    const { beat, kit, player, bpm, worn, room } = reel, key = player ? reel.key ?? sectionKey : null;
+  /** A copy's cuts: nobody plays them, so each is as loud as it is said, and stands where it is written. */
+  const copied = ({ beat }, key, bpm) => beat.events.map(({ at, dur, vel, tape, from, rate: speed, rev, crush, slow, grain }) => {
+    const frame = (x) => Math.round((60 / bpm) * rate * x), f = frame(at);
+    return { f, n: Math.max(1, frame(at.plus(dur)) - f), vel, tape: recorded(tape, key), from, rate: speed, rev, crush, slow, grain };
+  });
+  function recorded(reel, sectionKey) {
+    const { beat, kit, player, worn, room, copy } = reel, bpm = reel.bpm ?? song_.bpm, key = player ? reel.key ?? sectionKey : null, seconds = (60 / bpm) * beat.len;
     if (!done.has(reel)) done.set(reel, new Map());
     const own = done.get(reel);
     if (!own.has(key)) {
-      const events = player ? played(reel, key) : beat.events.map(({ at, dur, ...e }) => ({ ...unplaced(e), at: `${at}`, dur: `${dur}` }));
-      const print = JSON.stringify([kit ?? known(player), bpm, worn, room, `${beat.len}`, events]);
-      if (player) prints.set(print, (60 / (bpm ?? song_.bpm)) * beat.len);
+      if (player && seconds > LONGEST) throw new RangeError(`a tape of ${Math.round(seconds)} s: ${LONGEST} are the most`);
+      if (player && !copy !== (asked.get(player.make)?.name !== "deck")) throw new TypeError(copy ? "only a deck() copies a tape" : "a deck has nothing to play but tapes: tape(cut(print, \"ab cd\"), deck())");
+      const events = copy ? copied(reel, key, bpm) : player ? played(reel, key, bpm) : beat.events.map(({ at, dur, ...e }) => ({ ...unplaced(e), at: `${at}`, dur: `${dur}` }));
+      const print = mark(JSON.stringify([copy ? "a copy" : kit ?? known(player), bpm, worn, room, `${beat.len}`, events], (name, x) => (name === "tape" ? x?.print : x)));
+      if (player) prints.set(print, seconds);
       if ([...prints.values()].reduce((a, b) => a + b, 0) > TOGETHER) throw new RangeError(`the tapes of a song last ${TOGETHER} s at most, all of them together`);
-      own.set(key, Object.freeze({ ...reel, ...(player && { key, events }), print }));
+      own.set(key, Object.freeze({ ...reel, bpm, ...(player && { key, events }), print }));
     }
     return own.get(key);
-  };
+  }
+  return recorded;
 }
 
 /** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. `on` is called now and then while it is at it. */
