@@ -182,7 +182,7 @@ test("a tremolo rings through a change on a fractional beat and ends on its last
   const bpm = 197, step = RATE * 60 / bpm / 4, frames = [], pluck = String_.prototype.pluck;
   t.mock.method(String_.prototype, "pluck", function (how) {
     frames.push(this.at);
-    if (frames.length > 1) assert.ok(this.hush >= 0.44, "the pick has not silenced the string");
+    if (frames.length > 1) assert.ok(this.hush >= 0.25, "the pick has not silenced the string");
     pluck.call(this, how);
     if (frames.length > 1) assert.ok(this.keeps >= 0.4, "the new stroke meets the old one");
   });

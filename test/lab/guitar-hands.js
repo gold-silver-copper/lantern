@@ -195,7 +195,7 @@ function releases(x, gap) {
   }
   return hits;
 }
-function trial(step, still, ms, keeps, scrape, count = 40) {
+function trial(step, still, ms, keeps, scrape, count = 40, diagnose = false) {
   const n = step * count, [L, R] = stereo(n), di = new Float32Array(n), coil = pickup(rate, RIGS.black);
   const inst = guitar("black", { pan: -0.7, rig: { still, contact: ms / 1000, keeps } }).make({ rate, bpm: rate * 60 / (4 * step) });
   const add = String_.prototype.add, pluck = String_.prototype.pluck;
@@ -209,11 +209,16 @@ function trial(step, still, ms, keeps, scrape, count = 40) {
   for (let f = 0; f < n; f += 128) inst.run(L, R, f, Math.min(n, f + 128));
   String_.prototype.add = add; String_.prototype.pluck = pluck;
   const hits = Array.from({ length: count - 1 }, (_, i) => (i + 1) * step);
+  if (diagnose) {
+    const rise = (x) => [-2, 0, 2, 4, 6, 10, 20, 35].map((ms) => median(hits.map((f) => 10 * Math.log10(energy(x, f + 48 * ms, 192) / energy(x, f + 48 * 35, 192)))).toFixed(2)).join(" ");
+    console.log(`${step / 48} ms keeps ${keeps}: 2–6 kHz at -2/0/2/4/6/10/20/35 ms DI ${rise(treble(di))} box ${rise(treble(L))}`);
+  }
   return `DI ${touch(di, hits)} box ${touch(L, hits)}`;
 }
 if (job === "touch") {
   console.log("dB: dip, 2–6k attack vs +35 ms, 2–6k attack vs trough, <500 Hz continuity");
   const track = async (name) => real(resolve(`refs/techs/${name}`));
+  if (roots.includes("rise")) for (const step of [2880, 3600]) for (const keeps of [0, 0.45, 0.65]) console.log(trial(step, 0.25, 4, keeps, 0.35, 40, true));
   if (roots.includes("fixed")) for (const step of [3600, 24000]) for (const still of [0.08, 0.15, 0.25, 0.35]) for (const ms of [2, 4, 6]) for (const keeps of [0.25, 0.45, 0.65]) console.log(`${step / 48} ms ${still} ${ms} ${keeps}`, trial(step, still, ms, keeps, 0.35, step > 3600 ? 16 : 40));
   if (roots.includes("bm")) {
     const x = await track("bm.ogg"), hits = releases(x, 32);
