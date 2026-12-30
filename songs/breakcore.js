@@ -216,7 +216,7 @@ export default function breakcore(rand) {
         const far = fits(sung.at(-1), way), [stays, theirs] = [one.stays, one.bars ? theme : guest(theme, way)[one.stays]];
         const once = { ...band(0), name: "all of it", heat: 1, bed: way, tune: stack(theme, theme.octave(1).loud(0.55)), other: glitters(far), drums: ends(byTurns(cuts[0].loop(long), cuts[last].loop(long), M)), air: at("boom fall", U), [stays]: theirs };
         const again = { ...once, name: "and again", low: lows.at(-1).line, tune: stack(theme.octave(1), beneath(theme, way)), other: beside(way), word: cry(far), stomp: late(stomp), drums: ends(cuts[last]) };
-        // (The other break, thin, a bar on this side, a bar on that.)
+        // (The other break, thin, a bar on each side.)
         const [, { beat, kit, bpm }] = beats, thin = tape(beat.filter((e) => e.vel < 0.5 || !/kick|bass|snare/.test(e.hit)), kit, { bpm }).loop(long);
         if (kind === "sugar") return [once, { ...again, drums: ends(cuts[0]), left: byTurns(thin, rest(long), M / 2), right: byTurns(rest(long), thin, M / 2) }];
         const slow = { pace: SLOW, stomp: null, drums: stack(loop.pitch(12 * Math.log2(SLOW)).loop(long), hits({ hat: "Xoo" }, 1 / 3).loop(long)) };
