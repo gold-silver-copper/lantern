@@ -37,10 +37,12 @@ export function word(rand, { teeth = 0.4, threes = 0, air = 0.1, wobs = [2, 3, 4
     return -Math.abs(heard.length - many) - (lengths.join() === [...lengths].reverse().join() ? 1.5 : 0) + 1.5 * Math.min(2, new Set(heard).size) - 2 * silent.filter(Boolean).length + (heard[0] >= 1 / 2 ? 0.3 : 0);
   });
   const sung = lengths.map((_, i) => i).filter((i) => i && !silent[i]), leaps = rand.pick(sung.length ? sung : [-1]), home = flat ? "" : "^";
+  // (Next to a chord one bites; one does not stay there.)
+  const leap = (degree, long) => (flat || long < 1 / 2 ? degree : { 2: "3", 4: "5" }[degree] ?? degree);
   return lengths.map((long, i) => {
     if (silent[i]) return `-:${q(long)}`;
     const mark = long >= 1 ? `*${q(rand.pick(wobs))}` : long >= 1 / 2 && rand.chance(0.35) ? `*${q(1 / long)}@fall` : "@bite";
-    return `${home}${i === leaps ? rand.pick("3", "5", "1'", "5", "2", "4", "7,") : 1}:${q(long)}${mark}`;
+    return `${home}${i === leaps ? leap(rand.pick("3", "5", "1'", "5", "2", "4", "7,"), long) : 1}:${q(long)}${mark}`;
   }).join(" ");
 }
 
@@ -206,12 +208,6 @@ const dances = once((x) => nods(x) - 0.15 * over(14, x.events.length / 4) - 0.8 
 
 // ---- Feet, and what is under them ----
 
-/** Two bars of feet: the one and the snare are given, and the rest of the kicks look for a place between them. */
-export function tread(rand, { busy = 0.25, top = rand.pick(2, 2, 4, 3) }) {
-  const bar = () => best(16, () => [0, ...[3, 5, 6, 7, 10, 11, 13, 14].filter(() => rand.chance(busy))], (x) => -Math.abs(x.length - 1 - 6 * busy) - 2 * x.filter((k, i) => x[i + 1] - k === 1).length + (x.some((k) => k > 8) ? 0.5 : 0));
-  const row = (at) => Array.from({ length: 16 }, (_, i) => (at.includes(i) ? (i ? "x" : "X") : "-")).join(""), hat = Array.from({ length: 16 }, (_, i) => (i % top === 0 ? "x" : rand.chance(0.2) ? "o" : "-")).join("");
-  return hits({ kick: `${row(bar())} ${row(bar())}`, snare: "--------X-------", hat }).loop(SENTENCE);
-}
 /** The last two beats before everything begins again: hands that hurry down the kit. */
 export function fill(rand) {
   const strokes = Array.from({ length: 8 }, (_, i) => (rand.chance(0.35 + 0.08 * i) ? rand.pick("snare", "snare", i < 4 ? "tom" : "floor") : null));
@@ -223,12 +219,28 @@ export const beneath = (own, mouth, flat) => own.map(({ at, dur, src }) => {
   return { at, dur, src, degree: mod(it.degree - 1, 7) + 1, ...(it.over && { over: true }), vel: 0.85 };
 });
 
-/** A bass line of octave 1 with nothing in it under `lowest` (midi), not where a note bends to either: what is goes up an octave. A buzz under some 70 Hz is heard as puffs and not as a note, and a mouth is all buzz. */
-export const notUnder = (line, lowest, { key, way }) => line.map((e) => {
-  const root = e.over ? chordAt(way, e.at)[0] : 1, oct = e.oct ?? 0;
-  // (Over a chord on six or seven a bass goes down to it: so it is performed.)
-  const at = pitch(readKey(key), e.degree + root - 1, 1 + oct - (root > 5 ? 1 : 0), soundsAt(way, mod(e.at, way.len))?.turns) + Math.min(0, e.bend ?? 0);
-  return at < lowest ? { ...e, oct: oct + Math.ceil((lowest - at) / 12) } : e;
+/** How high (midi) a note of a bass in octave 1 is. Over a chord on six or seven a bass goes down to it: so it is performed. */
+const heardAt = (e, { key, way }) => { const root = e.over ? chordAt(way, e.at)[0] : 1; return pitch(readKey(key), e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0), soundsAt(way, mod(e.at, way.len))?.turns); };
+/** A note in its place, as `notUnder` says. */
+function put(given, lowest, { highest = Infinity, above = null, ...where }) {
+  const sounds = above?.events.filter((s) => s.at < given.at.plus(given.dur) && given.at < s.at.plus(s.dur)).map((s) => heardAt(s, where)) ?? [];
+  const under = (e) => Math.max(lowest - Math.min(0, e.bend ?? 0), ...sounds) - heardAt(e, where), e = under(given) > 0 && given.degree + 7 * (given.oct ?? 0) < 1 ? { ...given, degree: 1, oct: 0 } : given;
+  const up = under(e) > 0 ? Math.ceil(under(e) / 12) : -Math.max(0, Math.ceil((heardAt(e, where) - highest) / 12));
+  return up ? { ...e, oct: (e.oct ?? 0) + up } : e;
+}
+/**
+ * A bass line with nothing in it under `lowest` (midi), not where a note bends to either: what is goes up an octave, but for what
+ * falls under its root: that stays on it, for up there it would leap. (A buzz under some 70 Hz is heard as puffs and not as a
+ * note, and a mouth is all buzz.) What is over `highest` goes down. Nor is anything under what sounds of a line it is to stay `above`.
+ */
+export const notUnder = (line, lowest, about) => line.map((e) => put(e, lowest, about));
+/** Whether a note of a mouth that lasts a beat and more is a semitone or a tritone from a sub under it, in whatever octave: down there that is mud. */
+const mud = (e, low, where) => e.dur >= 1 && low.events.some((s) => s.at < e.at.plus(e.dur) && e.at < s.at.plus(s.dur) && [1, 6, 11].includes(mod(heardAt(e, where) - heardAt(s, where), 12)));
+export const muddy = (line, low, where) => line.events.filter((e) => mud(e, low, where));
+/** `notUnder` for a mouth over a sub: and each such note is the nearest that is none where it comes to lie. */
+export const clear = (line, low, lowest, about) => line.map((e) => {
+  for (const by of [0, -1, 1, -2, 2, -3, 3]) { const x = put({ ...e, degree: e.degree + by }, lowest, about); if (!mud(x, low, about)) return x; }
+  return put(e, lowest, about);
 });
 
 // ---- A life ----
@@ -305,7 +317,26 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
 
 // ---- What a scene does with it ----
 
-/** Chords of four notes without their root, which is for the sub: three thirds are left, and nothing in them rubs. (Of a ninth it is the third that goes, a semitone from the ninth.) */
-export const rootless = (way) => way.map((e) => { const [root, ...left] = e.chord; return left.length < 3 ? e : { ...e, chord: left[2] - root === 8 ? [4, 6, 8].map((up) => root + up) : left }; });
+const semitones = (scale, degree) => scale[mod(degree - 1, 7)] + 12 * Math.floor((degree - 1) / 7);
+/** Whether a chord on a root has a true fifth in a mode. */
+const straight = (scale, root) => semitones(scale, root + 4) - semitones(scale, root) === 7;
+/** Chords as they can be played in a mode: for one whose fifth is shrunk or stretched there another that has two notes of it and stands, whichever has more of the tune; and a ninth a semitone over its root is a seventh. */
+export const upright = (way, tune, scale) => way.map((e) => {
+  const ups = e.chord.map((d) => d - e.chord[0]), under = tune.events.filter((n) => soundsAt(way, mod(n.at, way.len)) === e), has = (root) => under.reduce((s, n) => s + ([0, 2, 4].includes(mod(n.degree - root, 7)) ? Number(n.dur) : 0), 0);
+  const root = straight(scale, e.chord[0]) ? e.chord[0] : [e.chord[0] - 2, e.chord[0] + 2].map((r) => mod(r - 1, 7) + 1).filter((r) => straight(scale, r)).reduce((a, b) => (has(b) > has(a) ? b : a));
+  return { ...e, chord: (ups.includes(8) && semitones(scale, root + 1) - semitones(scale, root) === 1 ? [0, 2, 4, 6] : ups).map((up) => root + up) };
+});
+/** Chords of four notes without their root, which is for the sub: three thirds are left, and nothing in them rubs. (Of a ninth it is the third that goes, a semitone from the ninth.) Where those do not stand it is the chord's own three. */
+export const rootless = (way, scale) => way.map((e) => {
+  const [root, ...left] = e.chord, top = left[2] - root === 8 ? [4, 6, 8].map((up) => root + up) : left;
+  return left.length < 3 ? e : { ...e, chord: straight(scale, top[0]) ? top : e.chord.slice(0, 2).concat(root + 4) };
+});
 /** A tune for a sub, high enough that nothing of it is under home; it slides from each note to the one that touches it. */
 export const sunk = (tune) => { const up = 7 * Math.max(0, Math.ceil((1 - Math.min(...tune.events.map((e) => e.degree))) / 7)); return tune.map(({ at, dur, src, degree }, i, all) => ({ at, dur, src, degree: degree + up, vel: 0.9, ...(all[i + 1]?.at.is(at.plus(dur)) && { slide: true }) })); };
+/** A sub that is one with the kick: struck with it, and held for two beats at the most. */
+export const stamped = (feet, flat) => phrase(feet.only("kick").events.filter((e, i, all) => !i || e.at > all[i - 1].at).map(({ at, src }, i, all) => ({ at, dur: least(q(2), (all[i + 1]?.at ?? feet.len).minus(at)), src, degree: 1, ...(!flat && { over: true }), vel: 0.85 })), feet.len);
+/** A sub that walks: on the root of each chord till its last beat, and then a step down, if that is a whole one. */
+export const walking = (way, key) => phrase(way.events.flatMap(({ at, dur, chord, turns, src }) => {
+  const [on, below] = [chord[0], chord[0] - 1].map((d) => pitch(readKey(key), d, 1, turns)), root = { at, dur, src, degree: 1, over: true, vel: 0.85 };
+  return on - below === 2 ? [{ ...root, dur: dur.minus(1), slide: true }, { ...root, at: at.plus(dur.minus(1)), dur: q(1), degree: 0 }] : [root];
+}), way.len);
