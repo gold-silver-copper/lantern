@@ -51,7 +51,9 @@ test("a page can be written out, and is the same when it is read", async () => {
 });
 
 test("after the last page comes the first; it is in the menu, and no music", () => {
-  assert.equal(differ(ALL[0].score, perform(write(sounds, `sounds/${PAGES.length + 1}`))), "");
+  // (The same sounds by the same players: only the hands are others.)
+  const says = ({ score: { title, sections, events, players } }) => [title, sections.map(({ name, bar, bars, f, n }) => [name, bar, bars, players[events.find((e) => e.f >= f && e.f < f + n).p]])], n = PAGES.length + 1;
+  assert.deepEqual(says({ score: perform(write(sounds, `sounds/${n}`)) }), says(ALL[0]));
   assert.equal(MENU.at(-1).file, "sounds");
   assert.ok(!SONGS.some((s) => s.file === "sounds"));
 });

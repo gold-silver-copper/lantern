@@ -66,6 +66,8 @@ const MORE = {
   acid: { square: [{ wave: "square" }] }, lead: { square: [{ shape: "square" }] }, bass: { round: [{ grit: 0 }] }, piano: { worn: [{ worn: 1 }] }, monks: { overtones: [{ overtone: true }] }, voice: { choir: ["ah", { choir: true }] },
   shout: { yo: ["yo"], rewind: ["rewind"] }, tonewheels: { full: [{ bars: "888888888" }] },
 };
+/** Who wants a word first, and has no list of them: his own. */
+const FIRST = { shout: ["hey"] };
 /** Whose ways of playing are shown too (`@pizz`): one of each family. */
 const WAYS = new Set(["violin", "guitar thall", "flute", "wobble yoi", "nylon"]);
 
@@ -85,7 +87,7 @@ function kinds(name) {
     return named((hit) => player.make(desk).note({ f: 0, n: 1, midi: 60, vel: 1, heat: 1, hit })).map((hit) => sound(name, player, `sweep: ${hit}`, strokes(hit)));
   }
   const given = ASKED[name] ?? ((kind) => [kind]), found = named((kind) => make(...given(kind)).make(desk)), brass = given === muted;
-  const all = [...(!found.length || brass ? [["", []]] : []), ...found.map((kind) => [brass ? `${kind} mute` : kind, given(kind)]), ...Object.entries(MORE[name] ?? {})];
+  const all = [...(!found.length || brass ? [["", FIRST[name] ?? []]] : []), ...found.map((kind) => [brass ? `${kind} mute` : kind, given(kind)]), ...Object.entries(MORE[name] ?? {})];
   return all.flatMap(([kind, how]) => {
     const who = kind ? `${name} ${kind}` : name, player = make(...at(LEVEL, how)), own = sound(who, player, told(who, WORDS[name]), plays(name, kind));
     return [own, ...(WAYS.has(who) ? player.can.tone : []).map((tone) => sound(who, player, told(`${who}: ${tone}`, TONES[tone]), notes(name === "wobble" ? "-:1 1:3*2 | 1:3*2 -:1" : TUNE).with({ tone })))];
