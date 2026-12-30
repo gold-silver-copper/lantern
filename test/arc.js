@@ -15,9 +15,8 @@ async function song(root, genre, n, less = null) {
   const from = performance.now(), whole = write(file.default, `${genre}/${n}`), made = less ? { ...whole, *form() { yield* LESS[less]([...whole.form()]); } } : whole, score = perform(made), wrote = performance.now() - from;
   return { made, score, wrote, Renderer, readKey, pitch, again: () => perform(write(file.default, `${genre}/${n}`)) };
 }
-/** A song without one thing that makes its arc: the hand on the fader, the scene that waits, or what chords turn. */
+/** A song without one thing that makes its arc: the scene that waits, or what chords turn. */
 const LESS = {
-  ride: (sections) => sections.map(({ ride, ...s }) => s),
   waiting: (sections) => sections.filter((s) => s.name !== "it wants to go home"),
   turns: (sections) => sections.map((s) => Object.fromEntries(Object.entries(s).map(([who, x]) => [who, x?.events ? x.map(({ turns, ...e }) => e) : x]))),
 };
