@@ -12,6 +12,7 @@
 import { best, steps } from "./compose.js";
 import { rows } from "./counterpoint.js";
 import { grown, joined, made, rulebook, unlike } from "./grow.js";
+import { TASTES, standing, travelled } from "./harmony.js";
 import { ownRules, stillThere } from "./rules.js";
 import { ground, journey, transposed } from "./old.js";
 import { Phrase, chordAt, inBars, join, soundsAt, stack } from "./phrase.js";
@@ -269,6 +270,8 @@ const AGES = {
   plain: (tune, mode, meter) => ground(tune, mode, meter),
   full: (tune, mode, meter) => ground(tune, mode, meter, { each: meter === 4 ? 2 : 3, more: { 1: 0.8 } }),
 };
+/** How long each chord of eight bars lasts: before it is home they come quicker. */
+const QUICKENS = { 4: [4, 4, 4, 4, 4, 4, 2, 2, 4], 3: [3, 3, 3, 3, 3, 3, 2, 1, 3] };
 /** From the darkest to the brightest: from one to the next, one note of the scale turns. */
 const LIGHT = ["hijaz", "phrygian", "minor", "dorian", "mixolydian", "major"];
 export function road(from, to) {
@@ -329,6 +332,16 @@ export function met(old, young, mode, meter, each = meter) {
   // (What both lean on where a chord begins counts for more than what goes by.)
   return { old, young: over, way: ground(stack(both, leans, leans), mode, meter, { each }) };
 }
+/**
+ * The same for the place that all of it was for: under them chords that go somewhere (`taste`). `way` comes home;
+ * `twice` is sixteen bars, which the first time are led to another's door. `light`: whether home has a great third.
+ */
+export function crowned(rand, old, young, mode, meter, { taste, light = false, each } = {}) {
+  const both = met(old, young, mode, meter, each), own = rand.fork("crown"), ends = light && mode !== "major" ? "light" : "home";
+  const goes = (ends, half = "open") => travelled(own, stack(both.old, both.young), { mode, meter, each: QUICKENS[meter], taste, ends, half });
+  const way = goes(ends);
+  return { ...both, way, twice: join(goes("evaded"), way) };
+}
 /** How a song leaves off: the first half as it always was, the second as nobody had it before. */
 export const closing = ({ old, young }) => join(old.slices(2)[0], young.slices(2)[1]);
 
@@ -373,17 +386,19 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
 }
 
 /**
- * The tellings of a whole song: each its `tune`, `by` which rule, the chords (`way`) and their `roots`, its `key`, and what the
+ * The tellings of a whole song. Till the tune is lost its chords are as old as it is (`ages`); those who found it again have
+ * others (`taste`), that lead on; and the last before all is known are led to a door that is not home. Of each telling its `tune`, `by` which rule, the chords (`way`) and their `roots`, its `key`, and what the
  * `low` one, the `hand` and the `beat` do. Where the tune is `lost` (the first of these scenes) nobody knows its chords either. These follow at half the pace, with the habits the tune has made and the rules it found.
  */
-export function story(rand, { plan, lost = [], key, to, ages, low, hand, beat, ...life }) {
+export function story(rand, { plan, lost = [], key, to, ages, taste = TASTES.village, low, hand, beat, ...life }) {
   const { meter } = life, [, mode] = key.split(" "), many = plan.at(-1).k + 1, habits = new Map(), learnt = [];
   const turn = plan.find((x) => x.k && lost.includes(x.name))?.k ?? many >> 1, tellings = centuries(rand, { ...life, mode, many, turn, habits, learnt }), modes = road(mode, to), at = (all, k) => all[Math.floor((k * all.length) / many)];
   const theirs = ownRules(rand, "those who play along", () => Object.values(RULES));
   const follow = (who, seed) => grown(rand.fork(who), "it", { env: { it: seed.loop(4 * meter) }, moves: MOVES[meter], rules: theirs, learnt: [...learnt], many: (many >> 1) + 1, near: [0.04, 0.55], reach: 0.55, falls: 1, tries: 14, habits, good: walked(seed, meter) });
   const others = Object.entries({ low, hand, beat }).filter(([, seed]) => seed).map(([who, seed]) => [who, follow(who, seed)]);
   return tellings.map(({ line, by, term }, k) => {
-    const now = at(modes, k), way = AGES[k === turn ? "drone" : at(ages, k)](line, now, meter), figures = Object.fromEntries(others.map(([who, lives]) => [who, lives[k >> 1].line]));
+    const now = at(modes, k), leads = k > turn || (k && k === turn - 1);
+    const way = leads ? travelled(rand.fork(`way ${k}`), line, { mode: now, meter, each: k > turn ? QUICKENS[meter] : meter, taste, ends: k === turn - 1 || k === many - 2 ? "evaded" : "home", half: "open" }) : AGES[k === turn ? "drone" : at(ages, k)](line, now, meter), figures = Object.fromEntries(others.map(([who, lives]) => [who, lives[k >> 1].line]));
     return { k, tune: line, by, term, key: transposed(key, 0, now), way, roots: roots(way), figures, beat: figures.beat, low: low && placed(figures.low, way, { low: true }), hand: hand && placed(figures.hand, way) };
   });
 }
@@ -417,13 +432,25 @@ export function planned(rand, forms, { meter, bpm }) {
   return best(12, one, (plan) => -Math.max(0, seconds(plan) - 200, 110 - seconds(plan)) - 100 * again(plan));
 }
 
-/** The sections of a plan: `scenes[name](telling, how often it has been)`, one leading to the next by one of `ways`. */
-export function chronicle(rand, { plan, life, scenes, ways, meter, comes }) {
+/**
+ * What stands before the greatest scene: the band that will be there, held where it wants to go home, and who will sing
+ * with the tune in pieces. `beat` are strokes that swell, by who has them; `on` as in `standing`.
+ */
+function waiting(to, tune, meter, { beat, on }) {
+  const mode = to.key.split(" ")[1], { way, tune: said, root } = standing(tune, { mode, meter, ...(on && { on }) }), here = Object.entries(to).filter(([who, line]) => who !== "over" && line instanceof Phrase);
+  const beds = here.filter(([who, { events }]) => who !== to.sings && events.length && events.every((e) => e.chord)).map(([who]) => who), low = here.find(([who]) => /^(low|drone)$/.test(who))?.[0];
+  return { name: "it wants to go home", bare: true, bars: 4, heat: 0.62, over: way, key: to.key, ...Object.fromEntries(beds.map((who) => [who, way.means("breathes")])), ...(low && { [low]: root.map((e) => ({ ...e, degree: lowered(e.degree) })) }), [to.sings]: said.means("aches"), ...beat, sweep: Object.fromEntries(beds.map((who) => [who, [0.45, 1]])) };
+}
+
+/** The sections of a plan: `scenes[name](telling, how often it has been)`, one leading to the next by one of `ways`. `waits` says how all wait for the greatest. */
+export function chronicle(rand, { plan, life, scenes, ways, meter, comes, waits = null }) {
   const been = {};
   const all = plan.map(({ name, bars, k, steps }) => {
     const n = been[name] ?? 0, t = steps > 1 ? passing(life.slice(k - steps, k + 1), meter) : life[k], scene = scenes[name](t, n);
     been[name] = n + 1;
     return { bars, over: t.way, key: t.key, ...scene, name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
   });
+  const crown = waits ? all.findIndex((scene) => scene.heat === 1) : -1;
+  if (crown > 0) all.splice(crown, 0, waiting(all[crown], life[0].tune, meter, waits));
   return journey(rand, all.map((_, i) => i).join(" "), Object.fromEntries(all.map((scene, i) => [i, () => scene])), ways, {}, comes);
 }

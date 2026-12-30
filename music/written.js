@@ -65,10 +65,12 @@ const drawn = (how) => (how ? JSON.stringify(Object.entries(how).sort()) : "");
 const pointsOf = (e) => Object.fromEntries(Object.entries(e.how).map(([name, { points }]) => [name, points]));
 const cents = (e) => Math.round(1200 * Math.log2(e.rate ?? 1));
 const reelOf = once((reel) => `${keyOf(reel.beat)}/${reel.kit}/${reel.bpm}/${reel.worn}/${reel.room}`);
+/** What a chord turns of its key, as it is written: `(#7)`. */
+const turned = ({ turns }) => (turns ? `(${Object.entries(turns).map(([step, by]) => `${by > 0 ? "#" : "b"}${step}`).join("")})` : "");
 /** All of an event that can be heard, but for its time, its place in the key and how hard it is. */
 const manner = (e) => (e.tape ? `tape${reelOf(e.tape)}@${e.from}x${cents(e)}${said(e, "rev", "crush")}${e.slow && e.slow !== 1 ? `slow${e.slow}/${e.grain}` : ""}`
   : e.hit ? `${e.hit}x${cents(e)}${said(e, "rev", "tone")}`
-  : `${e.chord ? `chord${e.chord.map((d) => d - e.chord[0])}` : "note"}${said(e, "over", "semis", "hard", "slide", "bend", "mute")}`);
+  : `${e.chord ? `chord${e.chord.map((d) => d - e.chord[0])}${turned(e)}` : "note"}${said(e, "over", "semis", "hard", "slide", "bend", "mute")}`);
 /** And how it is meant, which can be said of a whole line. */
 const meant = (e) => (e.tape ? "" : `${e.hit ? "" : said(e, "tone", "wob")}${said(e, "means")}${drawn(e.how)}`);
 /** What may be said of all of a line at once: what it means, and the gestures drawn over it. */
@@ -118,7 +120,7 @@ function numeral({ chord, src }) {
   const own = /^[ivIV]+/.exec(src?.text.slice(src.from, src.to) ?? "")?.[0];
   return `${own?.toLowerCase() === root ? own : root}${kind}`;
 }
-const head = (e) => (e.chord ? numeral(e) : `${e.over ? "^" : ""}${e.degree}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : Math.abs(e.semis)}` : ""}`);
+const head = (e) => (e.chord ? numeral(e) + turned(e) : `${e.over ? "^" : ""}${e.degree}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : Math.abs(e.semis)}` : ""}`);
 
 /** Bars in rows: four to one, or two, or one, so that no row is longer than a page is wide. */
 function rowed(bars) {
@@ -608,7 +610,7 @@ const FROM = { "../music/index.js": ["song", "inBars", "notes", "chords", "hits"
 const TAKEN = new Set([...Object.values(FROM).flat(), ..."break case catch class const continue default delete do else enum export extends false finally for function if import in new null return static super switch this throw true try typeof var void while with yield let await".split(" ")]);
 
 /** What chords are to those who play over them: how hard they were struck is nothing to that. */
-const harmony = (way) => way.map(({ at, dur, chord, src }) => chord && { at, dur, chord, src, vel: 0.7 }).plain();
+const harmony = (way) => way.map(({ at, dur, chord, turns, src }) => chord && { at, dur, chord, ...(turns && { turns }), src, vel: 0.7 }).plain();
 
 /** A song as the text of a file that plays it. */
 export function written(song) {

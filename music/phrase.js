@@ -128,13 +128,13 @@ export class Phrase {
 
   // ---- Chords ----
   roots() {
-    return this.map(({ chord, ...e }) => (chord ? { ...e, degree: chord[0] } : e));
+    return this.map(({ chord, turns, ...e }) => (chord ? { ...e, degree: chord[0] } : e));
   }
   /** Each chord one note at a time. */
   arp(step = 1 / 2, order = [0, 1, 2, 3, 2, 1]) {
     step = q(step);
     const events = [];
-    for (const { chord, ...e } of this.events) {
+    for (const { chord, turns, ...e } of this.events) {
       if (!chord) continue;
       const n = Math.ceil(e.dur / step);
       for (let i = 0; i < n; i++) {
@@ -197,7 +197,9 @@ const whole = (at, text, word, beats) => {
 
 /** What may stand after any note or chord: its octave, its beats, and how it is played. */
 const AFTER = /('+|,+)?(?::([\d./]+))?((?:[!~_]|%\d+|>-?[\d.]+|\*[\d./]+|@[a-z]+)*)$/.source;
-const NOTE = new RegExp(`^(\\^)?(-?\\d+(?:\\+-?\\d+)*)([#b]\\d*)?${AFTER}`), CHORD = new RegExp(`^([ivIV]+)(7|9|sus2|sus4|5)?${AFTER}`);
+/** Steps of the key that a chord turns, for all who play over it: `(#7)`, `(b2b6)`. */
+const TURNS = /(?:\(((?:[#b][1-7])+)\))?/.source;
+const NOTE = new RegExp(`^(\\^)?(-?\\d+(?:\\+-?\\d+)*)([#b]\\d*)?${TURNS}${AFTER}`), CHORD = new RegExp(`^([ivIV]+)(7|9|sus2|sus4|5)?${TURNS}${AFTER}`);
 const REST = /^[-.](?::([\d./]+))?$/;
 
 const NUMERALS = ["i", "ii", "iii", "iv", "v", "vi", "vii"];
@@ -207,7 +209,7 @@ const OVER = { 7: [0, 2, 4, 6], 9: [0, 2, 6, 8], sus2: [0, 1, 4], sus4: [0, 3, 4
 function sounded(word) {
   const [note, chord] = [NOTE.exec(word), CHORD.exec(word)];
   if (!note && !chord) return null;
-  const [octaves, lasts, marks] = (note ?? chord).slice(note ? 4 : 3), e = {};
+  const [turns, octaves, lasts, marks] = (note ?? chord).slice(note ? 4 : 3), e = {};
   if (note) {
     const [, over, degrees, sharp] = note, all = degrees.split("+").map(Number);
     if (all.length > 1) e.chord = all; else [e.degree] = all;
@@ -218,6 +220,7 @@ function sounded(word) {
     if (!root) return null;
     e.chord = (OVER[chord[2]] ?? [0, 2, 4]).map((d) => root + d);
   }
+  if (turns) { if (!e.chord) return null; e.turns = Object.fromEntries([...turns.matchAll(/([#b])(\d)/g)].map(([, way, step]) => [step, way === "#" ? 1 : -1])); }
   const hard = marks.includes("!"), [bend, wob, tone, vel] = [/>(-?[\d.]+)/, /\*([\d./]+)/, /@([a-z]+)/, /%(\d+)/].map((x) => x.exec(marks)?.[1]);
   e.vel = vel ? Number(vel) / 100 : hard ? 1 : e.chord ? 0.7 : 0.75;
   if (octaves) e.oct = octaves[0] === "'" ? octaves.length : -octaves.length;
@@ -233,7 +236,7 @@ function sounded(word) {
 /**
  * Degrees of the key: `5:3/2` lasts three halves of a beat (one if it says
  * nothing), `'` and `,` are an octave up and down, `#` and `b` a semitone (`#7`
- * seven), `1+3+5` a chord. `!` is struck hard, `%40` so hard of a hundred, `~`
+ * seven), `1+3+5` a chord, `5+7+9(#7)` one that turns a step of the key for all who play over it. `!` is struck hard, `%40` so hard of a hundred, `~`
  * slides into the next note, `_` is muted, `>-12` bends by so many semitones, `*3`
  * wobbles three times a beat, `@bite` says how a mouth goes, `^1` counts from the chord.
  * `-` is a rest; `|` has to stand on a bar.
@@ -290,7 +293,8 @@ export function riff(text, step = 1 / 4) {
 
 /**
  * Chords of the key by their numerals (`i VI | iv v7`); the key says which are minor.
- * Those of a bar share it, unless one of them says its beats: `i:3/2 -:1/2 VI:2`.
+ * Those of a bar share it, unless one of them says its beats: `i:3/2 -:1/2 VI:2`. What
+ * is not of the key is said of its steps: `V7(#7)`, `II(b2)`.
  */
 const harmony = (beats) => (strings, ...values) => {
   const { text, found } = words(strings, values);
