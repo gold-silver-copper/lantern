@@ -2,6 +2,7 @@
 // node test/lab/heavy-sounds.js sounds   how loud each is, where it lies and how long it lasts
 // node test/lab/heavy-sounds.js same     whether those there were before are, sample by sample, what they were
 // node test/lab/heavy-sounds.js cost     milliseconds of work: to make a kit's strokes, and for a second of playing
+// node test/lab/heavy-sounds.js tried AMP NUMBER VALUE...   an amp with one number of its rig changed, each as `sounds` has it
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,7 +57,7 @@ export function numbers([L, R]) {
 /** How far two of those are apart: dB between their bands, in the mean, and how many times as long one lasts. */
 export const apart = (a, b) => ({ spectrum: Math.sqrt(a.bands.reduce((s, x, k) => s + (x - b.bands[k]) ** 2, 0) / a.bands.length), decay: Math.max(a.long / b.long, b.long / a.long) });
 export const stroke = (kit, hit, vel = 0.8) => numbers(played(drums(kit), [{ hit, vel }], 4));
-export const strummed = (kind, how) => numbers(played(guitar(kind), STROKES[how], 2));
+export const strummed = (kind, how, strip) => numbers(played(guitar(kind, strip), STROKES[how], 2));
 /** How much a snare stands out of its own blast: its first 25 ms against the 15 before the next, dB, at so many strokes a second. */
 export function standsOut(kit, often = 14) {
   const [L, R] = played(drums(kit), Array.from({ length: 28 }, (_, i) => ({ hit: "snare", f: AFTER + i / often })), AFTER + 28 / often);
@@ -66,8 +67,8 @@ export function standsOut(kit, often = 14) {
   return 10 * Math.log10(stroke_ / gap);
 }
 /** What an amp adds between the notes of a third (E and G sharp) against those two, dB: how little of a chord can be read. */
-export function between(kind) {
-  const [x] = played(guitar(kind), [40, 44].map((midi) => ({ midi, n: 1.5 })), 1.5), [e, g] = [40, 44].map((midi) => 440 * 2 ** ((midi - 69) / 12)), from = Math.round(0.4 * RATE), n = RATE;
+export function between(kind, strip) {
+  const [x] = played(guitar(kind, strip), [40, 44].map((midi) => ({ midi, n: 1.5 })), 1.5), [e, g] = [40, 44].map((midi) => 440 * 2 ** ((midi - 69) / 12)), from = Math.round(0.4 * RATE), n = RATE;
   const at = (f) => { let [a, b] = [0, 0]; for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n), w = (2 * Math.PI * f * i) / RATE; a += x[from + i] * h * Math.cos(w); b += x[from + i] * h * Math.sin(w); } return a * a + b * b; };
   return 10 * Math.log10((at(2 * e - g) + at(2 * g - e)) / (at(e) + at(g)));
 }
@@ -87,6 +88,18 @@ function sounds() {
   for (const how of Object.keys(STROKES)) table(how, AMPS, (kind) => strummed(kind, how));
   console.log("\nlevel as test/level.js has it (-17 within 1.5), the trim that would make it so, and what is torn between the notes of a third");
   for (const kind of [...AMPS.old, ...AMPS.now]) { const of = guitar(kind), is = level(of); console.log(`${kind.padEnd(9)}${is.toFixed(1).padStart(7)}   trim ${of.trim} -> ${(of.trim - 17 - is).toFixed(1)}   ${between(kind).toFixed(1)} dB`); }
+}
+
+function tried(kind, name, ...values) {
+  for (const value of values) {
+    const strip = { rig: { [name]: Number(value) } }, of = guitar(kind, strip), is = level(of);
+    console.log(`\n${kind}, ${name} ${value}: ${is.toFixed(1)} dB, trim ${of.trim} -> ${(of.trim - 17 - is).toFixed(1)}, between two notes ${between(kind, strip).toFixed(1)} dB\n${HEAD}`);
+    for (const how of Object.keys(STROKES)) {
+      const it = strummed(kind, how, strip);
+      row(how.slice(0, 8), it);
+      console.log(`  ${[...AMPS.old, ...AMPS.now].filter((o) => o !== kind).map((o) => `${o} ${apart(it, strummed(o, how)).spectrum.toFixed(1)}`).join("  ")}`);
+    }
+  }
 }
 
 /** The commit these were added to. */
@@ -130,7 +143,7 @@ function cost() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const work = { sounds, same, cost }[process.argv[2] ?? "sounds"];
-  if (!work) throw new Error("sounds, same or cost");
-  await work();
+  const work = { sounds, same, cost, tried }[process.argv[2] ?? "sounds"];
+  if (!work) throw new Error("sounds, same, cost or tried");
+  await work(...process.argv.slice(3));
 }
