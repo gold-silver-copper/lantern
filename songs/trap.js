@@ -8,7 +8,7 @@ import { best, chords, hits, join, kicked, made, notes, readKey, rest, song, sta
 import { into, leave, under808 } from "../music/club.js";
 import { chordAt } from "../music/phrase.js";
 import { pitch } from "../music/song.js";
-import { JUDGES, TRAP, band, beaten, carried, crossed, dissolved, filled, handed, hummed, quoting, resolved, risen, rubs, together, under, unsaid } from "../music/trap.js";
+import { JUDGES, TRAP, band, beaten, carried, crossed, dissolved, filled, gathered, handed, hummed, quoting, resolved, risen, rubs, together, under, unsaid } from "../music/trap.js";
 import { saysFirst } from "../music/words.js";
 import { growing, ownSeed } from "../music/rules.js";
 import { mod, q } from "../music/time.js";
