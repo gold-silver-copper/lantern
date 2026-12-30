@@ -126,7 +126,7 @@ export default function blackMetal(rand) {
   const slow = ["glass", "wake", "vault", "mill"].includes(name), scale = readKey(key);
   const read = (line) => spelt(line, meter), arp = (w) => w.arp(1 / 2), ghosts = (p) => read(p.lost);
   const later = (line) => join(rest(half), line.loop(whole).skip(half)), lead = (p) => picked(read(p.tune), h.pick);
-  const softly = (p) => pagan ? { hand: read(p.tune).means("speaks") } : raw || name === "vault" ? { left: read(p.tune) } : { solo: read(p.tune).means("aches") };
+  const softly = (p) => pagan ? { hand: read(p.tune).means("speaks") } : raw ? { left: read(p.tune).loud(0.65) } : name === "vault" ? { left: read(p.tune) } : { solo: read(p.tune).means("aches") };
   const bed = {
     drift: () => choir({ level: -13, room: -4, singers: 2 }), aurora: () => strings("viola", { players: 5, level: -12, room: -4, octave: 3 }),
     glass: () => strings("viola", { players: 3, level: -14, room: -5, octave: 3 }), muster: () => monks({ singers: 3, level: -11, room: -8, octave: 3 }),
