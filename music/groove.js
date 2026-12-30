@@ -14,7 +14,7 @@ import { Phrase } from "./phrase.js";
 /** Nobody is further from his place than this (seconds), nor than this much of the way to the next stroke of the same hand. */
 const FURTHEST = 0.025, OF_THE_WAY = 0.1;
 /** What stands still (the low drum of those who have no kick is one), what keeps time, and the rest. */
-const FEET = new Set(["kick", "foot", "bass", "davul"]), TOP = new Set(["hat", "open", "ride", "bell", "shaker", "tambourine"]);
+const FEET = new Set(["kick", "foot", "bass", "davul", /* and no hand at all: */ "rise", "fall", "boom"]), TOP = new Set(["hat", "open", "ride", "bell", "shaker", "tambourine"]);
 const FILLS = new Set(["snare", "tom", "floor"]), BACKBEAT = new Set(["snare", "clap"]);
 
 /**
@@ -78,7 +78,9 @@ export function grooved(line, { can, beat = 0.5, who, rand, heat = 0.7, flat = f
     const ghost = !keeps && e.vel < 0.5, backbeat = !ghost && BACKBEAT.has(e.hit) && at % 1 === 0 && alone.get(at) >= 1;
     const place = backbeat ? means.back + own * back : keeps ? means.top + own * top : 0;
     // (A section is begun together.)
-    const late = at === 0 ? 0 : within(place + 0.004 * own * strays(at), Math.min(FURTHEST, OF_THE_WAY * gap));
+    // At blast speed there is only a wrist in the stroke. Keep the drift but hold it within 4% of the gap.
+    const wrist = Math.max(0, Math.min(1, (0.22 - gap) / 0.07));
+    const late = at === 0 ? 0 : within(place + 0.004 * own * strays(at), Math.min(FURTHEST, (OF_THE_WAY - 0.06 * wrist) * gap));
     const swells = keeps ? 0.08 - means.leans * weak(at) : ghost ? -0.25 : filled.has(e) ? 0.3 * filled.get(e) - 0.22 : 0;
     // The louder it is the looser the foot; but quick strokes on open hats are one wash.
     const open = within(Math.min(2 * (heat - 0.72) + means.opens, 4 * gap - 0.5), 1);

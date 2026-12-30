@@ -5,7 +5,7 @@
 // Each takes the rate, what it is, how hard (0 to 1) and a seed that no two
 // strokes share, and gives the two sides of one stroke.
 
-import { Biquad, clamp, hz as pitchOf } from "./dsp.js";
+import { Biquad, Svf, clamp, hz as pitchOf } from "./dsp.js";
 import { burst, dice, falls, heard, mode, near, pair, pushed, recorded, ringing, sides, slackened } from "./drums-ring.js";
 
 /** J of order m at x, by its integral (even steps are exact for so smooth a thing). */
@@ -65,28 +65,61 @@ function head(rate, d, vel, seed) {
   return y;
 }
 
+/** The short modes under the stick or beater. Centres from Mynett's kick EQ;
+ * `point` says how much of the first 5 ms they add, in amplitude. */
+function impact(x, rate, point, vel, seed) {
+  const die = dice(seed + 171), modes = [], tip = new Float32Array(Math.min(x.length, Math.round(rate * 0.02)));
+  for (const side of [-1, 1]) {
+    const spread = side * (0.03 + 0.02 * die());
+    modes.push(mode(3620 * (1 + spread), 1, 0, 0.013, die()), mode(7220 * (1 + spread), 0.6 * vel, 0, 0.008, die()));
+  }
+  ringing(tip, tip, rate, modes);
+  let body = 0, click = 0;
+  for (let i = 0; i < tip.length; i++) {
+    tip[i] *= Math.min(1, i / (rate * 0.00025));
+    if (i < rate * 0.005) { body += x[i] ** 2; click += tip[i] ** 2; }
+  }
+  const gain = point * vel ** 1.5 * Math.sqrt(body / (click || 1));
+  for (let i = 0; i < tip.length; i++) x[i] += gain * tip[i];
+}
+
+/** The shell carries the blow to the rim of the lower skin. Its first mode
+ * with a diameter moves the two sides against one another (Reid). */
+function across(x, rate, { hz, chest }) {
+  const shell = new Svf(rate, Math.sqrt(chest[1] * chest[2]), 3), skin = new Svf(rate, hz * SKIN[1].r, 2);
+  const late = Math.round(rate * 0.001), out = new Float32Array(x.length);
+  const echo = new Float32Array(late);
+  for (let i = 0; i < x.length; i++) {
+    skin.run(x[i]); shell.run(x[i]);
+    out[i] = 0.35 * skin.band / 2;
+    x[i] += echo[i % late]; echo[i % late] = 0.12 * shell.band / 3;
+  }
+  return out;
+}
+
 /**
- * A snare's wires on its lower head, which moves as `x` does (times `vel`).
+ * A snare's wires on its lower head, driven in common by `x` and oppositely by `tilt`.
  * Each of these points of a wire is held to the head by its own tension; the
  * head throws it, it flies and it lands, and each landing is a tick. Nothing
  * else makes the sound: why it comes late, why it follows the drum's own swing,
  * why a soft stroke has more of it for its drum and why it stops before the
  * drum does (Bilbao 2012; Torin 2016, whose wires first land 7 ms after the stroke).
  */
-function wires(x, rate, { loud, slack, spring, keeps, even, low, high, lift, body, tune }, vel, seed) {
+function wires(x, tilt, rate, { loud, slack, spring, keeps, even, low, high, lift, body, tune }, vel, seed) {
   const n = Math.min(x.length, Math.round(0.9 * rate)), die = dice(seed + 500), dt = 1 / rate, [out, h] = pair(n);
   // The lower head: the air in the drum hands it the slow part of the upper one's motion, a little late.
   const slowly = new Biquad(rate, "low", tune, 0.7), late = Math.round(lift * rate);
   for (let i = late; i < n; i++) h[i] = slowly.run(x[i - late]) * vel;
   let quiet = n;
-  while (quiet > 1 && Math.abs(h[quiet - 1]) < 1e-5) quiet--;
+  while (quiet > late && Math.abs(h[quiet - 1]) < 1e-5 && (!tilt || Math.abs(tilt[quiet - 1 - late]) < 1e-5)) quiet--;
   const k = (2 * Math.PI * spring) ** 2, w0 = 2 * Math.PI * 200;
   for (let j = 0; j < 22; j++) {
     // (No two points are held alike.)
     const hold = slack * (0.25 + 1.9 * die()) * w0 * w0 * 0.02, kk = k * (0.6 + 0.8 * die()), back = keeps * (0.5 + die());
     let [z, v, was, sign] = [0, 0, 0, (die() < 0.5 ? -1 : 1) * (0.6 + 0.8 * die())];
-    for (let i = 0; i < quiet; i++) {
-      const now = h[i], up = (now - was) * rate;
+    const place = vel * (2 * j / 21 - 1);
+    for (let i = late; i < quiet; i++) {
+      const now = tilt ? h[i] + place * tilt[i - late] : h[i], up = (now - was) * rate;
       v -= (hold + kk * (z > 0 ? z : 0)) * dt;
       z += v * dt;
       if (z <= now) {
@@ -104,8 +137,11 @@ function wires(x, rate, { loud, slack, spring, keeps, even, low, high, lift, bod
 /** A drum with a skin, and with wires if it has them. */
 export function skin(rate, d, vel, seed) {
   const x = head(rate, d, vel, seed);
-  if (d.wires) wires(x, rate, d.wires, vel, seed).forEach((v, i) => { x[i] += v; });
-  return sides(recorded(x, rate, d), rate, d.wide ?? 0.12, seed);
+  const tilt = d.shell ? across(x, rate, d) : null;
+  if (d.wires) wires(x, tilt, rate, d.wires, vel, seed).forEach((v, i) => { x[i] += v; });
+  recorded(x, rate, d);
+  if (d.point) impact(x, rate, d.point, vel, seed);
+  return sides(x, rate, d.wide ?? 0.12, seed);
 }
 
 // A kettle holds air under its skin, and that and the air above draw the modes

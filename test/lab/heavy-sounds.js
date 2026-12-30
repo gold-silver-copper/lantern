@@ -93,14 +93,11 @@ function sounds() {
 /** What of ember's numbers is another in each. */
 const TRIED = {
   "as it is": {},
-  "half the gain": { gain: 0.075 },
-  "twice the gain": { gain: 0.3 },
-  "twice, power amp at rest": { gain: 0.3, master: 0.35 },
-  "no pick before the valves": { gain: 0.3, boost: 0, bright: 0.7, place: 0.1 },
-  "more pick before them": { gain: 0.1, boost: 9 },
-  "warmer after them": { gain: 0.12, mids: 5, honk: 5, cone: 3 },
-  "fewer lows": { tight: 190, body: 0.4, box: 90 },
-  "less air": { cone: 2, bite: 1, top: 5400 },
+  "half the gain": { head: ["marshall", { gain: 0.003, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 12 }] },
+  "twice the gain": { head: ["marshall", { gain: 0.012, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 3 }] },
+  "power amp at rest": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 2 }] },
+  "warmer": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.4, middle: 1, low: 0.6, presence: 0.2, master: 6 }] },
+  "more air": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.8, middle: 0.6, low: 0.3, presence: 0.8, master: 6 }] },
 };
 function tried() {
   const others = [...AMPS.old, ...AMPS.now].filter((kind) => kind !== "ember"), all = (kind, strip) => Object.keys(STROKES).map((how) => strummed(kind, how, strip)), known = others.map((kind) => all(kind));
@@ -133,13 +130,14 @@ async function same() {
   process.exitCode = differ ? 1 : 0;
 }
 
+/** Eight seconds of riff: open, muted, short, and a chord. */
+export const RIFF = Array.from({ length: 16 }, (_, i) => (i % 4 === 3 ? [28, 35, 40] : [28]).map((midi) => ({ midi, mute: i % 4 === 1, f: i / 2, n: i % 4 === 2 ? 0.25 : 0.5 }))).flat();
 function cost() {
   const middle = (all) => all.sort((a, b) => a - b)[all.length >> 1], timed = (work) => { const t = performance.now(); work(); return performance.now() - t; };
   const HITS = ["kick", "snare", "ghost", "rim", "hat", "open", "foot", "ride", "bell", "crash", "china", "tom", "floor"];
   // (Every stroke a song could ask for is made before it is played, so that the two are told apart.)
   const make = (kit) => timed(() => { for (const { make: one } of drums(kit).make({ rate: RATE, bpm: 120 }).ready(HITS.flatMap((hit) => [0.12, 0.24, 0.36, 0.5, 0.66, 0.82, 1].map((vel) => ({ hit, vel, f: 0, n: 1 }))))) one(); });
   const beat = Array.from({ length: 8 * 14 }, (_, i) => [{ hit: "kick" }, { hit: i % 2 ? "snare" : "hat" }, ...(i % 28 ? [] : [{ hit: "crash" }])].map((e) => ({ ...e, f: i / 14 }))).flat();
-  const riff = Array.from({ length: 16 }, (_, i) => (i % 4 === 3 ? [28, 35, 40] : [28]).map((midi) => ({ midi, mute: i % 4 === 1, f: i / 2, n: i % 4 === 2 ? 0.25 : 0.5 }))).flat();
   const say = (names, of) => {
     // (By turns, so that a slow minute of the machine is everybody's.)
     const all = [...names.old, ...names.now], spent = new Map(all.map((name) => [name, []]));
@@ -151,7 +149,7 @@ function cost() {
   make("studio");
   for (const kit of [...KITS.old, ...KITS.now]) console.log(`${kit.padEnd(9)}${make(kit).toFixed(0).padStart(8)} ms to make every stroke of it`);
   say(KITS, (kit) => { played(drums(kit), beat, 8); return timed(() => played(drums(kit), beat, 8)); });
-  say(AMPS, (kind) => timed(() => played(guitar(kind), riff, 8)));
+  say(AMPS, (kind) => timed(() => played(guitar(kind), RIFF, 8)));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

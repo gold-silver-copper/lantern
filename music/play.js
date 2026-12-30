@@ -46,7 +46,7 @@ export const MEANS = {
   // Chords held under somebody: what a bed does if nothing else is said of it.
   breathes: { loud: [0.94, 1.06], force: [-0.35, 0.6, "swells"], rock: [-0.6, 0.7, "blooms"], bright: [-0.35, 0.6, "holds"], open: [-0.4, 0.5, "swells"], air: [0.3, -0.3, "holds"] },
   // The wrist that never stops leans into it.
-  storms: { loud: [0.9, 1.1], bright: [-0.5, 1, "grows"], rings: [-0.8, 0.5, "grows"] },
+  storms: { loud: [0.9, 1.1], bright: [-0.1, 0.8, "grows"], rings: [0, 0.5, "grows"] },
   // For a mouth: it says a thing, asks one, and tells how it ends.
   snarls: { loud: [0.9, 1.1], clips: 0.7, open: [-0.2, 0.8, "swells"], grit: [-0.3, 1, "grows"], turn: [0, 0.6, "grows"] },
   asks: { loud: [0.8, 1.1], clips: 0.85, open: [-0.8, 1, "grows"], grit: [-0.6, 0.8, "grows"], turn: [-0.8, 1, "grows"] },

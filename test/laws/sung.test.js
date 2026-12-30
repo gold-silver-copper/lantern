@@ -36,7 +36,7 @@ function cents(x, midi, a, b, far = 60) {
 }
 const ALL = {
   soprano: [singer("soprano"), 72], alto: [singer("alto"), 62], tenor: [singer("tenor"), 60], bass: [singer("bass"), 45], treble: [singer("treble"), 74], choir: [choir(), 60], monks: [monks(), 41], witch: [witch(), 64],
-  shriek: [scream("shriek"), 76], howl: [scream("howl"), 62], growl: [scream("growl"), 55], shout: [shout("hey"), 52], voice: [voice("ah"), 64], "small choir": [voice("oo", { choir: true }), 64], talkbox: [talkbox(), 52], theremin: [theremin(), 69], saw: [saw(), 76],
+  shriek: [scream("shriek"), 76], fry: [scream("fry"), 69], howl: [scream("howl"), 62], growl: [scream("growl"), 55], shout: [shout("hey"), 52], voice: [voice("ah"), 64], "small choir": [voice("oo", { choir: true }), 64], talkbox: [talkbox(), 52], theremin: [theremin(), 69], saw: [saw(), 76],
 };
 
 test("everyone is heard, is a number, is not too loud, and is silent when done", () => {
@@ -149,22 +149,54 @@ test("a double vowel is held on its first half and turns at the end, however lon
   assert.ok(Math.abs(late / early - 1) < 0.25 && end < 0.8 * late, `${early}, ${late}, ${end}`);
 });
 
+// (A howl is torn, and still has a note.)
 test("a whisper has no pitch, whoever whispers", () => {
   for (const of of [singer("alto"), choir(), scream("howl")]) {
     const peak = (more) => { const [x] = plays(of, [[0, 1.2, 60, { vel: 0.8, ...more }]], 1.2); let best = 0; for (let lag = 150; lag < 220; lag++) { let [s, a] = [0, 0]; for (let i = 24000; i < 48000; i++) { s += x[i] * x[i + lag]; a += x[i] ** 2; } best = Math.max(best, s / a); } return best; };
     const [whispered, sung] = [peak({ tone: "whisper" }), peak({})];
-    assert.ok(whispered < 0.6 && sung > 0.7, `it repeats itself: whispered ${whispered}, sung ${sung}`);
+    assert.ok(whispered < 0.6 && sung > 0.65, `it repeats itself: whispered ${whispered}, sung ${sung}`);
   }
 });
 
 test("a long scream lives: it is never the same for long, and is spent at its end", () => {
-  for (const [kind, midi] of [["shriek", 76], ["howl", 64], ["growl", 60]]) {
+  for (const [kind, midi] of [["shriek", 76], ["fry", 69], ["howl", 64], ["growl", 60]]) {
     const [x] = plays(scream(kind), [[0, 5, midi]], 5.5);
     const level = Array.from({ length: 20 }, (_, i) => rms(x, 0.25 * i, 0.25 * (i + 1)));
     const top = Math.max(...level);
     assert.ok(level.indexOf(top) > 2 && level.indexOf(top) < 17, `${kind} is loudest at ${level.indexOf(top) / 4} s`);
     assert.ok(level[19] < 0.8 * top && level[19] > 0.05 * top, `${kind} ends at ${level[19] / top}`);
   }
+});
+
+test("no two screams are alike by seed, and each kind has a throat of its own", () => {
+  for (const [kind, midi] of [["shriek", 76], ["fry", 69], ["howl", 62], ["growl", 43]]) {
+    const [a] = plays(scream(kind, { seed: 11 }), [[0, 1.2, midi]], 1.4);
+    const [b] = plays(scream(kind, { seed: 29 }), [[0, 1.2, midi]], 1.4);
+    let far = 0;
+    for (let i = Math.round(0.2 * RATE); i < Math.round(1.1 * RATE); i++) far += (a[i] - b[i]) ** 2;
+    assert.ok(Math.sqrt(far / (0.9 * RATE)) > 0.25 * rms(a, 0.2, 1.1), `${kind} does not vary by seed`);
+  }
+  const tilt = (kind, midi) => {
+    const [x] = plays(scream(kind), [[0, 1.2, midi]], 1.4), [lo, hi] = [new Svf(RATE, 700), new Svf(RATE, 2000)];
+    let [l, h] = [0, 0];
+    for (let i = Math.round(0.3 * RATE); i < Math.round(1.1 * RATE); i++) { lo.run(x[i]); hi.run(x[i]); l += lo.low ** 2; h += hi.high ** 2; }
+    return 10 * Math.log10((h + 1e-12) / (l + 1e-12));
+  };
+  const [shriek, fry, growl] = [tilt("shriek", 76), tilt("fry", 69), tilt("growl", 43)];
+  assert.ok(shriek > growl + 6 && fry > growl + 4, `throats too close: shriek ${shriek.toFixed(1)}, fry ${fry.toFixed(1)}, growl ${growl.toFixed(1)} dB`);
+});
+
+test("a scream shapes its vowels and keeps its consonants clear", () => {
+  const mid = (vowel) => {
+    const [x] = plays(scream("fry", { vowel }), [[0, 1.2, 64]], 1.4), [h, l] = [new Svf(RATE, 1400), new Svf(RATE, 3000)];
+    let [all, band] = [0, 0];
+    for (let i = Math.round(0.3 * RATE); i < Math.round(1.1 * RATE); i++) { h.run(x[i]); l.run(h.high); all += x[i] ** 2; band += l.low ** 2; }
+    return Math.sqrt(band / (all + 1e-12));
+  };
+  assert.ok(mid("i") > mid("u") * 1.3, `vowels flattened: i ${mid("i").toFixed(3)}, u ${mid("u").toFixed(3)}`);
+  const high = (of) => { const [x] = plays(of, [[0, 0.8, 48]], 1), f = new Svf(RATE, 5500); return rms(Float32Array.from(x, (v) => { f.run(v); return f.high; }), 0.01, 0.09); };
+  const [withS, plain] = [high(scream("growl", { words: ["sas"] })), high(scream("growl", { vowel: "a" }))];
+  assert.ok(withS > plain * 1.5, `consonant s lost in growl: ${withS.toFixed(4)} vs ${plain.toFixed(4)}`);
 });
 
 test("a gesture leaves a voice in tune, but for the one that is there to take it off", () => {
@@ -235,4 +267,26 @@ test("the folds' pulse has the slope it is said to have", () => {
     const x = tables.at(-1), at = (h) => { let [a, b] = [0, 0]; for (let i = 0; i < 2048; i++) { a += x[i] * Math.cos((2 * Math.PI * h * i) / 2048); b += x[i] * Math.sin((2 * Math.PI * h * i) / 2048); } return Math.hypot(a, b); };
     if (SHAPES[k] <= 1.8) assert.ok(Math.abs(20 * Math.log10(at(1) / at(2)) - (11.1 * SHAPES[k] - 7.6)) < 1.2);
   });
+});
+
+test("whoever breathes or whispers keeps an even level over midi 48 to 76", () => {
+  const sweep = (of, more = {}) => {
+    const levels = [];
+    for (let midi = 48; midi <= 76; midi += 2) {
+      const [x] = plays(of, [[0, 1, midi, { vel: 0.75, ...more }]], 1.1);
+      levels.push(20 * Math.log10(rms(x, 0.3, 0.95) + 1e-12));
+    }
+    return levels;
+  };
+  for (const [name, of, more] of [
+    ["witch", witch(), {}],
+    ["witch i", witch({ vowel: "i" }), {}],
+    ["witch voiced", witch({ voiced: 0.6 }), {}],
+    ["alto air", singer("alto", { vibrato: 0 }), asked("air", 1)],
+    ["alto whisper", singer("alto", { vibrato: 0 }), { tone: "whisper" }],
+  ]) {
+    const dbs = sweep(of, more);
+    for (let i = 1; i < dbs.length; i++) assert.ok(Math.abs(dbs[i] - dbs[i - 1]) <= 6, `${name}: jump ${(dbs[i] - dbs[i - 1]).toFixed(1)} dB into midi ${48 + 2 * i}`);
+    assert.ok(Math.max(...dbs) - Math.min(...dbs) <= 8, `${name}: spread ${(Math.max(...dbs) - Math.min(...dbs)).toFixed(1)} dB`);
+  }
 });

@@ -27,7 +27,8 @@ An event: `f` and `n` (its frame and frames), `midi` (may be fractional),
 goes on to the next note without a new attack), `bend` (semitones by its end),
 `mute`, `tone` (a word: how it is played, `@pizz` in notation), `wob`, `hit`.
 `level` means the same for all: `trim` makes it so (`node test/level.js NAME`
-gives -17 within 1.5). `Poly` in `players/dsp.js` gives each note a voice.
+gives -17 within 1.5). `duck` is how far a strip gives way to the drums, all of it by
+a number, or only its lows to one drum: `{ by: "kick", under: 120, much: 0.6 }`. `Poly` in `players/dsp.js` gives each note a voice.
 
 What makes one good:
 1. It is a model of what happens in the real thing, not a spectrum painted on.

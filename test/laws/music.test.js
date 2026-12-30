@@ -155,16 +155,20 @@ test("pitched players are in tune", () => {
     const strip = { ...p, duck: 0, room: -60, echo: -60 };
     const made = song({ bpm: 60, key: "a minor", players: { x: strip } }, function* () { yield { bars: 1, heat: 0.7, x: notes`1:4` }; });
     const [L] = played(made, 2);
-    // The fundamental, by the strongest of sines a few cents apart.
-    const want = 440 * 2 ** (p.octave - 4);
+    // Clipping mixes the stiff string’s partials into the fundamental. Fit the next two together instead.
+    const want = 440 * 2 ** (p.octave - 4), torn = name === "riff" || name === "guitar lead", partials = torn ? [2, 3] : [1];
     let [best, at] = [0, 0];
     for (let c = -60; c <= 60; c += 2) {
-      const w = (2 * Math.PI * want * 2 ** (c / 1200)) / RATE;
-      let [a, b] = [0, 0];
-      for (let i = 12000; i < 84000; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - 12000)) / 72000); a += L[i] * Math.cos(w * i) * h; b += L[i] * Math.sin(w * i) * h; }
-      if (a * a + b * b > best) [best, at] = [a * a + b * b, c];
+      let power = 0;
+      for (const k of partials) {
+        const w = (2 * Math.PI * k * want * 2 ** (c / 1200)) / RATE;
+        let [a, b] = [0, 0];
+        for (let i = 12000; i < 84000; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - 12000)) / 72000); a += L[i] * Math.cos(w * i) * h; b += L[i] * Math.sin(w * i) * h; }
+        power += a * a + b * b;
+      }
+      if (power > best) [best, at] = [power, c];
     }
-    assert.ok(Math.abs(at) <= 10, `${name} is ${at} cents off`);
+    assert.ok(Math.abs(at) <= (torn ? 6 : 10), `${name} is ${at} cents off`);
   }
 });
 
@@ -184,6 +188,17 @@ test("a wobble's mouth turns as often as it is asked", () => {
 test("the page has every file a song imports", async () => {
   const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8"), files = await sources(read);
   for (const { file } of SONGS) for (const [, path] of (await read(`songs/${file}.js`)).matchAll(/\bfrom\s*["']\.\.\/([^"']+)["']/g)) assert.ok(path in files, `${file} imports ${path}`);
+});
+
+test("no file needs itself by way of others: the page makes each from those it needs, and would never begin", async () => {
+  const files = await sources((path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8")), done = new Set();
+  const made = (path, way = []) => {
+    assert.ok(!way.includes(path), [...way, path].join(" needs "));
+    if (done.has(path)) return;
+    for (const [, to] of files[path].matchAll(/^\s*(?:import|export)\b[^"';]*?\bfrom\s*["'](\.[^"']+)["']/gm)) made(new URL(to, `http://x/${path}`).pathname.slice(1), [...way, path]);
+    done.add(path);
+  };
+  for (const path of Object.keys(files)) made(path);
 });
 
 test("a place gone to sounds as when it is played to", () => Promise.all(GENRES.map(async (g) => {

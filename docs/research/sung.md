@@ -18,6 +18,9 @@ zenodo.org/records/1193957, CC BY 4.0), the shriek and the growl to EMVD (CC BY
 - **D. Klatt (1980), Software for a cascade/parallel formant synthesizer**, JASA 67. [PDF](https://www.fon.hum.uva.nl/david/ma_ssp/doc/Klatt-1980-JAS000971.pdf).
   Tables of where formants aim for each English vowel and consonant, how wide they are, and how each burst and hiss is spread; a nasal is best made by its murmur and by the vowel beside it being nasal too; noise in v and z comes and goes with the folds.
   *Not used yet:* our consonants aim where we guessed; tried with his numbers, they came nearer to sung words by a first measure, but were never proved.
+- **D. H. Klatt, L. C. Klatt (1990), Analysis, synthesis, and perception of voice quality variations among female and male talkers**, JASA 87.
+  Open-glottis tracheal coupling in breathy and whispered voice widens B1 toward 400 Hz (and higher formant bandwidths), steepens spectral tilt by 15–20 dB at 3 kHz (open quotient ~75%), and suppresses upper-formant ringing.
+  *Used:* breathiness-scaled formant bandwidth widening (`WIDE_OPEN`), steeper LF `Rd`, collar suppression, disabled `R1:f0` tuning in whisper, and separate voiced/noise live RMS leveling.
 - **L. Bailly, N. Henrich, X. Pelorson (2010), Vocal fold and ventricular fold vibration in period-doubling phonation**, JASA 127. [hal-00481069](https://hal.science/hal-00481069).
   Filmed at 2000 frames a second: in a growl like Tuvan or Tibetan low voices the false folds meet once in two pulses, out of step with the true ones, and the pitch heard is theirs, an octave down.
   *Used:* see the next.
@@ -27,9 +30,17 @@ zenodo.org/records/1193957, CC BY 4.0), the shriek and the growl to EMVD (CC BY
 - **C. Bergevin and others (2020), Overtone focusing in biphonic Tuvan throat singing**, eLife 9. [doi.org/10.7554/eLife.50476](https://doi.org/10.7554/eLife.50476).
   The whistle is not a second source: the second and third formants merge at 1.5 to 2 kHz, within 40 to 60 ms.
   *Used:* the overtone monk; its recordings (CC0) are what he is held to.
+- **H. Nomura, T. Funada (2007), Effects of the false vocal folds on sound generation by an unsteady glottal jet**, Acoust. Sci. & Tech. 28. [doi.org/10.1250/ast.28.403](https://doi.org/10.1250/ast.28.403).
+  Impingement of the glottal jet on adducted false vocal folds generates broadband supraglottal turbulence upstream of the vocal tract.
+  *Used:* bandpass false-fold jet turbulence injected before the five formants in screams.
 - **O. Nieto (2008), Voice transformations for extreme vocal effects**, thesis, UPF. [zenodo.org/records/3744705](https://zenodo.org/records/3744705).
-  Rough voices are pulses in groups: two in a rattle, three in a growl, two to five at random in distortion; in a grunt the pitch is all but gone under noise.
-  *Used:* false folds closing on every second pulse; breath torn by them. *Not used:* every third.
+  Rough voices are pulses in groups: two in a rattle, three in a growl, two to five at random in fry/distortion; a lowered larynx stretches a growl's tract to 80–85% of modal formant frequencies.
+  *Used:* per-period macropulse grouping (`[2,3]` shriek, `[2,5]` fry, `[3,4]` growl) and `size: 1.22` lowered-larynx growl tract.
+- **S. R. Moisik, J. H. Esling (2010), Examining the acoustic contributions of the epilaryngeal tube**; **T. Yoshinaga, Z. Zhang (2025)**, JASA 157 [PMC11968131](https://pmc.ncbi.nlm.nih.gov/articles/PMC11968131/).
+  Epilaryngeal constriction shapes a 2.5–3.5 kHz resonance that cuts through dense mixes. *Used:* per-scream epilaryngeal collar.
+- **P. Arias and others (2020), ANGUS**, PLOS ONE / IRCAM (MIT). [forumnet.ircam.fr/product/angus](http://forumnet.ircam.fr/product/angus).
+  High-passing amplitude-modulated subharmonic sidebands above `4*f0` adds crisp vocal roughness without muddy low-end rumble.
+  *Used:* second-order HPF at `clamp(4 * f0, 600, 3200)` Hz before pre-tract clipping in screams.
 - **M. Tailleur and others (2024), EMVD dataset**. [arXiv 2406.17732](https://arxiv.org/abs/2406.17732), recordings CC BY 4.0.
   27 singers, clear and in four distorted techniques; the partials of the clear voice are wholly altered in the others.
   *Used:* shriek and growl are fitted to the odd-numbered singers and judged by the even ones, as far off as this (dB; one of those from the nearest other: 7.8 and 7.4): shriek 12.0 before, 10.8 now; growl 11.1 before and now. In how rough, how noisy and how bright they are: shriek 15.3 off before, 9.9 now; growl 15.0 before, 10.9 now. (The fit's own run gave the shriek 7.9. Since then its numbers were rounded and the false folds' clock mended; which of them moved it was not measured apart. Either sends a scream down another course of chances, so part of the 7.9 was luck.)
