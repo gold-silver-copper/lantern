@@ -2,8 +2,7 @@
 // would, and keeps the best. They write notation, so that a page can show it.
 
 import { q } from "./time.js";
-import { chordAt, hits, noted, notes, onto, rest, riff } from "./phrase.js";
-
+import { chordAt, hits, notes, riff } from "./phrase.js";
 
 /** The best of so many by how good each is said to be. */
 export function best(times, make, good) {
@@ -26,59 +25,6 @@ export const RHYTHMS = {
   sparse: [[3 / 2, 1 / 2, 1, -1], [-1, 1, 1, -1], [3 / 4, 3 / 4, 3 / 2, -1], [1 / 2, 1 / 2, -1, 1, -1], [2, -2], [1, -1 / 2, 3 / 2, -1], [-1 / 2, 1 / 2, 1 / 2, 3 / 2, -1]],
   quick: [[1 / 2, 1 / 2, 1 / 2, 1 / 2, 1, 1], [3 / 4, 3 / 4, 1 / 2, 1, 1], [1 / 2, 1 / 4, 1 / 4, 1, 1 / 2, 1 / 2, 1], [3 / 4, 3 / 4, 1 / 2, 3 / 4, 3 / 4, 1 / 2], [1, 1 / 2, 1 / 2, 1 / 2, 1 / 2, 1]],
 };
-
-/**
- * A tune over chords. Two bars are thought of and said again as the chords ask;
- * two others answer; it has one highest place, late, and comes home.
- */
-export function tune(rand, way, { rhythms = RHYTHMS.sung, middle = 5, form = rand.pick("aaba", "abab", "abac", "aabc"), leap = 0.22, home = 1, times = 60, meter = 4 } = {}) {
-  const line = () => {
-    const thought = {};
-    const out = [];
-    [...form].forEach((name, unit) => {
-      thought[name] ??= [0, 1].map(() => {
-        const rhythm = rand.pick(rhythms);
-        return { rhythm, goes: rhythm.map(() => (rand.chance(leap) ? rand.pick(-4, -3, 3, 4) : rand.pick(-2, -1, -1, 1, 1, 2))), from: rand.pick(-2, 0, 0, 2) };
-      });
-      const lift = [0, rand.pick(0, 1), 2, rand.pick(0, 1)][unit] ?? 0;
-      thought[name].forEach(({ rhythm, goes, from }, half) => {
-        const bar = 2 * unit + half;
-        const last = bar === 2 * form.length - 1;
-        let beat = 0;
-        let at = onto(middle + from + lift, chordAt(way, meter * bar));
-        const said = last ? (rhythm.length > 3 && rand.chance(0.6) ? [rhythm[0], meter - Math.abs(rhythm[0])] : [meter - 1, -1]) : rhythm;
-        said.forEach((long, i) => {
-          if (long < 0) { out.push({ bar, beat, long: -long }); beat -= long; return; }
-          if (i) at += goes[i] ?? 0;
-          // What is leant on is of the chord; what goes by need not be.
-          if (beat % 2 === 0 || long >= 1.5) at = onto(at, chordAt(way, meter * bar + beat));
-          if (last && i === said.findLastIndex((x) => x > 0)) at = onto(at, [home]);
-          out.push({ bar, beat, long, degree: at });
-          beat += long;
-        });
-      });
-    });
-    return out;
-  };
-  const good = (all) => {
-    const sung = all.filter((n) => n.degree !== undefined);
-    const d = sung.map((n) => n.degree);
-    const [low, high] = [Math.min(...d), Math.max(...d)];
-    const goes = steps(d);
-    const peak = sung.filter((n) => n.degree === high);
-    let x = 0;
-    x -= 3 * Math.max(0, high - low - 9) + 3 * Math.max(0, 5 - (high - low));
-    x -= 2.5 * (peak.length - 1) + (peak[0].bar < form.length ? 4 : 0);
-    x -= 14 * Math.max(0, goes.filter((s) => s === 0).length / goes.length - 0.18);
-    x -= 1.5 * goes.filter((s) => Math.abs(s) > 5).length;
-    // A leap is made good by a step back.
-    goes.forEach((s, i) => { if (Math.abs(s) >= 3 && i + 1 < goes.length) x += Math.sign(goes[i + 1]) === -Math.sign(s) && Math.abs(goes[i + 1]) <= 2 ? 1 : -1.5; });
-    x += Math.min(7, new Set(d).size) - Math.abs(d.reduce((a, b) => a + b) / d.length - middle);
-    return x;
-  };
-  const kept = best(times, line, good);
-  return noted(Array.from({ length: 2 * form.length }, (_, b) => kept.filter((n) => n.bar === b)), meter);
-}
 
 /** Where a tune holds its breath, a few quick notes of the chord. */
 export function answers(rand, sung, way, { step = 1 / 4, up = 7 } = {}) {
@@ -170,38 +116,9 @@ export function riffs(rand, { long = rand.pick(5, 6, 7, 9, 10, 11, 13), air = 0.
   return riff(`${three.replace(/(.{16})/g, "$1 ")}${end}`);
 }
 
+/** A stroke is as long as a stroke, whatever it goes with. */
+const STROKE = q(1 / 4);
 /** The feet of a riff: a kick wherever the low string is struck. */
-export const stomped = (line) => line.map(({ at, dur, src, degree, semis = 0, vel }) => (degree === undefined || semis > 12 ? null : { at, dur, src, hit: "kick", vel: Math.max(0.6, vel) }));
+export const stomped = (line) => line.map(({ at, src, degree, semis = 0, vel }) => (degree === undefined || semis > 12 ? null : { at, dur: STROKE, src, hit: "kick", vel: Math.max(0.6, vel) }));
 /** The kick strikes where a bass is struck hard. */
-export const kicked = (line) => line.filter((e) => e.hard).map(({ at, dur, src }) => ({ at, dur, src, hit: "kick", vel: 0.95 }));
-
-/** Turns taken: `trade(["a", x], ["b", y])` is a line for each, silent while another has it. */
-export function trade(...turns) {
-  const names = [...new Set(turns.map(([w]) => w))];
-  return Object.fromEntries(names.map((name) => {
-    let at = q(0);
-    const events = [];
-    for (const [who, said] of turns) {
-      if (who === name) for (const e of said.events) events.push({ ...e, at: e.at.plus(at) });
-      at = at.plus(said.len);
-    }
-    return [name, rest(at).and(events)];
-  }));
-}
-
-/** How a growl says two beats: rhythms, and what its mouth does on each. */
-const SAID = {
-  long: ["{}:2*{w}", "{}:3/2*{w} {}:1/2@bite", "{}:1*{w} {}:1*{v}"],
-  stabs: ["{}:1/2@bite {}:1/2@bite {}:1*{w}", "{}:1/4@bite -:1/4 {}:1/4@bite -:1/4 {}:1*{v}", "{}:3/4@fall {}:3/4@fall {}:1/2@bite", "{}:1/2@rise -:1/2 {}:1/2@bite {}:1/2@bite"],
-  thirds: ["{}:2/3@bite {}:2/3@bite {}:2/3@bite", "{}:1/3@bite {}:1/3@bite {}:1/3@bite {}:1*{v}"],
-  holes: ["{}:1/2@bite -:3/2", "-:1/2 {}:1/2@bite -:1/2 {}:1/2@fall", "{}:1@fall -:1", "-:1 {}:1@rise"],
-  drops: ["{}:2*{w}>-12", "{}:1/2@bite {}:3/2*{v}>-7", "{}:1@rise {}:1>-12"],
-};
-/** Two beats of growl on degrees of its own. */
-export function said(rand, kinds = ["long", "stabs"], { low = ["1"], also = ["1'", "3", "5", "7,"], turn = [2, 3, 4, 6] } = {}) {
-  let i = 0;
-  const text = rand.pick(SAID[rand.pick(kinds)])
-    .replaceAll("{w}", () => rand.pick(turn)).replaceAll("{v}", () => rand.pick(4, 6, 8, 8))
-    .replaceAll("{}", () => (i++ === 0 || rand.chance(0.6) ? low[0] : rand.pick(also)));
-  return notes(text);
-}
+export const kicked = (line) => line.filter((e) => e.hard).map(({ at, src }) => ({ at, dur: STROKE, src, hit: "kick", vel: 0.95 }));

@@ -38,13 +38,14 @@ in the player's file says what its numbers rest on.
     const beat  = hits({ kick: "x---x---" });      // a sixteenth a character
     const chug  = riff("0--.xx.0-.x.3---");  // frets of the lowest string; x is muted
     const loop  = tape(beat, "break");             // the beat as a recording, to be cut
+    const cuts  = cut(loop, "ab cd a2b g8/_");     // an eighth a letter
 
     theme.mirror(3).late(1 / 2)                    // edits give new phrases
     join(loop.slices(8).map((cut, i) => (i % 3 ? cut : cut.reverse())))
 
 A song names its players and yields its sections; a phrase goes round until its
 section is over. `hits`, `notes` and the rest are described in
-`music/phrase.js`, what writes tunes, riffs, hats and 808s in
+`music/phrase.js`, what writes riffs, hats and 808s in
 `music/compose.js`, the players in `players/`. A player of your own is
 `player(({ rate, bpm }) => ({ note(event), run(L, R, from, to) }), strip)`.
 
@@ -70,11 +71,18 @@ On the left the section that is heard, written out as code: who plays, and the
 lines they play, whatever wrote them. Each character lights in its player's
 colour as it is played. What is struck hard throws a few sparks, a wobble's
 light opens and shuts as its filter does, and under what is held runs the sound
-of whoever holds it. On the right is the song's own file, to be changed.
+of whoever holds it. On the right are its texts, to be changed. `This song` is the
+song of that number, written out as a file of its own: who plays, every line,
+every section. `The genre` is the program that writes them all. Between them, where a
+genre has them, stand `Its rules`: what may become of a line, `x → then(x, turn(x))`,
+and how it went; a rule changed or taken away writes the song anew. What plays is
+the text that is shown, and `music/written.js` writes it: each piece of notation
+is read again as it is written, and has to give back the very events.
 
 ## Checking
 
     npm test              # what has to be true of every song and player
+    node test/written.js 1-100 trap  # songs written out as text are the same songs
     npm run like bowed    # how near an instrument is to recordings of real ones
     npm run test:browser  # in a Firefox without a window
     npm run bench         # work for each second of music, in Node

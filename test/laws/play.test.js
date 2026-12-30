@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, join, notes, stack } from "../../music/phrase.js";
+import { BEATS } from "../../music/groove.js";
 import { MEANS, performed } from "../../music/play.js";
 import { random } from "../../music/random.js";
 import { perform, song, write } from "../../music/song.js";
@@ -12,7 +13,7 @@ import { SONGS } from "../../songs/index.js";
 const { violin } = PLAYERS, untaught = PLAYERS.player(() => ({ note() {}, run() {} }));
 
 /** One of each family that says what it can do. */
-const TAUGHT = Object.fromEntries(Object.entries(PLAYERS).filter(([name]) => !["player", "Poly"].includes(name)).map(([name, make]) => [name, name === "guitar" ? make("lead") : make()])
+const TAUGHT = Object.fromEntries(Object.entries(PLAYERS).filter(([name]) => !["player", "Poly"].includes(name)).map(([name, make]) => [name, name === "guitar" ? make("lead") : make()]).concat([["a riff's guitar", PLAYERS.guitar("black")]])
   .filter(([, { can }], i, all) => can && all.findIndex(([, other]) => other.can === can) === i));
 const GENRES = SONGS.filter((x) => x.numbered).map((x) => x.file);
 const one = (x, line, more = {}) => perform(song({ bpm: 120, players: { x } }, function* () { yield { bars: 2, x: line, ...more }; }));
@@ -110,6 +111,16 @@ test("there is no gesture that no song asks for, and no meaning that nobody mean
       for (const e of events) for (const [name, { can }] of Object.entries(TAUGHT)) if (made.players[players[e.p]].can === can) for (const g of Object.keys(e.how ?? {})) if (e.how[g].points.some((p) => Math.abs(p) > 0.3)) asked.get(name).add(g);
     }
   }
-  for (const [name, x] of Object.entries(TAUGHT)) assert.deepEqual([...asked.get(name)].sort(), gestures(x).sort(), name);
-  assert.deepEqual([...meant].sort(), Object.keys(MEANS).sort());
+  // (All of them told at once.)
+  const never = Object.entries(TAUGHT).map(([name, x]) => [name, gestures(x).filter((g) => !asked.get(name).has(g))]).filter(([, all]) => all.length);
+  assert.deepEqual(Object.fromEntries(never), {}, never.map(([name, all]) => `${name}: ${all.join(", ")}`).join("; "));
+  assert.deepEqual([...meant].sort(), Object.keys({ ...MEANS, ...BEATS }).sort());
+});
+
+test("a note that a rule has pressed to nothing is not played, and hurts nobody", () => {
+  const line = notes`5:1 6:1 1:2`.means("sings"), pressed = line.map((e) => (e.degree === 6 ? { ...e, dur: e.dur.times(0) } : e));
+  const { events } = perform({ ...song({ players: { x: violin() } }, function* () { yield { bars: 1, x: pressed }; }), seed: "x/1" });
+  assert.equal(events.length, 2);
+  for (const e of events) for (const { from, to } of Object.values(e.how)) assert.ok(from >= 0 && to <= 1);
+  assert.equal(notes`5:4`.slice(2, 2).events.length, 0);
 });

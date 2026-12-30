@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hits, notes, random } from "../../music/index.js";
 import { around, friction, heels, loom, ornate, parallels, pitches, sequence, spelt, subject, suspended } from "../../music/counterpoint.js";
-import { air, counted, ground, leading, omen, stepped } from "../../music/old.js";
+import { air, counted, ground, leading, omen } from "../../music/old.js";
 import { perform, write } from "../../music/song.js";
 
 const GENRES = ["baroque", "dungeon-synth", "witch-house"], mod = (x, n) => ((x % n) + n) % n;
@@ -27,11 +27,10 @@ test("an omen is eight bars and leaves silence", () => {
   }
 });
 
-test("chords under a tune are none of them diminished where another would do, and a bass keeps their time", () => {
+test("chords under a tune are none of them diminished where another would do", () => {
   for (let n = 1; n <= 50; n++) {
     const way = ground(air(random(n)), "minor", 4);
     assert.ok(way.events.filter((c) => c.chord[0] === 2).length <= 1, `air ${n}`);
-    for (const says of ["1-5>", "1.5.1.5>", "1->-"]) { const low = stepped(way, says, 4); assert.ok(low.len.is(way.len)); assert.equal(low.events[0].degree, way.events[0].chord[0] > 6 ? way.events[0].chord[0] - 7 : way.events[0].chord[0]); }
   }
 });
 

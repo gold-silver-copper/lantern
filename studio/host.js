@@ -2,9 +2,10 @@
 // hands their ports to the worklet, and lets a new one take over on a bar.
 
 import { RATE, barOf } from "../engine/bars.js";
+import { SONGS } from "../songs/index.js";
 
-/** What a song's thread begins with, and what a song may import: the rest is what they import. */
-const ROOTS = ["engine/worker.js", "music/index.js", "music/club.js", "music/cut.js", "music/heavy.js", "music/old.js", "players/index.js"];
+/** What a song's thread begins with, and the songs there are: a song may import whatever these do. */
+const ROOTS = ["engine/worker.js", "music/index.js", "players/index.js", ...SONGS.map(({ file }) => `songs/${file}.js`)];
 
 const load = async (path) => {
   const answer = await fetch(path);
@@ -26,11 +27,15 @@ export async function sources(read = load) {
 }
 /** Seconds a version may go without a word before it is ended. */
 const PATIENCE = 5;
+/** The most characters a song may have that is written out. */
+const LONGEST = 400000;
 /** Seconds before a bar that a version is asked to be ready for it. */
 const MARGIN = 0.6;
 
 const text = (x, most) => String(x ?? "").slice(0, most);
 const number = (x, a, b) => (typeof x === "number" && x >= a && x <= b ? x : a);
+/** Whether something may be shown as it is: a text with nothing in it that cannot be seen. */
+const readable = (x) => typeof x === "string" && x.length <= LONGEST && !/[^\n -~\u00a0-\u{10ffff}]/u.test(x);
 const list = (x, most) => (Array.isArray(x) ? x : []).slice(0, most);
 
 /** A score as it came out of the sandbox, held to what a page can bear. */
@@ -40,7 +45,7 @@ function checked(v) {
   return {
     title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 24), frames, at,
     players: list(v.players, 16).map((p) => text(p, 24)), tapes: list(v.tapes, 16).filter(Number.isInteger),
-    texts: list(v.texts, 2000).map((t) => text(t, 4000)), lit: list(v.lit, 400000).filter((r) => Array.isArray(r) && r.length === 8),
+    texts: list(v.texts, 2000).map((t) => text(t, 4000)), by: list(v.by, 2000).map((t) => text(t, 12)), lit: list(v.lit, 400000).filter((r) => Array.isArray(r) && r.length === 8),
     sections: list(v.sections, 128).map((s) => ({ name: text(s.name, 40), bar: number(s.bar, 0, 512), bars: number(s.bars, 1, 512), heat: number(s.heat, 0, 1) })),
   };
 }
@@ -82,11 +87,11 @@ export class Host {
     if (this.coming?.score) this.begin(this.coming);
   }
 
-  /** A song in a worker of its own: `on` hears what it says until it is closed. */
-  run(name, code, seed, on) {
+  /** A song in a worker of its own: `on` hears what it says until it is closed. It plays, or `writes` its texts; `rules` are a text too. */
+  run(name, code, seed, on, { writes = false, rules = "" } = {}) {
     const id = this.next++, { port1: port, port2 } = new MessageChannel();
     port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed }, "*", [port2]);
+    this.sandbox.postMessage({ id, name, code, seed, writes, rules }, "*", [port2]);
     return {
       id,
       begin: (begin, sound, trace) => port.postMessage({ begin, trace }, [sound]),
@@ -94,13 +99,45 @@ export class Host {
     };
   }
 
-  /** Opens a version of a song. `keep` has it take over at a bar of what is heard. */
-  open(name, code, seed, { keep = false, bar = 0 } = {}) {
+  /**
+   * The song that a program writes for a seed, as `{ text, rules }`: the text of a file of its own, and that of
+   * the rules it was written by, or "" where its genre has none to show. Given `rules` it goes by those. The texts come
+   * out of the sandbox: they are shown, and run there like any other.
+   */
+  async write(name, code, seed, rules) {
+    let song, timer;
+    try {
+      return await new Promise((done, no) => {
+        song = this.run(name, code, seed, (m) => {
+          if (m.fault !== undefined) no(Object.assign(new Error(text(m.fault, 500)), { line: Number.isInteger(m.line) ? m.line : null }));
+          else if (![m.text, m.rules].every(readable)) no(new Error("what it wrote is no text of a song"));
+          else done({ text: m.text, rules: m.rules });
+        }, { writes: true, rules });
+        // (Nobody waits for it: the song plays meanwhile.)
+        timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
+      });
+    } finally { clearTimeout(timer); song?.close(); }
+  }
+
+  /** What a page is told of a song, without a sound of it. */
+  async look(name, code, seed) {
+    let song, timer;
+    try {
+      return await new Promise((done, no) => {
+        song = this.run(name, code, seed, (m) => { if (m.score) try { done(checked(m.score)); } catch (e) { no(e); } else if (m.fault !== undefined) no(new Error(text(m.fault, 500))); });
+        timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
+      });
+    } finally { clearTimeout(timer); song?.close(); }
+  }
+
+  /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard; `rules` are those its genre is to go by. */
+  open(name, code, seed, { keep = false, bar = 0, rules = "" } = {}) {
     if (this.coming) this.close(this.coming);
     const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, timer: 0 };
-    v.song = this.run(name, code, seed, (m) => this.heard(v, m));
+    v.song = this.run(name, code, seed, (m) => this.heard(v, m), { rules });
     this.coming = v;
     this.watch(v, "it never finished writing: is there a loop without an end?");
+    return v;
   }
 
   watch(v, why) {

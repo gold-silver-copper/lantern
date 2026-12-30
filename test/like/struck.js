@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as play from "../../players/struck.js";
+import { pedalled } from "../laws/heard.js";
 import { vcsl } from "./keys.js";
 
 /** A recording of Iowa's by its path under their percussion of 2014 (or `old`, before it). */
@@ -51,10 +52,10 @@ const rows = [
     ...await kit("Marimba", ["F1", "C2", "F3", "C4", "F5", "C6"], (n) => `Marimba_hit_Outrigger_${n}_loud_01.wav`, 0.9),
     ...await lab(["F2", "C3", "F4", "C5", "F6", "C7"], (n) => `Marimba/Marimba.yarn.ff.${n}.stereo.aif`, 0.95)] },
   { name: "marimba soft", player: play.marimba(), struck: true, refs: await kit("Marimba", ["C2", "G2", "C4", "G4", "C6"], (n) => `Marimba_hit_Outrigger_${n}_soft_01.wav`, 0.3) },
-  { name: "vibraphone", player: play.vibraphone({ motor: 0, pedal: true }), struck: true, refs: [
+  { name: "vibraphone", player: pedalled(play.vibraphone({ motor: 0 })), struck: true, refs: [
     ...await kit("Vibraphone/Hard Mallets", ["F2", "C3", "E3", "F4", "C5", "E5"], (n) => `Vibes_hard_${n}_v3_rr1_Main.wav`, 0.9),
     ...await lab(["F3", "C4", "Gb4", "F5", "C6", "F6"], (n) => `Vibraphone/Vibraphone.sustain.ff.${n}.stereo.aif`, 0.95)] },
-  { name: "vibraphone soft", player: play.vibraphone({ motor: 0, pedal: true }), struck: true, refs: await kit("Vibraphone/Soft Mallets", ["C3", "E3", "F4", "C5", "E5"], (n) => `Vibes_soft_${n}_v1_rr${n === "C3" || n === "E3" ? 2 : 1}_Main.wav`, 0.3) },
+  { name: "vibraphone soft", player: pedalled(play.vibraphone({ motor: 0 })), struck: true, refs: await kit("Vibraphone/Soft Mallets", ["C3", "E3", "F4", "C5", "E5"], (n) => `Vibes_soft_${n}_v1_rr${n === "C3" || n === "E3" ? 2 : 1}_Main.wav`, 0.3) },
   { name: "glockenspiel", player: play.glockenspiel(), struck: true, refs: [
     ...await kit("Glockenspiel", ["G4", "C5", "G5", "C6", "G6", "C7"], (n) => `glock_medium_${n}_01.wav`, 0.7),
     ...await lab(["G5", "C6", "G6", "C7", "G7", "C8"], (n) => `Bells/bells.plastic.ff.${n}.stereo.aif`, 0.9)] },

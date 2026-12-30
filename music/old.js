@@ -1,9 +1,9 @@
-// What the old genres share: tunes for a voice, how they are told again, how
-// they are played, and how one scene of a song becomes the next.
+// What the old genres share: tunes for a voice, what goes with them, and how one
+// scene of a song becomes the next.
 
 import { best, steps } from "./compose.js";
 import { against, around, rows, under, written } from "./counterpoint.js";
-import { Phrase, chordAt, hits, inBars, join, noted, phrase, rest } from "./phrase.js";
+import { Phrase, chordAt, hits, inBars, join, noted, rest } from "./phrase.js";
 import { readKey } from "./song.js";
 import { mod, q } from "./time.js";
 
@@ -77,22 +77,7 @@ export function omen(rand, { quick = false } = {}) {
   return inBars(4).notes(`${one} | ${open} | ${one} | ${home}`);
 }
 
-// ---- Playing ----
-
-/** With what a hand adds that has played it for years: a note struck from the one over it, a turn before it moves on, a run where it leaps. */
-export function graced(rand, line, much = 0.5) {
-  const ways = (e, next) => {
-    const long = Number(e.dur), goes = next ? next.degree - e.degree : 0, to = Math.sign(goes);
-    if (long < 1 || !rand.chance(much)) return [[0, long]];
-    if (Math.abs(goes) >= 3 && Math.abs(goes) <= 5) return [[0, long - 1 / 2], [to, 1 / 4], [2 * to, 1 / 4]];
-    if (long >= 3 / 2 && rand.chance(0.5)) return [[0, long - 3 / 4], [1, 1 / 4], [0, 1 / 4], [-1, 1 / 4]];
-    return rand.chance(0.5) ? [[1, 1 / 8], [0, long - 1 / 8]] : [[0, 1 / 8], [1, 1 / 8], [0, long - 1 / 4]];
-  };
-  return phrase(line.events.flatMap((e, i, all) => {
-    let at = e.at;
-    return ways(e, all[i + 1]).map(([d, long], k) => { const one = { ...e, at, dur: q(long), degree: e.degree + d, vel: e.vel * (k ? 0.88 : 1) }; at = at.plus(long); return one; });
-  }), line.len);
-}
+// ---- With a tune ----
 
 /** What is held in a bar, over what goes by. */
 export const bones = (line, meter) => join(line.bars(meter).map((bar) => {
@@ -139,28 +124,6 @@ export function ground(tune, mode, meter, { more = {}, each = meter, last = [1] 
   for (let d = 0; d < 7; d++) if (mod(scale[(d + 4) % 7] - scale[d], 12) !== 7) taste[d + 1] = 2.5;
   for (const [d, x] of Object.entries(more)) taste[d] = (taste[d] ?? 0) + x;
   return under(tune, { each, meter, last, taste });
-}
-
-/**
- * What a low player makes of the chords, so many characters a bar: `1`, `3`, `5`,
- * `8` of the chord, `>` the step under the next one's root, `-` goes on, `.` is
- * silent: `stepped(way, "1-5>", 4)`.
- */
-export function stepped(way, says, meter) {
-  const step = q(meter).over(says.length), len = Number(way.len);
-  const root = (at) => { const [r] = chordAt(way, at); return r > 6 ? r - 7 : r; };
-  const events = [];
-  let last = null;
-  for (let k = 0; k < (len / meter) * says.length; k++) {
-    const at = step.times(k), i = k % says.length, c = says[i];
-    if (c === ".") last = null;
-    else if (c === "-") { if (last) last.dur = last.dur.plus(step); }
-    else {
-      const degree = c === ">" ? root(Number(at.plus(step))) - 1 : root(Number(at)) + Number(c) - 1;
-      events.push(last = { at, dur: step, degree, vel: i ? 0.66 : 0.8, src: { text: says, from: i, to: i + 1 } });
-    }
-  }
-  return phrase(events, way.len);
 }
 
 /** Four bars of a beat by somebody who counts them: the last beat of the fourth is another. */

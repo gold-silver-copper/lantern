@@ -14,6 +14,13 @@ import { Q, ZERO, q, least, mod, most } from "./time.js";
 /** The most events one phrase may hold: a loop gone wrong is told, not waited for. */
 const MOST = 50000;
 
+const near = (x, parts) => Math.round(x * parts) / parts;
+/** An event no finer than it can be written down. */
+const plain = (e) => ({
+  ...e, vel: near(e.vel, 100), ...(e.rate !== undefined && { rate: 2 ** (Math.round(1200 * Math.log2(e.rate)) / 1200) }), ...(e.tape && { from: near(e.from, 960) }),
+  ...(e.how && { how: Object.fromEntries(Object.entries(e.how).map(([name, { points, from, to }]) => [name, { points, from: near(from, 1e6), to: near(to, 1e6) }])) }),
+});
+
 /** An event from `a` to `b` of the way through it, its gestures with it: what is cut in two is played as it would have been. */
 export const part = (e, a, b) => (e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).map(([name, { points, from, to }]) => [name, { points, from: from + (to - from) * a, to: from + (to - from) * b }])) } : e);
 
@@ -32,6 +39,8 @@ export class Phrase {
   }
   filter(f) { return new Phrase(this.events.filter(f), this.len); }
   with(more) { return this.map((e) => ({ ...e, ...more })); }
+  /** As it is heard, and can be written down: in order, how hard in hundredths, how high in cents, a place on a tape in 960ths of a beat; what lasts no time is not heard. */
+  plain() { return new Phrase(this.events.filter((e) => e.dur > 0).map(plain).sort((a, b) => a.at - b.at), this.len); }
 
   // ---- Time ----
   late(beats) { return this.map((e) => ({ ...e, at: e.at.plus(beats) })).lasting(this.len.plus(beats)); }
@@ -43,7 +52,7 @@ export class Phrase {
     const events = [];
     for (const e of this.events) {
       const end = e.at.plus(e.dur);
-      if (e.at >= to || end <= from || (e.hit && e.at < from)) continue;
+      if (from >= to || e.at >= to || end <= from || (e.hit && e.at < from)) continue;
       const [a, b] = [most(e.at, from), least(end, to)];
       const cut = { ...(e.hit ? e : part(e, (a - e.at) / e.dur, (b - e.at) / e.dur)), at: a.minus(from), dur: e.hit ? e.dur : b.minus(a) };
       if (e.tape) cut.from = e.from + (e.rate / (e.slow ?? 1)) * (e.rev ? end - b : a - e.at);
@@ -84,7 +93,7 @@ export class Phrase {
       ...part(e, 1, 0),
       at: most(this.len.minus(e.at).minus(e.dur), ZERO),
       ...((e.tape || e.hit) && { rev: !e.rev }),
-    }));
+    })).and([]);
   }
 
   // ---- Notes ----
@@ -96,8 +105,8 @@ export class Phrase {
   }
   /** Louder or softer, by so many times. */
   loud(k) { return this.map((e) => ({ ...e, vel: Math.min(1, e.vel * k) })); }
-  /** A hit's or a tape's speed, by so many semitones. */
-  pitch(semis) { return this.map((e) => ({ ...e, rate: (e.rate ?? 1) * 2 ** (semis / 12) })); }
+  /** A hit's or a tape's speed, by so many semitones. (A note has none: it goes `up`.) */
+  pitch(semis) { return this.map((e) => (e.hit || e.tape ? { ...e, rate: (e.rate ?? 1) * 2 ** (semis / 12) } : e)); }
   /** A tape heard through too few numbers: every so many samples one. */
   crush(n) { return this.map((e) => (e.tape ? { ...e, crush: n } : e)); }
   /** A tape so many times slower and as high as it was, by grains of so many seconds. */
@@ -186,15 +195,47 @@ const whole = (at, text, word, beats) => {
   }
 };
 
-const NOTE = /^(\^)?(-?\d+)([#b])?('+|,+)?(?::([\d./]+))?((?:!|~|>-?\d+|\*[\d./]+|@[a-z]+)*)$/;
+/** What may stand after any note or chord: its octave, its beats, and how it is played. */
+const AFTER = /('+|,+)?(?::([\d./]+))?((?:[!~_]|%\d+|>-?[\d.]+|\*[\d./]+|@[a-z]+)*)$/.source;
+const NOTE = new RegExp(`^(\\^)?(-?\\d+(?:\\+-?\\d+)*)([#b]\\d*)?${AFTER}`), CHORD = new RegExp(`^([ivIV]+)(7|9|sus2|sus4|5)?${AFTER}`);
 const REST = /^[-.](?::([\d./]+))?$/;
+
+const NUMERALS = ["i", "ii", "iii", "iv", "v", "vi", "vii"];
+const OVER = { 7: [0, 2, 4, 6], 9: [0, 2, 6, 8], sus2: [0, 1, 4], sus4: [0, 3, 4], 5: [0, 4, 7] };
+
+/** A word as an event without its time, and its beats if it says any; or nothing if it is no note. */
+function sounded(word) {
+  const [note, chord] = [NOTE.exec(word), CHORD.exec(word)];
+  if (!note && !chord) return null;
+  const [octaves, lasts, marks] = (note ?? chord).slice(note ? 4 : 3), e = {};
+  if (note) {
+    const [, over, degrees, sharp] = note, all = degrees.split("+").map(Number);
+    if (all.length > 1) e.chord = all; else [e.degree] = all;
+    if (over) e.over = true;
+    if (sharp) e.semis = (sharp[0] === "#" ? 1 : -1) * Number(sharp.slice(1) || 1);
+  } else {
+    const root = NUMERALS.indexOf(chord[1].toLowerCase()) + 1;
+    if (!root) return null;
+    e.chord = (OVER[chord[2]] ?? [0, 2, 4]).map((d) => root + d);
+  }
+  const hard = marks.includes("!"), [bend, wob, tone, vel] = [/>(-?[\d.]+)/, /\*([\d./]+)/, /@([a-z]+)/, /%(\d+)/].map((x) => x.exec(marks)?.[1]);
+  e.vel = vel ? Number(vel) / 100 : hard ? 1 : e.chord ? 0.7 : 0.75;
+  if (octaves) e.oct = octaves[0] === "'" ? octaves.length : -octaves.length;
+  if (hard) e.hard = true;
+  if (marks.includes("~")) e.slide = true;
+  if (marks.includes("_")) e.mute = true;
+  if (bend) e.bend = Number(bend);
+  if (wob) e.wob = Number(q(wob));
+  if (tone) e.tone = tone;
+  return { e, lasts };
+}
 
 /**
  * Degrees of the key: `5:3/2` lasts three halves of a beat (one if it says
- * nothing), `'` and `,` are an octave up and down, `#` and `b` a semitone.
- * `!` is struck hard, `~` slides into the next note, `>-12` bends by so many
- * semitones, `*3` wobbles three times a beat, `@bite` says how a mouth goes,
- * `^1` counts from the chord.
+ * nothing), `'` and `,` are an octave up and down, `#` and `b` a semitone (`#7`
+ * seven), `1+3+5` a chord. `!` is struck hard, `%40` so hard of a hundred, `~`
+ * slides into the next note, `_` is muted, `>-12` bends by so many semitones, `*3`
+ * wobbles three times a beat, `@bite` says how a mouth goes, `^1` counts from the chord.
  * `-` is a rest; `|` has to stand on a bar.
  */
 const read = (beats) => (strings, ...values) => {
@@ -205,22 +246,10 @@ const read = (beats) => (strings, ...values) => {
     if (word === "|") { whole(at, text, word, beats); continue; }
     const silent = REST.exec(word);
     if (silent) { at = at.plus(silent[1] ?? 1); continue; }
-    const m = NOTE.exec(word);
+    const m = /^[ivIV]/.test(word) ? null : sounded(word);
     if (!m) throw new SyntaxError(`notes cannot read "${word}" in \`${text.trim()}\``);
-    const [, over, degree, sharp, octaves, lasts, marks] = m;
-    const [hard, slide] = [marks.includes("!"), marks.includes("~")];
-    const [bend, wob, tone] = [/>(-?\d+)/, /\*([\d./]+)/, /@([a-z]+)/].map((x) => x.exec(marks)?.[1]);
-    const dur = q(lasts ?? 1);
-    const e = { at, dur, degree: Number(degree), vel: hard ? 1 : 0.75, src: { text, from, to: from + word.length } };
-    if (over) e.over = true;
-    if (sharp) e.semis = sharp === "#" ? 1 : -1;
-    if (octaves) e.oct = octaves[0] === "'" ? octaves.length : -octaves.length;
-    if (hard) e.hard = true;
-    if (slide) e.slide = true;
-    if (bend) e.bend = Number(bend);
-    if (wob) e.wob = Number(q(wob));
-    if (tone) e.tone = tone;
-    events.push(e);
+    const dur = q(m.lasts ?? 1);
+    events.push({ at, dur, ...m.e, src: { by: "notes", text, from, to: from + word.length } });
     at = at.plus(dur);
   }
   return new Phrase(events, at);
@@ -241,7 +270,7 @@ export function riff(text, step = 1 / 4) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (c === " " || c === "|") continue;
-    const src = { text, from: i, to: i + 1 };
+    const src = { by: "riff", text, from: i, to: i + 1 };
     if (c === "-") { if (last) last.dur = last.dur.plus(step); }
     else if (c === ".") last = null;
     else {
@@ -259,26 +288,29 @@ export function riff(text, step = 1 / 4) {
   return new Phrase(events, at);
 }
 
-const NUMERALS = ["i", "ii", "iii", "iv", "v", "vi", "vii"];
-
-/** Chords of the key by their numerals (`i VI | iv v7`); the key says which are minor. */
+/**
+ * Chords of the key by their numerals (`i VI | iv v7`); the key says which are minor.
+ * Those of a bar share it, unless one of them says its beats: `i:3/2 -:1/2 VI:2`.
+ */
 const harmony = (beats) => (strings, ...values) => {
   const { text, found } = words(strings, values);
   const bars = [[]];
   for (const w of found) w.word === "|" ? bars.push([]) : bars.at(-1).push(w);
   const events = [];
-  bars.forEach((bar, k) => bar.forEach(({ word, from }, i) => {
-    const m = /^([ivIV]+)(7|9|sus2|sus4|5)?$/.exec(word);
-    const root = m ? NUMERALS.indexOf(m[1].toLowerCase()) + 1 : 0;
-    if (!root) throw new SyntaxError(`chords cannot read "${word}" in \`${text.trim()}\``);
-    const over = { 7: [0, 2, 4, 6], 9: [0, 2, 6, 8], sus2: [0, 1, 4], sus4: [0, 3, 4], 5: [0, 4, 7] }[m[2]] ?? [0, 2, 4];
-    const dur = q(beats).over(bar.length);
-    events.push({
-      at: q(beats).times(k).plus(dur.times(i)), dur, vel: 0.7,
-      chord: over.map((d) => root + d), src: { text, from, to: from + word.length },
-    });
-  }));
-  return new Phrase(events, q(beats).times(bars.length));
+  let at = ZERO;
+  bars.forEach((bar, k) => {
+    if (k) whole(at, text, "|", beats);
+    const timed = bar.some(({ word }) => word.includes(":")), share = q(beats).over(bar.length || 1);
+    if (!bar.length) at = at.plus(beats);
+    for (const { word, from } of bar) {
+      const silent = REST.exec(word), m = silent ? null : sounded(word);
+      if (!silent && !m?.e.chord) throw new SyntaxError(`chords cannot read "${word}" in \`${text.trim()}\``);
+      const dur = timed ? q((silent ? silent[1] : m.lasts) ?? 1) : share;
+      if (m) events.push({ at, dur, ...m.e, src: { by: "chords", text, from, to: from + word.length } });
+      at = at.plus(dur);
+    }
+  });
+  return new Phrase(events, at);
 };
 export const notes = read(4);
 export const chords = harmony(4);
@@ -303,18 +335,28 @@ const STROKES = { x: 0.72, X: 1, o: 0.34 };
 /**
  * Strokes by who is struck, a sixteenth a character: `x`, `X` hard, `o` a
  * ghost, `2` to `8` a roll of so many in that step, `-` nothing. Spaces are
- * for the eye. The shorter rows go round until the longest is over.
+ * for the eye. The shorter rows go round until the longest is over. `own` are other
+ * letters, each how hard it strikes, of a hundred, and how many semitones it is up or down:
+ * `{ a: 78, b: "40 60'2 80,3" }`; what stands apart shares the step.
  */
-export function hits(rows, step = 1 / 4) {
+export function hits(rows, step = 1 / 4, own = {}) {
   step = q(step);
   const read = Object.entries(rows).map(([hit, text]) => {
     const events = [];
     let at = ZERO;
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
-      if (c === " " || c === "|") continue;
-      const src = { text, from: i, to: i + 1 };
-      if (c in STROKES) events.push({ at, dur: step, hit, vel: STROKES[c], src });
+      if (/[\s|]/.test(c)) continue;
+      const src = { by: "hits", text, from: i, to: i + 1 };
+      if (Object.hasOwn(own, c)) {
+        const all = String(own[c]).split(" "), each = step.over(all.length);
+        all.forEach((word, k) => {
+          const m = /^(?:-|(\d+)(?:'([\d.]+)|,([\d.]+))?)$/.exec(word);
+          if (!m) throw new SyntaxError(`hits cannot read "${word}" in its letter "${c}"`);
+          const semis = Number(m[2] ?? 0) - Number(m[3] ?? 0);
+          if (m[1]) events.push({ at: at.plus(each.times(k)), dur: each, hit, vel: Number(m[1]) / 100, ...(semis && { rate: 2 ** (semis / 12) }), src });
+        });
+      } else if (c in STROKES) events.push({ at, dur: step, hit, vel: STROKES[c], src });
       else if (c >= "2" && c <= "8") {
         const each = step.over(Number(c));
         for (let k = 0; k < Number(c); k++) {
@@ -334,7 +376,7 @@ export function hits(rows, step = 1 / 4) {
  * sped up. Recorded at `bpm`, it is played as fast as the song is, and as high.
  */
 export function tape(beat, kit, { bpm = null, worn = 0.4, room = 0.3 } = {}) {
-  const reel = Object.freeze({ beat, kit, bpm, worn, room });
+  const reel = Object.freeze({ beat: beat.plain(), kit, bpm, worn: near(worn, 100), room: near(room, 100) });
   return new Phrase([{ at: ZERO, dur: beat.len, tape: reel, from: 0, rate: 1, rev: false, vel: 1 }], beat.len);
 }
 
