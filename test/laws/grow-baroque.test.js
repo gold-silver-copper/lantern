@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { notes, random } from "../../music/index.js";
-import { DIMINUTIONS, FIGURES, TRANSFORMATIONS, TURNED, aged, apart, lineage, sayable } from "../../music/baroque.js";
+import { CLOSES, DIMINUTIONS, ENDING, FIGURES, SOONER, TRANSFORMATIONS, TURNED, aged, apart, bridged, chained, lineage, sayable, voyage } from "../../music/baroque.js";
 import { around, ends, friction, lined, meeting, mended, parallels, phrased, sounding, spelt, subject } from "../../music/counterpoint.js";
 import { made, spelled } from "../../music/grow.js";
 import { perform, write } from "../../music/song.js";
@@ -63,10 +63,108 @@ test("where two lines meet is where they rub least, and what rubs is put right",
   assert.deepEqual(mended(held, [low], { scale: k.all, rests: () => k.chord(5), low: 40, high: 80 }).map((n) => n.midi), [60, 59]);
 });
 
+const KEYS = ["c minor", "f major", "bb minor", "a major", "e minor"].map((key) => around(key)), of = (n) => write(baroque, `baroque/${n}`), mod = (x, n) => ((x % n) + n) % n;
+const HUNDRED = Array.from({ length: 100 }, (_, i) => { const made = of(i + 1); return { n: i + 1, made, sections: [...made.form()], score: perform(made) }; });
+/** Songs a law fails for, all of them, by number and why. */
+const failing = (wrong, songs = HUNDRED) => songs.flatMap((s) => { const why = wrong(s); return why ? [`${s.n} (${s.score.title}): ${why}`] : []; });
+
+test("a movement knows its keys before it begins: those near by in their order, and one far off", () => {
+  for (const home of KEYS) for (let n = 1; n <= 20; n++) {
+    const { near, far } = voyage(random(n), home, 2);
+    assert.equal(new Set([home, ...near, far].map((k) => k.key)).size, 4);
+    for (const to of [...near, far]) {
+      const roots = bridged(random(n), home, to), last = home.chord(roots.at(-1));
+      assert.equal(roots.length, 5);
+      // (It leaves by a chord that both keys know, but where there is none.)
+      if (near.includes(to)) assert.ok(last.filter((p) => to.scale.includes(mod(p - to.tonic, 12))).length >= 2, `${home.key} to ${to.key} by ${roots}`);
+    }
+  }
+});
+
+test("a close is on the fifth, and only a full one keeps its word", () => {
+  const [home, to] = KEYS;
+  const kept = (steps) => steps.some((s, i) => i && s.k === home && s.root === 1 && s.bass === 1 && steps[i - 1].root === 5 && steps[i - 1].bass === 5);
+  assert.deepEqual(Object.keys(CLOSES).filter((how) => kept(CLOSES[how](home, to))), ["full"]);
+  for (const steps of [...Object.values(CLOSES), ...Object.values(ENDING)].map((f) => f(home, to))) assert.equal(steps.at(-1).root, 5);
+  for (const steps of Object.values(CLOSES).map((f) => f(home, to))) assert.equal(steps.reduce((x, s) => x + s.beats, 0), 8);
+  const [low] = ENDING.solemn(home).filter((s) => s.k !== home);
+  assert.deepEqual(low.k.chord(low.root).map((p) => mod(p - home.tonic, 12)), [1, 5, 8]);
+});
+
+/** What is wrong with a chain of two voices over roots: a bitter note that was not there before, or does not fall a step. */
+const bitter = (lines, roots, each) => lines.flatMap((line) => line.flatMap((n, i) => {
+  const over = (at) => mod(n.degree - roots[Math.floor(at / each)], 7), begins = over(n.at), held = n.long > each ? over(n.at + each) : null;
+  return [...(begins === 6 ? [`struck a seventh at ${n.at}`] : []), ...(held === 6 && line[i + 1] && line[i + 1].degree !== n.degree - 1 ? [`${n.degree} goes to ${line[i + 1].degree}`] : [])];
+}));
+test("in a chain each seventh was a third before, and falls a step to be one", () => {
+  const roots = [1, 4, 7, 3, 6, 2], lines = chained(roots, 2);
+  assert.deepEqual(bitter(lines, roots, 2), []);
+  assert.ok(lines.flat().filter((n) => n.long === 4).length >= 4);
+  assert.ok(bitter([[{ at: 0, long: 2, degree: 7 }]], roots, 2).length, "a seventh that is struck is found");
+  assert.ok(bitter([[{ at: 0, long: 4, degree: 3 }, { at: 4, long: 4, degree: 4 }]], roots, 2).length, "one that goes up is found");
+  assert.ok(SOONER.every((at, i) => i < 2 || at - SOONER[i - 1] <= SOONER[i - 1] - SOONER[i - 2]));
+});
+
+test("a life that stood still is not told twice", () => {
+  const still = [{ line: "a", by: null }, { line: "b", by: "x" }, { line: "b", by: null }, { line: "c", by: "y" }];
+  assert.deepEqual([0, 0.5, 1].map((t) => aged(still, t)), ["a", "b", "c"]);
+});
+
+/** Where all who are there come to rest at home, over its lowest note, before the last scene: the bass has fallen there from the fifth, the highest has it too, and nobody moves for a beat and a half. */
+function homecomings({ made, score }, sections = score.sections) {
+  const home = around(made.key), last = sections.at(-1).f, out = [], pc = (e) => mod(Math.round(e.midi) - home.tonic, 12), notes = score.events.filter((e) => e.midi !== undefined), long = 1.4 * score.perBeat;
+  for (const low of notes) {
+    if (low.f >= last || pc(low) || low.n < long) continue;
+    const there = notes.filter((e) => e.f < low.f + long && e.f + e.n > low.f + 0.3 * score.perBeat);
+    if (there.some((e) => e.midi < low.midi) || there.some((e) => e.f > low.f + 0.2 * score.perBeat) || there.length < 3 || !there.every((e) => [0, 3, 4, 7].includes(pc(e)))) continue;
+    const high = there.reduce((a, e) => (e.midi > a.midi ? e : a)), before = notes.filter((e) => e.p === low.p && e.f < low.f).at(-1);
+    if (!pc(high) && before && pc(before) === 7) out.push(`bar ${score.at.findLastIndex((f) => f <= low.f + 400) + 1}`);
+  }
+  return out;
+}
+test("nobody comes home before the end", () => {
+  // (A passacaglia rests once before its last bars: that is its greatest place.)
+  assert.deepEqual(failing((s) => { const found = homecomings(s); return found.length > (s.made.kind === "passacaglia" ? 1 : 0) && found.join(", "); }), []);
+  // One is planted: all the last scene is, somewhere in the middle.
+  const planted = HUNDRED.filter((s) => s.made.kind === "fugue").slice(0, 10).map((s) => { const sections = [...s.sections.slice(0, 5), s.sections.at(-1), ...s.sections.slice(5)], made = { ...s.made, *form() { yield* sections; } }; return { ...s, made, score: perform(made) }; });
+  assert.ok(failing((s) => homecomings(s).length > 0, planted).length >= 4, "those that are planted are found");
+});
+
+/** What is wrong with the way a song goes through keys: `sections` are `{ key }`. */
+function lost(home, kind, sections) {
+  const keys = sections.map((x) => x.key ?? home), been = [...new Set(keys)], fresh = keys.indexOf(been.at(-1));
+  if (been.length < 3) return `only ${been.join(", ")}`;
+  if (keys[0] !== home || keys.at(-1) !== home) return "it does not end where it began";
+  if (fresh < keys.length / 3) return `it has been everywhere by scene ${fresh + 1} of ${keys.length}`;
+  return null;
+}
+test("it goes somewhere, and to one place late", () => {
+  const rare = (s) => s.made.kind === "passacaglia" && s.made.title.startsWith("passacaglia");
+  assert.deepEqual(failing((s) => !rare(s) && lost(s.made.key, s.made.kind, s.sections)), []);
+  assert.ok(lost("c minor", "fugue", [{}, {}, {}]) && lost("c minor", "fugue", [{}, { key: "g minor" }, { key: "eb major" }, ...Array(9).fill({})]) && lost("c minor", "fugue", [{ key: "c minor" }, { key: "g minor" }, { key: "eb major" }]));
+});
+
+test("a song is neither short nor long, and has one greatest place, near its end", () => {
+  assert.deepEqual(failing(({ score }) => { const long = score.sounding / 48000; return (long < 75 || long > 245) && `${long.toFixed(0)} s`; }), []);
+  assert.deepEqual(failing(({ score }) => { const top = score.sections.findLastIndex((x) => x.heat === 1); return (top < score.sections.length * 0.6 || score.sections.filter((x) => x.heat === 1).length > 2) && score.sections.map((x) => x.heat).join(" "); }), []);
+});
+
+test("concertos end each in its own way", () => {
+  const ends = new Map();
+  for (const { made, score } of HUNDRED) if (made.kind === "concerto") { const own = score.sections.slice(-2).map((x) => x.name).join(", then "); ends.set(own, (ends.get(own) ?? 0) + 1); }
+  const all = [...ends.values()].reduce((a, b) => a + b, 0);
+  assert.ok(ends.size >= 4 && Math.max(...ends.values()) < 0.5 * all, JSON.stringify([...ends]));
+});
+
+test("two hands are at one at last: at the end of a canon they never go apart", () => {
+  const canons = HUNDRED.filter((s) => s.made.title.startsWith("canon"));
+  assert.deepEqual(failing(({ sections }) => { const x = sections.find((y) => y.name === "together"); return !x?.right || JSON.stringify(x.right.events.map((e) => `${e.at}`)) !== JSON.stringify(x.left.events.map((e) => `${e.at}`)); }, canons), []);
+});
+
 test("a hundred songs end in a hundred places, clean, and are written soon", () => {
   const seen = { clashes: 0, beats: 0, parallels: 0, songs: 0 }, ways = new Set(), times = [];
   for (let n = 1; n <= 100; n++) {
-    const from = performance.now(), s = perform(write(baroque, `baroque/${n}`));
+    const from = performance.now(), s = perform(of(n));
     times.push(performance.now() - from);
     const last = s.sections.findLast((x) => x.heat === 1 && x.name !== "close") ?? s.sections.at(-2), own = s.events.filter((e) => e.f >= last.f && e.f < last.f + last.n);
     ways.add(own.map((e) => `${e.p}:${e.midi}`).join(" "));
