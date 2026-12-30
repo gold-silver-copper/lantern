@@ -42,7 +42,7 @@ export const WEAR = {
   stuck: { terms: 1, make: (_, x, bar, beats, many) => join(x.take(4 * bar), x.slice(4 * bar, 4 * bar + beats).loop(4 * many), x.skip(4 * (bar + many))) },
   sinks: { terms: 1, make: (_, x, bar, by) => inBar(x, bar, (b) => sunk(b, by)) },
   // Its second half at half the pace.
-  drags: { terms: 1, make: (_, x) => { const [a, b] = x.slices(2); return join(a, b.fast(1 / 2).take(b.len)); } },
+  drags: { terms: 1, make: (_, x) => { const [a, b] = x.slices(2); return join(a, b.fast(1 / 2).slow(2, 0.06).take(b.len)); } },
   // One bar spliced in the wrong way round.
   wrong: { terms: 1, make: (_, x, bar) => inBar(x, bar, (b) => stack(b.reverse())) },
   // The head jumps: the rest comes early, and leaves the dark at the end.
@@ -218,6 +218,21 @@ export function born(rand, last, env, { seed, way, many = 5, learnt = [] }) {
 
 /** What a line no longer says: its notes where nobody strikes now. Nothing is lost, somebody else has it. */
 export const lost = (seed, line) => seed.filter((e) => !line.events.some((o) => o.at.is(e.at)));
+
+/** Run the damage on the notes with their positions on the reel still attached.
+ * A splice moves a sound, not a finger: slicing and reversing carry its source along. */
+export function splicer(print, key) {
+  const [start] = print.events, way = start.tape.over, known = new Map();
+  const tune = start.tape.beat.map((e) => ({ ...start, ...e, from: Number(e.at), original: e.degree, strength: e.vel }));
+  const semis = (degree) => pitch(key, degree, 4);
+  return (term) => {
+    const line = made(term, { env: { tune }, moves: WEAR, way }, known);
+    return seated(line).map(({ at, dur, from, original, degree, vel, strength, rev, slow, grain }) => ({
+      ...start, at, dur, from, rev, vel: Math.min(1, vel / strength),
+      rate: 2 ** ((semis(degree) - semis(original)) / 12), ...(slow && { slow, grain }),
+    }));
+  };
+}
 
 /** What was done to a tune by its `k`th copy, done to another line; or by the latest before it after which that one still stands. */
 export function follows(life, k, line) {
