@@ -186,7 +186,7 @@ export const CHARACTERS = {
   "the clockwork": {
     bpm: [114, 122], tonics: ["a#", "b"], keys: ["phrygian", "hijaz"], longs: [7, 11, 13], busy: 0.46, homes: [48], sinks: 0.5,
     signs: ["V", "^ V"],
-    fond: ["goes over the bar line", "eats its own end", "loses its tail", "gives one back"], second: "silent", low: "dry", dry: true, over: ["far"],
+    fond: ["goes over the bar line", "eats its own end", "loses its tail", "gives one back"], second: "silent", low: "dry", dry: true, over: ["far"], locks: true,
     snare: "------------X---", hand: hits({ hat: "x-xxx-x-" }), ghosts: 0, broken: { hand: hits({ foot: "x---" }) },
     forms: ["ticks seed whole asks whole hush whole closes duel lower off", "ticks seed asks whole whole remembers whole rush under lower off"],
     players: { drums: drums("press", { level: -3, press: 0.3, room: -40 }), riff: riff("chug", { level: 7.5 }), bass: bass({ level: -3 }), far: vibraphone({ level: -6, octave: 4, room: -12, echo: -12 }) },
@@ -356,7 +356,9 @@ export default function thall(rand) {
   const OVER = { far, lead: tune, bed: way, keys: () => way().roots() }, over = () => Object.fromEntries((c.over ?? []).map((who) => [who, OVER[who]()]));
   // (Before it breaks a scene has one step, and afterwards of every two the one that one nods to better.)
   const groove = (x) => nods(x.line.text, { busy: c.busy }), steps = [...slow.slice(1), ...Array.from({ length: after }, (_, i) => late.slice(2 * i + 1, 2 * i + 3).reduce((a, b) => (groove(b) > groove(a) ? b : a)))];
-  const band = (x, line = x.line, { second = c.second, ...how } = {}) => ({ bars: 8, heat: 1, over: way(), ...over(), ...body(goes(line), { second, low: c.low, way: way() }), drums: drummed(rand, line, { cell: x.cell, plate: plate(), snare: c.snare, accent: c.accent, ghosts: c.ghosts, ...how }) });
+  /** One who `locks` goes like the machine he is. */
+  const kept = (beat) => (c.locks ? beat.means("locks") : beat);
+  const band = (x, line = x.line, { second = c.second, ...how } = {}) => ({ bars: 8, heat: 1, over: way(), ...over(), ...body(goes(line), { second, low: c.low, way: way() }), drums: kept(drummed(rand, line, { cell: x.cell, plate: plate(), snare: c.snare, accent: c.accent, ghosts: c.ghosts, ...how })) });
   const quiet = (more) => ({ bars: still, heat: 0.36, over: way(), bed: way(), drums: swell, ...more });
   /** Bass and drums, and no guitar. */
   const beneath = (x, more) => ({ ...band(x), ...Object.fromEntries((c.over ?? []).map((who) => [who, null])), riff: null, wall: null, heat: 0.85, ...more });
@@ -400,7 +402,7 @@ export default function thall(rand) {
     tremor: () => ({ name: "from the north", bars: 4, heat: 0.6, over: way(), lead: tune(), bed: way(), drums: swell }),
     pit: () => beneath(seed, { name: "under the floor" }),
     tune: () => quiet({ ...learnt, name: "a tune", bars: 8 }),
-    ticks: () => ({ name: "it is wound up", heat: 0.7, over: way(), drums: stack(feet(seed.line), plate()), far: far() }),
+    ticks: () => ({ name: "it is wound up", heat: 0.7, over: way(), drums: kept(stack(feet(seed.line), plate())), far: far() }),
     cold: () => ({ name: "one guitar", heat: 0.85, over: way(), riff: choked(seed.line), sweep: { riff: [0.55, 0.8] }, gap: 1 }),
     choir: () => quiet({ name: "many people", bars: 4, heat: 0.4 }),
     call: () => ({ name: "they come", heat: 0.6, over: way(), drums: plate(), lead: tunes[0].line, sweep: { drums: [0.5, 1] } }),
