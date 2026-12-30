@@ -68,7 +68,7 @@ const WIDE = TRACE * (BLOCK / THIN);
 /** One player at the desk: his instrument, what he has yet to play, and how his strip stands. */
 class Strip {
   constructor(name, p, of, { rate, bpm, clock, events, sections }) {
-    Object.assign(this, { name, p, of, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, quiet: 1e9 });
+    Object.assign(this, { name, p, of, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, until: 0, quiet: 1e9 });
     const gain = db(of.level + of.trim), filters = (f) => [new Svf(rate, f), new Svf(rate, f)];
     this.left = gain * Math.min(1, 1 - of.pan); this.right = gain * Math.min(1, 1 + of.pan);
     this.room = of.room > -50 ? db(of.room) : 0; this.echo = of.echo > -50 ? db(of.echo) : 0;
@@ -78,7 +78,7 @@ class Strip {
   }
 
   /** Has a note played. (It may take its time to be heard.) */
-  strike(e) { this.inst.note(e); this.quiet = -e.n; }
+  strike(e) { this.inst.note(e); this.until = Math.max(this.until, e.f + e.n); this.quiet = 0; }
 
   /** Goes to a frame: what is held into it is struck there. */
   seek(at) {
@@ -90,7 +90,7 @@ class Strip {
     const { events, inst } = this;
     const due = () => events[this.next]?.f < begin + BLOCK;
     // (Who has been silent for a second, and has nothing to play, is not asked.)
-    if (!due() && this.quiet > this.rate) return false;
+    if (!due() && begin >= this.until && this.quiet > this.rate) return false;
     L.fill(0); R.fill(0);
     let from = 0;
     while (due()) {

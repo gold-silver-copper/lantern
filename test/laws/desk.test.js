@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Renderer } from "../../engine/render.js";
 import { perform, song } from "../../music/song.js";
-import { notes } from "../../music/phrase.js";
+import { notes, stack } from "../../music/phrase.js";
 import { player } from "../../players/dsp.js";
 import { wobble } from "../../players/bass.js";
 
@@ -48,4 +48,19 @@ test("three turns per beat stay three under a change of pace", () => {
     }
     assert.equal(turns, 12, `pace ${pace}`);
   }
+});
+
+test("a long held note can return after a silence and a shorter note", () => {
+  const x = player(() => {
+    let t = 0;
+    return {
+      note() {},
+      run(L, R, from, to) {
+        for (let i = from; i < to; i++, t++) if (t < 200 || t > 1.5 * rate) L[i] += Math.sin(t / 10) * 0.1;
+      },
+    };
+  });
+  const d = desk(one(x, stack(notes`1:4`, notes`-:1/4 3:1/4`))), L = new Float32Array(2 * rate);
+  d.fill(L, new Float32Array(L.length));
+  assert.ok(peak(L.subarray(1.6 * rate)) > 0.01);
 });
