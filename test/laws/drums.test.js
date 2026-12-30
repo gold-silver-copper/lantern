@@ -29,6 +29,7 @@ const alike = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i
 const ROCK = ["kick", "snare", "ghost", "rim", "hat", "open", "foot", "ride", "bell", "crash", "china", "tom", "floor"];
 const WHOLE = {
   break: ROCK, studio: ROCK, metal: ROCK, blast: ROCK, heavy: [...ROCK, "clap"], gabber: [...ROCK, "clap"], machine: [...ROCK, "clap", "snap", "perc", "cow"],
+  ...Object.fromEntries(["tight-heavy", "dub", "steel"].map((kit) => [kit, [...ROCK, "clap"]])), ...Object.fromEntries(["tight", "dusty", "wide"].map((kit) => [kit, [...ROCK, "clap", "snap", "perc", "cow"]])),
   march: ["bass", "snare", "roll", "timpani", "cymbal", "suspended", "swell", "tambourine", "triangle", "tamtam"], hand: ["frame", "davul", "darbuka", "conga", "claps", "shaker"],
 };
 
