@@ -139,6 +139,21 @@ test("a tremolo is as many strokes as it is asked, unlike, the first of a beat l
   }
 });
 
+test("two takes trade the lead, but one always picks with the kick", (t) => {
+  const hits = [], pluck = String_.prototype.pluck;
+  t.mock.method(String_.prototype, "pluck", function (how) { hits.push(this); pluck.call(this, how); });
+  const inst = guitar("thall").make({ rate: RATE, bpm: 120 }), block = new Float32Array(128), first = new Set();
+  for (let k = 0; k < 48; k++) {
+    inst.note({ f: k * 2400, n: 2400, vel: 0.8, midi: 28, heat: 1 });
+    hits.length = 0; inst.run(block, block, 0, 1);
+    assert.ok(hits.length, "one on the first frame");
+    first.add(hits[0]);
+    for (let i = 1; i < 2400; i += 128) inst.run(block, block, 0, Math.min(128, 2400 - i));
+    assert.equal(hits.length, 2);
+  }
+  assert.equal(first.size, 2, "neither side always follows");
+});
+
 test("a pan is one guitarist, and the one across is another", () => {
   const riff = [{ midi: 40, long: 0.4 }, { at: 0.5, midi: 43, long: 0.4 }];
   const [L, R] = play(guitar("black", { pan: -0.8 }), riff, 1), [K] = play(guitar("black", { pan: 0.8 }), riff, 1);
@@ -148,6 +163,7 @@ test("a pan is one guitarist, and the one across is another", () => {
   assert.ok(db(Math.sqrt(d / s)) > -12, `left and right differ by ${db(Math.sqrt(d / s)).toFixed(0)} dB`);
   const [A, B] = play(guitar("thall"), riff, 1);
   assert.notDeepEqual(A, B, "two takes are wide");
+  assert.notDeepEqual(A, play(guitar("thall", { hands: 2 }), riff, 1)[0], "the same rig in another pair of hands");
 });
 
 test("a slur goes on: as loud as it would have been, on the new note, with no new stroke", () => {

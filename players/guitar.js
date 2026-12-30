@@ -2,6 +2,7 @@
 // a pickup hears it at one place. A riff is played twice, a take a side, and
 // each take has an amp, a box and a gate of its own: what stops, stops.
 
+import { random } from "../music/random.js";
 import { Biquad, Half, Noise, Svf, TAU, asks, bent, chosen, clamp, hz, keep, player, sine, soft } from "./dsp.js";
 
 /** A string's wave is kept in this many places, less one. */
@@ -23,7 +24,7 @@ export const HANDS = {
 };
 const ROCK = "how wide a finger rocks the string; -1 not at all";
 /** A finger's vibrato `s` seconds in, `often` a second: uneven, and mostly upward, for it can only stretch the string. */
-const rocked = (s, wide, often = 5.2) => 1 + wide * (0.35 + sine(s * often + 0.04 * sine(s * 0.9) + 0.75));
+const rocked = (s, wide, often, phase) => 1 + wide * (0.35 + sine(s * often + 0.04 * sine(s * 0.9) + phase));
 /** How far off its note a finger has a string `n` frames in. */
 export const slid = (e, n) => 2 ** (asks(e.how?.pitch, n / e.n) / 6);
 /** How much of a hand lies on a string struck `x` of the way through its note, and how many times longer it rings when that is over. */
@@ -355,6 +356,7 @@ class Take {
   constructor(rate, rig, k, seed) {
     this.rate = rate; this.rig = rig; this.k = k; this.x = new Float64Array(PIECE);
     this.strings = [0, 1, 2, 3].map((i) => new String_(rate, seed + 17 * k + i)); this.hand = new Noise(seed * 7 + 31 * k + 5);
+    this.dust = new Noise(seed + 271 + k);
     // (Of two, neither is quite in tune.)
     this.off = rig.takes > 1 ? [-0.0012, 0.0017][k] : 0;
     // Strokes on their way, how late he is, and where he picks.
@@ -394,12 +396,12 @@ class Take {
   }
   /** `n` samples of the strings and hands, then what they are played through; `held` for so many yet. */
   play(n, held) {
-    const { x, rate, strings, air, skin, hand, gate, rig } = this;
+    const { x, rate, strings, air, skin, dust, gate, rig } = this;
     x.fill(0);
     for (const s of strings) if (s.on) s.add(x, 0, n);
     if (this.scrape > 1e-4 || this.fret > 1e-4) {
       const [a, b] = [keep(0.0035, rate), keep(0.03, rate)];
-      for (let i = 0; i < n; i++) { air.run(hand.next()); x[i] += air.band * (this.scrape + this.fret); this.scrape *= a; this.fret *= b; }
+      for (let i = 0; i < n; i++) { air.run(dust.next()); x[i] += air.band * (this.scrape + this.fret); this.scrape *= a; this.fret *= b; }
     }
     if (this.thud > 1e-4) {
       const a = keep(0.022, rate);
@@ -434,22 +436,31 @@ const LEAD = { bright: HANDS.bright, pitch: HANDS.pitch, rock: ROCK, tone: RIFF.
  * A note with `mute` has the palm on it, `slide` goes on to the next without a
  * pick, `bend` pulls it; `@tremolo` is picked `wob` times a beat for as long as
  * it lasts, `@squeal` is pinched. Two takes, one a side; with a `pan` it is one
- * guitarist standing there, not the same as the one across.
+ * guitarist standing there, not the same as the one across. `hands` distinguishes two players of the same rig.
  */
-export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
-  const rig = { ...PLAIN, ...chosen(RIGS, kind, "guitar"), ...own }, seed = 11 + aside(strip);
+export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) => {
+  const rig = { ...PLAIN, ...chosen(RIGS, kind, "guitar"), ...own }, seed = random(`${kind}:${hands}`).int(11, 250000) + aside(strip);
   // (One is not as loud as two.)
   if (strip.pan && rig.takes > 1) { rig.takes = 1; rig.trim += 4; }
   return player((desk) => {
     const { rate } = desk, hold = new Hold(desk, 0.5), seen = { pitch: 0 };
+    const time = new Noise(seed + 307);
     const takes = Array.from({ length: rig.takes }, (_, k) => new Take(rate, rig, k, seed)), [one, other] = takes;
     const apart = new Svf(rate, 150), still = new Svf(rate, 150);
-    let chord = [];
+    // A walk of the difference, not two delays: one of them is always there with the kick.
+    const spread = kind === "thall" || kind === "chug" ? 1.5 : kind === "wall" ? 2.5 : 4;
+    let chord = [], behind = 0;
+    const together = () => {
+      if (!other) return;
+      behind = clamp(0.8 * behind + 0.6 * spread * time.next(), -8, 8);
+      one.lag = Math.max(0, -behind) * rate / 1000; other.lag = Math.max(0, behind) * rate / 1000;
+    };
     /** Down and up by turns over all of a chord, never quite where the last was. */
     const again = (k, after) => {
+      together();
       for (const t of takes) {
         const { hand } = t, up = k % 2 === 1, v = leant(hold.e, k, 1.08, 0.84, 0.08, hand), place = 0.015 * hand.next();
-        const late = after + (other ? t.k * 0.0025 * rate + 0.0018 * rate * (1 + hand.next()) : 0);
+        const late = after + t.lag;
         chord.forEach((midi, i) => t.meets(i, midi, late, up ? chord.length - 1 - i : i, { v, up, place }));
       }
     };
@@ -458,14 +469,17 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
       note(e) {
         // (Notes of one frame are a chord: a string each.)
         const first = e.f !== hold.e.f, slid = first && hold.e.slide;
-        if (first) { hold.take(e); chord = []; } else hold.long = Math.max(hold.long, e.n);
+        if (first) { hold.take(e); chord = []; if (!slid && !hold.every) together(); } else hold.long = Math.max(hold.long, e.n);
         for (const t of takes) {
           const [string, ...others] = t.strings, { hand } = t;
-          if (first) { t.late.length = 0; for (const s of others) if (s.on) s.hand(0.9, 0.05); }
+          if (first) {
+            t.late.length = 0; for (const s of others) if (s.on) s.hand(0.9, 0.05);
+            t.depth = (e.bend || 0) * (1 + 0.03 * hand.next()); t.phase = hand.next();
+            t.start = 0.12 + 0.03 * hand.next(); t.over = 0.7 + 0.08 * hand.next();
+          }
           if (slid && string.on) t.slide(string, e);
           else if (!hold.every) {
-            const lag = t.k ? 0.002 + 0.0025 * (1 + hand.next()) : 0;
-            if (first) { t.lag = lag * rate; t.where = 0.02 * hand.next(); }
+            if (first) t.where = 0.02 * hand.next();
             t.meets(chord.length, e.midi, t.lag, chord.length, { v: e.vel, up: false, place: t.where });
           }
         }
@@ -475,7 +489,7 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
         const { e, n, every, left, held } = hold, { how = {} } = e, x = n / e.n, s = n / rate, rocks = asks(how.rock, x), squeal = e.tone === "squeal";
         // (Its vibrato is late.)
         const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 2.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
-        const sway = rocked(s, wide, squeal ? 6.4 : 5.2), pull = pulled(e, n, 0.7) * slid(e, n);
+        const along = slid(e, n);
         const sings = squeal ? 1 : rig.sings * clamp((s - 1) / 3, 0, 1);
         hold.strokes(0.004 * rate + PIECE, again);
         // Stop this piece at the next pick, even halfway through a block.
@@ -492,6 +506,8 @@ export const guitar = (kind = "thall", { rig: own, ...strip } = {}) => {
             else { l.at -= m; t.late[pending++] = l; }
           }
           t.late.length = pending;
+          const sway = wide ? rocked(s, wide, squeal ? 6.4 : 5.2, t.phase) : 1;
+          const pull = t.depth ? bent(t.depth, smooth(clamp((x - t.start) / t.over, 0, 1))) * along : along;
           for (const string of t.strings) if (string.on) string.move(m, 0.03, pull, sway);
           t.play(m, held);
           if (sings && left > 0 && t.strings[0].on) t.feed(t.strings[0], sings, m);

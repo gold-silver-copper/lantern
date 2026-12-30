@@ -15,7 +15,7 @@ import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, strings, s
 /** Where a snare may be that one nods to: once a bar, or twice. */
 const HALF = "--------X-------", BACK = "----X-------X---";
 /** The two guitarists' strips: one is down there, and the other an octave over him. */
-const riff = (amp, more) => guitar(amp, { level: 5.5, cut: 105, ...more }), wall = (amp, more) => guitar(amp, { level: 3, cut: 125, ...more });
+const riff = (amp, more) => guitar(amp, { level: 5.5, cut: 105, ...more }), wall = (amp, more) => guitar(amp, { hands: 2, level: 3, cut: 125, ...more });
 
 /**
  * Whole characters. Of the riff: `longs`, how many sixteenths its first cell may have; `busy`, how much of it is struck,
