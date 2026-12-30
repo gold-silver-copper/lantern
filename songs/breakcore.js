@@ -195,7 +195,7 @@ export default function breakcore(rand) {
         const { over, tune, ...own } = band(n), theirs = { over, ...guest(tune, over), name: one.name, heat: one.heat ?? 0.66 }, ours = { over, tune, ...own, other: null, drums: cuts[n], name: "click", heat: 0.95 };
         return [theirs, ours, theirs, ours].map((scene, i) => part(scene, i, 4));
       },
-      // So do two breaks, and two who have the tune.
+      // So do two breaks, and two with the tune.
       trade: () => { const { tune, ...now } = band(++n), turns = (a, b) => byTurns(a.loop(long), b.loop(long), M); return { ...now, name: "two bars each", heat: 0.95, tune: turns(tune, rest(long)), other: turns(rest(long), glitters(tune)), drums: ends(turns(cuts[n], other)) }; },
       halved: () => { const now = band(n); return { ...now, name: "half of it", heat: 0.82, low: now.over.roots(), tune: now.tune.fast(1 / 2), other: null, drums: drawn(other), air: at("fall", U) }; },
       clearing: () => { const { over, tune } = band(n); return { heat: 0.34, over, bed: over, ...r.pick([{ tune }, { toy: tune }]) }; },
@@ -217,7 +217,7 @@ export default function breakcore(rand) {
         const far = fits(sung.at(-1), way), [stays, theirs] = [one.stays, one.bars ? theme : guest(theme, way)[one.stays]];
         const once = { ...band(0), name: "all of it", heat: 1, bed: way, tune: stack(theme, theme.octave(1).loud(0.55)), other: glitters(far), drums: ends(byTurns(cuts[0].loop(long), cuts[last].loop(long), M)), air: at("boom fall", U), [stays]: theirs };
         const again = { ...once, name: "and again", low: lows.at(-1).line, tune: stack(theme.octave(1), beneath(theme, way)), other: beside(way), word: cry(far), stomp: late(stomp), drums: ends(cuts[last]) };
-        // (The other break, thin, a bar on this side and a bar on that.)
+        // (The other break, thin, a bar on this side, a bar on that.)
         const [, { beat, kit, bpm }] = beats, thin = tape(beat.filter((e) => e.vel < 0.5 || !/kick|bass|snare/.test(e.hit)), kit, { bpm }).loop(long);
         if (kind === "sugar") return [once, { ...again, drums: ends(cuts[0]), left: byTurns(thin, rest(long), M / 2), right: byTurns(rest(long), thin, M / 2) }];
         // (The quick eighths go on in the hats, three to a beat.)
