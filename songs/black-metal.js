@@ -18,8 +18,11 @@ const [OF, WHAT, WHERE] = [
 ].map((words) => words.split(" "));
 
 const picked = (line, n) => n ? line.with({ tone: "tremolo", wob: n, means: "storms" }) : line;
-// Drop a whole bar together, only if its lowest note will still be at least low E.
-const lowRiff = (line, key, meter = 4) => join(line.bars(meter).map((bar) => bar.events.every((e) => pitch(key, e.degree, 1) >= 28) ? bar.octave(-1) : bar));
+// Drop a whole bar together, by as many octaves as leave its lowest note at low E or over it. (One that is all octaves drops by two.)
+const lowRiff = (line, key, meter = 4) => join(line.bars(meter).map((bar) => {
+  const lowest = Math.min(...bar.events.map((e) => pitch(key, e.degree, 2)));
+  return bar.octave(bar.events.length ? -Math.max(0, Math.floor((lowest - 28) / 12)) : 0);
+}));
 // Keep the fifth above the root, even after a large jump.
 const struck = (way, rhythm) => way.struck(rhythm).roots().map((e, i, all) => ({ ...e, dur: (all[i + 1]?.at ?? way.len).minus(e.at) }));
 /** What a hand can hold down on a wall's strings, in steps over the root: two of them, with the octave, with the tenth, or all four. */

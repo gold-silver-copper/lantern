@@ -116,7 +116,8 @@ test("a hand that rubs does so an octave up, on one stroke in four at most, and 
     all++;
     let one = false;
     for (const x of scenes[i]) if (x.riff && x.wall) {
-      const sour = x.wall.events.filter((e) => e.semis === 13 || (e.semis === 6 && x.wall.events.some((o) => o.at.is(e.at) && o.semis === 12)));
+      // (What the riff itself has up there is one stroke, and no octave under it.)
+      const sour = x.wall.events.filter((e) => (e.semis === 13 || e.semis === 6) && x.wall.events.some((o) => o.at.is(e.at) && o.semis === 12));
       assert.ok(sour.length <= x.riff.events.length / 4, `song ${i + 1}, ${x.name}: ${sour.length} of ${x.riff.events.length}`);
       assert.ok(sour.every((e) => e.oct === 1 && e.dur >= 3 / 4 && !e.bend), `song ${i + 1}, ${x.name}`);
       one ||= sour.length > 0;
