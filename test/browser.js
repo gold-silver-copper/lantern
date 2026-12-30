@@ -246,6 +246,14 @@ try {
     await f.run(() => document.getElementById("view").click()); await wait(300);
     await f.picture("out/phone-bare.png", 375, 740);
     await f.run(() => document.getElementById("view").click());
+    // (A song of many sections, at every width somebody may have.)
+    await f.run(() => { lantern.go("breakcore", 3, "song"); });
+    await showing((x) => x.includes('seed: "breakcore/3"'));
+    for (const wide of [320, 768, 1024, 1280, 1600]) {
+      await f.picture(`out/wide-${wide}.png`, wide, 800);
+      const seen = await f.run(() => ({ page: document.documentElement.scrollWidth, out: [...document.querySelectorAll(".deck button, #tabs button, #say")].map((b) => b.getBoundingClientRect()).filter((b) => b.width && (b.left < 0 || b.right > innerWidth + 1)).length }));
+      check(`nothing hangs over the edge at ${wide}`, seen.page <= wide && !seen.out, JSON.stringify(seen));
+    }
   }
 
   const wavs = await f.run(async () => { const t = performance.now(); const { chunks, score } = await lantern.host.whole("trap", await (await fetch("songs/trap.js")).text(), "trap/2"); return { frames: chunks.reduce((n, [l]) => n + l.length, 0), want: score.frames, ms: performance.now() - t }; });
