@@ -34,7 +34,8 @@ async function archive(url) {
       await new Promise((done) => setTimeout(done, seconds * 1000));
     }
   };
-  const part = async (from, to) => Buffer.from(await (await asked(from, to)).arrayBuffer());
+  // (One a second, so that nobody minds.)
+  const part = async (from, to) => { await new Promise((done) => setTimeout(done, 1000)); return Buffer.from(await (await asked(from, to)).arrayBuffer()); };
   const head = await asked(0, 0), size = Number(head.headers.get("content-range").split("/")[1]);
   await head.arrayBuffer();
   const end = await part(size - 70000, size - 1), wide = end.lastIndexOf("PK\x06\x06", undefined, "latin1"), short = end.lastIndexOf("PK\x05\x06", undefined, "latin1");
