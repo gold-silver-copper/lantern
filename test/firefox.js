@@ -1,8 +1,8 @@
 // A Firefox to drive, by WebDriver BiDi: no window, no sound, a profile of its own.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 export async function firefox({ prefix = [], prefs = {} } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "lantern-"));
@@ -52,6 +52,7 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
       await send("browsingContext.setViewport", { context, viewport: { width, height } });
       await new Promise((r) => setTimeout(r, 300));
       const { data } = await send("browsingContext.captureScreenshot", { context });
+      mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, Buffer.from(data, "base64"));
     },
     async close() {
