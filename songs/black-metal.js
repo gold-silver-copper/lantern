@@ -162,7 +162,7 @@ export default function blackMetal(rand) {
     far: (p) => ({ name: "far off", heat: 0.34, pace: [0.95, 0.7], clean: arp(p.way), bed: bed && p.way, bell: toll.lasting(2 * meter) }),
     wind: (p) => ({ name: "wind", heat: 0.4, left: lead(p), bed: p.way, sweep: { left: [0.45, 0.9] } }),
     cold: (p) => ({ name: "one guitar", heat: 0.4, left: lead(p) }),
-    bones: (p) => ({ name: "bones", heat: 0.4, bass: lowRiff(read(p.first), scale), drums: join(rest(2 * meter), hits({ hat: "x---" }).loop(meter), hits({ snare: "x-xx" }).loop(meter)) }),
+    bones: (p) => ({ name: "bones", heat: 0.4, bass: lowRiff(read(p.first), scale).loud(0.55), drums: join(rest(2 * meter), hits({ hat: "x---" }).loop(meter), hits({ snare: "x-xx" }).loop(meter)) }),
     fire: (p) => ({ name: "a fire", heat: 0.36, strum: p.way.struck("x-".repeat(meter)).loud(0.7), ...softly(p), clean: ghosts(p).loud(0.6) }),
     gate: (p) => ({ name: "at the gate", heat: 0.5, clean: arp(p.way), drums: later(skins(p.tune, meter)), bell: toll.lasting(half) }),
     ring: () => ({ name: "it rings", heat: 0.7, pace: [1, 0.7], ...ends(2 * meter) }),
