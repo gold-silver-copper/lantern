@@ -163,7 +163,7 @@ export default function thall(rand) {
         return { ...all, drums: stack(all.drums.filter((e) => !silent(e) || e.hit === counts), counts === "foot" && hits({ foot: "x---" }).loop(32)) };
       };
       // (Small, among so dry a riff: nobody under it but the clean guitar, a note a beat.)
-      const sung = quiet(way, { name: "a voice", heat: 0.3, bed: null, lead: tune, far: near(way.arp(1, [0, 2, 1, 2])), sweep: { lead: [0.5, 0.55] } }), waits = { ...holes(one.line, [3, 5], "foot", 1), name: called(one), heat: 0.9 };
+      const sung = quiet(way, { name: "a voice", heat: 0.3, bed: null, lead: tune.loud(0.75), far: near(way.arp(1, [0, 2, 1, 2])).loud(0.7), sweep: { lead: [0.5, 0.55] } }), waits = { ...holes(one.line, [3, 5], "foot", 1), name: called(one), heat: 0.9 };
       const blow = played("0".padEnd(24, "-").padEnd(32, ".")).with({ vel: 1 }), rest_ = passage(left.at(-1).line.line, 0, 16), line = join(blow, rest_), once = dry(passage(seed.line, 0, 4)).lasting(12);
       return [
         { name: "one guitar", bars: 4, heat: 0.8, riff: choked(dry(passage(seed.line, 0, 16))) },
@@ -188,7 +188,7 @@ export default function thall(rand) {
         { name: "one guitar", bars: 4, heat: 0.7, wall: doubled(first) },
         { ...high(part(0)), name: "against the four", heat: 0.78 },
         { ...high(part(1)), name: "they all go over to it", heat: 0.84, drums: stack(feet(part(1)), part(1, own)), ...bells },
-        quiet(way, { name: "it goes on without them", bars: cuts[3] - cuts[2], far: part(2).filter((e) => !e.mute).map(({ bend, tone, slide, ...e }) => ({ ...e, oct: -1 })), ...bells }),
+        quiet(way, { name: "it goes on without them", bars: cuts[3] - cuts[2], far: part(2).filter((e) => !e.mute).map(({ bend, tone, slide, ...e }) => ({ ...e, oct: -1 })).loud(0.7), ...bells }),
         { ...high(part(3)), name: "the four comes back", heat: 0.9, gap: 1 },
         { ...band(seed, both, { plate: quarters }), name: "here they meet", heat: 1, over: way, bed: rootless(way), far: join(rest(32), picked(way)), air: boom, mouth: shouts(both) },
         // What it might have been, on the low string alone.
