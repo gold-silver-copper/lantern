@@ -1,6 +1,10 @@
 // The synthesisers: what a hand on them does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { grooved } from "../../music/groove.js";
+import { hits } from "../../music/phrase.js";
+import { temper } from "../../music/play.js";
+import { random } from "../../music/random.js";
 import * as PLAYERS from "../../players/index.js";
 import { Diode } from "../../players/synth.js";
 import { RATE, bright, heard, off, rms, sine } from "./heard.js";
@@ -89,4 +93,9 @@ test("no two notes are alike, none is out of tune, and the same song sounds the 
     const all = [0, 1, 2, 3, 4, 5, 6, 7].map((at) => off(heard(p, [{ midi: 69, at, n: 1.5 * RATE }], at + 1.3)[0].slice(at * RATE), 440));
     assert.ok(Math.abs(all.reduce((a, c) => a + c, 0) / 8) <= 6 && (!each || all.every((c) => Math.abs(c) <= 6)), `${name}: ${all} cents`);
   }
+});
+
+test("a sweep is no drummer's: it lands where it is written, as loud as it is written", () => {
+  const line = hits({ rise: "----x-----------", boom: "--------X-x-----", fall: "--------x-------" });
+  assert.equal(grooved(line, { can: sweeps().can, who: temper(random("sweeps")), rand: random("sweeps") }), line);
 });
