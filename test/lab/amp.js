@@ -6,7 +6,8 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { Amp, Box } from "../../players/amp.js";
+import { Amp } from "../../players/amp.js";
+import { Box, impedance } from "../../players/cabinet.js";
 import { RIGS, guitar } from "../../players/guitar.js";
 import { AMPS, STROKES, played } from "./heavy-sounds.js";
 
@@ -51,9 +52,12 @@ export function folded(amp, box, f = 2500) {
   return [10 * Math.log10(strange / own + 1e-20), 10 * Math.log10(worst / own + 1e-20), at];
 }
 
+/** The amp and the box of a rig. */
+export const rigged = (kind) => [new Amp(RATE, { ...RIGS[kind], load: impedance({ cab: kind }) }), new Box(RATE, { cab: kind })];
+
 function parts(kinds) {
   for (const kind of kinds.length ? kinds : [...AMPS.old, ...AMPS.now, "lead"]) for (const how of Object.keys(STROKES)) {
-    const x = direct(kind, STROKES[how], 1), amp = new Amp(RATE, RIGS[kind]), sizes = amp.parts.map(() => ({ peak: 0, sum: 0, n: 0 }));
+    const x = direct(kind, STROKES[how], 1), amp = rigged(kind)[0], sizes = amp.parts.map(() => ({ peak: 0, sum: 0, n: 0 }));
     amp.parts.forEach((part, k) => {
       const run = part.run;
       part.run = (y, n) => { run.call(part, y, n); for (let i = 0; i < n; i++) { sizes[k].peak = Math.max(sizes[k].peak, Math.abs(y[i])); sizes[k].sum += y[i] ** 2; } sizes[k].n += n; };
@@ -67,9 +71,9 @@ function parts(kinds) {
 async function folds() {
   const old = await before("players/amp.js");
   const say = ([all, worst, at]) => `${all.toFixed(0)} dB, the loudest ${worst.toFixed(0)} at ${at} Hz`;
-  for (const [kind, rig] of Object.entries(RIGS)) console.log(`${kind.padEnd(8)}${say(folded(new Amp(RATE, rig), new Box(RATE, rig)))}`);
+  for (const kind of Object.keys(RIGS)) console.log(`${kind.padEnd(8)}${say(folded(...rigged(kind)))}`);
   // (Of the old ones, the one that was driven the hardest and the riff's.)
-  for (const [name, how] of [["fuzz", { gain: 70, tight: 55, mids: 6, bite: -5, body: 0.6 }], ["thall", { gain: 20, tight: 190, boost: 6, mids: 1.5, bite: 0.5, body: 0.4 }]]) console.log(`${name} before: ${say(folded(new old.Amp(RATE, how), new old.Box(RATE, RIGS[name])))}`);
+  for (const [name, how] of [["fuzz", { gain: 70, tight: 55, mids: 6, bite: -5, body: 0.6 }], ["thall", { gain: 20, tight: 190, boost: 6, mids: 1.5, bite: 0.5, body: 0.4 }]]) console.log(`${name} before: ${say(folded(new old.Amp(RATE, how), new Box(RATE, { cab: name })))}`);
 }
 
 if (process.argv[1]?.endsWith("lab/amp.js")) {

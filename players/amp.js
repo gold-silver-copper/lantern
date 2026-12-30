@@ -1,5 +1,5 @@
-// What a guitar is played through: an amp as far as the speaker's terminals, a
-// box that makes that sound, and a gate.
+// What a guitar is played through: an amp as far as the speaker's terminals, and
+// a gate. What makes that sound is in cabinet.js.
 
 import { Half, TAU, chosen, clamp } from "./dsp.js";
 import { PIECE, filters, pass } from "./guitar.js";
@@ -268,8 +268,8 @@ const given = (g) => (g <= -REST ? 0 : g < REST ? (g + REST) ** 3 / (12 * REST) 
 
 /**
  * What a speaker sets against an amp: many times more at its own note, and more
- * and more up the top, dB. (Typical of an eight-ohm twelve-inch in a closed box;
- * whoever builds the box has its own.)
+ * and more up the top, dB. (Typical of an eight-ohm twelve-inch in a closed box,
+ * where nobody says which: `impedance` in cabinet.js has each one's own.)
  */
 const LOAD = { note: 110, q: 1.5, peak: 11, edge: 2500, rise: 7 };
 
@@ -282,8 +282,8 @@ const LOAD = { note: 110, q: 1.5, peak: 11, edge: 2500, rise: 7 };
  * both valves stand too low to take over from each other: a chug's grit.
  */
 class Power {
-  constructor(rate, { fills, drains, sag, loop }, { presence = 0.5, deep = 0, master = 1 }) {
-    const { note, q, peak, edge, rise } = LOAD, dB = (x) => 20 * Math.log10(x);
+  constructor(rate, { fills, drains, sag, loop }, { presence = 0.5, deep = 0, master = 1 }, { note, q, peak, edge, rise }) {
+    const dB = (x) => 20 * Math.log10(x);
     // What the feedback leaves of the speaker's note is a peak again, upside down: this one.
     const high = 10 ** (peak / 40), wide = 1 / (high * q), low = loop * (1 - deep), left = (wide * (1 + low)) / (wide + (low * high) / q);
     this.even = filters(rate, low > 0 && ["peak", note, Math.sqrt(left) / wide, dB(left)], ["shelf", 1800, 0.6, dB((1 + loop) / (1 + loop * (1 - presence) * 10 ** (rise / 20)))], deep > 0 && loop > 0 && ["shelf", 250, 0.6, dB((1 + low) / (1 + loop))]);
@@ -319,14 +319,14 @@ const PICKED = 0.3;
 /**
  * A head: a string's swing goes in, and what stands at the speaker's terminals
  * comes out. `head` is which one and how its knobs stand, `pedal` the same of
- * what is before it; `more`, how much further than that the gain is turned. All of it goes at twice the rate.
+ * what is before it, `load` the speaker it drives; `more`, how much further than that the gain is turned. All of it goes at twice the rate.
  */
 export class Amp {
-  constructor(rate, { pedal, head: [name, knobs] }, more = 1) {
+  constructor(rate, { pedal, head: [name, knobs], load = LOAD }, more = 1) {
     const twice = 2 * rate, { valves, stack, after, send, power } = chosen(HEADS, name, "head"), { gain = 0.2, treble = 0.5, middle = 0.5, low = 0.5 } = knobs;
     this.parts = [
       ...(pedal ? chosen(PEDALS, pedal[0], "pedal")(twice, pedal[1]) : []), ...valves(twice, { ...knobs, gain: Math.min(1, gain * more) }), new Stack(twice, stack, { treble, middle, low }),
-      after?.(twice, knobs), new Gain(send), power ? new Power(twice, power, knobs) : new Clip(1, knobs.master, true),
+      after?.(twice, knobs), new Gain(send), power ? new Power(twice, power, knobs, load) : new Clip(1, knobs.master, true),
     ].filter(Boolean);
     this.y = new Float64Array(2 * PIECE); this.half = new Half(); this.a = this.b = this.c = 0;
   }
@@ -343,15 +343,6 @@ export class Amp {
     for (const part of this.parts) part.run(y, 2 * n);
     for (let i = 0; i < n; i++) x[i] = half.run(y[2 * i], y[2 * i + 1]);
   }
-}
-
-/** A speaker in a box: what stands at its terminals goes in, and what is heard of it comes out. */
-export class Box {
-  constructor(rate, { box = 84, thump = 3.5, honk = 0, cone = 1.5, top = 4400 }) {
-    // The box rings at its own note, the cone is loudest where it breaks up and gives little over some kHz.
-    this.box = filters(rate, ["high", box, 1.05], ["peak", 125, 0.9, thump], ["peak", 430, 1, -2 + honk], ["peak", 2500, 1.2, cone], ["peak", top * 0.84, 3, -5], ["low", top, 0.62], ["low", top * 1.18, 0.9]);
-  }
-  run(x, n) { pass(this.box, x, n); }
 }
 
 /** A gate, dead tight: open and shut in so many seconds, along a curve, not at a corner. */
