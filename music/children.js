@@ -26,6 +26,9 @@ export function parentsOf(seed) {
 }
 const called = ({ seed }) => String(seed).split("/").at(-1);
 
+/** A rule's name, whoever has bent it. */
+const plainly = ({ name }) => name.replaceAll(", its own way", "");
+
 /** What a tree names that is neither a move nor a bare word: material, which another song may not have. */
 const material = (tree) => (!Array.isArray(tree) ? (typeof tree === "string" && tree[0] !== "?" ? [tree] : []) : tree.slice(1).flatMap(material));
 const named = (rule) => parts(rule).flatMap(({ from, to }) => [from, to].flatMap(material));
@@ -57,11 +60,11 @@ export function inherited(first, second, rand) {
   }
   // The one that nobody else has. It is for the voice that one knows such a song by; and if that goes by others after a turn, it is one of those.
   const whole = (song, voice) => { const { used, listed } = left(song, voice), can = (all) => all.filter((r) => r.from === "?x" && Array.isArray(r.to)); return can(used).length ? can(used) : can(listed); };
-  const { breeds } = SONGS.find((s) => s.file === String(first.seed).split("/")[0]) ?? {}, voices = [...rules.keys()], known = voices.filter((v) => new RegExp(`\\b${breeds}\\b`).test(v)).reverse(), pairs = (all) => rand.shuffle(all.flatMap((voice) => whole(first, voice).flatMap((a) => whole(second, voice).filter((b) => b.name !== a.name).map((b) => ({ voice, a, b })))));
+  const { breeds } = SONGS.find((s) => s.file === String(first.seed).split("/")[0]) ?? {}, voices = [...rules.keys()], known = voices.filter((v) => new RegExp(`\\b${breeds}\\b`).test(v)).reverse(), pairs = (all) => rand.shuffle(all.flatMap((voice) => whole(first, voice).flatMap((a) => whole(second, voice).filter((b) => plainly(b) !== plainly(a)).map((b) => ({ voice, a, b })))));
   const pair = [...known.map((v) => [v]), voices].map((some) => pairs(some)[0]).find(Boolean);
   if (pair) {
     const { voice, a, b } = pair, to = bent(rand, within(b.to, a.to));
-    rules.get(voice).push({ name: [a, b].map((r) => r.name.replaceAll(", its own way", "")).join(" and "), from: "?x", to, weight: 3, kin: "own", of: "own" });
+    rules.get(voice).push({ name: [a, b].map(plainly).join(" and "), from: "?x", to, weight: 3, kin: "own", of: "own" });
   }
   return { of, beat, rules, seeds };
 }
