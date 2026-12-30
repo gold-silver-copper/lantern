@@ -1,8 +1,9 @@
 // An old break crawls at half speed through hiss and a humming floor.
 // A procession tune wears through, taking pieces of the break with it.
 // Each time the reel slips it runs longer, cutting even the mouths and pipes to ribbons.
-import { join, q, readKey, rest, song, soundsAt, tape } from "../music/index.js";
+import { join, phrase, q, readKey, rest, song, soundsAt, tape } from "../music/index.js";
 import { seated } from "../music/song.js";
+import { asked } from "../players/dsp.js";
 import { turns } from "../music/random.js";
 import { breakbeat, handsOf, rush } from "../music/breakcore.js";
 import { cut, lines } from "../music/cut.js";
@@ -117,6 +118,14 @@ function faded(two, seed, copy, wear) {
   return join(Array.from({ length: 32 }, (_, i) => i % 8 && gone.has(i) ? rest(0.5) : line.slice(i / 2, (i + 1) / 2)));
 }
 
+const throat = (player) => ["witch", "voice"].includes(asked.get(player.make)?.name);
+
+// Seat each singer before the chord can be turned above the others.
+function sung(line, key, player) {
+  const notes = line.events.flatMap(({ chord, ...e }) => chord ? chord.map((degree) => ({ ...e, degree })) : [e]);
+  return seated(phrase(notes, line.len), key, player, [50, 71]);
+}
+
 export default function witchbreak(rand) {
   const c = character(rand), key = `${rand.pick("c#", "d", "e", "f", "g", "a")} ${c.mode}`, { scale } = readKey(key);
   const whole = (c.rhythm ? air(rand, { rhythm: rows(c.rhythm), leap: 0.4, top: 8 }) : omen(rand)).means("aches");
@@ -134,10 +143,12 @@ export default function witchbreak(rand) {
   const beat = breakbeat(rand.fork("hands"), c.kit), snares = handsOf(beat);
   const loop = tape(beat, c.kit, { bpm: 2 * bpm, worn: 0.99, room: 0.73 });
   const two = cut(loop, c.knife.replaceAll("c", snares[0]));
+  const lead = (line) => throat(c.tune) ? sung(line, key, c.tune) : seated(line, key, c.tune, [49, 84]);
   const play = (name, heat, line, drums) => {
-    const tune = seated(line, key, c.tune, [49, 84]), over = roomFor(under(tune), [tune], scale);
+    const tune = lead(line), over = roomFor(under(tune), [tune], scale);
     const low = seated(toll(over, c.pulse, 3.5).roots(), key, c.low, [29, 40]);
-    return { name, heat, bars: line.len / 4, tune, over, low, drums, bed: toll(over, c.strikes, c.rhythm ? 3 : 1.5) };
+    const bed = toll(over, c.strikes, c.rhythm ? 3 : 1.5);
+    return { name, heat, bars: line.len / 4, tune, over, low, drums, bed: throat(c.bed) ? sung(bed, key, c.bed) : bed };
   };
   const print = (k) => {
     const pair = worn.slice(k, k + 2), line = join(pair.map((x) => x.line));
@@ -146,7 +157,7 @@ export default function witchbreak(rand) {
   const first = play(c.name, 0.94, whole, join(two.loop(16), two.skip(4), two.take(4), two));
   // The two reels turn together. Record the opening at the speed of the uncut break.
   const printOf = tape(first[c.torn].take(8), players[c.torn], { bpm: 2 * bpm, key, over: first.over.take(8), worn: 0.74, room: 0.32 });
-  const tails = rand.fork("shreds").shuffle(["ef g<.", "a2. d<h", "k2l m<n", "g<. a3#b", "ij .p<", "av. o<o", "m4. e<f", "i2^j n<a", "f<g a2b", "b. e4<g"]);
+  const tails = rand.fork("shreds").shuffle(["ef g<.", "a2. d<h", "k2l m<n", "g<. a3#b", "ij .p<", "av. o<o", "m4. e<f", throat(c[c.torn]) ? "i2vj n<a" : "i2^j n<a", "f<g a2b", "b. e4<g"]);
   const fit = (name, bars, deep) => {
     const hand = rand.fork(name);
     const reels = tails.splice(0, bars).map((tail, i) => {
@@ -183,12 +194,12 @@ export default function witchbreak(rand) {
     flight: () => fit("running", 3, c.route.includes("slip")),
     chase: () => fit("the chase", 4, c.route.includes("slip")),
     tear: () => fit("torn to ribbons", 6, true),
-    alone: () => ({ name: "no footsteps", bars: 2, heat: 0.55, tune: seated(seed.take(8), key, c.tune, [49, 84]) }),
+    alone: () => ({ name: "no footsteps", bars: 2, heat: 0.55, tune: lead(seed.take(8)) }),
     still: () => {
       const dust = faded(two, seed, end.line, 6).loud(0.22);
       const last = c.rhythm ? end.line.events.some((e) => e.at >= 8) : !end.line.events.some((e) => e.at < 8);
       const drums = c.route.includes("alone") ? dust : last ? join(dust.take(8), rest(8)) : join(rest(8), dust.skip(8));
-      return { name: "only the scar", bars: 4, heat: 0.34, tune: seated(end.line, key, c.tune, [49, 84]).loud(0.48), drums };
+      return { name: "only the scar", bars: 4, heat: 0.34, tune: lead(end.line).loud(0.48), drums };
     },
     new: () => play(fresh.at(-1).by ?? "out of the holes", 0.92, join(fresh[1].line, fresh.at(-1).line), join(two.reverse(), two).loop(32)),
     return: () => play("the first print", 1, join(fresh[0].line, seed), join(faded(two, seed, end.line, 4), two.loop(16))),

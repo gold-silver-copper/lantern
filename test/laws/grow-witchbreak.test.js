@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { struck } from "../../music/breakcore.js";
+import { asked } from "../../players/dsp.js";
 import witchbreak, { character } from "../../songs/witchbreak.js";
 
 const songs = Array.from({ length: 108 }, (_, i) => {
@@ -128,5 +129,20 @@ test("the same knife cuts the break and a player, deeper each time; the crawl is
     for (const [i, fit] of fits.entries()) if (i) assert.ok(fit.bars > fits[i - 1].bars && fit.depth > fits[i - 1].depth, seed);
     const seconds = [...reels].map((r) => 60 * r.beat.len / (r.bpm ?? score.bpm));
     assert.ok(seconds.every((n) => n <= 60) && seconds.reduce((a, b) => a + b, 0) <= 240, seed);
+  }
+});
+
+test("throats stay between 50 and 71; only a short roll lifts the recording", () => {
+  const throat = (player) => ["witch", "voice"].includes(asked.get(player?.make)?.name);
+  for (const { seed, band, score } of songs) {
+    const check = (e) => assert.ok(e.midi >= 50 && e.midi <= 71, `${seed}: ${e.midi} at ${e.f}`);
+    const seen = new Set();
+    for (const e of score.events) {
+      const who = score.players[e.p];
+      if (["tune", "bed"].includes(who) && throat(band[who])) check(e);
+      if (!throat(e.tape?.player)) continue;
+      if (!seen.has(e.tape)) { e.tape.events.forEach(check); seen.add(e.tape); }
+      if (e.rate > 2) assert.ok(e.n <= 0.125 * score.perBeat + 1, `${seed}: high cut at ${e.f}`);
+    }
   }
 });
