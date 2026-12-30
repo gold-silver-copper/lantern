@@ -45,10 +45,17 @@ export function sliced(line, knife) {
   return phrase(pieces.flatMap(({ at, from, long, hit }) => piece(line, from, long, hit).events.map((o) => ({ ...o, at: o.at.plus(at), ...(o.dur < 1 / 4 && { tone: "bite", wob: undefined, bend: undefined }) }))), knife.len);
 }
 
+/** Two beats of the knife's line. A piece that has begun before them goes on in them. */
+const during = (knife, from) => phrase(knife.events.flatMap((e) => {
+  const end = least(e.at.plus(e.dur), q(from + TURN)), late = from - e.at;
+  if (!(end > from) || e.at >= end) return [];
+  if (late <= 0) return [{ ...e, at: e.at.minus(from), dur: end.minus(e.at) }];
+  return [{ ...e, at: q(0), dur: end.minus(from), hit: /^[a-p]$/.test(e.hit) ? String.fromCharCode(97 + ((e.hit.charCodeAt(0) - 97 + Math.floor(2 * late)) % 16)) : e.hit }];
+}), TURN);
 /** The knife's line where a growl has just spoken, two beats later: its pieces and marks, in the rhythm of what the growl said; or as it was, where that was one long word. */
 function after(knife, line, from) {
   const said = line.slice(from - TURN, from).events.map((e) => Number(e.at)), at = said.reduce((all, t) => (t - all.at(-1) >= 1 / 8 ? [...all, t] : all), [0]);
-  return at.length < 3 ? knife.slice(from, from + TURN) : phrase(at.map((t, i) => ({ at: q(t), dur: q(at[i + 1] ?? TURN).minus(t), hit: soundsAt(knife, from + t)?.hit ?? "a", vel: 1 })), TURN);
+  return at.length < 3 ? during(knife, from) : phrase(at.map((t, i) => ({ at: q(t), dur: q(at[i + 1] ?? TURN).minus(t), hit: soundsAt(knife, from + t)?.hit ?? "a", vel: 1 })), TURN);
 }
 /**
  * Four bars in which a growl (`g`) and a break (`b`) have two beats each, in the order of `turns`: `{ drums, line }`. The break answers a
@@ -56,7 +63,7 @@ function after(knife, line, from) {
  */
 export function dialogue({ sound }, knife, sentence, turns) {
   const line = sliced(sentence, knife), who = [...turns];
-  const answer = join(who.map((x, i) => (x === "b" && who[i - 1] === "g" && i % 4 !== 3 ? after(knife, line, TURN * i) : knife.slice(TURN * i, TURN * (i + 1)))));
+  const answer = join(who.map((x, i) => (x === "b" && who[i - 1] === "g" && i % 4 !== 3 ? after(knife, line, TURN * i) : during(knife, TURN * i))));
   const tape = sound(answer).bars(TURN), only = (all, whose) => join(all.map((x, i) => (who[i] === whose ? x : rest(TURN))));
   return { drums: only(tape, "b"), line: only(line.bars(TURN), "g") };
 }
