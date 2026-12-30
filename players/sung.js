@@ -652,12 +652,12 @@ export const witch = ({ voiced = 0.25, ...rest } = {}) => cast(
  * off the note, by the part of it that is over.
  */
 const SCREAMS = {
-  shriek: { octave: 5, trim: -12.6, vowel: "a", who: {
+  shriek: { octave: 5, trim: -14.6, vowel: "a", who: {
     size: 0.96, effort: [0.8, 1.1], vibrato: 0.45, scoop: 5, rough: 7.5, closes: 0.92, flaps: 67, breath: 14, tune: 0.47, ring: 1, catches: 0.55,
     throat: { macro: [2, 3], slope: 2.6, angus: 0.85, hpMix: 0.5, drive: 2, jet: [3400, 0.75, 1.2], epi: [3200, 1.9, 5.5, 9.5], air: 0.9 },
     life: { cracks: 1.1, up: 5, way: [[0, -2], [0.12, 1], [0.6, 0], [1, -4]] },
   } },
-  fry: { octave: 4, trim: -12.4, vowel: "a", who: {
+  fry: { octave: 4, trim: -17.9, vowel: "a", who: {
     kind: "man", size: 0.93, effort: [0.75, 1.05], vibrato: 0.2, scoop: 3, rough: 9.5, closes: 0.88, flaps: 46, breath: 8, tune: 0.35, ring: 1, catches: 0.45,
     throat: { macro: [2, 5], slope: 3.8, angus: 0.95, hpMix: 0.3, drive: 2.4, jet: [2900, 0.95, 0.75], epi: [3050, 2, 5.5, 9], air: 0.7 },
     life: { cracks: 0.65, up: 4, way: [[0, -1], [0.15, 0.5], [0.7, 0], [1, -3]] },
