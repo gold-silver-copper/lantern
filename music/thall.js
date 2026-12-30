@@ -453,6 +453,8 @@ export function lives(rand, { longs, busy, air, hums, homes, signs, fond, before
 /** What the second guitar does while the first plays a `line` over the chords of a `way`. */
 const SECONDS = {
   doubles: (line) => doubled(line),
+  // As one who has two strings a half step apart, so that a finger more makes it sour.
+  rubs: (line) => rubbed(line),
   // Every other bar only: one asks, and two answer.
   answers: (line) => doubled(line).filter((e) => Math.floor(e.at / 4) % 2 === 1),
   drones: (_, way) => standing(way),
@@ -484,6 +486,19 @@ export const choked = (line) => line.map((e) => (e.semis + (e.bend ?? 0) < -5 ? 
 export const doubled = (line) => wider(line).octave(1);
 /** What rings in it a fifth wider: the other guitarist's hand. */
 const wider = (line) => line.and(line.events.filter((e) => e.dur >= 1 && !e.semis && !e.bend).map((e) => ({ ...e, semis: 7 })));
+
+/**
+ * The same, but of each two bars that have strokes enough one, the longest that is held, is bitten into: under its octave
+ * there is a tritone, or over it a half step, by turns. (An octave up, where one hears how fast it beats; down there it would be mud.)
+ */
+export const rubbed = (line) => {
+  const bites = new Map(), held = (e) => e.dur >= 3 / 4 && !e.semis && !e.bend && !e.mute;
+  for (let k = 0; 8 * k < line.len; k++) {
+    const all = line.events.filter((e) => Math.floor(e.at / 8) === k), long = all.filter(held);
+    if (all.length > 3 && long.length) bites.set(long.reduce((a, b) => (b.dur > a.dur ? b : a)), k % 2 ? [6, 12] : [12, 13]);
+  }
+  return line.and(line.events.flatMap((e) => (bites.get(e) ?? (held(e) && e.dur >= 1 ? [7] : [])).map((semis) => ({ ...e, semis })))).octave(1);
+};
 
 /** Two guitars that finish each other's bars: each has every other half of one, and what he strikes there he lets ring. */
 export const parted = (line) => [0, 1].map((k) => line.filter((e) => Math.floor(e.at / 2) % 2 === k));

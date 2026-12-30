@@ -102,6 +102,38 @@ test("one guitar is down there, and it does not stay under its lowest string", (
   }
 });
 
+test("where nobody sings and it is not dry a guitar far off haunts the riff, from its first scene on", () => {
+  for (const [i, all] of scenes.entries()) {
+    const { c, breaks, form } = lived[i];
+    if (c.dry || c.over?.includes("lead")) continue;
+    for (const [k, x] of all.entries()) if (["seed", "whole"].includes(form[k])) assert.ok(x.riff?.events.length && x.far?.events.length, `song ${i + 1}, ${x.name}: only the riff (${breaks})`);
+  }
+});
+
+test("a hand that rubs does so an octave up, on one stroke in four at most, and the riff itself stays clean", () => {
+  let bitten = 0, all = 0;
+  for (const [i, { c }] of lived.entries()) if (c.second === "rubs") {
+    all++;
+    let one = false;
+    for (const x of scenes[i]) if (x.riff && x.wall) {
+      const sour = x.wall.events.filter((e) => e.semis === 13 || (e.semis === 6 && x.wall.events.some((o) => o.at.is(e.at) && o.semis === 12)));
+      assert.ok(sour.length <= x.riff.events.length / 4, `song ${i + 1}, ${x.name}: ${sour.length} of ${x.riff.events.length}`);
+      assert.ok(sour.every((e) => e.oct === 1 && e.dur >= 3 / 4 && !e.bend), `song ${i + 1}, ${x.name}`);
+      one ||= sour.length > 0;
+    }
+    if (one) bitten++;
+  }
+  assert.ok(all > 0 && bitten >= 0.9 * all, `${bitten} of ${all} songs`);
+});
+
+test("the bass is no more than five decibels under the riff, and all who are down there make room for the kick alone", () => {
+  for (let n = 1; n <= MANY; n++) {
+    const { players } = write(thall, `thall/${n}`), { riff, bass } = players;
+    assert.ok(riff.level - bass.level <= 5, `song ${n}: ${riff.level} and ${bass.level}`);
+    for (const who of ["riff", "wall", "bass", "sub"]) if (players[who]) assert.ok(players[who].duck.by === "kick" && players[who].duck.under <= 150, `song ${n}: ${who}`);
+  }
+});
+
 test("a song's character goes by its number: neighbours never share one, all are reached, and none is another's band", () => {
   const names = Object.keys(CHARACTERS), kinds = lived.map((x) => x.kind);
   assert.deepEqual(kinds.flatMap((kind, i) => (i && kind === kinds[i - 1] ? [i + 1] : [])), [], "a song with the character of the one before");
