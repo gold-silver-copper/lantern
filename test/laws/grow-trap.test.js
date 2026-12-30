@@ -177,8 +177,12 @@ test("a song is somebody: every character is somebody's, and a written groove ke
   }
   // Two that somebody was told to like stay who they were.
   for (const n of [2, 7]) assert.equal(LIVES[n - 1].c.name, "half asleep");
-  // A child is who its first parent is, whatever the second was: it has his kit and his bed.
-  for (const [child, parent] of [["3x5", 3], ["4x31", 4], ["11x6", 11]]) { const [a, b] = [child, parent].map((n) => write(trap, `trap/${n}`).players); for (const who of ["drums", "hook", "bed"]) assert.equal(JSON.stringify(asked.get(a[who].make)), JSON.stringify(asked.get(b[who].make)), `${child}: ${who}`); }
+  // A child has the first one's hook and chords, and the second one's kit.
+  for (const [child, first, second] of [["3x10", 3, 10], ["4x8", 4, 8], ["11x6", 11, 6]]) {
+    const [it, a, b] = [child, first, second].map((n) => { const { players } = write(trap, `trap/${n}`); return (who) => JSON.stringify(asked.get(players[who].make)); });
+    for (const [who, of] of [["hook", a], ["bed", a], ["drums", b]]) assert.equal(it(who), of(who), `${child}: ${who}`);
+    assert.notEqual(a("drums"), b("drums"));
+  }
   for (const [i, song] of LIVES.entries()) {
     const [born] = became(song, "low"), [hats] = became(song, "hats");
     if (!song.back) continue;
@@ -193,4 +197,12 @@ test("a hook that starts before the one or after it is cut nowhere", () => {
   const line = notes`1:3/2 2:1/2 3:1 -:1`.loop(16), said = (by) => TRAP.starts.make(null, line, by).events.map((e) => `${e.at}=${e.degree}`).join(" ");
   assert.equal(said(-1), "1/2=2 1=3 3=1 9/2=2 5=3 7=1 17/2=2 9=3 11=1 25/2=2 13=3 15=1");
   assert.ok(said(1 / 2).startsWith("1/2=1 2=2 5/2=3 9/2=1"));
+});
+
+test("a riff in fifths has no tritone in it", () => {
+  for (const song of LIVES) for (const { way } of song.ages.flat()) {
+    if (!/vault|back seat/.test(song.c.name)) continue;
+    const { scale } = readKey(`c ${song.mode}`), semis = (d) => scale[(((d - 1) % 7) + 7) % 7] + 12 * Math.floor((d - 1) / 7), bed = song.c.played(way.line.map(({ degree, ...e }) => ({ ...e, chord: [degree, degree + 2, degree + 4] })), scale);
+    for (const e of bed.events) for (const o of bed.events) if (e !== o && e.at.is(o.at)) assert.ok([7, 12].includes(Math.abs(semis(e.degree) - semis(o.degree))), `${song.c.name}: ${e.degree} and ${o.degree}`);
+  }
 });
