@@ -7,6 +7,7 @@ import { random } from "../../music/random.js";
 import { perform, readKey, write } from "../../music/song.js";
 import { JUDGES, RULES, TRAP, deep, faced, handed, onTheOne, quoting, rubs, struck, together } from "../../music/trap.js";
 import trap, { life } from "../../songs/trap.js";
+import { asked } from "../../players/dsp.js";
 import { bars } from "../bars.js";
 
 const LIVES = Array.from({ length: 100 }, (_, i) => life(random(`trap/${i + 1}`).fork("life")));
@@ -174,9 +175,10 @@ test("a song is somebody: every character is somebody's, and a written groove ke
     own.slice(1).forEach(([n, x], i) => { if (x.c === own[i][1].c && !(own[i][0] <= 60 && n > 60)) faults.push(`songs ${own[i][0]} and ${n} are both ${x.c.name}`); });
     if (Math.max(...often) - Math.min(...often) > 2) faults.push(`${kind}: ${often}`);
   }
-  // A child is who its first parent is, whatever its number says.
-  assert.equal(life(random("trap/7").fork("life")).c.name, "half asleep");
-  assert.equal(life(random("trap/2").fork("life")).c.name, "half asleep");
+  // Two that somebody was told to like stay who they were.
+  for (const n of [2, 7]) assert.equal(LIVES[n - 1].c.name, "half asleep");
+  // A child is who its first parent is, whatever the second was: it has his kit and his bed.
+  for (const [child, parent] of [["3x5", 3], ["4x31", 4], ["11x6", 11]]) { const [a, b] = [child, parent].map((n) => write(trap, `trap/${n}`).players); for (const who of ["drums", "hook", "bed"]) assert.equal(JSON.stringify(asked.get(a[who].make)), JSON.stringify(asked.get(b[who].make)), `${child}: ${who}`); }
   for (const [i, song] of LIVES.entries()) {
     const [born] = became(song, "low"), [hats] = became(song, "hats");
     if (!song.back) continue;
