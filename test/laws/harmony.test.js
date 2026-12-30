@@ -1,7 +1,7 @@
 // Chords that leave the key and come back, and what plays over them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chords, join, notes, rest } from "../../music/phrase.js";
+import { chords, join, notes, rest, riff } from "../../music/phrase.js";
 import { ENDS, TASTES, chordOn, standing, travelled } from "../../music/harmony.js";
 import { air } from "../../music/old.js";
 import { random } from "../../music/random.js";
@@ -27,7 +27,7 @@ test("a turned chord is read as it is written, and who names his own sharp is le
 });
 
 test("what is turned, and what is drawn after a silence, is the same when it is written down", async () => {
-  const made = song({ key: "a minor", seed: "x", players: { bed: cello(), low: cello({ octave: 2 }) } }, function* () { yield { bars: 4, over: chords`V7(#7) | vi(#1#6) | II(b2) | i`, low: notes`1:3/2 -:5/2 | 1:3/2 -:5/2 | 1:4 | -:4`, bed: join(rest(8), chords`i | V`.how({ force: [-1, 1] })) }; });
+  const made = song({ key: "a minor", seed: "x", players: { bed: cello(), low: cello({ octave: 2 }), string: cello({ octave: 2 }) } }, function* () { yield { bars: 4, over: chords`V7(#7) | vi(#1#6) | II(b2) | i`, string: join(notes`-:4 | 3:2 1#0:2`, riff("0---3---0-------"), rest(4)), low: notes`1:3/2 -:5/2 | 1:3/2 -:5/2 | 1:4 | -:4`, bed: join(rest(8), chords`i | V`.how({ force: [-1, 1] })) }; });
   const text = written(made).replaceAll('from "../', `from "${new URL("../../", import.meta.url).href}`), again = (await import(`data:text/javascript,${encodeURIComponent(text)}`)).default;
   const heard = (x) => perform(x).events.map(({ f, n, p, midi, how }) => JSON.stringify([f, n, p, midi, how]));
   assert.deepEqual(heard(again), heard(made), text);
