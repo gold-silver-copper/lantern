@@ -22,6 +22,12 @@ const SETTING = "Setting up the players.";
 const originals = new Map(), drafts = new Map();
 /** What was written last for a song, by its own rules and by those a visitor has changed: `{ from, done, text }`, the text once it is there. */
 const writers = new Map();
+/** The song that is kept to be bred with another, `{ name, number }`. */
+let kept = null;
+try {
+  kept = JSON.parse(localStorage.getItem("lantern.kept"));
+  if (!/^\d+(x\d+)*$/.test(kept?.number)) kept = null;
+} catch { /* (Who lets nothing be stored keeps it for as long as the page is there.) */ }
 /** What is looked at; and which of the texts it is that is heard. */
 let at = { name: SONGS[0].file, number: 1, tab: "song" }, heard = "";
 let score = null;
@@ -64,7 +70,8 @@ function open(which, how) {
   heard = which.replace(/\/rules$/, "");
   const text = heard === at.name ? code(heard) : textOf(heard);
   if (text !== undefined) return host.open(at.name, text, seed(), how);
-  const version = host.open(at.name, code(at.name), seed(), { ...how, rules: origin(heard).rules });
+  // (A child is written after its parents: that takes longer.)
+  const version = host.open(at.name, code(at.name), seed(), { ...how, rules: origin(heard).rules, patience: many(at.number).length });
   follow(version, heard).catch(() => {});
   return version;
 }
@@ -145,11 +152,34 @@ async function fetched(which) {
   if (origin(song).from === now.from) originals.set(song, text);
 }
 
+const breeds = (name) => SONGS.find((s) => s.file === name).breeds;
+const many = (number) => String(number).split("x");
+/**
+ * The number of the child of what is kept and what is looked at, if they can have one: the first gives the body, so
+ * that is what was kept, unless only the other has parents of its own (an address says whose child the first is, and not the second).
+ */
+function child() {
+  if (kept?.name !== at.name || !breeds(at.name)) return null;
+  const pair = many(at.number).length > 1 ? [at.number, kept.number] : [kept.number, at.number], all = pair.flatMap(many);
+  return many(pair[1]).length > 1 || new Set(all).size < all.length || all.length > 4 ? null : pair.join("x");
+}
+const isKept = () => kept?.name === at.name && String(kept.number) === String(at.number);
+by("keep").onclick = () => {
+  const number = child();
+  if (number) { go(at.name, number); return; }
+  kept = isKept() ? null : { name: at.name, number: at.number };
+  try { localStorage.setItem("lantern.kept", JSON.stringify(kept)); } catch { /* (As above.) */ }
+  tabs();
+};
+
 /** Which texts there are, and what can be done with the one that is shown. */
 function tabs() {
   const there = { song: true, rules: numbered(at.name) && !!originals.get(`${seed()}/rules`), genre: numbered(at.name) };
   for (const b of by("tabs").children) { b.setAttribute("aria-pressed", String(b.dataset.tab === at.tab)); b.hidden = !there[b.dataset.tab]; }
   by("revert").hidden = !edited();
+  by("keep").hidden = !breeds(at.name);
+  by("keep").textContent = child() ? `Breed with ${kept.number}` : isKept() ? "Kept" : "Keep";
+  by("keep").setAttribute("aria-pressed", String(isKept()));
   // (Who has changed the song's own text keeps it, whatever becomes of the rules.)
   by("anew").hidden = !(at.tab === "rules" && edited() && drafts.has(seed()));
 }
@@ -166,6 +196,13 @@ function lay() {
   paint();
 }
 
+/** Has the genre one is in stand in the middle of its row, where that is wider than the page. (Nothing else moves.) */
+function centred() {
+  const row = by("genres"), b = row.querySelector('[aria-pressed="true"]');
+  if (b) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
+}
+addEventListener("resize", centred);
+
 /** The last that was asked for: whoever comes back later than that is not wanted any more. */
 let asked = 0;
 /** Opens a song: it takes over at once, and its text comes when it is written. */
@@ -176,9 +213,12 @@ async function go(name, number = 1, tab = at.tab) {
   if (mine !== asked) return;
   at = { name, number, tab };
   history.replaceState(null, "", `#${name}/${number}`);
-  by("number").value = number;
+  // (A child has no number of its own: its parents are shown where that would be.)
+  by("number").value = many(number).length > 1 ? "" : number;
+  by("number").placeholder = number;
   by("number").disabled = by("next").disabled = !numbered(name);
-  for (const b of by("genres").children) { b.setAttribute("aria-pressed", String(b.dataset.name === name)); if (b.dataset.name === name) b.scrollIntoView({ block: "nearest", inline: "center" }); }
+  for (const b of by("genres").children) b.setAttribute("aria-pressed", String(b.dataset.name === name));
+  centred();
   const { inks: css, ground } = look(name);
   document.documentElement.style.setProperty("--hot", css[1]);
   document.documentElement.style.setProperty("--ground", ground[0]);
@@ -188,6 +228,9 @@ async function go(name, number = 1, tab = at.tab) {
   if (host.out) say(drafts.has(shows()) ? "Your version plays." : HINT);
   lay();
   open(shows());
+  // (The address cannot say what somebody has made of a parent's rules.)
+  const changed = many(number).length > 1 ? many(number).filter((n) => drafts.has(`${name}/${n}/rules`)) : [];
+  if (changed.length) say(`What you made of the rules of ${changed.join(" and ")} is not in their child: an address says only the numbers.`);
   if (!numbered(name)) return;
   let why = "";
   try { await fetched(seed()); } catch (e) { why = e.message; }
@@ -199,8 +242,12 @@ async function go(name, number = 1, tab = at.tab) {
 }
 /** The timer that waits until what plays has sound in hand. */
 let later = 0;
-/** Writes the next song out while this one plays, so that nobody waits for it. */
-const ahead = () => { if (numbered(at.name)) fetched(shows({ ...at, number: at.number + 1 })).catch(() => {}); };
+/** Writes out what may be asked for next while this one plays, so that nobody waits for it: the child of what is kept, and the next song. */
+async function ahead() {
+  if (!numbered(at.name)) return;
+  const { name } = at, all = [child(), Number(many(at.number)[0]) + 1].filter(Boolean);
+  for (const number of all) await fetched(`${name}/${number}`).catch(() => {});
+}
 /** Shows the other text. What is heard goes on until one of them is changed. */
 async function turn(tab) {
   if (typing) change();
@@ -213,11 +260,11 @@ async function turn(tab) {
 for (const b of by("tabs").children) b.onclick = () => turn(b.dataset.tab);
 /** The song that the address asks for, or the first there is. */
 const addressed = () => {
-  const [, name, number] = /^#([\w-]+)(?:\/(\d{1,6}))?$/.exec(location.hash) ?? [];
-  return SONGS.some((s) => s.file === name) ? [name, Number(number) || 1] : [SONGS[0].file, 1];
+  const [, name, number] = /^#([\w-]+)(?:\/(\d{1,6}(?:x\d{1,6})*))?$/.exec(location.hash) ?? [];
+  return SONGS.some((s) => s.file === name) ? [name, number?.includes("x") ? number : Number(number) || 1] : [SONGS[0].file, 1];
 };
 addEventListener("hashchange", () => go(...addressed()));
-const next = () => go(at.name, at.number + 1);
+const next = () => go(at.name, Number(many(at.number)[0]) + 1);
 
 /** The timer that waits for a hand to stop typing. */
 let typing = 0;

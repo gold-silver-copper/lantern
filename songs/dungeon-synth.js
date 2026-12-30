@@ -274,7 +274,7 @@ const KINDS = {
       years: (t) => ({ name: "winter after winter", heat: 0.62, sings: "lead", lead: t.tune, pad: t.way, low: t.low, turn: t.hand, kettle: toll(t) }),
       layers: (t) => {
         const { old, young, way } = full, middle = wed(life[life.length >> 1].tune, old, young);
-        return { name: "all its ages at once", heat: 1, over: way, key: rand.pick(t.key, transposed(t.key, 2)), sings: "lead", lead: join(old, old.octave(1).loud(0.65)), brass: young, box: join(rest(8 * meter), middle), choir: way.loop(16 * meter).how({ open: [-1, -1, -0.4, 0, 0] }), pad: way, low: placed(t.figures.low, way, { low: true }), turn: placed(t.figures.hand, way), kettle: stack(toll(t, way), t.beat.only("snare").loop(8 * meter), hits({ cymbal: "X" }, 8 * meter)), bell: every(way, 2) };
+        return { name: "all its ages at once", heat: 1, over: way, key: rand.pick(t.key, transposed(t.key, 2)), sings: "lead", lead: join(old, old.octave(1).loud(0.65)), brass: young, box: join(rest(8 * meter), middle), choir: way.loop(16 * meter).how({ open: [-1, -1, -0.4, 0, 0], apart: [0, 1, 1, 0, -0.5] }), pad: way, low: placed(t.figures.low, way, { low: true }), turn: placed(t.figures.hand, way), kettle: stack(toll(t, way), t.beat.only("snare").loop(8 * meter), hits({ cymbal: "X" }, 8 * meter)), bell: every(way, 2) };
       },
       bare: () => ({ name: "one hand", heat: 0.36, sings: "box", over: full.way, box: closing(full), wind: roots(full.way), pace: [0.95, 0.65] }),
     };
