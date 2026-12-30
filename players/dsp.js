@@ -301,6 +301,15 @@ export function yields(duck) {
   return duck;
 }
 
+/** The same for who is moved whenever chords are: a small wish moves him little, a whole one all the way. */
+export const leans = (gesture, x) => { const y = asks(gesture, x); return y * (0.25 + 0.75 * Math.abs(y)); };
+/** What a hand can move on a machine: one that holds its notes, one that strikes them, one that plays a single line. */
+export const KNOBS = {
+  held: { force: "how loud, while it sounds", bright: "how far its filter opens: an octave and a half either way", rock: "how wide it rocks" },
+  struck: { bright: "how much edge a stroke has" },
+  line: { open: "its filter: two octaves shut to two octaves open, over all that its notes do", grit: "how hard it is driven" },
+};
+
 /**
  * A player: how its strip stands (`level` in dB, alike for all: `trim` is what
  * makes them so; `duck` is how far all of it gives way to all the drums, or

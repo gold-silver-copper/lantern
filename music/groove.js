@@ -14,7 +14,7 @@ import { Phrase } from "./phrase.js";
 /** Nobody is further from his place than this (seconds), nor than this much of the way to the next stroke of the same hand. */
 const FURTHEST = 0.025, OF_THE_WAY = 0.1;
 /** What stands still (the low drum of those who have no kick is one), what keeps time, and the rest. */
-const FEET = new Set(["kick", "foot", "bass", "davul"]), TOP = new Set(["hat", "open", "ride", "bell", "shaker", "tambourine"]);
+const FEET = new Set(["kick", "foot", "bass", "davul", /* and no hand at all: */ "rise", "fall", "boom"]), TOP = new Set(["hat", "open", "ride", "bell", "shaker", "tambourine"]);
 const FILLS = new Set(["snare", "tom", "floor"]), BACKBEAT = new Set(["snare", "clap"]);
 
 /**
