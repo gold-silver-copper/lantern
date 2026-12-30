@@ -139,7 +139,7 @@ export default function blackMetal(rand) {
   /** Keep the pulse through every change. The second line comes out of hiding at the turn. */
   const band = (passes, word) => {
     const all = (f) => join(passes.map(f)), home = word === "home" || word === "floor", storm = word === "storm" || word === "hack" || home;
-    const folk = pagan && (home || word === "dance" || word === "soar"), bare = raw && !home && word === "hack";
+    const folk = pagan && (home || word === "dance" || word === "soar"), bare = name === "splinters" && word === "hack";
     return {
       over: all((p) => p.way), left: all(lead), right: !bare && (storm || word === "soar" || word === "sworn") && all((p) => picked(read(held(p, scale, slow ? 1 / 2 : 1)), h.answer)),
       chords: all((p) => h.chords(p.way)), bass: all((p) => h.low(p.way, read(p.tune), scale)), drums: all((p) => drummed(p.beat, p.tune, meter, storm ? 2 : 1)),
@@ -158,7 +158,7 @@ export default function blackMetal(rand) {
     rain: (p) => ({ name: "rain", heat: 0.36, clean: arp(p.way), bed: p.way, ...softly(p) }),
     pipes: (p) => ({ name: "pipes", heat: 0.39, left: stack(read(p.tune), p.way.roots().octave(-1)) }),
     alone: (p) => ({ name: "one alone", heat: 0.38, ...softly(p), clean: p.lost.events.length ? ghosts(p) : arp(p.way) }),
-    ruin: (p) => ({ name: "what still stands", heat: 0.38, ...softly(p), clean: ghosts(p), bed: bed && p.way, bell: !raw && toll.lasting(half) }),
+    ruin: (p) => ({ name: "what still stands", heat: 0.38, ...softly(p), clean: ghosts(p), bed: bed && p.way, bell: !raw && toll.lasting(half), ...(raw && { sweep: { left: [0.35, 0.6] } }) }),
     far: (p) => ({ name: "far off", heat: 0.34, pace: [0.95, 0.7], clean: arp(p.way), bed: bed && p.way, bell: toll.lasting(2 * meter) }),
     wind: (p) => ({ name: "wind", heat: 0.4, left: lead(p), bed: p.way, sweep: { left: [0.45, 0.9] } }),
     cold: (p) => ({ name: "one guitar", heat: 0.4, left: lead(p) }),
