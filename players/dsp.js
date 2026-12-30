@@ -118,6 +118,21 @@ export class Biquad {
   }
 }
 
+/** A stretch is worked in pieces of this many frames: as often as a hand moves. */
+export const PIECE = 32;
+export const pieces = (from, to, play) => { for (let a = from; a < to; a += PIECE) play(a, Math.min(PIECE, to - a)); };
+
+/** Filters in a row, each as `Biquad` has it, and the first `n` of `x` through them. */
+export const filters = (rate, ...all) => all.filter(Boolean).map((how) => new Biquad(rate, ...how));
+export function pass(all, x, n) {
+  for (const q of all) {
+    const { b0, b1, b2, a1, a2 } = q;
+    let { x: u, y: v } = q;
+    for (let i = 0; i < n; i++) { const s = x[i], y = b0 * s + u; u = b1 * s - a1 * y + v + 1e-20; v = b2 * s - a2 * y; x[i] = y; }
+    q.x = u; q.y = v;
+  }
+}
+
 /** Two samples in, one out: what lies over half the rate is taken out first. */
 export class Half {
   constructor() { this.z = new Float64Array(16); this.i = 0; }
