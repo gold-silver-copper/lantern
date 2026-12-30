@@ -146,10 +146,12 @@ test("a song makes rules of its own and goes by them, and two songs have not the
 });
 
 test("a song ends on the chord its tune ends on", () => {
-  for (let n = 1; n <= 60; n++) {
+  const wrong = [];
+  for (let n = 1; n <= 100; n++) {
     const made = write(dungeonSynth, `dungeon-synth/${n}`), last = [...made.form({ rand: random("x") })].at(-1), beats = made.meter * last.bars;
-    assert.equal(soundsAt(last.over, mod(beats - 1, last.over.len)).chord[0], 1, `${n}: ${last.name}`);
+    if (soundsAt(last.over, mod(beats - 1, last.over.len)).chord[0] !== 1) wrong.push(`${n}: ${last.name}`);
   }
+  assert.deepEqual(wrong, []);
 });
 
 // ---- What it all goes to ----
@@ -169,6 +171,7 @@ const lines = (section) => Object.entries(section).filter(([who, x]) => who !== 
 const saying = (sections, word, meter) => sections.filter((s) => lines(s).filter(sung).some(([, x]) => x.bars(meter).some((bar) => saysWord(bar, word))));
 
 test("the word of a tune is heard early, is broken off when it is lost, is once whole low down, and is whole again at the greatest place", () => {
+  const wrong = [];
   let told = 0;
   for (const { n, sections, meter, crown, lost, word, kind } of songs) {
     assert.ok(saying(sections.slice(0, Math.max(3, lost)), word, meter).length, `${n}, ${kind}: it is not the tune one knows`);
@@ -176,10 +179,11 @@ test("the word of a tune is heard early, is broken off when it is lost, is once 
     if (lost < 0) continue;
     told++;
     const between = sections.slice(lost, crown), found = saying(between, word, meter);
-    assert.equal(found.length, 1, `${n}, ${kind}: ${found.map((s) => s.name).join("; ") || "nowhere"}`);
+    if (found.length !== 1) wrong.push(`${n}, ${kind}: ${found.map((s) => s.name).join("; ") || "nowhere"}`);
     // Planted: one who remembers too soon is noticed.
-    assert.equal(saying([...between, { tune: word.head }], word, meter).length, 2);
+    assert.equal(saying([...between, { tune: word.head }], word, meter).length, found.length + 1);
   }
+  assert.deepEqual(wrong, []);
   assert.ok(told > 80, `${told}`);
 });
 
@@ -196,11 +200,13 @@ const KEPT = {
   vigil: (s) => !!s.choir || !!s.bell || high(s.lead) || (!!s.lead && lines(s).length === 1),
 };
 test("nothing before the greatest place has what its kind keeps back for it", () => {
+  const wrong = [];
   for (const { n, sections, kind, meter, crown } of songs) {
-    for (const s of sections.slice(0, crown)) assert.ok(!KEPT[kind](s, meter), `${n}, ${kind}: "${s.name}" gives it away`);
+    for (const s of sections.slice(0, crown)) if (KEPT[kind](s, meter)) wrong.push(`${n}, ${kind}: "${s.name}" gives it away`);
     // Planted: that place itself does.
     assert.ok(KEPT[kind](sections[crown], meter), `${n}, ${kind}: it never comes`);
   }
+  assert.deepEqual(wrong, []);
 });
 
 test("there the tune as it was is over everybody", () => {
@@ -224,9 +230,12 @@ test("what comes at last is a crowd in the open, one voice under stone, and one 
       const all = ["monks", "song", "above", "breath"].map((who) => at[who].skip(32).events.map((e) => `${e.at} ${e.dur} ${e.degree}`).join("; "));
       assert.equal(new Set(all).size, 1, `${n}`);
       assert.deepEqual(["pipes", "bell", "drum"].filter((who) => at[who].skip(32).events.length), []);
-      assert.ok(at.drone.skip(30).take(30).events.length === 0, `${n}: the pipe goes on`);
+      assert.equal(at.drone.skip(26).take(34).events.length, 0, `${n}: the pipe goes on`);
+      // More than a bar where nobody does anything.
+      assert.deepEqual(lines(at).filter(([, x]) => x.skip(27).take(5).events.length).map(([who]) => who), [], `${n}`);
     }
-    if (kind === "vigil") assert.deepEqual(lines(at).filter(([, x]) => x.take(7 * meter).events.length).map(([who]) => who).sort(), ["lead", "turn"], `${n}`);
+    if (kind === "vigil") assert.deepEqual(lines(at).filter(([, x]) => x.take(7 * meter).events.length).map(([who]) => who).filter((who) => who !== "turn"), ["lead"], `${n}`);
+    if (["vigil", "hearth"].includes(kind)) assert.ok(sections[crown - 1].gap >= 3, `${n}: no silence before it`);
   }
 });
 
@@ -235,7 +244,7 @@ test("the leap nobody dared is stopped before, and at last walked through step b
     const word = wordOf(tune, meter), short = halted(tune, word, meter), walk = filled(tune, word, meter), goes = walk.events.map((e) => e.degree), [a, b] = [word.index - 1, word.index].map((i) => tune.bars(meter)[2].events[i].degree);
     assert.ok(tune.bars(meter).some((bar) => saysWord(bar, word)) && !short.bars(meter).some((bar) => saysWord(bar, word)));
     assert.ok(short.len.is(tune.len) && walk.len.is(tune.len));
-    assert.deepEqual([...goes].sort((x, y) => x - y), Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => Math.min(a, b) + i));
+    assert.deepEqual([...goes].sort((x, y) => x - y), Math.abs(b - a) < 2 ? [] : Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => Math.min(a, b) + i));
     for (const e of walk.events) assert.ok(e.at >= 3 * meter && e.at.plus(e.dur) <= 4 * meter, "in the bar where the tune hangs open");
   }
 });

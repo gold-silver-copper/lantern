@@ -147,7 +147,7 @@ const KINDS = {
     const count = () => { verse++; return home(hits({ x: "X-------".repeat(Math.min(6, verse)).padEnd(128, "-") }).short(6)); };
     const scenes = {
       bell: (t, n) => {
-        if (t !== life.at(-1) && !n) return { name: "one bell", heat: 0.38, bell: every(t.way, 4), drone: t.roots };
+        if (t.k < life.length - 1 && !n) return { name: "one bell", heat: 0.38, bell: every(t.way, 4), drone: t.roots };
         const way = t.way.skip(16);
         return { name: "nobody", heat: 0.38, over: way, bell: every(way, 4), drone: roots(way), monks: t.tune.skip(16), pace: [0.9, 0.7] };
       },
@@ -157,20 +157,20 @@ const KINDS = {
       room: (t) => ({ name: "a small room", heat: 0.4, sings: "hand", hand: t.tune.octave(1), pipes: t.way, drone: t.roots }),
       she: (t) => ({ name: "she sings it", heat: 0.62, sings: "song", song: t.tune, pipes: t.way, drone: t.roots, bell: count() }),
       answered: (t) => { const [asks, answers] = shared(t.tune, t.tune, meter); return { name: "asked and answered", heat: 0.6, sings: "song", song: asks, monks: answers, drone: t.roots, bell: count() }; },
-      stairs: (t) => ({ name: "down the stairs", heat: 0.64, sings: "above", above: t.tune, breath: counter(rand, t.tune, t.way, modeOf(t.key), {}).octave(0), monks: t.deep, drone: t.roots, hand: t.hand, bell: count() }),
+      stairs: (t) => ({ name: "down the stairs", heat: 0.54, sings: "above", above: t.tune, breath: counter(rand, t.tune, t.way, modeOf(t.key), {}).octave(0), monks: t.hidden, drone: t.roots, hand: t.hand, bell: count() }),
       // Only what the drops leave of it.
       water: (t) => ({ name: "water", heat: 0.4, sings: "hand", hand: scraps(t.tune, meter).octave(1), breath: bones(t.tune, 4), drone: t.roots, pipes: t.hand.filter((e, i) => i % drops === 0).octave(1).loud(0.6) }),
-      below: (t) => ({ name: "something below", heat: 0.66, sings: "above", drum: t.beat, drone: t.roots, monks: t.roots, above: t.tune.mirror(3), pace: [0.9, 1.08] }),
-      years: (t) => { const [here, there] = shared(t.tune, t.tune, meter); return { name: "abbot after abbot", heat: 0.7, sings: "above", above: here, song: there, monks: t.deep, drone: t.roots, pipes: t.way, bell: count() }; },
-      vault: (t) => ({ name: "the vault", heat: 0.74, sings: "song", song: t.tune, monks: t.deep, pipes: t.way, drone: t.roots, bell: every(t.way, 2), drum: t.beat, hand: t.hand }),
-      // Their mouths shut they begin the old chant, slow as stone, under the new. Half way through it all of that stops, the pipe too
-      // that has never stopped; and every voice there is sings the chant as it was. Only when it is home is there a floor under it.
+      below: (t) => ({ name: "something below", heat: 0.56, sings: "above", drum: t.beat, drone: t.roots, monks: t.roots, above: t.tune.mirror(3), pace: [0.9, 1.08] }),
+      years: (t) => { const [here, there] = shared(t.tune, t.tune, meter); return { name: "abbot after abbot", heat: 0.54, sings: "above", above: here, song: there, monks: t.hidden, drone: t.roots, bell: count() }; },
+      vault: (t) => ({ name: "the vault", heat: 0.58, sings: "song", song: t.tune, monks: t.hidden, drone: t.roots, bell: every(t.way, 2), drum: t.beat, hand: t.hand }),
+      // Their mouths shut they begin the old chant, slow as stone, under the new. Half way through it all of that stops, first the pipe
+      // that has never stopped, and for more than a bar there is only the room; and every voice there is sings the chant as it was. Only when it is home is there a floor under it.
       tenor: (t) => {
         const { old, young } = met(chant.fast(1 / 2).take(32), t.tune, modeOf(t.key), meter), way = travelled(rand.fork("crown"), stack(old, young), { mode: modeOf(t.key), taste: TASTES.crypt, ends: "open" });
-        const then = (line, all) => join(line.take(30), rest(2), all);
+        const then = (line, all, stops = 26) => join(line.take(stops), rest(32 - stops), all);
         return {
-          name: "slow as stone, and then all in one voice", heat: 1, over: join(way, bare(meter)), sings: "song", monks: then(old.how({ open: [-1, -0.8, -0.3, 0] }), chant), song: then(halted(young, word, meter), chant), above: join(rest(32), chant), breath: join(rest(32), chant.octave(1).loud(0.6)),
-          pipes: then(way, rest(32)), drone: then(roots(way), join(rest(28), bare(meter).roots().take(4))), bell: then(every(way, 2), rest(32)), hand: then(placed(t.figures.hand, way), filled(chant, word, meter)), drum: then(heart.loop(32), rest(32)), great: join(home(hits({ x: "X" }, 4)), rest(60)),
+          name: "slow as stone, and then all in one voice", heat: 1, over: join(way, bare(meter)), sings: "song", monks: then(old.how({ open: [-1, -0.8, -0.3, 0] }), chant, 27), song: then(halted(young, word, meter), chant, 27), above: join(rest(32), chant), breath: join(rest(32), chant.octave(1).loud(0.6)),
+          pipes: then(way, rest(32)), drone: then(roots(way), join(rest(28), bare(meter).roots().take(4))), bell: then(every(way, 2), rest(32), 20), hand: then(placed(t.figures.hand, way), filled(chant, word, meter)), drum: then(heart.loop(32), rest(32), 24), great: join(home(hits({ x: "X" }, 4)), rest(60)),
         };
       },
     };
@@ -194,7 +194,7 @@ const KINDS = {
   hearth(rand, key, mode, guest) {
     const meter = rand.pick(3, 3, 4), T = meter === 3, bpm = rand.int(...(T ? [104, 138] : [94, 116]));
     const plan = planned(rand, {
-      song: "in more late again both.16 end", in: "=light.4 tale | hum tale | dance tale | tale joins", more: "joins dance | dance hum | joins | dance", late: "embers | =outside.4 embers | hum =outside.4 | embers hum", again: "years+3 | joins dance | years+3 dance | tale dance", end: "=last | =quicker =last",
+      song: "in more late again both.16 end", in: "=light.4 tale | hum tale | dance tale | tale joins", more: "joins dance | dance hum | joins | dance", late: "embers | =outside.4 embers | hum =outside.4 | embers hum", again: "years+3 | joins dance | years+3 dance | tale dance", end: "=last | =off =last",
     }, { meter, bpm });
     const tale = air(rand, { meter, from: [1, 3, 5] }).means("sings"), cell = rand.pick("lilt", "reel", "strut");
     const life = story(rand, {
@@ -220,10 +220,11 @@ const KINDS = {
         const { old, young, way, twice } = full, half = 8 * meter, second = (line) => join(rest(half), line), low = placed(t.figures.low, twice, { low: true });
         return {
           name: "the tale, and the dance that was made of it", heat: 1, over: twice, sings: "voice", voice: old, reed: second(young), pipe: second(old.octave(1).loud(0.8)), fiddle: second(beneath(old, way)), lute: join(placed(t.figures.hand, twice).take(half), strum(way)),
-          low: join(rest(half / 2), low.skip(half / 2)), drum: join(rest(half - meter), hits({ frame: T ? "x-x-xxxxXXXX" : "x---x-x-xxxxXXXX" }), beaten(t).loop(half)), harp: join(filled(old, word, meter), placed(t.figures.hand, way)), pace: [1, 1.12],
+          low: join(rest(half / 2), low.skip(half / 2)), drum: join(rest(half - meter), hits({ frame: T ? "x-x-xxxxXXXX" : "x---x-x-xxxxXXXX" }), beaten(t).loop(half)), harp: join(filled(old, word, meter), placed(t.figures.hand, way)), pace: [1, 1.2],
         };
       },
-      quicker: (t) => ({ name: "once more, faster", heat: 0.96, sings: "reed", reed: feet(t.tune), box: feet(t.tune), fiddle: beneath(feet(t.tune), t.way), lute: strum(t.way), harp: strum(t.way), low: t.low, drum: beaten(t), pace: [1.12, 1.26] }),
+      // They have gone, and one hears them down the road.
+      off: (t) => ({ name: "down the road they still dance", heat: 0.5, sings: "reed", over: full.way, reed: full.young, drum: t.beat, sweep: { reed: [0.7, 0.3], drum: [0.65, 0.25] }, pace: [1.2, 1.1] }),
       last: () => ({ name: "the last light", heat: 0.36, sings: "lute", over: full.way, lute: stack(closing(full), roots(full.way).octave(-1)), pace: [0.96, 0.68] }),
     };
     return {
@@ -237,7 +238,7 @@ const KINDS = {
         low: cello({ level: -6, octave: 2 }), drum: drums("hand", { level: -6, room: -14 }), box: rand.pick(musicbox, glockenspiel)({ level: -9, octave: 5 }),
         harp: harp({ level: -8, octave: 3, pan: 0.2 }),
       },
-      sections: chronicle(rand, { plan, life, lost: LOST.hearth, word, hides: ["years", "dance"], scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && to.heat < 1 && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)] }),
+      sections: chronicle(rand, { plan, life, lost: LOST.hearth, word, hides: ["years", "dance"], hush: meter, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && to.heat < 1 && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)] }),
     };
   },
   // A call, and a doubt: the call as one sees it in water. Each goes its own way for years; at the end one answers the other.
@@ -259,7 +260,7 @@ const KINDS = {
     /** The call as they blow it from one to another, further and further off: nobody goes on. */
     const signal = call.take(word.edge).lasting(meter);
     const scenes = {
-      map: (t, n) => (t === end || n ? { name: "the map, folded", heat: 0.38, sings: "keys", over: full.way, keys: closing(full), harp: placed(t.figures.hand, full.way), choir: led(full.way, meter), pace: [1, 0.72] } : { name: says.map, heat: 0.4, sings: "keys", keys: t.tune, harp: t.hand }),
+      map: (t, n) => (t.k === end.k || n ? { name: "the map, folded", heat: 0.38, sings: "keys", over: full.way, keys: closing(full), harp: placed(t.figures.hand, full.way), choir: led(full.way, meter), pace: [1, 0.72] } : { name: says.map, heat: 0.4, sings: "keys", keys: t.tune, harp: t.hand }),
       out: (t) => ({ name: says.out, heat: 0.7, sings: "horns", horns: t.tune, mid: bow(t), low: t.low, drums: ride(t) }),
       wide: (t) => ({ name: says.wide, heat: 0.74, sings: "high", high: t.tune, horns: counter(rand, t.tune, t.way, modeOf(t.key), { meter }), mid: bow(t), low: t.low, drums: ride(t) }),
       doubt: (t, n) => { const d = dark(t); return { name: n ? "doubt again" : "doubt", heat: 0.4, over: d.way, key: d.key, sings: n ? "pipe" : "high", [n ? "pipe" : "high"]: d.tune, harp: placed(t.figures.hand, d.way).filter((e) => e.at % 1 === 0), mid: led(d.way, meter, { tune: d.tune }) }; },
@@ -288,7 +289,7 @@ const KINDS = {
         choir: choir({ level: -7, octave: 3 }), harp: harp({ level: -6, octave: 3 }), bells: tubular({ level: -10, octave: 4 }),
         keys: rand.pick(() => harpsichord({ level: -8, octave: 3 }), () => lute({ level: -4, octave: 3 }), () => organ("flute", { level: -8, octave: 4 }))(),
       },
-      sections: chronicle(rand, { plan, life, lost: LOST.quest, word, hides: ["calm", "years"], scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll })], waits: { beat: { kettle: join(rest(meter), long("swell", 3 * meter - 2), rest(2)) } } }),
+      sections: chronicle(rand, { plan, life, lost: LOST.quest, word, hides: ["calm", "years"], scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll })], waits: { beat: { kettle: join(rest(meter), long("swell", 2 * meter), rest(meter)) } } }),
     };
   },
   // One old keyboard in a cold room, and one theme, let go on. At the end its layers lie on one another: as it was, as it was half way, as it is.
@@ -305,12 +306,12 @@ const KINDS = {
     const end = life.at(-1), full = crowned(rand, theme, end.tune, modeOf(end.key), meter, { taste: TASTES.legend }), word = wordOf(theme, meter), own = ways(meter), box = rand.pick(() => musicbox({ level: -7, octave: 5 }), () => harpsichord({ level: -6, octave: 4, stop: "lute" }), () => lute({ level: -4, octave: 3 }))(), toll = (t, way = t.way) => along(way, t.beat.only("bass")).roots();
     const scenes = {
       snow: (t) => ({ name: "snow", heat: 0.36, pad: t.way, wind: t.roots }),
-      theme: (t, n) => (n ? { name: "the theme, by hand", heat: 0.4, sings: "box", box: t.tune, turn: t.hand, low: t.hidden } : { name: "the theme", heat: 0.48, sings: "lead", lead: t.tune, pad: t.way }),
-      floor: (t) => ({ name: "it has a floor", heat: 0.66, sings: "lead", lead: t.tune, pad: t.way, low: t.low, turn: t.hand, kettle: toll(t) }),
-      second: (t) => ({ name: "a second hand", heat: 0.76, sings: "brass", brass: t.tune, lead: counter(rand, t.tune, t.way, modeOf(t.key), { meter, up: true }), pad: t.way, low: t.low, kettle: toll(t) }),
+      theme: (t, n) => (n ? { name: "the theme, by hand", heat: 0.4, sings: "box", box: t.tune, turn: t.hand, low: t.hidden } : { name: "the theme", heat: 0.48, sings: "lead", lead: t.tune, pad: t.way, low: t.hidden }),
+      floor: (t) => ({ name: "it has a floor", heat: 0.54, sings: "lead", lead: t.tune, pad: t.way, low: t.low, kettle: toll(t) }),
+      second: (t) => ({ name: "a second hand", heat: 0.58, sings: "brass", brass: t.tune, lead: counter(rand, t.tune, t.way, modeOf(t.key), { meter, up: true }), low: t.low, kettle: toll(t) }),
       dream: (t) => ({ name: "under other stars", heat: 0.44, sings: "lead", lead: t.tune.loud(0.8), pad: t.way, wind: t.roots.octave(1), low: t.deep }),
       under: (t) => ({ name: "under the floor", heat: 0.4, sings: "brass", brass: t.tune.octave(-1), wind: t.roots, low: t.hidden, box: t.hand.filter((e, i) => i % 3 === 0).octave(-1) }),
-      years: (t) => ({ name: "winter after winter", heat: 0.62, sings: "lead", lead: t.tune, pad: t.way, low: t.low, turn: t.hand, kettle: toll(t) }),
+      years: (t) => ({ name: "winter after winter", heat: 0.52, sings: "lead", lead: t.tune, pad: t.way, low: t.low, turn: t.hand }),
       // One hand, and nothing: as it was. Then all it has ever been comes in under it.
       layers: (t) => {
         const { old, young, way } = full, half = 8 * meter, second = (line) => join(rest(half), line), middle = wed(life[life.length >> 1].tune, old, young).octave(4 - box.octave);
@@ -333,7 +334,7 @@ const KINDS = {
         box,
         wind: haze("air", { level: -13, octave: 4 }), kettle: drums("march", { level: -4, octave: 2, room: -7 }), bell: tubular({ level: -9, octave: 4 }),
       },
-      sections: chronicle(rand, { plan, life, lost: LOST.vigil, word, hides: ["dream", "under", "years", "theme", "floor", "second"], scenes, meter, comes: (all) => stays(guest.comes(all, { key, beats: meter }), all, "pad"), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.6 && to.heat < 1 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })] }),
+      sections: chronicle(rand, { plan, life, lost: LOST.vigil, word, hides: ["dream", "under", "years", "theme", "floor", "second"], hush: 4, scenes, meter, comes: (all) => stays(guest.comes(all, { key, beats: meter }), all, "pad"), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.5 && to.heat < 1 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })] }),
     };
   },
 };

@@ -373,10 +373,11 @@ function sunk({ whole, way }, word, meter) {
   const low = (bar) => (bar.events.reduce((n, e) => n + e.degree, 0) > 4 * bar.events.length ? bar.up(-7) : bar), put = (f) => join(own.map((_, i) => (said.has(i) ? low(said.get(i)) : f(i))));
   return { alone: put(() => rest(meter)), within: (line) => { const bars = line.loop(own.length * meter).bars(meter); return put((i) => bars[i]); } };
 }
-/** The leap at last walked through, step by step, by somebody else, in the bar where the tune hangs open. Silence but for that. */
+/** The leap at last walked through, step by step, by somebody else, in the bar where the tune hangs open. Silence but for that; and none, where the widest step is only one. */
 export function filled(tune, word, meter) {
   const bars = tune.bars(meter), [a, b] = [word.index - 1, word.index].map((i) => bars[2].events[i]), held = bars[3].events[0];
   const rubs = ({ degree }) => !!held && [1, 6].includes(mod(degree - held.degree, 7)), [from, to] = rubs(b) && !rubs(a) ? [b, a] : [a, b];
+  if (Math.abs(to.degree - from.degree) < 2) return rest(tune.len);
   const many = Math.abs(to.degree - from.degree) + 1, long = many <= meter ? q(1) : many <= 2 * meter ? q(1 / 2) : q(meter).over(many), begins = q(3 * meter);
   return new Phrase(Array.from({ length: many }, (_, i) => { const at = long.times(i); return { ...from, at: begins.plus(at), dur: i < many - 1 ? long : q(meter).minus(at), degree: from.degree + i * Math.sign(to.degree - from.degree) }; }), tune.len);
 }
@@ -514,7 +515,7 @@ export function planned(rand, forms, { meter, bpm }) {
  * with the tune in pieces. `beat` are strokes that swell, by who has them; `on` as in `standing`.
  */
 function waiting(to, tune, meter, { beat, on }) {
-  const mode = to.key.split(" ")[1], { way, tune: said, root } = standing(tune, { mode, meter, hush: 2, ...(on && { on }) }), here = Object.entries(to).filter(([who, line]) => who !== "over" && line instanceof Phrase);
+  const mode = to.key.split(" ")[1], { way, tune: said, root } = standing(tune, { mode, meter, hush: meter, ...(on && { on }) }), here = Object.entries(to).filter(([who, line]) => who !== "over" && line instanceof Phrase);
   const beds = here.filter(([who, { events }]) => who !== to.sings && events.length && events.every((e) => e.chord)).map(([who]) => who), low = here.find(([who]) => /^(low|drone)$/.test(who))?.[0];
   return { name: "it wants to go home", bare: true, bars: 4, heat: 0.62, over: way, key: to.key, ...Object.fromEntries(beds.map((who) => [who, way.means("breathes")])), ...(low && { [low]: root.map((e) => ({ ...e, degree: lowered(e.degree) })) }), [to.sings]: said.means("aches"), ...beat, sweep: Object.fromEntries(beds.map((who) => [who, [0.45, 1]])) };
 }
@@ -523,9 +524,9 @@ function waiting(to, tune, meter, { beat, on }) {
  * The sections of a plan: `scenes[name](telling, how often it has been)`, one leading to the next by one of `ways`. From where the tune is `lost`
  * to the greatest scene (the one of sixteen bars) nobody gets over the leap in its `word`: his `tune` stops there, and `whole` is what he would have
  * sung. Once somebody low has it all, in the last scene of those it can be `hidden` in: there `low` has it, `deep` (else the roots) too, and
- * `hidden` is it alone. `waits`: how all wait for the greatest, where that is a kind's way.
+ * `hidden` is it alone. `hush`: for how many beats all are silent before the greatest. `waits`: how all wait for it, where that is a kind's way.
  */
-export function chronicle(rand, { plan, life, lost, word, hides, scenes, ways, meter, comes, waits = null }) {
+export function chronicle(rand, { plan, life, lost, word, hides, scenes, ways, meter, comes, hush = 0, waits = null }) {
   const been = {}, crown = plan.findIndex((x) => x.bars === 16), turn = turnOf(plan, lost), from = plan.findIndex((x) => x.k >= turn);
   const hints = plan.findLastIndex((x, i) => i < crown && i >= from && x.steps && hides.includes(x.name));
   const all = plan.map(({ name, bars, k, steps }, i) => {
@@ -534,7 +535,7 @@ export function chronicle(rand, { plan, life, lost, word, hides, scenes, ways, m
     if (i === hints) { const { alone, within } = sunk(t, word, meter); Object.assign(t, { hidden: alone, deep: within(t.roots), ...(t.low && { low: within(t.low) }) }); }
     const scene = scenes[name](t, n);
     been[name] = n + 1;
-    return { bars, over: t.way, key: t.key, ...(i === hints && { bare: true }), ...scene, name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
+    return { bars, over: t.way, key: t.key, ...(i === hints && { bare: true }), ...scene, ...(hush && i === crown - 1 && { gap: hush }), name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
   });
   if (waits) all.splice(crown, 0, waiting(all[crown], halted(life[0].tune, word, meter), meter, waits));
   return journey(rand, all.map((_, i) => i).join(" "), Object.fromEntries(all.map((scene, i) => [i, () => scene])), ways, {}, comes);
