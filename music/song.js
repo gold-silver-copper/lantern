@@ -1,9 +1,10 @@
 // A song: who plays, and a generator that yields its sections. `perform` makes
 // it a score, which is what an engine plays: every event at its frame.
 
+import { asked } from "../players/dsp.js";
 import { q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
-import { random } from "./random.js";
+import { mark, random } from "./random.js";
 import { inherited, lineage, namedAfter, parentsOf } from "./children.js";
 import { notebook } from "./rules.js";
 import { BEATS, grooved } from "./groove.js";
@@ -81,6 +82,49 @@ function able(who, { can }, { how, tone, means }) {
   if (means && !MEANS[means] && !BEATS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys({ ...MEANS, ...BEATS }).join(", ")})`);
 }
 
+/** The longest tape of a line and all of them together, in seconds; and how hot whoever is recorded plays. */
+const LONGEST = 60, TOGETHER = 240, PLAYED = 0.8;
+/** Players of a song's own have no name to be known again by: so they are numbered. */
+const strangers = new WeakMap();
+let many = 0;
+function known({ make, pan, cut, trim }) {
+  if (!asked.has(make) && !strangers.has(make)) strangers.set(make, ++many);
+  const it = asked.get(make);
+  return [it ? [it.name, it.given] : strangers.get(make), pan, cut, trim];
+}
+/**
+ * The tapes of a score: `on(reel, key)` is the reel with what is played on it, every event at its frame, and with a
+ * `print` that is the same for two that sound the same.
+ */
+function recordings(song_, rate, how) {
+  const done = new Map(), prints = new Map(), unplaced = ({ src, p, ...e }) => e;
+  const played = ({ beat, player, over }, key, bpm) => {
+    const bars = Math.ceil(beat.len / 4);
+    return perform(song({ bpm, key, seed: "tape", players: { taped: player } }, function* () { yield { bars, heat: PLAYED, over, taped: beat.lasting(4 * bars) }; }), rate, how).events.map(unplaced);
+  };
+  /** A copy's cuts: nobody plays them, so each is as loud as it is said, and stands where it is written. */
+  const copied = ({ beat }, key, bpm) => beat.events.map(({ at, dur, vel, tape, from, rate: speed, rev, crush, slow, grain }) => {
+    const frame = (x) => Math.round((60 / bpm) * rate * x), f = frame(at);
+    return { f, n: Math.max(1, frame(at.plus(dur)) - f), vel, tape: recorded(tape, key), from, rate: speed, rev, crush, slow, grain };
+  });
+  function recorded(reel, sectionKey) {
+    const { beat, kit, player, worn, room, copy } = reel, bpm = reel.bpm ?? song_.bpm, key = player ? reel.key ?? sectionKey : null, seconds = (60 / bpm) * beat.len;
+    if (!done.has(reel)) done.set(reel, new Map());
+    const own = done.get(reel);
+    if (!own.has(key)) {
+      if (player && seconds > LONGEST) throw new RangeError(`a tape of ${Math.round(seconds)} s: ${LONGEST} are the most`);
+      if (player && !copy !== (asked.get(player.make)?.name !== "deck")) throw new TypeError(copy ? "only a deck() copies a tape" : "a deck has nothing to play but tapes: tape(cut(print, \"ab cd\"), deck())");
+      const events = copy ? copied(reel, key, bpm) : player ? played(reel, key, bpm) : beat.events.map(({ at, dur, ...e }) => ({ ...unplaced(e), at: `${at}`, dur: `${dur}` }));
+      const print = mark(JSON.stringify([copy ? "a copy" : kit ?? known(player), bpm, worn, room, `${beat.len}`, events], (name, x) => (name === "tape" ? x?.print : x)));
+      if (player) prints.set(print, seconds);
+      if ([...prints.values()].reduce((a, b) => a + b, 0) > TOGETHER) throw new RangeError(`the tapes of a song last ${TOGETHER} s at most, all of them together`);
+      own.set(key, Object.freeze({ ...reel, bpm, ...(player && { key, events }), print }));
+    }
+    return own.get(key);
+  }
+  return recorded;
+}
+
 /** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. `on` is called now and then while it is at it. */
 export function perform(made, rate = 48000, { flat = false, still = false, on = () => {} } = {}) {
   const perBeat = (60 / made.bpm) * rate;
@@ -89,7 +133,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   const events = [];
   const sections = [];
   const before = {}, tempers = Object.fromEntries(names.map((who) => [who, temper(random(`${made.seed}/${who}`))]));
-  const { meter } = made;
+  const { meter } = made, recorded = recordings(made, rate, { flat, still, on });
   let bar = 0;
   // Where each section begins in beats and frames, and how its pace goes: 1 is
   // the song's own, and it may change evenly from one to another.
@@ -155,7 +199,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
         const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
         for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
         if (e.hit) events.push({ ...common, hit: e.hit });
-        else if (e.tape) events.push({ ...common, tape: e.tape, from: e.from, rate: e.rate });
+        else if (e.tape) events.push({ ...common, tape: recorded(e.tape, said.key ?? made.key), from: e.from, rate: e.rate });
         else if (e.chord) {
           const oct = octave + (e.oct ?? 0);
           const turns = e.turns ?? under(e.at)?.turns, raw = e.chord.map((d) => pitch(key, d, oct, turns));
@@ -187,7 +231,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   const sounding = at[bar];
   return {
     title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter,
-    sounding, frames: sounding + TAIL * rate, players: names, sections, events,
+    clock: map, sounding, frames: sounding + TAIL * rate, players: names, sections, events,
   };
 }
 

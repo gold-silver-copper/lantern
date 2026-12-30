@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { struck } from "../../music/breakcore.js";
+import { asked } from "../../players/dsp.js";
 import witchbreak, { character } from "../../songs/witchbreak.js";
 
 const songs = Array.from({ length: 108 }, (_, i) => {
@@ -86,26 +87,62 @@ test("the room hums and hisses throughout, with no undertone below 80 Hz", () =>
   }
 });
 
-test("at least two increasingly long fits, each shredding the break, tune and chords, stopping and falling back", () => {
-  for (const { seed, scenes } of songs) {
-    const fits = scenes.filter((s) => s.drums?.events.some((e) => e.rate >= 2));
-    assert.ok(fits.length >= 2, seed);
-    let last = 0;
-    for (const s of fits) {
-      const bars = s.drums.bars(), back = bars.pop(), where = `${seed}: ${s.name}`;
-      assert.ok(bars.length > last && back.events.some((e) => e.rate === 1), where);
-      last = bars.length;
-      const end = last * 4;
-      for (const [i, { events }] of bars.entries()) {
-        assert.ok(events.length >= 12 && events.some((e) => e.rev) && events.some((e) => e.dur <= 1 / 8), `${where}: bar ${i + 1}, ${events.length} cuts`);
+test("the same knife cuts the break and a player, deeper each time; the crawl is live", () => {
+  const blade = ({ at, dur, from, rate, slow, grain, crush, rev }) => [at, dur, from, rate, slow, grain, crush, rev];
+  for (const { seed, band, scenes, score } of songs) {
+    const reels = new Set(), fits = [];
+    let bars = 0, depth = 0;
+    for (const [index, s] of scenes.entries()) {
+      const where = `${seed}: ${s.name}`, cuts = s.hook ?? s.chops;
+      if (!s.drums?.events.some((e) => e.rate >= 2)) {
+        assert.ok(!Object.values(s).some((line) => line?.events?.some((e) => e.tape?.player)), `${where}: taped in the crawl`);
+        if (bars) {
+          const fall = scenes[index - 1].pace;
+          assert.ok(fall?.[0] > fall?.[1], `${where}: no fall`);
+          assert.ok(s[band.torn]?.events.length && s.drums.events.some((e) => e.rate === 1), `${where}: no live return`);
+          fits.push({ bars, depth });
+          bars = depth = 0;
+        }
+        continue;
+      }
+      assert.ok(cuts && !s[band.torn], `${where}: no handover`);
+      assert.deepEqual(cuts.events.map(blade), s.drums.events.map(blade), where);
+      for (const e of cuts.events) {
+        assert.equal(e.tape.player, band[band.torn], where);
+        reels.add(e.tape);
+      }
+      for (const { events } of cuts.bars()) {
+        bars++;
+        assert.ok(events.length >= 12 && events.some((e) => e.rev) && events.some((e) => e.dur <= 1 / 8), `${where}: bar ${bars}, ${events.length} cuts`);
+        assert.ok(events.some((e) => e.slow === 2 && e.grain > 0), `${where}: nothing sticks`);
         assert.ok(events.some((e, j) => j && e.rate > 2 && e.rate > events[j - 1].rate && e.from === events[j - 1].from), `${where}: no climb`);
-        assert.ok(events.some((e) => e.at.is(0.5) && e.rate === 2 && e.tape.beat.events.some((x) => x.at.is(e.from) && x.hit === "snare")), `${where}: lost backbeat`);
+        const repeats = events.filter((e) => e.at >= 0.5 && e.at < 1);
+        assert.ok(repeats.length >= 2 && repeats.every((e) => e.from === repeats[0].from), `${where}: no stutter`);
+        depth = depth ? Math.min(depth, repeats.length) : repeats.length;
       }
-      for (const who of ["tune", "bed", "drums", "low"]) {
-        const before = s[who].events.filter((e) => e.at < end);
-        assert.ok(before.every((e) => e.at.plus(e.dur) <= end - 0.5), `${where}: ${who} runs through stop`);
-        if (who === "tune" || who === "bed") assert.ok(before.filter((e) => e.dur <= 0.25).length >= 2 * last, `${where}: uncut ${who}`);
+      for (const { events } of s.drums.bars()) assert.ok(events.some((e) => e.at.is(0.5) && e.rate === 2 && e.tape.beat.events.some((x) => x.at.is(e.from) && x.hit === "snare")), `${where}: lost backbeat`);
+      if (s.pace) {
+        for (const line of [s.tune, s.bed, s.low, s.drums, cuts].filter(Boolean)) assert.ok(line.events.every((e) => e.at.plus(e.dur) <= 3.5), `${where}: runs through stop`);
       }
+    }
+    assert.ok(fits.length >= 2 && !bars, seed);
+    for (const [i, fit] of fits.entries()) if (i) assert.ok(fit.bars > fits[i - 1].bars && fit.depth > fits[i - 1].depth, seed);
+    const seconds = [...reels].map((r) => 60 * r.beat.len / (r.bpm ?? score.bpm));
+    assert.ok(seconds.every((n) => n <= 60) && seconds.reduce((a, b) => a + b, 0) <= 240, seed);
+  }
+});
+
+test("throats stay between 50 and 71; only a short roll lifts the recording", () => {
+  const throat = (player) => ["witch", "voice"].includes(asked.get(player?.make)?.name);
+  for (const { seed, band, score } of songs) {
+    const check = (e) => assert.ok(e.midi >= 50 && e.midi <= 71, `${seed}: ${e.midi} at ${e.f}`);
+    const seen = new Set();
+    for (const e of score.events) {
+      const who = score.players[e.p];
+      if (["tune", "bed"].includes(who) && throat(band[who])) check(e);
+      if (!throat(e.tape?.player)) continue;
+      if (!seen.has(e.tape)) { e.tape.events.forEach(check); seen.add(e.tape); }
+      if (e.rate > 2) assert.ok(e.n <= 0.125 * score.perBeat + 1, `${seed}: high cut at ${e.f}`);
     }
   }
 });

@@ -12,7 +12,7 @@ import { swell } from "./club.js";
 import { cut } from "./cut.js";
 import { follows, strokes } from "./heavy.js";
 import { Phrase, hits, inBars, join, rest, riff, soundsAt, stack, tape } from "./phrase.js";
-import { random } from "./random.js";
+import { mark, random } from "./random.js";
 import { spelled } from "./grow.js";
 import { remark } from "./rules.js";
 import { q } from "./time.js";
@@ -64,7 +64,7 @@ const said = (e, ...names) => names.map((k) => (e[k] ? `${k}${e[k] === true ? ""
 const drawn = (how) => (how ? JSON.stringify(Object.entries(how).sort()) : "");
 const pointsOf = (e) => Object.fromEntries(Object.entries(e.how).map(([name, { points }]) => [name, points]));
 const cents = (e) => Math.round(1200 * Math.log2(e.rate ?? 1));
-const reelOf = once((reel) => `${keyOf(reel.beat)}/${reel.kit}/${reel.bpm}/${reel.worn}/${reel.room}`);
+const reelOf = once((reel) => mark(`${keyOf(reel.beat)}/${reel.kit ?? `${player("a tape", reel.player)}/${reel.key}/${reel.over && keyOf(harmony(reel.over))}`}/${reel.bpm}/${reel.worn}/${reel.room}`));
 /** What a chord turns of its key, as it is written: `(#7)`. */
 const turned = ({ turns }) => (turns ? `(${Object.entries(turns).map(([step, by]) => `${by > 0 ? "#" : "b"}${step}`).join("")})` : "");
 /** Whether some chord of the song that is written turns its key: then a note goes with it, and one on an open string (`semis` nought) does not. */
@@ -159,6 +159,8 @@ class Hand {
     this.known = new Map(); this.bars = new Map(); this.barred = new WeakMap(); this.touches = new Map();
     /** What others are said by: whole lines, their bars, and by shape what is made of them. */
     this.lines = []; this.shapes = new Map(); this.ways = [];
+    /** Who is on tapes only, by the names they are asked for. */
+    this.guests = new Set();
   }
 
   /** `code` gives the text from the texts of `kids`; `cost` is how long it is to read. */
@@ -526,10 +528,12 @@ class Hand {
     return this.told(p, cut(values[0], text, values[1]), loops, (...names) => `cut(${names[0]}, ${quote}${text}${quote.at(-1)}${names[1] ? `, ${names[1]}` : ""})`);
   }
   reel(reel) {
-    const { beat, kit, bpm, worn, room } = reel, value = tape(beat, kit, { bpm, worn, room }), key = keyOf(value);
+    const { beat, kit, player: who, over, key: own, bpm, worn, room } = reel, value = tape(beat, kit ?? who, { bpm, worn, room, ...(who && { over, key: own }) }), key = keyOf(value);
     if (!this.known.has(key)) {
-      const how = { ...(bpm !== null && { bpm }), ...(worn !== 0.4 && { worn }), ...(room !== 0.3 && { room }) }, more = Object.keys(how).length ? `, ${literal(how)}` : "";
-      const node = this.node(value, [this.say(beat)], (x) => `tape(${x}, "${kit}"${more})`);
+      const said = who ? player("a tape", who) : `"${kit}"`, way = over && this.say(harmony(over));
+      if (who) this.guests.add(/(\w+)\(/.exec(said)[1]);
+      const how = { ...(bpm !== null && { bpm }), ...(worn !== 0.4 && { worn }), ...(room !== 0.3 && { room }), ...(own && { key: own }) }, plainly = Object.entries(how).map(([name, x]) => `${name}: ${literal(x)}`);
+      const node = this.node(value, [this.say(beat), ...(way ? [way] : [])], (x, chords) => { const all = [...(way ? [`over: ${chords}`] : []), ...plainly]; return `tape(${x}, ${said}${all.length ? `, ${object(all)}` : ""})`; });
       node.reel = true;
       this.known.set(key, node); this.keep(node);
     }
@@ -547,8 +551,8 @@ class Hand {
       if (!all.every((x, k) => Math.abs(cents(x) - cents(e) - (by * k) / n) < 1.5 && Math.abs(hundredths(x.vel) - base * (n > 3 ? 0.6 + (0.4 * (k + 1)) / n : 1)) < 1.01)) continue;
       // (Turned round, a part of it begins further on.)
       const from = Math.round(960 * (e.from - (e.rev ? ((e.rate ?? 1) / (e.slow ?? 1)) * (dur - e.dur) : 0))) / 960;
-      if (from < 0 || from >= 8) continue;
-      const near = Math.abs(from * 2 - Math.round(from * 2)) < 0.005 ? Math.round(from * 2) : Math.floor(from * 2), more = Math.abs(from - near / 2) < 0.003 ? 0 : from - near / 2;
+      if (from < 0) continue;
+      const near = Math.min(15, Math.abs(from * 2 - Math.round(from * 2)) < 0.005 ? Math.round(from * 2) : Math.floor(from * 2)), more = Math.abs(from - near / 2) < 0.003 ? 0 : from - near / 2;
       const letter = String.fromCharCode((loop ? 65 : 97) + near), high = cents(e), half = whole(dur * 2) && dur >= 1 / 2 && dur <= 2;
       const text = `${letter}${n > 1 ? n : ""}${way}${e.rev ? "<" : ""}${high === 500 ? "^" : high === -500 ? "v" : high ? `${high > 0 ? "'" : ","}${Math.abs(high) / 100}` : ""}${slow === 2 ? `~${e.grain === 0.04 ? "" : String(e.grain).slice(1)}` : ""}${e.crush ? "#" : ""}${base < 100 ? `%${base}` : ""}${more ? `+${q(more)}` : ""}${half ? "_".repeat(Math.round(dur * 2) - 1) : `:${dur}`}`;
       if (n === 1 || alike(cut(reels[0], text, reels[1]), new Phrase(all.map((x) => ({ ...x, at: x.at.minus(e.at) })), dur))) return { n, text };
@@ -655,7 +659,7 @@ export function written(song) {
   };
   for (const { node, who, i } of jobs) { node.whole = true; visit(node, who === "over" ? "way" : song.players[who].drums ? (/^(drums|beat)$/.test(who) ? "beat" : `${who}Beat`) : who); }
   const playing = names.filter((who) => jobs.some((job) => job.who === who)), cast = playing.map((who) => [who, player(who, song.players[who])]);
-  const called = [...new Set(cast.map(([, text]) => /(\w+)\(/.exec(text)[1]))], fixed = new Set([...TAKEN, ...called]), taken = new Set(fixed);
+  const called = [...new Set([...cast.map(([, text]) => /(\w+)\(/.exec(text)[1]), ...hand.guests])], fixed = new Set([...TAKEN, ...called]), taken = new Set(fixed);
   // How a line came to be what it is, where the song knows it: the rule that did it, and the whole of what was done.
   const grown = new Map((song.book?.lives ?? []).map((x) => ({ ...x, line: x.line.events ? x.line : x.line.line })).filter(({ line }) => line?.events.length).map(({ rule, term, line }) => { const tree = spelled(term); return [shapeOf(line), `${rule.name}${rule.name.length + tree.length < 80 ? `: ${tree}` : ""}`]; }));
   const text = (node) => node.name ?? node.code(...node.kids.map(text)), named = [];

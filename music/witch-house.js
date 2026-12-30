@@ -42,7 +42,7 @@ export const WEAR = {
   stuck: { terms: 1, make: (_, x, bar, beats, many) => join(x.take(4 * bar), x.slice(4 * bar, 4 * bar + beats).loop(4 * many), x.skip(4 * (bar + many))) },
   sinks: { terms: 1, make: (_, x, bar, by) => inBar(x, bar, (b) => sunk(b, by)) },
   // Its second half at half the pace.
-  drags: { terms: 1, make: (_, x) => { const [a, b] = x.slices(2); return join(a, b.fast(1 / 2).take(b.len)); } },
+  drags: { terms: 1, make: (_, x) => { const [a, b] = x.slices(2); return join(a, b.fast(1 / 2).slow(2, 0.06).take(b.len)); } },
   // One bar spliced in the wrong way round.
   wrong: { terms: 1, make: (_, x, bar) => inBar(x, bar, (b) => stack(b.reverse())) },
   // The head jumps: the rest comes early, and leaves the dark at the end.
@@ -141,26 +141,47 @@ export function stuckness(line) {
   for (const e of line.events) says[Math.floor(e.at / 2)] += `${e.at % 2}:${e.degree} `;
   return says.filter((x, i) => x && x === says[i - 1]).length;
 }
+
+// The same parents are compared with hundreds of children. Index their bars and held notes once.
+const indexed = new WeakMap();
+function timing(line) {
+  if (indexed.has(line)) return indexed.get(line);
+  const bars = Array.from({ length: Math.ceil(line.len / 4) }, () => new Map()), beats = [];
+  for (const e of line.events) {
+    bars[Math.floor(e.at / 4)]?.set(e.at % 4, e.degree);
+    const end = e.at.plus(e.dur);
+    for (let at = Math.ceil(e.at); at < end; at++) if (!(at in beats)) beats[at] = e.degree;
+  }
+  const found = { bars, beats };
+  indexed.set(line, found);
+  return found;
+}
+
 /**
  * Whether one line can be heard to come from another: the bar of the one that is likest a bar of
  * the other, by when it speaks and which way it goes from note to note, wherever it stands. 0 to 1.
  */
 export function kinship(a, b) {
-  const bars = (x) => Array.from({ length: Math.ceil(x.len / 4) }, (_, i) => new Map(x.events.filter((e) => Math.floor(e.at / 4) === i).map((e) => [e.at % 4, e.degree])));
   const likest = (x, y) => {
     const both = [...x.keys()].filter((at) => y.has(at)).sort((m, n) => m - n);
     if (both.length < 2) return 0;
     const same = both.slice(1).filter((at, i) => x.get(at) - x.get(both[i]) === y.get(at) - y.get(both[i])).length / (both.length - 1);
     return (both.length / Math.max(x.size, y.size)) * (0.4 + 0.6 * same);
   };
-  const others = bars(b);
-  return Math.max(...bars(a).flatMap((x) => others.map((y) => likest(x, y))));
+  const others = timing(b).bars;
+  return Math.max(...timing(a).bars.flatMap((x) => others.map((y) => likest(x, y))));
 }
 
 /** On how many beats, of those where both sound, two lines are a step apart. */
 export function rubs(a, b) {
-  const both = Array.from({ length: Math.floor(a.len) }, (_, at) => [soundsAt(a, at)?.degree, soundsAt(b, at)?.degree]).filter((x) => !x.includes(undefined));
-  return both.filter(([x, y]) => [1, 6].includes(mod(x - y, 7))).length / (both.length || 1);
+  const x = timing(a).beats, y = timing(b).beats, n = Math.floor(a.len);
+  let both = 0, near = 0;
+  for (let at = 0; at < n; at++) {
+    if (x[at] === undefined || y[at] === undefined) continue;
+    both++;
+    if ([1, 6].includes(mod(x[at] - y[at], 7))) near++;
+  }
+  return near / (both || 1);
 }
 
 const RESTS = { 1: 1, 3: 0.6, 5: 0.6 };
@@ -192,13 +213,29 @@ export const stands = (was, is) => is.events.length > 0 && stack(is).events[0].a
 
 // ---- Lives ----
 
+// Different rules can give the same tree. `grown` reuses its line, so reuse its marks too.
+function marks(judge) {
+  const scores = new WeakMap(), distances = new WeakMap();
+  const good = (line) => {
+    if (!scores.has(line)) scores.set(line, judge(line));
+    return scores.get(line);
+  };
+  const apart = (a, b) => {
+    if (!distances.has(a)) distances.set(a, new WeakMap());
+    const from = distances.get(a);
+    if (!from.has(b)) from.set(b, unlike(a, b));
+    return from.get(b);
+  };
+  return { good, apart };
+}
+
 const told = (life, word) => life.map((x) => ({ ...x, line: seated(x.line).means(word) }));
 /** A seed and its copies, each made from the one before. `liked`: the rules that this tape has a weakness for; into `learnt` go those it is the first to know. */
 export function copied(rand, seed, way, { many = 7, liked = [], learnt } = {}) {
   const copies = ownRules(rand, "the tape", () => COPIES);
   return told(grown(rand, "tune", {
     env: { tune: seed }, way, moves: WEAR, rules: [...copies, ...copies.filter((r) => liked.includes(r.name)).map((r) => ({ ...r, weight: r.weight + 0.8 }))],
-    many, near: [0.03, 0.4], reach: 0.8, good: haunts(seed), falls: 2, most: 24, tries: 60, learnt,
+    many, near: [0.03, 0.4], reach: 0.8, ...marks(haunts(seed)), falls: 2, most: 24, tries: 60, learnt,
   }), "aches");
 }
 /**
@@ -207,10 +244,10 @@ export function copied(rand, seed, way, { many = 7, liked = [], learnt } = {}) {
  * `seed` is what it is to go with, and not to be.
  */
 export function born(rand, last, env, { seed, way, many = 5, learnt = [] }) {
-  const rules = [...ownRules(rand, "what is born of it", () => MENDS), ...(Array.isArray(last.term) ? [scar(last.term)] : []), ...learnt.filter((r) => r.name.endsWith(", undone"))], good = heals(seed, last.line);
+  const rules = [...ownRules(rand, "what is born of it", () => MENDS), ...(Array.isArray(last.term) ? [scar(last.term)] : []), ...learnt.filter((r) => r.name.endsWith(", undone"))], { good, apart } = marks(heals(seed, last.line));
   // (Three children, and the one that did best in the end is the song's.)
   const child = best(3, () => told(grown(rand, ["rings", last.term], {
-    env, way, moves: WEAR, rules, many, near: [0.08, 0.5], reach: 0.8, good, falls: 1, most: 40, tries: 60, quiet: true,
+    env, way, moves: WEAR, rules, many, near: [0.08, 0.5], reach: 0.8, good, apart, falls: 1, most: 40, tries: 60, quiet: true,
   }), "sings"), (life) => good(life.at(-1).line));
   for (const x of child) if (x.rule) lived(rand, x);
   return child;
@@ -218,6 +255,21 @@ export function born(rand, last, env, { seed, way, many = 5, learnt = [] }) {
 
 /** What a line no longer says: its notes where nobody strikes now. Nothing is lost, somebody else has it. */
 export const lost = (seed, line) => seed.filter((e) => !line.events.some((o) => o.at.is(e.at)));
+
+/** Run the damage on the notes with their positions on the reel still attached.
+ * A splice moves a sound, not a finger: slicing and reversing carry its source along. */
+export function splicer(print, key) {
+  const [start] = print.events, way = start.tape.over, known = new Map();
+  const tune = start.tape.beat.map((e) => ({ ...start, ...e, from: Number(e.at), original: e.degree, strength: e.vel }));
+  const semis = (degree) => pitch(key, degree, 4);
+  return (term) => {
+    const line = made(term, { env: { tune }, moves: WEAR, way }, known);
+    return seated(line).map(({ at, dur, from, original, degree, vel, strength, rev, slow, grain }) => ({
+      ...start, at, dur, from, rev, vel: Math.min(1, vel / strength),
+      rate: 2 ** ((semis(degree) - semis(original)) / 12), ...(slow && { slow, grain }),
+    }));
+  };
+}
 
 /** What was done to a tune by its `k`th copy, done to another line; or by the latest before it after which that one still stands. */
 export function follows(life, k, line) {

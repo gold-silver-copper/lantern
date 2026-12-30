@@ -16,7 +16,7 @@ export function level(player) {
   return 10 * Math.log10(e / n) + 20;
 }
 if (process.argv[1]?.endsWith("level.js")) {
-  const not = new Set(["drums", "sweeps", "player", "Poly"]);
+  const not = new Set(["drums", "deck", "sweeps", "player", "Poly"]);
   for (const [name, make] of Object.entries(players)) {
     if (not.has(name) || (process.argv[2] && name !== process.argv[2])) continue;
     try { console.log(name.padEnd(16), level(make()).toFixed(1)); } catch (e) { console.log(name.padEnd(16), e.message); }

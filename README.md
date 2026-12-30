@@ -10,6 +10,7 @@ from the next bar. There is nothing to install and nothing is built.
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
 Every file in `songs/` is a genre: it writes a song for every number, in one of four or five kinds.
+`sounds`, the last in the menu, is no music: it has every sound there is, one at a time and by its name. Press a name to hear it again.
 
 ## The players
 
@@ -23,6 +24,7 @@ Every file in `songs/` is a genre: it writes a song for every number, in one of 
 | Struck | marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, bowl, gong, tamtam, saron, bonang, kempul |
 | Sung | singer, choir, monks, witch, scream, shout, voice, talkbox, theremin, saw |
 | Drums | twenty kits: break, studio, metal, blast, heavy, tight-heavy, dub, steel, room, hall, cellar, wood, press, machine, tight, dusty, wide, gabber, march, hand |
+| Tapes | `deck`, which plays the cuts of any `tape(line, player)` |
 | Built by nobody | `strange`: a bow or breath on a piano's strings, breath on a bell, a plucked string in a throat |
 | Synths | sub808, wobble, reese, acid, supersaw, haze, stab, siren, drone, lead, pad, bell, pluck, sweeps |
 
@@ -38,6 +40,8 @@ in the player's file says what its numbers rest on.
     const beat  = hits({ kick: "x---x---" });      // a sixteenth a character
     const chug  = riff("0--.xx.0-.x.3---");  // frets of the lowest string; x is muted
     const loop  = tape(beat, "break");             // the beat as a recording, to be cut
+    const sung  = tape(theme, choir(), { over: way }); // so can any player's line be; `deck()` plays it
+    const copy  = tape(cut(sung, "ab c<_"), deck(), { worn: 0.8 }); // and what it plays can be taped again
     const cuts  = cut(loop, "ab cd a2b g8/_");     // an eighth a letter
 
     theme.mirror(3).late(1 / 2)                    // edits give new phrases

@@ -16,13 +16,15 @@ const take = (kick, hat, breath, keys, wait, route) => ({ kick, hat, breath, key
 const wall = (open) => supersaw({ open, level: -7, octave: 4, duck: 0.5 });
 const pipes = (kind) => organ(kind, { level: -8, octave: 4 });
 const mass = (room) => choir({ singers: 1, level: -8, octave: 4, room });
+/** Where whoever has a throat sings: over it a murmur is a shriek. */
+const THROAT = [50, 71];
 const BANDS = [
   { name: "snow globe", kit: "tight-heavy", drumLevel: 7, dark: { hum: -12, open: 510, detune: 0.004, hiss: 44 }, bpm: [138, 142], mouth: "tear", hand: { open: "--------x---" }, bed: [wall(2200), pipes("flute"), mass(-8)], hook: musicbox({ octave: 5, level: -1, echo: -9 }), takes: [
     take("X-----x--------- X---------x---x-", "xoox--x--xoo x-ox--xoox--", [0.5, 1.5], "x------- x---x---", "low", "wear hush thaw rise"),
     take("X--x--------x--- X-----x---------", "x--xooX--x-o x--xooX-o3--", [1.5, 1], "x--x--x- --x--x--", "drums", "rise wear thaw hush"),
     take("X---------x----- X--x-------x----", "X-oX-oxooX-- xooX--xooX-o", [1, 0.5], "--x---x- x-------", "bed", "wear rise reply hush thaw"),
   ] },
-  { name: "burial cloth", kit: "hall", drumLevel: 1, dark: { hum: -9, open: 275, detune: 0.009, hiss: 46, dead: -3 }, bpm: [132, 134], mouth: "growl", hand: { tom: "---x-------- ---------xo-" }, bed: [pipes("principal"), mass(-6), pipes("full")], hook: voice("oh", { octave: 4, level: -1, room: -7 }), takes: [
+  { name: "burial cloth", kit: "hall", drumLevel: 1, dark: { hum: -9, open: 275, detune: 0.009, hiss: 46, dead: -3 }, bpm: [132, 134], mouth: "growl", hand: { tom: "---x-------- ---------xo-" }, bed: [pipes("principal"), mass(-6), pipes("full")], reach: THROAT, hook: voice("oh", { octave: 4, level: -1, room: -7 }), takes: [
     take("X--------------- X-----------x---", "x-----ooo--- x--o-----ooo", [0.5, 0.75], "x------- x-------", "drums", "hush wear thaw"),
     take("X-----------o--- X----x----------", "---oooX----- x-----X--o-o", [0.75, 0.5], "x-----x- x-------", "bed", "wear hush rise thaw"),
     take("X---------o----- X--o------------", "x--x--o-o--- x--ooo---x--", [1, 0.5], "x---x--- ---x----", "low", "thaw hush wear reply rise"),
@@ -32,7 +34,7 @@ const BANDS = [
     take("X-----x----x---- X-----------x-x-", "xooX--xooX-- x--Xoox--Xoo", [0.5, 1], "x--x---- x-----x-", "low", "wear rise thaw wear hush"),
     take("X---x-----x----- X-----x------x--", "x--xoox--x-- x-oX--xoox-o", [1.5, 0.75], "--x---x- x---x---", "hook", "reply wear hush thaw"),
   ] },
-  { name: "blue static", kit: "machine", dark: { hum: -11, open: 390, detune: 0.012, hiss: 47 }, bpm: [136, 140], mouth: "bark", hand: { cow: "--o-----o---" }, bed: [haze("glass", { level: -7, octave: 4 }), wall(3200), pipes("flute")], hook: witch({ level: 1, octave: 4, echo: -8 }), takes: [
+  { name: "blue static", kit: "machine", dark: { hum: -11, open: 390, detune: 0.012, hiss: 47 }, bpm: [136, 140], mouth: "bark", hand: { cow: "--o-----o---" }, bed: [haze("glass", { level: -7, octave: 4 }), wall(3200), pipes("flute")], reach: THROAT, murmurs: true, hook: witch({ effort: [0.38, 0.48], press: 0.9, level: -2, octave: 4, echo: -8 }), takes: [
     take("X----x-------x-- X------o--x-----", "x-oX--xoo--- x--3--x--xoo", [1.5, 0.5], "---x--x- x--x--x-", "hook", "wear wear hush thaw"),
     take("X-x--------x---- X-----x-----x---", "Xoox--x-ox-- x--xooX-o--o", [0.5, 0.75], "x-x---x- --x--x--", "bed", "hush rise wear thaw"),
     take("X---------x--x-- X----x--------x-", "x--x-ox-oxoo X--x--xoo3--", [1, 1.5], "x-----x- ---x----", "drums", "rise thaw reply wear hush"),
@@ -57,7 +59,7 @@ const BANDS = [
     take("X--x--x--------- X--x--x----x----", "xooX-oX--X-o xooX--x--Xoo", [0.5, 1.5], "x---x-x- --x-x-x-", "drums", "rise wear hush wear thaw"),
     take("X---x-------x-x- X-----x---x-----", "X-ox-oX-oxoo X--xooX-ox--", [1, 0.75], "--x--x-- x--x----", "low", "thaw reply rise wear hush"),
   ] },
-  { name: "wormwood", kit: "cellar", dark: { hum: -8, open: 270, detune: 0.011, hiss: 47, dead: -3 }, bpm: [132, 135], mouth: "talk", hand: { rim: "---o-------- ----------o-" }, bed: [haze("dark", { octave: 4, level: -7 }), mass(-11), wall(1200)], hook: voice("eh", { level: -1, octave: 3, echo: -6 }), takes: [
+  { name: "wormwood", kit: "cellar", dark: { hum: -8, open: 270, detune: 0.011, hiss: 47, dead: -3 }, bpm: [132, 135], mouth: "talk", hand: { rim: "---o-------- ----------o-" }, bed: [haze("dark", { octave: 4, level: -7 }), mass(-11), wall(1200)], reach: THROAT, hook: voice("eh", { level: 1, octave: 3, echo: -6 }), takes: [
     take("X----------o---- X-----x---------", "---ooo---x-- x-----X----o", [0.5, 0.75], "x------- ----x---", "low", "wear hush thaw hush"),
     take("X-----o------x-- X---------------", "x-----x--ooo ---x--o-----", [0.75, 1], "--x----- x-------", "bed", "thaw hush wear"),
     take("X--------------- X------o---x----", "x--x--ooo--- ---x-----x-o", [1, 0.5], "x---x--- --x---x-", "drums", "hush wear rise thaw reply hush"),
@@ -151,8 +153,10 @@ export default function witchstep(rand) {
   const say = notes(word(rand, { teeth: 0.1, threes: 0.8, air: 0.2, wobs: [0.5, 1, 1.5], flat: true }));
   const ask = SPEECH.ask.make({}, say, 0), back = SPEECH.back.make({}, ask), tell = SPEECH.tell.make({}, back, 0);
   const feet = hits({ kick: c.kick, snare: "--------S-------" }, 1 / 4, { S: "100 78,5 - -" }), hands = hits({ hat: c.hat, ...c.hand }, 1 / 3);
+  // (Who whispers does not cry out at the top of a line: that is another voice, and a shriek.)
+  const sung = (line) => { const it = seated(line, key, c.hook, c.reach ?? [53, 86]); return c.murmurs ? it.means("speaks") : it; };
   const band = (name, line, word, k, heat) => {
-    const bars = Number(line.len) / 4, hook = seated(line, key, c.hook, [53, 86]), over = roomFor(under(hook), [hook], readKey(key).scale);
+    const bars = Number(line.len) / 4, hook = sung(line), over = roomFor(under(hook), [hook], readKey(key).scale);
     const top = follows(worn, k, hands.loop(16)).loud(0.78);
     return { name, bars, heat, hook, over, bed: held(over, c.keys), low: answer(c, key, over, hook, word), drums: stack(feet.loop(16), top) };
   };
@@ -164,7 +168,7 @@ export default function witchstep(rand) {
   drop.hook = drop.hook.loud(1.15);
   const quiet = (name, line) => {
     const over = roomFor(under(line), [line], readKey(key).scale);
-    return { name, bars: Number(line.len) / 4, heat: 0.32, over, bed: over.loud(0.4), hook: seated(line, key, c.hook, [53, 86]).loud(0.46) };
+    return { name, bars: Number(line.len) / 4, heat: 0.32, over, bed: over.loud(0.4), hook: sung(line).loud(0.46) };
   };
   let copy = 0;
   const scenes = {
@@ -188,7 +192,7 @@ export default function witchstep(rand) {
   const middle = c.route.split(" ").map((name) => scenes[name]());
   const home = band("the name under the water", join(fresh.at(-1).line, seed), tell, 0, 1);
   home.drums = stack(home.drums.loop(32), hits({ crash: "X" }, 16).loop(32));
-  home.hook = home.hook.means("sings").loud(1.2);
+  home.hook = (c.murmurs ? home.hook : home.hook.means("sings")).loud(1.2);
   const ash = quiet("what the bell kept", rand.fork("how much is left").pick(seed.skip(8), seed, join(seed, last.line.skip(8))));
   const sections = [start, drop, ...middle, home, ash].map((s, i, all) => nave(s, key, all[i + 1]?.heat === 1, c));
   return song({
