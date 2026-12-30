@@ -14,7 +14,7 @@ import { song, hits, inBars, join, notes, phrase, rest, stack } from "../music/i
 import { drummed, life, settled, skins, spelt, unheard } from "../music/black-metal.js";
 import { cries, walks } from "../music/heavy.js";
 import {
-  accordion, bass, cello, choir, churchbell, clean, drums, flute, gaida, guitar, monks, organ, piano, scream, steel, strings, sweeps, violin, witch,
+  accordion, bass, cello, choir, churchbell, clean, drums, flute, gaida, guitar, monks, nylon, organ, piano, scream, steel, strings, sweeps, violin, witch,
 } from "../players/index.js";
 
 /** How large the night is about each kind. */
@@ -66,19 +66,23 @@ export default function blackMetal(rand) {
   /** Bars that a silence takes: the room rings on for some of it. */
   const hush = Math.max(2, Math.ceil(((raw ? 3.6 : 5) * bpm) / 60 / meter));
 
+  // (Who is to be heard over an army, and least of all a piper, whose bag knows no soft, is not there where they sit: somebody plucks it.)
+  const softly = (line) => (pagan ? { hand: read(line).means("speaks") } : { solo: read(line).means("aches") });
+
   const SCENES = {
     // ---- Nobody hits anything ----
     rain: ([p]) => ({ name: "rain", heat: 0.36, over: p.way, bed: p.way, clean: sinks ? read(p.tune) : arp(p.way), solo: !sinks && read(p.tune).means("aches") }),
     alone: ([p]) => (sinks
       // The storm has stopped, and this was in it.
       ? { name: "what was in it, alone", heat: 0.4, over: p.way, solo: read(p.tune).means("aches"), clean: join(rest(half), arp(p.way).skip(half)) }
-      : { name: "one alone", heat: 0.38, over: p.way, solo: read(p.tune).means("aches"), clean: far(p) }),
+      : { name: "one alone", heat: 0.38, over: p.way, ...softly(p.tune), clean: far(p) }),
     // What still stands, and what has fallen, from the other side of the valley.
-    ruin: ([p]) => ({ name: "what still stands", heat: 0.38, over: p.way, solo: read(p.tune).means("aches"), clean: ghosts(p), bed: p.way, bell: toll.lasting(half) }),
+    ruin: ([p]) => ({ name: "what still stands", heat: 0.38, over: p.way, ...softly(p.tune), clean: ghosts(p), bed: p.way, bell: toll.lasting(half) }),
     far: ([p]) => ({ name: "far off", heat: 0.34, pace: [0.95, 0.7], over: p.way, clean: arp(p.way), bed: p.way, bell: toll.lasting(2 * meter), sweep: { bed: [1, 0.4] } }),
     wind: ([p]) => ({ name: "wind", heat: 0.4, over: p.way, left: picked(read(p.tune).take(half)), sweep: { left: [0.35, 0.8] }, air: gathers }),
     cold: ([p]) => ({ name: "one guitar", heat: 0.4, over: p.way, left: picked(read(p.tune).take(half)), sweep: { left: [0.5, 0.75] }, air: gathers }),
-    fire: ([p]) => ({ name: "a fire", heat: 0.4, over: p.way, strum: strummed(p.way, "x---x-x-x-x-x-x-"), solo: read(p.tune).means("aches"), clean: ghosts(p) }),
+    // One with a guitar, close by; another lays a hand on each chord once; and what is lost is out in the dark.
+    fire: ([p]) => ({ name: "a fire", heat: 0.36, over: p.way, strum: strummed(p.way, "x---------------").loud(0.7), ...softly(p.tune), clean: ghosts(p).loud(0.6) }),
     gate: ([p]) => ({ name: "at the gate", heat: 0.5, over: p.way, clean: far(p), bed: p.way, drums: later(skins(p.tune, meter)), bell: toll.lasting(half) }),
     // The first tune once more, but for its last note. Somebody says why.
     no: ([p], bars) => {
@@ -148,7 +152,7 @@ export default function blackMetal(rand) {
   const strayed = (scene, s) => { const k = runs.indexOf(s); return k < 0 || !raw ? scene : { ...scene, key: `${TONICS[(at + roads[k % roads.length] + 12) % 12]} ${mode}` }; };
   // The first tune is never gone where they march, nor in the storm: where too little of it is heard the clean guitar, whatever it had, takes what nobody else has.
   const threaded = (scene, { word, act, passes: [{ first }] }) => {
-    const least = act === "RUIN" ? 0.7 : 0.4, has = (...who) => who.map((w) => scene[w]).filter(Boolean), others = has("left", "right", "solo", "bass"), len = scene.bars * meter;
+    const least = act === "RUIN" ? 0.7 : 0.4, has = (...who) => who.map((w) => scene[w]).filter(Boolean), others = has("left", "right", "solo", "hand", "bass"), len = scene.bars * meter;
     if (!(pagan || night) || act === "HOME" || ["ring", "cut"].includes(word) || !unheard(first, [...others, ...has("clean")], len, meter, least)) return scene;
     return { ...scene, clean: read(unheard(first, others, len, meter, least)) };
   };
@@ -173,6 +177,7 @@ export default function blackMetal(rand) {
     bed,
     clean: clean({ level: -5, room: -5, octave: 3 }),
     solo,
+    hand: nylon({ level: -5, room: -16, octave: 3 }),
     strum: steel({ level: -9, room: -12, octave: 3 }),
     oath: monks({ singers: 3, level: -7, room: -8, octave: 3 }),
     folk: choir({ level: -5, room: -7, octave: 3, singers: 2 }),
