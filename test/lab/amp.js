@@ -1,10 +1,24 @@
 // The amps by themselves, fed with what the hands give them:
 // node test/lab/amp.js parts [KIND...]   how large the signal is after each part of an amp: where it clips, and what its power valves get
-import { Amp } from "../../players/amp.js";
+// node test/lab/amp.js folds             what each brings that was never played, beside the old amp
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { Amp, Box } from "../../players/amp.js";
 import { RIGS, guitar } from "../../players/guitar.js";
 import { AMPS, STROKES, played } from "./heavy-sounds.js";
 
 const RATE = 48000, PIECE = 32;
+/** The last commit with the amp there was before: three valves alike and a power amp that is one curve. */
+const BEFORE = "2295290";
+/** What a file of that commit gives. */
+export async function before(path) {
+  const root = fileURLToPath(new URL("../../", import.meta.url)), there = join(tmpdir(), `lantern-${BEFORE}`);
+  if (!existsSync(there)) { const r = spawnSync("git", ["worktree", "add", "--detach", there, BEFORE], { cwd: root, encoding: "utf8" }); if (r.status) throw new Error(r.stderr); }
+  return import(pathToFileURL(join(there, path)));
+}
 /** What the strings of a rig's first take give its amp when `events` are played, and that amp's own setting. */
 export function direct(kind, events, seconds) {
   const run = Amp.prototype.run, takes = new Map();
@@ -49,8 +63,17 @@ function parts(kinds) {
   }
 }
 
+/** What folds in every amp, the old and the new. */
+async function folds() {
+  const old = await before("players/amp.js");
+  const say = ([all, worst, at]) => `${all.toFixed(0)} dB, the loudest ${worst.toFixed(0)} at ${at} Hz`;
+  for (const [kind, rig] of Object.entries(RIGS)) console.log(`${kind.padEnd(8)}${say(folded(new Amp(RATE, rig), new Box(RATE, rig)))}`);
+  // (Of the old ones, the one that was driven the hardest and the riff's.)
+  for (const [name, how] of [["fuzz", { gain: 70, tight: 55, mids: 6, bite: -5, body: 0.6 }], ["thall", { gain: 20, tight: 190, boost: 6, mids: 1.5, bite: 0.5, body: 0.4 }]]) console.log(`${name} before: ${say(folded(new old.Amp(RATE, how), new old.Box(RATE, RIGS[name])))}`);
+}
+
 if (process.argv[1]?.endsWith("lab/amp.js")) {
-  const work = { parts }[process.argv[2] ?? "parts"];
-  if (!work) throw new Error("parts");
+  const work = { parts, folds }[process.argv[2] ?? "parts"];
+  if (!work) throw new Error("parts or folds");
   await work(process.argv.slice(3));
 }
