@@ -43,7 +43,7 @@ const bands = [
       take("ab c. .f gh< i. k_ a2. o_", "X---x-------x---", "back home slip copy alone ash still flight new return", veil(2300), "--x-----x-----x-"),
     ] },
   { name: "salt wire", torn: "bed", grain: 28, kit: "steel", bpm: [86, 88], room: 3.5, hum: -6, hiss: -11, mode: "minor", low: smoke(610),
-    tune: pluck({ level: 2, octave: 5, echo: -8 }), takes: [
+    tune: pluck({ level: 4, octave: 5, echo: -8 }), takes: [
       take("ab c3. ef g. i. k_ m2. op<", "X--x------x-----", "back home chase copy ash still tear new return", blow("brass"), "--x--x----x---x-"),
       take("a2b c_ .f gh ij .l m_ g<.", "X-----x-x-----x-", "chime home slip copy ash flight still new return", veil(3400), "x--x----x--x----"),
       take("a. cd e<. g_ ab k3l m. o_", "X----x-----x----", "fog home copy chase ash still tear return alone new", pipes("principal"), "---x-----x-----x"),
@@ -136,7 +136,7 @@ export default function witchbreak(rand) {
   const sings = c.torn === "tune", head = sings ? "hook" : "chops";
   const bpm = rand.int(...c.bpm), players = {
     drums: drums(c.kit, { level: -3, press: 0.38, room: -9 }), low: c.low, tune: c.tune, bed: c.bed,
-    [head]: deck({ level: sings ? c.tune.level + 1 : -11, cut: 110, duck: 0.1, room: -18 }),
+    [head]: deck({ level: sings ? c.tune.level + 1 : -1, cut: 110, duck: sings ? 0.1 : 0, room: -18 }),
     hum: drone({ octave: 3, open: 320, cut: 90, duck: 1, level: c.hum }),
     hiss: haze("air", { octave: 3, attack: 0.08, release: 0.42, open: 0.53, cut: 160, duck: 1, level: c.hiss }),
   };
