@@ -25,6 +25,17 @@ export const KITS = {
   studio: { kick: "kick", time: ["hat", "rim", "ride"], once: ["tom", "open", "floor"], bpm: [112, 134] },
   heavy: { kick: "kick", time: ["hat", "ride"], once: ["crash", "china", "floor"], bpm: [118, 130] },
   march: { kick: "bass", time: ["tambourine"], once: ["cymbal"], bpm: [126, 140] },
+  room: { kick: "kick", time: ["rim", "hat"], once: ["tom", "foot"], bpm: [108, 123] },
+  hall: { kick: "kick", time: ["ride", "bell"], once: ["floor", "crash"], bpm: [128, 142] },
+  cellar: { kick: "kick", time: ["hat", "rim"], once: ["china", "tom"], bpm: [105, 119] },
+  wood: { kick: "kick", time: ["ride", "foot"], once: ["open", "floor"], bpm: [112, 124] },
+  press: { kick: "kick", time: ["hat", "bell"], once: ["china", "rim"], bpm: [151, 166] },
+  "tight-heavy": { kick: "kick", time: ["hat", "ride"], once: ["floor", "china"], bpm: [133, 151] },
+  steel: { kick: "kick", time: ["bell", "ride"], once: ["china", "crash"], bpm: [120, 139] },
+  dub: { kick: "kick", time: ["rim", "foot"], once: ["open", "tom"], bpm: [92, 108] },
+  machine: { kick: "kick", time: ["hat", "cow"], once: ["snap", "perc"], bpm: [130, 151] },
+  dusty: { kick: "kick", time: ["rim", "hat"], once: ["cow", "clap"], bpm: [88, 99] },
+  gabber: { kick: "kick", time: ["hat", "ride"], once: ["china", "clap"], bpm: [164, 180] },
 };
 /** What makes one move to a break: feet that talk with the hands, off the beat, never on them; and a second bar that is not the first. */
 export function funky({ kick, snare, ghost }) {
@@ -304,7 +315,7 @@ export const handsOn = ({ hear }, meter) => { const x = hear(whole(meter)), all 
 /** A line in the rhythm of another, as the tape would be if it were played so. */
 export const timed = (line, len) => line.loop(len).map(({ at, dur }) => ({ at, dur, vel: 1, hit: LETTERS[Math.floor(2 * at) % 16] }));
 /** The tapes of some breaks. */
-export const recorded = (rand, beats) => beats.map(({ beat, kit, bpm }, i) => tape(beat, kit, { bpm, worn: i ? 0.9 : rand.between(0.3, 0.8), room: rand.between(0.15, 0.4) }));
+export const recorded = (rand, beats) => beats.map(({ beat, kit, bpm, worn, room }, i) => tape(beat, kit, { bpm, worn: worn ?? (i ? 0.9 : rand.between(0.3, 0.8)), room: room ?? rand.between(0.15, 0.4) }));
 
 /** A bar that runs out of the scene: a hand or two of this break, quicker and quicker. */
 export function rush(rand, snares) {

@@ -18,5 +18,8 @@ export async function work([genre, n]) {
     levels.push([still ? NaN : s.heat, level]);
     if (!((level > -38 || still) && level < -6)) wrong(`${s.name} is at ${level.toFixed(1)} dB`);
   }
-  if (!(mean(levels.filter(([h]) => h >= 0.9)) > mean(levels.filter(([h]) => h <= 0.4)) + 4)) wrong("the hot is not louder than the cool");
+  // (A song that never cools has nothing to compare.)
+  const [hot, cool] = [levels.filter(([h]) => h >= 0.9), levels.filter(([h]) => h <= 0.4)];
+  if (!hot.length) wrong("nothing in it is hot");
+  if (cool.length && !(mean(hot) > mean(cool) + 4)) wrong("the hot is not louder than the cool");
 }
