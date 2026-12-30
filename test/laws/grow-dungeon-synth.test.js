@@ -157,18 +157,22 @@ const WHOLE = {
   procession: ["march", "low", "first second", "pipes harp choir"], crypt: ["drone", "bell", "monks song above hand"], hearth: ["drum", "low", "voice pipe reed fiddle", "lute harp"],
   quest: ["drums", "low", "horns high trumpets pipe", "mid harp choir"], vigil: ["kettle", "low", "lead brass box", "pad turn"],
 };
-const whole = (kind, section) => WHOLE[kind].every((all) => all.split(" ").some((who) => section[who]?.events.length));
-test("drums, bass, tune and chords are all there by bar 17, for eight bars that nobody breaks, and for much of the song", () => {
-  const wrong = [], shares = [];
+/** For how much of a song they are all there at the least: as in the version that was liked (2ec0c75). */
+const LEAST = { procession: 0.53, crypt: 0.45, hearth: 0.3, quest: 0.47, vigil: 0.27 };
+/** (Who only leads into the next scene, in the last bar, is not there yet.) */
+const whole = (kind, section, meter) => WHOLE[kind].every((all) => all.split(" ").some((who) => section[who]?.events.some((e) => e.at < meter * (section.bars - 1))));
+test("drums, bass, tune and chords are all there by bar 17, for eight bars that nobody breaks, and for as much of the song as they were", () => {
+  const wrong = [];
   for (let n = 1; n <= 100; n++) {
-    const { kind, form } = write(dungeonSynth, `dungeon-synth/${n}`), sections = [...form()], bars = (all) => all.reduce((sum, s) => sum + s.bars, 0);
-    const at = sections.findIndex((s) => whole(kind, s)), first = sections[at], share = bars(sections.filter((s) => whole(kind, s))) / bars(sections);
-    shares.push(share);
-    if (!first || bars(sections.slice(0, at)) > 16 || first.bars < 8 || first.gap || share < 0.28) wrong.push(`${n}, ${kind}: "${first?.name}" from bar ${bars(sections.slice(0, at)) + 1}, ${Math.round(100 * share)} of a hundred bars`);
-    for (const who of WHOLE[kind]) assert.ok(!whole(kind, { ...first, ...Object.fromEntries(who.split(" ").map((x) => [x, null])) }), "planted: one is missing");
+    const { kind, meter, form } = write(dungeonSynth, `dungeon-synth/${n}`), sections = [...form()], bars = (all) => all.reduce((sum, s) => sum + s.bars, 0);
+    const at = sections.findIndex((s) => whole(kind, s, meter)), first = sections[at], share = bars(sections.filter((s) => whole(kind, s, meter))) / bars(sections);
+    if (!first || bars(sections.slice(0, at)) > 16 || first.bars < 8 || first.gap || share < LEAST[kind]) wrong.push(`${n}, ${kind}: "${first?.name}" from bar ${bars(sections.slice(0, at)) + 1}, ${Math.round(100 * share)} of a hundred bars`);
+    for (const who of WHOLE[kind]) assert.ok(!whole(kind, { ...first, ...Object.fromEntries(who.split(" ").map((x) => [x, null])) }, meter), "planted: one is missing");
     // The tune's notes are the key's: no chord turns any.
     assert.ok(sections.every((s) => (s.over?.events ?? []).every((c) => !c.turns)), `${n}`);
   }
+  // Planted: a scene whose tune is only the steps into the next.
+  const { notes } = inBars(4), line = notes`1:4 | 3:4 | 2:4 | 1:4`, scene = { bars: 4, drone: line, bell: line, monks: line };
+  assert.ok(whole("crypt", scene, 4) && !whole("crypt", { ...scene, monks: notes`-:4 | -:4 | -:4 | -:3 5:1/2 6:1/2` }, 4));
   assert.deepEqual(wrong, []);
-  assert.ok(mean(shares) > 0.45, `${mean(shares)}`);
 });

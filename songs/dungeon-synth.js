@@ -258,7 +258,7 @@ const KINDS = {
   // One old keyboard in a cold room, and one theme, let go on. At the end its layers lie on one another: as it was, as it was half way, as it is.
   vigil(rand, key, mode, guest) {
     const meter = rand.pick(4, 4, 3), T = meter === 3, bpm = rand.int(...(T ? [84, 104] : [70, 90]));
-    const plan = planned(rand, { song: "in on far on? layers.16 =bare", in: "=snow.4 theme | theme | =snow.4 under", on: "floor | second | theme floor | floor second", far: "dream years+3 | under years+3 | dream under | under theme | years+3" }, { meter, bpm });
+    const plan = planned(rand, { song: "in on far on? layers.16 =bare", in: "=snow.4 theme | theme | under", on: "floor | second | theme floor | floor second", far: "dream years+3 | under years+3 | dream under | under theme | years+3" }, { meter, bpm });
     const theme = air(rand, { meter, from: [1, 5, 3], top: 8 }).means("sings");
     const life = story(rand, {
       plan, lost: ["dream", "under"], tune: theme, meter, key, to: rand.pick("phrygian", "minor", "dorian", "mixolydian"), ages: rand.pick(["fifths", "plain", "full"], ["plain", "fifths", "sixths", "full"], ["fifths", "sixths", "plain"]),
