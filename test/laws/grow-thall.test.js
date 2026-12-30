@@ -85,7 +85,11 @@ test("guitars, bass and feet are one body, all song long", () => {
     assert.deepEqual([...guitars].filter((k) => !struck.includes(k)), [], where);
     for (const k of struck) assert.ok(guitars.has(k), `${where}: the bass is alone at ${k}`);
     const neck = new Set([x.riff, x.wall].filter(Boolean).flatMap((line) => at(line, (e) => e.semis > 15)));
-    assert.deepEqual(at(x.drums, (e) => e.hit === "kick"), struck.filter((k) => !neck.has(k)), where);
+    const { c } = lived[i], kicks = x.drums.events.filter((e) => e.hit === "kick"), own = struck.filter((k) => !neck.has(k)), more = kicks.filter((e) => !own.includes(Math.round(4 * e.at)));
+    assert.deepEqual(own.filter((k) => !kicks.some((e) => Math.round(4 * e.at) === k)), [], where);
+    // (Feet that run do so under a tune, and softer than any stroke of the riff.)
+    if (more.length) assert.ok(c.runs && x.lead && more.every((e) => kicks.every((o) => more.includes(o) || o.vel > e.vel)), `${where}: feet of nobody's`);
+    if (c.low === "dry") assert.ok(!x.sub, `${where}: a sine under a bass that is to stand alone`);
   }
 });
 
@@ -139,6 +143,7 @@ test("the snare stays where one nods", () => {
 });
 
 test("nobody leaves his range, and a song is as long as one", () => {
+  for (const [i, x] of lived.entries()) for (const { line } of x.echoes.flat()) for (const e of line.events) assert.ok(e.degree >= REACH.far[0] && e.degree <= REACH.far[1], `song ${i + 1}: an echo at ${e.degree}`);
   for (const [i, all] of scenes.entries()) {
     for (const x of all) for (const who of ["far", "lead"]) for (const e of x[who]?.events ?? []) assert.ok(e.degree >= REACH[who][0] && e.degree <= REACH[who][1], `song ${i + 1}, ${x.name}: ${who} at ${e.degree}`);
     const made = write(thall, `thall/${i + 1}`), s = perform(made), tops = { far: 88, lead: made.players.lead?.octave > 3 ? 90 : 77, mouth: 60 };

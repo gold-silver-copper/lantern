@@ -330,8 +330,8 @@ export function steady(line) {
 
 /** The degrees a clean guitar and who sings have to themselves, in keys as high as a seven-string's: over them a horn cracks and a fretboard ends. */
 export const REACH = { far: [-2, 10], lead: [-7, 11] };
-/** A degree an octave nearer, if it is out of reach. */
-const reached = (degree, [low, high]) => (degree > high ? degree - 7 : degree < low ? degree + 7 : degree);
+/** A degree so many octaves nearer that it is within reach. */
+const reached = (degree, [low, high]) => (degree > high ? degree - 7 * Math.ceil((degree - high) / 7) : degree < low ? degree + 7 * Math.ceil((low - degree) / 7) : degree);
 /** How much of a line is not of its chords. */
 const rubbing = (line, way) => line.events.filter((e) => !chordAt(way, Number(e.at)).some((d) => mod(d - e.degree, 7) === 0)).length / line.events.length;
 /** A clean guitar in a very large room: few notes, some of them wrong and most of them not, and none out of reach. */
@@ -419,7 +419,7 @@ export function lives(rand, { longs, busy, air, hums, homes, fond, before, after
   // (Nobody has all the ideas there are: which, is the song's own.)
   const knows = (rules) => rand.shuffle(rules).slice(0, 7);
   const plates = others("plates", "hand", { hand: hand.loop(32) }, { rules: ownRules(rand, "plates", () => knows(PLATES)), good: steady, reach: 0.6, near: [0.05, 0.55] });
-  const drawn = rand.pick(2, 3, 4), order = rand.pick([0, 2, 1], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 0, 1]), ideas = ownRules(rand, "echo", () => knows(ECHOES)), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn, order) }, { way, rules: ideas, good: haunts, many });
+  const drawn = rand.pick(2, 3, 4), order = rand.pick([0, 2, 1], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 0, 1]), ideas = ownRules(rand, "echo", () => knows(ECHOES)), clean = (name, x, way, many) => others(name, "far", { far: echo(x.cell, way, drawn, order) }, { way, rules: ideas, good: haunts, many }).map((step) => ({ ...step, line: step.line.map((e) => ({ ...e, degree: reached(e.degree, REACH.far) })) }));
   const echoes = [clean("echo", seed, ways[0], before + 1), clean("echoes", became.line, ways[1], after + 1)];
   const tune = plaint(rand.fork("tune"), ways[0], { rhythms: RHYTHMS.broad, middle: 3, leap: 0.4, still: true }).map((e) => ({ ...e, degree: reached(e.degree, REACH.lead) })).means("aches");
   const tunes = others("sung", "tune", { tune, far: echoes[0][0].line }, { way: ways[1], rules: ownRules(rand, "tune", () => SUNG), many: 4, near: [0.08, 0.55], good: (x) => singable(x) - 3 * over(repeated(x), 0.15) - 3 * x.events.filter((e) => reached(e.degree, REACH.lead) !== e.degree).length });
@@ -474,12 +474,12 @@ function tidy(line) {
   return phrase([...all.values()].sort((a, b) => a.at - b.at || (a.hit < b.hit ? -1 : 1)), line.len);
 }
 /**
- * Who drums to a line. The feet are the riff's, and nobody else's; the `snare` stays where one
+ * Who drums to a line. The feet are the riff's; where they `run` they go on softly under it, a stroke every so many sixteenths. The `snare` stays where one
  * nods, whatever is played; a hand keeps its `plate`, and the other strikes the `accent` on what bends,
  * or rings up the neck. Where the riff is still he touches the snare, and as it turns he
  * says the beginning of its `cell`.
  */
-export function drummed(rand, line, { cell, plate, accent = "china", snare = "--------X-------", ghosts = 3 }) {
+export function drummed(rand, line, { cell, plate, accent = "china", snare = "--------X-------", ghosts = 3, run = 0 }) {
   const steps = Math.round(4 * line.len), struck = new Set(line.events.map((e) => Math.round(4 * e.at))), quiet = rand.shuffle([2, 3, 5, 6, 7, 10, 11, 14, 15]).slice(0, ghosts);
   const row = (test) => spaced(Array.from({ length: steps }, (_, i) => test(i)).join(""));
   const marks = new Set(line.events.filter((e) => e.bend || e.semis > 5 || (e.semis && e.dur >= 1)).map((e) => Math.round(4 * e.at)));
@@ -491,5 +491,5 @@ export function drummed(rand, line, { cell, plate, accent = "china", snare = "--
   );
   const [small, large] = [rand.chance(0.5) && steps > 64 ? 4 : 0, 7].map((n) => (n ? spoken(cell, n) : rest(0)));
   const turn = join(hands.take(q(16).minus(small.len)), small, hands.slice(16, line.len.minus(large.len)), large);
-  return tidy(stack((steps > 64 ? turn : join(hands.take(line.len.minus(large.len)), large)).filter((e) => e.hit !== "snare" || !nod.has(Math.round(4 * e.at))), back, feet(line)));
+  return tidy(stack((steps > 64 ? turn : join(hands.take(line.len.minus(large.len)), large)).filter((e) => e.hit !== "snare" || !nod.has(Math.round(4 * e.at))), back, feet(line), run ? hits({ kick: "x".padEnd(run, "-") }).loop(line.len).with({ vel: 0.5 }) : rest(0)));
 }

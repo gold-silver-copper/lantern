@@ -19,7 +19,7 @@ const riff = (amp, more) => guitar(amp, { level: 5.5, cut: 105, ...more }), wall
  * Whole characters. Of the riff: `longs`, how many sixteenths its first cell may have; `busy`, how much of it is struck,
  * `air`, how much is holes; `homes`, after how many sixteenths it may begin anew; `hums`, the frets one hums; `fond`, the
  * rules it leans to. Of the band: the `snare`; the `hand` that keeps time, its `accent`, how many `ghosts`, and in `broken` what
- * snare and hand are when the riff has broken; what the `second` guitar does, and the bass (`low`); whether
+ * snare and hand are when the riff has broken; whether the feet go on under the riff (`runs`: every so many sixteenths, and where the tune is sung); what the `second` guitar does, and the bass (`low`); whether
  * all of them go where the chords `go`, who is there in every loud scene (`over`), and whether there is no pad under
  * those (`dry`); whether somebody `growls`. `turns` is how many beats a chord has, `sinks` the pace of what is left at the end; `slow` says that a
  * scene without the band is short, and that a bar of nothing comes before the fall. `forms` are the scenes, one after another.
@@ -54,18 +54,18 @@ export const CHARACTERS = {
   // It goes round in threes: every other sixteenth is late, for all of them. Warm amps, a ride that skips, and a cello.
   "the wheel": {
     bpm: [83, 90], swing: 2 / 3, tonics: ["a", "a#", "b"], keys: ["dorian", "minor"], longs: [6, 10, 12, 14], busy: 0.42, hums: ["3", "5", "7"], sinks: 0.7,
-    fond: ["slides home", "leaves one out", "asks otherwise", "lets one ring"], second: "answers",
+    fond: ["slides home", "leaves one out", "asks otherwise", "lets one ring"], second: "answers", low: "dry",
     snare: HALF, hand: hits({ ride: "x--x" }), accent: "bell", ghosts: 5, broken: { hand: hits({ crash: "x--xx---x--xx---" }) },
     forms: ["beat seed whole sings fall alone over turns lower blow", "beat seed over whole fall remembers sings under lower off"],
-    players: { drums: drums("wood", { level: -3, press: 0.3, room: -18 }), riff: riff("ember"), wall: wall("ember"), bass: bass({ level: -3, grit: 0.25 }), lead: cello({ level: -4, octave: 3 }), bed: haze("warm", { level: -14 }) },
+    players: { drums: drums("wood", { level: -3, press: 0.3, room: -18 }), riff: riff("ember"), wall: wall("ember"), bass: bass({ level: 0, grit: 0.25 }), lead: cello({ level: -4, octave: 3 }), bed: haze("warm", { level: -14 }) },
   },
-  // Weather: a cold guitar that never stops picking has the tune in every scene, and the band goes under it where the chords go.
+  // Weather: a cold guitar that never stops picking has the tune in every loud scene, the feet run under it, and the band goes where the chords go.
   "the storm": {
     bpm: [122, 130], tonics: ["g", "g#", "a"], keys: ["minor", "harmonic"], longs: [7, 9, 11, 13], busy: 0.48, air: 0.25, hums: ["5", "7"], sinks: 0.5,
-    fond: ["goes over the bar line", "stutters", "pushes an accent", "climbs further"], go: true, over: ["lead"], picked: true,
+    fond: ["goes over the bar line", "stutters", "pushes an accent", "climbs further"], go: true, low: "dry", over: ["lead"], picked: true, runs: [2, 1],
     snare: BACK, hand: hits({ ride: "x-" }),
     forms: ["tremor seed whole sings whole rush fall hush sings under lower off", "tremor seed sings whole closes fall remembers whole sings duel lower blow"],
-    players: { drums: drums("blast", { level: -3, press: 0.4, room: -16 }), riff: riff("wall"), wall: wall("cold"), lead: guitar("black", { level: 0, octave: 3, room: -10 }), bed: haze("strings", { level: -15 }) },
+    players: { drums: drums("blast", { level: -3, press: 0.4, room: -16 }), riff: riff("wall"), wall: wall("cold"), bass: bass({ level: -1 }), lead: guitar("black", { level: 0, octave: 3, room: -10 }), bed: haze("strings", { level: -15 }) },
     master: { room: 5 },
   },
   // Under a floor: for eight bars there are only a bass, torn, and a drummer in the next room; then the wall falls in. The snare turns with every other bar.
@@ -80,10 +80,10 @@ export const CHARACTERS = {
   // The one with a tune: a guitar sings it before anybody else is there, over the riff, and at the end in a slower time.
   "the ruin": {
     bpm: [104, 112], tonics: ["a", "a#", "b"], keys: ["minor", "dorian"], longs: [9, 11, 12, 13], busy: 0.4, hums: ["5", "7"],
-    fond: ["learns a note", "climbs further", "slides home", "pushes an accent"], second: "drones", go: true,
+    fond: ["learns a note", "climbs further", "slides home", "pushes an accent"], second: "drones", low: "dry", go: true,
     snare: BACK, hand: hits({ ride: "x---x-x-" }),
     forms: ["tune seed sings whole closes fall alone sings turns slower off", "tune seed whole sings rush fall remembers sings under slower off"],
-    players: { drums: drums("studio", { level: -3, press: 0.4, room: -20 }), riff: riff("thall"), wall: wall("ember", { level: 0 }), lead: guitar("lead", { level: -1 }), bed: haze("glass", { level: -13, room: -7 }) },
+    players: { drums: drums("studio", { level: -3, press: 0.4, room: -20 }), riff: riff("thall"), wall: wall("ember", { level: 0 }), bass: bass({ level: -1, grit: 0.45 }), lead: guitar("lead", { level: -1 }), bed: haze("glass", { level: -13, room: -7 }) },
   },
   // One guitar, dry, whose cell never fits the bar; the snare is on the four alone, and bars of metal tick over it. It does not break: it gets sooner.
   "the clockwork": {
@@ -123,10 +123,10 @@ export const CHARACTERS = {
   // Four people in a small room, and no wall behind them: an amp hardly torn, fingers on the bass, ghosts on the snare, holes. A riff said softly first, and then as it is.
   "the small room": {
     bpm: [100, 108], tonics: ["a", "a#", "b"], keys: ["dorian", "minor"], longs: [7, 9, 12], busy: 0.44, air: 0.45, hums: ["3", "5"], sinks: 0.7,
-    fond: ["leaves one out", "stutters", "begins elsewhere", "learns a note"], second: "answers", dry: true,
+    fond: ["leaves one out", "stutters", "begins elsewhere", "learns a note"], second: "answers", low: "dry", dry: true,
     snare: HALF, hand: hits({ hat: "x-x-x-xxx-x-x---", open: "--------------x-" }), accent: "bell", ghosts: 7,
     forms: ["breath seed asks twin whole rush fall hush asks duel lower blow", "breath seed whole asks closes fall remembers twin asks turns lower off"],
-    players: { drums: drums("room", { level: -2, press: 0.3, room: -40 }), riff: riff("crunch"), wall: wall("crunch"), bass: bass({ level: -1, grit: 0.15 }), far: clean({ level: -3, octave: 4, room: -20, echo: -30 }), bed: haze("warm", { level: -15, room: -20 }) },
+    players: { drums: drums("room", { level: -2, press: 0.3, room: -40 }), riff: riff("crunch"), wall: wall("crunch"), bass: bass({ level: 1, grit: 0.15 }), far: clean({ level: -3, octave: 4, room: -20, echo: -30 }), bed: haze("warm", { level: -15, room: -20 }) },
     master: { room: 0.9, dark: 0.4, size: 0.6 },
   },
 };
@@ -203,7 +203,7 @@ export default function thall(rand) {
       return { ...band(x, line, { ghosts: 5 }), heat: 0.95, far: join(rest(8), high.take(8), rest(8), high.skip(24)), bed: pads && way() };
     },
     // It goes where the chords go, and somebody sings.
-    sings: (x) => ({ ...band(x, follows(x.line, way())), bars: 8, wall: standing(way()), lead: tune(), bed: way() }),
+    sings: (x) => ({ ...band(x, follows(x.line, way()), { run: c.runs?.[1] }), bars: 8, wall: standing(way()), lead: tune(), bed: way() }),
     // Each guitar plays what the other leaves out: it is whole only between them.
     twin: (x) => { const [riff, wall] = parted(choked(goes(x.line))); return { riff, wall, far: pads && far() }; },
   };
@@ -220,7 +220,7 @@ export default function thall(rand) {
   };
   /** What has only a few strokes left, in half the time; there all who have a guitar play it together. */
   const heavy = { snare: HALF, plate: hits({ china: "x---" }), accent: "crash", ghosts: Math.min(1, c.ghosts ?? 1), second: c.second === "answers" ? "doubles" : c.second, ...(c.broken && { snare: c.broken.snare ?? HALF, plate: c.broken.hand }) };
-  const says = (how) => { const now = steps[said++]; return { ...band(now.line), bars: c.step ?? 8, name: called(now), ...SAYS[how](now.line) }; };
+  const says = (how) => { const now = steps[said++]; return { ...band(now.line, undefined, { run: c.runs?.[0] }), bars: c.step ?? 8, name: called(now), ...SAYS[how](now.line) }; };
   /** The tune as it was first heard, over the chords it was heard over. */
   const learnt = { over: ways[0], bed: ways[0], lead: sung(tunes[0].line) };
 
@@ -238,7 +238,7 @@ export default function thall(rand) {
     call: () => ({ name: "they come", heat: 0.6, over: way(), drums: plate(), lead: tunes[0].line, sweep: { drums: [0.5, 1] } }),
     breath: () => quiet({ name: "under his breath", bars: 4, bed: null, far: high.octave(-1), drums: hits({ rim: HALF }) }),
 
-    seed: () => ({ ...band(seed), name: "the riff", heat: 0.95, air: boom }),
+    seed: () => ({ ...band(seed, undefined, { run: c.runs?.[0] }), name: "the riff", heat: 0.95, air: boom }),
     // Four generations, a bar each, and the last is cut off.
     rush: () => nears("faster than one can follow", join(rush.map((x) => x.line.line.take(4)))),
     // Two of them, and the last broken off sooner and sooner.
@@ -251,7 +251,7 @@ export default function thall(rand) {
     // The bass and the feet have what comes next already; the guitars have not.
     floor: () => beneath(steps[Math.min(said, steps.length - 1)].line, { name: "through the floor", bars: 4 }),
     remembers: () => quiet({ name: "how it was", far: old.octave(-1) }),
-    hush: () => quiet({ name: "nobody", far: far(), keys: tunes[0].line.fast(1 / 2).take(16), sub: way().roots().map((e) => ({ ...e, vel: 0.5 })), sweep: { sub: [0.3, 0.4] } }),
+    hush: () => quiet({ name: "nobody", far: far(), keys: tunes[0].line.fast(1 / 2).take(16), sub: c.low !== "dry" && way().roots().map((e) => ({ ...e, vel: 0.5 })), sweep: { sub: [0.3, 0.4] } }),
     alone: () => quiet({ name: "a voice", lead: tune(), far: rand.chance(0.5) && far() }),
     turns: () => both("as it was, and as it is", join(old.take(8), now.take(8), now.skip(16)), join(rest(16), high.take(16))),
     duel: () => both("bar against bar", join([0, 4].flatMap((at) => [old, now].map((x) => x.slice(at, at + 4))), now.skip(16)), join(rest(16), high.take(16))),
