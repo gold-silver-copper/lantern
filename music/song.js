@@ -2,6 +2,7 @@
 // it a score, which is what an engine plays: every event at its frame.
 
 import { asked } from "../players/dsp.js";
+import { desked, moved, remembers } from "./desk.js";
 import { q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
 import { mark, random } from "./random.js";
@@ -21,7 +22,7 @@ const MOST = { bars: 512, sections: 128, events: 100000, players: 16 };
 /** Seconds the last sounds ring on for. */
 const TAIL = 5;
 
-const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace"]);
+const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace", "move"]);
 
 export function readKey(text) {
   const [tonic, mode = "minor"] = String(text).toLowerCase().split(/\s+/);
@@ -32,7 +33,7 @@ export function readKey(text) {
 }
 
 export function song(about, form) {
-  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, meter = 4, seed = 0, players = {}, master = {} } = about;
+  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, meter = 4, seed = 0, players = {}, master = {}, desk = null } = about;
   if (!(bpm >= 40 && bpm <= 320)) throw new RangeError(`${bpm} bpm: a song goes at 40 to 320`);
   if (!(swing >= 0.5 && swing <= 0.75)) throw new RangeError(`swing goes from 0.5 (none) to 0.75, not ${swing}`);
   if (!Number.isInteger(meter) || meter < 2 || meter > 12) throw new RangeError(`a bar has 2 to 12 beats, not ${meter}`);
@@ -43,7 +44,7 @@ export function song(about, form) {
     if (typeof p?.make !== "function") throw new TypeError(`"${name}" is no player`);
   }
   if (typeof form !== "function") throw new TypeError("a song needs a form: function* () { yield { bars, ... } }");
-  return Object.freeze({ title, kind, bpm, key, swing, meter, seed, players, master, form });
+  return Object.freeze({ title, kind, bpm, key, swing, meter, seed, players, master, desk: desked(desk, players, master), form });
 }
 
 /** A degree of a key as a MIDI number; `turns` are steps that a chord has made higher or lower, `{ 7: 1 }`. */
@@ -164,6 +165,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
         throw new ReferenceError(`${where}: nobody is called "${who}" (there are ${names.join(", ")})`);
       }
     }
+    const move = moved(where, said.move, made.players, made.desk);
     if (over && !(over instanceof Phrase)) throw new TypeError(`${where}: "over" wants chords`);
     const [paceFrom, paceTo] = [pace].flat().length === 2 ? pace : [pace, pace];
     if (!(paceFrom >= 0.25 && paceFrom <= 4 && paceTo >= 0.25 && paceTo <= 4)) throw new RangeError(`${where}: a pace goes from 0.25 to 4, not ${pace}`);
@@ -219,19 +221,20 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
         if (events.length > MOST.events) throw new RangeError(`more than ${MOST.events} events`);
       }
     });
-    sections.push({ name, bar, bars, heat, sweep, f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
+    sections.push({ name, bar, bars, heat, sweep, ...(move && { move }), f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
     begins = ends;
     bar += bars;
     if (bar > MOST.bars) throw new RangeError(`a song of more than ${MOST.bars} bars`);
     if (sections.length > MOST.sections) throw new RangeError(`more than ${MOST.sections} sections`);
   }
   if (!bar) throw new RangeError("the form yields no section");
+  remembers(made.desk, made.bpm, Math.min(...map.flatMap((m) => [m.from, m.to])));
   events.sort((a, b) => a.f - b.f || a.p - b.p);
   const at = Array.from({ length: bar + 1 }, (_, b) => Math.round(b === bar ? begins : straight(meter * b)));
   const sounding = at[bar];
   return {
     title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter,
-    clock: map, sounding, frames: sounding + TAIL * rate, players: names, sections, events,
+    clock: map, desk: made.desk ?? null, sounding, frames: sounding + TAIL * rate, players: names, sections, events,
   };
 }
 

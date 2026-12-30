@@ -615,7 +615,7 @@ function layered(events) {
 
 // ---- The file ----
 
-const FROM = { "../music/index.js": ["song", "inBars", "notes", "chords", "hits", "riff", "tape", "join", "stack", "rest"], "../music/cut.js": ["cut"], "../music/club.js": ["swell"], "../music/heavy.js": ["strokes", "follows"] };
+const FROM = { "../music/index.js": ["song", "inBars", "notes", "chords", "hits", "riff", "tape", "join", "stack", "rest", "room", "echo"], "../music/cut.js": ["cut"], "../music/club.js": ["swell"], "../music/heavy.js": ["strokes", "follows"] };
 const TAKEN = new Set([...Object.values(FROM).flat(), ..."break case catch class const continue default delete do else enum export extends false finally for function if import in new null return static super switch this throw true try typeof var void while with yield let await".split(" ")]);
 
 /** What chords are to those who play over them: how hard they were struck is nothing to that. */
@@ -673,19 +673,19 @@ export function written(song) {
 
   const field = (name, value) => (name === value ? name : `${name}: ${value}`);
   const told = sections.map((s, i) => {
-    const { name = "", bars, heat = 0.7, key, sweep, gap, pace } = s, own = jobs.filter((job) => job.i === i);
-    const moves = Object.entries(sweep ?? {}).filter(([who]) => playing.includes(who));
-    const all = [`name: ${JSON.stringify(name)}`, `bars: ${bars}`, `heat: ${hundredths(heat) / 100}`, key && key !== song.key && `key: ${JSON.stringify(key)}`, pace !== undefined && `pace: ${literal(pace)}`, gap && `gap: ${beats(gap)}`, moves.length && `sweep: ${literal(Object.fromEntries(moves))}`, ...own.map(({ who, node }) => field(who, text(node)))].filter(Boolean);
+    const { name = "", bars, heat = 0.7, key, sweep, gap, pace, move } = s, own = jobs.filter((job) => job.i === i);
+    const moves = Object.entries(sweep ?? {}).filter(([who]) => playing.includes(who)), rides = Object.entries(move ?? {}).filter(([who]) => playing.includes(who) || !names.includes(who));
+    const all = [`name: ${JSON.stringify(name)}`, `bars: ${bars}`, `heat: ${hundredths(heat) / 100}`, key && key !== song.key && `key: ${JSON.stringify(key)}`, pace !== undefined && `pace: ${literal(pace)}`, gap && `gap: ${beats(gap)}`, moves.length && `sweep: ${literal(Object.fromEntries(moves))}`, rides.length && `move: ${literal(Object.fromEntries(rides))}`, ...own.map(({ who, node }) => field(who, text(node)))].filter(Boolean);
     // As much in a row as one takes in at a glance.
     const rows = [[]];
     for (const x of all) { if (rows.at(-1).length && (x.includes("\n") || rows.at(-1).join(", ").length + x.length > 100 || rows.at(-1).at(-1).includes("\n"))) rows.push([]); rows.at(-1).push(x); }
     return rows.length === 1 ? `  yield { ${rows[0].join(", ")} };` : `  yield {\n${rows.map((row) => `    ${row.join(", ").replaceAll("\n", "\n    ")},\n`).join("")}  };`;
   });
-  const { title, kind, bpm, key, swing, seed, master } = song;
+  const { title, kind, bpm, key, swing, seed, master, desk } = song;
   const about = [`title: ${JSON.stringify(title)}`, kind && `kind: ${JSON.stringify(kind)}`, `bpm: ${literal(bpm)}`, `key: ${JSON.stringify(key)}`, meter !== 4 && `meter: ${meter}`, swing !== 0.5 && `swing: ${literal(swing)}`, `seed: ${literal(seed)}`].filter(Boolean).join(", ");
   const body = [
     ...named.map((node) => node.said), "",
-    "export default song({", `  ${about},`, "  players: {", ...cast.map(([who, call]) => `    ${field(who, call)},`), "  },", ...(Object.keys(master).length ? [`  master: ${literal(master)},`] : []), "}, function* () {", ...told, "});", "",
+    "export default song({", `  ${about},`, "  players: {", ...cast.map(([who, call]) => `    ${field(who, call)},`), "  },", ...(Object.keys(master).length ? [`  master: ${literal(master)},`] : []), ...(desk ? ["  desk: {", ...Object.entries(desk).map(([name, { kind, said }]) => `    ${name}: ${kind}(${Object.keys(said).length ? literal(said) : ""}),`), "  },"] : []), "}, function* () {", ...told, "});", "",
   ].join("\n");
   const calls = (name) => new RegExp(`(?<![.\\w"])${name}[(\`]`).test(body), bars = meter === 4 ? [] : ["notes", "chords"].filter(calls);
   const imports = [...Object.entries(FROM).map(([path, all]) => [path, all.filter((name) => (name === "inBars" ? bars.length : !bars.includes(name) && calls(name)))]), ["../players/index.js", called.sort()]];

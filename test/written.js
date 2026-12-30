@@ -19,6 +19,9 @@ const heard = (score, { p, src, tape, ...e }) => JSON.stringify(Object.entries({
 export function differ(a, b) {
   const [x, y] = [a, b].map((s) => s.events.map((e) => heard(s, e)));
   for (const what of ["title", "kind", "bpm", "key", "at", "meter"]) if (`${a[what]}` !== `${b[what]}`) return `${what}: ${a[what]} and ${b[what]}`;
+  // (What is moved of somebody who never plays is not in a text.)
+  const [d, e] = [a, b].map((s) => JSON.stringify([s.desk && Object.entries(s.desk), s.sections.map(({ move }) => Object.entries(move ?? {}).filter(([who]) => !s.players.includes(who) || s.events.some((o) => s.players[o.p] === who)))]));
+  if (d !== e) return `the desk: ${d.slice(0, 300)} and ${e.slice(0, 300)}`;
   const i = x.findIndex((e, k) => e !== y[k]);
   if (i >= 0) return `event ${i}: ${x[i].slice(0, 300)} and ${y[i]?.slice(0, 300)}`;
   return x.length === y.length ? "" : `${x.length} and ${y.length} events`;

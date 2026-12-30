@@ -321,6 +321,8 @@ export const KNOBS = {
   line: { open: "its filter: two octaves shut to two octaves open, over all that its notes do", grit: "how hard it is driven" },
 };
 
+/** What was said of a player's strip, by his `make`: he may send to rooms that only his song knows. */
+export const laid = new WeakMap();
 /**
  * A player: how its strip stands (`level` in dB, alike for all: `trim` is what
  * makes them so; `duck` is how far all of it gives way to all the drums, or
@@ -333,6 +335,7 @@ export const KNOBS = {
 export function player(make, strip = {}, can) {
   const { level = 0, pan = 0, room = -60, echo = -60, duck = 0, cut = 20, octave = 4, loose = 0, rings = false, drums = false, press = 0, trim = 0 } = strip;
   yields(duck);
+  laid.set(make, strip);
   return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums, press, trim, can });
 }
 
