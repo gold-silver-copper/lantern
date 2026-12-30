@@ -5,15 +5,15 @@ import { chords, hits, join, notes, rest, tape } from "../../music/phrase.js";
 import { rewritten, spelled } from "../../music/grow.js";
 import { perform, readKey, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
-import { random } from "../../music/random.js";
+import { random, turns } from "../../music/random.js";
 import { MOVES, STROKES, THOUGHTS, agrees, apart, bears, beside, born, drives, grates, ideas, judged, onGrid, opposite, retimed, seated, struck, turnedRound, unlearned, yielding } from "../../music/living.js";
-import living, { CHARACTERS, begun } from "../../songs/living.js";
+import living, { CHARACTERS, begun, character } from "../../songs/living.js";
 
 const tune = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 4:1 5:1/2 6:1/2 9:2 | 8:3 -:1 | 5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 10:3/2 9:1/2 8:2 | 7:1 8:3`, way = chords`i | VI | iv | v`;
 const beat = hits({ kick: "X-----x-X-------", snare: "----X-------X--o", hat: "x-x-x-x-x-x-x-x-" }).loop(16);
 const low = notes`^1:4 | ^1:3 ^5:1 | ^1:4 | ^1:3/2 ^1:5/2`;
 const MANY = Array.from({ length: 60 }, (_, i) => begun(random(`living/${i + 1}`))).map((song) => ({ ...song, told: song.think() }));
-const SONGS = Array.from({ length: 100 }, (_, i) => { const made = write(living, `living/${i + 1}`); return { n: i + 1, made, sections: [...made.form()] }; });
+const SONGS = Array.from({ length: 108 }, (_, i) => { const made = write(living, `living/${i + 1}`); return { n: i + 1, made, sections: [...made.form()] }; });
 const none = (faults) => assert.deepEqual(faults.slice(0, 12), [], `${faults.length} faults`);
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
 
@@ -138,6 +138,21 @@ test("a song's character goes by its number: all are reached, neighbours never s
   for (const [what, of] of Object.entries(own)) assert.equal(new Set(all.map(of)).size, all.length, what);
 });
 
+test("every character has three takes, that are three songs; and they mix without coming round for a hundred and eight", () => {
+  const said = (line) => line.events.map((e) => (e.tape ? `${e.from}/${e.tape.beat.events.map((x) => `${x.at} ${x.hit}`)}` : `${e.at} ${e.hit ?? e.degree}`)).join(), lasts = (line) => line.events.map((e) => `${e.at} ${e.dur}`).join(), as = (n) => character(random(`living/${n}`));
+  const struck = ({ sections }) => { const { bed } = sections.find((x) => x.name === "a seed"); return [...new Set(bed.loop(32).events.map((e) => `${e.at}`))].join(); };
+  for (let n = 1; n <= 12; n++) {
+    const takes = [n, n + 12, n + 24].map(as), [one] = takes, each = { beat: (c) => said(c.beat), low: (c) => [c.low].flat().map(lasts).join(), opening: (c) => c.opens.name, form: (c) => c.tales[0], tune: (c) => asked.get(c.seats.tune[0].make).name, chords: (_, i) => struck(SONGS[n + 12 * i - 1]) };
+    for (const [what, of] of Object.entries(each)) assert.equal(new Set(takes.map(of)).size, 3, `${one.name}: ${what}`);
+    for (const { opens, ends, seats, players, air } of takes) for (const c of takes) for (const who of [...opens.who, ...ends]) assert.ok(c.seats[who] || c.players[who], `${c.name}: nobody is ${who}`), assert.ok(seats.tune && (players.beat || seats.beat) && air === c.air);
+  }
+  const whole = SONGS.slice(0, 36).map((x) => `${said(as(x.n).beat)} / ${struck(x)}`);
+  assert.equal(new Set(whole).size, 36, "the same drums under the same chords");
+  const parts = SONGS.map(({ n }) => { const { beat, way, voice } = turns(n); return `${n % 12} ${beat} ${way} ${voice}`; });
+  assert.equal(new Set(parts).size, 108);
+  for (const { n } of SONGS.slice(36)) { const [a, b] = [turns(n), turns(n - 36)]; assert.ok(Object.keys(a).filter((part) => a[part] === b[part]).length <= 1, `${n}`); }
+});
+
 /** Whether beat, bass, chords and somebody with a tune are there in a bar. */
 const whole = (x, bar, meter) => { const there = (who) => x[who]?.loop(meter * x.bars).events.some((e) => e.at < meter * (bar + 1) && e.at.plus(e.dur) > meter * bar); return ["beat", "low", "bed"].every(there) && ["tune", "other", "guest"].some(there); };
 const missing = ({ n, made, sections }) => {
@@ -188,10 +203,10 @@ test("no chord turns a note, and at home and at both ends the tune is as it was 
 
 test("nobody leaves his range, no bass goes under 41 Hz or beside another, and a song is told in its time", () => {
   assert.deepEqual(seated(notes`1:1 30:1 -20:1`, "c minor", { octave: 4 }, [55, 98]).events.map((e) => e.oct), [0, -1, 3]);
-  for (const [name, { seats }] of Object.entries(CHARACTERS)) for (const [who, [, low, high]] of Object.entries(seats)) assert.ok(high - low >= 12 && low >= (["low", "iron"].includes(who) ? 28 : 40), `${name}: ${who} from ${low} to ${high}`);
+  for (const { name, seats } of SONGS.map(({ n }) => character(random(`living/${n}`)))) for (const [who, [, low, high]] of Object.entries(seats)) assert.ok(high - low >= 12 && low >= (["low", "iron"].includes(who) ? 28 : 40), `${name}: ${who} from ${low} to ${high}`);
   const faults = [];
   for (const { n, made } of SONGS) {
-    const s = perform(made), seconds = s.sounding / s.rate, { seats, hums } = CHARACTERS[made.kind];
+    const s = perform(made), seconds = s.sounding / s.rate, { seats, hums } = character(random(`living/${n}`));
     if (!(seconds >= 80 && seconds <= 240)) faults.push(`song ${n} lasts ${seconds}`);
     for (const [who, [, low, high]] of Object.entries(seats)) {
       // (Asked alone the lowest goes an octave higher; a fret is over the note it is counted from.)
