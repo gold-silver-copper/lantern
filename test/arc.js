@@ -21,8 +21,8 @@ const LESS = {
   waiting: (sections) => sections.filter((s) => s.name !== "it wants to go home"),
   turns: (sections) => sections.map((s) => Object.fromEntries(Object.entries(s).map(([who, x]) => [who, x?.events ? x.map(({ turns, ...e }) => e) : x]))),
 };
-/** The greatest scene: the hottest, and of those the last. */
-const crown = ({ sections }) => sections.findLastIndex((s) => s.heat === Math.max(...sections.map((x) => x.heat)));
+/** The greatest scene: the one that is called so, or the hottest, and of those the last. */
+const crown = ({ sections }) => { const called = sections.findIndex((s) => s.name === "all of it"); return called >= 0 ? called : sections.findLastIndex((s) => s.heat === Math.max(...sections.map((x) => x.heat))); };
 
 function written({ made, score, readKey, pitch, wrote, again }) {
   const sections = [...made.form()], chords = new Set(), notes = score.events.filter((e) => e.midi !== undefined && e.n > RATE / 20);
