@@ -194,12 +194,13 @@ const own = (id, which) => { const x = Math.sin(id * 127.1 + which * 311.7) * 43
  * mouth's length, his softest and hardest, how long he takes to let go (`tail`);
  * times the usual for much of the rest. `tune`: his mouth opens with the note.
  * `closes`: how far the false folds over the true ones shut; `flaps`: how often
- * in a second, if they do not keep step. `life`: how he screams, see `lives`;
- * `machine`: a saw for his folds.
+ * in a second, if they do not keep step. `throat`: multi-regime laryngeal rasp
+ * before the mouth (screams). `life`: how he screams, see `lives`; `machine`:
+ * a saw for his folds.
  */
 const PLAIN = {
   kind: "woman", low: 0, top: 127, pan: 0, size: 1, spread: 1, effort: [0.12, 1], tail: 1, catches: 1, vibrato: 1, scoop: 1, glide: 1, loose: 0, late: 0, tune: 1, ring: 1,
-  breath: 1, whisper: 0, rough: 1, old: 0, closes: 0, flaps: 67, overtone: false, drive: 0, life: null, machine: false,
+  breath: 1, whisper: 0, rough: 1, old: 0, closes: 0, flaps: 67, overtone: false, drive: 0, throat: null, life: null, machine: false,
 };
 
 /** One look's worth of what a mouth gives, and of noise. (All sing in turn: they share it.) */
@@ -211,7 +212,7 @@ const [sung, white] = [0, 1].map(() => new Float64Array(LOOK));
  * different people. A note within `joins` frames of the last goes on from it.
  */
 function person(rate, joins, how) {
-  const { id, life } = how, mouth = MOUTHS[how.kind], waves = how.machine ? saws() : pulses();
+  const { id, life, throat } = how, mouth = MOUTHS[how.kind], waves = how.machine ? saws() : pulses();
   const seconds = LOOK / rate;
   /** The part of its way that something goes in a look, to be 63% there in `s` seconds. */
   const part = (s) => 1 - Math.exp(-seconds / s);
@@ -236,6 +237,10 @@ function person(rate, joins, how) {
   const strays = (which) => 1 + 0.06 * how.spread * (own(id, which) - 0.5);
   const rings = Array.from({ length: 5 }, (_, k) => ({ shift: strays(10 + k) / (how.size * strays(1)), wide: mouth.wide[k], aim: 0, f: 0, to: 0, g: 0, b: 0, c: 0, y1: 0, y2: 0 }));
   const collar = new Biquad(rate, "peak", 3000, 1.4), nasal = new Biquad(rate, "peak", 900, 1.6), hiss = new Svf(rate);
+  // (Each scream has its own false-fold rate, epilarynx collar and jet turbulence band.)
+  const flapRate = throat ? how.flaps * drawn(41, 0.86, 0.28) : how.flaps;
+  const epiAt = throat ? throat.epi[0] * drawn(42, 0.93, 0.14) : 0, jetAt = throat ? throat.jet[0] * drawn(43, 0.88, 0.24) : 0;
+  const hp2 = throat ? new Biquad(rate, "high", 1200, 0.707) : null, jetBp = throat ? new Svf(rate) : null;
   const noise = new Noise(id * 97 + 5), luck = new Noise(id * 31 + 11);
 
   // ---- What he is at ----
@@ -255,7 +260,7 @@ function person(rate, joins, how) {
   // The folds: two tables, how much of the second, the part of a period they are open; where in it they are, how loud, the low of their noise, where the false ones are, and what of them is under the throat's top.
   const folds = { one: null, two: null, part: 0, open: 0, phase: 0, level: 0, dull: 0, flap: 0, low: 0, mid: 0 };
   // This pulse: how strong, how long, and how far the false folds shut in it.
-  let pulse = 1, stray = 1, shuts = 0;
+  let pulse = 1, stray = 1, shuts = 0, macroLeft = 0, macroGain = 1;
   // What he is asked for at this moment (0: his own way), and how far his false folds close for it.
   const ask = { force: 0, rock: 0, pitch: 0, bright: 0, open: 0, air: 0, grit: 0, cracks: 0, apart: 0 };
   let closes = how.closes;
@@ -312,6 +317,7 @@ function person(rate, joins, how) {
     if (fresh) {
       glide.going = 0; folds.phase = own(count, 9); folds.flap = folds.phase / 2; now.hiss = now.burst = 0; folds.low = folds.mid = 0;
       [strength, gain, peak, look] = [note.force, life ? 0.5 : 1, 0, 0];
+      if (throat) { macroLeft = 0; macroGain = 1; hp2.x = hp2.y = 0; jetBp.a = jetBp.b = 0; }
     }
     plan = plans(e.n / rate, said, then, { begun: joined && begun, fresh });
     speaks();
@@ -370,6 +376,7 @@ function person(rate, joins, how) {
     f0 = glide.hz * 2 ** (semis / 12);
     const strong = clamp(strength * press * live, 0, 1.15);
     opens(strong);
+    if (throat) { hp2.set(clamp(4 * f0, 600, 3200), 0.707); jetBp.set(clamp(jetAt * (1 + 0.12 * spent), 900, 7000), throat.jet[1]); }
     // Pressed harder, the folds shut faster and stay shut longer; before they catch and as they let go they only flutter.
     const rd = clamp(mouth.folds[0] - mouth.folds[1] * strong - (how.overtone ? 0.6 : 0) + 1.6 * (1 - caught) + 0.5 * now.breath + 0.8 * ask.air - 0.4 * ask.bright - 0.5 * up(grit) + 0.8 * thin, 0.4, 2.7);
     const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
@@ -399,8 +406,12 @@ function person(rate, joins, how) {
       ring.c = -r * r; ring.b = 2 * r * Math.cos((TAU * at) / rate); ring.g = 1 - ring.b - ring.c;
     }
     // (Over the folds is a narrow collar that rings by itself, the more the harder one sings: by that a voice carries.)
-    const [at, q, softest, hardest] = mouth.collar;
-    collar.set(at * rings[3].shift, q, how.ring * near(softest, hardest, strong) + 11 * bright);
+    if (throat) {
+      collar.set(epiAt, throat.epi[1], how.ring * near(throat.epi[2], throat.epi[3], strong) + 11 * bright);
+    } else {
+      const [at, q, softest, hardest] = mouth.collar;
+      collar.set(at * rings[3].shift, q, how.ring * near(softest, hardest, strong) + 11 * bright);
+    }
   }
 
   /** A period begins: each a little its own. */
@@ -410,6 +421,12 @@ function person(rate, joins, how) {
     pulse = Math.max(0.02, 1 + 0.035 * uneasy * luck.next());
     // (Jitter: about half a hundredth of a period, much more where the folds are rough.)
     stray = 1 + 0.004 * uneasy * luck.next();
+    // (In rough screams, glottal pulses cluster in groups of two to five: Nieto 2008; Anikin 2025.)
+    if (throat) {
+      const [mMin, mMax] = throat.macro;
+      if (--macroLeft <= 0) { macroLeft = Math.min(mMax, mMin + Math.floor((luck.next() + 1) * 0.5 * (mMax - mMin + 1))); macroGain = 1; }
+      else macroGain = Math.max(0.08, 1 - shuts * (0.5 + 0.35 * luck.next()));
+    }
   }
 
   /** `n` frames of the folds and what the mouth makes of them, into `sung`. (One loop, its numbers all at hand: ring after ring took a third longer.) */
@@ -421,30 +438,66 @@ function person(rate, joins, how) {
     const [r0, r1, r2, r3, r4] = rings, { g: g0, b: b0, c: c0 } = r0, { g: g1, b: b1, c: c1 } = r1, { g: g2, b: b2, c: c2 } = r2, { g: g3, b: b3, c: c3 } = r3, { g: g4, b: b4, c: c4 } = r4, { air } = mouth;
     let { y1: p0, y2: q0 } = r0, { y1: p1, y2: q1 } = r1, { y1: p2, y2: q2 } = r2, { y1: p3, y2: q3 } = r3, { y1: p4, y2: q4 } = r4;
     let { phase, level, dull, low, mid } = folds, strong = pulse, long = stray, shut = shuts;
-    for (let i = 0; i < n; i++) {
-      phase += step * long;
-      if (phase >= 1) { phase -= 1; if (!machine) { begins(); strong = pulse; long = stray; shut = shuts; } }
-      level += (target - level) * steady;
-      // The false folds shut once in two pulses, over the second (Bailly and others 2010), an octave under it (`flaps`: 0); or, driven
-      // too hard to keep step, as often as they ring by themselves, unevenly (2014). What passes them is torn, breath and all.
-      let torn = 1;
-      if (tears) { folds.flap = on(folds.flap, flaps ? (flaps / rate) * (1 + 0.6 * dull) : (step * long) / 2); torn = (1 - shut * (0.5 + 0.5 * sine(folds.flap + 0.45))) * (1 + 0.35 * shut); }
-      const x = phase * LONG, j = x | 0, r = x - j;
-      const u = one[j] + (one[j + 1] - one[j]) * r, v = two[j] + (two[j + 1] - two[j]) * r;
-      const w = (white[i] = noise.next());
-      dull += (w - dull) * 0.45;
-      // (The breath hisses in the gap: while the folds are open.)
-      const y = ((u + (v - u) * part) * level * strong * (1 - whisper) + (w - 0.6 * dull) * breath * evened * (whisper || phase < open ? 1 : 0.3)) * torn;
-      let z = g0 * y + b0 * p0 + c0 * q0; q0 = p0; p0 = z;
-      z = g1 * z + b1 * p1 + c1 * q1; q1 = p1; p1 = z;
-      z = g2 * z + b2 * p2 + c2 * q2; q2 = p2; p2 = z;
-      z = g3 * z + b3 * p3 + c3 * q3; q3 = p3; p3 = z;
-      z = g4 * z + b4 * p4 + c4 * q4; q4 = p4; p4 = z;
-      // (Over the fifth a throat rings on, a thousand Hz apart, too many to hear one: all of them at once.)
-      low += (y - low) * over;
-      const high = y - low;
-      mid += (high - mid) * over;
-      sung[i] = collar.run(z) + (high - mid) * air;
+    if (throat) {
+      const flapStep = flapRate / rate, drive = throat.drive * 2 ** (1.8 * ask.grit), scale = 0.85 / Math.sqrt(drive);
+      const angus = throat.angus * (1 - whisper) * (1 + 0.5 * up(ask.grit)), hpMix = throat.hpMix, slope = throat.slope, bypass = throat.air * air;
+      const jetLevel = throat.jet[2] * now.voice * press * (0.1 + 0.9 * Math.min(1, strength) ** 1.8) * evened * push * (1 + 0.7 * up(ask.grit) + 0.4 * spent) * (1 - whisper);
+      let { flap } = folds, mg = macroGain;
+      for (let i = 0; i < n; i++) {
+        phase += step * long;
+        if (phase >= 1) { phase -= 1; if (!machine) { begins(); strong = pulse; long = stray; shut = shuts; mg = macroGain; } }
+        level += (target - level) * steady;
+        const x = phase * LONG, j = x | 0, r = x - j;
+        const u = one[j] + (one[j + 1] - one[j]) * r, v = two[j] + (two[j + 1] - two[j]) * r;
+        const w = (white[i] = noise.next());
+        dull += (w - dull) * 0.45;
+        // Supraglottal ventricular / aryepiglottic logistic gate (Bailly and others 2014; Anikin 2025).
+        flap = on(flap, flapStep * (1 + 0.55 * dull));
+        const am = (1 - shut * (0.5 + 0.5 * soft(slope * sine(flap + 0.45)))) * (1 + 0.35 * shut);
+        const raw = (u + (v - u) * part) * level * strong * mg * (1 - whisper);
+        const br = (w - 0.6 * dull) * breath * evened * (whisper || phase < open ? 1 : 0.3);
+        // Subharmonic roughness over 4*f0 (ANGUS: Arias and others 2020) and false-fold jet noise (Nomura and Funada 2007), clipped before the tract.
+        const ySub = hp2.run(raw * (am - 1));
+        jetBp.run(w);
+        const jet = jetBp.band * jetLevel * (0.35 + 0.65 * am);
+        const y = soft((raw * (1 - hpMix + hpMix * am) + angus * ySub + br * am + jet) * drive) * scale;
+        let z = g0 * y + b0 * p0 + c0 * q0; q0 = p0; p0 = z;
+        z = g1 * z + b1 * p1 + c1 * q1; q1 = p1; p1 = z;
+        z = g2 * z + b2 * p2 + c2 * q2; q2 = p2; p2 = z;
+        z = g3 * z + b3 * p3 + c3 * q3; q3 = p3; p3 = z;
+        z = g4 * z + b4 * p4 + c4 * q4; q4 = p4; p4 = z;
+        low += (y - low) * over;
+        const high = y - low;
+        mid += (high - mid) * over;
+        sung[i] = collar.run(z) + (high - mid) * bypass;
+      }
+      folds.flap = flap;
+    } else {
+      for (let i = 0; i < n; i++) {
+        phase += step * long;
+        if (phase >= 1) { phase -= 1; if (!machine) { begins(); strong = pulse; long = stray; shut = shuts; } }
+        level += (target - level) * steady;
+        // The false folds shut once in two pulses, over the second (Bailly and others 2010), an octave under it (`flaps`: 0); or, driven
+        // too hard to keep step, as often as they ring by themselves, unevenly (2014). What passes them is torn, breath and all.
+        let torn = 1;
+        if (tears) { folds.flap = on(folds.flap, flaps ? (flaps / rate) * (1 + 0.6 * dull) : (step * long) / 2); torn = (1 - shut * (0.5 + 0.5 * sine(folds.flap + 0.45))) * (1 + 0.35 * shut); }
+        const x = phase * LONG, j = x | 0, r = x - j;
+        const u = one[j] + (one[j + 1] - one[j]) * r, v = two[j] + (two[j + 1] - two[j]) * r;
+        const w = (white[i] = noise.next());
+        dull += (w - dull) * 0.45;
+        // (The breath hisses in the gap: while the folds are open.)
+        const y = ((u + (v - u) * part) * level * strong * (1 - whisper) + (w - 0.6 * dull) * breath * evened * (whisper || phase < open ? 1 : 0.3)) * torn;
+        let z = g0 * y + b0 * p0 + c0 * q0; q0 = p0; p0 = z;
+        z = g1 * z + b1 * p1 + c1 * q1; q1 = p1; p1 = z;
+        z = g2 * z + b2 * p2 + c2 * q2; q2 = p2; p2 = z;
+        z = g3 * z + b3 * p3 + c3 * q3; q3 = p3; p3 = z;
+        z = g4 * z + b4 * p4 + c4 * q4; q4 = p4; p4 = z;
+        // (Over the fifth a throat rings on, a thousand Hz apart, too many to hear one: all of them at once.)
+        low += (y - low) * over;
+        const high = y - low;
+        mid += (high - mid) * over;
+        sung[i] = collar.run(z) + (high - mid) * air;
+      }
     }
     r0.y1 = p0; r0.y2 = q0; r1.y1 = p1; r1.y2 = q1; r2.y1 = p2; r2.y2 = q2; r3.y1 = p3; r3.y2 = q3; r4.y1 = p4; r4.y2 = q4;
     folds.phase = phase; folds.level = level; folds.dull = dull; folds.low = low; folds.mid = mid;
@@ -562,23 +615,41 @@ export const witch = ({ voiced = 0.25, ...rest } = {}) => cast(
   few({ size: 0.97, whisper: 1 - voiced, old: 0.8, rough: 4, closes: 0.4, flaps: 0, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2 }), { level: -8, trim: 1.5, room: -9, echo: -14, cut: 150, ...rest });
 
 /**
- * Screams rasp (what moves at 50 to 200 Hz is heard as rough: Anikin 2025), crack and
- * break. The shriek and the growl are fitted to eleven and twelve metal singers (EMVD:
- * Tailleur and others 2024, zenodo.org/records/17813678, CC BY 4.0): each came by itself
- * to flap 67 times a second, where false folds were measured to ring near 70. `way`:
- * semitones off the note, by the part of it that is over.
+ * Screams rasp before the mouth: clustered pulses (Nieto 2008), ventricular logistic gating
+ * (Bailly and others 2014; Anikin 2025), high-passed subharmonic grit over 4*f0 (Arias and
+ * others 2020), false-fold jet noise (Nomura and Funada 2007) and epilaryngeal ring (Moisik
+ * and Esling 2010). `shriek` tears high and cold, `fry` crackles dry and tight, `howl` holds
+ * pitch, and `growl` lowers the larynx (tract 1.22x, ~18% lower formants). `way`: semitones
+ * off the note, by the part of it that is over.
  */
 const SCREAMS = {
-  shriek: { octave: 5, trim: -12.4, vowel: "a", who: { size: 1.08, effort: [0.8, 1.1], vibrato: 0.5, scoop: 5, rough: 8.2, closes: 0.97, flaps: 67, breath: 99, drive: 1, tune: 0.47, ring: 0.91, catches: 0.6, life: { cracks: 1.1, up: 5, way: [[0, -2], [0.12, 1], [0.6, 0], [1, -4]] } } },
-  howl: { trim: -10.4, vowel: "aou", who: { kind: "man", size: 0.98, effort: [0.6, 1], vibrato: 1.1, scoop: 6, rough: 3.4, closes: 0.21, flaps: 127, breath: 3.1, drive: 1.2, life: { cracks: 0.35, up: 7, way: [[0, -5], [0.25, 0], [0.7, 0], [1, -9]] } } },
-  growl: { octave: 3, trim: -10.7, vowel: "o", who: { kind: "man", size: 1.11, effort: [0.8, 1.1], vibrato: 0, scoop: 2, rough: 12.6, closes: 0.48, flaps: 67, breath: 12, drive: 2, tune: 0.35, ring: 0.83, life: { cracks: 0.15, up: 3, way: [[0, 1], [0.2, 0], [0.8, -1], [1, -5]] } } },
+  shriek: { octave: 5, trim: -12.6, vowel: "a", who: {
+    size: 0.96, effort: [0.8, 1.1], vibrato: 0.45, scoop: 5, rough: 7.5, closes: 0.92, flaps: 67, breath: 14, tune: 0.47, ring: 1, catches: 0.55,
+    throat: { macro: [2, 3], slope: 2.6, angus: 0.85, hpMix: 0.5, drive: 2, jet: [3400, 0.75, 1.2], epi: [3200, 1.9, 5.5, 9.5], air: 0.9 },
+    life: { cracks: 1.1, up: 5, way: [[0, -2], [0.12, 1], [0.6, 0], [1, -4]] },
+  } },
+  fry: { octave: 4, trim: -12.4, vowel: "a", who: {
+    kind: "man", size: 0.93, effort: [0.75, 1.05], vibrato: 0.2, scoop: 3, rough: 9.5, closes: 0.88, flaps: 46, breath: 8, tune: 0.35, ring: 1, catches: 0.45,
+    throat: { macro: [2, 5], slope: 3.8, angus: 0.95, hpMix: 0.3, drive: 2.4, jet: [2900, 0.95, 0.75], epi: [3050, 2, 5.5, 9], air: 0.7 },
+    life: { cracks: 0.65, up: 4, way: [[0, -1], [0.15, 0.5], [0.7, 0], [1, -3]] },
+  } },
+  howl: { trim: -10.6, vowel: "aou", who: {
+    kind: "man", size: 0.98, effort: [0.6, 1], vibrato: 1.1, scoop: 6, rough: 3.2, closes: 0.22, flaps: 127, breath: 3.1, ring: 1,
+    throat: { macro: [2, 2], slope: 1.4, angus: 0.3, hpMix: 0.22, drive: 1.3, jet: [2000, 0.8, 0.32], epi: [2350, 1.2, 5.5, 11], air: 0.9 },
+    life: { cracks: 0.35, up: 7, way: [[0, -5], [0.25, 0], [0.7, 0], [1, -9]] },
+  } },
+  growl: { octave: 3, trim: -11.6, vowel: "o", who: {
+    kind: "man", size: 1.22, effort: [0.8, 1.1], vibrato: 0, scoop: 2, rough: 11.5, closes: 0.72, flaps: 56, breath: 10, tune: 0.25, ring: 0.85,
+    throat: { macro: [3, 4], slope: 2.1, angus: 0.45, hpMix: 0.82, drive: 1.8, jet: [1750, 0.7, 1.1], epi: [2450, 1.5, 3.5, 7], air: 0.35 },
+    life: { cracks: 0.15, up: 3, way: [[0, 1], [0.2, 0], [0.8, -1], [1, -5]] },
+  } },
 };
 /** What is left to ask of one at the top of his lungs. */
 const FULL = without(SINGS, "rock", "bright");
-/** One who screams: `shriek`, `howl`, `growl`. */
-export const scream = (kind = "shriek", rest) => {
+/** One who screams: `shriek`, `fry`, `howl`, `growl`. Another `seed` (or `id`) is another throat. */
+export const scream = (kind = "shriek", { id, seed, ...rest } = {}) => {
   const { who, ...his } = chosen(SCREAMS, kind, "scream");
-  return cast(few(who, 2), { level: -7, echo: -14, cut: 120, can: FULL, ...his, ...rest });
+  return cast(few(who, 2, seed ?? id ?? 3), { level: -7, echo: -14, cut: 120, can: FULL, ...his, ...rest });
 };
 
 /** A word thrown out short: `hey`, `yo`, `rewind`; another by a note's `tone`. */
