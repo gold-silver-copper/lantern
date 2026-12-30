@@ -108,8 +108,8 @@ const SONGS = MANY.map((n) => {
 const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
 const by = (x, ...who) => x.events.filter((e) => who.includes(e.who)), named = (all, name) => all.filter((x) => name.test(x.name));
 const said = (all) => all.map((e) => `${e.who} ${e.midi} ${Math.round(12 * e.beat)}`);
-/** How much of a scene nobody begins or holds anything, in beats of so many. */
-const silent = (x) => { const full = new Set(x.events.filter((e) => e.who !== "air").flatMap((e) => Array.from({ length: Math.max(1, Math.round((e.n * 16 * x.bars) / x.n)) }, (_, i) => Math.round(4 * e.beat) + i))); return 1 - [...full].filter((t) => t < 16 * x.bars).length / (16 * x.bars); };
+/** In how many of its beats nobody begins or holds anything. (A stroke is over at once, however long its letter is.) */
+const silent = (x) => { const beats = (e) => (e.hit && !/rise|fall/.test(e.hit) ? 0.1 : (e.n * 4 * x.bars) / x.n - 0.1); return Array.from({ length: 4 * x.bars }, (_, b) => b).filter((b) => !x.events.some((e) => e.beat < b + 0.95 && e.beat + beats(e) > b)).length / (4 * x.bars); };
 
 /** What each kind promises, as what is wrong with a song of it. */
 const PROMISES = {
@@ -141,8 +141,8 @@ const PROMISES = {
   },
   colour: ({ scenes, before, great }) => {
     const out = [], away = named(scenes, /wrong key/);
-    if (!away.length || away.some((x) => x.key === great.key) || before.some((x) => x.name !== away[0].name && x.key !== great.key)) out.push("it is not away, or not home again");
-    for (const x of named(before, /without its tune/)) if (by(x, "tune").length) out.push("there is a tune in it");
+    if (!away.length || away.some((x) => x.key === great.key) || before.some((x) => !/wrong key/.test(x.name) && x.key !== great.key)) out.push("it is not away, or not home again");
+    for (const x of named(before, /without it/)) if (by(x, "tune").length) out.push("there is a tune in it");
     return out;
   },
 };
@@ -186,6 +186,9 @@ test("the greatest place is greater than all before it by what is written, and i
     for (const x of scenes.slice(at + 1)) if (voices(song, x) >= all && many(x) >= many(great)) faults.push(`${kind} ${n}: "${x.name}" is as great`);
     const told = scenes.map((x) => said(x.events.filter((e) => e.who !== "air")).join());
     told.forEach((x, i) => { if (x && told.indexOf(x) < i) faults.push(`${kind} ${n}: "${scenes[i].name}" is told twice`); });
+    // (Other feet under the same words are the same scene: what the mouths say has to be another.)
+    const words = scenes.map((x) => said(by(x, ...song.mouths)));
+    words.slice(1).forEach((x, i) => { const same = x.filter((e) => words[i].includes(e)).length / Math.max(x.length, words[i].length, 1); if (same > 0.7 || scenes[i].name === scenes[i + 1].name) faults.push(`${kind} ${n}: "${scenes[i + 1].name}" stands still after "${scenes[i].name}", ${same.toFixed(2)}`); });
   }
   none(faults);
 });

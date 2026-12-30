@@ -227,7 +227,7 @@ export const beneath = (own, mouth, flat) => own.map(({ at, dur, src }) => {
 export const notUnder = (line, lowest, { key, way }) => line.map((e) => {
   const root = e.over ? chordAt(way, e.at)[0] : 1, oct = e.oct ?? 0;
   // (Over a chord on six or seven a bass goes down to it: so it is performed.)
-  const at = pitch(readKey(key), e.degree + root - 1, 1 + oct - (root > 5 ? 1 : 0)) + Math.min(0, e.bend ?? 0);
+  const at = pitch(readKey(key), e.degree + root - 1, 1 + oct - (root > 5 ? 1 : 0), soundsAt(way, mod(e.at, way.len))?.turns) + Math.min(0, e.bend ?? 0);
   return at < lowest ? { ...e, oct: oct + Math.ceil((lowest - at) / 12) } : e;
 });
 
