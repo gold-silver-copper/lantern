@@ -190,7 +190,8 @@ export class String_ {
     // The bridge reflection travels twice the distance to the centre. Between coils it travels the spacing once (Zollner 2.8.3).
     const period = this.rate / this.f, reflected = period * this.pickup, across = period * this.coils;
     const n1 = reflected | 0, d1 = reflected - n1, n2 = across | 0, d2 = across - n2;
-    const n3 = (reflected + across) | 0, d3 = reflected + across - n3, sets = 1 - keep(0.0008, this.rate);
+    // The pick leans in slowly but releases at the speed the string slips off its tip.
+    const n3 = (reflected + across) | 0, d3 = reflected + across - n3, sets = still === 1 ? this.slip : 1 - keep(0.0008, this.rate);
     const distance = period * this.fret, stop = distance | 0, part = distance - stop, travel = this.travel;
     let height = this.height;
     let { at, worn, under, lift, lean, hush } = this, [p0, p1, p2, p3, p4] = stages, peak = 0, energy = 0;
