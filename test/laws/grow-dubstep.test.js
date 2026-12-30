@@ -198,7 +198,7 @@ test("the pad under a deep song is sweet", () => {
 test("nobody leaves his range", () => {
   const faults = [];
   for (const { n, kind, score, scenes, mouths } of SONGS) for (const x of scenes) for (const e of x.events) {
-    const lowest = mouths.includes(e.who) ? 24 + readKey(score.key).tonic : e.who === "low" ? 23 : 16;
+    const lowest = mouths.includes(e.who) ? 24 + readKey(score.key).tonic : e.who === "low" ? 28 : 16;
     if (e.midi !== undefined && !(e.midi + Math.min(0, e.bend ?? 0) >= lowest && e.midi <= 108)) faults.push(`${kind} ${n}, "${x.name}", ${e.who}: ${e.midi} bent by ${e.bend}, not under ${lowest}`);
   }
   none(faults);
