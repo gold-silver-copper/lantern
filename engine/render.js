@@ -206,8 +206,13 @@ export class Renderer {
       duck[i] = this.follow = x + (f - x) * (x > f ? this.down : this.up);
     }
     for (const s of strips) if (!s.of.drums) this.mix(s, s.of.duck);
-    this.echoes.run(el, er, L, R, 0, BLOCK);
-    for (let i = 0; i < BLOCK; i++) { rl[i] += el[i] * 0.3; rr[i] += er[i] * 0.3; }
+    const { sl, sr } = this;
+    sl.fill(0); sr.fill(0);
+    this.echoes.run(el, er, sl, sr, 0, BLOCK);
+    for (let i = 0; i < BLOCK; i++) {
+      L[i] += sl[i]; R[i] += sr[i];
+      rl[i] += sl[i] * 0.3; rr[i] += sr[i] * 0.3;
+    }
     this.reverb.run(rl, rr, L, R, 0, BLOCK);
     this.master.run(L, R, BLOCK);
     this.at += BLOCK;
