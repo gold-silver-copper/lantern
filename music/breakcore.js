@@ -303,8 +303,10 @@ export const danced = (x, meter, bars = 4) => {
 export const handsOn = ({ hear }, meter) => { const x = hear(whole(meter)), all = whole(meter).events.filter((e) => x.get(4 * e.at)?.has("snare")).map((e) => e.hit); return [...new Set(all)]; };
 /** A line in the rhythm of another, as the tape would be if it were played so. */
 export const timed = (line, len) => line.loop(len).map(({ at, dur }) => ({ at, dur, vel: 1, hit: LETTERS[Math.floor(2 * at) % 16] }));
-/** The tapes of some breaks. */
-export const recorded = (rand, beats) => beats.map(({ beat, kit, bpm }, i) => tape(beat, kit, { bpm, worn: i ? 0.9 : rand.between(0.3, 0.8), room: rand.between(0.15, 0.4) }));
+/** The tapes of some breaks, for a knife: near, and hardly any room on them. */
+export const recorded = (rand, beats) => beats.map(({ beat, kit, bpm }, i) => tape(beat, kit, { bpm, worn: i ? 0.9 : rand.between(0.3, 0.8), room: rand.between(0.02, 0.08) }));
+/** The tape on which one hears where he sat who played it. */
+export const inRoom = ({ beat, kit, bpm }) => tape(beat, kit, { bpm, worn: 0.15, room: 1 });
 
 /** A bar that runs out of the scene: a hand or two of this break, quicker and quicker. */
 export function rush(rand, snares) {

@@ -157,10 +157,12 @@ const by = (score, who) => score.events.filter((e) => e.p === score.players.inde
 const inside = (x, all) => all.filter((e) => e.f >= x.f - 1 && e.f < x.f + x.n - 1);
 /** Nothing is wrong, or all that is. */
 const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
-/** The longest that some tape runs on as it was recorded, in beats of that tape. (A paler or a slower one is it too, if all of it is.) */
-const longest = (score, events, tape) => {
+/** A break, whatever tape it is on; and all who play tapes. */
+const breakOf = ({ tape }) => tape && JSON.stringify(tape.beat.events), taped = (score) => ["drums", "left"].flatMap((who) => by(score, who));
+/** The longest that some break runs on as it was recorded, in beats of that tape. (A paler or a slower one is it too, if all of it is.) */
+const longest = (score, events, which) => {
   let [most, run, was] = [0, 0, null];
-  for (const e of events.filter((x) => x.tape === tape)) {
+  for (const e of events.filter((x) => breakOf(x) === which)) {
     const plain = !e.rev && !e.slow && !e.crush, long = (e.n * e.rate) / score.perBeat;
     const goes = was && plain && Math.abs(was.f + was.n - e.f) < 3 && Math.abs(was.rate - e.rate) < 1e-3 && Math.abs(((e.from - was.from - (was.n * was.rate) / score.perBeat + 9) % 8) - 1) < 0.02;
     run = plain ? (goes ? run + long : long) : 0;
@@ -174,7 +176,7 @@ const around = ({ s, great }) => [s[great], ...(s[great + 1]?.name === "and agai
 test("the break is heard from end to end in one place only", () => {
   const faults = [];
   for (const song of PLAYED) {
-    const { n, kind, score, s } = song, drums = by(score, "drums"), there = around(song), { tape } = inside(there[0], drums).find((e) => e.tape);
+    const { n, kind, score, s } = song, drums = taped(score), there = around(song), tape = breakOf(inside(there[0], drums).find((e) => e.tape));
     for (const x of there) if (longest(score, inside(x, drums), tape) < 15) faults.push(`${kind} ${n}: it is cut in "${x.name}"`);
     for (const x of s) if (!there.includes(x) && longest(score, inside(x, drums), tape) > 7.6) faults.push(`${kind} ${n}: ${longest(score, inside(x, drums), tape).toFixed(1)} beats of it in "${x.name}"`);
   }
@@ -197,15 +199,35 @@ test("the tune never says its last bar before it is home, and then it does", () 
 });
 
 test("a melodic song goes in threes till they are its beat: the small stroke stays as long as it was", () => {
-  const all = PLAYED.filter((x) => x.kind === "melodic");
+  const all = PLAYED.filter((x) => x.kind === "melodic"), faults = [];
   assert.ok(all.length > 5);
   for (const { n, score, great, s } of all) {
-    const before = s[great - 1], feet = inside(before, by(score, "stomp")), slow = s[great].n / (4 * s[great].bars), hats = inside(s[great], by(score, "drums")).filter((e) => e.hit === "hat").slice(0, 24);
-    assert.equal(before.name, "in threes", `song ${n}`);
-    feet.slice(1).forEach((e, i) => assert.ok(Math.abs(e.f - feet[i].f - slow) < 3, `song ${n}: a foot after ${e.f - feet[i].f}, a beat of ${slow}`));
-    assert.ok(feet.length >= 15, `song ${n}: ${feet.length} feet`);
-    hats.slice(1).forEach((e, i) => assert.ok(Math.abs(e.f - hats[i].f - score.perBeat / 2) < 3, `song ${n}: a hat after ${e.f - hats[i].f}`));
+    const before = s[great - 1], feet = inside(before, by(score, "stomp")), slow = s[great].n / (4 * s[great].bars), hats = inside(s[great], by(score, "drums")).filter((e) => e.hit === "hat").slice(0, 24), small = score.perBeat / 2;
+    if (before.name !== "in threes" || feet.length !== 16) faults.push(`${n}: ${feet.length} feet in "${before.name}"`);
+    if (feet.some((e, i) => Math.abs(e.f - before.f - i * slow) > 3)) faults.push(`${n}: feet that are not its beats`);
+    // (It is a hand: each stroke has its place, and strays from it by a tenth of the way to the next at most.)
+    const off = hats.findIndex((e, i) => Math.abs(e.f - s[great].f - i * small) > small / 10 + 2);
+    if (hats.length < 24 || off >= 0) faults.push(`${n}: ${hats.length} hats, number ${off + 1} is not in its place`);
   }
+  none(faults);
+});
+
+test("nothing is done twice running, and what is done is heard", () => {
+  const faults = [];
+  for (const { n, s } of PLAYED) s.slice(1).forEach((x, i) => { if (x.name === s[i].name) faults.push(`${n}: "${x.name}" twice`); });
+  SONGS.forEach(({ path }, i) => path.slice(1).forEach((x, k) => { if (differ(x.heard, path[k].heard) < 0.08) faults.push(`${i + 1}: step ${k + 1}, ${x.by}, is ${differ(x.heard, path[k].heard).toFixed(2)} from the one before`); }));
+  none(faults);
+});
+
+test("what is kept for the greatest place is not there before it: a room, both sides, how low it goes, all the bows", () => {
+  const faults = [];
+  for (const { n, kind, score, great, s } of PLAYED) {
+    const till = score.events.filter((e) => e.f < s[great].f - 1), there = inside(s[great], score.events), who = (all, name) => all.filter((e) => score.players[e.p] === name), rooms = (all) => all.filter((e) => e.tape).map((e) => e.tape.room);
+    if (Math.max(...rooms(till.filter((e) => e.f < s[great - 1].f))) > 0.1 || Math.min(...rooms(there)) < 0.9) faults.push(`${kind} ${n}: the room`);
+    for (const [k, names] of [["sugar", ["left", "right"]], ["dark", ["stomp"]], ["chamber", ["tutti"]]]) if (kind === k) for (const x of names) if (who(till, x).length || !who(there, x).length) faults.push(`${kind} ${n}: ${x}`);
+    if (kind === "ragga" && Math.min(...who(till, "low").map((e) => e.midi)) <= Math.min(...who(there, "low").map((e) => e.midi)) + 4) faults.push(`${kind} ${n}: the bass is as low before`);
+  }
+  none(faults);
 });
 
 test("in the dark nobody stomps before all fall into step, and the laps are what they are called", () => {
