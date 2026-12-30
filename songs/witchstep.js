@@ -58,7 +58,7 @@ const BANDS = [
     take("X---x-------x-x- X-----x---x-----", "X-ox-oX-oxoo X--xooX-ox--", [1, 0.75], "--x--x-- x--x----", "low", "thaw reply rise wear hush"),
   ] },
   { name: "wormwood", kit: "cellar", bpm: [132, 135], mouth: "talk", hand: { rim: "---o-------- ----------o-" }, bed: [haze("dark", { octave: 4, level: -7 }), mass(-11), wall(1200)], hook: voice("eh", { level: -1, octave: 3, echo: -6 }), takes: [
-    take("X----------o---- X-----x---------", "---ooo---x-- x-----X----o", [0.5, 0.75], "x------- ------x-", "low", "wear hush thaw hush"),
+    take("X----------o---- X-----x---------", "---ooo---x-- x-----X----o", [0.5, 0.75], "x------- ----x---", "low", "wear hush thaw hush"),
     take("X-----o------x-- X---------------", "x-----x--ooo ---x--o-----", [0.75, 1], "--x----- x-------", "bed", "thaw hush wear"),
     take("X--------------- X------o---x----", "x--x--ooo--- ---x-----x-o", [1, 0.5], "x---x--- --x---x-", "drums", "hush wear rise thaw reply hush"),
   ] },
@@ -120,9 +120,9 @@ function answer(c, key, way, tune, say) {
     const again = reply && e.at % 8 > 6 && (heard - previous) % 7 === 0;
     const degree = again ? onto(heard + 2, chord, 1) : heard;
     previous = degree;
-    return { ...e, degree: 1 + ((degree + 6) % 7), oct: 0, vel: 0.9 };
+    return { ...e, degree: 1 + ((degree + 6) % 7), oct: 0, vel: 0.9, means: e.means ?? "snarls" };
   });
-  return notUnder(low, 28, { key, way, highest: 39 }).how({ grit: [0.45, 0.85, 0.5, 0.95, 0.6] });
+  return notUnder(low, 28, { key, way, highest: 39 });
 }
 
 // A blank recording at half speed. The hiss itself, unlike a drum, gives way to the kick.
@@ -136,8 +136,8 @@ function nave(scene, key, before) {
   if (!scene.drums) return { ...scene, ...room, hiss: room.hiss.loud(0.18), hum: room.hum.loud(0.24) };
   if (!scene.hook) return { ...scene, ...room };
   const dead = roots.filter((e) => e.at % 16 === 0).how({ open: [-0.8, -0.35], apart: [-0.7, 0.25] });
-  const down = notes("-:6 1:3/4 -:1/4 1:1>-7 -:8").loop(beats).map((e) => ({ ...e, degree: soundsAt(roots, e.at).degree }));
-  const screw = seated(down, key, { octave: 3 }, [52, 63]).how({ grit: [0.5, 0.9], bright: [-0.7] });
+  const down = notes("-:6 1:3/4 -:1/4 1:1>-7 -:8").how({ grit: [0.5, 0.9], bright: [-0.7] }).loop(beats).map((e) => ({ ...e, degree: soundsAt(roots, e.at).degree }));
+  const screw = seated(down, key, { octave: 3 }, [52, 63]);
   return { ...scene, ...room, dead, screw };
 }
 
@@ -180,7 +180,7 @@ export default function witchstep(rand) {
     rise() {
       const x = band("the water rises", worn[2].line, ask, 2, 0.72);
       x.drums = stack(x.drums, hits({ snare: "x---x---x-x-x-33" }).loud(0.52).late(12));
-      x.low = x.low.how({ open: [-0.7, 0.4], turn: [-0.5, 0.8] });
+      x.low = x.low.means("asks");
       return x;
     },
   };

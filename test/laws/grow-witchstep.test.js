@@ -35,17 +35,21 @@ test("three takes, then the beat, way and voice turn separately", () => {
   }
 });
 
-function together({ at, events, players, bars }) {
-  const full = Array.from({ length: bars }, (_, i) => {
+function missing({ at, events, players, bars }) {
+  const faults = Array.from({ length: Math.min(16, bars) }, (_, i) => {
     const bar = at[i + 1] - at[i], now = events.filter((e) => e.f >= at[i] - bar / 32 && e.f < at[i + 1] - bar / 32);
-    return now.some((e) => e.hit === "snare" && Math.abs(e.f - at[i] - bar / 2) <= bar / 32)
-      && ["kick", "hat"].every((hit) => now.some((e) => e.hit === hit))
-      && ["hook", "low", "bed"].every((who) => now.some((e) => players[e.p] === who));
+    const absent = [
+      !now.some((e) => e.hit === "snare" && Math.abs(e.f - at[i] - bar / 2) <= bar / 32) && "snare on three",
+      ...["kick", "hat"].filter((hit) => !now.some((e) => e.hit === hit)),
+      ...["hook", "low", "bed"].filter((who) => !now.some((e) => players[e.p] === who)),
+    ].filter(Boolean);
+    return absent.length ? `bar ${i + 1}: no ${absent.join(", ")}` : null;
   });
-  return full.some((_, i) => i <= 8 && i + 8 <= bars && full.slice(i, i + 8).every(Boolean));
+  return faults.some((_, i) => i + 8 <= faults.length && !faults.slice(i, i + 8).some(Boolean)) ? [] : faults.filter(Boolean);
 }
 
 test("ten seconds: a slow throat, chords, a lament, triplets and three; eight bars together by bar nine", () => {
+  const wrong = [];
   for (const { seed, made, score } of SONGS) {
     const { events, rate, players, perBeat } = score, first = events.filter((e) => e.f < 10 * rate);
     assert.ok(made.bpm >= 132 && made.bpm <= 142, seed);
@@ -54,10 +58,11 @@ test("ten seconds: a slow throat, chords, a lament, triplets and three; eight ba
     for (const who of ["bed", "hook", "low"]) assert.ok(first.some((e) => players[e.p] === who && (who !== "low" || (e.wob > 0 && e.wob <= 1.5))), `${seed}: no ${who}`);
     assert.ok(first.some((e) => e.hit === "snare" && Math.abs((e.f / perBeat) % 4 - 2) <= 1 / 8), `${seed}: no three`);
     assert.ok(first.some((e) => e.hit === "hat" && [1 / 3, 2 / 3].some((x) => Math.abs((e.f / perBeat) % 1 - x) < 0.075)), `${seed}: no triplet hats`);
-    assert.ok(together(score), `${seed}: not together`);
+    for (const fault of missing(score)) wrong.push(`${seed}: ${fault}`);
   }
+  assert.equal(wrong.length, 0, wrong.join("\n"));
   const [{ score }] = SONGS;
-  assert.ok(!together({ ...score, events: score.events.map((e) => e.hit === "snare" ? { ...e, f: e.f + score.perBeat / 4 } : e) }));
+  assert.ok(missing({ ...score, events: score.events.map((e) => e.hit === "snare" ? { ...e, f: e.f + score.perBeat / 4 } : e) }).length);
 });
 
 test("no note below 41 Hz, no second low voice, no held semitone between players", () => {
