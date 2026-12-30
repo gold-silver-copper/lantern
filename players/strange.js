@@ -207,12 +207,13 @@ function wakes(modes, { tones, hiss }, s, rate) {
 
 /**
  * The pairs that are worth having. `beside`: how much of the push itself is heard past what it rings; `leans`: how much
- * louder a harder note is (a power); `can`: what it can be asked for. The rest is its strip.
+ * louder a harder note is (a power); `lows`: how many dB less loud than it reckons one is at A2, and nothing from A sharp 3
+ * up (a bell low down is all weight: by itself it was 4 dB over a high one); `can`: what it can be asked for. The rest is its strip.
  */
 const PAIRS = {
   "bow on strings": { beside: 0.03, leans: 1.4, octave: 3, level: -7, trim: 7.8, room: -10, can: { force: "the weight of the bow: louder and brighter", bright: "where it lies: far along the strings, dark, to beside the bridge, all edge" } },
   "pluck on throat": { beside: 0.02, leans: 1.2, octave: 3, level: -7, trim: 9, room: -14, can: { open: "the jaw: all but shut, to wide open", bright: "where it is plucked: round, to all edge" } },
-  "breath on bell": { beside: 0.012, leans: 1.3, octave: 4, level: -8, trim: 8.5, room: -8, can: { force: "how hard one blows: louder, and more of the crown of the bell wakes" } },
+  "breath on bell": { beside: 0.012, leans: 1.3, lows: 2.5, octave: 4, level: -8, trim: 8.5, room: -8, can: { force: "how hard one blows: louder, and more of the crown of the bell wakes" } },
   "breath on strings": { beside: 0.012, leans: 1.3, octave: 3, level: -8, trim: 6.8, room: -9, can: { force: "how hard the wind blows: louder, and higher partials wake" } },
 };
 
@@ -220,7 +221,7 @@ const PAIRS = {
 const VOWELS = /^[aeioux]{3}$/, BELLS = ["templebell", "bowl", "saron", "bonang"];
 
 export const strange = ({ by = "bow", on = "strings", seed = 1, ring = 1, stands = 0.12, others = [], body = "piano", wind = 1, size = 1, says = "uao", of = "templebell", ...strip } = {}) => {
-  const { beside, leans, can, ...row } = chosen(PAIRS, `${by} on ${on}`, "instrument"), made = { ring, stands, others, body, wind, size, says, of };
+  const { beside, leans, lows = 0, can, ...row } = chosen(PAIRS, `${by} on ${on}`, "instrument"), made = { ring, stands, others, body, wind, size, says, of };
   chosen(BODIES, body, "body");
   if (!VOWELS.test(says)) throw new RangeError(`no throat says "${says}": three of a, e, i, o, u and x`);
   if (!BELLS.includes(of)) throw new RangeError(`no bell "${of}" (there are ${BELLS.join(", ")})`);
@@ -230,7 +231,7 @@ export const strange = ({ by = "bow", on = "strings", seed = 1, ring = 1, stands
       const f = hz(e.midi), id = Math.round((e.f % 9973) + 31 * e.midi + 977 * seed), hand = PUSHES[by](rate, e, f, id, made), thing = THROUGH[on](rate, e, f, id, made, hand);
       // How loud the push makes what it meets, between a short note's end and a long one's middle, and how loud it is by itself: so each can be as loud as it should. (Of a hard one more is heard past it: hair, nail, wind.)
       const met = Math.sqrt(thing.as.reduce((a, modes) => a + (wakes(modes, hand, 0.5, rate) + wakes(modes, hand, 1.5, rate)) / 2, 0) / thing.as.length), bare = Math.sqrt(hand.tones.reduce((a, [, much]) => a + much ** 2 / 2, 0) + hand.hiss(f) ** 2 / 40);
-      const loud = (LOUD * clamp(e.vel, 0.02, 1) ** leans) / met, past = (beside * met * 2 ** (3 * (e.vel - 0.7))) / bare;
+      const loud = (LOUD * clamp(e.vel, 0.02, 1) ** leans * db(-lows * clamp((58 - e.midi) / 13, 0, 1))) / met, past = (beside * met * 2 ** (3 * (e.vel - 0.7))) / bare;
       let t = 0;
       return {
         get over() { return t >= e.n; }, hushed: false,
