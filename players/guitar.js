@@ -74,6 +74,7 @@ export class String_ {
     // What its losses, its stiffness and a flat bridge remember.
     this.worn = this.under = 0; this.stages = new Float64Array(5); this.lift = this.lean = 0;
     this.fret = this.travel = this.height = 0;
+    this.axial = new Svf(rate); this.contact = this.pulse = 0;
     // Samples of a stroke gone by, from 1 (0: none), and how much of the string the pick lets be heard, now and soon.
     this.stroke = 0; this.hush = this.still = 1;
   }
@@ -86,7 +87,7 @@ export class String_ {
    * `length` and `winding` are metres of speaking length and wrap pitch on electric guitar.
    * `sharp` how much higher it is while it is stretched.
    */
-  pluck({ f, vel, ring, length = 0, winding = 0, travel = 0, palm = 0, bright = 0.6, pick = 0.12, pickup = 0.17, coils = 0, wear = 5, slip = 6e-5 * 2 ** ((1 - bright * (0.55 + 0.45 * vel)) / 0.4), scrape = 0.08 * vel, stiff = 0, lies = 0, keeps = 0.2, up = false, sharp = 0, glide = 0.003 }) {
+  pluck({ f, vel, ring, length = 0, winding = 0, travel = 0, axial = 0, palm = 0, bright = 0.6, pick = 0.12, pickup = 0.17, coils = 0, wear = 5, slip = 6e-5 * 2 ** ((1 - bright * (0.55 + 0.45 * vel)) / 0.4), scrape = 0.08 * vel, stiff = 0, lies = 0, keeps = 0.2, up = false, sharp = 0, glide = 0.003 }) {
     if (length && !this.on && this.t) { this.line.fill(0); this.stages.fill(0); this.worn = 0; }
     Object.assign(this, { f, to: f, length, pickup, coils, lies, scrape, sharp, glide, loses: wear });
     this.stiff = stiff > 0 ? this.stiffened(stiff) : 0;
@@ -97,8 +98,10 @@ export class String_ {
     this.slip = 1 - Math.exp(-1 / Math.max(0.2, slip * this.rate)); this.s1 = this.s2 = 0;
     if (length) {
       // The pick slides over the wound wire as it flexes. Speed falls as the force comes off (Zollner 1.5.2).
-      this.speed = winding ? Math.min(0.5, (0.4 + vel) / (winding * this.rate)) : 0;
-      this.contact = Math.min(this.width, this.rate * 0.0035); this.ridge = this.noise.next() * 0.5 + 0.5; this.catch = 0;
+      this.speed = winding ? Math.min(0.4, 0.35 * (0.4 + vel) / (winding * this.rate)) : 0;
+      this.ridge = this.noise.next() * 0.5 + 0.5; this.catch = this.pulse = 0;
+      this.contact = axial ? 0.0035 * this.rate : 0;
+      if (axial) this.axial.set(axial, 3.5);
       // At fret 24. A triangular pluck gives travelling velocity f × displacement / pick fraction.
       this.fret = winding && travel ? Math.min(1, SCALE / (4 * length)) : 0;
       this.travel = vel ? travel * f / (pick * vel * this.rate) : 0;
@@ -223,6 +226,7 @@ export class String_ {
         h -= tap(line, at - n1, d1);
         if (across) h = 0.5 * (h + tap(line, at - n2, d2) - tap(line, at - n3, d3));
       }
+      h += this.pulse;
       if (y > peak) peak = y; else if (-y > peak) peak = -y;
       hush += (still - hush) * sets;
       out[i] += h * hush;
@@ -254,17 +258,24 @@ export class String_ {
     if (i < n) {
       const edge = this.width - i;
       u = edge >= 1 ? 1 : edge > 0 ? edge + (1 - edge) * back : back;
-      if (this.length) {
-        if (i < this.contact) {
-          const pressure = 1 - i / this.contact;
-          this.ridge += this.speed * (0.5 + pressure);
-          if (this.ridge >= 1) { this.ridge--; this.catch = this.scrape * (1 + 0.3 * this.noise.next()); }
-          u += this.catch * pressure; this.catch *= 1 - this.slip;
-        }
-      } else if (edge > -n * 0.1) u += this.scrape * this.noise.next();
+      if (!this.length && edge > -n * 0.1) u += this.scrape * this.noise.next();
+    }
+    if (this.contact) {
+      const pressure = Math.max(0, 1 - i / this.contact);
+      this.ridge += this.speed * (0.5 + pressure);
+      let kick = 0;
+      if (this.ridge >= 1) { this.ridge--; kick = pressure * (1 + 0.3 * this.noise.next()); }
+      if (!i) kick += 1;
+      const slip = kick * this.scrape - this.catch * this.slip;
+      this.catch += slip; u += slip;
+      // The pickup also sees the acceleration along the string (Zollner 2.9), before the coil and cable.
+      const last = this.axial.band;
+      this.axial.run(kick);
+      this.pulse = this.scrape * this.force * (this.axial.band - last);
+      if (i > 2 * this.contact) { this.contact = this.pulse = 0; }
     }
     this.s1 += (u - this.s1) * this.slip; this.s2 += (this.s1 - this.s2) * this.slip;
-    if (i > n + 48 && i > n + Math.ceil(8 / this.slip)) this.stroke = 0;
+    if (!this.contact && i > n + 48 && i > n + Math.ceil(8 / this.slip)) this.stroke = 0;
     return y + this.s2 * this.force;
   }
 }
@@ -465,6 +476,8 @@ class Take {
     const tension = density * Math.PI * (length * f * diameter) ** 2;
     const stiff = SPREAD[wire] * along ** 2 * 2 ** (Math.max(0, OPEN[wire] - midi) / 6);
     const core = Math.min(diameter, (64 * stiff * tension * length ** 2 / (Math.PI ** 3 * young)) ** 0.25);
+    // Longitudinal speed √(EA/μ). Take the second mode on wound strings and the first on plain steel.
+    const axial = Math.sqrt(young / density) * (core / diameter) / ((wire < 5 ? 1 : 2) * length);
     // For a triangular release half the excess length remains on average. A hard stroke pulls about a millimetre aside.
     const travel = 0.0014 * force * v / along, stretch = young * Math.PI * (core / 2) ** 2 / tension;
     const sharp = stretch * travel ** 2 / (8 * length ** 2 * pick * (1 - pick));
@@ -472,7 +485,7 @@ class Take {
     string.pluck({
       f, pick, pickup: clamp(rig.place * along, 0.05, 0.4), coils: 0.009 / length, up,
       vel: force, bright: clamp(rig.bright * (1 - 0.15 * lies) + (up ? 0.06 : 0) + 0.3 * edge + 0.04 * hand.next(), 0, 1),
-      palm, length, travel, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? 0.45 : 0.12,
+      palm, length, travel, axial, scrape: 0.35 * force, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? 0.45 : 0.12,
       ring: (squeal ? 9 : rig.ring) * clamp((110 / f) ** 0.35, 0.3, 1.3), wear: rig.wear,
     });
     string.midi = midi; string.stopped = false;

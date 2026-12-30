@@ -1,4 +1,4 @@
-// node test/lab/guitar-hands.js pairs|strokes|numbers|references OLD [NEW ...]. Each argument is a checkout.
+// node test/lab/guitar-hands.js pairs|strokes|numbers|sweep|references OLD [NEW ...]. Each argument is a checkout.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { laid } from "../pairs.js";
@@ -82,9 +82,15 @@ if (job === "strokes") for (const { root, song, asked, String_ } of trees) {
   console.log(`${root} total: ${askedFor} asked, ${askedFor - missed + extra} played, ${missed} missed, ${extra} extra`);
 }
 
-if (job === "numbers") for (const { root, guitar } of trees) {
+if (job === "numbers" || job === "sweep") for (const { root, guitar, String_ } of trees) {
+  const sweep = job === "sweep", original = String_.prototype.pluck;
+  const trials = sweep ? [5, 12, 24].flatMap((wear) => [0, 0.2, 0.35, 0.6, 1].map((scrape) => ({ wear, scrape }))) : [{}];
   const step = 3600, n = 64 * step, [L, R] = stereo(n);
-  for (const [kind, pitches, mute] of [["black", [52], false], ["black", [40, 47, 52], false], ["thall", [28], true], ["thall", [28], false]]) {
+  for (const { wear, scrape } of trials) for (const [kind, pitches, mute] of [["black", [52], false], ["black", [40, 47, 52], false], ["thall", [28], true], ["thall", [28], false]]) {
+    if (sweep) {
+      if (kind !== "black") continue;
+      String_.prototype.pluck = function (how) { original.call(this, { ...how, scrape: scrape * how.vel, wear }); };
+    }
     const of = guitar(kind, { pan: -0.7 });
     const run = () => {
       const inst = of.make({ rate, bpm: 200 });
@@ -92,9 +98,9 @@ if (job === "numbers") for (const { root, guitar } of trees) {
       for (const midi of pitches) inst.note({ midi, f: 0, n, wob: 4, tone: "tremolo", mute, vel: 0.85, heat: 1 });
       for (let i = 0; i < n; i += 128) inst.run(L, R, i, Math.min(n, i + 128));
     };
-    for (let i = 0; i < 3; i++) run();
+    if (!sweep) for (let i = 0; i < 3; i++) run();
     const start = performance.now();
-    for (let i = 0; i < 6; i++) run();
+    for (let i = 0; i < (sweep ? 1 : 6); i++) run();
     const cost = (performance.now() - start) * rate / (6 * n);
     const median = (fn) => Array.from({ length: 62 }, (_, i) => fn((i + 1) * step)).sort((a, b) => a - b)[31].toFixed(2);
     const db = (f, ms, width) => 10 * Math.log10(energy(L, f + ms * 48, width * 48) + 1e-15);
@@ -104,8 +110,10 @@ if (job === "numbers") for (const { root, guitar } of trees) {
     const pick = band(new Biquad(rate, "high", 2000), new Biquad(rate, "low", 6000));
     const low = band(new Biquad(rate, "low", 500));
     const contrast = (x, at, ms) => median((f) => 10 * Math.log10((energy(x, f + at * 48, ms * 48) + 1e-15) / (energy(x, f + 35 * 48, ms * 48) + 1e-15)));
-    console.log(`${root} ${kind} ${pitches} ${mute ? "palm" : "open"}: dip ${dip} dB, attack vs +50 ms ${attack} dB, 2-6 kHz 0:10 vs 35:45 ms ${contrast(pick, 0, 10)} dB, <500 Hz -5:5 vs 35:45 ms ${contrast(low, -5, 10)} dB, ${cost.toFixed(2)} ms/s/take`);
+    if (sweep) console.log(`${pitches} wear ${wear} scrape ${scrape} 2–6kHz ${contrast(pick, 0, 10)} dB, lows ${contrast(low, -5, 10)} dB`);
+    else console.log(`${root} ${kind} ${pitches} ${mute ? "palm" : "open"}: dip ${dip} dB, attack vs +50 ms ${attack} dB, 2-6 kHz 0:10 vs 35:45 ms ${contrast(pick, 0, 10)} dB, <500 Hz -5:5 vs 35:45 ms ${contrast(low, -5, 10)} dB, ${cost.toFixed(2)} ms/s/take`);
   }
+  String_.prototype.pluck = original;
 }
 
 // Guitar-TECHS, Pedroza et al. (CC BY 4.0, Zenodo 14963133), P1, bridge pickup.

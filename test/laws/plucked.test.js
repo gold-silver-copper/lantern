@@ -43,6 +43,18 @@ function off(x, f, from, to, stiff = 0) {
 /** How bright: the mean speed of the wave against its size, Hz. */
 const bright = (x, a, b) => { let [d, s] = [0, 0]; for (let i = Math.round(a * RATE) + 1; i < b * RATE; i++) { d += (x[i] - x[i - 1]) ** 2; s += x[i] ** 2; } return (Math.sqrt(d / s) * RATE) / (2 * Math.PI); };
 
+test("the wire speaks along its length on the stroke, not throughout the note", () => {
+  const heard = (axial) => {
+    const s = new String_(RATE, 9), x = new Float64Array(720);
+    s.pluck({ f: 50, length: 0.7, axial, winding: 0.0004, vel: 1, ring: 6 });
+    s.add(x, 0, x.length);
+    return x;
+  };
+  const a = heard(2800), b = heard(3600);
+  assert.notDeepEqual(a.slice(0, 96), b.slice(0, 96));
+  assert.deepEqual(a.slice(480), b.slice(480));
+});
+
 test("only a low string that reaches the fret clanks, and the fret cannot give it energy", () => {
   const pluck = (travel) => {
     const s = new String_(RATE, 3), x = new Float64Array(960);
