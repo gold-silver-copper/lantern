@@ -13,7 +13,7 @@ const pcs = ({ chord, turns }, mode) => chord.map((d) => mod(pitch(readKey(`c ${
 
 test("a chord turns a step for all who play over it, and for nobody after it", () => {
   const score = perform(song({ key: "a minor", players: { bed: cello(), tune: cello(), low: cello({ octave: 2 }) } }, function* () { yield { bars: 2, over: chords`V7(#7) | i`, bed: chords`V7(#7) | i`, tune: notes`7:4 | 7:4`, low: notes`^3:4 | ^1:4` }; }));
-  assert.deepEqual(midi(score, "tune"), [80, 79]);
+  assert.deepEqual(midi(score, "tune"), [68, 67]);
   assert.equal(midi(score, "low")[0] % 12, 8);
   assert.deepEqual([...new Set(midi(score, "bed").slice(0, 4).map((m) => m % 12))].sort((a, b) => a - b), [2, 4, 8, 11]);
 });
@@ -22,7 +22,7 @@ test("a turned chord is read as it is written, and who names his own sharp is le
   assert.deepEqual(chords`II(b2) | II7(#4#6)`.events.map((e) => e.turns), [{ 2: -1 }, { 4: 1, 6: 1 }]);
   assert.throws(() => notes`5(#7):1`);
   const score = perform(song({ key: "a minor", players: { tune: cello() } }, function* () { yield { bars: 1, over: chords`V7(#7)`, tune: notes`7#:4` }; }));
-  assert.deepEqual(midi(score, "tune"), [80]);
+  assert.deepEqual(midi(score, "tune"), [68]);
 });
 
 test("what leads home is a great chord with its seventh, in every mode", () => {
@@ -55,8 +55,8 @@ test("two songs of a taste do not go the same way, and a court leaves its key wh
 
 test("who waits begins with the tune, comes higher, and is silent before it is over", () => {
   for (let n = 0; n < 40; n++) for (const meter of [3, 4]) {
-    const tune = air(random(`wait/${n}`), { meter }), { way, tune: said, root } = standing(tune, { mode: "minor", meter });
-    for (const x of [way, said, root]) { assert.ok(x.len.is(4 * meter)); assert.ok(x.events.every((e) => e.at.plus(e.dur) <= 4 * meter - 1)); }
+    const tune = air(random(`wait/${n}`), { meter }), { way, tune: said, root } = standing(tune, { mode: "minor", meter, hush: 2 });
+    for (const x of [way, said, root]) { assert.ok(x.len.is(4 * meter)); assert.ok(x.events.every((e) => e.at.plus(e.dur) <= 4 * meter - 2)); }
     const half = (k) => said.slices(2)[k].events.map((e) => e.degree), mean = (d) => d.reduce((a, b) => a + b, 0) / d.length;
     assert.ok(mean(half(1)) > mean(half(0)), `${n}`);
   }

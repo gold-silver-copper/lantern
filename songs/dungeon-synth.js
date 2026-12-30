@@ -103,7 +103,7 @@ const KINDS = {
         harp: rand.pick(() => harp({ level: -6, octave: 3, pan: 0.3 }), () => lute({ level: -5, octave: 3, pan: 0.3 }), () => kanun({ level: -7, octave: 3, pan: 0.3 }))(),
         bell: churchbell({ level: -9, octave: 3 }),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > from.heat && leading(from, meter, { march: turned }), (from, to) => to.heat >= 0.9 && leading(from, meter, { march: turned }, meter)], waits: { beat: { march: join(rest(2 * meter), long("roll", 2 * meter - 1), rest(1)) } } }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > from.heat && leading(from, meter, { march: turned }), (from, to) => to.heat >= 0.9 && leading(from, meter, { march: turned }, meter)], waits: { beat: { march: join(rest(2 * meter), long("roll", 2 * meter - 2), rest(2)) } } }),
     };
   },
   // A chant on few notes, and a bell that counts its verses. What is new is sung over what is old, and the old grows slow as stone.
@@ -160,7 +160,7 @@ const KINDS = {
         breath: rand.pick(() => ney({ level: -7, octave: 4 }), () => recorder({ level: -7, octave: 4 }), () => viola({ level: -7, octave: 4, mute: true }))(),
         drum: drums("hand", { level: -6, room: -5 }), great: rand.pick(tamtam, gong)({ level: -9 }),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone], waits: { on: [1, "major"], beat: { drum: hits({ davul: "X-------------------------------X---------------X-------X---X---" }) } } }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone], waits: { on: [1, "major"], beat: { drum: hits({ davul: "X-------------------------------X---------------X---X---X-------" }) } } }),
     };
   },
   // A tale and a dance, a table and whoever comes in. They are the same tune; at the end they know.
@@ -207,7 +207,7 @@ const KINDS = {
         low: cello({ level: -6, octave: 2 }), drum: drums("hand", { level: -6, room: -14 }), box: rand.pick(musicbox, glockenspiel)({ level: -9, octave: 5 }),
         harp: harp({ level: -8, octave: 3, pan: 0.2 }),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)], waits: { beat: { drum: stack(hits({ frame: T ? "x-----x-----x---x---x-x-x-xxXX" : "x-------x-------x---x---x-x-x-x-xxxxxxXX" }).late(T ? 3 : 4).lasting(4 * meter)) } } }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)], waits: { beat: { drum: stack(hits({ frame: T ? "x-----x-----x---x---x-x-x-xxXX" : "x-------x-------x---x---x-x-x-x-xxxxxxXX" }).late(T ? 3 : 4).take(4 * meter - 2).lasting(4 * meter)) } } }),
     };
   },
   // A call, and a doubt: the call as one sees it in water. Each goes its own way for years; at the end one answers the other.
@@ -253,7 +253,7 @@ const KINDS = {
         choir: choir({ level: -7, octave: 3 }), harp: harp({ level: -6, octave: 3 }), bells: tubular({ level: -10, octave: 4 }),
         keys: rand.pick(() => harpsichord({ level: -8, octave: 3 }), () => lute({ level: -4, octave: 3 }), () => organ("flute", { level: -8, octave: 4 }))(),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll }), (from, to) => to.heat >= 0.9 && from.heat > 0.45 && leading(from, meter, { kettle: roll, high: true }, meter)], waits: { beat: { kettle: join(rest(meter), long("swell", 3 * meter - 1), rest(1)) } } }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll }), (from, to) => to.heat >= 0.9 && from.heat > 0.45 && leading(from, meter, { kettle: roll, high: true }, meter)], waits: { beat: { kettle: join(rest(meter), long("swell", 3 * meter - 2), rest(2)) } } }),
     };
   },
   // One old keyboard in a cold room, and one theme, let go on. At the end its layers lie on one another: as it was, as it was half way, as it is.
@@ -293,7 +293,7 @@ const KINDS = {
         box: rand.pick(() => musicbox({ level: -7, octave: 5 }), () => harpsichord({ level: -6, octave: 4, stop: "lute" }), () => lute({ level: -4, octave: 3 }))(),
         wind: haze("air", { level: -13, octave: 4 }), kettle: drums("march", { level: -4, octave: 2, room: -7 }), bell: tubular({ level: -9, octave: 4 }),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.6 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })], waits: { beat: { kettle: join(rest(2 * meter), long("swell", 2 * meter - 1), rest(1)) } } }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.6 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })], waits: { beat: { kettle: join(rest(2 * meter), long("swell", 2 * meter - 2), rest(2)) } } }),
     };
   },
 };
