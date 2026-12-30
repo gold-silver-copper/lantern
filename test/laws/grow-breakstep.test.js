@@ -110,8 +110,8 @@ test("a drop stands on a kick on the one and one snare on three, and growl and b
 test("before each of its drops the hands rush, the tape is stopped, and there is a hole", () => {
   none(SONGS.flatMap(({ n, k, scenes }) => scenes.flatMap((x, i) => {
     if (x.name !== "rush") return [];
-    const own = x.events.filter((e) => e.tape), quick = own.filter((e) => e.beat >= 12 && e.beat < 14).length, last = own.filter((e) => e.beat >= 14), end = Math.max(...x.events.filter((e) => e.who !== "air").map((e) => e.beat + (e.n * 16) / x.n));
-    return [...(quick < 12 ? [`${quick} strokes in its last hands`] : []), ...(last.length > 8 && last.every((e, j) => !j || e.rate < last[j - 1].rate) ? [] : ["the tape is not stopped"]), ...(end < 15.8 ? [] : [`it goes on to beat ${end.toFixed(2)}`]), ...(scenes[i + 1]?.heat >= 0.9 ? [] : ["nothing comes of it"])].map((what) => `${k.name} ${n}, bar ${x.bar + 1}: ${what}`);
+    const own = x.events.filter((e) => e.tape), quick = own.filter((e) => e.beat >= 12 && e.beat < 13).length, last = own.filter((e) => e.beat >= 13), end = Math.max(...x.events.filter((e) => e.who !== "air").map((e) => e.beat + (e.n * 16) / x.n));
+    return [...(quick < 11 ? [`${quick} strokes in its last hands`] : []), ...(last.length > 8 && last.every((e, j) => !j || e.rate < last[j - 1].rate) ? [] : ["the tape is not stopped"]), ...(end < 15.2 ? [] : [`it goes on to beat ${end.toFixed(2)}`]), ...(scenes[i + 1]?.heat >= 0.9 ? [] : ["nothing comes of it"])].map((what) => `${k.name} ${n}, bar ${x.bar + 1}: ${what}`);
   })));
 });
 
