@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Renderer } from "../../engine/render.js";
 import { perform, song } from "../../music/song.js";
 import { notes, stack } from "../../music/phrase.js";
-import { player } from "../../players/dsp.js";
+import { Poly, player } from "../../players/dsp.js";
 import { reese, wobble } from "../../players/bass.js";
 
 const rate = 48000;
@@ -78,4 +78,20 @@ test("a reese slides between touching notes but not across a rest", () => {
   const difference = (gap) => { const a = take(true, gap), b = take(false, gap); return peak(a.map((y, i) => y - b[i])); };
   assert.ok(difference(0) > 0.01);
   assert.equal(difference(480), 0);
+});
+
+test("stolen voices taper together, even across a block boundary", () => {
+  const x = new Poly((level) => ({ run(L, R, from, to) {
+    for (let i = from; i < to; i++) { L[i] += level; R[i] -= level; }
+    return true;
+  } }), 2);
+  const L = new Float32Array(256), R = new Float32Array(L.length);
+  x.note(1); x.note(2); x.run(L, R, 0, 63);
+  x.note(0); x.note(0); x.run(L, R, 63, 128); x.run(L, R, 128, L.length);
+  assert.equal(x.voices.length, 2);
+  assert.ok(L[64] > 2.9 && L.at(-1) === 0);
+  for (let i = 1; i < L.length; i++) {
+    assert.ok(Math.abs(L[i] - L[i - 1]) < 0.04);
+    assert.ok(R[i] === -L[i]);
+  }
 });

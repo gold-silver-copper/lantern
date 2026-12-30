@@ -226,17 +226,38 @@ export class Echo {
   }
 }
 
+/** About three milliseconds at the desk rate, short enough for a voice's block buffers. */
+const FADE = 128;
+
 /** A player whose notes each have a voice: `make(event)` gives one. */
 export class Poly {
-  constructor(make, most = 24) { this.make = make; this.most = most; this.voices = []; }
+  constructor(make, most = 24) { this.make = make; this.most = most; this.voices = []; this.heard = 0; this.at = FADE; }
   note(e) {
-    if (this.voices.length >= this.most) this.voices.shift();
+    if (this.voices.length >= this.most) {
+      const oldest = this.voices.shift();
+      if (this.heard) { this.heard--; this.fade(oldest); }
+    }
     this.voices.push(this.make(e));
+  }
+  // Sum the tails now, so even a burst of notes cannot leave unbounded work in run.
+  fade(voice) {
+    const [l, r, a, b] = this.tail ??= Array.from({ length: 4 }, () => new Float32Array(FADE));
+    l.fill(0); r.fill(0);
+    voice.run(l, r, 0, FADE);
+    for (let i = 0; i < FADE; i++) {
+      const k = this.at + i, gain = 1 - i / FADE;
+      a[i] = (k < FADE ? a[k] : 0) + gain * l[i];
+      b[i] = (k < FADE ? b[k] : 0) + gain * r[i];
+    }
+    this.at = 0;
   }
   run(L, R, from, to) {
     let kept = 0;
     for (const v of this.voices) if (v.run(L, R, from, to)) this.voices[kept++] = v;
-    this.voices.length = kept;
+    this.heard = this.voices.length = kept;
+    for (let i = from; i < to && this.at < FADE; i++, this.at++) {
+      L[i] += this.tail[2][this.at]; R[i] += this.tail[3][this.at];
+    }
   }
 }
 
