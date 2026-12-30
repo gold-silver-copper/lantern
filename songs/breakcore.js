@@ -230,7 +230,7 @@ export default function breakcore(rand) {
       }),
       worse: () => {
         const now = grown(), ending = cut(loop, rush(r, snares), other);
-        return { ...now, name: "worse", heat: 1, drums: join(now.drums.loop(span - 4), ending) };
+        return { ...now, name: "worse", heat: 1, ...(now.tune && { tune: now.tune.means("rages") }), drums: join(now.drums.loop(span - 4), ending) };
       },
       double: () => { const now = grown(); return { ...now, name: "twice round", heat: 1, drums: now.drums.fast(2).pitch(12) }; },
       trade: () => {
