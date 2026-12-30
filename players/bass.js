@@ -1,6 +1,6 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
+import { HOLE, Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
 
 /** How far over its pitch a loud 808 begins: some 20 cents. */
 const SIGH = 0.012;
@@ -19,7 +19,8 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
     seen,
     note(e) {
       const target = hz(e.midi);
-      if (!tied || left <= 0) { f = target; level = e.vel; t = 0; if (amp < 0.02) turns = 0; }
+      // (A note that ends just now is not over yet: the next is slid into. Only after a hole is it struck.)
+      if (!tied || left < -HOLE * rate) { f = target; level = e.vel; t = 0; if (amp < 0.02) turns = 0; }
       to = target; left = e.n; tied = !!e.slide;
       bend = e.bend ? { from: target, to: target * 2 ** (e.bend / 12), n: e.n, i: 0 } : null;
     },
@@ -178,7 +179,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
     seen,
     note(e) {
       to = hz(e.midi);
-      if (!tied || left <= 0) { f = to; }
+      if (!tied || left < -HOLE * rate) { f = to; }
       t = 0;
       [left, long, vel, wob, hot, bend, tied] = [e.n, e.n, e.hard ? Math.min(1, e.vel * 1.1) : e.vel, e.wob ?? 0, e.heat, e.bend ?? 0, !!e.slide];
       way = GOES[e.tone] ?? usual; how = e.how ?? {}; ahead = 0;

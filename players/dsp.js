@@ -5,6 +5,8 @@ export const TAU = 2 * Math.PI;
 export const db = (x) => 10 ** (x / 20);
 export const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+/** Seconds of silence after which a note that was to be slid into is struck again: one that ends just as the next begins is not over. */
+export const HOLE = 0.004;
 /** What a one-pole keeps each sample to be 63% there in `s` seconds. */
 export const keep = (s, rate) => Math.exp(-1 / Math.max(1, s * rate));
 
