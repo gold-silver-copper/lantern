@@ -314,7 +314,7 @@ if (job === "pitch") {
       const t = takes.get(this);
       for (let i = 0; i < n; i++) t.di[t.at + i] = block[i] *= gain;
       run.call(this, block, n);
-      t.out.set(block.subarray(0, n), t.at); t.at += n;
+      for (let i = 0; i < n; i++) t.out[t.at++] = block[i];
     };
     try { new Renderer(perform(made), made).fill(L, R); } finally { String_.prototype.pluck = pluck; Amp.prototype.run = run; }
     console.log(`${label}: ${[...takes.values()].map(({ di, out }) => `DI ${peak(di)} amp ${peak(out)}`).join("; ")}; master ${peak(L)} ${peak(R)}; left partials ${peak(L, 220)} ${peak(L, 330)}`);
