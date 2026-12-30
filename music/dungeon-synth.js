@@ -502,8 +502,9 @@ function gripped(lists, before, middle, covers) {
  * an octave or two away from it (and one that only goes along is silent where it still lies on it). A second one is silent where it
  * would rub against it for longer than in passing. Then whoever is low sits down, and the chords are laid where there is room for them:
  * each of their notes where no note that is held lies a semitone from it, or it is left out. What is over in half a beat troubles nobody.
+ * A hand that `yields` never plays within an octave over a tune: it goes under it, by an octave or to the next note of the chord.
  */
-export function housed({ tells, ...scene }, { key, meter, players, reach = {} }) {
+export function housed({ tells, ...scene }, { key, meter, players, reach = {}, yields = false }) {
   const own = readKey(scene.key ?? key), beats = meter * scene.bars, out = { ...scene }, heard = [], seats = { ...REACH, ...reach };
   /** The notes held against one from a beat to another, for so long or longer. */
   const against = (midi, from, to, least) => heard.filter((n) => rubs(n.midi, midi) && Math.min(to, n.to) - Math.max(from, n.from) >= least);
@@ -511,7 +512,7 @@ export function housed({ tells, ...scene }, { key, meter, players, reach = {} })
   const at = (who, e) => pitch(own, e.degree, players[who].octave + (e.oct ?? 0));
   // (Where a beat is half as long, half of one is nothing.)
   const passing = meter > 5 ? 0.4 : 0.6;
-  const tune = [], over = (e, n) => Math.min(Number(e.at.plus(e.dur)), n.to) - Math.max(Number(e.at), n.from);
+  const tune = [], sung = [], over = (e, n) => Math.min(Number(e.at.plus(e.dur)), n.to) - Math.max(Number(e.at), n.from);
   /** Whether a note lies on the tune: over it, and less than a fifth. */
   const covers = (midi, e) => tune.some((n) => midi > n.midi && midi < n.midi + 7 && over(e, n) >= 1 / 2);
   const apart = (who, line) => {
@@ -527,7 +528,7 @@ export function housed({ tells, ...scene }, { key, meter, players, reach = {} })
       return stops.length ? { ...part(e, 0, left / e.dur), dur: q(left) } : e;
     });
     // (Who sings two at once is not in his own way.)
-    for (const e of out[who].events) sit(at(who, e), e);
+    for (const e of out[who].events) { sit(at(who, e), e); if (e.means !== "speaks") sung.push(heard.at(-1)); }
     if (leads) tune.push(...heard);
   }
   for (const who of ROOM.filter((name) => out[name])) {
@@ -544,12 +545,19 @@ export function housed({ tells, ...scene }, { key, meter, players, reach = {} })
       return got.map((m, i) => ({ m, ...lists[i].find((x) => x.midi === m) })).filter(({ m }, i) => kept.includes(m) && got.indexOf(m) === i)
         .map(({ degree, oct }) => ({ ...as, degree, oct, ...(e.dur >= 1 && !as.means && { means: "breathes" }) }));
     };
-    const noted = line.events.every((e) => e.degree !== undefined) ? seated(line, scene.key ?? key, players[who], [low, high]) : line;
+    const inReach = line.events.every((e) => e.degree !== undefined) ? seated(line, scene.key ?? key, players[who], [low, high]) : line;
+    const under = (midi, e) => sung.every((n) => midi <= n.midi || midi >= n.midi + 12 || over(e, n) <= 0);
+    const noted = who !== "hand" || !yields ? inReach : inReach.map((e) => {
+      const midi = at(who, e), lower = { degree: e.degree, oct: (e.oct ?? 0) - 1, midi: midi - 12 };
+      if (under(midi, e)) return e;
+      const to = lower.midi >= low && under(lower.midi, e) ? lower : chordAt(way, e.at).flatMap(places).filter((x) => under(x.midi, e)).sort((a, b) => Math.abs(a.midi - midi) - Math.abs(b.midi - midi))[0];
+      return to ? { ...e, degree: to.degree, oct: to.oct } : null;
+    });
     out[who] = new Phrase(noted.events.flatMap((e) => {
       if (e.chord) return laid(e);
       const midi = at(who, e);
       if (e.dur < 3 / 4 || free(e)({ midi })) return [e];
-      const near = chordAt(way, e.at).flatMap(places).filter(free(e)).sort((a, b) => Math.abs(a.midi - midi) - Math.abs(b.midi - midi))[0];
+      const near = chordAt(way, e.at).flatMap(places).filter((x) => free(e)(x) && (!yields || who !== "hand" || under(x.midi, e))).sort((a, b) => Math.abs(a.midi - midi) - Math.abs(b.midi - midi))[0];
       return near ? [{ ...e, degree: near.degree, oct: near.oct }] : [];
     }), beats);
     for (const e of out[who].events) if (e.dur >= 3 / 4) sit(at(who, e), e);

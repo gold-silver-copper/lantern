@@ -11,7 +11,8 @@ import { air, bones, counter, every, leading, long, ways } from "../music/old.js
 import { chronicle, housed, leaning, met, newest, placed, planned, roots, story, struck } from "../music/dungeon-synth.js";
 import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";
-import { bell, cello, choir, churchbell, contrabass, drums, flute, harp, harpsichord, haze, horn, lead, lute, monks, musicbox, nylon, oboe, organ, pad, recorder, singer, strings, theremin, trumpet, tuba, tubular } from "../players/index.js";
+import { turns } from "../music/random.js";
+import { bell, cello, choir, churchbell, contrabass, drums, flute, harp, harpsichord, haze, horn, lead, lute, monks, musicbox, nylon, oboe, organ, pad, recorder, singer, strings, theremin, trombone, trumpet, tuba, tubular, viola, violin } from "../players/index.js";
 
 const NAMES = [["the", "a", "beneath the", "beyond the", "within the", "last night at the", "songs of the"], ["sunken", "ninth", "silent", "candlelit", "forgotten", "winter", "raven's", "last", "mossy", "kingless", "drowned", "bramble", "iron", "hollow"], ["keep", "stair", "abbey", "well", "crown", "gate", "library", "road", "vault", "watchtower", "orchard", "ferry", "bell", "lantern"]];
 const TONICS = ["c", "d", "e", "f", "g", "a"];
@@ -34,13 +35,16 @@ const shut = (line) => line.how({ open: [-0.9] }), opening = (line, meter) => li
  * `rhythms` it may have (the bar it is known by, the one that answers, the one that climbs), where it begins (`from`) and how it goes.
  * `ages` are what is held under it, from the oldest to the newest, `to` the modes it may turn to, `deep` and `high` how far, `rules` what is done to it.
  * `forms` are the scenes in their order, `says` what the usual ones are called, `scenes` those that are its alone: how it begins, how it is nearly lost and how it ends.
+ * `hush` is how those who hold the chords keep them down, `hum` who has a tune, and `last` how he ends it; a hand that `yields` stays under the tune.
+ * `takes` are his other nights, each only what is otherwise: of the `beat` what is struck and what goes round, of the `way` how it begins and
+ * its forms, of the `voice` who plays (`with`, in `seats` of their own) and how the chords are said. Any beat goes with any way and any voice: all takes have the same roles.
  */
 export const CHARACTERS = [
   // One old keyboard, and it plays by itself: a square wave that goes through the chord in eighths, strings out of a box, and nobody drums.
   {
     name: "the keyboard in the attic", kind: "vigil", meter: 4, bpm: [76, 84], modes: ["minor", "minor", "dorian"], to: ["phrygian", "dorian", "minor"],
     low: figure(4, "1:3 1:1"), hand: figure(4, "1:1/2 3:1/2 4:1/2 3:1/2 5:1/2 3:1/2 4:1/2 3:1/2"), bed: (way) => way,
-    sung: { rhythms: [rows("2 1 1 | 3 1 | 3/2 1/2 2"), rows("3 1/2 1/2 | 2 2 | 1 1 2"), rows("3/2 1/2 2 | 3 1 | 2 1 1")], from: [1, 5, 3], top: 9 }, means: "sings",
+    sung: { rhythms: [rows("2 1 1 | 3 1 | 3/2 1/2 2"), rows("3 1/2 1/2 | 2 2 | 1 1 2"), rows("3/2 1/2 2 | 3 1 | 2 1 1")], from: [1, 5, 3], top: 9 }, means: "sings", yields: true,
     ages: ["plain", "plain", "full"], rules: { first: "worn mended five bare", then: "known lifted sequence water landini graced" },
     forms: { song: "=opens.2 full mid lost after both.16 =ends.4", mid: "second | answer second? | second answer", after: "years+3 | full | second years+3?" },
     says: { full: ["a tune on it", "the tune, with two fingers"], second: "the little bells it has", answer: "left hand, right hand", years: "winter after winter", both: "all its ages at once" },
@@ -55,6 +59,14 @@ export const CHARACTERS = [
       wind: haze("air", { level: -13, octave: 4 }),
     },
     master: { room: 5, dark: 0.55 },
+    takes: [
+      { beat: { low: figure(4, "1:2 3:1 1:1"), hand: figure(4, "1:1 3:1/2 4:1/2 5:1 4:1/2 3:1/2") },
+        way: { forms: { song: "=opens.2 full after mid lost both.16 =ends.4", mid: "answer | second", after: "years+3 | second" }, begins: () => ({ opens: (t) => ({ name: "one finger", heat: 0.36, first: t.tune.take(8), wind: t.roots }) }) },
+        voice: { bed: (way) => struck(way, "X-------x-------"), with: { first: haze("glass", { level: -4, octave: 4, attack: 0.05, release: 0.7, room: -5 }), second: lead({ level: -9, octave: 5, voices: 3, detune: 0.011, open: 2600, room: -4 }), bed: organ("flute", { level: -9, octave: 3 }) } } },
+      { beat: { low: figure(4, "1:1 1:2 3:1"), hand: figure(4, "5:1/2 4:1/2 3:1/2 1:1/2 4:1/2 3:1/2 1:1") },
+        way: { forms: { song: "=opens.2 full lost after mid both.16 =ends.4", mid: "second answer? | answer", after: "full | years+3" }, begins: () => ({ opens: (t) => ({ name: "a hum in the wires", heat: 0.38, bed: t.way, low: t.roots }) }) },
+        voice: { bed: leaning, with: { first: pad({ level: -5, octave: 4, open: 2200, detune: 0.011, attack: 0.05, release: 0.3, room: -5 }), second: haze("air", { level: -5, octave: 5, attack: 0.06, release: 0.4, room: -5 }), bed: choir({ parts: ["alto", "tenor"], level: -10, vowel: "u" }) } } },
+    ],
   },
   // A hall that has been empty for a long time, and a round dance in it: one long step and two short, a drum with one skin, a lute, and a flute that is a keyboard's.
   {
@@ -74,6 +86,14 @@ export const CHARACTERS = [
       wind: haze("strings", { level: -13 }), low: cello({ level: -7, octave: 2 }), drum: drums("hand", { level: -8, room: -7 }),
     },
     reach: { wind: [52, 71], low: [36, 50] }, master: { room: 5, dark: 0.45, size: 1.8 },
+    takes: [
+      { beat: { beat: hits({ frame: "X-----x-X-------" }), low: figure(4, "1:3 3:1") },
+        way: { forms: { song: "=opens.2 full lost mid more both.16 =ends.4", mid: "second | answer", more: "years+3 | full" }, begins: ({ c }) => ({ opens: (t) => ({ name: "a lute in the next room", heat: 0.38, bed: c.bed(t.way), wind: t.way }) }) },
+        voice: { bed: (way) => struck(way, "X-------X-------", 0.95), with: { first: organ("flute", { level: -5, octave: 4 }), second: recorder({ level: -6, octave: 5 }), bed: harp({ level: -4, octave: 3, pan: -0.2 }), wind: haze("warm", { level: -13 }) } } },
+      { beat: { beat: hits({ frame: "X-----------x-x-" }), low: figure(4, "1:2 4:1 3:1") },
+        way: { forms: { song: "=opens.2 full more lost mid both.16 =ends.4", mid: "second | answer", more: "years+3 | second" }, begins: () => ({ opens: (t) => ({ name: "steps", heat: 0.38, drum: t.beat, low: t.low }) }) },
+        voice: { bed: (way) => struck(way, "X-----------x---", 0.95), with: { first: lead({ shape: "square", level: -8, octave: 4, voices: 2, detune: 0.008, open: 1900, room: -5 }), second: haze("air", { level: -5, octave: 5, attack: 0.05, release: 0.35, room: -5 }), bed: harpsichord({ level: -4, octave: 3, stop: "lute", pan: -0.2 }) } } },
+    ],
   },
   // Nobody has brought anything. Low men hold one note, others hum over it with their mouths shut, and somebody sings.
   {
@@ -83,16 +103,25 @@ export const CHARACTERS = [
     ages: ["fifths", "plain", "sixths"], rules: { first: "graced settled breath five late", then: "landini graced settled water sequence" },
     forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "answer lost.4 | lost.4 years+3 | second lost.4 | lost.4 second" },
     says: { full: ["she sings it", "she sings it again"], second: "he has it from her", answer: "asked and answered", years: "abbot after abbot", both: "the old chant and the new, in one breath" },
-    scenes: ({ close }) => ({
+    hush: shut, hum: (line) => line.how({ open: [-1] }),
+    scenes: ({ close, c }) => ({
       opens: (t) => ({ name: "one note", heat: 0.36, low: t.roots.how({ open: [-1, -0.6] }) }),
-      lost: (t) => ({ name: "with their mouths shut", heat: 0.4, sings: "second", second: t.tune.how({ open: [-1] }), bed: shut(t.way), low: t.roots }),
-      ends: () => ({ name: "one by one they stop", heat: 0.38, first: close.tune, bed: shut(close.way), low: roots(close.way), pace: [0.92, 0.7] }),
+      lost: (t) => ({ name: "with their mouths shut", heat: 0.4, sings: "second", second: c.hum(t.tune), bed: c.hush(t.way), low: t.roots }),
+      ends: () => ({ name: "one by one they stop", heat: 0.38, first: close.tune, bed: c.hush(close.way), low: roots(close.way), pace: [0.92, 0.7] }),
     }),
     players: {
       first: singer("alto", { level: -4, octave: 4, vowel: "a" }), second: singer("tenor", { level: -5, pan: -0.25, vowel: "o" }),
       bed: choir({ parts: ["alto", "tenor"], level: -9, vowel: "u" }), low: monks({ level: -4 }),
     },
     reach: { first: [53, 77], second: [48, 72], low: [36, 50], bed: [50, 69] }, master: { room: 6, dark: 0.4, size: 1.9 },
+    takes: [
+      { beat: { low: figure(4, "1:2 3:2") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "years+3 lost.4 | lost.4 answer" }, begins: () => ({ opens: (t) => ({ name: "one begins alone", heat: 0.36, first: t.tune.take(8) }) }) },
+        voice: { under: false, bed: shut, wide: (way) => opening(way, 4), with: { first: singer("tenor", { level: -4, octave: 3, vowel: "o" }), second: singer("alto", { level: -5, octave: 4, vowel: "a", pan: -0.25 }) }, seats: { first: [48, 72], second: [57, 79] } } },
+      { beat: { low: figure(4, "1:3 1:1") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "lost | second" }, begins: ({ c }) => ({ opens: (t) => ({ name: "behind a door", heat: 0.36, bed: c.hush(t.way) }) }) },
+        voice: { bed: (way) => shut(struck(way, "X-------x-------")), wide: (way) => opening(struck(way, "X-------x-------"), 4), with: { first: singer("treble", { level: -4, octave: 4, vowel: "u" }), bed: choir({ parts: ["soprano", "alto"], level: -9, vowel: "o" }) }, seats: { first: [57, 84], bed: [55, 74] } } },
+    ],
   },
   // A siege that somebody remembers: drums at half the pace, a bell that meant fire, brass out of a keyboard, and one trumpet, far off.
   {
@@ -102,17 +131,26 @@ export const CHARACTERS = [
     ages: ["fifths", "plain", "plain"], rules: { first: "lifted sequence worn close", then: "trades bare mended graced settled" },
     forms: { song: "=opens.2 full mid lost more both.16 =ends.4", mid: "second | answer second? | second answer", more: "full | years+3 | second" },
     says: { full: ["what they blew over the gate", "nobody gave way"], second: "from the hill", answer: "from the wall, and from the hill", years: "a siege of many years", both: "the gate falls, and the call as it was" },
-    scenes: ({ base, close }) => ({
-      opens: (t) => ({ name: "the bell that meant fire", heat: 0.4, drum: t.beat, bell: toll(t.way, 4), bed: shut(t.way) }),
+    hush: shut,
+    scenes: ({ base, close, c }) => ({
+      opens: (t) => ({ name: "the bell that meant fire", heat: 0.4, drum: t.beat, bell: toll(t.way, 4), bed: c.hush(t.way) }),
       second: (t) => ({ ...base.second(t), second: t.tune.means("rages") }),
-      lost: (t) => ({ name: "smoke", heat: 0.44, sings: "first", first: t.tune.means("aches"), bed: shut(t.way), low: t.roots, drum: t.beat.only("bass") }),
-      ends: () => ({ name: "who was left", heat: 0.36, first: close.tune.means("aches"), bed: shut(close.way), low: roots(close.way), pace: [0.92, 0.7] }),
+      lost: (t) => ({ name: "smoke", heat: 0.44, sings: "first", first: t.tune.means("aches"), bed: c.hush(t.way), low: t.roots, drum: t.beat.only("bass") }),
+      ends: () => ({ name: "who was left", heat: 0.36, first: close.tune.means("aches"), bed: c.hush(close.way), low: roots(close.way), pace: [0.92, 0.7] }),
     }),
     players: {
       first: pad({ level: -4, octave: 3, open: 2300, detune: 0.012, attack: 0.07, release: 0.3, room: -5 }), second: trumpet({ level: -8, room: -2 }),
       bed: choir({ parts: ["alto", "tenor"], level: -10, vowel: "o" }), low: strings("contrabass", { level: -5 }), bell: churchbell({ level: -11, octave: 3 }), drum: drums("march", { level: -5, room: -5 }),
     },
     reach: { first: [48, 77], second: [57, 88], bell: [53, 72] }, master: { room: 5.5, size: 1.9 },
+    takes: [
+      { beat: { beat: hits({ bass: "X-------X--x----", snare: "------------oo-o" }), low: figure(4, "1:2 1:1 1:1") },
+        way: { forms: { song: "=opens.2 full lost mid more both.16 =ends.4", mid: "answer | second", more: "years+3 | full" }, begins: ({ c }) => ({ opens: (t) => ({ name: "a call, and no answer", heat: 0.4, second: t.tune.take(8).means("rages"), bed: c.hush(t.way) }) }) },
+        voice: { hush: (way) => way, bed: (way) => struck(way, "X-------x-------"), with: { first: organ("reed", { level: -6, octave: 3 }), second: horn({ level: -6, octave: 4, ensemble: true, room: -3 }), bed: haze("strings", { level: -9 }) }, seats: { second: [57, 86] } } },
+      { beat: { beat: hits({ bass: "X-----X-X-------", snare: "--------------33" }), low: figure(4, "1:1 3:1 1:2") },
+        way: { forms: { song: "=opens.2 full more lost mid both.16 =ends.4", mid: "second | answer", more: "years+3 | second" }, begins: () => ({ opens: (t) => ({ name: "somebody counts them", heat: 0.4, drum: t.beat, low: t.low }) }) },
+        voice: { hush: (way) => way, bed: leaning, with: { first: lead({ level: -5, octave: 3, voices: 4, detune: 0.012, open: 2100, room: -5 }), second: trombone({ level: -6, octave: 4, room: -3 }), bed: pad({ level: -8, open: 1100, attack: 0.3 }) }, seats: { second: [55, 86] } } },
+    ],
   },
   // A comb of steel teeth in a box, a harp that breaks each chord, a child who hums and is nearly asleep. It is dark, and once it is light.
   {
@@ -122,14 +160,23 @@ export const CHARACTERS = [
     ages: ["plain", "sixths", "plain"], rules: { first: "graced settled worn eased", then: "late mended close five twice" },
     forms: { song: "=opens.4 full mid lost more both.16 =ends.4", mid: "second | answer second | second answer", more: "full | years+3 | full years+3" },
     says: { full: ["the box is open", "the box, and somebody with it"], second: "a child knows the words", answer: "the box says it, the child says it after", years: "whose cradle it was before", both: "as it was sung to her, and as she sings it" },
-    scenes: ({ base, close }) => ({
+    hum: (line) => line.how({ open: [-1] }), last: (line) => saysLast(line, "sleep"),
+    scenes: ({ base, close, c }) => ({
       opens: (t) => ({ name: "somebody winds it", heat: 0.36, first: t.tune.take(12), pace: [0.86, 1] }),
-      lost: (t) => ({ name: "nearly asleep", heat: 0.4, sings: "second", second: t.tune.how({ open: [-1] }), bed: t.way, hand: t.hand, low: t.roots, pace: 0.94 }),
-      both: (t) => { const all = base.both(t); return { ...all, second: saysLast(all.second, "sleep") }; },
+      lost: (t) => ({ name: "nearly asleep", heat: 0.4, sings: "second", second: c.hum(t.tune), bed: t.way, hand: t.hand, low: t.roots, pace: 0.94 }),
+      both: (t) => { const all = base.both(t); return { ...all, second: c.last(all.second) }; },
       ends: () => ({ name: "it runs down", heat: 0.36, first: close.tune, bed: close.way, low: roots(close.way), pace: [0.85, 0.46] }),
     }),
     players: { first: musicbox({ level: -4, octave: 5, room: -8 }), second: singer("treble", { level: -6, octave: 4, vowel: "u" }), bed: haze("warm", { level: -11 }), hand: harp({ level: -8, octave: 3, pan: -0.25 }), low: lead({ level: -10, octave: 2, voices: 1, open: 300, cut: 35, room: -20, echo: -60 }) },
     reach: { first: [67, 101], second: [56, 84] }, master: { room: 4.4, dark: 0.45, size: 1.6 },
+    takes: [
+      { beat: { low: figure(3, "1:2 3:1"), hand: figure(3, "1:1/2 3:1/2 4:1/2 5:1/2 4:1/2 3:1/2") },
+        way: { forms: { song: "=opens.4 full lost mid more both.16 =ends.4", mid: "answer | second", more: "years+3 | full" }, begins: () => ({ opens: (t) => ({ name: "the room, and the snow outside", heat: 0.36, hand: t.hand, bed: t.way }) }) },
+        voice: { yields: true, bed: (way) => struck(way, "X-------x---"), with: { first: bell("glass", { level: -4, octave: 5, room: -6 }), second: singer("alto", { level: -6, octave: 4, vowel: "u" }), bed: organ("flute", { level: -11, octave: 3 }), hand: lute({ level: -7, octave: 3, pan: -0.25 }) }, seats: { second: [53, 79] } } },
+      { beat: { low: figure(3, "1:1 3:2"), hand: figure(3, "1:1 4:1 3:1") },
+        way: { forms: { song: "=opens.4 full more lost mid both.16 =ends.4", mid: "second | answer", more: "years+3 | second" }, begins: ({ c }) => ({ opens: (t) => ({ name: "somebody hums at the window", heat: 0.36, second: c.hum(t.tune.take(12)), bed: t.way }) }) },
+        voice: { yields: true, bed: leaning, hum: (line) => line, last: (line) => line, with: { first: harpsichord({ level: -3, octave: 5, stop: "lute" }), second: recorder({ level: -6, octave: 4 }), bed: haze("glass", { level: -12, octave: 3 }) }, seats: { second: [56, 86] } } },
+    ],
   },
   // A drum with a cloth on it, a bell, and reeds that change their chord twice a bar. Nobody walks fast.
   {
@@ -139,8 +186,9 @@ export const CHARACTERS = [
     ages: ["full", "plain", "full"], rules: { first: "worn eased breath graced close", then: "landini graced settled sequence late" },
     forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "second lost.4 | lost.4 years+3 | lost.4 second | answer lost.4" },
     says: { full: ["a horn before him", "all the horns"], second: "one reed, behind him", answer: "those before, and those behind", years: "king after king", both: "what was played for his father, and this" },
-    scenes: ({ close }) => ({
-      opens: (t) => ({ name: "the bell, and a drum with a cloth on it", heat: 0.38, drum: t.beat, bell: toll(t.way, 8), bed: softly(t.way) }),
+    hush: softly,
+    scenes: ({ close, c }) => ({
+      opens: (t) => ({ name: "the bell, and a drum with a cloth on it", heat: 0.38, drum: t.beat, bell: toll(t.way, 8), bed: c.hush(t.way) }),
       lost: (t) => ({ name: "for those who are not here", heat: 0.42, sings: "second", second: t.tune, bed: t.way, low: t.roots, pace: 0.94 }),
       ends: () => ({ name: "the stone", heat: 0.36, first: close.tune, bed: close.way, bell: toll(close.way, 8), low: roots(close.way), pace: [0.92, 0.66] }),
     }),
@@ -149,12 +197,20 @@ export const CHARACTERS = [
       low: contrabass({ level: -4 }), bell: churchbell({ level: -8, octave: 3 }), drum: drums("march", { level: -4, room: -6 }),
     },
     reach: { first: [48, 77], second: [58, 88], bed: [48, 68], bell: [53, 72] }, master: { room: 5.5, dark: 0.5, size: 1.9 },
+    takes: [
+      { beat: { beat: hits({ bass: "X-------X-------", snare: "------------x-oo" }), low: figure(4, "1:4") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "years+3 lost.4 | lost.4 answer" }, begins: ({ c }) => ({ opens: (t) => ({ name: "the doors are opened", heat: 0.38, bed: c.hush(t.way), low: t.roots }) }) },
+        voice: { bed: (way) => struck(way, "X-------x---x---"), with: { first: choir({ parts: ["tenor", "bass"], singers: 4, level: -3, vowel: "o" }), second: trumpet({ level: -8, room: -4 }), bed: organ("principal", { level: -11, octave: 3 }) }, seats: { first: [48, 72], second: [57, 86] } } },
+      { beat: { beat: hits({ bass: "X---------X-----", snare: "--33----oo------" }), low: figure(4, "1:3 1:1") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "lost | second" }, begins: () => ({ opens: (t) => ({ name: "his own tune, by one", heat: 0.38, second: t.tune.take(8), bell: toll(t.way, 8) }) }) },
+        voice: { hush: (way) => way, bed: leaning, with: { first: organ("reed", { level: -6, octave: 3 }), second: viola({ level: -5, octave: 4, pan: -0.25 }), bed: haze("strings", { level: -10 }) } } },
+    ],
   },
   // Seven to the bar, slowly, and nobody at the keys. One hand goes round, the other says the tune, and behind them it is cold.
   {
     name: "a harpsichord with nobody at it", kind: "vigil", meter: 7, bpm: [90, 96], modes: ["minor", "phrygian"], to: ["dorian", "phrygian", "minor"],
     low: figure(7, "1:4 1:3"), hand: figure(7, "1:1 3:1 4:1 5:1 3:1 4:1/2 5:1/2 4:1"), wind: (way) => way,
-    sung: { rhythms: [rows("2 1 1 3 | 4 3 | 1 1 2 3"), rows("1 1 2 3 | 4 2 1 | 2 2 3"), rows("3 1 2 1 | 4 3 | 2 1 1 3")], from: [1, 5, 3], top: 9 }, means: "shines",
+    sung: { rhythms: [rows("2 1 1 3 | 4 3 | 1 1 2 3"), rows("1 1 2 3 | 4 2 1 | 2 2 3"), rows("3 1 2 1 | 4 3 | 2 1 1 3")], from: [1, 5, 3], top: 9 }, means: "shines", yields: true,
     ages: ["plain", "plain", "plain"], rules: { first: "sequence graced twice lifted worn", then: "trades settled mended water upbeat" },
     forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "second lost.4 | lost.4 years+3 | answer lost.4 | lost.4 second" },
     says: { full: ["its right hand", "it has four hands"], second: "something in the air has the tune", answer: "it asks, and the air answers", years: "whoever has sat here", both: "it plays against itself, as it was" },
@@ -170,6 +226,14 @@ export const CHARACTERS = [
       wind: haze("strings", { level: -10 }), low: contrabass({ level: -5 }),
     },
     reach: { wind: [52, 71], hand: [48, 79] }, master: { room: 5, dark: 0.4, size: 1.7 },
+    takes: [
+      { beat: { low: figure(7, "1:2 3:2 1:3"), hand: figure(7, "1:1 3:1 4:1 3:1 5:1 4:1 3:1") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "years+3 lost.4 | lost.4 answer" }, begins: () => ({ opens: (t) => ({ name: "one hand only", heat: 0.38, first: t.tune.take(14), wind: t.way }) }) },
+        voice: { wind: (way) => struck(way, "X---------------x-----------"), with: { first: organ("flute", { level: -4, octave: 4, pan: 0.2 }), second: harpsichord({ level: -5, stop: "front", octave: 5 }), wind: haze("warm", { level: -11 }) } } },
+      { beat: { low: figure(7, "1:5 3:2"), hand: figure(7, "1:1 4:1 3:1 4:1 1:1 5:1 4:1") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "lost | second" }, begins: () => ({ opens: (t) => ({ name: "the room without it", heat: 0.38, wind: t.way, low: t.roots }) }) },
+        voice: { wind: leaning, with: { first: harpsichord({ level: -5, stop: "both", octave: 4, pan: 0.2 }), second: musicbox({ level: -5, octave: 5, room: -8 }), wind: haze("glass", { level: -10, octave: 3 }) } } },
+    ],
   },
   // Iron on iron in a hall of stone, and all of them sing it, low, on bare fifths.
   {
@@ -179,11 +243,12 @@ export const CHARACTERS = [
     ages: ["fifths", "fifths", "plain"], rules: { first: "landini eased breath mended close", then: "settled graced upbeat lifted twice" },
     forms: { song: "=opens.2 full mid lost more both.16 =ends.4", mid: "second | answer | second", more: "years+3 | full | second" },
     says: { full: ["all of them sing it", "all of them, and louder"], second: "a horn out of the next shaft", answer: "from shaft to shaft", years: "father and son", both: "what the first of them sang, and what they sing" },
-    scenes: ({ base, close }) => ({
+    hum: (line) => line.how({ open: [-1] }),
+    scenes: ({ base, close, c }) => ({
       // (Who swings a hammer does not sing it prettily.)
       full: (t, n) => ({ ...base.full(t, n), first: t.tune.means("tells") }),
       opens: (t) => ({ name: "hammers", heat: 0.4, drum: t.beat }),
-      lost: (t) => ({ name: "a lamp goes out", heat: 0.42, sings: "first", first: t.tune.how({ open: [-1] }), bed: t.way, low: t.roots, pace: 0.95 }),
+      lost: (t) => ({ name: "a lamp goes out", heat: 0.42, sings: "first", first: c.hum(t.tune), bed: t.way, low: t.roots, pace: 0.95 }),
       ends: () => ({ name: "far up, the day", heat: 0.36, second: close.tune, bed: close.way, low: roots(close.way), pace: [0.95, 0.7] }),
     }),
     players: {
@@ -191,6 +256,14 @@ export const CHARACTERS = [
       bed: haze("warm", { level: -13 }), low: tuba({ level: -6, octave: 2 }), drum: drums("hall", { level: -5, room: -9, press: 0.2 }),
     },
     reach: { first: [48, 70], second: [58, 84], bed: [50, 69] }, master: { room: 5.5, dark: 0.5, size: 1.9 },
+    takes: [
+      { beat: { beat: hits({ floor: "X-------x-------", bell: "X-----x---x-----" }), turn: hits({ floor: "x-x-", bell: "x-xX" }), low: figure(4, "1:2 3:2") },
+        way: { forms: { song: "=opens.2 full lost mid more both.16 =ends.4", mid: "answer | second", more: "years+3 | full" }, begins: ({ c }) => ({ opens: (t) => ({ name: "before the lamps are lit", heat: 0.4, first: c.hum(t.tune.take(8)) }) }) },
+        voice: { bed: (way) => struck(way, "X-----------x---"), with: { first: singer("bass", { level: -2, octave: 3, vowel: "o" }), second: choir({ parts: ["soprano", "alto"], level: -5, octave: 4, vowel: "a" }), bed: organ("principal", { level: -12, octave: 3 }) } } },
+      { beat: { beat: hits({ floor: "X-----X---------", bell: "--------X-----x-" }), turn: hits({ floor: "X---", bell: "x-xx" }), low: figure(4, "1:3 3:1") },
+        way: { forms: { song: "=opens.2 full more lost mid both.16 =ends.4", mid: "second | answer", more: "years+3 | second" }, begins: () => ({ opens: (t) => ({ name: "the great wheel", heat: 0.4, drum: t.beat, low: t.low, bed: t.way }) }) },
+        voice: { bed: leaning, with: { second: organ("reed", { level: -7, octave: 4 }), bed: haze("dark", { level: -10 }) } } },
+    ],
   },
   // Snow, and a sledge: small bells that never stop, saws as wide as the plain, in the middle of them a voice that moves, and a lead that wavers.
   {
@@ -211,6 +284,14 @@ export const CHARACTERS = [
       wind: haze("air", { level: -12, octave: 4 }), bell: tubular({ level: -12, octave: 4 }), drum: drums("march", { level: -7, room: -6 }),
     },
     reach: { first: [53, 88], second: [64, 100] }, master: { room: 6.5, dark: 0.35, size: 2 },
+    takes: [
+      { beat: { beat: hits({ tambourine: "x---x-o-x---x-o-", bass: "X-------------x-" }), low: figure(4, "1:2 1:2") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "years+3 lost | answer second" }, begins: () => ({ opens: (t) => ({ name: "before it is light", heat: 0.38, bed: t.way, wind: t.roots }) }) },
+        voice: { bed: (way) => struck(way, "X-------x-------"), with: { first: lead({ shape: "square", level: -7, octave: 4, voices: 2, detune: 0.01, open: 2300, room: -4, echo: -10 }), second: bell("glass", { level: -5, octave: 5, room: -5 }), bed: haze("strings", { level: -7 }) } } },
+      { beat: { beat: hits({ tambourine: "x---o-x-x---o-x-", bass: "X-------x-------" }), low: figure(4, "1:3 3:1") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "lost answer | second years+3" }, begins: () => ({ opens: (t) => ({ name: "somebody sings to the horse", heat: 0.38, second: t.tune.take(8), wind: t.roots }) }) },
+        voice: { tonics: ["f", "g", "a"], high: 9, bed: (way) => way, with: { first: pad({ level: -4, octave: 3, open: 2500, detune: 0.013, attack: 0.07, release: 0.4, room: -4 }), second: singer("soprano", { level: -6, octave: 4, vowel: "u", room: -5 }), bed: choir({ parts: ["alto", "tenor"], level: -9, vowel: "u" }) }, seats: { first: [48, 77], second: [58, 86] } } },
+    ],
   },
   // Five to the bar: three steps and two, on foot, and in no hurry. A drum on a strap, a harp, a recorder, and a keyboard's breath behind them.
   {
@@ -230,6 +311,14 @@ export const CHARACTERS = [
       low: lead({ level: -8, octave: 2, voices: 2, detune: 0.004, open: 360, cut: 35, room: -20, echo: -60 }), drum: drums("hand", { level: -8, room: -7 }),
     },
     master: { room: 4.5, dark: 0.45, size: 1.7 },
+    takes: [
+      { beat: { beat: hits({ frame: "X-------x---x-------" }), low: figure(5, "1:2 3:3"), hand: figure(5, "1:1 4:1 3:1 5:1 3:1") },
+        way: { forms: { song: "=opens.2 full lost.4 mid more both.16 =ends.4", mid: "answer | second", more: "years+3 | full" }, begins: () => ({ opens: (t) => ({ name: "strings, before the gate", heat: 0.38, hand: t.hand, bed: t.way }) }) },
+        voice: { yields: true, bed: (way) => struck(way, "X-----------x-------"), with: { first: organ("flute", { level: -5, octave: 4 }), second: flute({ level: -7, octave: 5, pan: -0.2 }), bed: haze("strings", { level: -11 }), hand: lute({ level: -5, octave: 3, pan: 0.25 }) }, seats: { second: [65, 98] } } },
+      { beat: { beat: hits({ frame: "X---------o-x---x---" }), low: figure(5, "1:4 3:1"), hand: figure(5, "1:2 3:1 4:1 3:1") },
+        way: { forms: { song: "=opens.2 full more lost.4 mid both.16 =ends.4", mid: "second | answer", more: "years+3 | second" }, begins: () => ({ opens: (t) => ({ name: "one walks ahead", heat: 0.38, first: t.tune.take(10), drum: t.beat }) }) },
+        voice: { yields: true, bed: leaning, with: { first: lead({ shape: "square", level: -8, octave: 4, voices: 2, detune: 0.008, open: 2000, room: -5 }), second: musicbox({ level: -5, octave: 5, room: -8, pan: -0.2 }), bed: choir({ parts: ["alto", "tenor"], level: -10, vowel: "u" }), hand: harpsichord({ level: -6, octave: 3, stop: "lute", pan: 0.25 }) }, seats: { second: [65, 98] } } },
+    ],
   },
   // Six bells toll one after another, from the highest to the lowest, slowly, and an organ holds its breath under them.
   {
@@ -239,16 +328,25 @@ export const CHARACTERS = [
     ages: ["plain", "fifths", "plain"], rules: { first: "settled graced upbeat twice lifted", then: "sequence mended close landini trades" },
     forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "second lost.4 | lost.4 years+3 | answer lost.4 | lost.4 second" },
     says: { full: ["the organ under the tower", "with both hands"], second: "she sings it from the loft", answer: "the organ asks, she answers", years: "who has held these ropes", both: "every bell there is" },
-    scenes: ({ close }) => ({
-      opens: (t) => ({ name: "rounds", heat: 0.38, hand: t.hand, bed: softly(t.way) }),
-      lost: (t) => ({ name: "in the crypt under them", heat: 0.4, sings: "second", second: t.tune, bed: softly(t.way), low: t.roots, hand: t.hand.filter((e) => e.at % 6 === 0), pace: 0.95 }),
-      ends: (t) => ({ name: "they let go of the ropes", heat: 0.36, first: softly(close.tune), bed: softly(close.way), hand: placed(t.figures.hand, close.way), pace: [0.95, 0.7] }),
+    hush: softly, hum: softly,
+    scenes: ({ close, c }) => ({
+      opens: (t) => ({ name: "rounds", heat: 0.38, hand: t.hand, bed: c.hush(t.way) }),
+      lost: (t) => ({ name: "in the crypt under them", heat: 0.4, sings: "second", second: t.tune, bed: c.hush(t.way), low: t.roots, hand: t.hand.filter((e) => e.at % 6 === 0), pace: 0.95 }),
+      ends: (t) => ({ name: "they let go of the ropes", heat: 0.36, first: c.hum(close.tune), bed: c.hush(close.way), hand: placed(t.figures.hand, close.way), pace: [0.95, 0.7] }),
     }),
     players: {
       first: organ("reed", { level: -7, octave: 3 }), second: singer("soprano", { level: -5, octave: 4, vowel: "a" }), bed: organ("flute", { level: -11, octave: 3 }),
       low: organ("pedal", { level: -10 }), hand: tubular({ level: -10, octave: 4, ring: 0.5, room: -6 }),
     },
     reach: { first: [48, 77], second: [58, 84], hand: [60, 91], low: [36, 52] }, master: { room: 6, dark: 0.45, size: 2 },
+    takes: [
+      { beat: { low: figure(6, "1:6"), hand: figure(6, "6:1 4:1 5:1 3:1 4:1 1:1") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "years+3 lost.4 | lost.4 answer" }, begins: ({ c }) => ({ opens: (t) => ({ name: "before anybody rings", heat: 0.38, bed: c.hush(t.way), low: t.roots }) }) },
+        voice: { hush: shut, bed: (way) => struck(way, "X-----------x-----------"), with: { first: organ("principal", { level: -6, octave: 3 }), second: singer("treble", { level: -5, octave: 4, vowel: "u" }), bed: choir({ parts: ["alto", "tenor"], level: -10, vowel: "o" }) } } },
+      { beat: { low: figure(6, "1:4 3:2"), hand: figure(6, "6:1 3:1 5:1 2:1 4:1 1:1") },
+        way: { forms: { song: "=opens.2 full mid both.16 =ends.4", mid: "lost | second" }, begins: ({ c }) => ({ opens: (t) => ({ name: "one rope", heat: 0.38, hand: t.hand.filter((e) => e.at % 6 === 0), bed: c.hush(t.way) }) }) },
+        voice: { hush: (way) => way, hum: (line) => line.how({ open: [-0.6] }), bed: leaning, with: { first: singer("tenor", { level: -4, octave: 3, vowel: "a" }), second: organ("flute", { level: -5, octave: 4 }), bed: haze("warm", { level: -10 }) }, seats: { first: [48, 74] } } },
+    ],
   },
   // Six again, but twice three, and slow: a boat that rocks. Water that swells and goes back, a guitar, an organ small enough to carry aboard.
   {
@@ -258,23 +356,33 @@ export const CHARACTERS = [
     ages: ["plain", "plain", "plain"], rules: { first: "graced sequence worn close lifted", then: "late mended upbeat settled" },
     forms: { song: "=opens.4 full mid lost more both.16 =ends.4", mid: "second | answer second | second answer", more: "years+3 | full years+3 | second years+3" },
     says: { full: ["out of the harbour", "no land any more"], second: "gulls", answer: "from boat to boat", years: "years at sea", both: "land, and the song they left with" },
-    scenes: ({ close }) => ({
+    hum: softly,
+    scenes: ({ close, c }) => ({
       opens: (t) => ({ name: "water", heat: 0.38, drum: long("swell", 12), wind: t.way, bed: join(rest(12), struck(t.way, "X-----------x-----------", 0.95).slice(12, 24)) }),
       lost: (t) => ({ name: "no wind", heat: 0.42, sings: "second", second: t.tune, bed: struck(t.way, "X-----------------------"), low: t.roots, wind: t.way, pace: 0.94 }),
-      ends: () => ({ name: "a lamp in a window", heat: 0.36, first: softly(close.tune), wind: close.way, bed: struck(close.way, "X-----------------------"), low: roots(close.way), pace: [0.92, 0.66] }),
+      ends: () => ({ name: "a lamp in a window", heat: 0.36, first: c.hum(close.tune), wind: close.way, bed: struck(close.way, "X-----------------------"), low: roots(close.way), pace: [0.92, 0.66] }),
     }),
     players: {
       first: organ("reed", { level: -7, octave: 4, pan: 0.1 }), second: flute({ level: -6, octave: 5, pan: -0.25 }), bed: nylon({ level: -5, octave: 3, pan: -0.2 }),
       low: organ("pedal", { level: -11 }), wind: haze("warm", { level: -13 }), drum: drums("march", { level: -8, room: -6 }),
     },
     reach: { wind: [52, 71], low: [36, 52] }, master: { room: 5, dark: 0.45, size: 1.8 },
+    takes: [
+      { beat: { beat: hits({ bass: "X---------o-" }, 1 / 2), low: figure(6, "1:3 3:3") },
+        way: { forms: { song: "=opens.4 full lost mid more both.16 =ends.4", mid: "answer | second", more: "years+3 | full years+3" }, begins: () => ({ opens: (t) => ({ name: "somebody plays on deck", heat: 0.38, first: t.tune.take(24), wind: t.way }) }) },
+        voice: { bed: (way) => struck(way, "X-------x---X-----------", 0.95), with: { first: organ("flute", { level: -4, octave: 4, pan: 0.1 }), second: violin({ level: -8, octave: 5, pan: -0.25 }), bed: harp({ level: -5, octave: 3, pan: -0.2 }), wind: haze("strings", { level: -13 }) }, seats: { second: [65, 98] } } },
+      { beat: { beat: hits({ bass: "X-----------", tambourine: "------x-----" }, 1 / 2), low: figure(6, "1:5 3:1") },
+        way: { forms: { song: "=opens.4 full more lost mid both.16 =ends.4", mid: "second | answer second", more: "years+3 | second" }, begins: ({ c }) => ({ opens: (t) => ({ name: "a rope against the mast", heat: 0.38, bed: c.bed(t.way), wind: t.way, low: t.roots }) }) },
+        voice: { hum: (line) => line, bed: (way) => struck(way, "X-----------x-------x---", 0.95), with: { first: lead({ shape: "square", level: -8, octave: 4, voices: 2, detune: 0.01, open: 2000, room: -5 }), second: recorder({ level: -6, octave: 5, pan: -0.25 }), bed: lute({ level: -4, octave: 3, pan: -0.2 }), wind: haze("glass", { level: -13, octave: 3 }) }, seats: { second: [65, 96] } } },
+    ],
   },
 ];
 
-/** Whose song it is goes by its number: neighbours never share a character. */
+/** Whose song it is goes by its number: neighbours never share a character, and twelve songs on he is there on another night. Which of his takes that is goes for beat, way and voice by itself (`turns`). */
 export const character = (rand) => {
-  const number = /\/(\d+)$/.exec(rand.seed)?.[1];
-  return number ? CHARACTERS[(Number(number) + CHARACTERS.length - 1) % CHARACTERS.length] : rand.fork("character").pick(CHARACTERS);
+  const number = Number(/\/(\d+)$/.exec(rand.seed)?.[1] ?? 0) || null, c = number ? CHARACTERS[(number - 1) % CHARACTERS.length] : rand.fork("character").pick(CHARACTERS);
+  const takes = [{}, ...c.takes], { beat, way, voice } = turns(number ?? 1), { with: others, seats, ...says } = takes[voice].voice ?? {}, as = (x) => x;
+  return { hush: as, hum: as, last: as, ...c, ...takes[beat].beat, ...takes[way].way, ...says, players: { ...c.players, ...others }, reach: { ...c.reach, ...seats } };
 };
 
 /** The scenes of a character: those that all have, each by its own band, and those that are its alone. */
@@ -298,7 +406,7 @@ function told(rand, c, { tune, life, key }) {
       return { name: says.both, heat: 1, over: way, key, sings: "first", first: join(old, young), second: join(young, old), ...band(t, way), bell: players.bell && toll(way, 2 * meter) };
     },
   };
-  const { ends, ...own } = c.scenes({ rand, base, band, whole, close, key });
+  const all = { base, close, c }, { ends, ...own } = { ...c.scenes(all), ...c.begins?.(all) };
   // (It ends with the second half of the tune, as it was learnt.)
   return { ...base, ...own, ends: (t) => ({ over: close.way, key, ...ends(t) }) };
 }
@@ -311,7 +419,7 @@ export function composed(rand) {
   const own = ways(meter), guest = visitor(rand), comes = (all) => (c.alone ? all : guest.comes(all, { key, beats: meter }));
   const sections = chronicle(rand, { plan, life, meter, comes, scenes: told(rand, c, { tune, life, key }), ways: [own.calls, own.breath, ...(c.roll ? [(from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: c.roll })] : [])] });
   const players = c.alone ? c.players : { ...c.players, ...guest.players }, [, from, to] = guest.seats.guest ?? [], reach = { ...c.reach, ...(to && { guest: [Math.max(48, from), to] }) };
-  const scenes = sections.map((scene) => ({ tells: scene.guest ? "guest" : scene.tells ?? "first", scene: housed(Object.fromEntries(Object.entries(scene).filter(([, x]) => x)), { key, meter, players, reach }) }));
+  const scenes = sections.map((scene) => ({ tells: scene.guest ? "guest" : scene.tells ?? "first", scene: housed(Object.fromEntries(Object.entries(scene).filter(([, x]) => x)), { key, meter, players, reach, yields: c.yields }) }));
   return { c, scenes, about: { title: NAMES.map((all) => rand.pick(all)).join(" "), kind, key, bpm, meter, players, master: { loud: 0, room: 4.2, dark: 0.45, size: 1.7, top: -2, ...c.master } } };
 }
 
