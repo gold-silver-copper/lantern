@@ -7,7 +7,7 @@ import { best, hits, join, kicked, made, notes, readKey, rest, song, stack, tape
 import { ROLL, back, closing, into, leave, staged, swell, under808, wait } from "../music/club.js";
 import { JUDGES, TRAP, band, beaten, hummed, quoting, rubs, together } from "../music/trap.js";
 import { mod } from "../music/time.js";
-import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, tonewheels, vibraphone, voice } from "../players/index.js";
+import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, talkbox, tonewheels, vibraphone, voice } from "../players/index.js";
 
 /** How a song may go: a word that is written here is what it may be, any other is a scene; a number is its bars. */
 const FORM = {
@@ -41,7 +41,7 @@ const KINDS = {
   },
   // Bright and torn: a chant over a wall, everything in the red.
   rage: {
-    bpm: [150, 160], keys: ["minor", "major", "lydian"], swing: [0.5], drive: 4.6, ring: [0.8, 1.2], grit: 1.7, words: ["what", "go", "yeah"], other: 0.75,
+    bpm: [150, 160], keys: ["minor", "major", "lydian"], swing: [0.5], drive: 4.6, ring: [0.8, 1.2], grit: 1.7, words: ["what", "go", "yeah"], other: 0.75, box: true,
     middle: 5, much: 1.25, air: 0.12, ticks: 4, counts: 0.8, knock: "perc", tick: ["xoxoxoxo", "xoxxxoxo"], shape: [0, 2, 4],
     hum: { longs: [1 / 2, 1 / 2, 3 / 4, 1], strokes: [4, 5, 5], off: 2 }, ways: ["6 7 1 1", "1 6 3 7", "4 5 6 1", "1 1 6 7", "6 1 7 1"], low: { busy: 0.75, slide: 0.05, leaves: 0.2 },
     form: { says: ["verse4 all", "all verse4", "verse4 hook"], rises: ["climb rush all", "climb rush climb all", "climb false rush all"], breaks: ["float4 climb", "alone4 climb", "alone4"] },
@@ -242,6 +242,9 @@ export default function trap(rand) {
   // Some stay in the key of the other side.
   const switched = scenes.findIndex((s) => s.name === "other side"), stays = rand.chance(0.25), away = `${AWAY[tonic]} ${mode}`;
   const placed = scenes.map((s, i) => (s.name === "other side" || (stays && i > switched) ? { ...s, key: away } : s));
+  // (In some of the bright ones a synth with a mouth has the tune when the beat switches, and gives it back.)
+  const box = k.box && rand.fork("box").chance(0.6);
+  if (box) placed[switched] = { ...placed[switched], hook: undefined, box: placed[switched].hook.how({ grit: [-0.3, 0, 0.4, 1] }) };
   // Once, where it is wanted most, the beat comes in two bars after the tune.
   const late = rand.chance(0.3) ? placed.findLastIndex((s) => s.name === "all of it") : -1;
   if (late >= 0) placed[late] = wait({ ...placed[late], air: join(rest(8), hits({ boom: "x" }, 24)) }, 8, "hook", "bed", "far", "over");
@@ -257,6 +260,7 @@ export default function trap(rand) {
       ...(k.tape && { tape: drums("break", { level: -13, cut: 240, press: 0.2 }) }),
       low: sub808({ level: -4.5, drive: k.drive, ring: Math.round(100 * rand.between(...k.ring)) / 100, grit: k.grit ?? 1.15 }),
       hook: rand.pick(k.hook),
+      ...(box && { box: talkbox({ level: -3, octave: 4, echo: -16 }) }),
       other: rand.pick([voice("oo", { level: -9, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 }), clean({ level: -9, echo: -10 }), vibraphone({ level: -8, echo: -12 })]),
       bed: rand.pick(k.bed),
       far: guitar("lead", { level: -14, room: -8, echo: -10 }),
