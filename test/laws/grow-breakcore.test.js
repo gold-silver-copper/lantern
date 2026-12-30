@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { hits, notes, phrase, tape } from "../../music/phrase.js";
 import { made, rewritten, spelled } from "../../music/grow.js";
 import { random } from "../../music/random.js";
-import { perform, write } from "../../music/song.js";
+import { perform, pitch, readKey, write } from "../../music/song.js";
 import { q } from "../../music/time.js";
 import { DRUMMER, KITS, MADMAN, breakbeat, cutWell, deck, differ, footed, funky, handsOf, hummed, knifeMoves, timed, whole } from "../../music/breakcore.js";
 import { KITS as DRUMS } from "../../players/drums-kits.js";
@@ -94,7 +94,7 @@ test("a foot finds the floor, whatever is done to the tape", () => {
 
 const SONGS = Array.from({ length: 100 }, (_, i) => {
   const seed = `breakcore/${i + 1}`, made = write(breakcore, seed);
-  return { seed, name: decided(random(seed)).k.name, score: perform(made) };
+  return { seed, name: decided(random(seed)).k.name, score: perform(made), ways: [...made.form()].map((s) => s.over) };
 });
 
 test("every band plays, and neighbours have different bands", () => {
@@ -141,6 +141,26 @@ test("no semitone held against another note for a beat", () => {
       if (frames < Math.floor(beat)) continue;
       const section = sections.findLast((x) => x.f <= b.f);
       faults.push(`${seed} ${section.name} bar ${bar + 1} beat ${(1 + (b.f - at[bar]) / beat).toFixed(2)}: ${players[a.p]} ${a.midi} against ${players[b.p]} ${b.midi} for ${(frames / beat).toFixed(2)} beats`);
+    }
+  }
+  assert.equal(faults.length, 0, faults.join("\n"));
+});
+
+test("the bass never spends half a beat a semitone from the root", () => {
+  const faults = [];
+  for (const { seed, ways, score: { players, events, sections, meter, key, perBeat } } of SONGS) {
+    const bass = events.filter((e) => ["low", "oom", "oompah"].includes(players[e.p])), scale = readKey(key);
+    for (const [i, s] of sections.entries()) {
+      const here = bass.filter((e) => e.f >= s.f && e.f < s.f + s.n);
+      for (const c of ways[i].loop(s.bars * meter).events) {
+        const root = pitch(scale, c.chord[0], 4), start = s.f + c.at * perBeat, end = start + c.dur * perBeat;
+        for (const e of here) {
+          const from = Math.max(start, e.f), frames = Math.min(end, e.f + e.n) - from;
+          if (frames < perBeat / 2 - 1 || ![1, 11].includes(Math.abs(e.midi - root) % 12)) continue;
+          const at = (from - s.f) / perBeat;
+          faults.push(`${seed} ${s.name} bar ${s.bar + Math.floor(at / meter) + 1} beat ${(1 + at % meter).toFixed(2)}: ${players[e.p]} ${e.midi} against root ${root} for ${(frames / perBeat).toFixed(2)} beats`);
+        }
+      }
     }
   }
   assert.equal(faults.length, 0, faults.join("\n"));
