@@ -6,7 +6,7 @@ import { Biquad, Echo, Room, Svf, clamp, db, keep, soft } from "../players/dsp.j
 
 /** Frames worked on at a time. */
 export const BLOCK = 128;
-/** Seconds played unheard before a place that is gone to, so that it rings. */
+/** Seconds played unheard before a place that is gone to, so that it rings. (A slow machine is asked for fewer.) */
 const BEFORE = 3;
 /** The highest a sample goes. */
 const CEILING = db(-2.2);
@@ -135,14 +135,17 @@ export class Renderer {
    * The sound begins at `start`, a frame of the score. `tell`, if given, hears what a page
    * may draw, before it is heard: `{ f, scope, seen }` for each 1920 frames from `f`, with
    * each player's own sound, thinned, and his instrument's pitch and how far its mouth is open.
+   * `before` is how many seconds are played unheard before the first.
    */
-  constructor(score, song, start = 0, tell = null) {
+  constructor(score, song, start = 0, tell = null, before = BEFORE) {
     const { rate, bpm, players } = score, m = song.master;
     this.score = score; this.tell = tell; this.blocks = 0;
-    this.at = Math.max(0, start - BEFORE * rate);
+    this.at = Math.max(0, start - before * rate);
     this.strips = players.map((name, p) => new Strip(name, p, song.players[name], score));
-    // (Whoever has much to make gives it as jobs, for when there is time.)
-    this.later = this.strips.flatMap((s) => s.inst.ready?.(s.events, start - BEFORE * rate) ?? []);
+    // Whoever has much to make gives it as jobs: `make` does a part of it and says if there is more, `at` is when it is needed.
+    // What is `first` takes long, and is made before that; the rest when there is time, or as it is struck.
+    const jobs = this.strips.flatMap((s) => s.inst.ready?.(s.events, start - before * rate) ?? []).sort((a, b) => a.at - b.at);
+    this.first = jobs.filter((j) => j.first); this.later = jobs.filter((j) => !j.first);
     for (const s of this.strips) s.seek(this.at);
     this.scope = new Int8Array(players.length * WIDE);
     this.reverb = new Room(rate, m.room ?? 2.2, m.dark ?? 0.4, m.size ?? 1.1, this.at);
@@ -158,8 +161,21 @@ export class Renderer {
     this.position = start;
   }
 
-  /** Does one thing ahead that will be needed. Whether there was one. */
-  prepare() { const job = this.later.shift(); job?.(); return !!job; }
+  /** Whether something has to be made before the next `n` frames are played. */
+  due(n) { return this.first[0]?.at < this.at + n + BLOCK; }
+  /** Does a little of what will be needed, the soonest first; `now` only what cannot wait. Whether there was any. */
+  prepare(now = false) {
+    const [a] = this.first, [b] = this.later, jobs = a && (now || !b || a.at <= b.at) ? this.first : this.later;
+    if (!jobs.length) return false;
+    if (!jobs[0].make()) jobs.shift();
+    return true;
+  }
+  /** Plays a little of what is not heard, before the place it begins at. Whether there was any. */
+  warm() {
+    if (this.have || this.skip < BLOCK) return false;
+    for (let i = 0; i < 16 && this.skip >= BLOCK; i++) { this.block(); this.skip -= BLOCK; }
+    return true;
+  }
 
   get over() { return this.position >= this.score.frames; }
 

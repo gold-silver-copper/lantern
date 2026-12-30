@@ -114,6 +114,11 @@ try {
   await bad("so is a word JavaScript cannot read", "let heat = 0.6;", "let heat = = 0.6;", /./);
   await bad("a loop without an end is ended", "let heat = 0.6;", "let heat = 0.6; for (;;);", /never finished/, 9000);
   await bad("a player that never comes back is ended", "bed: pad() },", "bed: { ...pad(), make: () => ({ note() {}, run() { for (;;); } }) } },", /writes no sound/, 9000);
+  { const a = await state(), loop = "heat += 0.2;", slow = `${loop} for (const end = performance.now() + 2000; performance.now() < end;);`, began = Date.now();
+    await type(loop, slow);
+    const b = await until((s) => s.now > a.now || s.wrong === "bad", 20000);
+    check("a song that is only slow to write is waited for", b && b.now > a.now && b.lost === a.lost, `${Date.now() - began} ms${b?.wrong === "bad" ? `, ${b.say}` : ""}`);
+    await type(slow, loop); await until((s) => b && s.now > b.now); }
   await bad("a song cannot fetch", "let heat = 0.6;", `let heat = 0.6; fetch("${site}index.html").then(() => { throw 1; }, () => { throw new Error("held: no network"); }).catch((e) => reportError(e));`, /held: no network/);
   await bad("nor by a socket", "let heat = 0.6;", `let heat = 0.6; { let s; try { s = new WebSocket("ws://localhost:${server.address().port}/"); s.onerror = () => reportError(new Error("held: no socket")); } catch { reportError(new Error("held: no socket")); } }`, /held: no socket/);
   await bad("nor import from elsewhere", 'from "../players/index.js"', `from "${site}players/index.js"`, /there is no/);

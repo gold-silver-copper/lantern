@@ -25,8 +25,10 @@ export async function sources(read = load) {
   await Promise.all(ROOTS.map(fetched));
   return files;
 }
-/** Seconds a version may go without a word before it is ended. */
-const PATIENCE = 5;
+/** Seconds a version may go without a word before it is ended, and those in which it has to be done, however much it says. */
+const PATIENCE = 5, AT_MOST = 30;
+/** How many ms of work a second of sound may cost before a machine is slow; and the seconds played unheard before a place that is gone to, on a quick one and on that. */
+const SLOW = 300, BEFORE = { quick: 3, slow: 1 };
 /** The most characters a song may have that is written out. */
 const LONGEST = 400000;
 /** Seconds before a bar that a version is asked to be ready for it. */
@@ -50,6 +52,22 @@ function checked(v) {
   };
 }
 
+/** Waits for somebody: until he has said nothing for `PATIENCE`, or has been at it for `AT_MOST`. `times` that long, if he has more to do. */
+class Watch {
+  begin(ended, times = 1) {
+    Object.assign(this, { ended, times, last: performance.now() + 1000 * times * AT_MOST });
+    this.word();
+  }
+  /** He is alive. */
+  word() {
+    if (!this.ended) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(this.ended, Math.min(1000 * this.times * PATIENCE, Math.max(0, this.last - performance.now())));
+  }
+  /** He is done. */
+  rest() { clearTimeout(this.timer); this.ended = null; }
+}
+
 export class Host {
   /** `told` hears `{ written }`, `{ playing }`, `{ from }` (a bar), `{ fault, line }` and `{ ended }`. */
   constructor(told) {
@@ -64,12 +82,11 @@ export class Host {
   }
 
   async start() {
-    const files = await sources();
-    const frame = Object.assign(document.createElement("iframe"), { hidden: true, title: "where songs run", src: "studio/sandbox.html" });
+    const all = sources(), frame = Object.assign(document.createElement("iframe"), { hidden: true, title: "where songs run", src: "studio/sandbox.html" });
     frame.setAttribute("sandbox", "allow-scripts");
     const open = new Promise((done) => frame.addEventListener("load", done, { once: true }));
     document.body.append(frame);
-    await open;
+    const [files] = await Promise.all([all, open]);
     this.sandbox = frame.contentWindow;
     this.sandbox.postMessage({ files }, "*");
   }
@@ -94,7 +111,7 @@ export class Host {
     this.sandbox.postMessage({ id, name, code, seed, writes, rules }, "*", [port2]);
     return {
       id,
-      begin: (begin, sound, trace) => port.postMessage({ begin, trace }, [sound]),
+      begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
       close: () => { port.onmessage = null; port.close(); this.sandbox.postMessage({ close: id }, "*"); },
     };
   }
@@ -109,6 +126,7 @@ export class Host {
     try {
       return await new Promise((done, no) => {
         song = this.run(name, code, seed, (m) => {
+          if (m.alive) return;
           if (m.fault !== undefined) no(Object.assign(new Error(text(m.fault, 500)), { line: Number.isInteger(m.line) ? m.line : null }));
           else if (![m.text, m.rules].every(readable)) no(new Error("what it wrote is no text of a song"));
           else done({ text: m.text, rules: m.rules });
@@ -133,16 +151,11 @@ export class Host {
   /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard; `rules` are those its genre is to go by. */
   open(name, code, seed, { keep = false, bar = 0, rules = "", patience = 1 } = {}) {
     if (this.coming) this.close(this.coming);
-    const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, timer: 0 };
+    const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, watch: new Watch() };
     v.song = this.run(name, code, seed, (m) => this.heard(v, m), { rules });
     this.coming = v;
-    this.watch(v, "it never finished writing: is there a loop without an end?", patience);
+    v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"), patience);
     return v;
-  }
-
-  watch(v, why, patience = 1) {
-    clearTimeout(v.timer);
-    v.timer = setTimeout(() => this.failed(v, why), patience * PATIENCE * 1000);
   }
 
   /** Ends a version that is no use. If it was the one being heard, there is silence. */
@@ -153,17 +166,18 @@ export class Host {
   }
 
   close(v) {
-    clearTimeout(v.timer);
+    v.watch.rest();
     v.song.close();
     if (v === this.coming) { this.coming = null; this.out?.port.postMessage({ drop: true }); }
   }
 
   /** What a version's worker says; none of it is trusted. */
   heard(v, m) {
-    if (m.fault !== undefined) this.failed(v, text(m.fault, 500), Number.isInteger(m.line) ? m.line : null);
+    if (m.alive) { v.watch.word(); if (v === this.now) this.spoke = this.status.time; }
+    else if (m.fault !== undefined) this.failed(v, text(m.fault, 500), Number.isInteger(m.line) ? m.line : null);
     else if (m.score) {
       try { v.score = checked(m.score); } catch (e) { this.failed(v, e.message); return; }
-      clearTimeout(v.timer);
+      v.watch.rest();
       this.told({ written: v.score });
       this.begin(v);
     } else if (m.trace) {
@@ -172,7 +186,7 @@ export class Host {
       // (Kept while it can still be drawn: some fourteen seconds.)
       if (v.traces.push(m.trace) > 360) v.traces.shift();
     } else if (m.ready && v === this.coming) {
-      clearTimeout(v.timer);
+      v.watch.rest();
       // (Too late for its bar: a later one, and more time.)
       if (v.at !== null && this.status.frame > v.at - 2400 && v.tries++ < 4) { this.begin(v); return; }
       this.out.port.postMessage({ play: v.song.id, at: v.at });
@@ -192,8 +206,8 @@ export class Host {
     v.traces = [];
     const start = at[Math.min(v.bar, at.length - 2)], { port1, port2 } = new MessageChannel();
     this.out.port.postMessage({ add: v.song.id, start, port: port1 }, [port1]);
-    v.song.begin(start, port2, true);
-    this.watch(v, "it writes no sound: is one of its players stuck?");
+    v.song.begin(start, port2, true, this.cost > SLOW ? BEFORE.slow : BEFORE.quick);
+    v.watch.begin(() => this.failed(v, "it writes no sound: is one of its players stuck?"));
   }
 
   /** What the worklet says, some fifty times a second. */
@@ -207,9 +221,9 @@ export class Host {
       this.told({ playing: this.now.score });
     }
     if (!this.now) return;
-    if (m.have || m.ended || m.id !== was.id) this.sounded = m.time;
+    if (m.have || m.ended || m.id !== was.id) this.sounded = this.spoke = m.time;
     if (m.ended && !was.ended) this.told({ ended: true });
-    else if (m.time - this.sounded > PATIENCE) this.failed(this.now, "the song has stopped writing sound");
+    else if (m.time - this.spoke > PATIENCE || m.time - this.sounded > AT_MOST) this.failed(this.now, "the song has stopped writing sound");
   }
 
   /** The frame being heard, between two reports too. */
@@ -247,16 +261,18 @@ export class Host {
   async whole(name, code, seed, progress) {
     const { port1: sound, port2 } = new MessageChannel();
     const chunks = [];
-    let got = 0, score, song, timer;
+    const watch = new Watch();
+    let got = 0, score, song;
     try {
       return await new Promise((done, no) => {
-        const watch = () => { clearTimeout(timer); timer = setTimeout(() => no(new Error("the song stopped before its end")), PATIENCE * 2000); };
+        const wait = () => watch.begin(() => no(new Error("the song stopped before its end")), 2);
         song = this.run(name, code, seed, (m) => {
-          if (m.fault !== undefined) no(new Error(text(m.fault, 500)));
+          if (m.alive) watch.word();
+          else if (m.fault !== undefined) no(new Error(text(m.fault, 500)));
           else if (m.score) try { score = checked(m.score); song.begin(0, port2, false); } catch (e) { no(e); }
         });
         sound.onmessage = ({ data }) => {
-          watch();
+          wait();
           if (data?.end) { done({ chunks, score }); return; }
           if (!(data?.l instanceof Float32Array && data.r instanceof Float32Array) || data.l.length !== data.r.length || got > RATE * 3600) { no(new Error("the song writes what is no sound")); return; }
           chunks.push([data.l, data.r]);
@@ -264,8 +280,8 @@ export class Host {
           sound.postMessage(data.l.length);
           progress?.(Math.min(1, got / score.frames));
         };
-        watch();
+        wait();
       });
-    } finally { clearTimeout(timer); sound.close(); song.close(); }
+    } finally { watch.rest(); sound.close(); song.close(); }
   }
 }

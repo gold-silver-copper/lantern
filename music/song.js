@@ -74,8 +74,8 @@ function able(who, { can }, { how, tone, means }) {
   if (means && !MEANS[means] && !BEATS[means]) throw new RangeError(`nobody knows what a line that ${means} means (there is ${Object.keys({ ...MEANS, ...BEATS }).join(", ")})`);
 }
 
-/** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. */
-export function perform(made, rate = 48000, { flat = false, still = false } = {}) {
+/** A song as a score. `flat`: the same notes, and nobody means anything by them; `still`: nobody does anything with time. `on` is called now and then while it is at it. */
+export function perform(made, rate = 48000, { flat = false, still = false, on = () => {} } = {}) {
   const perBeat = (60 / made.bpm) * rate;
   const rand = random(`${made.seed}/hands`);
   const names = Object.keys(made.players);
@@ -124,6 +124,7 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
     const root = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur))?.chord?.[0] ?? 1;
 
     names.forEach((who, p) => {
+      on();
       const line = said[who];
       if (!line) return;
       if (!(line instanceof Phrase)) throw new TypeError(`${where}: ${who} is given ${typeof line}, not a phrase`);

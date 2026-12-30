@@ -1,7 +1,7 @@
 // node test/lab/phone/phone.js probe | net | GENRE... : lantern on a telephone, in Chrome.
 //   probe     whom Chrome's own throttle slows: the page, a worker, a worker in the sandbox
 //   net       opening it over 4G, on a phone four times slower
-//   GENRE...  three songs of each, four and six times slower: a minute from the tap, and
+//   GENRE...  three songs of each (or one, as trap:3), four and six times slower: a minute from the tap, and
 //             half a minute after a leap to where the song is hottest
 //
 // Needs playwright-core and Chrome. The page is served from a copy, and only in that copy the
@@ -26,6 +26,7 @@ const HELD = [
   ["  url = data.url;\n  [page] = ports;", "  const began = performance.now();\n  url = data.url;\n  [page] = ports;"],
   ["page.postMessage({ text: written(song), rules: ruled(song) });", "const told = { text: written(song), rules: ruled(song) }; held(performance.now() - began); page.postMessage(told);"],
   ["page.postMessage({ score: view(score) });", "const told = { score: view(score) }, ms = performance.now() - began; held(ms); page.postMessage({ lab: { wrote: ms, woke: WOKE } }); page.postMessage(told);"],
+  ["  if (n > 0 && (player.due(n) ? player.prepare(true) : player.warm())) { again(); return; }", "  if (n > 0) { const t = performance.now(), did = player.due(n) ? player.prepare(true) : player.warm(); held(performance.now() - t); if (did) { again(); return; } }"],
   ["if (player.prepare()) again(); return;", "const t = performance.now(), did = player.prepare(); held(performance.now() - t); if (did) again(); return;"],
   ["    player.fill(l, r);\n", "    player.fill(l, r);\n    const ms = performance.now() - t; held(ms); page.postMessage({ lab: { f: player.position - n, n, ms, wall: performance.now() - t } });\n"],
   ["    player = new Renderer(", "    const t = performance.now();\n    player = new Renderer("],
@@ -111,7 +112,7 @@ async function visit(factor, hash, work, { net = null } = {}) {
     const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
     const cdp = await page.context().newCDPSession(page), errors = [], loads = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    page.on("response", (r) => loads.push(new URL(r.url()).pathname));
+    page.on("response", (r) => { if (r.url().startsWith("http")) loads.push(new URL(r.url()).pathname); });
     let apart = 0;
     page.on("framenavigated", async (frame) => {
       if (frame === page.mainFrame()) return;
@@ -194,15 +195,15 @@ try {
       await visit(4, `${genre}/1`, async (page, { loads }) => {
         await until(page, () => window.lab.marks.ready || window.lab.faults.length, 180000);
         const { marks, faults } = await page.evaluate(() => window.lab), got = loads.map((x) => packed.get(x.endsWith("/") ? `${x}index.html` : x)).filter(Boolean);
-        console.log(`${name.padEnd(8)} ${genre.padEnd(12)} page ${whole(marks.page)}, files there ${whole(marks.loaded)}, written ${whole(marks.written)}, Play can be pressed ${whole(marks.ready)}; ${loads.length} files (${new Set(loads).size} different), ${whole(got.reduce((s, [x]) => s + x, 0) / 1024)} KB, ${whole(got.reduce((s, [, x]) => s + x, 0) / 1024)} KB packed${faults.length ? `  SAID ${faults.map(([, f]) => f).join("; ")}` : ""}`);
+        console.log(`${name.padEnd(8)} ${genre.padEnd(12)} page ${whole(marks.page)}, files there ${whole(marks.loaded)}, written ${whole(marks.written)}, Play can be pressed ${whole(marks.ready)}; ${loads.length} files over the line (twice: ${[...new Set(loads.filter((x, i) => loads.indexOf(x) !== i))].map((x) => x.replace("/lantern/", "")).join(", ") || "none"}), ${whole(got.reduce((s, [x]) => s + x, 0) / 1024)} KB, ${whole(got.reduce((s, [, x]) => s + x, 0) / 1024)} KB packed${faults.length ? `  SAID ${faults.map(([, f]) => f).join("; ")}` : ""}`);
       }, { net: { latency, downloadThroughput: wide, uploadThroughput: wide } });
     }
   } else {
     console.log(HEAD);
     const all = [];
-    for (const genre of asked) for (const n of SONGS) for (const factor of FACTORS) {
+    for (const [genre, n] of asked.flatMap((x) => { const [genre, n] = x.split(":"); return n ? [[genre, Number(n)]] : SONGS.map((n) => [genre, n]); })) for (const factor of FACTORS) {
       try { const r = told(await played(genre, n, factor)); all.push(r); console.log(line(r)); } catch (e) { console.log(`${genre} ${n} x${factor}: ${e.stack}`); }
-      writeFileSync(`out/phone-${asked.join("-")}.json`, JSON.stringify(all, null, 1));
+      writeFileSync(`out/phone-${asked.join("-").replaceAll(":", "")}.json`, JSON.stringify(all, null, 1));
     }
     console.log(`\nheld for ${mean(all.map((r) => r.held / r.factor).filter(Number.isFinite)).toFixed(3)} of what it should be; what each worker took by itself, in this runner's ms: to wake ${whole(mean(all.flatMap((r) => r.wrote.map((x) => x.woke))))}, to write a song ${whole(mean(all.flatMap((r) => r.wrote.map((x) => x.wrote))))}, to set up its players ${whole(mean(all.flatMap((r) => r.set)))}`);
     for (const r of all.filter((x) => x.losses.length)) console.log(`${r.genre} ${r.n} x${r.factor} lost sound, [ms after the tap, at s of the song, frames]: ${JSON.stringify(r.losses)}`);

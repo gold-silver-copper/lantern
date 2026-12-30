@@ -13,8 +13,16 @@ const CHUNK = 2400;
 /** Seconds rendered ahead, and those in hand before it says that it may be heard. */
 const AHEAD = 6, READY = 0.5;
 
-let url, page, song, score, player, sound;
+/** How often it says that it is alive, in ms, while it is at work. (Who waits for it cannot tell slow from stuck.) */
+const WORD = 300;
+
+let url, page, song, score, player, sound, spoke = 0;
 let owed, told, sent, work;
+
+function alive() {
+  const now = performance.now();
+  if (now - spoke > WORD) { spoke = now; page.postMessage({ alive: true }); }
+}
 
 /** Tells the page what went wrong, and on which line of the song where the browser says it. */
 function fault(e) {
@@ -32,9 +40,12 @@ turn.port1.onmessage = () => { turning = false; try { render(); } catch (e) { fa
 
 function render() {
   if (!player) return;
+  alive();
   // (Enough in hand: time for what will be needed later.)
   if (owed >= AHEAD * RATE) { if (player.prepare()) again(); return; }
   const n = Math.min(CHUNK, score.frames - player.position);
+  // (What these need, and what is played unheard before them, is done a little at a time, with a word after each.)
+  if (n > 0 && (player.due(n) ? player.prepare(true) : player.warm())) { again(); return; }
   if (n > 0) {
     const l = new Float32Array(n), r = new Float32Array(n), t = performance.now();
     player.fill(l, r);
@@ -48,14 +59,14 @@ function render() {
 }
 
 /** Renders from a frame on into a port, which says how much of it was heard. */
-function begin({ data: { begin: start, trace }, ports }) {
+function begin({ data: { begin: start, trace, before }, ports }) {
   sound?.close();
   [sound] = ports;
   sound.onmessage = ({ data: heard }) => { owed -= heard; again(); };
   owed = sent = work = 0;
   told = false;
   try {
-    player = new Renderer(score, song, start, trace ? (t) => page.postMessage({ trace: t }, [t.scope.buffer, t.seen.buffer]) : null);
+    player = new Renderer(score, song, start, trace ? (t) => page.postMessage({ trace: t }, [t.scope.buffer, t.seen.buffer]) : null, before);
     again();
   } catch (e) { fault(e); }
 }
@@ -64,14 +75,16 @@ addEventListener("message", async ({ data, ports }) => {
   url = data.url;
   [page] = ports;
   try {
+    alive();
     // (Rules that somebody has changed are a file too: while that is read, what is wrong is on a line of it.)
     if (data.rules) url = data.rules;
     const rules = data.rules && (await import(url)).default;
     url = data.url;
     song = write((await import(url)).default, data.seed, { rules });
+    alive();
     // (Asked only for the song's own texts, it plays nothing.)
     if (data.writes) { page.postMessage({ text: written(song), rules: ruled(song) }); return; }
-    score = perform(song);
+    score = perform(song, RATE, { on: alive });
     page.onmessage = begin;
     page.postMessage({ score: view(score) });
   } catch (e) { fault(e); }
