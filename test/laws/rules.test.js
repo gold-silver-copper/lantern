@@ -7,7 +7,6 @@ import { perform, write } from "../../music/song.js";
 import { SONGS } from "../../songs/index.js";
 import { differ } from "../written.js";
 
-const SHOWN = ["breakcore", "dungeon-synth", "living", "witch-house", "thall", "trap", "dubstep", "baroque", "black-metal"];
 const file = async (text) => ({ ...(await import(`data:text/javascript,${encodeURIComponent(text)}`)).default });
 const song = async (genre, n, how) => { const made = write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`, how), score = perform(made); return { made, score, rules: ruled(made) }; };
 const within = (rule) => [rule, ...(rule.both ?? []).flatMap(within)];
@@ -29,7 +28,7 @@ test("what cannot be read is told, with the rule's name", () => {
 });
 
 test("with its own rules given back a song is the same song", async () => {
-  for (const genre of SHOWN) for (let n = 1; n <= 4; n++) {
+  for (const { file: genre } of SONGS) for (let n = 1; n <= 4; n++) {
     const own = await song(genre, n), rules = await file(own.rules);
     assert.ok(Object.keys(rules).length, `${genre} shows no rules`);
     const again = await song(genre, n, { rules });
@@ -41,7 +40,7 @@ test("with its own rules given back a song is the same song", async () => {
 });
 
 test("a rule that is taken away is never used, and one that is changed is heard", async () => {
-  for (const genre of SHOWN) {
+  for (const { file: genre } of SONGS) {
     let heard = 0;
     for (let n = 1; n <= 3; n++) {
       const own = await song(genre, n), rules = await file(own.rules);
@@ -62,20 +61,17 @@ test("a rule that is taken away is never used, and one that is changed is heard"
 });
 
 test("what a song made of its rules by itself is told too", async () => {
-  for (const genre of SHOWN) for (let n = 1; n <= 3; n++) {
+  for (const { file: genre } of SONGS) for (let n = 1; n <= 3; n++) {
     const { made: { book }, rules } = await song(genre, n);
     for (const { rule } of book.lives) if (book.rules.has(rule.voice)) assert.ok(rules.includes(rule.name) || rules.includes(JSON.stringify(rule.name).slice(1, -1)), `${genre} ${n}: "${rule.name}" was used and is not told`);
   }
 });
 
 test("a voice without any rule stays as it is, and nothing breaks", async () => {
-  for (const genre of SHOWN) {
+  for (const { file: genre } of SONGS) {
     const own = await song(genre, 2), rules = await file(own.rules);
     const still = await song(genre, 2, { rules: Object.fromEntries(Object.keys(rules).map((voice) => [voice, {}])) });
     assert.ok(still.score.events.length > 100, genre);
   }
 });
 
-test("where a genre does not say its rules there are none to show", async () => {
-  for (const { file: genre } of SONGS) if (!SHOWN.includes(genre)) assert.equal((await song(genre, 1)).rules, "", genre);
-});

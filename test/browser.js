@@ -3,6 +3,7 @@
 // means harm held?
 import { firefox } from "./firefox.js";
 import { serve } from "../serve.js";
+import { readFile } from "node:fs/promises";
 
 const quick = process.argv.includes("quick");
 const server = await serve(0);
@@ -107,7 +108,9 @@ try {
   console.log(`       on the page's own thread with 0.35 s in hand, stuck for 0.1 and 1 s: ${((100 * control.lost) / (control.lost + control.frame)).toFixed(1)}% lost, ${control.gaps} gaps`);
 
   // ---- Edits ----
-  await f.run(() => lantern.go("salt-lantern", 1));
+  // (A song by hand, in the place of a genre's: somebody may write whatever he likes there.)
+  { const { now } = await state(); await f.run(() => { lantern.go("trap", 1); }); await until((s) => s.now > now && s.code > 0); }
+  await f.run((text) => { const c = document.getElementById("code"); c.value = text; c.dispatchEvent(new Event("input", { bubbles: true })); }, await readFile(new URL("./by-hand.js", import.meta.url), "utf8"));
   await until((s) => s.title.startsWith("salt"));
   await wait(1500);
   const a = await state();
@@ -191,12 +194,9 @@ try {
   check("and so can one of the genre", await showing((x) => x.includes("written out") && x.includes("level: -3.5")));
   // ---- The rules between them ----
   const there = () => f.run(() => !document.querySelector('[data-tab="rules"]').hidden);
-  await f.run(() => { lantern.go("salt-lantern", 1); });
-  await showing((x) => x.includes("A whole song by hand"));
-  check("a genre that has no rules to show has no tab for them", !(await there()));
   await f.run(() => { lantern.go("breakcore", 3); });
   const first = await showing((x) => x.includes('seed: "breakcore/3"'));
-  check("one that has shows it", await there());
+  check("a genre that goes by rules has a tab for them", await there());
   await turn("rules");
   const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): (?:".*"|'.*'),$/m.exec(rules ?? "");
   check("how it went is told, and by which rules", rules && used && rules.replace(/\n\/\/ +/g, " ").includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);

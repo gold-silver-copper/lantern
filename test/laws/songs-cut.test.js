@@ -1,4 +1,4 @@
-// What has to be true of breakcore, living and the knife they share.
+// What has to be true of breakcore and its knife.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, hits, notes, tape } from "../../music/phrase.js";
@@ -62,20 +62,10 @@ test("a hook says one bar again, has its height once and late, and comes home", 
 });
 
 test("songs of a genre are not one song with other notes", async () => {
-  for (const g of ["breakcore", "living"]) {
+  for (const g of ["breakcore"]) {
     const all = await Promise.all(Array.from({ length: 40 }, (_, i) => of(g, i + 1)));
     assert.ok(new Set(all.map((s) => s.sections.map((x) => `${x.name} ${x.bars}`).join())).size > 34, `${g}: orders of sections`);
     assert.ok(new Set(all.map((s) => s.sections.map((x) => `${x.bars}/${Math.round(5 * x.heat)}`).join())).size > 20, `${g}: ways to rise and fall`);
-  }
-});
-
-test("living comes home: the tune it began with, in the key it began in", async () => {
-  for (let n = 1; n <= 40; n++) {
-    const s = await of("living", n), home = s.sections.find((x) => x.name === "home, and what it became");
-    const first = s.sections.find((x) => ["a seed", "somebody hums"].includes(x.name)), who = s.players.indexOf(first.name === "a seed" ? "tune" : "other");
-    const sung = (x, p) => s.events.filter((e) => e.p === p && e.f >= x.f && e.f < x.f + 16 * s.perBeat - 99).map((e) => e.midi % 12);
-    const seed = sung(first, who), again = sung(home, s.players.indexOf("tune")).filter((m, i, all) => m !== all[i - 1]);
-    assert.deepEqual(again, seed.filter((m, i, all) => m !== all[i - 1]), `song ${n}`);
   }
 });
 

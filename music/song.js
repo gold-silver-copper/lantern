@@ -52,6 +52,13 @@ export function pitch({ tonic, scale }, degree, octave, turns) {
   return 12 * (octave + 1 + Math.floor(d / 7)) + tonic + scale[step] + (turns?.[step + 1] ?? 0);
 }
 
+/** A line where somebody can play it, `[low, high]` in MIDI: by octaves, all of it if that will do. */
+export function seated(line, key, { octave }, [low, high]) {
+  const own = readKey(key), at = (e, by) => pitch(own, e.degree, octave + (e.oct ?? 0) + by), out = (by) => line.events.filter((e) => at(e, by) < low || at(e, by) > high).length;
+  const by = [0, -1, 1].reduce((a, b) => (out(b) < out(a) ? b : a));
+  return line.map((e) => { const p = at(e, by); return { ...e, oct: (e.oct ?? 0) + by + (p > high ? -Math.ceil((p - high) / 12) : p < low ? Math.ceil((low - p) / 12) : 0) }; });
+}
+
 /** The nearest voicing to the one before, about a middle. */
 function voiced(pitches, before, middle) {
   let best = null;

@@ -1,4 +1,4 @@
-// What breakcore and living share: a knife with a notation of its own, tunes
+// What breakcore is cut with: a knife with a notation of its own, tunes
 // made of one motif, and what a drummer hears in a tune.
 
 import { best, steps } from "./compose.js";
@@ -20,9 +20,6 @@ export const hush = (section, from, beats, { left = [], meter = 4 } = {}) => lin
   const all = line.loop(meter * section.bars);
   return join(all.take(from), rest(beats), all.skip(q(from).plus(beats)));
 });
-const NOTES = "c c# d d# e f f# g g# a a# b".split(" ");
-/** A key so many semitones higher: `d minor`, `f minor`. */
-export const keyUp = (key, semis) => `${NOTES[(readKey(key).tonic + semis) % 12]} ${key.split(" ")[1]}`;
 
 // ---- The knife ----
 

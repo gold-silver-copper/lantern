@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SONGS } from "../songs/index.js";
 
-const [other, many, ...asked] = process.argv.slice(2), genres = asked.length ? asked : SONGS.filter((s) => s.numbered).map((s) => s.file);
+const [other, many, ...asked] = process.argv.slice(2), genres = asked.length ? asked : SONGS.map((s) => s.file);
 const trees = [".", other].map((root) => (path) => import(pathToFileURL(`${resolve(root)}/${path}`)));
 let wrong = 0;
 for (const genre of genres) {

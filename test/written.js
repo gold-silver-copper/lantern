@@ -28,9 +28,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [range = "1-100", ...asked] = process.argv.slice(2), [from, to] = range.split("-").map(Number);
   let failed = 0;
   mkdirSync("out/written", { recursive: true });
-  for (const { file, numbered } of SONGS.filter((s) => !asked.length || asked.includes(s.file))) {
+  for (const { file } of SONGS.filter((s) => !asked.length || asked.includes(s.file))) {
     const spent = [], long = [], wrong = [];
-    for (let n = numbered ? from : 1; n <= (numbered ? to : 1); n++) {
+    for (let n = from; n <= to; n++) {
       let text = "";
       try {
         const made = await of(file, n), t = performance.now();

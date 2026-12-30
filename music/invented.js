@@ -9,8 +9,8 @@
 //   guest.comes(scenes, { key })          once: he has the tune of a scene, at first alone
 
 import { strange } from "../players/index.js";
-import { seated } from "./living.js";
 import { Phrase, join, rest } from "./phrase.js";
+import { seated } from "./song.js";
 
 /** Where strings are moved, which others sound with each (none, its fifth, its octave, its twelfth), and what they are strung on: each is heard at once. */
 const strung = (rand) => ({ stands: rand.pick(0.12, 0.27, 0.5), others: rand.pick([[], [1.5], [2], [3]]), body: rand.pick("piano", "violin", "throat", "none") });

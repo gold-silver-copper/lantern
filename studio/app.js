@@ -48,14 +48,13 @@ const host = new Host((m) => {
     by("play").textContent = "Pause";
     if (by("say").textContent === SETTING || by("say").className === "bad") say(edited() ? "Your version plays." : HINT);
   }
-  if (m.ended && numbered(at.name) && !drafts.has(seed()) && !drafts.has(`${seed()}/rules`)) next();
+  if (m.ended && !drafts.has(seed()) && !drafts.has(`${seed()}/rules`)) next();
   else if (m.ended) { by("play").textContent = "Play again"; }
 });
 const ready = () => { by("play").disabled = false; };
-const numbered = (name) => SONGS.find((s) => s.file === name).numbered;
 const seed = () => `${at.name}/${at.number}`;
-/** Which text is shown. (A song without a number is its own program.) */
-const shows = ({ name, number, tab } = at) => (tab === "genre" || !numbered(name) ? name : `${name}/${number}${tab === "rules" ? "/rules" : ""}`);
+/** Which text is shown. */
+const shows = ({ name, number, tab } = at) => (tab === "genre" ? name : `${name}/${number}${tab === "rules" ? "/rules" : ""}`);
 const edited = () => drafts.has(shows());
 const code = (which) => drafts.get(which) ?? originals.get(which);
 /** What a song's text is written from: its genre's program and, if they were changed, its rules. */
@@ -174,7 +173,7 @@ by("keep").onclick = () => {
 
 /** Which texts there are, and what can be done with the one that is shown. */
 function tabs() {
-  const there = { song: true, rules: numbered(at.name) && !!originals.get(`${seed()}/rules`), genre: numbered(at.name) };
+  const there = { song: true, rules: !!originals.get(`${seed()}/rules`), genre: true };
   for (const b of by("tabs").children) { b.setAttribute("aria-pressed", String(b.dataset.tab === at.tab)); b.hidden = !there[b.dataset.tab]; }
   by("revert").hidden = !edited();
   by("keep").hidden = !breeds(at.name);
@@ -191,7 +190,7 @@ function lay() {
   by("code").readOnly = text === undefined;
   by("editor").scrollTop = 0;
   tabs();
-  by("which").textContent = numbered(at.name) ? WHICH[at.tab] : "";
+  by("which").textContent = WHICH[at.tab];
   lights?.wrong.clear();
   paint();
 }
@@ -216,7 +215,6 @@ async function go(name, number = 1, tab = at.tab) {
   // (A child has no number of its own: its parents are shown where that would be.)
   by("number").value = many(number).length > 1 ? "" : number;
   by("number").placeholder = number;
-  by("number").disabled = by("next").disabled = !numbered(name);
   for (const b of by("genres").children) b.setAttribute("aria-pressed", String(b.dataset.name === name));
   centred();
   const { inks: css, ground } = look(name);
@@ -233,7 +231,6 @@ async function go(name, number = 1, tab = at.tab) {
   // (The address cannot say what somebody has made of a parent's rules.)
   const changed = many(number).length > 1 ? many(number).filter((n) => drafts.has(`${name}/${n}/rules`)) : [];
   if (changed.length) say(`What you made of the rules of ${changed.join(" and ")} is not in their child: an address says only the numbers.`);
-  if (!numbered(name)) return;
   let why = "";
   try { await fetched(seed()); } catch (e) { why = e.message; }
   if (mine !== asked) return;
@@ -246,7 +243,6 @@ async function go(name, number = 1, tab = at.tab) {
 let later = 0;
 /** Writes out what may be asked for next while this one plays, so that nobody waits for it: the child of what is kept, and the next song. */
 async function ahead() {
-  if (!numbered(at.name)) return;
   const { name } = at, all = [child(), Number(many(at.number)[0]) + 1].filter(Boolean);
   for (const number of all) await fetched(`${name}/${number}`).catch(() => {});
 }
@@ -358,7 +354,7 @@ addEventListener("keydown", (e) => {
   if (!e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.code === "KeyP") { e.preventDefault(); if (!by("play").disabled) play(); }
   if (e.code === "KeyV") { e.preventDefault(); view(); }
-  if (e.code === "KeyN" && !by("next").disabled) { e.preventDefault(); next(); }
+  if (e.code === "KeyN") { e.preventDefault(); next(); }
 });
 
 for (const { file } of SONGS) {

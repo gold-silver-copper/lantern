@@ -1,4 +1,4 @@
-// A whole song by hand. Change a character: it is heard from the next bar.
+// A whole song by hand, for the browser's tests to type into the page and to change.
 import { song, notes, chords, hits, tape, join, rest } from "../music/index.js";
 import { cut, hush, sings } from "../music/cut.js";
 import { bell, drums, pad, reese } from "../players/index.js";

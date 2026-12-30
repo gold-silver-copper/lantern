@@ -13,8 +13,10 @@ const LOOKS = {
   "dungeon-synth": { ground: ["#0f0d08", "#1d1910"], inks: ["#f0d9a0", "#d99a4e", "#a8b56a", "#c7a3d1", "#8fb8a8", "#e8c9b0", "#b98a6a", "#9da7c9"] },
   baroque: { ground: ["#120b0c", "#221516"], inks: ["#f3dfc0", "#e0a458", "#d97a6c", "#9fbf9a", "#c9b3e6", "#e8c7a0", "#a9c4d6", "#d8a0b0"] },
   "witch-house": { ground: ["#0a0a10", "#15151f"], inks: ["#e6e6f2", "#c58cff", "#7de3d1", "#f27aa8", "#8f9cff", "#d6d0a0", "#a3b0c9", "#ff9d7a"] },
-  living: { ground: ["#0a110c", "#142018"], inks: ["#e4f0dc", "#8fd66a", "#ffd166", "#6fc7d9", "#f2919b", "#b7a6ff", "#d9e88a", "#9fc0a8"] },
+  witchstep: { ground: ["#070b15", "#161328"], inks: ["#f0e4fc", "#66cddd", "#b8a0ff", "#ff89a3", "#83adff", "#b5ebd6", "#cf9bc5", "#efbd90"] },
+  witchbreak: { ground: ["#090e11", "#172126"], inks: ["#dce6db", "#a778af", "#81e5df", "#ffc98c", "#9da9df", "#d68da9", "#99c6a3", "#e2a690"] },
   thall: { ground: ["#100e0d", "#1d1816"], inks: ["#ece2d6", "#ff7c4c", "#ffbd70", "#e06a58", "#d59a80", "#a6d9e8", "#f3e4b8", "#8fb3c4"] },
+  breakstep: { ground: ["#0c0d0a", "#191b14"], inks: ["#f2ead0", "#ffb000", "#6fd0c0", "#e8743b", "#c9d86a", "#8fa8b8", "#f0c9a0", "#a89f8c"] },
 };
 export const look = (name) => LOOKS[name] ?? LOOKS.breakcore;
 
