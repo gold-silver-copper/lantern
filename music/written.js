@@ -648,7 +648,7 @@ export function written(song) {
   const playing = names.filter((who) => jobs.some((job) => job.who === who)), cast = playing.map((who) => [who, player(who, song.players[who])]);
   const called = [...new Set(cast.map(([, text]) => /(\w+)\(/.exec(text)[1]))], fixed = new Set([...TAKEN, ...called]), taken = new Set(fixed);
   // How a line came to be what it is, where the song knows it: the rule that did it, and the whole of what was done.
-  const grown = new Map((song.book?.lives ?? []).map((x) => ({ ...x, line: x.line.events ? x.line : x.line.line })).filter(({ line }) => line?.events.length).map(({ rule, term, line }) => { const tree = spelled(term); return [shapeOf(line), `${rule.name}${tree.length < 90 ? `: ${tree}` : ""}`]; }));
+  const grown = new Map((song.book?.lives ?? []).map((x) => ({ ...x, line: x.line.events ? x.line : x.line.line })).filter(({ line }) => line?.events.length).map(({ rule, term, line }) => { const tree = spelled(term); return [shapeOf(line), `${rule.name}${rule.name.length + tree.length < 80 ? `: ${tree}` : ""}`]; }));
   const text = (node) => node.name ?? node.code(...node.kids.map(text)), named = [];
   for (const node of order) if (stands(node)) {
     const base = fixed.has(node.who) ? `${node.who}Line` : node.who;

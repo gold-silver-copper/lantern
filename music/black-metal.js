@@ -12,6 +12,7 @@ import { beneath, harmonise, numbered } from "./counterpoint.js";
 import { grown, unlike } from "./grow.js";
 import { plaint, sour } from "./heavy.js";
 import { Phrase, chordAt, hits, noted, onto, stack } from "./phrase.js";
+import { forget, lived as wroteDown, ownRules } from "./rules.js";
 import { mod, q } from "./time.js";
 
 /** Every line is so many bars, but the feet's, which are two. */
@@ -178,10 +179,12 @@ export const BEATS = [
   { name: "it blasts", from: "?x", to: ["blasts", "?x"] },
   { name: "it hammers", from: "?x", to: ["hammers", "?x"] },
 ];
-/** At the turn one rule is born: a bar comes back, and with it comes what this song has done most. */
-export function born(habits) {
-  const most = WEARS.reduce((a, b) => ((habits.get(b.name) ?? 0) > (habits.get(a.name) ?? 0) ? b : a));
-  return { name: `a bar is remembered, and ${most.name}`, from: "?x", to: most.to.map((x) => (x === "?x" ? REMEMBERS.to : x)), weight: 1.8 };
+/** At the turn one rule is born, if there is what it is made of: a bar comes back, and with it comes what this song has done most. */
+export function born(habits, wears, [remembers]) {
+  const whole = wears.filter((r) => Array.isArray(r.to));
+  if (!whole.length || !remembers?.to) return [];
+  const most = whole.reduce((a, b) => ((habits.get(b.name) ?? 0) > (habits.get(a.name) ?? 0) ? b : a));
+  return [{ name: `a bar is remembered, and ${most.name}`, from: "?x", to: most.to.map((x) => (x === "?x" ? remembers.to : x)), weight: 1.8, voice: most.voice }];
 }
 
 // ---- Critics ----
@@ -365,7 +368,7 @@ export function unheard(first, lines, len, meter, least) {
  * The whole life: `{ kind, nature, meter, bpm, key, tonic, mode, first, last, home, scenes, habits, learnt }`.
  * Each scene has `passes`, eight bars each: `{ tune, second, way, beat, lost, by }`.
  */
-function lived(rand) {
+function lived(rand, goBy) {
   const kind = rand.pick(Object.keys(NATURES)), nature = NATURES[kind], raw = kind === "raw", meter = rand.pick(nature.meters), bpm = rand.int(...nature.bpm);
   const tonic = rand.pick("d", "e", "f", "f#", "g", "a", "c#"), mode = rand.pick(nature.keys), key = `${tonic} ${mode}`, wrong = sour(key);
   const scenes = formed(rand, kind, { meter, bpm, slow: nature.slow });
@@ -381,16 +384,17 @@ function lived(rand) {
 
   // ---- What it goes by ----
   const habits = new Map(nature.loves.map((name) => [name, 4])), learnt = { tune: [], second: [], ground: [], beat: [] };
-  const MOVES = { tune: moves(meter), second: moves(meter), ground: groundMoves(wrong), beat: beatMoves(meter) }, tunes = { rules: WEARS };
+  const MOVES = { tune: moves(meter), second: moves(meter), ground: groundMoves(wrong), beat: beatMoves(meter) }, tunes = { rules: goBy.wears };
   // What has been done over and over is left alone for a while.
   const often = new Map(), fresh = (rules) => rules.filter((x) => (often.get(x.name) ?? 0) < 3), storms = [];
   const full = first.events.length / BARS, ends = Math.min(4.2, full * rand.between(1, 1.35)), left = scenes.filter((s) => s.act === "WEAR"), right = scenes.filter((s) => s.act === "GROW");
   const passes = (all) => sum(all.map((s) => s.bars / BARS)), wears = rushing(rand.int(9, 13), passes(left), 6), grows = rushing(rand.int(15, 20), passes(right), 8);
   /** One of the voices rewritten so many times, about so far each time. */
   const goes = (voice, many, { rules, good, env = {}, far = 0.07, near = [0.01, 0.4], tries = 8, most = 1 }) => {
-    const all = grown(rand, "now", { env: { now: now[voice], ...env }, way: way(now.ground), moves: MOVES[voice], rules, many: many + 1, near, reach: far * many, good, tries, habits, learnt: learnt[voice] });
+    const all = grown(rand, "now", { env: { now: now[voice], ...env }, way: way(now.ground), moves: MOVES[voice], rules, many: many + 1, near, reach: far * many, good, tries, habits, learnt: learnt[voice], quiet: true });
     // (No further than can be followed: what would be too much at once stops where it still is not.)
     const kept = all.slice(0, 1 + all.findLastIndex((x) => unlike(x.line, all[0].line) <= most));
+    for (const x of kept) if (x.rule) wroteDown(rand, x);
     now = { ...now, [voice]: kept.at(-1).line };
     return kept.flatMap((x) => (x.by ? [x.by] : []));
   };
@@ -400,14 +404,14 @@ function lived(rand) {
     for (const [name, n] of often) often.set(name, n / 2);
     for (const name of by) often.set(name, (often.get(name) ?? 0) + 1);
     if (many) {
-      goes("ground", 1, { rules: GROUND, env: { first: ground }, far: 0.05, good: (x) => footing(x, now.tune, meter) });
+      goes("ground", 1, { rules: goBy.ground, env: { first: ground }, far: 0.05, good: (x) => footing(x, now.tune, meter) });
       const under = way(now.ground), busy = 0.7 * wants + 0.4;
       // While one guitar finds something new the other finds the old again.
-      if (recalls) goes("second", recalls, { rules: [REMEMBERS], env: { first }, far: 0.1, near: [0.001, 0.4], good: (x) => 2 * concord(x, now.tune, meter) - 8 * unlike(x, first) });
-      else goes("second", Math.min(3, many), { rules: [...WEARS, ...GROWS], env: { first }, good: (x) => 0.6 * aching(x, { way: under, meter, wants: busy, middle: nature.middle - 3 }) + 5 * concord(x, now.tune, meter) - 2 * (unlike(x, now.tune) < 0.3) });
+      if (recalls) goes("second", recalls, { rules: goBy.remembers, env: { first }, far: 0.1, near: [0.001, 0.4], good: (x) => 2 * concord(x, now.tune, meter) - 8 * unlike(x, first) });
+      else goes("second", Math.min(3, many), { rules: goBy.second, env: { first }, good: (x) => 0.6 * aching(x, { way: under, meter, wants: busy, middle: nature.middle - 3 }) + 5 * concord(x, now.tune, meter) - 2 * (unlike(x, now.tune) < 0.3) });
     }
     // (He has further to go between a walk and a storm than any tune.)
-    for (let i = 0; strokes && i < 4 && (i === 0 || Math.abs(now.beat.events.length / now.beat.len - strokes) > 0.9); i++) goes("beat", 1, { rules: BEATS, env: { tune: now.tune }, far: 0.3, near: [0.02, 0.8], good: (x) => pounding(x, strokes) + 3 * Math.min(0.5, ...storms.map((b) => unlike(x, b))) });
+    for (let i = 0; strokes && i < 4 && (i === 0 || Math.abs(now.beat.events.length / now.beat.len - strokes) > 0.9); i++) goes("beat", 1, { rules: goBy.beats, env: { tune: now.tune }, far: 0.3, near: [0.02, 0.8], good: (x) => pounding(x, strokes) + 3 * Math.min(0.5, ...storms.map((b) => unlike(x, b))) });
     if (strokes > 4) storms.push(now.beat);
     return { ...now, way: way(now.ground), lost: lost(first, now.tune), first, by };
   };
@@ -420,7 +424,7 @@ function lived(rand) {
     if (act === "RUIN" && !turned) {
       // It breaks: three at once, or more if it had little time to wear; and then the rules themselves are others.
       const broken = turn(wears.length < 3 ? 5 : 3, thinnest, strokes);
-      tunes.rules = [...GROWS, born(habits)];
+      tunes.rules = [...goBy.grows, ...born(habits, goBy.wears, goBy.remembers)];
       learnt.second.length = 0;
       often.clear();
       // (Of what it learnt while it wore it keeps the last.)
@@ -452,8 +456,10 @@ function lived(rand) {
 export const arrived = ({ first, last, scenes }) => unlike(first, last) > 0.4 && last.events.length > scenes.find((s) => s.act === "RUIN").passes[0].tune.events.length + 3;
 /** A life that got somewhere: one that did not is lived again, with another chance. */
 export function life(rand) {
-  let it = lived(rand);
-  for (let again = 1; again < 6 && !arrived(it); again++) it = lived(rand.fork(`again ${again}`));
+  const asks = { "tune, while it wears": ["wears", WEARS], "tune, once it is broken": ["grows", GROWS], "second guitar": ["second", [...WEARS, ...GROWS]], "second guitar, when it remembers": ["remembers", [REMEMBERS]], ground: ["ground", GROUND], drums: ["beats", BEATS] };
+  const by = Object.fromEntries(Object.entries(asks).map(([who, [name, rules]]) => [name, ownRules(rand, who, () => rules)]));
+  let it = lived(rand, by);
+  for (let again = 1; again < 6 && !arrived(it); again++) { forget(rand); it = lived(rand.fork(`again ${again}`), by); }
   return it;
 }
 
