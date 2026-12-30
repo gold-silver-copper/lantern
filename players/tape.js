@@ -134,6 +134,15 @@ class Sitter {
 
 /** Seconds of a tape's end that are played before its beginning, unkept, so that it loops; frames over which a player's end becomes those; and the most of him recorded at a time. */
 const ROUND = 3, SEAM = 480, PIECE = 4800;
+/** What was played just before a tape's beginning takes over at its end: a held note never stands twice alike, and there would be a step. `x` are the `n` samples from `at` on, and `last` those that are kept for it. */
+function closes(last, x, at, n, len) {
+  const many = last.length;
+  for (let i = 0; i < n; i++) {
+    const k = at + i < 0 ? at + i + many : at + i - len + many;
+    if (k < 0) continue;
+    if (at < 0) last[k] = x[i]; else x[i] += ((last[k] - x[i]) * (k + 1)) / (many + 1);
+  }
+}
 /** A tape's sound: its line, recorded a stroke at a time and no further than somebody asks for. (What is recorded is the same, whoever asks and when.) */
 class Reel {
   constructor(tape, songBpm, rate, kitOf) {
@@ -189,17 +198,94 @@ class Reel {
     this.level = level;
     // (Its small room was on both sides of it.)
     front.run(L, R, n);
-    if (seam) [L, R].forEach((x, side) => {
-      // What was played just before the beginning takes over at the end: a held note never stands twice alike, and there would be a step.
-      const last = seam[side], many = last.length;
-      for (let i = 0; i < n; i++) {
-        const k = at + i < 0 ? at + i + many : at + i - len + many;
-        if (k < 0) continue;
-        if (at < 0) last[k] = x[i]; else x[i] += ((last[k] - x[i]) * (k + 1)) / (many + 1);
-      }
-    });
+    if (seam) [L, R].forEach((x, side) => closes(seam[side], x, at, n, len));
     if (at >= 0) { sides[0].set(L, at); sides[1].set(R, at); }
     this.at = at + n;
+  }
+}
+
+/** How a machine's speed strays: how often a second, by how much of itself when all is worn. A reel that is not quite round, a belt, and a capstan that is not either. */
+const STRAYS = [[0.6, 0.0025], [2.3, 0.0008], [7.5, 0.001]];
+/**
+ * A copy: one machine plays its cuts and another records them, over a wire and, for so much of it as `room` says, over a loudspeaker
+ * and a microphone. The loss is in the sound, so a copy of the copy has it twice, and each has its own. `worn` is how far gone the
+ * second machine and its tape are; with nothing worn and no room it is what it was made of, sample for sample. (All of it
+ * is made before any is heard: who copies watches the needle, and lets it go on as loud as it came.)
+ */
+class Copy {
+  constructor(tape, songBpm, rate, kitOf) {
+    this.bpm = tape.bpm ?? songBpm; this.perBeat = (60 / this.bpm) * rate; this.len = Math.round(Number(tape.beat.len) * this.perBeat);
+    this.going = () => this.made(tape, rate, kitOf);
+  }
+  /** Goes on with it for a little. Whether there is more to do. */
+  more() {
+    if (!this.going) return false;
+    if (typeof this.going === "function") this.going = this.going();
+    if (this.going.next().done) this.going = null;
+    return !!this.going;
+  }
+  *made({ events, worn, room, copy }, rate, kitOf) {
+    const { len } = this, tapes = new Tapes({ rate, bpm: this.bpm }, kitOf);
+    // ---- The first machine ----
+    // (Three times round: so the last cut knows what the first one is, and one that goes on into it is no cut.)
+    const [before, now, after] = [0, 1, 2].map((k) => events.map((e) => ({ ...e, f: e.f + k * len })));
+    for (const job of tapes.ready([...before, ...now, ...after], len)) while (job.make()) yield;
+    const dry = pair(len);
+    for (let at = 0, next = 0; at < len; yield) {
+      while (now[next]?.f <= at + len) tapes.note(now[next++]);
+      const to = Math.min(len, at + PIECE, (now[next]?.f ?? Infinity) - len);
+      tapes.run(...dry, at, to); at = to;
+    }
+    // (As a loop, with a sample before it and three after, to be read between.)
+    const loops = dry.map((x) => { const y = new Float32Array(len + 4); y.set(x, 1); y[0] = x[len - 1]; for (let i = 0; i < 3; i++) y[len + 1 + i] = x[i % len]; return y; });
+    // ---- The second ----
+    const luck = new Noise(31 * copy + 5), die = () => 0.5 + 0.5 * luck.next();
+    for (let i = 0; i < 4; i++) die();
+    // How far off its place the tape is, in samples: each of those that stray goes round some whole times, or the loop would not close. It sets out from its place.
+    const strays = STRAYS.map(([often, much]) => { const turns = Math.max(1, Math.round((often * (0.8 + 0.4 * die()) * len) / rate)), from = die(); return { turns: turns / len, from, by: (worn * much * len) / (2 * Math.PI * turns), first: sine(from) }; });
+    // Where the coating has come off, the tape lifts from the head for some hundredths of a second: it is softer, and its top is gone.
+    const lost = new Float32Array(len);
+    for (let left = Math.floor((0.4 * worn * worn * len) / rate + die()) * (worn > 0); left > 0; left--) {
+      const long = Math.round((0.012 + 0.05 * die()) * rate), at = Math.floor(die() * Math.max(0, len - long)), deep = 0.3 + 0.4 * die();
+      for (let i = 0; i < long && at + i < len; i++) lost[at + i] = Math.max(lost[at + i], deep * (0.5 - 0.5 * sine(i / long + 0.25)));
+    }
+    const small = room ? new Room(rate, 0.42, 0.35, 0.34) : null, sides = pair(len + 2), seam = pair(Math.min(SEAM, len));
+    const ears = [0, 1].map((side) => ({ hiss: new Noise(100 * copy + side + 1), top: new Svf(rate, 18500 - 9500 * worn, 0.7), low: 0 })), under = 1 - keep(1 / (2 * Math.PI * 2500), rate);
+    let [came, went] = [0, 0];
+    // (A second of its end goes before its beginning, unkept: so what rings is there.)
+    for (let at = -rate; at < len; yield) {
+      const n = Math.min(PIECE, (at < 0 ? 0 : len) - at), all = pair(n), wet = pair(n);
+      for (let i = 0; i < n; i++) {
+        let p = at + i;
+        for (const { turns, from, by, first } of strays) p += by * (sine(from + turns * (at + i)) - first);
+        p = ((p % len) + len) % len;
+        const k = p | 0;
+        all[0][i] = between(loops[0], k + 1, p - k); all[1][i] = between(loops[1], k + 1, p - k);
+      }
+      small?.run(...all, ...wet, 0, n);
+      all.forEach((x, side) => {
+        const ear = ears[side], { hiss, top } = ear;
+        for (let i = 0; i < n; i++) {
+          let y = x[i] + wet[side][i] * room;
+          if (worn) {
+            // What is loud fills the tape, and comes back rounder; under it all is the grain of the coating.
+            y = soft(y * worn) / worn + hiss.next() * 0.0015 * worn;
+            // A head that is worn has a wide gap, and stands a little crooked: the top goes first.
+            y = top.run(y);
+            const gone = lost[(((at + i) % len) + len) % len];
+            ear.low += (y - ear.low) * under;
+            if (gone) y = ear.low * (1 - gone) + (y - ear.low) * (1 - Math.min(1, 1.6 * gone));
+          }
+          x[i] = y;
+        }
+        closes(seam[side], x, at, n, len);
+        if (at >= 0) { sides[side].set(x, at); for (let i = 0; i < n; i++) { came += dry[side][at + i] ** 2; went += sides[side][at + i] ** 2; } }
+      });
+      at += n;
+    }
+    const gain = came && went ? Math.sqrt(came / went) : 1;
+    for (const x of sides) { for (let i = 0; i < len; i++) x[i] *= gain; x[len] = x[0]; }
+    this.sides = sides;
   }
 }
 
@@ -220,8 +306,8 @@ export class Tapes {
     Object.assign(this, { rate, bpm, kitOf, perBeat: (60 / bpm) * rate, clock: new Clock({ rate, bpm, clock }), reels: new Map(), joins: new Map(), playing: [] });
   }
   reel(tape) {
-    const { reels, bpm, rate, kitOf } = this, make = () => new Reel(tape, bpm, rate, kitOf);
-    if (!reels.has(tape)) reels.set(tape, tape.print ? shelved(`${rate}/${bpm}/${tape.print}`, make) : make());
+    const { reels, bpm, rate, kitOf } = this, make = () => new (tape.copy ? Copy : Reel)(tape, bpm, rate, kitOf);
+    if (!reels.has(tape)) reels.set(tape, tape.print ? shelved(`${rate}/${tape.print}`, make) : make());
     return reels.get(tape);
   }
   /** How a cut is played: from which sample, how fast, how much of it goes by (`whole`, in frames of a song that keeps its pace), for how long there is tape, and up to which sample it is heard. */

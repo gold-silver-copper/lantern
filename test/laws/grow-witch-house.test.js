@@ -1,11 +1,13 @@
 // Tapes that are copied from their copies, what is born of the last, and spells that grow.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hits, join, notes, random, rest, unlike } from "../../music/index.js";
+import { hits, join, notes, random, rest, tape, unlike } from "../../music/index.js";
 import { made } from "../../music/grow.js";
 import { ground, omen } from "../../music/old.js";
-import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, kinship, lost, roomFor, rubs, scar, silences, spell, stands, stuckness, words } from "../../music/witch-house.js";
-import { perform, readKey, write } from "../../music/song.js";
+import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, inGaps, kinship, lost, roomFor, rubs, scar, silences, spell, splicer, stands, stuckness, words } from "../../music/witch-house.js";
+import { perform, pitch, readKey, write } from "../../music/song.js";
+import { asked } from "../../players/dsp.js";
+import { heard, rms } from "./heard.js";
 import witchHouse, { character } from "../../songs/witch-house.js";
 
 const seed = notes`1:1 2:1 1:2 | 2:1 3:1 5:2 | 1:1 2:1 1:2 | 1:3 -:1`, wear = (term) => made(term, { env: { tune: seed }, moves: WEAR });
@@ -122,6 +124,72 @@ test("each word of a spell begins with the whole word before it, and is longer",
 
 const SONGS = Array.from({ length: 100 }, (_, i) => { const made = write(witchHouse, `witch-house/${i + 1}`); return { n: i + 1, players: made.players, sections: [...made.form()], score: perform(made) }; });
 
+test("a clash counts only on a beat under both notes, including a held upbeat", () => {
+  const a = notes("-:1/2 2:3/2 5:2"), b = notes("1:4");
+  assert.equal(rubs(a, b), 1 / 3);
+  assert.equal(rubs(b, a), 1 / 3);
+});
+
+test("the wounds cut the sound that was there, down to a note halfway through a splice", () => {
+  const print = tape(seed, SONGS[0].players.hook), cut = splicer(print, readKey("d minor"));
+  const bar = (term) => cut(term).slice(4, 8).events;
+  assert.deepEqual(bar(["hole", "tune", 4, 4]), []);
+  assert.deepEqual(bar(["stuck", "tune", 1, 2, 1]).map((e) => e.from), [4, 5, 4, 5]);
+  assert.deepEqual(bar(["wrong", "tune", 1]).map((e) => [e.from, e.rev]), [[6, true], [5, true], [4, true]]);
+  assert.equal(bar(["skips", "tune", 6, 1]).at(-1).from, 8);
+  assert.equal(cut(["skips", "tune", 6, 1]).events.find((e) => e.at.is(6)).from, 7);
+  assert.ok(bar(["sinks", "tune", 1, 1]).at(-1).rate < 1);
+  assert.deepEqual(cut(["drags", "tune"]).skip(8).events.map((e) => [e.from, e.slow]), [[8, 2], [9, 2], [10, 2]]);
+});
+
+const original = (reel) => reel?.copy ? original(reel.events[0].tape) : reel;
+
+test("one print of the opening, less top each pass, then a living voice", () => {
+  for (const { n, sections, score, players } of SONGS) {
+    const copies = sections.filter((s) => s.tune), cuts = score.events.filter((e) => score.players[e.p] === "tune");
+    assert.ok(copies.length >= 3 && cuts.length, `song ${n}: no copies`);
+    const reel = original(cuts[0].tape);
+    assert.ok(cuts.every((e) => original(e.tape) === reel), `song ${n}: another print`);
+    assert.equal(reel.player, players.hook);
+    assert.deepEqual(reel.beat, sections[0].hook.plain());
+    const rolls = new Map();
+    const count = (t) => {
+      if (!t || rolls.has(t.print)) return;
+      rolls.set(t.print, t.beat.len * 60 / t.bpm);
+      if (t.copy) for (const cut of t.events) count(cut.tape);
+    };
+    for (const e of score.events) count(e.tape);
+    const seconds = [...rolls.values()].reduce((a, b) => a + b, 0);
+    assert.ok(Math.max(...rolls.values()) <= 60 && seconds < 240 && seconds * score.rate * 8 <= 64e6, `song ${n}: ${seconds} seconds of tape`);
+    const holes = sections[0].name === "vespers";
+    let top = 1, age = 0, previous;
+    for (const s of copies) {
+      const [a, b] = s.sweep.tune;
+      assert.ok(a <= top && b < a && b > 0, `song ${n}, ${s.name}: ${a} to ${b}`);
+      top = b;
+      for (const part of s.tune.bars(16)) {
+        age++;
+        if (!part.events.length) continue;
+        const roll = part.events[0].tape;
+        assert.ok(part.events.every((e) => e.tape === roll));
+        if (holes) {
+          assert.ok(!roll.copy && part.events.every((e) => e.crush === 2 + age));
+          continue;
+        }
+        assert.equal(roll.copy, Math.min(age, 6), `song ${n}: wrong generation`);
+        assert.ok(roll.worn > 0 && part.events.every((e) => !e.crush));
+        if (age > 1 && age <= 6 && previous?.copy === age - 1) assert.equal(roll.beat.events[0].tape, previous);
+        previous = roll;
+      }
+      if (s.name === "it stops") assert.ok(s.gap >= 2 && !s.bed);
+    }
+    const child = sections.find((s) => s.heat === 0.9 || s.heat === 0.88);
+    assert.ok(child && !child.tune && (child.born ?? child.guest).events.every((e) => !e.tape && e.degree !== undefined), `song ${n}: not born live`);
+    const home = sections.findLast((s) => s.heat === 1), voice = home.born ?? home.she ?? home.all;
+    assert.ok(!home.tune && voice.events.some((e) => e.degree !== undefined && !e.tape), `song ${n}: no live return`);
+  }
+});
+
 test("each character gets a turn, never twice running", () => {
   const seen = new Set();
   let last;
@@ -133,6 +201,34 @@ test("each character gets a turn, never twice running", () => {
     seen.add(c.name);
     last = c.name;
     if (n % 12 === 0) { assert.equal(seen.size, 12); seen.clear(); }
+  }
+});
+
+test("a throat stays in speaking range, on the reel and off it", () => {
+  const voices = new Map();
+  for (const { n, players, score } of SONGS) {
+    for (const e of score.events) {
+      const who = score.players[e.p], reel = original(e.tape), player = reel?.player ?? players[who], { name, given } = asked.get(player.make);
+      if (!["voice", "witch"].includes(name) && !(name === "strange" && given[0].on === "throat")) continue;
+      const note = reel?.beat.events.findLast((x) => x.at <= e.from);
+      const midi = note ? pitch(readKey(score.key), note.degree, player.octave + (note.oct ?? 0)) + 12 * Math.log2(e.rate) : e.midi;
+      assert.ok(midi >= 50 - 1e-6 && midi <= 71 + 1e-6, `song ${n}, ${who}: ${midi}`);
+      if (note) assert.ok(reel.events.every((x) => x.midi >= 50 && x.midi <= 71));
+      voices.set(`${name}/${JSON.stringify(given)}`, player);
+    }
+  }
+  assert.ok(voices.size > 1);
+  for (const [name, player] of voices) {
+    // A plucked string rings in its box. It is not the singers whose vowels must stay level.
+    const limit = asked.get(player.make).name === "strange" ? 9 : 6;
+    const levels = Array.from({ length: 22 }, (_, i) => {
+      const [x] = heard(player, [{ midi: 50 + i }], 0.8);
+      return 20 * Math.log10(rms(x, 0.1, 0.8));
+    });
+    for (const [i, level] of levels.entries()) {
+      const near = levels.filter((_, j) => j !== i && Math.abs(j - i) <= 3);
+      assert.ok(level - mean(near) <= limit, `${name} at ${50 + i}: ${(level - mean(near)).toFixed(1)} dB above its neighbours`);
+    }
   }
 });
 

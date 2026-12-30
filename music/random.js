@@ -8,6 +8,15 @@ function hash(text) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+/** A short name for a long text: the same for the same, and as good as never for two (53 bits of it). */
+export function mark(text) {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (b & 2097151) + (a >>> 0)).toString(36);
+}
+
 /** `rand()` is 0..1; the rest are drawn from it. `seed` is what it was made of. `book` is what a song is written down in while it is thought of (`notebook` in rules.js): every fork has it too. */
 export function random(seed, book = null) {
   const name = String(seed);

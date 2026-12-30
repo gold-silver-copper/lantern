@@ -12,7 +12,7 @@ import { swell } from "./club.js";
 import { cut } from "./cut.js";
 import { follows, strokes } from "./heavy.js";
 import { Phrase, hits, inBars, join, rest, riff, soundsAt, stack, tape } from "./phrase.js";
-import { random } from "./random.js";
+import { mark, random } from "./random.js";
 import { spelled } from "./grow.js";
 import { remark } from "./rules.js";
 import { q } from "./time.js";
@@ -64,7 +64,7 @@ const said = (e, ...names) => names.map((k) => (e[k] ? `${k}${e[k] === true ? ""
 const drawn = (how) => (how ? JSON.stringify(Object.entries(how).sort()) : "");
 const pointsOf = (e) => Object.fromEntries(Object.entries(e.how).map(([name, { points }]) => [name, points]));
 const cents = (e) => Math.round(1200 * Math.log2(e.rate ?? 1));
-const reelOf = once((reel) => `${keyOf(reel.beat)}/${reel.kit ?? `${player("a tape", reel.player)}/${reel.key}/${reel.over && keyOf(harmony(reel.over))}`}/${reel.bpm}/${reel.worn}/${reel.room}`);
+const reelOf = once((reel) => mark(`${keyOf(reel.beat)}/${reel.kit ?? `${player("a tape", reel.player)}/${reel.key}/${reel.over && keyOf(harmony(reel.over))}`}/${reel.bpm}/${reel.worn}/${reel.room}`));
 /** What a chord turns of its key, as it is written: `(#7)`. */
 const turned = ({ turns }) => (turns ? `(${Object.entries(turns).map(([step, by]) => `${by > 0 ? "#" : "b"}${step}`).join("")})` : "");
 /** Whether some chord of the song that is written turns its key: then a note goes with it, and one on an open string (`semis` nought) does not. */
