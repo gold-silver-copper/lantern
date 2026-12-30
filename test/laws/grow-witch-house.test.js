@@ -136,25 +136,44 @@ test("the wounds cut the sound that was there, down to a note halfway through a 
   assert.deepEqual(cut(["drags", "tune"]).skip(8).events.map((e) => [e.from, e.slow]), [[8, 2], [9, 2], [10, 2]]);
 });
 
+const original = (reel) => reel?.copy ? original(reel.events[0].tape) : reel;
+
 test("one print of the opening, less top each pass, then a living voice", () => {
   for (const { n, sections, score, players } of SONGS) {
     const copies = sections.filter((s) => s.tune), cuts = score.events.filter((e) => score.players[e.p] === "tune");
     assert.ok(copies.length >= 3 && cuts.length, `song ${n}: no copies`);
-    const reel = cuts[0].tape;
-    assert.ok(cuts.every((e) => e.tape === reel), `song ${n}: another print`);
+    const reel = original(cuts[0].tape);
+    assert.ok(cuts.every((e) => original(e.tape) === reel), `song ${n}: another print`);
     assert.equal(reel.player, players.hook);
     assert.deepEqual(reel.beat, sections[0].hook.plain());
-    assert.ok(reel.beat.len * 60 / score.bpm <= 60);
-    let top = 1, step = 0;
+    const rolls = new Map();
+    const count = (t) => {
+      if (!t || rolls.has(t.print)) return;
+      rolls.set(t.print, t.beat.len * 60 / t.bpm);
+      if (t.copy) for (const cut of t.events) count(cut.tape);
+    };
+    for (const e of score.events) count(e.tape);
+    const seconds = [...rolls.values()].reduce((a, b) => a + b, 0);
+    assert.ok(Math.max(...rolls.values()) <= 60 && seconds < 240 && seconds * score.rate * 8 < 60e6, `song ${n}: ${seconds} seconds of tape`);
+    const holes = sections[0].name === "vespers";
+    let top = 1, age = 0, previous;
     for (const s of copies) {
       const [a, b] = s.sweep.tune;
       assert.ok(a <= top && b < a && b > 0, `song ${n}, ${s.name}: ${a} to ${b}`);
       top = b;
       for (const part of s.tune.bars(16)) {
+        age++;
         if (!part.events.length) continue;
-        const stair = part.events[0].crush;
-        assert.ok(stair > step && part.events.every((e) => e.crush === stair), `song ${n}: ${step} then ${stair}`);
-        step = stair;
+        const roll = part.events[0].tape;
+        assert.ok(part.events.every((e) => e.tape === roll));
+        if (holes) {
+          assert.ok(!roll.copy && part.events.every((e) => e.crush === 2 + age));
+          continue;
+        }
+        assert.equal(roll.copy, Math.min(age, 6), `song ${n}: wrong generation`);
+        assert.ok(roll.worn > 0 && part.events.every((e) => !e.crush));
+        if (age > 1 && age <= 6 && previous?.copy === age - 1) assert.equal(roll.beat.events[0].tape, previous);
+        previous = roll;
       }
       if (s.name === "it stops") assert.ok(s.gap >= 2 && !s.bed);
     }
@@ -183,24 +202,26 @@ test("a throat stays in speaking range, on the reel and off it", () => {
   const voices = new Map();
   for (const { n, players, score } of SONGS) {
     for (const e of score.events) {
-      const who = score.players[e.p], player = e.tape?.player ?? players[who], { name, given } = asked.get(player.make);
+      const who = score.players[e.p], reel = original(e.tape), player = reel?.player ?? players[who], { name, given } = asked.get(player.make);
       if (!["voice", "witch"].includes(name) && !(name === "strange" && given[0].on === "throat")) continue;
-      const note = e.tape?.beat.events.findLast((x) => x.at <= e.from);
+      const note = reel?.beat.events.findLast((x) => x.at <= e.from);
       const midi = note ? pitch(readKey(score.key), note.degree, player.octave + (note.oct ?? 0)) + 12 * Math.log2(e.rate) : e.midi;
       assert.ok(midi >= 50 - 1e-6 && midi <= 71 + 1e-6, `song ${n}, ${who}: ${midi}`);
-      if (note) assert.ok(e.tape.events.every((x) => x.midi >= 50 && x.midi <= 71));
+      if (note) assert.ok(reel.events.every((x) => x.midi >= 50 && x.midi <= 71));
       voices.set(`${name}/${JSON.stringify(given)}`, player);
     }
   }
   assert.ok(voices.size > 1);
   for (const [name, player] of voices) {
+    // A plucked string rings in its box. It is not the singers whose vowels must stay level.
+    const limit = asked.get(player.make).name === "strange" ? 9 : 6;
     const levels = Array.from({ length: 22 }, (_, i) => {
       const [x] = heard(player, [{ midi: 50 + i }], 0.8);
       return 20 * Math.log10(rms(x, 0.1, 0.8));
     });
     for (const [i, level] of levels.entries()) {
       const near = levels.filter((_, j) => j !== i && Math.abs(j - i) <= 3);
-      assert.ok(level - mean(near) <= 6, `${name} at ${50 + i}: ${(level - mean(near)).toFixed(1)} dB above its neighbours`);
+      assert.ok(level - mean(near) <= limit, `${name} at ${50 + i}: ${(level - mean(near)).toFixed(1)} dB above its neighbours`);
     }
   }
 });

@@ -330,20 +330,20 @@ function arranged(scene, c, key, players, home) {
   return out;
 }
 
-// Semitones lost per pass, samples to a stair, and dirt already on the first print.
+// Semitones lost per pass, wear in the copying machine and dirt on the first print.
 const STOCK = {
-  "ice rink": { fall: 0.04, step: 1, worn: 0.55 },
-  vespers: { fall: 0, step: 1, worn: 0.42, beside: 0.35 },
-  "cigarette burns": { fall: 0.25, step: 2, worn: 0.8 },
-  "crushing plant": { fall: 0.06, step: 3, worn: 1 },
-  "lip reading": { fall: 0, step: 1, worn: 0.65 },
-  "red balloons": { fall: 0.15, step: 2, worn: 0.75 },
-  "back of the bus": { fall: 0.2, step: 2, worn: 0.95 },
-  "black pennants": { fall: 0.02, step: 2, worn: 0.5, beside: 0.3 },
-  negative: { fall: 0, step: 3, worn: 1 },
-  "three knots": { fall: 0.03, step: 2, worn: 0.7 },
-  floodlit: { fall: 0.08, step: 2, worn: 0.9 },
-  "last ferry": { fall: 0.22, step: 1, worn: 0.68 },
+  "ice rink": { fall: 0.04, wear: 0.35, worn: 0.55 },
+  vespers: { fall: 0, worn: 0.42, beside: 0.35 },
+  "cigarette burns": { fall: 0.25, wear: 0.65, worn: 0.8 },
+  "crushing plant": { fall: 0.06, wear: 0.95, worn: 1 },
+  "lip reading": { fall: 0, wear: 0.35, worn: 0.65 },
+  "red balloons": { fall: 0.15, wear: 0.65, worn: 0.75 },
+  "back of the bus": { fall: 0.2, wear: 0.65, worn: 0.95 },
+  "black pennants": { fall: 0.02, wear: 0.65, worn: 0.5, beside: 0.3 },
+  negative: { fall: 0, wear: 0.95, worn: 1 },
+  "three knots": { fall: 0.03, wear: 0.65, worn: 0.7 },
+  floodlit: { fall: 0.08, wear: 0.65, worn: 0.9 },
+  "last ferry": { fall: 0.22, wear: 0.35, worn: 0.68 },
 };
 
 /** Spells grow by letters rather than wounds. Each letter borrows a mouth from the opening. */
@@ -359,16 +359,17 @@ function lettersOn(print, key, chant, back) {
 }
 
 /** Cut before lowering the head: even a slow reel catches the downbeat every two beats. */
-function generation(line, stock, age, key) {
+function generation(line, stock, age, key, reel) {
   const down = stock.fall * age;
-  const cuts = join(line.bars(2)).pitch(-down).crush(2 + stock.step * age);
+  const cuts = join(line.bars(2)).pitch(-down);
+  if (!stock.wear) return cuts.crush(2 + age);
   return cuts.map((e) => {
     const { player, beat } = e.tape;
-    if (!throat(player)) return e;
+    if (!throat(player)) return { ...e, tape: reel };
     const note = beat.events.findLast((x) => x.at <= e.from);
     const midi = pitch(key, note.degree, player.octave + (note.oct ?? 0)) + 12 * Math.log2(e.rate);
     const [low, high] = THROAT, oct = midi < low ? Math.ceil((low - midi) / 12) : midi > high ? Math.floor((high - midi) / 12) : 0;
-    return { ...e, rate: e.rate * 2 ** oct };
+    return { ...e, tape: reel, rate: e.rate * 2 ** oct };
   });
 }
 
@@ -393,13 +394,22 @@ function sink(scene, key, players, fall) {
 function copies(sections, c, key, players) {
   const first = sections.find((s) => !s.sign), stock = STOCK[c.name], own = readKey(key);
   const print = tape(first.hook, c.hook, { over: first.over, key, worn: stock.worn, room: 0.4 }), cut = splicer(print, own);
-  let age = 0;
+  let age = 0, roll = print;
+  // Dub at high speed, before the knife: a rewritten splice can call back a bar it left out.
+  // After six transfers even a reprise uses the last of the seven reels.
+  const next = () => {
+    if (stock.wear && age <= 6) roll = tape(roll, players.tune, { bpm: 144, worn: stock.wear, room: 0.12 });
+    return roll.events[0].tape;
+  };
   return sections.map(({ splice, chant, ...s }) => {
     if (!splice && !chant) return s;
     const line = splice ? splice(cut) : lettersOn(print, own, s.hook ?? chant, s.hum ? 0 : s.heat === 1 ? 16 : Infinity);
     const open = 1 - 0.06 * age;
     const stockHere = s.guest ? { ...stock, fall: 0 } : stock;
-    const passes = line.bars(16).map((part) => generation(part, stockHere, ++age, own));
+    const passes = line.bars(16).map((part) => {
+      age++;
+      return generation(part, stockHere, age, own, next());
+    });
     s.tune = join(passes);
     if (s.guest) s.tune = join(rest(16), s.tune.skip(16));
     if (s.heat < 0.5) s.tune = s.tune.loud(c.softly?.hum ?? 0.55);
