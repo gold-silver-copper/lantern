@@ -598,7 +598,7 @@ function aria(rand, key, compass) {
     two: () => part("two of them", home, aged(life, 0.7), 0.8, { others: all }),
     full: () => part("all of them, and the tune as it was", home, aged(life, 1), 1, { others: ["upper", "inner"], also: "second", graces: 0.2, bass: gait === "leans" ? "walks" : gait }),
     // The last line of it once more, as they did, and softly: and there it comes home.
-    reprise: () => part("its last line, once more, and home", home, first, 0.36, { from: 4, graces: 0.3, bass: "leans", rests: true, pace: [0.9, 0.55] }),
+    reprise: () => part("its last line, once more, and home", home, first, 0.32, { from: 4, others: ["inner"], graces: 0.3, bass: "leans", rests: true, pace: [0.9, 0.55] }),
   };
   for (const [room] of routed(r, r.pick("before? air again other away full reprise", "air other low? again away full reprise", "alone air other away two? full reprise", "air other away again? full reprise"))) rooms[room]();
   return { plan, meter };
