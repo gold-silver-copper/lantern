@@ -105,6 +105,17 @@ test("no two songs have one tune", () => {
   assert.equal(unlike(LIVES[0].tune, LIVES[0].tune), 0);
 });
 
+test("no two songs say one sentence", (t) => {
+  // (All that is heard of it: when, how long, how high, out of which mouth and in what way; and `misheard` for those that are nearly one.)
+  const heard = (x) => x.events.map((e) => [e.at, e.dur, e.m, e.degree, e.oct ?? 0, Boolean(e.over), e.tone, e.wob, e.bend, e.means].join()).join(" "), first = LIVES.map(({ talk }) => talk[0].line);
+  for (const kind of new Set(LIVES.map((x) => x.kind))) { const own = LIVES.filter((x) => x.kind === kind); t.diagnostic(`${kind}: ${own.length} songs, ${new Set(own.map((x) => x.text)).size} words, ${new Set(own.map((x) => heard(x.talk[0].line))).size} sentences`); }
+  t.diagnostic(`all: ${new Set(LIVES.map((x) => x.text)).size} words, ${new Set(first.map(heard)).size} sentences of ${MANY.length}`);
+  const alike = (a, b) => heard(a) === heard(b) || misheard(a, b) < 0.1;
+  const same = first.flatMap((a, i) => first.slice(0, i).flatMap((b, j) => (alike(a, b) ? [`${LIVES[j].kind} ${j + 1} and ${LIVES[i].kind} ${i + 1}, ${misheard(a, b).toFixed(2)}: ${LIVES[j].text} | ${LIVES[i].text}`] : [])));
+  assert.equal(same.length, 0, `${same.length}: ${same.join("; ")}`);
+  assert.ok(alike(first[0], first[0].loud(0.9)) && !alike(first[0], SPEECH.mouth.make({}, first[0])));
+});
+
 // ---- A promise, and how it is kept ----
 const SONGS = MANY.map((n) => {
   const song = write(dubstep, `dubstep/${n}`), score = perform(song), form = [...song.form()], mouths = score.players.filter((x) => song.players[x].duck === 0.55);

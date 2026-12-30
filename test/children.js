@@ -13,8 +13,8 @@ import { SONGS } from "../songs/index.js";
 import { differ } from "./written.js";
 
 /** Who has the tune in a genre, and who what the second parent gives; and how far apart two lines are of the voice it lives by (`breeds` in songs/index.js). */
-const WHO = { trap: { tune: ["hook"], beat: ["drums", "low"], apart: unlike }, breakcore: { tune: ["tune"], beat: ["drums", "low"], apart: unlike }, dubstep: { tune: ["tune"], beat: ["mouths"], apart: misheard, whole: { bars: 8 }, hot: { many: Infinity, heat: 0.86, long: 14 } } };
-/** What a dubstep song is known by is its word, whichever mouths say it. Each kind says its first sentence once as it is, sooner or later, but maybe not its last word; and a climb of four bars has a piece of the tune over and over, as many tunes have it. */
+const WHO = { trap: { tune: ["hook"], beat: ["drums", "low"], apart: unlike }, breakcore: { tune: ["tune"], beat: ["drums", "low"], apart: unlike }, dubstep: { tune: ["tune"], beat: ["mouths"], apart: misheard, whole: { bars: 8 }, hot: { many: Infinity, heat: 0.86, bars: 4, long: 14 } } };
+/** What a dubstep song is known by is its word, whichever mouths say it. Each kind says its first sentence once as it is, sooner or later, but maybe not its last word; and a climb of four bars has a piece of the tune over and over, as many tunes have it. (Under four bars is only how a tearout stops: one stroke of the first note, the same in all of them.) */
 const BAND = new Set(["over", "drums", "low", "tune", "line", "bed", "word", "air"]);
 const says = (s, who) => (who === "mouths" ? stack(...Object.entries(s).filter(([x, l]) => l?.events && !BAND.has(x)).map(([, l]) => l), rest(0)) : s[who]);
 const LONG = 32, HOT = { many: 2, heat: 0.9 };
