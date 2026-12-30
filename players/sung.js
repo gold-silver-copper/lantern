@@ -176,7 +176,8 @@ const SINGS = {
   air: "the folds: pressed together, to more breath than voice",
   grit: "the false folds: out of the way, to rasping over all of it, breath and voice; where there are none, how hard it is torn",
 };
-/** And one alone, or several. */
+const without = (can, ...names) => Object.fromEntries(Object.entries(can).filter(([name]) => !names.includes(name)));
+/** And one alone, or several. (Who screams cracks by himself.) */
 const ALONE = { ...SINGS, cracks: "how likely the voice breaks on a note, up into its thin register and back, and how far (under 0: never)" };
 const SEVERAL = { ...SINGS, apart: "how they hold together: as one voice, as people do, to a cloud where each has his own pitch, time and vowel" };
 
@@ -483,7 +484,7 @@ const STRIP = { room: -13, echo: -20, duck: 0.15, cut: 90 };
  * `words` go round, one a note; without them all is sung on `vowel`. `vibrato`,
  * `scoop` and `breath` are times each one's own, `effort` the softest and hardest of all.
  */
-const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, scoop = 1, breath = 1, effort, ...strip }) => player(({ rate }) => {
+const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, scoop = 1, breath = 1, effort, can = each ? SEVERAL : ALONE, ...strip }) => player(({ rate }) => {
   const touch = joins * rate, all = (words ?? [vowel]).map(read), times = 1 / Math.sqrt(each ?? 1);
   const singers = people.map((his) => ({ ...PLAIN, ...his })).map((his) => person(rate, touch, { ...his, vibrato: vibrato * his.vibrato, scoop: scoop * his.scoop, breath: breath * his.breath, effort: effort ?? his.effort }));
   const score = new Map(), seen = { pitch: 0, mouth: 0 };
@@ -516,7 +517,7 @@ const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, sco
     },
     run(L, R, from, to) { for (const who of singers) if (who.busy) seen.mouth = who.run(L, R, from, to, times); },
   };
-}, { ...STRIP, ...strip }, each ? SEVERAL : ALONE);
+}, { ...STRIP, ...strip }, can);
 
 /** A few of one kind (a chord needs as many), the first of them the one who sings a tune. */
 const few = (how, many = 4, id = 3) => Array.from({ length: many }, (_, k) => ({ ...how, id: id + 7 * k, pan: k ? (k & 1 ? 0.25 : -0.25) : 0 }));
@@ -525,12 +526,12 @@ const few = (how, many = 4, id = 3) => Array.from({ length: many }, (_, k) => ({
 const TYPES = {
   soprano: { low: 60, top: 84, size: 0.98, trim: -10.5 }, alto: { low: 53, top: 76, size: 1.06, trim: -10.5 },
   tenor: { low: 48, top: 72, kind: "man", size: 0.96, ring: 0.8, octave: 3, trim: -8.5 }, bass: { low: 36, top: 64, kind: "man", size: 1.05, octave: 2, trim: -3.5 },
-  treble: { low: 57, top: 84, size: 0.9, vibrato: 0.12, scoop: 0.4, breath: 1.7, effort: [0.15, 0.75], trim: -5.5 },
+  treble: { low: 57, top: 84, size: 0.9, vibrato: 0.12, scoop: 0.4, breath: 1.7, effort: [0.15, 0.75], trim: -5.5, can: without(ALONE, "rock") },
 };
 /** One who sings alone: `soprano`, `alto`, `tenor`, `bass`, `treble`. Another `id` is another person. */
 export const singer = (type = "soprano", { id, ...rest } = {}) => {
-  const { octave, trim, ...his } = chosen(TYPES, type, "singer");
-  return cast(few(his, 4, id), { level: -6, octave, trim, ...rest });
+  const { octave, trim, can, ...his } = chosen(TYPES, type, "singer");
+  return cast(few(his, 4, id), { level: -6, octave, trim, can, ...rest });
 };
 
 /** Many different people: `singers` on each note of a chord, of those `parts` that have it. */
@@ -566,10 +567,12 @@ const SCREAMS = {
   howl: { trim: -10.4, vowel: "aou", who: { kind: "man", size: 0.98, effort: [0.6, 1], vibrato: 1.1, scoop: 6, rough: 3.4, closes: 0.21, flaps: 127, breath: 3.1, drive: 1.2, life: { cracks: 0.35, up: 7, way: [[0, -5], [0.25, 0], [0.7, 0], [1, -9]] } } },
   growl: { octave: 3, trim: -10.7, vowel: "o", who: { kind: "man", size: 1.11, effort: [0.8, 1.1], vibrato: 0, scoop: 2, rough: 12.6, closes: 0.48, flaps: 67, breath: 12, drive: 2, tune: 0.35, ring: 0.83, life: { cracks: 0.15, up: 3, way: [[0, 1], [0.2, 0], [0.8, -1], [1, -5]] } } },
 };
+/** What is left to ask of one at the top of his lungs. */
+const FULL = without(SINGS, "rock", "bright");
 /** One who screams: `shriek`, `howl`, `growl`. */
 export const scream = (kind = "shriek", rest) => {
   const { who, ...his } = chosen(SCREAMS, kind, "scream");
-  return cast(few(who, 2), { level: -7, echo: -14, cut: 120, ...his, ...rest });
+  return cast(few(who, 2), { level: -7, echo: -14, cut: 120, can: FULL, ...his, ...rest });
 };
 
 /** A word thrown out short: `hey`, `yo`, `rewind`; another by a note's `tone`. */
@@ -586,9 +589,11 @@ export const voice = (said = "ah", { choir: many = false, ...rest } = {}) => {
   return cast(few({ vibrato: 0.6, scoop: 1.6, catches: 0.5, tail: 0.5, effort: [0.3, 1] }), { vowel, joins: 0.01, level: -8, trim: alone, echo: -16, duck: 0.2, cut: 180, ...rest });
 };
 
+/** (A synth has no folds to breathe through or to break.) */
+const HOSE = without(SINGS, "air");
 /** A synth sung into through a hose: `words` say what the mouth does. */
 export const talkbox = ({ words = ["wa", "ya", "o", "we"], drive = 2.2, ...rest } = {}) => cast(
-  few({ kind: "man", size: 0.95, machine: true, vibrato: 0.35, scoop: 0, rough: 0, breath: 0.3, catches: 0.4, glide: 0.5, tune: 0, effort: [0.7, 1], drive }), { words, level: -8, trim: -12.5, octave: 3, cut: 140, ...rest });
+  few({ kind: "man", size: 0.95, machine: true, vibrato: 0.35, scoop: 0, rough: 0, breath: 0.3, catches: 0.4, glide: 0.5, tune: 0, effort: [0.7, 1], drive }), { words, level: -8, trim: -12.5, octave: 3, cut: 140, can: HOSE, ...rest });
 
 // ---- What glides and never stops between two notes ----
 

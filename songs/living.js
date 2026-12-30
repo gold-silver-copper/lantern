@@ -114,11 +114,11 @@ const counter = (way, t) => {
 };
 /** What is quick is for the fingers, and what is not for the breath. */
 const played = (t) => t.means(t.events.length > 1.4 * t.len ? "shines" : "sings");
-/** Three hum while they are asked, their mouths a little wider for each who is for it: at the end they say it out loud, or shut them. */
+/** Three hum while they are asked, their mouths a little wider for each who is for it: at the end they say it out loud, or shut them. If they are not of one mind they drift apart till then. */
 const hummed = (chord, votes, passes) => {
   let open = -1;
-  const mouth = Object.values(votes).map((yes) => (open += yes ? 0.35 : 0));
-  return new Phrase([{ ...chord, at: q(0), dur: q(12) }, { ...chord, at: q(12), dur: q(4) }], 16).how({ open: passes ? [-1, ...mouth, 1] : [-1, ...mouth.slice(0, 2), -1, -1], force: passes ? [-0.6, -0.4, 0, 1, 0.6] : [-0.6, -0.4, -0.3, -0.8, -1] });
+  const all = Object.values(votes), mouth = all.map((yes) => (open += yes ? 0.35 : 0)), split = new Set(all).size > 1;
+  return new Phrase([{ ...chord, at: q(0), dur: q(12) }, { ...chord, at: q(12), dur: q(4) }], 16).how({ open: passes ? [-1, ...mouth, 1] : [-1, ...mouth.slice(0, 2), -1, -1], force: passes ? [-0.6, -0.4, 0, 1, 0.6] : [-0.6, -0.4, -0.3, -0.8, -1], ...(split && { apart: [0, 0.7, 1, -0.5, -0.5] }) });
 };
 /** Eight bars, each out of another line. */
 const barwise = (line) => join(Array.from({ length: 8 }, (_, i) => line(i).loop(32).slice(4 * i, 4 * i + 4)));
