@@ -28,18 +28,7 @@ function spans(rand, beats, { teeth, threes }, deep = 0) {
   const parts = rand.chance(threes) && THIRDS[beats] ? THIRDS[beats] : PARTS[beats];
   return parts && rand.chance(deep ? teeth / deep : 0.9) ? rand.pick(parts).flatMap((x) => spans(rand, x, { teeth, threes }, deep + 1)) : [beats];
 }
-/** What the end of a held note may fall into. */
-const TAILS = [[1 / 4], [1 / 2], [1 / 4, 1 / 4], [3 / 4], [1 / 2, 1 / 4], [1 / 4, 1 / 2]];
-/** A word that says next to nothing, two notes or one of them twice running, has a turn more: its longest note lets go early, and goes somewhere. */
-function fuller(rand, word) {
-  const said = word.filter((x) => x.degree), held = said.reduce((a, b) => (b.long > a.long ? b : a));
-  if (said.length > 2 && !said.some((x, i) => i && ["degree", "long", "mark"].every((k) => x[k] === said[i - 1][k]))) return word;
-  const beats = (tail) => tail.reduce((a, b) => a + b, 0), tails = TAILS.filter((tail) => held.long - beats(tail) >= 1 / 2);
-  if (!tails.length) return word;
-  const tail = rand.pick(tails), goes = rand.shuffle(["3", "4", "5", "7,", "1'"]), long = held.long - beats(tail), once = (beats) => `*${q(1 / beats)}@fall`;
-  return word.flatMap((x) => (x !== held ? [x] : [{ ...x, long, mark: long < 1 && x.mark !== "@bite" ? once(long) : x.mark }, ...tail.map((beats, i) => ({ degree: goes[i], long: beats, mark: beats > 1 / 4 ? once(beats) : "@bite" }))]));
-}
-/** A word of two beats as text. What is long wobbles, what is short bites; one note of it leaps. Who has few teeth has few notes, and has to say more with them. `flat`: it counts from the key and not from the chord. */
+/** A word of two beats as text. What is long wobbles, what is short bites; one note of it leaps. `flat`: it counts from the key and not from the chord. */
 export function word(rand, { teeth = 0.4, threes = 0, air = 0.1, wobs = [2, 3, 4], flat = false }) {
   // (How many notes it is to have is chance too, or every word would be the same good one. And said from its end it has to be another.)
   const many = 2 + rand.int(0, 1) + Math.round(3 * teeth * rand());
@@ -48,12 +37,11 @@ export function word(rand, { teeth = 0.4, threes = 0, air = 0.1, wobs = [2, 3, 4
     return -Math.abs(heard.length - many) - (lengths.join() === [...lengths].reverse().join() ? 1.5 : 0) + 1.5 * Math.min(2, new Set(heard).size) - 2 * silent.filter(Boolean).length + (heard[0] >= 1 / 2 ? 0.3 : 0);
   });
   const sung = lengths.map((_, i) => i).filter((i) => i && !silent[i]), leaps = rand.pick(sung.length ? sung : [-1]), home = flat ? "" : "^";
-  const word = lengths.map((long, i) => {
-    if (silent[i]) return { long };
-    const mark = long >= 1 ? `*${rand.pick(wobs)}` : long >= 1 / 2 && rand.chance(0.35) ? `*${q(1 / long)}@fall` : "@bite";
-    return { degree: i === leaps ? rand.pick("3", "5", "1'", "5", "2", "4", "7,") : "1", long, mark };
-  });
-  return (teeth < 0.3 ? fuller(rand.fork("a turn more"), word) : word).map(({ degree, long, mark }) => (degree ? `${home}${degree}:${q(long)}${mark}` : `-:${q(long)}`)).join(" ");
+  return lengths.map((long, i) => {
+    if (silent[i]) return `-:${q(long)}`;
+    const mark = long >= 1 ? `*${q(rand.pick(wobs))}` : long >= 1 / 2 && rand.chance(0.35) ? `*${q(1 / long)}@fall` : "@bite";
+    return `${home}${i === leaps ? rand.pick("3", "5", "1'", "5", "2", "4", "7,") : 1}:${q(long)}${mark}`;
+  }).join(" ");
 }
 
 // ---- What can be done to a sentence ----
@@ -317,26 +305,9 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
 
 // ---- What a scene does with it ----
 
-const lasts = (events) => events.reduce((n, e) => n + Number(e.dur), 0);
-/** A quarrel: both have their say. Where one of them hardly has, they change places every second bar. */
-export function argued(line) {
-  const share = lasts(line.events.filter((e) => e.m === 1)) / lasts(line.events);
-  return share > 0.3 && share < 0.7 ? line : SPEECH.trade.make({}, line, SPEECH.mouth.make({}, line), 4);
-}
 /** How much of what one line says another says too, at the same moment and with the same mouth. */
 export const shared = (a, b) => { const [x, y] = [a, b].map(({ events }) => events.map((e) => `${e.m} ${e.degree} ${e.at}`)); return x.filter((e) => y.includes(e)).length / Math.max(x.length, y.length, 1); };
 /** Chords of four notes without their root, which is for the sub: three thirds are left, and nothing in them rubs. (Of a ninth it is the third that goes, a semitone from the ninth.) */
 export const rootless = (way) => way.map((e) => { const [root, ...left] = e.chord; return left.length < 3 ? e : { ...e, chord: left[2] - root === 8 ? [4, 6, 8].map((up) => root + up) : left }; });
-/** A line so much too late, and what of it would still be there when a bar begins is not. */
-export const behind = (line, by) => join(join(rest(by), line.take(line.len.minus(by))).bars().map((bar) => bar.filter((e) => e.at >= by)));
-/** A scene in which everybody falls silent for so many of every eight beats. */
-export const torn = (scene, beats) => ({ ...scene, ...Object.fromEntries(Object.entries(scene).filter(([who, x]) => x?.events && who !== "over" && who !== "air").map(([who, x]) => [who, join(x.bars(8).map((b) => b.take(8 - beats).lasting(8)))])) });
-/** A tune so high that nothing of it is under home: down there a growl is a puff, and a line with one note of it elsewhere is another. */
-const overHome = (tune) => { const lowest = Math.min(...tune.events.map((e) => e.degree)); return tune.up(7 * Math.max(0, Math.ceil((1 - lowest) / 7))); };
-/** A tune as growls say it, a syllable a note: one asks two bars of it and goes up at the end, the other answers two and comes down. */
-export const saying = (tune) => join(overHome(tune).bars(8).map((part, i) => part.means(i % 2 ? "tells" : "asks").map(({ at, dur, src, degree, means }, j, all) => {
-  const e = { at, dur, src, degree, means, vel: 0.85, m: i % 2 };
-  return j === all.length - 1 ? slowly(e, i % 2 ? "fall" : "rise") : dur < 1 / 2 ? { ...e, tone: "bite" } : dur < 1 ? slowly(e, "fall") : { ...e, wob: 2 };
-})));
-/** A tune for a sub, which slides from each note to the one that touches it. */
-export const sunk = (tune) => overHome(tune).map(({ at, dur, src, degree }, i, all) => ({ at, dur, src, degree, vel: 0.9, ...(all[i + 1]?.at.is(at.plus(dur)) && { slide: true }) }));
+/** A tune for a sub, high enough that nothing of it is under home; it slides from each note to the one that touches it. */
+export const sunk = (tune) => { const up = 7 * Math.max(0, Math.ceil((1 - Math.min(...tune.events.map((e) => e.degree))) / 7)); return tune.map(({ at, dur, src, degree }, i, all) => ({ at, dur, src, degree: degree + up, vel: 0.9, ...(all[i + 1]?.at.is(at.plus(dur)) && { slide: true }) })); };
