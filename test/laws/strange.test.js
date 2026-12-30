@@ -90,7 +90,7 @@ test("a song's own instrument is the same for its seed, another for others, and 
 });
 
 test("in about one song of three somebody brings one, once, and one hears first what it is", async () => {
-  for (const { file } of SONGS.filter((s) => ["living", "witch-house", "dungeon-synth"].includes(s.file))) {
+  for (const { file } of SONGS.filter((s) => ["witch-house", "dungeon-synth"].includes(s.file))) {
     const { default: exported } = await import(`../../songs/${file}.js`);
     let came = 0;
     for (let n = 1; n <= 60; n++) {

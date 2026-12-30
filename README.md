@@ -1,7 +1,7 @@
 # lantern
 
-Breakcore, dubstep, trap, thall, black metal, dungeon synth, baroque, witch
-house and songs that rewrite themselves, written in JavaScript and played by it.
+Breakcore, dubstep, trap, thall, black metal, dungeon synth, baroque and witch
+house, written in JavaScript and played by it.
 Every sound is worked out as it is needed: there is no recording in any song. A song is
 a file of ordinary JavaScript; change its text while it plays and you hear it
 from the next bar. There is nothing to install and nothing is built.
@@ -9,8 +9,7 @@ from the next bar. There is nothing to install and nothing is built.
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
-`songs/salt-lantern.js` is the shortest whole song. Every other file in `songs/`
-is a genre: it writes a song for every number, in one of four or five kinds.
+Every file in `songs/` is a genre: it writes a song for every number, in one of four or five kinds.
 
 ## The players
 

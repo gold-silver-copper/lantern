@@ -13,7 +13,7 @@ import { Renderer } from "../../engine/render.js";
 import { sources } from "../../studio/host.js";
 import { view } from "../../engine/view.js";
 
-const GENRES = SONGS.filter((s) => s.numbered).map((s) => s.file);
+const GENRES = SONGS.map((s) => s.file);
 const RATE = 48000;
 const of = async (genre, n) => write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`);
 const played = (made, seconds, start = 0, score = perform(made)) => {
@@ -245,7 +245,7 @@ test("a note held where one goes to is heard at once, and the next goes on from 
 test("every player can play what its songs ask of it", async () => {
   const L = new Float32Array(128), R = new Float32Array(128);
   const wrong = [];
-  for (const { file, numbered } of SONGS) for (let n = 1; n <= (numbered ? 40 : 1); n++) {
+  for (const { file } of SONGS) for (let n = 1; n <= 40; n++) {
     const made = await of(file, n), score = perform(made);
     score.players.forEach((name, p) => {
       // One of each thing it is ever asked for; of a tape, the strokes that are on it.

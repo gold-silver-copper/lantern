@@ -15,7 +15,7 @@ const { violin } = PLAYERS, untaught = PLAYERS.player(() => ({ note() {}, run() 
 /** One of each family that says what it can do. */
 const TAUGHT = Object.fromEntries(Object.entries(PLAYERS).filter(([name]) => !["player", "Poly"].includes(name)).map(([name, make]) => [name, name === "guitar" ? make("lead") : make()]).concat([["a riff's guitar", PLAYERS.guitar("black")]])
   .filter(([, { can }], i, all) => can && all.findIndex(([, other]) => other.can === can) === i));
-const GENRES = SONGS.filter((x) => x.numbered).map((x) => x.file);
+const GENRES = SONGS.map((x) => x.file);
 const one = (x, line, more = {}) => perform(song({ bpm: 120, players: { x } }, function* () { yield { bars: 2, x: line, ...more }; }));
 const gestures = ({ can }) => Object.keys(can).filter((name) => name !== "tone");
 

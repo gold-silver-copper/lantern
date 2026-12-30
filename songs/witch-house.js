@@ -3,10 +3,9 @@
 // a tape whose holes are blows, and a rave. One sign a song, that stands alone.
 import { song, hits, tape, join, stack, rest, notes, soundsAt, readKey } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
-import { pitch } from "../music/song.js";
+import { pitch, seated } from "../music/song.js";
 import { turns } from "../music/random.js";
 import { air, every, ground, journey, long, omen } from "../music/old.js";
-import { seated } from "../music/living.js";
 import { apartFrom, backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, remembered, roomFor, spell, words } from "../music/witch-house.js";
 import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";

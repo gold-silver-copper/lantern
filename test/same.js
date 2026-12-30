@@ -8,7 +8,7 @@ import { SONGS } from "../songs/index.js";
 
 const [other, ...asked] = process.argv.slice(2);
 const trees = [process.cwd(), resolve(other)].map((root) => (path) => import(pathToFileURL(`${root}/${path}`)));
-const specs = asked.length ? asked : SONGS.flatMap(({ file, numbered }) => (numbered ? [1, 2] : [1]).map((n) => `${file}:${n}`));
+const specs = asked.length ? asked : SONGS.flatMap(({ file }) => [1, 2].map((n) => `${file}:${n}`));
 const SECONDS = 5, spent = [0, 0];
 const plain = (events) => events.map(({ tape, src, ...e }) => JSON.stringify({ ...e, src: src && [src.text, src.from, src.to], tape: tape && [tape.kit, tape.bpm, tape.worn, tape.room, tape.beat.events.length] }));
 let failed = 0;

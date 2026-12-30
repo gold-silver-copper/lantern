@@ -15,7 +15,7 @@ const one = (section, players = { x: piano(), d: drums() }, more = {}) => song({
 const again = async (made) => { const text = written(made); assert.equal(differ(perform(made), perform(await read(text))), "", text); return text; };
 
 test("twelve songs of each genre are the same score, event for event, when their text is read again", async () => {
-  for (const { file, numbered } of SONGS) for (let n = 1; n <= (numbered ? 12 : 1); n++) {
+  for (const { file } of SONGS) for (let n = 1; n <= 12; n++) {
     const made = await of(file, n), not = differ(perform(made), perform(await read(written(made))));
     assert.equal(not, "", `${file} ${n}: ${not}`);
   }

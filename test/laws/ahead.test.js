@@ -32,7 +32,7 @@ test("what is made ahead changes no sample, from the beginning and from a place 
 });
 
 test("on a slow machine, with one second unheard before it, a place is as loud as with three", async () => {
-  for (const { file: genre } of SONGS.filter((s) => s.numbered)) {
+  for (const { file: genre } of SONGS) {
     const made = await of(genre, 3), score = perform(made), rms = (x) => Math.sqrt(x.reduce((s, y) => s + y * y, 0) / x.length);
     const off = score.sections.slice(2, 5).map(({ f }) => Math.abs(20 * Math.log10(rms(heard(new Renderer(score, made, f, null, 1), 2)) / rms(heard(new Renderer(score, made, f), 2)))));
     assert.ok(off.sort((a, b) => a - b)[1] < 1.5, `${genre}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);

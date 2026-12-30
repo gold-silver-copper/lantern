@@ -13,11 +13,10 @@
 import { best, steps } from "./compose.js";
 import { rows } from "./counterpoint.js";
 import { grown, joined, made, rulebook, unlike } from "./grow.js";
-import { seated } from "./living.js";
 import { ownRules, stillThere } from "./rules.js";
 import { ground, journey, transposed } from "./old.js";
 import { Phrase, chordAt, hits, inBars, join, part, soundsAt } from "./phrase.js";
-import { pitch, readKey } from "./song.js";
+import { pitch, readKey, seated } from "./song.js";
 import { ZERO, mod, q } from "./time.js";
 
 // ---- What can become of a line ----
