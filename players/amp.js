@@ -1,37 +1,158 @@
 // What a guitar is played through: an amp as far as the speaker's terminals, a
 // box that makes that sound, and a gate.
 
-import { Biquad, Half, TAU, keep } from "./dsp.js";
+import { Half, TAU, chosen, clamp } from "./dsp.js";
 import { PIECE, filters, pass } from "./guitar.js";
 
 /** What of the way to it a one-pole at `f` goes in one sample. */
 const pole = (rate, f) => 1 - Math.exp((-TAU * f) / rate);
 
-/**
- * A valve clips on both sides, and stands off the middle: that is what makes it
- * lopsided (its coupling takes the rest). A step is given the mean of the curve
- * along it, by the area under it, so twice the rate is enough and little folds
- * back. Driven past its grid it charges what feeds it, and stands lower for a
- * while: a loud chord is torn less evenly than a soft one.
- */
-class Valve {
-  constructor(rate, tight, gain, bias, charge = 0) {
-    this.gain = gain; this.bias = bias; this.charge = charge / (0.01 * rate); this.settle = keep(0.03, rate);
-    this.couple = 1 - keep(1 / (TAU * tight * 0.55), rate); this.miller = 1 - Math.exp((-TAU * 9000) / rate);
-    // Where it was and the area up to there; what its plate and its coupling hold; how much lower it stands.
-    this.was = bias; this.area = Math.sqrt(1 + bias * bias); this.rest = bias / this.area; this.plate = this.held = this.shift = 0;
-  }
-  run(x) {
-    const q = this.gain * x + this.bias + this.shift, area = Math.sqrt(1 + q * q), d = q - this.was;
-    const y = (d > 1e-4 || d < -1e-4 ? (area - this.area) / d : q / area) - this.rest;
-    this.shift = Math.max(-0.4, this.shift * this.settle - (q + Math.abs(q)) * this.charge);
-    this.was = q; this.area = area;
-    this.plate += (y - this.plate) * this.miller; this.held += (this.plate - this.held) * this.couple;
-    return this.plate - this.held;
+/** A divider of resistors that a capacitor bridges: `low` times what is under it, all of what is over. It turns at `f`. */
+class Bridge {
+  constructor(rate, [low, f]) { this.less = 1 - low; this.a = pole(rate, f); this.under = 0; }
+  run(x, n) {
+    const { less, a } = this;
+    let under = this.under;
+    for (let i = 0; i < n; i++) { under += (x[i] - under) * a + 1e-20; x[i] -= less * under; }
+    this.under = under;
   }
 }
-const WIDE = 1.3;
 
+/**
+ * A valve, in volts. What comes to it loses its top on the way: a grid is a
+ * small capacitor behind a big resistor (`tops`, Hz). The capacitor before it
+ * lets go in `leaks` ms; a grid driven over `up` volts charges it, in `fills`,
+ * and the valve stands lower for as long as that lasts. Its cathode takes its
+ * own part of the lows back (`bridge`). Then it clips: `up` volts one way,
+ * `down` the other, and gives `gain` times the rest, turned over. A step is
+ * given the mean of the curve along it, by the area under it, so twice the rate
+ * is enough and little folds back.
+ */
+class Valve {
+  constructor(rate, { tops: [near = 1e6, far = 1e6] = [], leaks, fills, bridge: [low, turns] = [1, 100], up, down, gain }) {
+    Object.assign(this, { up, down, gain, less: 1 - low, near: pole(rate, near), far: pole(rate, far), leak: 1000 / (leaks * rate), fill: 1000 / (fills * rate), turn: pole(rate, turns) });
+    this.a = this.b = this.held = this.under = this.was = this.area = 0;
+  }
+  run(x, n) {
+    const { near, far, leak, fill, less, turn, up, down, gain } = this, ups = 1 / (up * up), downs = 1 / (down * down);
+    let { a, b, held, under, was, area } = this;
+    for (let i = 0; i < n; i++) {
+      a += (x[i] - a) * near + 1e-20; b += (a - b) * far;
+      const v = b - held;
+      held += v * leak + (v > up ? v - up : 0) * fill;
+      under += (v - under) * turn;
+      const h = v - less * under, s = h > 0 ? ups : downs, r = Math.sqrt(1 + h * h * s), F = (h * h) / (r + 1), d = h - was;
+      let y;
+      if (d > 1e-4 || d < -1e-4) y = (F - area) / d; else { const m = (h + was) / 2; y = m / Math.sqrt(1 + m * m * s); }
+      was = h; area = F; x[i] = -gain * y;
+    }
+    this.a = a; this.b = b; this.held = held; this.under = under; this.was = was; this.area = area;
+  }
+}
+
+/** Two bends of a curve in volts, the same either way (a pair of diodes, a transistor on its last volt): `most` it gives, for `gain` times what comes; `hard` as an op-amp stops at its supply, at a corner. */
+class Clip {
+  constructor(most, gain = 1, hard = false) { Object.assign(this, { most, gain, hard }); this.was = this.area = 0; }
+  run(x, n) {
+    const { most, gain, hard } = this, s = 1 / (most * most);
+    let { was, area } = this;
+    for (let i = 0; i < n; i++) {
+      const h = x[i] * gain, d = h - was, size = Math.abs(h), r = Math.sqrt(1 + h * h * s);
+      const F = hard ? (size < most ? (h * h) / 2 : most * size - (most * most) / 2) : (h * h) / (r + 1);
+      x[i] = d > 1e-4 || d < -1e-4 ? (F - area) / d : hard ? clamp(h, -most, most) : h / r;
+      was = h; area = F;
+    }
+    this.was = was; this.area = area;
+  }
+}
+
+/** A drawing's two or three knobs between a treble, a middle and a bass: a filter of the third order, all three at once. (Yeh and Smith 2006; `parts`: ohms R1 to R4 and farads C1 to C3, as they number them.) */
+class Stack {
+  constructor(rate, [R1, R2, R3, R4, C1, C2, C3], { treble: t, middle: m, low }) {
+    const l = Math.exp(3.4 * (low - 1)), CC = C1 * C2 * C3, both = C1 + C2, c = 2 * rate;
+    const b1 = t * C1 * R1 + m * C3 * R3 + l * both * R2 + both * R3;
+    const b2 = t * C1 * (C2 + C3) * R1 * R4 - m * m * both * C3 * R3 * R3 + m * C3 * R3 * (C1 * R1 + both * R3) + l * (C1 * C2 * R1 * R2 + C1 * C2 * R2 * R4 + C1 * C3 * R2 * R4) + l * m * both * C3 * R2 * R3 + C1 * C2 * R1 * R3 + C1 * C2 * R3 * R4 + C1 * C3 * R3 * R4;
+    const b3 = CC * (l * m * R2 * R3 * (R1 + R4) + (m - m * m) * R3 * R3 * (R1 + R4) + t * (1 - m) * R1 * R3 * R4 + t * l * R1 * R2 * R4);
+    const a1 = C1 * R1 + C1 * R3 + C2 * R3 + C2 * R4 + C3 * R4 + m * C3 * R3 + l * both * R2;
+    const a2 = m * (C1 * C3 * R1 * R3 - C2 * C3 * R3 * R4 + both * C3 * R3 * R3) + l * m * both * C3 * R2 * R3 - m * m * both * C3 * R3 * R3 + l * (C1 * C2 * R2 * R4 + C1 * C2 * R1 * R2 + C1 * C3 * R2 * R4 + C2 * C3 * R2 * R4)
+      + C1 * C2 * R1 * R4 + C1 * C3 * R1 * R4 + C1 * C2 * R3 * R4 + C1 * C2 * R1 * R3 + C1 * C3 * R3 * R4 + C2 * C3 * R3 * R4;
+    const a3 = CC * (l * m * R2 * R3 * (R1 + R4) - m * m * R3 * R3 * (R1 + R4) + m * (R3 * R3 * R4 + R1 * R3 * R3 - R1 * R3 * R4) + l * R1 * R2 * R4 + R1 * R3 * R4);
+    // (Made digital by the bilinear way.)
+    const turned = (k0, k1, k2, k3) => [k0 + k1 + k2 + k3, 3 * k0 + k1 - k2 - 3 * k3, 3 * k0 - k1 - k2 + 3 * k3, k0 - k1 + k2 - k3], A = turned(1, a1 * c, a2 * c * c, a3 * c ** 3);
+    [this.b0, this.b1, this.b2, this.b3] = turned(0, b1 * c, b2 * c * c, b3 * c ** 3).map((v) => v / A[0]);
+    [, this.a1, this.a2, this.a3] = A.map((v) => v / A[0]);
+    this.u = this.v = this.w = 0;
+  }
+  run(x, n) {
+    const { b0, b1, b2, b3, a1, a2, a3 } = this;
+    let { u, v, w } = this;
+    for (let i = 0; i < n; i++) { const s = x[i], y = b0 * s + u; u = b1 * s - a1 * y + v; v = b2 * s - a2 * y + w; w = b3 * s - a3 * y + 1e-20; x[i] = y; }
+    this.u = u; this.v = v; this.w = w;
+  }
+}
+/** What makes it so many times louder. */
+class Gain {
+  constructor(by) { this.by = by; }
+  run(x, n) { const { by } = this; for (let i = 0; i < n; i++) x[i] *= by; }
+}
+
+/** The gain knob, a megohm, turned up to `k` of it; a nanofarad across its upper part lets the top by (`bright`), so that less gain is also fewer lows. `beside`: megohms that lie across that part too. */
+function knob(rate, k, bright, beside = Infinity) {
+  const over = 1 / (1 / Math.max(1e-6, 1 - k) + 1 / beside);
+  return bright ? new Bridge(rate, [k / (over + k), 159 * (1 / over + 1 / k)]) : new Gain(k / (over + k));
+}
+
+/**
+ * Heads, read from their drawings valve by valve and reckoned with a 12AX7 that
+ * amplifies a hundred times behind 65 to 85 kilohms. Bass is taken before the
+ * gain, the top between the valves, and the one with 39 kilohms under it hardly
+ * amplifies: it lets one half of the wave through. `stack` as `Stack` has its
+ * parts; `send`, what brings a chord that has clipped to where the power valves
+ * are at their end. Of the power amp: `fills` and `drains`, the ms in which a
+ * grid that is driven too far charges the capacitor before it, and in which that
+ * is gone; `sag`, how much of its supply it loses when it gives all; `loop`, how
+ * much more it would give with no feedback (nobody has written down that one:
+ * reckoned from the resistors and the gain of the valves).
+ */
+const HEADS = {
+  // Peavey's 5150, its lead channel: five that clip.
+  peavey: {
+    stack: [250e3, 1e6, 24e3, 47e3, 570e-12, 22e-9, 22e-9], send: 0.02, power: { fills: 2.4, drains: 12.7, sag: 0.08, loop: 2 },
+    valves: (rate, { gain, bright = true }) => [
+      new Valve(rate, { tops: [14000], leaks: 100, fills: 7, bridge: [0.58, 152], up: 1.9, down: 2.3, gain: 70 }),
+      new Bridge(rate, [0.515, 299]), knob(rate, gain, bright, 1),
+      new Valve(rate, { tops: [2400], leaks: 26, fills: 22, bridge: [0.46, 193], up: 1.9, down: 1.9, gain: 57 * 0.68 }),
+      new Valve(rate, { leaks: 34, fills: 12, up: 100, down: 3.7, gain: 1.85 }),
+      new Valve(rate, { tops: [2070, 4000], leaks: 9, fills: 7, bridge: [0.58, 152], up: 1.9, down: 2.4, gain: 70 * 0.091 }),
+      new Valve(rate, { tops: [18000], leaks: 26, fills: 26, up: 3.5, down: 4.4, gain: 38 }),
+      new Bridge(rate, [1.66, 204]),
+    ],
+  },
+  // Mesa's Dual Rectifier, the red channel: four. A switch takes the feedback out of its power amp, and its presence is a filter before it; two valves are its rectifier.
+  rectifier: {
+    stack: [250e3, 1e6, 25e3, 47e3, 680e-12, 20e-9, 20e-9], send: 0.011, power: { fills: 2.4, drains: 12.7, sag: 0.16, loop: 0 },
+    valves: (rate, { gain, bright = true }) => [
+      new Valve(rate, { tops: [14000], leaks: 100, fills: 7, bridge: [0.58, 152], up: 1.9, down: 2.3, gain: 70 }),
+      new Bridge(rate, [0.595, 197]), knob(rate, gain, bright, 1),
+      new Valve(rate, { tops: [2100], leaks: 34, fills: 24, bridge: [0.46, 193], up: 1.9, down: 1.9, gain: 57 * 0.68 }),
+      new Valve(rate, { leaks: 31, fills: 11, up: 100, down: 3.7, gain: 1.85 }),
+      new Valve(rate, { tops: [2070, 4000], leaks: 8, fills: 6, bridge: [0.61, 142], up: 1.9, down: 2.6, gain: 75 }),
+    ],
+    // (Presence, 0 to 1: 11 to 7 dB of the top gone.)
+    after: (rate, { presence = 0.5 }) => new Bridge(rate, [3.5 - 1.3 * presence, 500]),
+  },
+  // Marshall's 2203: three, no top taken anywhere. It wants a pedal before it.
+  marshall: {
+    stack: [220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9], send: 0.023, power: { fills: 1.1, drains: 5.9, sag: 0.1, loop: 1 },
+    valves: (rate, { gain, bright = true }) => [
+      new Valve(rate, { tops: [16000], leaks: 100, fills: 7, bridge: [0.375, 231], up: 2.3, down: 1.4, gain: 57 }),
+      new Bridge(rate, [0.68, 1059]), knob(rate, gain, bright),
+      new Valve(rate, { leaks: 32, fills: 20, up: 20, down: 3.3, gain: 7.6 }),
+      new Bridge(rate, [0.5, 1441]),
+      new Valve(rate, { leaks: 23, fills: 12, up: 2.5, down: 3.6, gain: 41 }),
+    ],
+  },
+};
 /** What one power valve gives for `g` on its grid: nothing at 0, all it has at 1; and the area under that. Its corners are bows, `REST` and `FULL` to each side. */
 const REST = 0.25, FULL = 0.1, OVER = (REST * REST - FULL * FULL) / 6 - 0.5;
 const gives = (g) => (g <= -REST ? 0 : g < REST ? (g + REST) ** 2 / (4 * REST) : g < 1 - FULL ? g : g < 1 + FULL ? 1 - (1 + FULL - g) ** 2 / (4 * FULL) : 1);
@@ -45,20 +166,6 @@ const given = (g) => (g <= -REST ? 0 : g < REST ? (g + REST) ** 3 / (12 * REST) 
 const LOAD = { note: 110, q: 1.5, peak: 11, edge: 2500, rise: 7 };
 
 /**
- * Power amps, from their drawings. `fills` and `drains`: the ms in which a grid
- * that is driven too far charges the capacitor before it, and in which that is
- * gone; `sag`, how much of its supply it loses when it gives all; `loop`, how
- * much more it would give with no feedback (nobody has written down that one:
- * reckoned from the resistors and the gain of the valves).
- */
-const POWERS = {
-  peavey: { fills: 2.4, drains: 12.7, sag: 0.08, loop: 2 },
-  // (Its red channel has a switch that takes the feedback out, and tubes for a rectifier.)
-  rectifier: { fills: 2.4, drains: 12.7, sag: 0.16, loop: 0 },
-  marshall: { fills: 1.1, drains: 5.9, sag: 0.1, loop: 1 },
-};
-
-/**
  * Two valves that push by turns. They give a current, and what the speaker sets
  * against it makes the voltage: more at its own note, more up the top, until
  * there is no more voltage to be had. The feedback evens that out, `presence`
@@ -67,7 +174,7 @@ const POWERS = {
  * both valves stand too low to take over from each other: a chug's grit.
  */
 class Power {
-  constructor(rate, { fills, drains, sag, loop }, { presence = 0.5, deep = 0.3, master = 1 } = {}) {
+  constructor(rate, { fills, drains, sag, loop }, { presence = 0.5, deep = 0, master = 1 }) {
     const { note, q, peak, edge, rise } = LOAD, dB = (x) => 20 * Math.log10(x);
     // What the feedback leaves of the speaker's note is a peak again, upside down: this one.
     const high = 10 ** (peak / 40), wide = 1 / (high * q), low = loop * (1 - deep), left = (wide * (1 + low)) / (wide + (low * high) / q);
@@ -99,33 +206,33 @@ class Power {
   }
 }
 
+/** Volts at an amp's input when a string swings as wide as 1. */
+const PICKED = 0.3;
 /**
- * Three valves at twice the rate, a tone stack and a power amp: a string's
- * swing goes in, and what stands at the speaker's terminals comes out.
- * What is under `tight` never gets to them: a low string would be all mud.
+ * A head: a string's swing goes in, and what stands at the speaker's terminals
+ * comes out. `head` is which one and how its knobs stand; `more`, how much
+ * further than that the gain is turned. All of it goes at twice the rate.
  */
 export class Amp {
-  constructor(rate, { gain, tight, boost = 0, mids = 0, bite = 0, body = 1, power = "peavey", master = 1.15 }) {
-    this.gain = gain / WIDE; this.body = body; this.y = new Float64Array(2 * PIECE);
-    // A pedal before it lifts what is over 720 Hz: the pick reaches the valves over the string's weight.
-    this.front = filters(rate, ["high", tight, 0.75], ["peak", 820, 0.6, 7], boost && ["shelf", 720, 0.6, boost]);
-    this.valves = [[1, -0.1], [4.2, -0.3, 0.5], [2.6, 0.1]].map((how) => new Valve(rate * 2, tight, ...how));
-    this.half = new Half(); this.past = 0;
-    this.stack = filters(rate * 2, ["peak", 480, 0.8, mids], ["peak", 1500, 0.8, bite]);
-    this.under = new Biquad(rate * 2, "low", 200, 0.7); this.power = new Power(rate * 2, POWERS[power], { master });
+  constructor(rate, [name, knobs], more = 1) {
+    const twice = 2 * rate, { valves, stack, after, send, power } = chosen(HEADS, name, "head"), { gain = 0.2, treble = 0.5, middle = 0.5, low = 0.5 } = knobs;
+    this.parts = [
+      ...valves(twice, { ...knobs, gain: Math.min(1, gain * more) }), new Stack(twice, stack, { treble, middle, low }),
+      after?.(twice, knobs), new Gain(send), new Power(twice, power, knobs),
+    ].filter(Boolean);
+    this.y = new Float64Array(2 * PIECE); this.half = new Half(); this.a = this.b = this.c = 0;
   }
   run(x, n) {
-    const { gain, valves: [a, b, c], half, under, body, y } = this;
-    pass(this.front, x, n);
+    const { y, half } = this;
+    let { a, b, c } = this;
     for (let i = 0; i < n; i++) {
-      const now = x[i] * gain;
-      y[2 * i] = c.run(b.run(a.run((this.past + now) * 0.5))) * WIDE; y[2 * i + 1] = c.run(b.run(a.run(now))) * WIDE;
-      this.past = now;
+      // (Between two samples: a curve through the four about it.)
+      const now = x[i] * PICKED;
+      y[2 * i] = b; y[2 * i + 1] = (9 * (b + c) - a - now) / 16;
+      a = b; b = c; c = now;
     }
-    pass(this.stack, y, 2 * n);
-    // (What the coupling took from the bottom comes back clean of the top: the weight under the bite.)
-    for (let i = 0; i < 2 * n; i++) y[i] += under.run(y[i]) * body;
-    this.power.run(y, 2 * n);
+    this.a = a; this.b = b; this.c = c;
+    for (const part of this.parts) part.run(y, 2 * n);
     for (let i = 0; i < n; i++) x[i] = half.run(y[2 * i], y[2 * i + 1]);
   }
 }

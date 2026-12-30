@@ -93,14 +93,11 @@ function sounds() {
 /** What of ember's numbers is another in each. */
 const TRIED = {
   "as it is": {},
-  "half the gain": { gain: 0.075 },
-  "twice the gain": { gain: 0.3 },
-  "twice, power amp at rest": { gain: 0.3, master: 0.35 },
-  "no pick before the valves": { gain: 0.3, boost: 0, bright: 0.7, place: 0.1 },
-  "more pick before them": { gain: 0.1, boost: 9 },
-  "warmer after them": { gain: 0.12, mids: 5, honk: 5, cone: 3 },
-  "fewer lows": { tight: 190, body: 0.4, box: 90 },
-  "less air": { cone: 2, bite: 1, top: 5400 },
+  "half the gain": { head: ["marshall", { gain: 0.003, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 6 }] },
+  "twice the gain": { head: ["marshall", { gain: 0.012, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 1.5 }] },
+  "power amp at rest": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 1 }] },
+  "warmer": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.4, middle: 1, low: 0.6, presence: 0.2, master: 3 }] },
+  "more air": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.8, middle: 0.6, low: 0.3, presence: 0.8, master: 3 }] },
 };
 function tried() {
   const others = [...AMPS.old, ...AMPS.now].filter((kind) => kind !== "ember"), all = (kind, strip) => Object.keys(STROKES).map((how) => strummed(kind, how, strip)), known = others.map((kind) => all(kind));
