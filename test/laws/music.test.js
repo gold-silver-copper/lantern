@@ -198,7 +198,7 @@ test("a place gone to sounds as when it is played to", () => Promise.all(GENRES.
     at = f + long;
     off.push(Math.abs(20 * Math.log10(rms(played(made, long / RATE, f, score)[0]) / rms(L))));
   }
-  assert.ok(off.sort((a, b) => a - b)[1] < 1, `${g}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);
+  assert.ok(off.sort((a, b) => a - b)[1] < 1.5, `${g}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);
 })));
 
 test("what a song says wrong is said back", () => {

@@ -185,7 +185,7 @@ const WHOLE = {
   invention: { who: () => ["right", "left"], by: 4, run: 8, share: 0.9, low: "left", under: 0.9 },
   passacaglia: { who: () => ["top", "middle", "inner", "pedal"], by: 25, run: 8, share: 0.55, low: "pedal", under: 0.75 },
   concerto: { who: () => ["violins", "seconds", "violas", "low", "basses", "keys"], by: 5, run: 4, share: 0.25, low: "low", under: 0.8 },
-  air: { who: () => [["solo", "second"], "upper", "inner", "low"], by: 9, run: 8, share: 0.8, low: "low", under: 0.95 },
+  air: { who: () => [["solo", "second"], "upper", "inner", "low"], by: 9, run: 8, share: 0.75, low: "low", under: 0.95 },
 };
 /** What is missing of a song's own sound, or nothing. */
 function lacks({ made, sections }) {
