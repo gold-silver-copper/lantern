@@ -106,6 +106,10 @@ export default function blackMetal(rand) {
     storm: (passes) => ({ ...wave(passes), name: "all of them", heat: 0.92, voice: join(passes.map((_, i) => howls(i > 0))) }),
     // All on one string: the wall and the bass have the riff too, where there are any.
     hack: ([p]) => ({ name: "hacked", heat: 0.92, over: p.way, left: picked(read(p.tune)), right: picked(read(p.second)), ...(!raw && { chords: read(p.tune), bass: read(p.tune).octave(-1) }), drums: beats(p, 2), voice: howls() }),
+    // One guitar, at its side, and the drummer: all the other had to say is a hole.
+    lone: ([p]) => ({ name: "one against the drums", heat: 0.86, over: p.way, left: picked(read(p.tune)), drums: beats(p, 2), voice: howls(true) }),
+    // Nobody's wrist moves: both guitars and the skins say the tune together, a blow a note, and let it ring.
+    blows: ([p]) => ({ name: "a blow a note", heat: 0.88, over: p.way, left: read(p.tune), right: read(p.tune), drums: skins(p.tune, meter), voice: howls() }),
     // The wrist is as fast as it was; all else goes at half the pace, or two thirds.
     crawl: (passes) => ({ ...wave(passes), name: "under the wrist", heat: 0.9, pace: nature.slow, bass: join(passes.map((p) => storms(p.way))), drums: join(passes.map((p) => beats(p))), voice: howls(true) }),
     // It goes as it came.

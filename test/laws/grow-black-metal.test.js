@@ -93,54 +93,77 @@ test("where they march and in the one storm somebody has the first tune, always"
   assert.ok(mean(shares) > 0.6, `${mean(shares)} of it on the whole`);
 });
 
-test("each kind keeps something back, and nobody has it before the greatest scene", () => {
-  const bad = [];
-  for (const { it, n, s, heard } of SONGS) {
-    const top = heard.findIndex((x) => x.act === "HOME"), { f, n: long } = s.sections[top], of = (...who) => s.events.filter((e) => who.some((w) => s.players.indexOf(w) === e.p));
-    const kept = (...who) => { const all = of(...who); if (all.some((e) => e.f < f - 4800)) bad.push(`song ${n}, ${it.kind}: ${who} before it`); if (!all.some((e) => e.f >= f && e.f < f + long)) bad.push(`song ${n}, ${it.kind}: no ${who} in it`); };
-    if (Math.max(...s.sections.filter((_, i) => i !== top).map((x) => x.heat)) >= s.sections[top].heat) bad.push(`song ${n}: another is as great`);
-    if (it.kind === "raw") { kept("bass"); kept("chords"); }
-    if (it.kind === "pagan") { kept("folk"); kept("oath"); }
-    // (What is in the storm from its first bar is alone when that stops, and in its own voice for the first time.)
-    if (it.kind === "depressive") {
-      const alone = heard.findIndex((x) => x.word === "alone"), storm = heard.find((x) => x.word === "storm");
-      if (of("solo").some((e) => e.f < s.sections[alone].f - 4800)) bad.push(`song ${n}: it is heard before it is alone`);
-      if (text(heard[alone].passes[0].tune) !== text(it.last) || storm.passes.some((p) => text(p.second) !== text(it.last))) bad.push(`song ${n}: another tune was in the storm`);
-    }
-    if (it.kind === "atmospheric") heard.forEach(({ act, word, passes }, i) => {
-      const home = passes.flatMap((p) => homes(readKey(it.key), p.way)), light = great(home).length;
-      if (act === "HOME" ? light < home.length || !home.length : light) bad.push(`song ${n}, ${act} ${word}: ${light} of ${home.length} home chords are great`);
-    });
+/** What each kind keeps back, and who has it too early, or not where it was promised. */
+function early({ it, n, s, heard }) {
+  const bad = [], top = heard.findIndex((x) => x.act === "HOME"), { f, n: long } = s.sections[top], of = (who) => s.events.filter((e) => s.players.indexOf(who) === e.p), says = (what) => bad.push(`song ${n}, ${it.kind}: ${what}`);
+  const kept = (who) => { if (of(who).some((e) => e.f < f - 4800)) says(`${who} before it`); if (!of(who).some((e) => e.f >= f && e.f < f + long)) says(`no ${who} in it`); };
+  if (Math.max(...s.sections.filter((_, i) => i !== top).map((x) => x.heat)) >= s.sections[top].heat) says("another is as great");
+  // (Under the riff there is a floor, and it goes at half its pace.)
+  if (it.kind === "raw") {
+    const slow = (x) => x.n / x.bars, before = s.sections[heard.findIndex((x) => x.act === "GROW")];
+    kept("bass"); kept("chords");
+    if (Math.abs(slow(s.sections[top]) / slow(before) - 2) > 0.1) says(`a bar of it is ${slow(s.sections[top]) / slow(before)} of theirs`);
   }
-  none(bad, "it is not kept back");
+  // (It is the first tune that they sing, and all of it.)
+  if (it.kind === "pagan") {
+    kept("folk"); kept("oath");
+    const k = readKey(it.key), tones = (all) => [...new Set(all)].sort((x, y) => x - y).join(), sung = tones(of("folk").map((e) => Math.round(e.midi) % 12)), tune = tones(it.first.events.map((e) => pitch(k, e.degree, 4) % 12));
+    if (sung !== tune) says(`they sing ${sung}, and the tune is ${tune}`);
+  }
+  // (What is in the storm from its first bar is alone when that stops, and in its own voice for the first time.)
+  if (it.kind === "depressive") {
+    const alone = heard.findIndex((x) => x.word === "alone"), from = s.sections[alone].f - 4800, storms = heard.slice(0, alone).filter((x) => x.word === "storm");
+    if (of("solo").some((e) => e.f < from)) says("it is heard before it is alone");
+    if (text(heard[alone].passes[0].tune) !== text(it.last) || !storms.length || storms.some((x) => x.passes.some((p) => text(p.second) !== text(it.last)))) says("another tune was in the storm");
+  }
+  if (it.kind === "atmospheric") heard.forEach(({ act, word, passes }) => {
+    const home = passes.flatMap((p) => homes(readKey(it.key), p.way)), light = great(home).length;
+    if (act === "HOME" ? light < home.length || !home.length : light) says(`${act} ${word}: ${light} of ${home.length} home chords are great`);
+  });
+  return bad;
+}
+/** Where the one storm goes away again, loses somebody, has another beat, or a dominant. */
+function strays({ it, n, s, heard }) {
+  if (it.kind !== "atmospheric") return [];
+  const bad = [], k = readKey(it.key), storm = heard.flatMap((x, i) => (["WEAR", "RUIN", "GROW", "BACK"].includes(x.act) ? [i] : [])), far = storm.flatMap((i) => s.sections[i].sweep.left);
+  const there = storm.map((i) => { const { f, n: long } = s.sections[i], ps = new Set(s.events.filter((e) => e.f >= f && e.f < f + long).map((e) => s.players[e.p])); return ["left", "right", "drums", "bass", "bed", "chords"].filter((who) => ps.has(who)).length; });
+  if (far.some((x, i) => x < far[i - 1] - 1e-9) || !(far.at(-1) > far[0] + 0.3)) bad.push(`song ${n}: ${far.map((x) => x.toFixed(2))}`);
+  if (there.some((x, i) => x < there[i - 1]) || there.at(-1) < 6) bad.push(`song ${n}: ${there} are there`);
+  if (new Set(heard.filter((x) => x.word === "storm").flatMap((x) => x.passes.map((p) => p.beat))).size > 1) bad.push(`song ${n}: more than one beat`);
+  for (const i of storm) for (const { way } of heard[i].passes) if (dominants(k, way).length) bad.push(`song ${n}, ${heard[i].act}: a dominant`);
+  return bad;
+}
+/** Who plays on where they stop, or stops too short. (Somebody may say no.) */
+const goesOn = ({ n, s, heard }) => heard.flatMap(({ word }, i) => {
+  if (word !== "stop") return [];
+  const x = s.sections[i], late = s.events.filter((e) => e.f > x.f + 0.3 * s.rate && e.f < x.f + x.n - 0.1 * s.rate && s.players[e.p] !== "whisper");
+  return late.length || x.n < 2.5 * s.rate ? [`song ${n}: ${late.length} play into ${(x.n / s.rate).toFixed(1)} s`] : [];
 });
+/** Where two scenes of a raw song are the same one after the other, or it is hacked too often. */
+const again = ({ it, n, heard }) => (it.kind === "raw" && (heard.some((x, i) => x.word === heard[i - 1]?.word) || heard.filter((x) => x.word === "hack").length > 3) ? [`song ${n}: ${heard.map((x) => x.word).join(" ")}`] : []);
 
-test("the one storm only ever comes nearer, on one beat, and knows no dominant", () => {
-  const bad = [];
-  for (const { it, n, s, heard } of SONGS) {
-    if (it.kind !== "atmospheric") continue;
-    const storm = heard.flatMap((x, i) => (["WEAR", "RUIN", "GROW", "BACK"].includes(x.act) ? [i] : [])), far = storm.flatMap((i) => s.sections[i].sweep.left), k = readKey(it.key);
-    if (far.some((x, i) => x < far[i - 1] - 1e-9)) bad.push(`song ${n}: ${far.map((x) => x.toFixed(2))}`);
-    if (new Set(heard.filter((x) => x.word === "storm").flatMap((x) => x.passes.map((p) => p.beat))).size > 1) bad.push(`song ${n}: more than one beat`);
-    for (const i of storm) for (const { way } of heard[i].passes) if (dominants(k, way).length) bad.push(`song ${n}, ${heard[i].act}: a dominant`);
-  }
-  none(bad, "it is another storm");
+test("each kind keeps something back, and nobody has it before the greatest scene", () => none(SONGS.flatMap(early), "it is not kept back"));
+test("the one storm only ever comes nearer, on one beat, and knows no dominant", () => none(SONGS.flatMap(strays), "it is another storm"));
+test("when they stop, they stop", () => none(SONGS.flatMap(goesOn), "somebody goes on"));
+test("no two scenes of a raw song are the same one after the other", () => none(SONGS.flatMap(again), "again"));
+
+test("what is planted in a good song is found", () => {
+  const good = (kind) => SONGS.find((x) => x.it.kind === kind), [raw, pagan, night, sunk] = ["raw", "pagan", "atmospheric", "depressive"].map(good);
+  const plays = (x, who, f = 0) => ({ ...x, s: { ...x.s, events: [...x.s.events, { p: x.s.players.indexOf(who), f, n: 9600, midi: 50 }] } }), without = (x, who) => ({ ...x, s: { ...x.s, events: x.s.events.filter((e) => x.s.players[e.p] !== who) } });
+  const sections = (x, f) => ({ ...x, s: { ...x.s, sections: x.s.sections.map((o, i) => f(o, x.heard[i])) } }), passes = (x, word, f) => ({ ...x, heard: x.heard.map((o) => (o.word === word ? { ...o, passes: o.passes.map(f) } : o)) });
+  for (const [what, law, x] of [
+    ["a bass before the floor", early, plays(raw, "bass")], ["a floor and no wall", early, without(raw, "chords")], ["a floor as fast as the rest", early, sections(raw, (o, { act }) => (act === "HOME" ? { ...o, n: o.n / 2 } : o))],
+    ["somebody sings at the gate", early, plays(pagan, "folk")], ["nobody sings", early, without(pagan, "folk")], ["they sing another tune", early, { ...pagan, it: { ...pagan.it, first: pagan.it.first.up(1).take(4) } }],
+    ["the hidden tune is told before", early, plays(sunk, "solo")], ["it was not in the storm", early, passes(sunk, "storm", (p) => ({ ...p, second: sunk.it.first }))], ["another is alone", early, passes(sunk, "alone", (p) => ({ ...p, tune: sunk.it.first }))],
+    ["the storm goes away", strays, sections(night, (o) => (o.sweep.left ? { ...o, sweep: { ...o.sweep, left: [...o.sweep.left].reverse() } } : o))], ["the wall never comes", strays, without(night, "chords")], ["each time another beat", strays, passes(night, "storm", (p) => ({ ...p, beat: p.beat.map((e) => e) }))],
+    ["somebody plays on", goesOn, plays(raw, "left", raw.s.sections[raw.heard.findIndex((o) => o.word === "stop")].f + raw.s.rate)], ["hacked and hacked", again, { ...raw, heard: raw.heard.flatMap((o) => [o, o]) }],
+  ]) assert.ok(law(x).length, `${what} is not found in song ${x.n}`);
 });
 
 test("a dominant and a great third on home are heard where they are planted", () => {
   const k = readKey("d minor"), way = chords`i | V(#7) | iv | I(#3)`, plain = chords`i | v | VI | i`;
   assert.deepEqual([dominants(k, way).length, great(homes(k, way)).length], [1, 1]);
   assert.deepEqual([dominants(k, plain).length, great(homes(k, plain)).length], [0, 0]);
-});
-
-test("when they stop, they stop", () => {
-  const bad = [];
-  for (const { n, s, heard } of SONGS) heard.forEach(({ word }, i) => {
-    if (word !== "stop") return;
-    const x = s.sections[i], late = s.events.filter((e) => e.f > x.f + 0.3 * s.rate && e.f < x.f + x.n - 0.1 * s.rate && s.players[e.p] !== "whisper");
-    if (late.length || x.n < 2.5 * s.rate) bad.push(`song ${n}: ${late.length} play into ${(x.n / s.rate).toFixed(1)} s`);
-  });
-  none(bad, "somebody goes on");
 });
 
 test("they meet on the home chord, and end there", () => {
@@ -179,14 +202,16 @@ test("the critic throws out what is planted", () => {
 });
 
 test("nobody leaves his range, no hand lies on a sour chord, and the drummer has two hands", () => {
-  for (const it of LIVES) for (const { passes } of it.scenes) for (const p of passes) {
-    for (const e of p.tune.events) assert.ok(e.degree >= 0 && e.degree <= 16, `${it.kind}: ${e.degree}`);
-    for (const e of p.second.events) assert.ok(e.degree >= -6 && e.degree <= 16, `${it.kind}, the second: ${e.degree}`);
+  const bad = [];
+  LIVES.forEach((it, i) => it.scenes.forEach(({ act, word, passes }) => passes.forEach((p) => {
+    const says = (what) => bad.push(`song ${i + 1}, ${it.kind}, ${act} ${word}: ${what}`), past = (line, low) => line.events.filter((e) => e.degree < low || e.degree > 16).map((e) => e.degree);
+    for (const [who, line, low] of [["the tune", p.tune, 0], ["the second", p.second, -6]]) if (past(line, low).length) says(`${who} goes to ${past(line, low)}`);
     const all = drummed(p.beat, p.tune, it.meter, 2), at = new Map();
-    assert.ok(all.len.is(8 * it.meter));
+    if (!all.len.is(8 * it.meter)) says(`the drummer has ${all.len} beats`);
     for (const e of all.events) if (e.hit !== "kick") at.set(String(e.at), (at.get(String(e.at)) ?? 0) + 1);
-    assert.ok(Math.max(...at.values()) <= 2, `${it.kind}: ${Math.max(...at.values())} hands`);
-  }
+    if (Math.max(...at.values()) > 2) says(`${Math.max(...at.values())} hands`);
+  })));
+  none(bad, "past what one can");
   for (const wrong of [[2], [5], [6], [2, 3, 7]]) for (const [name, { terms, make }] of Object.entries(groundMoves(wrong))) for (let k = 1; k < 7; k++) {
     const x = notes`1:4 | 4:4 | 1:4 | 4:4 | 1:4 | 4:4 | 1:4 | 4:4`;
     for (const n of [-2, -1, 1, 2]) for (const e of (terms === 2 ? make(null, x, x, k) : make(null, x, k, n)).events) assert.ok(!wrong.includes(e.degree) && e.degree >= 1 && e.degree <= 7, `${name}: ${e.degree}`);

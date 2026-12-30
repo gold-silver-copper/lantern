@@ -22,12 +22,12 @@ const sum = (x) => x.reduce((a, b) => a + b, 0), mean = (x) => sum(x) / x.length
 
 // ---- Moves: of one bar of a tune ----
 
-/** Bar `k` of a line as `[{ at, long, degree }]`, put back as `f` makes it. Nothing is ever held over a bar line. */
-function inBar(x, k, meter, f) {
+/** Bar `k` of a line as `[{ at, long, degree }]`, put back as `f` makes it. Nothing is ever held over a bar line; and what goes past his lowest note or his highest turns back there. */
+function inBar(x, k, meter, f, [low, top]) {
   const from = meter * k, own = x.events.filter((e) => e.at >= from && e.at < from + meter);
   if (!own.length) return x;
   const said = f(own.map((e) => ({ at: e.at - from, long: Number(e.dur), degree: e.degree })), k);
-  return x.filter((e) => !own.includes(e)).and(said.map(({ at, long, degree }) => ({ at: q(from + at), dur: q(long), degree, vel: 0.75 })));
+  return x.filter((e) => !own.includes(e)).and(said.map(({ at, long, degree }) => ({ at: q(from + at), dur: q(long), degree: degree < low ? 2 * low - degree : degree > top ? 2 * top - degree : degree, vel: 0.75 })));
 }
 const firstOf = (x, k, meter) => x.events.find((e) => e.at >= meter * mod(k, BARS))?.degree ?? 1;
 const longest = (notes) => notes.reduce((a, b) => (b.long > a.long ? b : a));
@@ -41,9 +41,9 @@ function split(notes, note, first, second) {
 /** How unlike the eight bars before a tune may be, and still be known for the same. */
 export const FOLLOWED = 0.55;
 
-/** What can be done to a tune, a bar at a time, in bars of `meter` beats. */
-export function moves(meter) {
-  const one = (f) => ({ terms: 1, make: (ctx, x, k, n) => inBar(x, k, meter, (notes) => f(notes, n, { ctx, x, k })) });
+/** What can be done to a tune, a bar at a time, in bars of `meter` beats, by who has notes from here to there. */
+export function moves(meter, reach = [0, 16]) {
+  const one = (f) => ({ terms: 1, make: (ctx, x, k, n) => inBar(x, k, meter, (notes) => f(notes, n, { ctx, x, k }), reach) });
   return {
     // ---- It wears ----
     // Its slightest note is gone, and the one before it lasts instead.
@@ -276,8 +276,8 @@ export const NATURES = {
  */
 const FORMS = {
   raw: {
-    OPEN: ["cold.4", "wind.4", "cold.4 hack", "wind.4 hack"], WEAR: ["hack storm hack", "storm.16 hack", "hack storm.16", "storm hack storm"], RUIN: ["storm", "hack"],
-    GROW: ["hack storm.16", "storm hack storm", "storm.16", "hack storm"], BACK: ["stop"], HOME: "floor.16", LEAVE: ["hack cut.2", "cut.2", "storm cut.2", "ring.2"],
+    OPEN: ["cold.4", "wind.4", "cold.4 lone", "wind.4 lone"], WEAR: ["hack storm blows", "storm.16 hack", "hack storm.16", "storm blows storm"], RUIN: ["lone"],
+    GROW: ["hack storm.16", "storm hack storm", "storm.16", "blows storm.16"], BACK: ["stop"], HOME: "floor.16", LEAVE: ["hack cut.2", "cut.2", "storm cut.2", "ring.2"],
   },
   atmospheric: {
     OPEN: ["alone", "rain", "wind.4 alone", "wind.4 rain"], WEAR: ["storm.24", "storm.32", "storm.16 crawl", "storm.24 crawl"], RUIN: ["storm", "crawl"],
@@ -295,7 +295,7 @@ const FORMS = {
 const ACTS = ["OPEN", "WEAR", "RUIN", "GROW", "BACK", "HOME", "LEAVE"];
 /** How many strokes, from and to, the drummer has to a beat where there is a beat, for each eight bars. */
 const [WALKS, HACKS, BLASTS] = [[1.8, 2.8], [3.6, 4.8], [4.8, 6.4]];
-const STROKES = { walk: [WALKS], dance: [[2.4, 3.2]], arms: [[2.2, 3]], hack: [HACKS], crawl: [WALKS], storm: [BLASTS], going: [BLASTS], light: [BLASTS], again: [BLASTS], hymn: [BLASTS], floor: [WALKS, BLASTS] };
+const STROKES = { walk: [WALKS], dance: [[2.4, 3.2]], arms: [[2.2, 3]], hack: [HACKS], crawl: [WALKS], storm: [BLASTS], lone: [BLASTS], going: [BLASTS], light: [BLASTS], again: [BLASTS], hymn: [BLASTS], floor: [WALKS, BLASTS] };
 
 /** The scenes of a song, `{ word, act, bars }`; what grows unheard is `silent`. (One draw an act, so that the tune after it is the same whatever the forms are.) */
 const formed = (rand, kind) => ACTS.flatMap((act) => {
@@ -394,7 +394,7 @@ function lived(rand, goBy) {
 
   // ---- What it goes by ----
   const habits = new Map(nature.loves.map((name) => [name, 4])), learnt = { tune: [], second: [], ground: [], beat: [] };
-  const MOVES = { tune: moves(meter), second: moves(meter), ground: groundMoves(wrong), beat: beatMoves(meter) }, tunes = { rules: goBy.wears };
+  const MOVES = { tune: moves(meter), second: moves(meter, [-6, 16]), ground: groundMoves(wrong), beat: beatMoves(meter) }, tunes = { rules: goBy.wears };
   // What has been done over and over is left alone for a while.
   let blast = null;
   const often = new Map(), fresh = (rules) => rules.filter((x) => (often.get(x.name) ?? 0) < 3), storms = [];
