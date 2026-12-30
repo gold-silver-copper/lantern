@@ -276,6 +276,6 @@ export class Renderer {
     }
     // (One that is no number would stay in every filter after it.)
     if (!(all < 1e6)) throw new RangeError(`${s.name} writes sound that is no number`);
-    s.quiet = peak > 1e-5 ? 0 : s.quiet + BLOCK;
+    s.quiet = this.at < s.until || peak > 1e-5 ? 0 : s.quiet + BLOCK;
   }
 }

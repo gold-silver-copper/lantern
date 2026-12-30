@@ -120,3 +120,10 @@ test("a held wobble keeps its place in the turn after a jump", () => {
   for (let i = 0; i < 8; i++) d.block();
   assert.ok(d.strips[0].inst.seen.mouth > 0.9);
 });
+
+test("silence during a held note does not swallow its release", () => {
+  const x = plays((t) => t < 2 * rate ? 0 : 0.1 * Math.sin(t / 10));
+  const d = desk(one(x, notes`1:4`)), L = new Float32Array(2 * rate + 512);
+  d.fill(L, new Float32Array(L.length));
+  assert.ok(peak(L.subarray(2 * rate)) > 0.01);
+});
