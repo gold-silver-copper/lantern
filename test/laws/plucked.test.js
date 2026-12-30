@@ -43,6 +43,26 @@ function off(x, f, from, to, stiff = 0) {
 /** How bright: the mean speed of the wave against its size, Hz. */
 const bright = (x, a, b) => { let [d, s] = [0, 0]; for (let i = Math.round(a * RATE) + 1; i < b * RATE; i++) { d += (x[i] - x[i - 1]) ** 2; s += x[i] ** 2; } return (Math.sqrt(d / s) * RATE) / (2 * Math.PI); };
 
+test("a close chord uses two different wires and a stopped string stiffens with the square of shortening", (t) => {
+  const heard = [], pluck = String_.prototype.pluck;
+  t.mock.method(String_.prototype, "pluck", function (how) { heard.push([this, how]); pluck.call(this, how); });
+  play(guitar("black", { pan: -0.7 }), [{ midi: 33 }, { midi: 40, at: 0.2 }, { midi: 43, at: 0.2 }], 0.5);
+  const [[a, open], [b, stopped], [c]] = heard;
+  assert.equal(a, b); assert.notEqual(b, c);
+  assert.ok(open.winding > 0 && stopped.length < open.length);
+  assert.ok(Math.abs(stopped.stiff / open.stiff - (open.length / stopped.length) ** 2) < 1e-6);
+});
+
+test("the pitch lift goes with the energy left in the wire", () => {
+  const lift = (palm) => {
+    const s = new String_(RATE, 3), x = new Float64Array(12000);
+    s.pluck({ f: hz(28), length: 0.7, vel: 1, sharp: 0.004, palm, ring: 6 });
+    for (let i = 0; i < x.length; i += 32) { s.move(32, 0.03); s.add(x, i, i + 32); }
+    return s.stretch;
+  };
+  assert.ok(lift(0.9) < lift(0) * 0.1);
+});
+
 test("a humbucker cancels both the reflection at its centre and the wave between its coils", () => {
   // A ten-sample wave cancels at the centre (50 samples round trip); a sixteen-sample one across the coils (eight samples).
   for (const period of [10, 16, 23]) {
@@ -142,7 +162,7 @@ test("a tremolo rings through a change on a fractional beat and ends on its last
   });
   const events = Array.from({ length: 8 }, (_, k) => {
     const f = Math.round(3 * k * step);
-    return { at: f / RATE, long: (Math.round(3 * (k + 1) * step) - f) / RATE, midi: 50 + k, tone: "tremolo", wob: 4 };
+    return { at: f / RATE, long: (Math.round(3 * (k + 1) * step) - f) / RATE, midi: 50 + k % 5, tone: "tremolo", wob: 4 };
   });
   play(guitar("black", { pan: -0.7 }), events, 2, bpm);
   assert.deepEqual(frames, Array.from({ length: 24 }, (_, i) => Math.round(i * step) % 4096));
