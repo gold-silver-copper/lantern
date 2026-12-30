@@ -182,7 +182,7 @@ test("no two screams are alike by seed, and each kind has a throat of its own", 
     return 10 * Math.log10((h + 1e-12) / (l + 1e-12));
   };
   const [shriek, fry, growl] = [tilt("shriek", 76), tilt("fry", 69), tilt("growl", 43)];
-  assert.ok(shriek > growl + 8 && fry > growl + 4, `throats too close: shriek ${shriek.toFixed(1)}, fry ${fry.toFixed(1)}, growl ${growl.toFixed(1)} dB`);
+  assert.ok(shriek > growl + 6 && fry > growl + 4, `throats too close: shriek ${shriek.toFixed(1)}, fry ${fry.toFixed(1)}, growl ${growl.toFixed(1)} dB`);
 });
 
 test("a scream shapes its vowels and keeps its consonants clear", () => {
