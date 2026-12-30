@@ -53,7 +53,7 @@ export const MOVES = {
   shuts: one((beat) => beat.take(0).lasting(1)),
   flips: one((beat) => beat.reverse()),
   sinks: one((beat, semis) => beat.pitch(semis)),
-  trades: { terms: 1, make: (_, x, a, b) => join(x.take(a), x.slice(b, b + 1), x.slice(a + 1, b), x.slice(a, a + 1), x.skip(b + 1)) },
+  trades: { terms: 1, make: (_, x, a, b) => join(x.take(a), x.slice(b, b + 1), b > a + 1 && x.slice(a + 1, b), x.slice(a, a + 1), x.skip(b + 1)) },
 };
 
 // ---- What may be thought of ----
