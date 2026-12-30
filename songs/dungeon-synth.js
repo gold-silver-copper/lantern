@@ -102,8 +102,9 @@ export const CHARACTERS = [
     ages: ["fifths", "plain", "full"], rules: { first: "lifted upbeat sequence worn close", then: "trades dance bare mended graced settled" },
     forms: { song: "=opens.4 full go lost more both.16 =ends.4", go: "second answer | answer second | second", more: "full years+3 | years+3 second | second full" },
     says: { full: ["trumpets over the gate", "nobody gives way"], second: "horns from the hill", answer: "from the wall, and from the hill", years: "a siege of many years", both: "the gate falls, and the call as it was" },
-    scenes: ({ close }) => ({
-      opens: (t) => ({ name: "the bell that means fire", heat: 0.5, drum: t.beat, bell: struck(t.way, "X-------X-------").roots(), second: join(rest(8), t.tune.take(8)) }),
+    scenes: ({ base, close }) => ({
+      opens: (t) => ({ name: "the bell that means fire", heat: 0.5, drum: t.beat, bell: struck(t.way, "X-------X-------").roots(), second: join(rest(8), t.tune.take(8).means("rages")) }),
+      second: (t) => ({ ...base.second(t), second: t.tune.means("rages") }),
       lost: (t) => ({ name: "smoke", heat: 0.5, sings: "second", second: t.tune.means("aches"), bed: t.way.with({ tone: "trem" }), low: t.roots.with({ tone: "trem" }), drum: t.beat.only("bass") }),
       ends: () => ({ name: "who is left", heat: 0.36, second: close.tune.means("aches"), bed: close.way, low: roots(close.way), pace: [0.8, 0.56] }),
     }),
@@ -174,7 +175,9 @@ export const CHARACTERS = [
     ages: ["fifths", "fifths", "plain"], rules: { first: "landini eased breath mended close", then: "settled graced upbeat lifted twice" },
     forms: { song: "=opens.2 full mid lost more both.16 =ends.4", mid: "second | answer | second", more: "years+3 | full | second" },
     says: { full: ["all of them sing it", "all of them, and louder"], second: "a horn out of the next shaft", answer: "from shaft to shaft", years: "father and son", both: "what the first of them sang, and what they sing" },
-    scenes: ({ close }) => ({
+    scenes: ({ base, close }) => ({
+      // (Who swings a hammer does not sing it prettily.)
+      full: (t, n) => ({ ...base.full(t, n), first: t.tune.means("tells") }),
       opens: (t) => ({ name: "hammers", heat: 0.4, drum: t.beat }),
       lost: (t) => ({ name: "a lamp goes out", heat: 0.42, sings: "first", first: t.tune.how({ open: [-1] }), bed: t.way, low: t.roots, pace: 0.95 }),
       ends: () => ({ name: "far up, the day", heat: 0.36, third: close.tune, bed: close.way, low: roots(close.way), pace: [0.95, 0.7] }),

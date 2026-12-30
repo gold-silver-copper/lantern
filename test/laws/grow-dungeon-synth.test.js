@@ -182,8 +182,9 @@ test("a song makes rules of its own and goes by them, and two songs have not the
 });
 
 test("a song ends as it was learnt: its key, its chord, and the second half of its tune, note for note", () => {
+  // (Who begins may already have the steps that lead into the tune: that is not yet the tune.)
   for (const { n, made, sections } of SONGS) {
-    const { meter } = made, last = sections.at(-1), beats = meter * last.bars, learnt = sections.find((s) => s.first && s.low).first.take(8 * meter), degrees = (line) => line.events.map((e) => `${e.at}:${e.degree}`);
+    const { meter } = made, last = sections.at(-1), beats = meter * last.bars, learnt = sections.find((s) => s.bars >= 8 && s.first && s.low).first.take(8 * meter), degrees = (line) => line.events.map((e) => `${e.at}:${e.degree}`);
     assert.equal(soundsAt(last.over, mod(beats - 1, last.over.len)).chord[0], 1, `${n}: ${last.name}`);
     assert.equal(last.key, made.key, `${n}: it comes home as it was learnt`);
     assert.deepEqual(degrees(last.first ?? last.second ?? last.third), degrees(learnt.skip(4 * meter)), `${n}: ${last.name}`);
