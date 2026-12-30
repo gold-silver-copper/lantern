@@ -199,7 +199,7 @@ Object.assign(KITS, {
   }) },
   // Off a tape somebody has had in his car: low, dull and pushed.
   dusty: { room: { seconds: 0.4, size: 0.4, dark: 0.65, much: 0.5, squash: 0.45 }, hits: turned(MACHINE, {
-    kick: { hz: 46, decay: 0.55, drive: 1 }, snare: { hz: 168, decay: 0.2, tone: 0.7, snappy: 0.55 }, clap: { tone: 820, decay: 0.2, drive: 1.8 },
+    kick: { hz: 46, decay: 0.55, drive: 1 }, snare: { hz: 168, decay: 0.2, tone: 0.7, snappy: 0.55 }, clap: { tone: 760, decay: 0.2, drive: 0.9, gain: 1.25 },
     hat: { tone: 5200, decay: 0.06, gain: 1.15 }, open: { tone: 5200, decay: 0.4 }, perc: { hz: 190, decay: 0.3 },
   }) },
   // In a hall with nobody in it.
@@ -215,5 +215,5 @@ Object.assign(KITS, {
   // A cellar, and smoke: nobody hits hard, and the room does not shut.
   dub: { room: { seconds: 1.7, size: 0.7, dark: 0.55, much: 1.3 }, hits: heavy({ kick: { ...HUGE.kick, hz: 47, drive: 1.3 }, snare: { ...HUGE.snare, hz: HUGE.snare.hz * 0.9, drive: 1.2, send: 0.7 }, ...thinned({ hat: [900, 0.12], open: [900, 0.16] }) }) },
   // A snare like a door of iron.
-  steel: { room: { seconds: 1.2, size: 0.6, dark: 0.12, much: 2, squash: 0.7, gate: 0.34 }, hits: heavy({ snare: { ...HUGE.snare, hz: HUGE.snare.hz * 1.3, ring: HUGE.snare.ring * 1.2, drive: 3.2 }, ...thinned({ china: [260, 0.3], crash: [260, 0.3] }) }) },
+  steel: { room: { seconds: 1.2, size: 0.6, dark: 0.12, much: 2, squash: 0.7, gate: 0.34 }, hits: heavy({ snare: { ...tuned(HUGE.snare, 1.35, 1.1, 120, [-4, -1, 3, 5]), drive: 2.4 }, ...thinned({ china: [260, 0.3], crash: [260, 0.3] }) }) },
 });
