@@ -2,11 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hits, notes, phrase, tape } from "../../music/phrase.js";
-import { made, rewritten, spelled } from "../../music/grow.js";
+import { made, rewritten, spelled, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import { q } from "../../music/time.js";
-import { DRUMMER, KITS, MADMAN, breakbeat, cutWell, deck, differ, footed, funky, handsOf, hummed, knifeMoves, timed, whole } from "../../music/breakcore.js";
+import { DRUMMER, KITS, MADMAN, breakbeat, cutWell, danced, deck, differ, footed, funky, handsOf, hummed, knifeMoves, timed, whole } from "../../music/breakcore.js";
 import { KITS as DRUMS } from "../../players/drums-kits.js";
 import breakcore, { CHARACTERS, decided, lives } from "../../songs/breakcore.js";
 
@@ -81,9 +81,44 @@ test("whatever a knife does to whatever it is given, it is still pieces of tape"
   }
 });
 
+const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
+const SONGS = Array.from({ length: 100 }, (_, i) => {
+  const seed = `breakcore/${i + 1}`, made = write(breakcore, seed), rand = random(seed), about = decided(rand);
+  return { seed, name: about.k.name, ...lives(rand.fork("lives"), about), score: perform(made), ways: [...made.form()].map((s) => s.over) };
+});
+
+test("every step can be followed", () => {
+  const faults = [];
+  for (const song of SONGS) for (const who of ["knives", "tunes", "lows"]) {
+    const life = song[who];
+    life.slice(1).forEach((x, i) => {
+      const step = who === "knives" ? differ(x.heard, life[i].heard) : unlike(x.line, life[i].line);
+      // Only the knife changes tape at the turn.
+      const limit = who === "knives" && i === song.early ? 0.8 : 0.45;
+      if (!(step <= limit)) faults.push(`${song.seed} ${song.name} ${who} ${i + 1}, ${step} exceeds ${limit}: ${spelled(x.term)}`);
+    });
+  }
+  assert.equal(faults.length, 0, faults.join("\n"));
+});
+
+test("it ends far from where it began", () => {
+  const knife = mean(SONGS.map(({ knives }) => differ(knives.at(-1).heard, knives[0].heard)));
+  const tune = mean(SONGS.map(({ tunes }) => unlike(tunes.at(-1).line, tunes[0].line)));
+  assert.ok(knife > 0.65 && tune > 0.45, `the knife gets ${knife} far, the tune ${tune}`);
+});
+
+test("a hundred songs end in a hundred places", () => {
+  assert.equal(new Set(SONGS.map((s) => JSON.stringify(s.knives.at(-1).line.events.map((e) => [e.at, e.hit])) + s.beats[0].beat.events.map((e) => `${e.at}${e.hit}`))).size, 100);
+});
+
+test("however far it goes, it can be danced to", () => {
+  assert.ok(danced(new Map([[0, new Set(["kick"])]]), 4) < -3, "one foot in four bars is thrown out");
+  const last = SONGS.map(({ knives, M }) => danced(knives.at(-1).heard, M)), lame = last.filter((x) => x < -1).length;
+  assert.ok(lame < 12, `${lame} of a hundred end without hands, or in holes`);
+});
+
 test("a foot finds the floor, whatever is done to the tape", () => {
-  for (let n = 1; n <= 100; n++) {
-    const rand = random(`breakcore/${n}`), song = lives(rand.fork("lives"), decided(rand));
+  for (const song of SONGS) {
     for (const { line, tape: t } of song.knives) {
       assert.ok(t.len.is(line.len));
       for (let b = 0; b < t.len; b++) if (b % song.M < 2) assert.ok(t.events.some((e) => e.at.is(b)), `beat ${b}`);
@@ -92,9 +127,13 @@ test("a foot finds the floor, whatever is done to the tape", () => {
   }
 });
 
-const SONGS = Array.from({ length: 100 }, (_, i) => {
-  const seed = `breakcore/${i + 1}`, made = write(breakcore, seed);
-  return { seed, name: decided(random(seed)).k.name, score: perform(made), ways: [...made.form()].map((s) => s.over) };
+test("a song lasts 80 to 240 seconds", () => {
+  const faults = [];
+  for (const { seed, name, score } of SONGS) {
+    const seconds = score.sounding / score.rate;
+    if (!(seconds >= 80 && seconds <= 240)) faults.push(`${seed} ${name} lasts ${seconds} s`);
+  }
+  assert.equal(faults.length, 0, faults.join("\n"));
 });
 
 test("every band plays, and neighbours have different bands", () => {
