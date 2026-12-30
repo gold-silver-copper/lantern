@@ -14,6 +14,7 @@ import { MOVES, RULES, grown, made, unlike } from "./grow.js";
 import { lived, ownRules } from "./rules.js";
 import { join, notes, rest, soundsAt, stack } from "./phrase.js";
 import { least, mod, q } from "./time.js";
+import { pitch } from "./song.js";
 
 const sum = (all) => all.reduce((a, b) => a + b, 0);
 
@@ -285,15 +286,41 @@ export const spell = (rand) => best(60, () => {
   return x - 0.5 * Math.max(0, 4 - new Set(d).size) - 0.8 * steps(d).filter((s) => Math.abs(s) > 5).length + rand();
 });
 
+/** A passing clash can hide behind a drum; one that lasts half a beat cannot. */
+const heldWith = (e, line) => line.filter((x) => Math.min(e.at + e.dur, x.at + x.dur) - Math.max(e.at, x.at) >= 1 / 2);
+
+/** A second tune may change octave or keep quiet. The viola remembering the seed can take a lower chord note. */
+export function apartFrom(line, tune, way, key, octave, [low, high], remembers) {
+  return line.map((e) => {
+    const against = heldWith(e, tune).map((x) => x.midi);
+    const clear = (p) => against.every((n) => ![1, 2, 13].includes(Math.abs(n - p)));
+    const own = pitch(key, e.degree, octave + (e.oct ?? 0));
+    if (clear(own)) return e;
+    if (!remembers) {
+      for (const by of [-1, 1, -2, 2]) {
+        const p = own + by * 12;
+        if (p >= low && p <= high && clear(p)) return { ...e, oct: (e.oct ?? 0) + by };
+      }
+      return null;
+    }
+    const { chord } = soundsAt(way, e.at), below = Math.min(...against) - 3;
+    for (let degree = e.degree + 7 * (e.oct ?? 0); pitch(key, degree, octave) >= low; degree--) {
+      const p = pitch(key, degree, octave);
+      if (p <= below && chord.some((d) => (d - degree) % 7 === 0) && clear(p)) return { ...e, degree, oct: 0 };
+    }
+    return null;
+  });
+}
+
 /** Make room in a chord for the long notes of a copy. Never turn the copy to fit. */
 export function roomFor(way, lines, scale) {
-  const held = lines.flatMap((line) => line.loop(way.len).events.filter((e) => e.dur >= 1));
+  const held = lines.flatMap((line) => line.loop(way.len).events.filter((e) => e.dur >= 1 / 2));
   const step = (d) => scale[mod(d - 1, 7)];
   return way.map((e) => {
-    const against = held.filter((x) => Math.min(e.at + e.dur, x.at + x.dur) - Math.max(e.at, x.at) >= 1);
-    const left = e.chord.filter((d) => !against.some((x) => [1, 11].includes(Math.abs(step(d) - step(x.degree)))));
+    const against = heldWith(e, held), clear = (d) => !against.some((x) => [1, 11].includes(Math.abs(step(d) - step(x.degree))));
+    const left = e.chord.filter(clear);
     if (left.length === e.chord.length) return e;
-    const root = left[0] ?? mod(against[0].degree - 1, 7) + 1;
+    const root = left[0] ?? [1, 5, 4, 6, 3, 7, 2].find(clear);
     return { ...e, chord: left.length > 1 ? left : [root, root + 7] };
   });
 }

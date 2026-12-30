@@ -3,9 +3,10 @@
 // a tape whose holes are blows, and a rave. One sign a song, that stands alone.
 import { song, hits, tape, join, stack, rest, notes, soundsAt, readKey } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
+import { pitch } from "../music/song.js";
 import { air, every, ground, journey, long, omen } from "../music/old.js";
 import { seated } from "../music/living.js";
-import { backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, roomFor, spell, words } from "../music/witch-house.js";
+import { apartFrom, backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, roomFor, spell, words } from "../music/witch-house.js";
 import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";
 import { bell, cello, choir, churchbell, clean, drums, epiano, flute, guitar, haze, horn, lead, musicbox, organ, piano, pluck, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, tubular, viola, voice, witch } from "../players/index.js";
@@ -213,19 +214,32 @@ function spellScenes(rand, c, { rules, letters, tune: seed }, under) {
   };
 }
 
-/** Only one part below the others. Resolve its steps before putting it in its octave. */
+const REACH = { hook: [46, 84], other: [46, 78], born: [60, 84], hum: [48, 81], she: [60, 84], all: [45, 84], doors: [48, 84] };
+/** Seat the tune first, then its companion; bells and bass take their notes from the chord left to the bed. */
 function arranged(scene, c, key, players) {
   if (scene.sign) return scene.name === "a child" ? { ...scene, sign: seated(scene.sign, key, players.sign, [57, 84]) } : scene;
-  const { bars, over } = scene, beats = 4 * bars, tune = [scene.hook, scene.doors, scene.hum, scene.born, scene.she, scene.other, scene.guest].filter(Boolean);
-  const way = roomFor(over.loop(beats), tune, readKey(key).scale);
-  const out = { ...scene, bed: c.play ? c.play(way) : way };
-  if (scene.guest) out.bed = join(rest(16), out.bed.skip(16));
-  if (scene.low) {
-    const bass = scene.low.loop(beats).map(({ over, ...e }) => ({ ...e, degree: e.degree + soundsAt(way, e.at).chord[0] - 1 }));
-    out.low = seated(bass, key, players.low, [29, 40]);
-  }
-  for (const [name, range] of Object.entries({ hook: [46, 84], other: [46, 78], born: [60, 84], hum: [48, 81], she: [60, 84], all: [45, 84], doors: [48, 84] })) {
+  const out = { ...scene }, beats = 4 * scene.bars, over = scene.over.loop(beats), own = readKey(key);
+  for (const [name, range] of Object.entries(REACH)) {
     if (out[name]) out[name] = seated(out[name], key, players[name], range);
+  }
+  const lead = ["hook", "doors", "guest"].find((name) => out[name]);
+  if (lead) {
+    const tune = out[lead].loop(beats).events.map((e) => ({ ...e, midi: pitch(own, e.degree, players[lead].octave + (e.oct ?? 0)) }));
+    for (const name of ["other", "born", "hum", "she"]) {
+      if (out[name]) out[name] = apartFrom(out[name].loop(beats), tune, over, own, players[name].octave, REACH[name], name === "other");
+    }
+  }
+  const lines = [...Object.keys(REACH), "guest"].map((name) => out[name]).filter(Boolean);
+  const way = roomFor(over, lines, own.scale), chord = (e) => soundsAt(way, e.at).chord;
+  out.bed = c.play ? c.play(way) : way;
+  if (scene.guest) out.bed = join(rest(16), out.bed.skip(16));
+  if (scene.bell) out.bell = scene.bell.loop(beats).map((e) => ({ ...e, degree: chord(e)[0] }));
+  if (scene.low) {
+    const bass = scene.low.loop(beats).map(({ over, ...e }) => {
+      const notes = chord(e), degree = notes[0] + e.degree - 1;
+      return { ...e, degree: notes.includes(degree) ? degree : notes[0] };
+    });
+    out.low = seated(bass, key, players.low, [29, 40]);
   }
   return out;
 }

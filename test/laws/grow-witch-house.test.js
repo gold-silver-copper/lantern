@@ -197,3 +197,22 @@ test("a hundred songs end in a hundred places, and none is too long or too short
   }
   assert.ok(ends.size >= 98, `${ends.size} ends`);
 });
+
+test("no two players hold a semitone or minor ninth, and the viola keeps clear of the tune", () => {
+  const wrong = [];
+  for (const { n, score: { sections, players, events, at } } of SONGS) {
+    const held = events.filter((e) => e.midi !== undefined);
+    for (const [i, a] of held.entries()) {
+      for (let j = i + 1; j < held.length && held[j].f < a.f + a.n; j++) {
+        const b = held[j], pair = [players[a.p], players[b.p]], distance = Math.abs(a.midi - b.midi);
+        if (a.p === b.p || !(distance === 1 || distance === 13 || (distance === 2 && pair.includes("hook") && pair.includes("other")))) continue;
+        const bar = at.findLastIndex((f) => f <= b.f), beat = (at[bar + 1] - at[bar]) / 4;
+        const frames = Math.min(a.f + a.n, b.f + b.n) - b.f;
+        if (frames < Math.floor(beat)) continue;
+        const section = sections.findLast((x) => x.f <= b.f);
+        wrong.push(`song ${n}, ${section.name}, bar ${bar + 1} beat ${(1 + (b.f - at[bar]) / beat).toFixed(2)}: ${pair[0]} ${a.midi} against ${pair[1]} ${b.midi} for ${(frames / beat).toFixed(2)} beats`);
+      }
+    }
+  }
+  assert.equal(wrong.length, 0, wrong.join("\n"));
+});
