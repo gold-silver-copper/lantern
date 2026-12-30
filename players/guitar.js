@@ -413,6 +413,8 @@ class Take {
 }
 
 /** What a guitarist can be asked for: one who sings over them has a finger that rocks, one who plays the riff a palm that lifts. */
+/** And of a bass: one list for every bass there is, as everybody has. */
+const LOW = { bright: HANDS.bright, rings: HANDS.rings };
 const RIFF = { bright: HANDS.bright, rings: HANDS.rings, tone: ["tremolo", "squeal"] };
 const LEAD = { bright: HANDS.bright, pitch: HANDS.pitch, rock: ROCK, tone: RIFF.tone };
 
@@ -538,7 +540,7 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
       if (gate.at === 0) string.on = false;
     }),
   };
-}, { octave: 1, level: -7, trim: -2, duck: 0.25, ...strip }, { bright: HANDS.bright, rings: HANDS.rings });
+}, { octave: 1, level: -7, trim: -2, duck: 0.25, ...strip }, LOW);
 
 /** Its string, and what it is plugged into: Hz of the coil's own note and of the speaker's end, dB at 420 and 2600 Hz. (Fitted to three real guitars taken straight from the pickup: FreePats' FSBS, CC0, and two of Guitar-TECHS, CC BY 4.0.) */
 const CLEAN = { ring: 8.6, wear: 9.7, at: 0.2, place: 0.153, bright: 0.1, coil: 6800, scoop: -1.9, peak: 4.3, low: 7200 };

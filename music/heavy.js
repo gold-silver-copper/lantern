@@ -1,23 +1,10 @@
-// What a heavy band writes with: strokes that bend, tunes that ache, beats that are
-// kept, a bass that goes somewhere, screams in phrases.
+// What a heavy band writes with: strokes that bend, tunes that ache, a bass
+// that goes somewhere, screams in phrases.
 
 import { best, RHYTHMS, steps } from "./compose.js";
-import { against, pitches, written } from "./counterpoint.js";
-import { chordAt, hits, inBars, join, noted, onto, riff } from "./phrase.js";
+import { chordAt, inBars, join, noted, onto, riff } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
-import { least, mod, q } from "./time.js";
-
-/**
- * A song told: one of `plans`, each word of it a scene, those with a `?` in one
- * song of two. What a scene leaves empty is left out.
- */
-export function told(rand, plans, scenes) {
-  const words = rand.pick(plans).split(" ").filter((word) => !word.endsWith("?") || rand.chance(0.5));
-  return words.map((word) => {
-    const scene = { bars: 4, ...scenes[word.replace("?", "")]() };
-    return Object.fromEntries(Object.entries(scene).filter(([, said]) => said));
-  });
-}
+import { least, q } from "./time.js";
 
 // ---- Riffs ----
 
@@ -53,19 +40,6 @@ export const floor = (line) => line.map(({ tone, ...e }) => (e.semis > 12 ? { ..
 
 /** A kick wherever a low string is struck. */
 export const feet = (line) => line.map(({ at, src, semis = 0, vel, mute }) => (semis > 15 ? null : { at, dur: q(1 / 4), src, hit: "kick", vel: mute ? 0.72 : Math.max(0.85, vel) }));
-
-/**
- * Beats kept for so many bars each, `[beat, bars]`: a crash where one begins and one
- * of `runs` where it ends. In the middle of a long one a word is said in passing,
- * and the right hand goes to another plate.
- */
-export const kept = (rand, runs, meter, ...parts) => join(parts.map(([beat, bars]) => {
-  const run = rand.pick(runs), word = rand.pick(runs.filter((r) => r.len <= 1)), plate = rand.pick("bell", "crash", "open");
-  const until = (end, n, line = beat) => join(line.loop(q(meter * n).minus(end.len)), end);
-  const moved = beat.map((e) => (e.hit === "ride" || e.hit === "hat" ? { ...e, hit: plate } : e));
-  const all = bars > 4 ? join(until(word, 4), until(run, bars - 4, moved)) : until(run, bars);
-  return all.and(hits({ crash: "X" }, meter));
-}));
 
 // ---- Tunes ----
 
@@ -147,25 +121,6 @@ export function plaint(rand, way, { rhythms = RHYTHMS.broad, middle = 8, shape =
   };
   const bars = best(60, draw, (bars) => aches(bars, middle));
   return noted(bars, meter);
-}
-
-/** What a second line says in a bar of four, by how many notes the tune has there. */
-const REPLIES = { 1: [[1, 1, 1, 1], [3 / 2, 1 / 2, 1, 1], [1, 1, 2]], 2: [[2, 1, 1], [1, 1, 2]], 3: [[4], [2, 2]] };
-/** A second line of its own to a tune: it moves where the tune holds, holds where that moves, and goes the other way. */
-export function apart(rand, tune, way, key, { meter = 4 } = {}) {
-  const k = readKey(key), octave = 3;
-  const line = tune.events.map((e) => ({ at: Number(e.at), long: Number(e.dur), midi: pitch(k, e.degree, octave) }));
-  const rhythm = tune.bars(meter).flatMap((bar, b, all) => {
-    const busy = bar.events.length;
-    const said = b === all.length - 1 ? [meter] : meter === 3 ? (busy > 1 ? [3] : [1, 1, 1]) : rand.pick(REPLIES[Math.min(3, busy)]);
-    return said.map((long, i) => ({ long, at: said.slice(0, i).reduce((x, y) => x + y, meter * b) }));
-  });
-  const mean = line.reduce((s, n) => s + n.midi, 0) / line.length, [low, high] = [Math.round(mean - 15), Math.round(mean + 1)];
-  const found = against(rand, [line], rhythm, {
-    scale: pitches(k, low, high), low, high, from: Math.round(mean - 6), width: 6, higher: [line],
-    chord: (at) => chordAt(way, at).map((d) => mod(pitch(k, d, 4), 12)), strong: (at) => at % meter === 0,
-  });
-  return inBars(meter).notes(written(found, k, octave, { meter, beats: Number(tune.len) }));
 }
 
 /** A bar of a bass, in steps over the root and their beats; `to` leads to the next root. */
