@@ -13,10 +13,10 @@ export async function work([genre, n]) {
     player.fill(L, R);
     for (let i = 0; i < s.n; i++) if (!(Math.abs(L[i]) <= 0.9 && Math.abs(R[i]) <= 0.9)) wrong(`in ${s.name} a sample of ${L[i]}, ${R[i]}`);
     const level = 20 * Math.log10(Math.max(rms(L), rms(R)));
-    levels.push([s.heat, level]);
-    // (Where nobody is asked for a note nothing is to be heard, but what rings on.)
-    const still = !score.events.some((e) => e.f >= s.f && e.f < s.f + s.n);
+    // (Where nobody is asked for a note after the first moment, nothing is to be heard but what rings on: that is no cool scene either.)
+    const still = !score.events.some((e) => e.f >= s.f + 0.05 * s.n && e.f < s.f + s.n);
+    levels.push([still ? NaN : s.heat, level]);
     if (!((level > -38 || still) && level < -6)) wrong(`${s.name} is at ${level.toFixed(1)} dB`);
   }
-  if (!(mean(levels.filter(([h]) => h >= 0.9)) > mean(levels.filter(([h, l]) => h <= 0.4 && l > -38)) + 4)) wrong("the hot is not louder than the cool");
+  if (!(mean(levels.filter(([h]) => h >= 0.9)) > mean(levels.filter(([h]) => h <= 0.4)) + 4)) wrong("the hot is not louder than the cool");
 }
