@@ -230,6 +230,9 @@ try {
   await f.run(() => { location.hash = "#trap/1x2x3x4x5"; });
   check("five parents are too many, and it is said", await until((s) => /at most 4 parents/.test(s.say), 9000), (await state()).say);
 
+  for (let n = 1; n < 40; n++) { await f.run((n) => { lantern.go("witch-house", n); }, n); await until((s) => s.title.includes("lantern") && s.now, 9000); await showing((x) => x.includes(`seed: "witch-house/${n}"`)); if ((await f.run(() => document.getElementById("about").textContent)).startsWith("hex")) break; }
+  check("who has none to give says why", (await keep()) === "hex has no tape" && await f.run(() => document.getElementById("keep").disabled), await keep());
+
   // ---- On a telephone ----
   if (quick) {
     await f.run(() => { lantern.go("trap", "7x31", "song"); });

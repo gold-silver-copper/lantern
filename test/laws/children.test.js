@@ -6,11 +6,13 @@ import { ruled } from "../../music/rules.js";
 import { bred, perform, write } from "../../music/song.js";
 import { written } from "../../music/written.js";
 import { SONGS } from "../../songs/index.js";
-import { measured } from "../children.js";
+import { able, measured } from "../children.js";
 import { differ, read } from "../written.js";
 
 const BREED = SONGS.filter((s) => s.breeds).map((s) => s.file);
 const genre = async (name) => (await import(`../../songs/${name}.js`)).default;
+/** Three songs of a genre that can have children, by their numbers. */
+const three = (exported, name) => [2, 4, 7].map((i) => able(exported, name, 8)[i].number);
 
 test("an address says whose child it is", () => {
   assert.equal(parentsOf("trap/7"), null);
@@ -22,19 +24,19 @@ test("an address says whose child it is", () => {
 
 test("the same address is the same song, and its sibling another", async () => {
   for (const name of BREED) {
-    const exported = await genre(name), [a, b, c] = ["7x31", "7x31", "31x7"].map((n) => perform(write(exported, `${name}/${n}`)));
+    const exported = await genre(name), [p, r] = three(exported, name), [a, b, c] = [`${p}x${r}`, `${p}x${r}`, `${r}x${p}`].map((n) => perform(write(exported, `${name}/${n}`)));
     assert.equal(differ(a, b), "", name);
     assert.notEqual(differ(a, c), "", name);
     // To be asked for its parents changes neither of them.
-    const parents = [7, 31].map((n) => write(exported, `${name}/${n}`)), before = parents.map((x) => perform(x));
-    assert.equal(differ(perform(bred(exported, `${name}/7x31`, parents)), a), "", name);
+    const parents = [p, r].map((n) => write(exported, `${name}/${n}`)), before = parents.map((x) => perform(x));
+    assert.equal(differ(perform(bred(exported, `${name}/${p}x${r}`, parents)), a), "", name);
     parents.forEach((x, i) => assert.equal(differ(perform(x), before[i]), "", name));
   }
 });
 
 test("a child's text and its rules are its own", async () => {
-  for (const name of BREED) for (const n of ["7x31", "3x5", "7x31x12"]) {
-    const exported = await genre(name), song = write(exported, `${name}/${n}`), score = perform(song), rules = ruled(song);
+  for (const name of BREED) for (const pick of [([a, b]) => `${a}x${b}`, ([, b, c]) => `${b}x${c}`, (all) => all.join("x")]) {
+    const exported = await genre(name), n = pick(three(exported, name)), song = write(exported, `${name}/${n}`), score = perform(song), rules = ruled(song);
     assert.equal(differ(score, perform(await read(written(song)))), "", `${name} ${n}`);
     const back = (await import(`data:text/javascript,${encodeURIComponent(rules)}`)).default;
     assert.equal(differ(score, perform(write(exported, `${name}/${n}`, { rules: { ...back } }))), "", `${name} ${n}, by its own rules`);
@@ -51,4 +53,9 @@ test("a child begins with one parent's tune and the other's beat, and becomes ne
     assert.ok(m.used >= 0.75, `${name}: ${m.used} use the rule that is theirs alone`);
     assert.equal(m.same + m.siblings, 0, `${name}: some are a parent, or their own sibling`);
   }
+});
+
+test("a song without what its genre lives by has no child, and it is said why", async () => {
+  const exported = await genre("witch-house"), numbers = Array.from({ length: 30 }, (_, i) => i + 1), of = (is) => numbers.find((n) => (write(exported, `witch-house/${n}`).kind === "hex") === is);
+  for (const pair of [[of(true), of(false)], [of(false), of(true)]]) assert.throws(() => write(exported, `witch-house/${pair.join("x")}`), /hex has no tape/);
 });

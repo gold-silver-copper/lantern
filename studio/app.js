@@ -178,7 +178,10 @@ function tabs() {
   for (const b of by("tabs").children) { b.setAttribute("aria-pressed", String(b.dataset.tab === at.tab)); b.hidden = !there[b.dataset.tab]; }
   by("revert").hidden = !edited();
   by("keep").hidden = !breeds(at.name);
-  by("keep").textContent = child() ? `Breed with ${kept.number}` : isKept() ? "Kept" : "Keep";
+  // (Some kinds have not got what their genre lives by.)
+  const why = SONGS.find((s) => s.file === at.name).barren[score?.kind];
+  by("keep").disabled = !!why;
+  by("keep").textContent = why ? why : child() ? `Breed with ${kept.number}` : isKept() ? "Kept" : "Keep";
   by("keep").setAttribute("aria-pressed", String(isKept()));
   // (Who has changed the song's own text keeps it, whatever becomes of the rules.)
   by("anew").hidden = !(at.tab === "rules" && edited() && drafts.has(seed()));
@@ -385,10 +388,11 @@ function show(s) {
   ]; })).join("\n");
   by("title").textContent = s.title;
   document.title = `${s.title} · lantern`;
-  by("about").textContent = `${s.kind || at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.at.at(-1) / RATE)}`;
-  // A child names its parents, and one can go to them.
+  // A child names its parents first, and one can go to them.
   const all = many(at.number), parents = all.length > 1 ? [all.slice(0, -1).join("x"), all.at(-1)] : [];
-  if (parents.length) by("about").append(document.createElement("br"), "child of ", ...parents.flatMap((n, i) => [i ? " and " : "", Object.assign(document.createElement("a"), { href: `#${at.name}/${n}`, textContent: n })]));
+  by("about").replaceChildren(...parents.flatMap((n, i) => [Object.assign(document.createElement("a"), { href: `#${at.name}/${n}`, textContent: n, title: "one of its parents" }), i ? ", " : " × "]),
+    `${s.kind || at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.at.at(-1) / RATE)}`);
+  tabs();
   by("form").replaceChildren(...s.sections.map((x) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: x.name || `${x.bar + 1}`, title: `${x.name} (bar ${x.bar + 1})` });
     b.style.setProperty("--heat", x.heat);

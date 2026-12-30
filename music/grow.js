@@ -201,29 +201,29 @@ export const LEADS = 2;
  * after the turning point, and that begins with what this one found out. What is `quiet` is only tried, and not
  * written in the song's book. A rule that is this song's alone (a child's, `kin: "own"`) is thought of
  * first at step `leads`, and done unless it is bad. By `voice` the steps are remembered for who comes after: a
- * child begins with as many of its second parent's as it `takes`.
+ * child goes through all of its second parent's in as many steps as it `takes`.
  */
 export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, falls = Infinity, most = 18, tries = 28, habits = new Map(), learnt = [], quiet = false, leads = 1, voice = null, takes = 0 }) {
   const ctx = { env, way, moves }, known = new Map(), first = made(start, ctx, known), life = [{ term: start, line: first, by: null, step: 0, far: 0 }];
-  // What was done to a parent's line is done to this one, as far as it does anything and is not bad.
-  const path = (rand.book?.parents?.paths.get(voice)?.steps ?? []).slice(0, takes);
-  const inherits = (last, was) => {
-    while (path.length) {
-      const { term, rule } = path.shift(), line = made(term, ctx, known), step = apart(line, last.line);
-      if (step > 0.01 && good(line, ctx) >= was - 2 * falls) return { term, line, by: rule, step, far: apart(line, first) };
+  // All that was done to a parent's line is done to this one, in its first steps, as far as anything is left of it.
+  const path = rand.book?.parents?.paths.get(voice)?.steps ?? [], taken = path.length ? Math.min(takes, many - 1) : 0;
+  const inherits = (k, last) => {
+    for (const { term, rule } of path.slice(0, Math.ceil((k * path.length) / taken)).reverse()) {
+      const line = made(term, ctx, known);
+      if (line.events.length >= 4) return { term, line, by: rule, step: apart(line, last.line), far: apart(line, first) };
     }
     return null;
   };
-  let taken = 0;
+  // (What has been through that has to have room to go on.)
+  const room = most + (taken ? size(path.at(-1).term) : 0);
   for (let k = 1; k < many; k++) {
     const last = life.at(-1), wants = (reach * k) / (many - 1), was = good(last.line, ctx);
     const all = [...rules, ...learnt];
-    let best = inherits(last, was);
-    if (best) taken = k;
-    const mine = !best && leads && k === leads + taken && rules.find((r) => r.kin === "own" && !rand.book?.led.has(r.name));
-    for (let i = 0; i < tries && all.length && taken < k; i++) {
+    const mine = leads && k === leads + taken && rules.find((r) => r.kin === "own");
+    let best = k <= taken ? inherits(k, last) : null;
+    for (let i = 0; i < tries && all.length && k > taken; i++) {
       const rule = mine && 2 * i < tries ? mine : rand.pick(all), term = rewritten(rand, last.term, rule, moves);
-      if (!term || size(term) > most) continue;
+      if (!term || size(term) > room) continue;
       const line = made(term, ctx, known), step = apart(line, last.line);
       if (step < near[0] || step > near[1] * (rule === mine ? 1.5 : 1)) continue;
       // (The best that came to mind may still be a bad idea.)
@@ -237,7 +237,6 @@ export function grown(rand, start, { env, way = null, moves = MOVES, rules = RUL
     if (!best) { life.push({ ...last, by: null, rule: null, step: 0 }); continue; }
     const { score, by, ...next } = best, before = life.at(-1).by && all.find((r) => r.name === life.at(-1).by);
     life.push({ ...next, by: by.name, rule: by });
-    if (by === mine) rand.book?.led.add(by.name);
     if (!quiet) lived(rand, life.at(-1));
     habits.set(by.name, (habits.get(by.name) ?? 0) + 1);
     // What it has just learned it may do again, in one breath; and take back.
