@@ -254,7 +254,7 @@ export default function dubstep(chance) {
   /** The sub is not under the lowest string of a bass, 41 Hz, and one that walks not over 80; no mouth goes under the first note of the key, or under a sub that walks, or stays where the sub makes mud of it. */
   const placed = (scene) => {
     const where = { key, way: scene.over }, line = (who) => scene[who].loop(4 * scene.bars), sub = scene.low && notUnder(line("low"), 28, { ...where, ...(c.low === "walks" && { highest: 39 }) });
-    const mouths = [one, two, three].filter((who) => scene[who]).map((who) => [who, notUnder(sub ? clear(line(who), sub, where) : line(who), 24 + readKey(key).tonic, { ...where, ...(c.low === "walks" && { above: sub }) })]);
+    const floor = 24 + readKey(key).tonic, mouths = [one, two, three].filter((who) => scene[who]).map((who) => [who, sub ? clear(line(who), sub, floor, { ...where, ...(c.low === "walks" && { above: sub }) }) : notUnder(line(who), floor, where)]);
     return { ...scene, ...(sub && { low: sub }), ...Object.fromEntries(mouths) };
   };
   const scenes = order.map((x, i) => {
