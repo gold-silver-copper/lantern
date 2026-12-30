@@ -176,7 +176,8 @@ export default function living(rand) {
   /** A section in its key, `up` from home, with everybody where he can play it. (A key counted past the top begins again below: who sings goes up for it.) */
   const placed = ({ up = 0, ...section }) => {
     const key = keyUp(begins, up);
-    return { ...section, key, ...Object.fromEntries(Object.entries(seats).filter(([who]) => section[who]).map(([who, [player, ...reach]]) => [who, seated(section[who].octave(tonic + up > 11 ? 1 : 0), key, player, reach)])) };
+    // (The violins as low as they are written, but for what a chord turns down under them.)
+    return { ...section, key, ...Object.fromEntries(Object.entries(seats).filter(([who]) => section[who]).map(([who, [player, ...reach]]) => [who, seated(section[who].octave(tonic + up > 11 ? 1 : 0), key, player, reach)])), ...(section.second && { second: seated(section.second, key, { octave: players.second.octave ?? 4 }, [51, 98]) }) };
   };
   /** What is under the tune in a generation. */
   const beneath = (g, { way, tune, n = g.n, full = g.round, apart = false }) => { const v = Object.fromEntries(Object.entries(g.voices).map(([who, { line }]) => [who, line])); return kind.plays({ v: apart && kind.turns ? kind.turns(v) : v, way, t: tune, n, full, apart, r: rand.fork(`hands${g.n}`) }); };
