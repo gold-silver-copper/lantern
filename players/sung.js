@@ -79,7 +79,7 @@ const saws = once(() => new Array(SHAPES.length).fill(tables((k) => [0, -(k ** -
 const SPELT = { ah: "a", aa: "a", eh: "e", ee: "i", oh: "o", oo: "u", uh: "x", ay: "ei", ey: "ei", ai: "ai", ow: "au", au: "au", oy: "oi", sh: "S", ch: "tS", th: "T", ng: "N", c: "k", j: "dS", y: "j" };
 const SPELLING = new RegExp(Object.keys(SPELT).join("|"), "g");
 /** Words not said as they are written. */
-const WORDS = { hey: "hei", yo: "jou", go: "gou", no: "nou", rewind: "riwaind", what: "wxt", drop: "drap", come: "kxm", fire: "faix", bass: "beis", one: "wxn", you: "ju", me: "mi", the: "Tx" };
+const WORDS = { hey: "hei", yo: "jou", go: "gou", no: "nou", rewind: "riwaind", what: "wxt", drop: "drap", come: "kxm", fire: "faix", bass: "beis", one: "wxn", you: "ju", me: "mi", the: "Tx", two: "tu", who: "hu", low: "lou", remember: "rimembxr" };
 
 /** A word as `{ on, vowels, off }`, one for each syllable; nothing if it cannot be said. */
 export function says(word) {
