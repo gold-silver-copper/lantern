@@ -379,6 +379,11 @@ export function dissolved(x, beats) {
   const bar = x.take(4), word = x.take(2).lasting(4), note = new Phrase(bar.events.slice(0, 1), 4);
   return beats > 16 ? join(x.take(8), bar, bar, word, word, note, rest(4)) : join(bar, word, note, rest(4));
 }
+/** And put together again, in `beats` (16 or 32): one note, two beats, its bar, and the line. */
+export function gathered(x, beats) {
+  const bar = x.take(4), start = join(new Phrase(bar.events.slice(0, 1), 4), x.take(2).lasting(4), bar, bar);
+  return beats > 16 ? join(start, x) : start;
+}
 /** Hats in three against four: a beat of a line and half a beat of nothing, on across the bar lines; the fourth bar is as it was, and at home. */
 export const crossed = (x) => join((x.bars(1).find((beat) => beat.events.length) ?? x.take(1)).lasting(3 / 2).loop(12).map((e) => ({ ...e, vel: Math.min(1, e.vel * (e.at % 1.5 === 0 ? 1.3 : 0.8)) })), x.skip(12));
 /** An 808 that thinks in two bars: every other bar is held into, not struck anew. */

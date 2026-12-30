@@ -5,7 +5,7 @@ import { hits, notes } from "../../music/phrase.js";
 import { made, spelled, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 import { perform, readKey, write } from "../../music/song.js";
-import { JUDGES, RULES, TRAP, carried, crossed, dissolved, filled, quoting, rubs, together } from "../../music/trap.js";
+import { JUDGES, RULES, TRAP, carried, crossed, dissolved, filled, gathered, quoting, rubs, together } from "../../music/trap.js";
 import trap, { arc, life } from "../../songs/trap.js";
 
 const LIVES = Array.from({ length: 100 }, (_, i) => life(random(`trap/${i + 1}`).fork("life")));
@@ -133,9 +133,9 @@ test("the tune and what it was on the other side are heard together, and it is m
 });
 
 // ---- What is kept back, and given ----
-const SONGS = LIVES.slice(0, 60).map(({ k, kind }, i) => {
+const SONGS = LIVES.slice(0, 60).map(({ k, kind, bpm }, i) => {
   const n = i + 1, score = perform(write(trap, `trap/${n}`)), great = score.sections.find((x) => x.name === "all of it");
-  return { n, kind, score, great, tonic: readKey(score.key).tonic, ...arc(random(`trap/${n}`).fork("arc"), k) };
+  return { n, kind, score, great, tonic: readKey(score.key).tonic, ...arc(random(`trap/${n}`).fork("arc"), k, bpm) };
 });
 const by = (score, who) => score.events.filter((e) => e.p === score.players.indexOf(who));
 const inside = (x, all) => all.filter((e) => e.f >= x.f && e.f < x.f + x.n);
@@ -148,7 +148,8 @@ const HEARD = {
   sub: (score, sections) => sections.flatMap((x) => [...inside(x, by(score, "low")).filter((e) => e.midi + Math.min(0, e.bend ?? 0) < 36), ...inside(x, by(score, "drums")).filter((e) => e.hit === "kick" && (e.rate ?? 1) < 1.5), ...inside(x, by(score, "air")).filter((e) => e.hit === "boom")]),
   hats: (score, sections) => sections.flatMap((x) => inside(x, by(score, "drums")).filter((e) => ["hat", "open"].includes(e.hit))),
   clap: (score, sections) => sections.flatMap((x) => inside(x, by(score, "drums")).filter((e) => e.hit === "clap")),
-  last: (score, sections, tonic) => endings(score, sections).filter((e) => (e.midi - tonic) % 12 === 0),
+  // (On the other side home is elsewhere.)
+  last: (score, sections, tonic) => endings(score, sections.filter((x) => x.name !== "other side")).filter((e) => (e.midi - tonic) % 12 === 0),
 };
 
 test("what a song keeps back is not there before its greatest place, and is there from its first bar on", () => {
@@ -173,11 +174,11 @@ test("the tune has one highest place, in the second half of the greatest scene",
   }
 });
 
-test("before it there is a bar in which nobody begins anything for three beats", () => {
+test("before it there are two bars in which nobody begins anything but for the last beat", () => {
   for (const { n, score, great } of SONGS) {
     const still = score.sections[score.sections.indexOf(great) - 1];
-    assert.deepEqual(inside(still, score.events).filter((e) => beat(still, e) < 2.9).map((e) => score.players[e.p]), [], `song ${n}`);
-    assert.ok(still.n / score.rate > 1.4, `song ${n}`);
+    assert.deepEqual(inside(still, score.events).filter((e) => beat(still, e) < 6.9).map((e) => score.players[e.p]), [], `song ${n}`);
+    assert.ok(still.n / score.rate > 2.8, `song ${n}`);
   }
 });
 
@@ -229,9 +230,20 @@ test("a leap is filled, a line is taken apart, hats cross the bar and come home,
   assert.equal(said(filled(notes`1:1 5:1 4:2`, 3)), "0=1 1/2=2 2/3=3 5/6=4 1=5 2=4");
   assert.equal(said(filled(notes`1:1 -:1 5:2`, 3)), "0=1 2=5");
   assert.equal(said(dissolved(notes`1:1 2:1 3:2`.loop(16), 16)), "0=1 1=2 2=3 4=1 5=2 8=1");
+  assert.equal(said(gathered(notes`1:1 2:1 3:2`.loop(16), 16)), "0=1 4=1 5=2 8=1 9=2 10=3 12=1 13=2 14=3");
   const hats = crossed(hits({ hat: "x-x-x-x-" }).loop(16));
   assert.deepEqual(hats.take(12).events.map((e) => Number(e.at)), Array.from({ length: 8 }, (_, i) => [1.5 * i, 1.5 * i + 0.5]).flat());
   assert.deepEqual(hats.skip(12).events.map((e) => Number(e.at)), [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
   const low = carried(notes`1:3! 1:1 | 1:2! 5:2 | 1:4! | 1:4!`);
   assert.deepEqual(low.events.map((e) => [Number(e.at), Number(e.dur)]), [[0, 3], [3, 3], [6, 2], [8, 8]]);
+});
+
+test("songs last two to three minutes, wait at different places, and no greater scene is told twice alike", () => {
+  const when = SONGS.map(({ score, great }) => great.f / score.sounding), long = SONGS.map(({ score }) => score.sounding / score.rate);
+  assert.ok(Math.min(...long) > 118 && Math.max(...long) < 190 && mean(long) > 130, `${Math.min(...long)} to ${Math.max(...long)}, ${mean(long)} in the mean`);
+  assert.ok(Math.max(...when) - Math.min(...when) > 0.3, `the greatest place is at ${Math.min(...when)} to ${Math.max(...when)} of them`);
+  for (const { n, score } of SONGS) {
+    const told = score.sections.filter((x) => /all of it|both sides|other way about|as it was/.test(x.name)).map((x) => inside(x, by(score, "hook")).map((e) => `${Math.round(8 * beat(x, e))}:${e.midi}`).join());
+    assert.equal(new Set(told).size, told.length, `song ${n}`);
+  }
 });
