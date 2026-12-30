@@ -18,9 +18,7 @@ export async function spread(url, jobs) {
   return done;
 }
 
-if (workerData?.work) {
-  const { work } = await import(workerData.work);
-  parentPort.on("message", async ([i, job]) => {
-    try { parentPort.postMessage({ i, out: await work(job) }); } catch (e) { parentPort.postMessage({ i, fault: e.message }); }
-  });
-}
+// (Not awaited: that file may import this one, and each would wait for the other.)
+if (workerData?.work) import(workerData.work).then(({ work }) => parentPort.on("message", async ([i, job]) => {
+  try { parentPort.postMessage({ i, out: await work(job) }); } catch (e) { parentPort.postMessage({ i, fault: e.message }); }
+}));
