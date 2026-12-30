@@ -37,16 +37,17 @@ function strange(x, f, at, wide) {
 const pitch = (midi) => 440 * 2 ** ((midi - 69) / 12), steady = (v) => ({ points: [v, v], from: 0, to: 1 });
 
 test("whatever a synthesiser says can be asked of it is heard, and nothing asked is nothing changed", () => {
-  const plays = (p, how, hit) => heard(p, [{ midi: 45, n: 1.5 * RATE, how, hit }], 1.6)[0], strokes = ["rise", "fall", "boom"].map((hit) => [`sweeps ${hit}`, sweeps(), hit]);
+  const wrong = [], plays = (p, how, hit) => heard(p, [{ midi: 45, n: 1.5 * RATE, how, hit }], 1.6)[0], strokes = ["rise", "fall", "boom"].map((hit) => [`sweeps ${hit}`, sweeps(), hit]);
   for (const [name, p, hit] of [...Object.entries(ALL), ...strokes]) {
     const plain = plays(p, undefined, hit), names = Object.keys(p.can ?? {});
     assert.ok(names.length, `${name} can be asked for nothing`);
     assert.deepEqual(plays(p, Object.fromEntries(names.map((g) => [g, steady(0)])), hit), plain, name);
     for (const g of names) {
       const it = plays(p, { [g]: steady(1) }, hit);
-      assert.ok(it.every(Number.isFinite) && it.some((y, i) => Math.abs(y - plain[i]) > 1e-3), `${name}: ${g}`);
+      if (!it.every(Number.isFinite) || !it.some((y, i) => Math.abs(y - plain[i]) > 1e-3)) wrong.push(`${name}: ${g}`);
     }
   }
+  assert.deepEqual(wrong, []);
 });
 
 test("the silver box plays its note and nothing else, however far its resonance is turned up", () => {
@@ -74,25 +75,29 @@ test("its filter is swept over bars, and accents that come close together climb"
 });
 
 test("what a saw of 2 kHz folds back lies 60 dB under it", () => {
+  const wrong = [];
   for (const [name, p, wide] of [["acid", acid({ env: 0, open: 6000, res: 0.3 }), 0.002], ["lead", lead(), 0.02], ["lead square", lead({ shape: "square" }), 0.02], ["pad", pad(), 0.015], ["haze warm", haze("warm"), 0.015]]) {
     // (Under a haze lies its octave, and what is of that belongs to it.)
     const [x] = heard(p, [{ midi: 95, n: 3 * RATE }], 3), other = strange(x, pitch(95) / (name === "haze warm" ? 2 : 1), 1, wide);
-    assert.ok(other < -60, `${name}: ${other.toFixed(0)} dB`);
+    if (!(other < -60)) wrong.push(`${name}: ${other.toFixed(0)} dB`);
   }
+  assert.deepEqual(wrong, []);
 });
 
 test("no two notes are alike, none is out of tune, and the same song sounds the same twice", () => {
+  const wrong = [];
   const { "haze glass": glass, "haze warm": warm, "stab brass": brass, "stab hoover": hoover } = ALL;
   for (const [name, p] of Object.entries({ glass, warm, brass, hoover, drone: drone(), lead: lead(), pad: pad() })) {
     const one = (at) => heard(p, [{ midi: 57, at }], at + 0.5)[0].slice(at * RATE), first = one(0);
     assert.deepEqual(one(0), first, name);
-    assert.ok(one(1).some((y, i) => Math.abs(y - first[i]) > 1e-2), `${name} plays the same note twice`);
+    if (!one(1).some((y, i) => Math.abs(y - first[i]) > 1e-2)) wrong.push(`${name} plays the same note twice`);
   }
   // (Where one oscillator is the note, each time; where several beat, in the mean.)
   for (const [name, p, each] of [["lead alone", lead({ voices: 1 }), true], ["glass", glass, true], ["lead", lead(), false], ["pad", pad(), false], ["warm", warm, false]]) {
     const all = [0, 1, 2, 3, 4, 5, 6, 7].map((at) => off(heard(p, [{ midi: 69, at, n: 1.5 * RATE }], at + 1.3)[0].slice(at * RATE), 440));
-    assert.ok(Math.abs(all.reduce((a, c) => a + c, 0) / 8) <= 6 && (!each || all.every((c) => Math.abs(c) <= 6)), `${name}: ${all} cents`);
+    if (!(Math.abs(all.reduce((a, c) => a + c, 0) / 8) <= 6 && (!each || all.every((c) => Math.abs(c) <= 6)))) wrong.push(`${name}: ${all} cents`);
   }
+  assert.deepEqual(wrong, []);
 });
 
 test("a sweep is no drummer's: it lands where it is written, as loud as it is written", () => {

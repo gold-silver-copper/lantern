@@ -100,11 +100,11 @@ const blooms = (t, soon, long) => Math.exp(-t / long) - 1.5 * Math.exp(-t / soon
 class Ladder {
   constructor(rate, k, poles = 4) {
     Object.assign(this, { rate, k, two: poles === 2, own: 1 + k / (1 + 0.25 * k) });
-    this.a = this.b = this.c = this.d = this.a2 = this.b2 = this.c2 = this.d2 = this.r = 0; this.up = this.under = 27; this.hot = 0.5;
+    this.a = this.b = this.c = this.d = this.a2 = this.b2 = this.c2 = this.d2 = this.r = 0; this.up = this.under = 27; this.hot = 0.4;
     this.set(1000);
   }
   set(f) {
-    const g = Math.tan(Math.PI * clamp(f / this.rate, 0.0002, 0.42)), hot = clamp(1500 / f, 0.12, 0.5), as = hot / this.hot;
+    const g = Math.tan(Math.PI * clamp(f / this.rate, 0.0002, 0.42)), hot = clamp(1000 / f, 0.08, 0.4), as = hot / this.hot;
     this.q = 1 / (1 + g); this.g = g * this.q; this.all = this.g ** 4; this.round = this.k * this.all;
     this.a *= as; this.b *= as; this.c *= as; this.d *= as; this.a2 *= as; this.b2 *= as; this.c2 *= as; this.d2 *= as;
     this.hot = hot; this.into = this.own * hot; this.out = 1 / hot;
@@ -225,26 +225,31 @@ class Halved {
 /**
  * The silver box's filter: four poles in a ladder of diodes, each leaning on the next, so that it sings at 17
  * times round and not at 4 (Zavalishin, The Art of VA Filter Design, 5.10). What feeds back is
- * without its bottom (150 Hz: Schmidt's Open303), which is why the bass stays as the resonance rises.
+ * without its bottom (150 Hz: Schmidt's Open303; less when the filter is so far shut that no peak would be left), which is why the bass stays as the resonance rises.
  * Solved without a delay in the loop; what goes in bends as tanh does, by how it stood a sample ago (Voipio 2012).
  */
 export class Diode {
   constructor(rate) {
-    this.rate = rate; this.low = Math.tan((Math.PI * 150) / rate); this.a = 1 / (1 + this.low);
+    this.rate = rate;
     this.z1 = this.z2 = this.z3 = this.z4 = this.zh = 0; this.bends = 1;
     this.set(500, 0);
   }
   /** Its peak at `f` Hz, and how far its knob is turned (0 to 1: nearly singing). */
   set(f, knob) {
     f = clamp(f, 60, this.rate * 0.18);
-    // (Poles lie sqrt 2 over the peak. What the loop has lost of its bottom pushes that up, and is taken off again.)
-    const g = Math.SQRT2 * Math.tan((Math.PI * f * Math.exp(-0.75 * Math.atan(150 / f))) / this.rate), h = (0.5 * g) / (1 + g);
+    // It peaks where what comes round is turned over: at `w` times its poles, sqrt 1/2 but for what the lost bottom (`t`) turns it more. (Two steps of Newton's.)
+    const t = Math.min(150 / f, 0.2), at = Math.tan((Math.PI * f) / this.rate);
+    let w = Math.SQRT1_2 + 0.53 * t;
+    for (let i = 0; i < 2; i++) w -= (16 * w * (2 * w * w - 1) - t * (40 * w * w - 1 - 8 * w ** 4)) / (16 * (6 * w * w - 1) - t * (80 * w - 32 * w ** 3));
+    const g = at / w, h = (0.5 * g) / (1 + g);
+    this.low = t * at; this.a = 1 / (1 + this.low);
     this.q = 1 / (1 + g); this.h = h;
     this.d3 = 1 / (1 - h * h); this.c3 = h * this.d3;
     this.d2 = 1 / (1 - h * this.c3); this.c2 = h * this.d2;
     this.d1 = 1 / (1 - 2 * h * this.c2); this.c1 = 2 * h * this.d1;
     this.all = h * this.c3 * this.c2 * this.c1;
-    const k = (15.5 * (1 - Math.exp(-3 * knob))) / (1 - Math.exp(-3));
+    // (Turned up all the way, it is at 0.91 of singing.)
+    const k = (0.91 * (40 * w * w - 1 - 8 * w ** 4) * (1 + t * t) * (1 - Math.exp(-3 * knob))) / (1 - Math.exp(-3));
     this.k = k * this.a; this.up = 1 + 0.6 * k;
   }
   run(x) {
@@ -289,11 +294,12 @@ export const acid = ({ wave = "saw", open = 320, res = 0.82, env = 0.7, decay = 
         const step = f / over;
         if (!(t & 7)) {
           const x = t / long;
+          // (Of the wave no more than is heard, though there is room for twice that: the rest would fold where the ladder bends.)
           if (leant && e > holds) holds += (e - holds) * fills;
           holds *= empties;
           lift += (env * 2.9 * e + 6 * holds - lift) * comes;
           ladder.set(open * 2 ** (2 * asks(how.open, x) + lift), res);
-          waves = table(wave, step); push = drive * 2 ** (1.3 * asks(how.grit, x)); seen.mouth = Math.min(1, lift / 3.6);
+          waves = table(wave, 2 * step); push = drive * 2 ** (1.3 * asks(how.grit, x)); seen.mouth = Math.min(1, lift / 3.6);
         }
         const want = left-- > 0 ? 0.6 + 0.4 * vel + (leant ? 0.2 + 0.4 * holds : 0) : 0;
         amp += (want - amp) * (want > amp ? 0.02 : 0.006);
@@ -307,7 +313,7 @@ export const acid = ({ wave = "saw", open = 320, res = 0.82, env = 0.7, decay = 
       }
     },
   };
-}, { octave: 2, level: -5, trim: -9.5, echo: -18, duck: 0.35, ...strip }, KNOBS.line);
+}, { octave: 2, level: -5, trim: wave === "square" ? -9.3 : -7.8, echo: -18, duck: 0.35, ...strip }, KNOBS.line);
 
 /** How far each of the seven stands off, and how loud the outer ones are, as the first of its kind had them. */
 const OFF = [0, -0.11002313, -0.06288439, -0.01952356, 0.01991221, 0.06216538, 0.10745242];
@@ -444,12 +450,13 @@ export const haze = (kind = "warm", { attack = 0.6, release = 1.1, open = 1, ...
     },
     run(L, R, from, to) {
       if (!voices.voices.length && (quiet += to - from) > 8192) return;
-      all.fill(0, from, to);
-      voices.run(all, none, from, to);
-      for (let i = from; i < to; i++) { top.run(all[i]); wide.run(top.high, L, R, i); }
+      const n = to - from;
+      all.fill(0, 0, n);
+      voices.run(all, none, 0, n);
+      for (let i = 0; i < n; i++) { top.run(all[i]); wide.run(top.high, L, R, from + i); }
     },
   };
-}, { octave: 3, level: -10, trim: { warm: 7, air: 9, dark: 5, strings: 9, glass: 4.5 }[kind], room: -10, duck: 0.3, cut: 130, ...strip }, KNOBS.held);
+}, { octave: 3, level: -10, trim: { warm: 7.9, air: 9.3, dark: 6.6, strings: 9, glass: 4.5 }[kind], room: -10, duck: 0.3, cut: 130, ...strip }, KNOBS.held);
 
 const STABS = {
   // A minor chord out of a sampler, played with one finger: the same each time, but for how high.
@@ -488,7 +495,7 @@ export const stab = (kind = "rave", { release = 0.12, ...strip } = {}) => player
       }
     });
   }, 10);
-}, { octave: 4, level: -7, trim: { rave: -1, hoover: -0.5, organ: -2.5, brass: -2.7 }[kind], room: -13, echo: -15, duck: 0.35, cut: 150, ...strip }, KNOBS.held);
+}, { octave: 4, level: -7, trim: { rave: -0.4, hoover: 0.4, organ: -1.1, brass: -1.9 }[kind], room: -13, echo: -15, duck: 0.35, cut: 150, ...strip }, KNOBS.held);
 
 /** How far off its note a siren is (octaves), so many seconds in and so far through. */
 const SIRENS = {
@@ -544,7 +551,7 @@ export const drone = ({ open = 500, ...strip } = {}) => player(({ rate }) => new
       L[i] += ladders[0].run(l * 0.35) * amp * loud; R[i] += ladders[1].run(r * 0.35) * amp * loud;
     }
   });
-}, 4), { octave: 2, level: -12, trim: 7, room: -10, cut: 40, ...strip }, KNOBS.held);
+}, 4), { octave: 2, level: -12, trim: 3.3, room: -10, cut: 40, ...strip }, KNOBS.held);
 
 /** What rises into a drop and what falls out of it: its frames, and what adds each of them. */
 const SWEEPS = {
