@@ -95,7 +95,7 @@ async function folds() {
 }
 
 /** The last commit in which every part took as long as it liked. */
-const SLOW = "fe2bdf2";
+const SLOW = "43ef39c";
 /** Milliseconds a second of riff costs in one version, two takes: all of it, and how much of that is strings, amp and box; and each part of its amps. */
 function timed({ String_, guitar: plays }, { Amp: Head }, { Box: Cab }, kind) {
   const spent = new Map(), all = () => { const t = performance.now(); played(plays(kind), RIFF, 8); return (performance.now() - t) / 8; };

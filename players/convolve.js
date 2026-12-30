@@ -28,7 +28,13 @@ export class RealFft {
   /** In-place radix-2 decimation-in-time on bit-reversed `(zr, zi)` of length `m`. */
   core() {
     const { m, cos, sin, zr, zi } = this;
-    for (let len = 2; len <= m; len <<= 1) {
+    // (The first two rounds at once: they only add, and turn by a quarter.)
+    if (m >= 4) for (let i = 0; i < m; i += 4) {
+      const ar = zr[i], ai = zi[i], br = zr[i + 1], bi = zi[i + 1], cr = zr[i + 2], ci = zi[i + 2], dr = zr[i + 3], di = zi[i + 3];
+      const pr = ar + br, pi = ai + bi, qr = ar - br, qi = ai - bi, sr = cr + dr, si = ci + di, tr = ci - di, ti = dr - cr;
+      zr[i] = pr + sr; zi[i] = pi + si; zr[i + 1] = qr + tr; zi[i + 1] = qi + ti; zr[i + 2] = pr - sr; zi[i + 2] = pi - si; zr[i + 3] = qr - tr; zi[i + 3] = qi - ti;
+    }
+    for (let len = m >= 4 ? 8 : 2; len <= m; len <<= 1) {
       const half = len >> 1, step = m / len;
       for (let i = 0; i < m; i += len) {
         for (let j = 0; j < half; j++) {

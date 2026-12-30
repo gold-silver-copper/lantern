@@ -125,8 +125,19 @@ export const pieces = (from, to, play) => { for (let a = from; a < to; a += PIEC
 /** Filters in a row, each as `Biquad` has it, and the first `n` of `x` through them. */
 export const filters = (rate, ...all) => all.filter(Boolean).map((how) => new Biquad(rate, ...how));
 export function pass(all, x, n) {
-  for (const q of all) {
-    const { b0, b1, b2, a1, a2 } = q;
+  let k = 0;
+  // (Two in one loop: each waits for its own last sample, and while one does the other works.)
+  for (; k + 1 < all.length; k += 2) {
+    const p = all[k], q = all[k + 1], { b0, b1, b2, a1, a2 } = p, c0 = q.b0, c1 = q.b1, c2 = q.b2, d1 = q.a1, d2 = q.a2;
+    let { x: u, y: v } = p, { x: w, y: z } = q;
+    for (let i = 0; i < n; i++) {
+      const s = x[i], y = b0 * s + u, r = c0 * y + w;
+      u = b1 * s - a1 * y + v + 1e-20; v = b2 * s - a2 * y; w = c1 * y - d1 * r + z + 1e-20; z = c2 * y - d2 * r; x[i] = r;
+    }
+    p.x = u; p.y = v; q.x = w; q.y = z;
+  }
+  for (; k < all.length; k++) {
+    const q = all[k], { b0, b1, b2, a1, a2 } = q;
     let { x: u, y: v } = q;
     for (let i = 0; i < n; i++) { const s = x[i], y = b0 * s + u; u = b1 * s - a1 * y + v + 1e-20; v = b2 * s - a2 * y; x[i] = y; }
     q.x = u; q.y = v;

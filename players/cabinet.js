@@ -674,6 +674,16 @@ class Excursion {
   }
 }
 
+/** A response as far as it matters: what is cut off is 50 dB under all of it together, and the last of what stays is faded. */
+function heard(ir) {
+  let all = 0, left = 0, n = ir.length;
+  for (const v of ir) all += v * v;
+  while (n > 0 && left + ir[n - 1] ** 2 <= 1e-5 * all) left += ir[--n] ** 2;
+  const out = Float32Array.from(ir.subarray(0, Math.min(ir.length, n + 128)));
+  for (let i = n; i < out.length; i++) out[i] *= 0.5 + 0.5 * Math.cos((Math.PI * (i - n + 1)) / 129);
+  return out;
+}
+
 /**
  * A speaker in a box behind an amplifier's terminals: matches `Box` in `players/amp.js`.
  * `run(x, n)` convolves a `Float64Array` (or `Float32Array`) in place with zero delay and
@@ -689,7 +699,7 @@ export class Box {
     this.time = spec.time;
     this.load = { ...spec.load };
     this.excursion = spec.drive > 0 ? new Excursion(rate, spec.fc, spec.qtc, spec.drive) : null;
-    this.conv = new Convolver(ir);
+    this.conv = new Convolver(heard(ir));
   }
   run(x, n = x.length) {
     if (this.excursion) this.excursion.run(x, n);
