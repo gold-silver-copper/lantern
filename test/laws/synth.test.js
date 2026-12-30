@@ -92,9 +92,10 @@ test("no two notes are alike, none is out of tune, and the same song sounds the 
     assert.deepEqual(one(0), first, name);
     if (!one(1).some((y, i) => Math.abs(y - first[i]) > 1e-2)) wrong.push(`${name} plays the same note twice`);
   }
-  // (Where one oscillator is the note, each time; where several beat, in the mean.)
+  // (Where one oscillator is the note, each time; where several beat, in the mean. With both ears: who is low stands on the left, who is high on the right.)
+  const both = ([l, r]) => l.map((v, i) => v + r[i]);
   for (const [name, p, each] of [["lead alone", lead({ voices: 1 }), true], ["glass", glass, true], ["lead", lead(), false], ["pad", pad(), false], ["warm", warm, false]]) {
-    const all = [0, 1, 2, 3, 4, 5, 6, 7].map((at) => off(heard(p, [{ midi: 69, at, n: 1.5 * RATE }], at + 1.3)[0].slice(at * RATE), 440));
+    const all = [0, 1, 2, 3, 4, 5, 6, 7].map((at) => off(both(heard(p, [{ midi: 69, at, n: 1.5 * RATE }], at + 1.3)).slice(at * RATE), 440));
     if (!(Math.abs(all.reduce((a, c) => a + c, 0) / 8) <= 6 && (!each || all.every((c) => Math.abs(c) <= 6)))) wrong.push(`${name}: ${all} cents`);
   }
   assert.deepEqual(wrong, []);

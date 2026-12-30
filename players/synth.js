@@ -239,8 +239,8 @@ export class Diode {
     f = clamp(f, 60, this.rate * 0.18);
     // It peaks where what comes round is turned over: at `w` times its poles, sqrt 1/2 but for what the lost bottom (`t`) turns it more. (Two steps of Newton's.)
     const t = Math.min(150 / f, 0.2), at = Math.tan((Math.PI * f) / this.rate);
-    let w = Math.SQRT1_2 + 0.53 * t;
-    for (let i = 0; i < 2; i++) w -= (16 * w * (2 * w * w - 1) - t * (40 * w * w - 1 - 8 * w ** 4)) / (16 * (6 * w * w - 1) - t * (80 * w - 32 * w ** 3));
+    let w = Math.SQRT1_2 + 0.53 * t, v = w * w;
+    for (let i = 0; i < 2; i++) { w -= (16 * w * (2 * v - 1) - t * (40 * v - 1 - 8 * v * v)) / (16 * (6 * v - 1) - t * w * (80 - 32 * v)); v = w * w; }
     const g = at / w, h = (0.5 * g) / (1 + g);
     this.low = t * at; this.a = 1 / (1 + this.low);
     this.q = 1 / (1 + g); this.h = h;
@@ -249,7 +249,7 @@ export class Diode {
     this.d1 = 1 / (1 - 2 * h * this.c2); this.c1 = 2 * h * this.d1;
     this.all = h * this.c3 * this.c2 * this.c1;
     // (Turned up all the way, it is at 0.91 of singing.)
-    const k = (0.91 * (40 * w * w - 1 - 8 * w ** 4) * (1 + t * t) * (1 - Math.exp(-3 * knob))) / (1 - Math.exp(-3));
+    const k = (0.91 * (40 * v - 1 - 8 * v * v) * (1 + t * t) * (1 - Math.exp(-3 * knob))) / (1 - Math.exp(-3));
     this.k = k * this.a; this.up = 1 + 0.6 * k;
   }
   run(x) {
@@ -313,7 +313,7 @@ export const acid = ({ wave = "saw", open = 320, res = 0.82, env = 0.7, decay = 
       }
     },
   };
-}, { octave: 2, level: -5, trim: wave === "square" ? -9.3 : -7.8, echo: -18, duck: 0.35, ...strip }, KNOBS.line);
+}, { octave: 2, level: -5, trim: wave === "square" ? -9.9 : -9.6, echo: -18, duck: 0.35, ...strip }, KNOBS.line);
 
 /** How far each of the seven stands off, and how loud the outer ones are, as the first of its kind had them. */
 const OFF = [0, -0.11002313, -0.06288439, -0.01952356, 0.01991221, 0.06216538, 0.10745242];
@@ -348,6 +348,12 @@ export const supersaw = ({ detune = 0.35, mix = 0.7, open = 9000, attack = 0.004
   }, 12);
 }, { octave: 4, level: -6, trim: 0.7, room: -14, echo: -18, duck: 0.4, cut: 150, ...strip }, KNOBS.held);
 
+/** What went into a line `late` samples ago, by a curve through the four places about it: along straight lines what moves would leave tones of its own beside each partial. */
+function lately(line, at, late) {
+  const w = late | 0, d = late - w, mask = line.length - 1, i = at - w, e = d - 1, f = d - 2, g = d + 1;
+  return (3 * g * e * f * line[i & mask] - 3 * g * d * f * line[(i - 1) & mask] + g * d * e * line[(i - 2) & mask] - d * e * f * line[(i + 1) & mask]) / 6;
+}
+
 /** Two sides late by a little that never stays the same, three times over: an ensemble. */
 class Ensemble {
   constructor(rate, deep = 1) {
@@ -366,8 +372,7 @@ class Ensemble {
     this.t++;
     let l = 0, r = 0;
     for (let k = 0; k < 3; k++) {
-      const m = (late[k] += step[k]), w = m | 0;
-      const a = line[(at - w + 4096) & 4095], b = line[(at - w + 4095) & 4095], y = a + (b - a) * (m - w);
+      const y = lately(line, at, (late[k] += step[k]));
       if (k === 0) l += y; else if (k === 1) r += y; else { l += y * 0.5; r += y * 0.5; }
     }
     this.at = (at + 1) & 4095;
@@ -387,8 +392,7 @@ class Chorus {
     this.t++;
     // (What goes down the line is a little duller. As loud in all as the ensemble is.)
     line[at] = this.dull += (x - this.dull) * 0.65;
-    const p = (late[0] += step[0]), q = (late[1] += step[1]), v = p | 0, w = q | 0, a = line[(at - v) & 1023], b = line[(at - w) & 1023];
-    L[i] += x * 0.56 + (a + (line[(at - v - 1) & 1023] - a) * (p - v)) * 0.71; R[i] += x * 0.56 + (b + (line[(at - w - 1) & 1023] - b) * (q - w)) * 0.71;
+    L[i] += x * 0.56 + lately(line, at, (late[0] += step[0])) * 0.71; R[i] += x * 0.56 + lately(line, at, (late[1] += step[1])) * 0.71;
     this.at = (at + 1) & 1023;
   }
 }
@@ -403,13 +407,13 @@ const HAZES = {
   dark: { saw: 1, square: 0.6, sub: 0.7, noise: 0.05, open: 460, k: 1.6, poles: 4, lift: 1.1, move: 0.8 },
   // Strings out of a machine of 1974.
   strings: { saw: 1, square: 0, sub: 0, noise: 0.02, open: 3200, k: 0.3, poles: 2, lift: 0.3, move: 0.1, high: 240 },
-  // Glass that is bowed.
-  glass: { saw: 0, square: 0, sub: 0.2, noise: 0.06, open: 5400, k: 0.4, poles: 2, lift: 0.3, move: 0.4, sines: 1 },
+  // Glass that is bowed. (Its few pure partials would be heard to swing in an ensemble as deep as the others'.)
+  glass: { saw: 0, square: 0, sub: 0.2, noise: 0.06, open: 5400, k: 0.4, poles: 2, lift: 0.3, move: 0.4, sines: 1, deep: 0.4 },
 };
 /** A pad that breathes: `warm`, `air`, `dark`, `strings`, `glass`. */
 export const haze = (kind = "warm", { attack = 0.6, release = 1.1, open = 1, ...strip } = {}) => player(({ rate }) => {
   const w = chosen(HAZES, kind, "haze"), soon = clamp(attack * 0.5, 0.01, 0.4), long = 0.3 + 1.5 * attack;
-  const wide = w.chorus ? new Chorus(rate) : new Ensemble(rate), all = new Float32Array(128), top = new Svf(rate, w.high ?? 60);
+  const wide = w.chorus ? new Chorus(rate) : new Ensemble(rate, w.deep), all = new Float32Array(128), top = new Svf(rate, w.high ?? 60);
   const voices = new Poly((e) => {
     const f = hz(e.midi), breath = chances(e), strays = new Strays(4, breath, rate), lid = new Ladder(rate, w.k, w.poles), band = new Svf(rate, f * 2.01, 6), { how = {} } = e;
     let [p, q, s, u] = turns(4, breath), k0 = 0.5 + 0.5 * breath.next(), a = 0, b = 0, c = 0, d = 0, loud = 0, m2 = 0, m3 = 0, m5 = 0, wave = null, hollow = null;
