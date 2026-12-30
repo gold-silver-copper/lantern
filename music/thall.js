@@ -343,14 +343,14 @@ export function seeded(rand, { long, busy, air = 0.35 }) {
   return best(40, draw, (x) => nods(x.text, { busy }));
 }
 
-/** A cell on a clean guitar, so many times slower: what is struck goes through the chord there in its `order`, and what one hums rubs against it, a step over its root. */
+/** A cell on a clean guitar, so many times slower: what is struck goes through the chord there in its `order`, and what one hums is its low seventh. */
 export function echo(cell, way, slow, order = [0, 2, 1]) {
   const each = q(slow).over(4), long = each.times(cell.length), struck = heard(cell), open = struck.filter((e) => !e.mute), all = open.length ? open : struck, events = [];
   for (let from = q(0), k = 0; from < 32; from = from.plus(long)) for (const e of all) {
     const at = from.plus(each.times(e.at));
     if (at >= 32) break;
-    const chord = chordAt(way, Number(at)), rubs = e.fret || e.bend;
-    events.push({ at, degree: reached(rubs ? chord[0] + 1 + (e.fret > 11 ? 7 : 0) : chord[order[k++ % order.length]], REACH.far) });
+    const chord = chordAt(way, Number(at)), hums = e.fret || e.bend;
+    events.push({ at, degree: reached(hums ? chord[0] + 6 : chord[order[k++ % order.length]], REACH.far) });
   }
   const [first] = events, waits = first.at > 0 ? `-:${first.at} ` : "";
   return notes(waits + events.map((e, i) => `${e.degree}:${(events[i + 1]?.at ?? q(32)).minus(e.at)}`).join(" "));

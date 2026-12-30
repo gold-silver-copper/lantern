@@ -126,6 +126,18 @@ function early(x) {
   if (words.length > 1 || words.some((e) => e.tone !== "down")) says(`${words.length} words`);
   return bad;
 }
+/** Who still lies a semitone from another when all of them have landed: that is what the song has waited for. */
+function rubbing(x) {
+  if (x.kind !== "void") return [];
+  const { n, score } = x, { f, n: long } = score.sections[crownOf(x)], down = f + long / 5, notes = score.events.filter((e) => e.midi !== undefined && e.f >= down - 960).sort((a, b) => a.f - b.f), bad = [];
+  notes.forEach((a, i) => {
+    for (let k = i + 1; k < notes.length && notes[k].f < a.f + a.n; k++) {
+      const b = notes[k], both = Math.min(a.f + a.n, b.f + b.n) - b.f, apart = Math.round(Math.abs(a.midi - b.midi)) % 12;
+      if (both > score.rate / 4 && [1, 11].includes(apart)) bad.push(`song ${n}, ${((b.f - down) / score.rate).toFixed(1)} s after it: ${score.players[a.p]} at ${a.midi}, ${score.players[b.p]} at ${b.midi}`);
+    }
+  });
+  return bad;
+}
 /** The holes at the ends of a doom's phrases, in beats, by what is written for the bass. */
 const holesOf = ({ scenes }, top) => scenes.slice(0, top).filter((s) => s.bass).flatMap((s) => [0, 16].map((from) => from + 16 - Math.max(...s.bass.events.filter((e) => e.at >= from && e.at < from + 16).map((e) => Number(e.at) + Number(e.dur)))));
 /** A hole is no longer than the last, somebody strikes in the longest two, the blow is not alone, or there is one after the last hole. */
@@ -180,6 +192,7 @@ test("one guitar is down there, and it does not stay under its lowest string", (
 test("nobody leaves his range", () => none(SONGS.flatMap(outOfReach), "past what one can"));
 test("one scene is the greatest, it has all of them, and something else comes after it", () => none(SONGS.flatMap(crownless), "no greatest scene"));
 test("void: nobody stands on the ground till all of them fall to it, and it is home under the same chord", () => none(SONGS.flatMap(early), "too early"));
+test("void: when they have landed nobody lies a semitone from anybody", () => none(SONGS.flatMap(rubbing), "it still hurts"));
 test("doom: each hole is longer than the last, and after the longest there is one blow", () => none(SONGS.flatMap(filled), "no hole"));
 test("swarm: the riff, its pitches and the bar are together in the first bar and where it says, and never between", () => none(SONGS.flatMap(counted), "it is counted wrong"));
 test("ruin: the slower time is the riff's own strokes, and only there it goes where the tune goes", () => none(SONGS.flatMap(hurried), "another time"));
@@ -209,7 +222,9 @@ test("the longest hole of a doom is silence, as it sounds", () => {
 test("what is planted in a good song is found", () => {
   const good = (kind) => SONGS.find((x) => x.kind === kind), [empty, slow, legs, sung] = ["void", "doom", "swarm", "ruin"].map(good);
   const change = (x, f) => ({ ...x, scenes: x.scenes.map((s, i) => f(s, i, crownOf(x))) }), line = (x, who, f, when = (i, top) => i < top) => change(x, (s, i, top) => (s[who] && when(i, top) ? { ...s, [who]: f(s[who]) } : s)), crown = (i, top) => i === top;
+  const lands = (x, change) => { const s = x.score.sections[crownOf(x)]; return { ...x, score: { ...x.score, events: x.score.events.map((e) => (e.f >= s.f + s.n / 5 ? change(e, x.score.players[e.p]) : e)) } }; };
   for (const [what, law, x] of [
+    ["a floor that is still a semitone off", rubbing, lands(empty, (e, who) => (BAND.includes(who) ? { ...e, midi: e.midi + 1 } : e))], ["a clean guitar that is", rubbing, lands(empty, (e, who) => (who === "far" ? { ...e, midi: e.midi + 1 } : e))],
     ["feet that miss one", apart, line(empty, "drums", (l) => l.filter((e) => !(e.hit === "kick" && e.at.is(0))))], ["a bass that is late", apart, line(slow, "bass", (l) => l.late(1 / 4).lasting(l.len))],
     ["two guitars down there", crowded, line(sung, "wall", (l) => l.octave(-1))], ["a string that stays down", crowded, line(empty, "riff", (l) => l.map((e) => ({ ...e, bend: -9, dur: e.dur.plus(1) })))], ["a tune too high", outOfReach, line(sung, "lead", (l) => l.up(14))],
     ["two greatest", crownless, change(slow, (s) => ({ ...s, heat: 1 }))], ["nothing after it", crownless, { ...slow, scenes: slow.scenes.slice(0, crownOf(slow) + 1) }], ["a crown without its floor", crownless, line(legs, "sub", () => null, crown)],

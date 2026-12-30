@@ -123,7 +123,7 @@ export default function thall(rand) {
 
   const ARCS = {
     void() {
-      const still = mode === "minor" ? chords`i(b2)` : chords`i`, high = echo(seed.cell, still, chance.pick(2, 3), [0, 2, 1]), over = (line) => line.map((e) => ({ ...e, semis: (e.semis ?? 0) + 1 }));
+      const still = chords`i`, high = echo(seed.cell, still, chance.pick(2, 3), [0, 2, 1]), over = (line) => line.map((e) => ({ ...e, semis: (e.semis ?? 0) + 1 }));
       /** All who have the riff, a semitone over the ground. */
       const raised = ({ riff, wall, bass, sub, ...others }) => ({ ...others, riff: over(riff), wall: over(wall), bass: over(bass), sub: over(sub) });
       const ground = (note) => ({ sub: notes(`${note}:4%50`), sweep: { sub: [0.3, 0.4] } });
@@ -134,7 +134,9 @@ export default function thall(rand) {
       const riff = scene(seed, { name: "the riff", heat: 0.88, n: 0, air: boom });
       // (Nothing else in it bends, or one fall would be one of many.)
       const steps = chosen(chance.int(2, 3), ({ by }) => !/bend|sink/.test(by)).map((x, i) => scene(x.line, { name: called(x), heat: 0.9 + 0.01 * i, n: i + 1, ...(i === 1 && { far: high, bed: still }) }));
-      const off = (long) => notes(`1:${long * 3}/4>-3%90 -:${long}/4`), sooner = join([2, 2, 2, 2, 1, 1, 1, 1].map(off), off(1).fast(2).loop(4)), fall = played("d".padEnd(32, "-")).with({ bend: -13, vel: 1 }), stood = played(`${seed.text.slice(0, 56)}0-------`.repeat(2)), line = join(fall, stood), home = band(seed, stood, { ...HEAVY, ghosts: 1 });
+      // (What one hums was a wrong note all the while. Down there it is one of the chord: its third or its fifth.)
+      const third = mode === "hijaz" ? "4" : "3", landed = { 1: third, 3: third, 6: "7" };
+      const off = (long) => notes(`1:${long * 3}/4>-3%90 -:${long}/4`), sooner = join([2, 2, 2, 2, 1, 1, 1, 1].map(off), off(1).fast(2).loop(4)), fall = played("d".padEnd(32, "-")).with({ bend: -13, vel: 1 }), stood = played(`${seed.text.slice(0, 56)}0-------`.repeat(2).replace(/[136]/g, (fret) => landed[fret])), line = join(fall, stood), home = band(seed, stood, { ...HEAVY, ghosts: 1 });
       const word = chance.chance(0.7);
       return [
         quiet(still, { name: "far off", bars: chance.pick(4, 8), far: high, ...ground("1#") }),
@@ -160,7 +162,8 @@ export default function thall(rand) {
         const line = join(long.map((hole) => holed(x.line, hole))), silent = (e) => e.at % 16 >= 16 - long[Math.floor(e.at / 16)], all = { ...band(x, line, { n, ...stopped }), ...small };
         return { ...all, drums: stack(all.drums.filter((e) => !silent(e) || e.hit === counts), counts === "foot" && hits({ foot: "x---" }).loop(32)) };
       };
-      const sung = quiet(way, { name: "a voice", lead: tune, far: picked(way), ...deep(way) }), waits = { ...holes(one.line, [3, 5], "foot", 1), name: called(one), heat: 0.9 };
+      // (Small, among so dry a riff: nobody under it but the clean guitar, a note a beat.)
+      const sung = quiet(way, { name: "a voice", heat: 0.3, bed: null, lead: tune, far: near(way.arp(1, [0, 2, 1, 2])), sweep: { lead: [0.5, 0.55] } }), waits = { ...holes(one.line, [3, 5], "foot", 1), name: called(one), heat: 0.9 };
       const blow = played("0".padEnd(24, "-").padEnd(32, ".")).with({ vel: 1 }), rest_ = passage(left.at(-1).line.line, 0, 16), line = join(blow, rest_), once = dry(passage(seed.line, 0, 4)).lasting(12);
       return [
         { name: "one guitar", bars: 4, heat: 0.8, riff: choked(dry(passage(seed.line, 0, 16))) },
@@ -189,7 +192,7 @@ export default function thall(rand) {
         { ...high(part(3)), name: "the four comes back", heat: 0.9, gap: 1 },
         { ...band(seed, both, { plate: quarters }), name: "here they meet", heat: 1, over: way, bed: rootless(way), far: join(rest(32), picked(way)), air: boom, mouth: shouts(both) },
         // What it might have been, on the low string alone.
-        ...chosen(2).map((x, i) => { const one = passage(x.line.but({ home: 16 }).line, 0, 16); return { name: called(x), bars: 4, heat: 0.82 - 0.04 * i, riff: choked(one), drums: stack(feet(one), quarters.loop(16)) }; }),
+        ...chosen(2).map((x, i) => { const one = passage(x.line.but({ home: 16 }).line, 0, 16); return { name: called(x), bars: 4, heat: [0.82, 0.78][i], riff: choked(one), drums: stack(feet(one), quarters.loop(16)) }; }),
         { ...high(first), name: "and it sets out again", heat: 0.76, gap: 2 },
       ];
     },
