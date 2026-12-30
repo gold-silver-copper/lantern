@@ -189,6 +189,11 @@ const bare = (made, from = 0, frames = null) => {
   d.fill(L, R);
   return [L, R];
 };
+/** One who sounds on both sides, and not before he is struck. (`plays` stands on the left alone, and begins with the block that his note is in.) */
+const struck = (sample, strip) => player(() => {
+  let t = -1;
+  return { note() { t = 0; }, run(L, R, from, to) { if (t < 0) return; for (let i = from; i < to; i++) { const x = sample(t++); L[i] += x; R[i] += x; } } };
+}, strip);
 /** (With no master to look ahead, all of it comes so many frames sooner than it is said to.) */
 const AHEAD = Math.round(0.003 * rate);
 const sine = (hz, by = 0.1) => (t) => by * Math.sin((2 * Math.PI * hz * t) / rate), on = (players, sections, more) => song({ players, ...more }, function* () { yield* sections; });
@@ -247,7 +252,7 @@ test("an echo keeps the beat however the pace goes", () => {
 });
 
 test("a fader goes where it is told without a step, and is shut at once where one section shuts it", () => {
-  const x = plays(sine(100), { hall: -60 }), own = { desk: { hall: room({ seconds: 0.3, size: 0.3 }) } };
+  const x = struck(sine(100), { hall: -60 }), own = { desk: { hall: room({ seconds: 0.3, size: 0.3 }) } };
   const sections = [{ bars: 1, x: notes`1:4`, move: { x: { level: [-40, 0], pan: [-1, 1] } } }, { bars: 1, x: notes`1:4`, move: { x: { level: -60 } } }, { bars: 1, x: notes`1:4`, move: { x: { hall: [-60, 0, -60] } } }];
   const [L, R] = bare(on({ x }, sections, own));
   for (const side of [L, R]) { let step = 0; for (let i = 1; i < side.length; i++) step = Math.max(step, Math.abs(side[i] - side[i - 1])); assert.ok(step < 0.006, `a step of ${step}`); }
@@ -260,7 +265,7 @@ test("a fader goes where it is told without a step, and is shut at once where on
 });
 
 test("gone to in the middle of a move it is where it would be", () => {
-  const players = { x: plays(() => 0.1, { hall: -60 }), word: plays((t) => (t < 4800 ? sine(400, 0.2)(t) : 0), { dub: 0 }) };
+  const players = { x: struck(() => 0.1, { hall: -60 }), word: struck((t) => (t < 4800 ? sine(400, 0.2)(t) : 0), { dub: 0 }) };
   const made = on(players, [{ bars: 1, x: notes`1:4` }, { bars: 4, pace: [1, 0.7], x: notes`1:16`, word: notes`1:1 -:15`, move: { x: { level: [-30, 0, -12] }, dub: { again: [0.6, 1.3], level: [0, -6] } } }, { bars: 2, x: notes`1:8`, move: { dub: { level: -60 } } }], { desk: { dub: echo(), hall: room() } });
   const all = bare(made), { sections } = perform(made);
   for (const from of [sections[1].f + 1.3 * rate, sections[1].f + 6 * rate, sections[2].f - 100].map(Math.round)) {
