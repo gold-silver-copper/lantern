@@ -5,7 +5,7 @@ import { notes, random } from "../../music/index.js";
 import { CLOSES, DIMINUTIONS, ENDING, FIGURES, SOONER, TRANSFORMATIONS, TURNED, aged, apart, bridged, chained, lineage, sayable, voyage } from "../../music/baroque.js";
 import { around, ends, friction, lined, meeting, mended, parallels, phrased, sounding, spelt, subject } from "../../music/counterpoint.js";
 import { made, spelled } from "../../music/grow.js";
-import { perform, write } from "../../music/song.js";
+import { perform, pitch, readKey, write } from "../../music/song.js";
 import baroque from "../../songs/baroque.js";
 
 const idea = notes`1:1 5:1 3:3/2 2:1/2 | 4:1/2 3:1/2 2:1/2 4:1/2 3:2`;
@@ -110,24 +110,52 @@ test("a life that stood still is not told twice", () => {
   assert.deepEqual([0, 0.5, 1].map((t) => aged(still, t)), ["a", "b", "c"]);
 });
 
-/** Where all who are there come to rest at home, over its lowest note, before the last scene: the bass has fallen there from the fifth, the highest has it too, and nobody moves for a beat and a half. */
-function homecomings({ made, score }, sections = score.sections) {
-  const home = around(made.key), last = sections.at(-1).f, out = [], pc = (e) => mod(Math.round(e.midi) - home.tonic, 12), notes = score.events.filter((e) => e.midi !== undefined), long = 1.4 * score.perBeat;
-  for (const low of notes) {
-    if (low.f >= last || pc(low) || low.n < long) continue;
-    const there = notes.filter((e) => e.f < low.f + long && e.f + e.n > low.f + 0.3 * score.perBeat);
-    if (there.some((e) => e.midi < low.midi) || there.some((e) => e.f > low.f + 0.2 * score.perBeat) || there.length < 3 || !there.every((e) => [0, 3, 4, 7].includes(pc(e)))) continue;
-    const high = there.reduce((a, e) => (e.midi > a.midi ? e : a)), before = notes.filter((e) => e.p === low.p && e.f < low.f).at(-1);
-    if (!pc(high) && before && pc(before) === 7) out.push(`bar ${score.at.findLastIndex((f) => f <= low.f + 400) + 1}`);
-  }
+/** What is written of a song: `{ who, at, to, midi, scene }`, in beats. (Chords that a hand strikes are written as notes; those that are not are left out.) */
+function writtenNotes(made, sections) {
+  const out = [];
+  let begins = 0;
+  sections.forEach((s, scene) => {
+    const key = readKey(s.key ?? made.key), len = made.meter * s.bars;
+    for (const [who, player] of Object.entries(made.players)) for (const e of s[who]?.loop(len).events ?? []) if (e.degree !== undefined) out.push({ who, scene, at: begins + Number(e.at), to: begins + Number(e.at.plus(e.dur)), midi: pitch(key, e.degree, (player.octave ?? 4) + (e.oct ?? 0)) + (e.semis ?? 0) });
+    begins += len;
+  });
   return out;
 }
+/** Where all who are there come home before the last scene: the lowest falls to it from the fifth, the highest has it, and nobody moves for a beat and a half. */
+function homecomings(made, sections = [...made.form()]) {
+  const { tonic } = readKey(made.key), all = writtenNotes(made, sections), pc = (e) => mod(e.midi - tonic, 12), out = new Set(), near = 0.01;
+  for (const low of all) {
+    if (low.scene === sections.length - 1 || pc(low) || low.to - low.at < 1.5 - near) continue;
+    const there = all.filter((e) => e.at < low.at + 1.5 - near && e.to > low.at + near);
+    if (there.length < 3 || there.some((e) => e.midi < low.midi || e.at > low.at + near || ![0, 3, 4, 7].includes(pc(e)))) continue;
+    const high = there.reduce((a, e) => (e.midi > a.midi ? e : a)), before = all.filter((e) => e.who === low.who && Math.abs(e.to - low.at) < near);
+    if (!pc(high) && before.some((e) => pc(e) === 7)) out.add(`bar ${Math.floor(low.at / made.meter) + 1}, "${sections[low.scene].name}"`);
+  }
+  return [...out];
+}
 test("nobody comes home before the end", () => {
-  // (A passacaglia rests once before its last bars: that is its greatest place.)
-  assert.deepEqual(failing((s) => { const found = homecomings(s); return found.length > (s.made.kind === "passacaglia" ? 1 : 0) && found.join(", "); }), []);
-  // One is planted: all the last scene is, somewhere in the middle.
-  const planted = HUNDRED.filter((s) => s.made.kind === "fugue").slice(0, 10).map((s) => { const sections = [...s.sections.slice(0, 5), s.sections.at(-1), ...s.sections.slice(5)], made = { ...s.made, *form() { yield* sections; } }; return { ...s, made, score: perform(made) }; });
-  assert.ok(failing((s) => homecomings(s).length > 0, planted).length >= 4, "those that are planted are found");
+  // Such a close is planted in the middle of every fugue, and each of them has to be found where it is.
+  const planted = HUNDRED.filter((s) => s.made.kind === "fugue").map((s) => ({ ...s, sections: [...s.sections.slice(0, 5), { name: "planted", bars: 2, key: s.made.key, soprano: notes`2:4 | 1:4`, [s.made.players.alto ? "alto" : "tenor"]: notes`5:4 | 5:4`, bass: notes`5:4 | 1:4` }, ...s.sections.slice(5)] }));
+  assert.ok(planted.length > 20);
+  assert.deepEqual(failing(({ made, sections }) => !homecomings(made, sections).some((x) => x.includes("planted")) && "is not found", planted), []);
+  // (A ground rests once before its last bars, and that is its greatest place.)
+  assert.deepEqual(failing(({ made, sections }) => { const found = homecomings(made, sections).filter((x) => made.kind !== "passacaglia" || !x.includes("over all it has become")); return found.length > 0 && found.join(", "); }), []);
+});
+
+/** Whether its greatest place stands on what nobody heard before: how many semitones lower than all till then. */
+function floorOf(made, sections) {
+  const all = writtenNotes(made, sections), top = sections.findIndex((s) => s.heat === 1), least = (own) => Math.min(...own.map((e) => e.midi));
+  return least(all.filter((e) => e.scene < top)) - least(all.filter((e) => e.scene >= top && sections[e.scene].heat === 1));
+}
+test("the lowest octave waits for the greatest place", () => {
+  assert.deepEqual(failing(({ made, sections }) => { const lower = floorOf(made, sections); return lower < 1 && `${-lower} over what was before`; }), []);
+  assert.ok(failing(({ made, sections }) => floorOf(made, [sections.find((s) => s.heat === 1), ...sections].map((s, i) => (i ? s : { ...s, heat: 0.9 }))) < 1 && "found").length === 100);
+});
+
+test("in a strict fugue the bass is away for as long as two keys", () => {
+  const strict = HUNDRED.filter((s) => s.sections.some((x) => x.name === "nobody waits for anybody"));
+  assert.ok(strict.length > 3);
+  assert.deepEqual(failing(({ sections }) => { const top = sections.findIndex((x) => x.heat === 1), last = sections.slice(0, top).findLastIndex((x) => x.bass?.events.length), bars = sections.slice(last + 1, top).reduce((n, x) => n + x.bars, 0); return bars < 10 && `${bars} bars`; }, strict), []);
 });
 
 /** What is wrong with the way a song goes through keys: `sections` are `{ key }`. */
