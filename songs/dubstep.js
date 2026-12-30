@@ -127,7 +127,7 @@ export const CHARACTERS = {
     bed: piano({ level: -7, octave: 3 }), tune: lead({ level: -6, shape: "square", drive: 1.2, open: 4200 }), line: bell("glass", { level: -8, echo: -10 }) },
   // A sub under every foot, toms where a line ends, and one dark note.
   "the march": { kind: "tearout", kit: "heavy", low: "struck", chords: "one", begins: "feet8 climb4",
-    beat: hits({ kick: "X-----X---x----- X-----X---------", snare: "--------X-------", hat: "x---x---x---x---" }), fourth: hits({ tom: "x-x-----", floor: "------xx" }),
+    beat: hits({ kick: "X-----X---x----- X-----X---------", snare: "--------X-------", hat: "x---x---x---x---" }), fourth: hits({ snare: "X-------", tom: "----x---", floor: "------x-" }),
     bed: haze("dark", { level: -9, attack: 0.08 }), tune: lead({ level: -6, shape: "saw", drive: 1, open: 3600 }), line: bell("glass", { level: -8, echo: -10 }) },
   // A ride like rain over a piano by itself.
   "the wire": { kind: "tearout", kit: "tight-heavy", chords: "held", begins: "alone climb4",
@@ -251,10 +251,10 @@ export default function dubstep(chance) {
     }[kind] }),
     stop: () => ({ bars: 2, heat: 0.9, ...throats(talk[0].line.take(1 / 2).lasting(8)), low: low[0].take(1 / 2).lasting(8), drums: hits({ kick: "X", snare: "X" }, 8) }),
   };
-  /** The sub is not under the lowest string of a bass, 41 Hz, and one that walks not over 80; no mouth goes under the first note of the key, or stays where the sub makes mud of it. */
+  /** The sub is not under the lowest string of a bass, 41 Hz, and one that walks not over 80; no mouth goes under the first note of the key, or under a sub that walks, or stays where the sub makes mud of it. */
   const placed = (scene) => {
     const where = { key, way: scene.over }, line = (who) => scene[who].loop(4 * scene.bars), sub = scene.low && notUnder(line("low"), 28, { ...where, ...(c.low === "walks" && { highest: 39 }) });
-    const mouths = [one, two, three].filter((who) => scene[who]).map((who) => [who, notUnder(sub ? clear(line(who), sub, where) : line(who), 24 + readKey(key).tonic, where)]);
+    const mouths = [one, two, three].filter((who) => scene[who]).map((who) => [who, notUnder(sub ? clear(line(who), sub, where) : line(who), 24 + readKey(key).tonic, { ...where, ...(c.low === "walks" && { above: sub }) })]);
     return { ...scene, ...(sub && { low: sub }), ...Object.fromEntries(mouths) };
   };
   const scenes = order.map((x, i) => {

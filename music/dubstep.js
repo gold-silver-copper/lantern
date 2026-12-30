@@ -224,10 +224,12 @@ const heardAt = (e, { key, way }) => { const root = e.over ? chordAt(way, e.at)[
 /**
  * A bass line with nothing in it under `lowest` (midi), not where a note bends to either: what is goes up an octave, but for what
  * falls under its root: that stays on it, for up there it would leap. (A buzz under some 70 Hz is heard as puffs and not as a
- * note, and a mouth is all buzz.) What is over `highest` goes down.
+ * note, and a mouth is all buzz.) What is over `highest` goes down. Nor is
+ * anything under what sounds of a line `above` which it is to stay.
  */
-export const notUnder = (line, lowest, { highest = Infinity, ...where }) => line.map((given) => {
-  const under = (e) => lowest - heardAt(e, where) - Math.min(0, e.bend ?? 0), e = under(given) > 0 && given.degree + 7 * (given.oct ?? 0) < 1 ? { ...given, degree: 1, oct: 0 } : given;
+export const notUnder = (line, lowest, { highest = Infinity, above = null, ...where }) => line.map((given) => {
+  const sounds = above?.events.filter((s) => s.at < given.at.plus(given.dur) && given.at < s.at.plus(s.dur)).map((s) => heardAt(s, where)) ?? [];
+  const under = (e) => Math.max(lowest - Math.min(0, e.bend ?? 0), ...sounds) - heardAt(e, where), e = under(given) > 0 && given.degree + 7 * (given.oct ?? 0) < 1 ? { ...given, degree: 1, oct: 0 } : given;
   const up = under(e) > 0 ? Math.ceil(under(e) / 12) : -Math.max(0, Math.ceil((heardAt(e, where) - highest) / 12));
   return up ? { ...e, oct: (e.oct ?? 0) + up } : e;
 });

@@ -104,6 +104,8 @@ test("chords stand in their mode, a sub walks down, and what would fall under th
   const where = { key: "a minor", way: chords`i` }, low = walking(where.way, where.key);
   assert.deepEqual(low.events.map((e) => [Number(e.dur), e.degree]), [[3, 1], [1, 0]]);
   assert.deepEqual(notUnder(notes("^1:1 ^7,:1 ^5:1 ^1:1"), 33, where).events.map((e) => [e.degree, e.oct ?? 0]), [[1, 0], [1, 0], [5, 0], [1, 0]]);
+  // (Over a sub that has been put up an octave a mouth stays on the root; as high as the sub is high enough.)
+  assert.deepEqual(notUnder(notes("^1:1 ^7,:1 ^5:2"), 33, { ...where, above: notes("^1':4") }).events.map((e) => [e.degree, e.oct ?? 0]), [[1, 1], [1, 1], [5, 1]]);
   // (A second held over the root is mud; bitten it is none.)
   const bad = notes("^2:3/2 ^2:1/2 ^5:2");
   assert.equal(muddy(bad, notes("^1:4"), { key: "a phrygian", way: chords`i` }).length, 1);
@@ -209,7 +211,7 @@ test("no mouth stays a beat where the sub makes mud of it, and a sub that walks 
   MANY.forEach((n, i) => {
     const song = write(dubstep, `dubstep/${n}`), mouths = Object.keys(song.players).filter((x) => song.players[x].duck === 0.55);
     for (const x of song.form()) if (x.low) for (const who of mouths) if (x[who]) for (const e of muddy(x[who], x.low, { key: song.key, way: x.over })) faults.push(`${LIVES[i].kind} ${n}, "${x.name}", ${who} at beat ${e.at}`);
-    if (LIVES[i].c.low === "walks") for (const x of SONGS[i].scenes.filter((x) => x.heat === 1)) for (const e of by(x, "low")) if (e.midi > 39 || by(x, ...mouths).some((m) => m.f < e.f + e.n && e.f < m.f + m.n && m.midi < e.midi - 0.5)) faults.push(`${LIVES[i].kind} ${n}, "${x.name}": the sub is at ${e.midi} at beat ${e.beat.toFixed(1)}`);
+    if (LIVES[i].c.low === "walks") for (const x of SONGS[i].scenes.filter((x) => x.heat === 1)) for (const e of by(x, "low")) if (e.midi > 39 || by(x, ...mouths).some((m) => Math.min(m.f + m.n, e.f + e.n) - Math.max(m.f, e.f) > 0.1 * SONGS[i].score.perBeat && m.midi < e.midi - 0.5)) faults.push(`${LIVES[i].kind} ${n}, "${x.name}": the sub is at ${e.midi} at beat ${e.beat.toFixed(1)}`);
   });
   none(faults);
 });
