@@ -34,7 +34,7 @@ const BANDS = [
     take("X-----x----x---- X-----------x-x-", "xooX--xooX-- x--Xoox--Xoo", [0.5, 1], "x--x---- x-----x-", "low", "wear rise thaw wear hush"),
     take("X---x-----x----- X-----x------x--", "x--xoox--x-- x-oX--xoox-o", [1.5, 0.75], "--x---x- x---x---", "hook", "reply wear hush thaw"),
   ] },
-  { name: "blue static", kit: "machine", dark: { hum: -11, open: 390, detune: 0.012, hiss: 47 }, bpm: [136, 140], mouth: "bark", hand: { cow: "--o-----o---" }, bed: [haze("glass", { level: -7, octave: 4 }), wall(3200), pipes("flute")], reach: THROAT, murmurs: true, hook: witch({ effort: [0.38, 0.48], level: 3, octave: 4, echo: -8 }), takes: [
+  { name: "blue static", kit: "machine", dark: { hum: -11, open: 390, detune: 0.012, hiss: 47 }, bpm: [136, 140], mouth: "bark", hand: { cow: "--o-----o---" }, bed: [haze("glass", { level: -7, octave: 4 }), wall(3200), pipes("flute")], reach: THROAT, murmurs: true, hook: witch({ effort: [0.38, 0.48], press: 0.9, level: -2, octave: 4, echo: -8 }), takes: [
     take("X----x-------x-- X------o--x-----", "x-oX--xoo--- x--3--x--xoo", [1.5, 0.5], "---x--x- x--x--x-", "hook", "wear wear hush thaw"),
     take("X-x--------x---- X-----x-----x---", "Xoox--x-ox-- x--xooX-o--o", [0.5, 0.75], "x-x---x- --x--x--", "bed", "hush rise wear thaw"),
     take("X---------x--x-- X----x--------x-", "x--x-ox-oxoo X--x--xoo3--", [1, 1.5], "x-----x- ---x----", "drums", "rise thaw reply wear hush"),
