@@ -3,8 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hits, inBars, random, spelled, unlike } from "../../music/index.js";
 import { air, ground } from "../../music/old.js";
-import { MOVES, RULES, centuries, strayed, agrees, kept, met, passing, placed, planned, road, story, unfolded, wed } from "../../music/dungeon-synth.js";
+import { MOVES, RULES, centuries, strayed, agrees, filled, halted, kept, led, met, passing, placed, planned, road, saysWord, story, unfolded, wed, wordOf } from "../../music/dungeon-synth.js";
 import { rewritten } from "../../music/grow.js";
+import { TASTES, travelled } from "../../music/harmony.js";
 import { soundsAt } from "../../music/phrase.js";
 import { perform, write } from "../../music/song.js";
 import dungeonSynth from "../../songs/dungeon-synth.js";
@@ -149,4 +150,110 @@ test("a song ends on the chord its tune ends on", () => {
     const made = write(dungeonSynth, `dungeon-synth/${n}`), last = [...made.form({ rand: random("x") })].at(-1), beats = made.meter * last.bars;
     assert.equal(soundsAt(last.over, mod(beats - 1, last.over.len)).chord[0], 1, `${n}: ${last.name}`);
   }
+});
+
+// ---- What it all goes to ----
+
+/** Who says the tune as it was at the greatest place, and from which bar; who is over everybody in its second half; where the tune is lost. */
+const CROWN = {
+  procession: { who: "first", from: 0, top: "first", lost: /^a page in|^for those who/ }, crypt: { who: "monks", from: 8, top: "breath", lost: /^water|^something below/ }, hearth: { who: "voice", from: 0, top: "pipe", lost: /^embers|^the wind/ },
+  quest: { who: "high", from: 0, top: "high", lost: /^the climb|^the storm|^the breach/ }, vigil: { who: "lead", from: 0, top: "lead", lost: /^under other|^under the floor/ },
+};
+const songs = Array.from({ length: 100 }, (_, i) => {
+  const made = write(dungeonSynth, `dungeon-synth/${i + 1}`), sections = [...made.form()], { kind, meter } = made, own = CROWN[kind], crown = sections.findIndex((s) => s.heat === 1);
+  const lost = sections.findIndex((s, i) => i > (sections[0].name === "snow" ? 1 : 0) && own.lost.test(s.name)), word = wordOf(sections[crown][own.who].skip(own.from * meter), meter);
+  return { n: i + 1, made, sections, kind, meter, own, crown, lost, word };
+});
+const lines = (section) => Object.entries(section).filter(([who, x]) => who !== "over" && x?.events?.length), sung = ([, x]) => x.events.some((e) => ["sings", "shines"].includes(e.means));
+/** The scenes where somebody who has a tune says a word whole. */
+const saying = (sections, word, meter) => sections.filter((s) => lines(s).filter(sung).some(([, x]) => x.bars(meter).some((bar) => saysWord(bar, word))));
+
+test("the word of a tune is heard early, is broken off when it is lost, is once whole low down, and is whole again at the greatest place", () => {
+  let told = 0;
+  for (const { n, sections, meter, crown, lost, word, kind } of songs) {
+    assert.ok(saying(sections.slice(0, Math.max(3, lost)), word, meter).length, `${n}, ${kind}: it is not the tune one knows`);
+    // (Where a guest has the scene in which it is lost, it is not known where that was.)
+    if (lost < 0) continue;
+    told++;
+    const between = sections.slice(lost, crown), found = saying(between, word, meter);
+    assert.equal(found.length, 1, `${n}, ${kind}: ${found.map((s) => s.name).join("; ") || "nowhere"}`);
+    // Planted: one who remembers too soon is noticed.
+    assert.equal(saying([...between, { tune: word.head }], word, meter).length, 2);
+  }
+  assert.ok(told > 80, `${told}`);
+});
+
+/** What each kind keeps back. */
+const both = (a, b) => { let n = 0; for (let at = 0; a && b && at < Math.min(a.len, b.len); at++) if (soundsAt(a, at) && soundsAt(b, at)) n++; return a && b ? n / Math.min(a.len, b.len) : 0; };
+const high = (x) => x?.events.some((e) => e.oct >= 1);
+/** Whether more than two sing one line, note for note, for the last eight bars of it. */
+const same = (s, meter) => { const all = lines(s).filter(sung).map(([, x]) => x.skip(Math.max(0, x.len - 8 * meter)).events.map((e) => `${e.at} ${e.degree}`).join()); return all.some((x) => all.filter((y) => y === x).length > 2); };
+const KEPT = {
+  procession: (s) => !!s.choir || both(s.first, s.second) > 0.1,
+  crypt: (s, meter) => !s.drone || same(s, meter),
+  hearth: (s) => !!s.low || !!s.drum?.events.some((e) => e.hit === "claps") || (!!s.drum && s.voice?.events.length > 4),
+  quest: (s) => !!s.choir || !!s.bells || high(s.high),
+  vigil: (s) => !!s.choir || !!s.bell || high(s.lead) || (!!s.lead && lines(s).length === 1),
+};
+test("nothing before the greatest place has what its kind keeps back for it", () => {
+  for (const { n, sections, kind, meter, crown } of songs) {
+    for (const s of sections.slice(0, crown)) assert.ok(!KEPT[kind](s, meter), `${n}, ${kind}: "${s.name}" gives it away`);
+    // Planted: that place itself does.
+    assert.ok(KEPT[kind](sections[crown], meter), `${n}, ${kind}: it never comes`);
+  }
+});
+
+test("there the tune as it was is over everybody", () => {
+  let good = 0;
+  for (const { made, own, crown } of songs) {
+    const score = perform(made), bar = score.sections[crown].bar + 8, now = score.events.filter((e) => e.midi !== undefined && !e.hit && e.f >= score.at[bar] - 2000 && e.f < score.at[bar + 1] - 2000), top = Math.max(...now.map((e) => e.midi));
+    if (now.some((e) => e.midi === top && score.players[e.p] === own.top)) good++;
+  }
+  assert.ok(good >= 95, `${good} of 100`);
+});
+
+test("what comes at last is a crowd in the open, one voice under stone, and one hand in the cold", () => {
+  const crowd = (s, meter, from = 0) => { const all = lines(s).flatMap(([, x]) => x.loop(s.bars * meter).skip(from).events); return all.length / (s.bars * meter - from); };
+  for (const { n, sections, kind, meter, crown } of songs) {
+    const at = sections[crown];
+    if (["procession", "hearth", "quest"].includes(kind)) {
+      const before = sections.slice(0, crown).map((s) => crowd(s, meter));
+      assert.ok(crowd(at, meter, 8 * meter) > 1.25 * Math.max(...before), `${n}, ${kind}: ${crowd(at, meter, 8 * meter)} after ${before.map((x) => x.toFixed(1))}`);
+    }
+    if (kind === "crypt") {
+      const all = ["monks", "song", "above", "breath"].map((who) => at[who].skip(32).events.map((e) => `${e.at} ${e.dur} ${e.degree}`).join("; "));
+      assert.equal(new Set(all).size, 1, `${n}`);
+      assert.deepEqual(["pipes", "bell", "drum"].filter((who) => at[who].skip(32).events.length), []);
+      assert.ok(at.drone.skip(30).take(30).events.length === 0, `${n}: the pipe goes on`);
+    }
+    if (kind === "vigil") assert.deepEqual(lines(at).filter(([, x]) => x.take(7 * meter).events.length).map(([who]) => who).sort(), ["lead", "turn"], `${n}`);
+  }
+});
+
+test("the leap nobody dared is stopped before, and at last walked through step by step", () => {
+  for (const { tune, meter } of all) {
+    const word = wordOf(tune, meter), short = halted(tune, word, meter), walk = filled(tune, word, meter), goes = walk.events.map((e) => e.degree), [a, b] = [word.index - 1, word.index].map((i) => tune.bars(meter)[2].events[i].degree);
+    assert.ok(tune.bars(meter).some((bar) => saysWord(bar, word)) && !short.bars(meter).some((bar) => saysWord(bar, word)));
+    assert.ok(short.len.is(tune.len) && walk.len.is(tune.len));
+    assert.deepEqual([...goes].sort((x, y) => x - y), Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => Math.min(a, b) + i));
+    for (const e of walk.events) assert.ok(e.at >= 3 * meter && e.at.plus(e.dur) <= 4 * meter, "in the bar where the tune hangs open");
+  }
+});
+
+/** Notes that are held into a chord they are not of, and then go down a step into it. */
+function leans(bed, way) {
+  return way.events.filter((c, i) => i && bed.events.some((e) => e.degree !== undefined && e.at < c.at && e.at.plus(e.dur) > c.at && !c.chord.some((d) => mod(d - e.degree, 7) === 0)
+    && bed.events.some((o) => o.at.is(e.at.plus(e.dur)) && o.degree === e.degree - 1 && c.chord.some((d) => mod(d - o.degree, 7) === 0)))).length;
+}
+test("chords that are led go their own ways, a voice each, and lean where a line closes; blocks do not", () => {
+  const found = [];
+  for (const [i, { tune, meter }] of all.entries()) {
+    const way = travelled(random(`bed/${i}`), tune, { mode: "minor", meter, taste: TASTES.court, half: "open" }), bed = led(way, meter, { tune });
+    assert.ok(bed.len.is(way.len));
+    for (let at = 0; at < way.len; at++) assert.equal(bed.events.filter((e) => e.at <= at && e.at.plus(e.dur) > at).length, 3, `${i}: three voices at beat ${at}`);
+    found.push(leans(bed, way));
+    // Planted: the same chords as blocks.
+    assert.equal(leans(way, way), 0);
+  }
+  assert.ok(mean(found) >= 1 && found.filter((n) => !n).length <= 15, `${found}`);
 });
