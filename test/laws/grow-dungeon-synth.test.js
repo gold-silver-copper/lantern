@@ -168,7 +168,7 @@ const songs = Array.from({ length: 100 }, (_, i) => {
 });
 const lines = (section) => Object.entries(section).filter(([who, x]) => who !== "over" && x?.events?.length), sung = ([, x]) => x.events.some((e) => ["sings", "shines"].includes(e.means));
 /** The scenes where somebody who has a tune says a word whole. */
-const saying = (sections, word, meter) => sections.filter((s) => lines(s).filter(sung).some(([, x]) => x.bars(meter).some((bar) => saysWord(bar, word))));
+const saying = (sections, word, meter) => sections.filter((s) => lines(s).filter(sung).some(([, x]) => x.take(Math.max(meter, x.len - (s.gap ?? 0))).bars(meter).some((bar) => saysWord(bar, word))));
 
 test("the word of a tune is heard early, is broken off when it is lost, is once whole low down, and is whole again at the greatest place", () => {
   const wrong = [];
@@ -220,7 +220,7 @@ test("there the tune as it was is over everybody", () => {
 
 test("what comes at last is a crowd in the open, one voice under stone, and one hand in the cold", () => {
   const crowd = (s, meter, from = 0) => { const all = lines(s).flatMap(([, x]) => x.loop(s.bars * meter).skip(from).events); return all.length / (s.bars * meter - from); };
-  for (const { n, sections, kind, meter, crown } of songs) {
+  for (const { n, made, sections, kind, meter, crown } of songs) {
     const at = sections[crown];
     if (["procession", "hearth", "quest"].includes(kind)) {
       const before = sections.slice(0, crown).map((s) => crowd(s, meter));
@@ -235,8 +235,15 @@ test("what comes at last is a crowd in the open, one voice under stone, and one 
       assert.deepEqual(lines(at).filter(([, x]) => x.skip(27).take(5).events.length).map(([who]) => who), [], `${n}`);
     }
     if (kind === "vigil") assert.deepEqual(lines(at).filter(([, x]) => x.take(7 * meter).events.length).map(([who]) => who).filter((who) => who !== "turn"), ["lead"], `${n}`);
-    if (["vigil", "hearth"].includes(kind)) assert.ok(sections[crown - 1].gap >= 3, `${n}: no silence before it`);
+    if (["vigil", "hearth"].includes(kind)) assert.ok((sections[crown - 1].gap * 60) / made.bpm >= 3.9, `${n}: ${sections[crown - 1].gap} beats of silence before it`);
   }
+});
+
+test("a word breaks off before its leap, or where it has none before its last note; and then something of it is missing", () => {
+  const { notes } = inBars(4), word = (line) => { const { index, edge } = wordOf(line, 4); return [index, Number(edge)]; };
+  assert.deepEqual(word(notes`1:1 5:3/2 4:1/2 5:1 | 1:4`), [1, 1]);
+  assert.deepEqual(word(notes`3:3/2 2:1/2 3:2 | 1:4`), [2, 2]);
+  for (const { tune, meter } of all) { const { head, index } = wordOf(tune, meter), short = halted(tune, wordOf(tune, meter), meter).take(meter); assert.equal(short.events.length, index); assert.ok(index > 0 && index < head.events.length); }
 });
 
 test("the leap nobody dared is stopped before, and at last walked through step by step", () => {
