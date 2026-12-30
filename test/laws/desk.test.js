@@ -22,3 +22,15 @@ test("only the repeats of an echo send reach the room", () => {
   while (d.at <= d.echoes.l.length) d.block();
   assert.ok(peak(d.rl) > 0.01);
 });
+
+test("a hard left tone narrows towards the bass without crossing the middle", () => {
+  const energy = (x) => x.subarray(rate / 4).reduce((s, y) => s + y * y, 0);
+  for (const hz of [40, 60, 80, 100, 110, 120, 150, 170, 220, 350, 500, 1000]) {
+    const d = desk(one(plays((t) => 0.05 * Math.sin(2 * Math.PI * hz * t / rate)), notes`1:4`));
+    const L = new Float32Array(rate / 2), R = new Float32Array(L.length);
+    d.fill(L, R);
+    assert.ok(energy(L) > energy(R), `${hz} Hz`);
+    if (hz === 40) assert.ok(energy(R) > 0.9 * energy(L));
+    if (hz === 1000) assert.ok(energy(R) < 0.001 * energy(L));
+  }
+});

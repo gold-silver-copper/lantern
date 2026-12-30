@@ -1,6 +1,6 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { HOLE, Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
+import { Floor, HOLE, Half, Svf, asks, bent, blep, chosen, clamp, hz, keep, on, player, saw, sine, soft } from "./dsp.js";
 
 /** How far over its pitch a loud 808 begins: some 20 cents. */
 const SIGH = 0.012;
@@ -170,7 +170,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
   const w = chosen(WUBS, kind, "wobble"), usual = chosen(GOES, goes, "way for a mouth");
   const sides = [new Throat(rate, w, 0), new Throat(rate, w, 1)];
   const low = { turns: 0, amp: 0 };
-  const wide = new Svf(rate, 170);
+  const wide = new Floor(rate, 170);
   let [f, to, left, long, amp, vel, t, wob, hot, bend, tied, way] = [50, 50, 0, 1, 0, 0, 0, 0, 0.7, 0, false, usual];
   let [mouth, eased, how, ahead] = [0, 0, {}, 0];
   const slide = keep(0.022, rate);
@@ -205,12 +205,11 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
         const g = f * bent(bend, t / long, 0.15, 0.75);
         const l = sides[0].run(g) * amp, r = sides[1].run(g) * amp;
         // (The two sides differ over 170 Hz only: under that a floor is in mono.)
-        wide.run((l - r) * 0.5);
-        const mid = (l + r) * 0.5, apart = wide.high * 0.72;
         low.turns += g / rate; if (low.turns > 1) low.turns -= 1;
         low.amp += (want - low.amp) * 0.004;
         const under = (sine(low.turns) + 0.12 * sine(low.turns * 2)) * low.amp * sub;
-        L[i] += mid + apart + under; R[i] += mid - apart + under;
+        const mid = wide.mid.run((l + r) * 0.5 + under), apart = wide.side.run((l - r) * 0.5) * 0.72;
+        L[i] += mid + apart; R[i] += mid - apart;
       }
     },
   };
@@ -219,7 +218,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
 /** Three saws that beat against each other under a slow filter. */
 export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...strip } = {}) => player(({ rate }) => {
   const filters = [0, 1].map(() => [new Svf(rate), new Svf(rate)]);
-  const notch = [new Svf(rate), new Svf(rate)], floor = new Svf(rate, 150);
+  const notch = [new Svf(rate), new Svf(rate)], floor = new Floor(rate, 150);
   let [f, to, left, amp, vel, t, s, tied, hot] = [50, 50, 0, 0, 0, 0, 0, false, 0.7];
   const ph = Float64Array.from([0, 0.33, 0.66, 0.2, 0.8]);
   const tune = [1, 1 + detune, 1 - detune, 1 + detune * 0.45, 1 - detune * 0.6];
@@ -254,9 +253,8 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
         const [a, b] = filters;
         l = soft(a[1].run(a[0].run(l * 0.55)) * drive); r = soft(b[1].run(b[0].run(r * 0.55)) * drive);
         notch[0].run(l); notch[1].run(r); l -= notch[0].band * 0.75; r -= notch[1].band * 0.75;
-        floor.run((l - r) * 0.5);
-        const mid = (l + r) * 0.3, side = floor.high * 0.75, under = sine(s) * sub;
-        L[i] += (mid + side + under) * amp; R[i] += (mid - side + under) * amp;
+        const mid = floor.mid.run((l + r) * 0.3 + sine(s) * sub), side = floor.side.run((l - r) * 0.5) * 0.75;
+        L[i] += (mid + side) * amp; R[i] += (mid - side) * amp;
       }
     },
   };

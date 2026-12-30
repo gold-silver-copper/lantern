@@ -82,6 +82,7 @@ export class Biquad {
     let b0, b1, b2, a0, a1, a2;
     if (this.kind === "low") { b1 = 1 - c; b0 = b2 = b1 / 2; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a; }
     else if (this.kind === "high") { b1 = -(1 + c); b0 = b2 = -b1 / 2; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a; }
+    else if (this.kind === "all") { b0 = a2 = 1 - a; b1 = a1 = -2 * c; b2 = a0 = 1 + a; }
     else if (this.kind === "peak") { b0 = 1 + a * g; b1 = a1 = -2 * c; b2 = 1 - a * g; a0 = 1 + a / g; a2 = 1 - a / g; }
     else {
       const r = 2 * Math.sqrt(g) * a;
@@ -95,6 +96,16 @@ export class Biquad {
     this.x = this.b1 * x - this.a1 * y + this.y + 1e-20;
     this.y = this.b2 * x - this.a2 * y;
     return y;
+  }
+}
+
+/** A Linkwitz-Riley fourth-order high pass on the difference and its matching allpass on the sum.
+ * Both turn through -180 degrees at hz, with the same group delay there: 2√2 / sin(2π hz / rate) samples. */
+export class Floor {
+  constructor(rate, hz) {
+    const a = new Biquad(rate, "high", hz, Math.SQRT1_2), b = new Biquad(rate, "high", hz, Math.SQRT1_2);
+    this.mid = new Biquad(rate, "all", hz, Math.SQRT1_2);
+    this.side = { run: (x) => b.run(a.run(x)) };
   }
 }
 
