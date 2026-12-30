@@ -55,6 +55,8 @@ export const MEANS = {
 
 /** Who somebody is, for the length of a song: how much he makes of things, of time and of colour, and of how many breaths he lets go in one. */
 export const temper = (rand) => ({ much: rand.between(0.7, 1.3), time: rand.between(0.4, 1.5), colour: rand.between(0.5, 1.3), saves: rand.pick(2, 3, 3, 4) });
+/** Seconds that a line may lie behind a drummer: more is no feeling, but late. */
+const BEHIND = 0.025;
 const NOBODY = { much: 1, time: 1, colour: 1, saves: 3 };
 
 const meant = (e) => e.means ?? "breathes";
@@ -85,7 +87,7 @@ function tension(notes, over) {
  * chords it is over, `beat` the seconds of one, `who` the temper of him who plays. `flat`: the same notes under the same
  * bows, and nothing meant by them; `still`: all of it but what is done with time.
  */
-export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBODY, rand = random("nobody"), flat = false, still = false }) {
+export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBODY, rand = random("nobody"), flat = false, still = false, kept = false }) {
   // (A phrase turned round has its last note first. Chords that are held need nobody to say what they mean.)
   const said = line.events.filter((e) => ("degree" in e && e.means) || (e.chord && (e.means || e.dur >= 1))).sort((a, b) => a.at - b.at);
   if (!said.length) return line;
@@ -103,7 +105,7 @@ export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBOD
     // (Now and then what everybody waits for is whispered.)
     const hush = much === 1 && waits > 0.05 && rand.chance(0.25);
     const wild = tense.map((t) => much * (t / most) ** 3), slow = beat < 0.3 ? 0.6 * who.time : who.time;
-    const late = notes.map((e, i) => Math.min(0.3 * beat * e.dur, slow * (waits * wild[i] * (hush ? 1.4 : 1) + (i > peak ? much * lingers * 0.55 ** (i - peak - 1) : 0))));
+    const late = notes.map((e, i) => Math.min(kept ? BEHIND : Infinity, 0.3 * beat * e.dur, slow * (waits * wild[i] * (hush ? 1.4 : 1) + (i > peak ? much * lingers * 0.55 ** (i - peak - 1) : 0))));
     notes.forEach((e, i) => {
       const next = notes[i + 1], touches = next && next.at.is(e.at.plus(e.dur)), whispers = hush && i === peak, w = wild[i];
       const slide = joins && touches && next.degree !== e.degree && (holds ? joins : sighs)(e, next);

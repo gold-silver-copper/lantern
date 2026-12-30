@@ -43,7 +43,7 @@ test("what no song says yet can be written too", async () => {
   await again(one({ x: tune.how({ rock: [0, 1, 0.3] }) }, { x: violin() }));
   await again(one({ x: notes`1:4 | 2:4 | 3:4 | 4:4`.how({ rock: [0, 1, 0.3], bright: [1, -1] }).slice(4, 12) }, { x: cello({ level: -3 }) }));
   await again(one({ x: riff("0-x.3---X-v-s---").loud(0.8), d: stack(hits({ crash: "x" }, 16).reverse(), hits({ snare: "x-x-x-" }, 1 / 6)) }));
-  await again(one({ d: stack(hits({ kick: "X---X---" }), hits({ snare: "----X---", hat: "x-x-x-x-" }).means("drags")) }));
+  await again(one({ d: stack(hits({ kick: "X---X---" }), hits({ snare: "----X---", hat: "x-x-x-x-" }).means("locks")) }));
   await again(one({ x: tune.pitch(-5), d: cut(tape(hits({ kick: "x--x", snare: "--x-" }), "break", { worn: 0.123456 }), "ab c3_ e'2.5:3/4 .:1/4 b+1/8 | h<_ g8/_ a%40", tape(hits({ tom: "xx" }), "studio")) }));
   await again(one({ x: tune }, { x: { ...violin({ level: -2 }), pan: 0.3 } }, { bpm: 71, swing: 0.6 }));
 });

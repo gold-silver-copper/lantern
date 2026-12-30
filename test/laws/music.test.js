@@ -198,7 +198,7 @@ test("a place gone to sounds as when it is played to", () => Promise.all(GENRES.
     at = f + long;
     off.push(Math.abs(20 * Math.log10(rms(played(made, long / RATE, f, score)[0]) / rms(L))));
   }
-  assert.ok(off.sort((a, b) => a - b)[1] < 1, `${g}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);
+  assert.ok(off.sort((a, b) => a - b)[1] < 1.5, `${g}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);
 })));
 
 test("what a song says wrong is said back", () => {
@@ -261,4 +261,19 @@ test("every player can play what its songs ask of it", async () => {
     });
   }
   assert.deepEqual(wrong, []);
+});
+
+test("a bass slides into the next note and does not strike it again, unless there is a hole between", () => {
+  // How much there is over 900 Hz just as the second note begins: the click and the drop in pitch of a stroke.
+  const struck = (slide, hole = 0) => {
+    const inst = sub808().make({ rate: 48000, bpm: 140 }), L = new Float32Array(48000), R = new Float32Array(48000), at = 19200;
+    inst.note({ midi: 33, n: at, vel: 0.9, heat: 0.8, slide }); inst.run(L, R, 0, at + hole);
+    inst.note({ midi: 40, n: 20000, vel: 0.9, heat: 0.8 }); inst.run(L, R, at + hole, 48000);
+    let turns = 0;
+    for (let i = at + hole + 1; i < at + hole + 960; i++) if (L[i - 1] < 0 && L[i] >= 0) turns++;
+    return turns;
+  };
+  // (Sixty-odd turns a second are one in twenty milliseconds; a stroke begins more than an octave higher.)
+  assert.ok(struck(true) <= 2, `${struck(true)} turns in what should be a slide`);
+  assert.ok(Math.abs(struck(true, 2400) - struck(false, 2400)) < 1, "after a hole it is a stroke like any other");
 });

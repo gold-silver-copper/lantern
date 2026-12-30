@@ -3,7 +3,7 @@
 // about them. He comes last, as the performer of notes does (play.js), and only
 // for a player who says what he can do (`can`, even an empty one): a machine has none.
 //
-//   beat.means("drags")             how it is meant; most beats need no word
+//   beat.means("locks")             how it is meant; most beats need no word
 //
 // What strays in drumming is no dice: it is alike over a stroke, a bar and a verse
 // (Sogorski, Geisel and Priesemann 2017, a hundred records of jazz and rock). So a
@@ -24,10 +24,6 @@ const FILLS = new Set(["snare", "tom", "floor"]), BACKBEAT = new Set(["snare", "
  */
 const PLAIN = { back: 0.003, top: 0, leans: 0.25, opens: 0, own: 1 };
 export const BEATS = {
-  // Forward: the hats pull, and the snare does not wait.
-  drives: { back: -0.004, top: -0.007, leans: 0.35, opens: 0.1, own: 0.8 },
-  // Heavy: everything falls as late as it can.
-  drags: { back: 0.016, top: 0.005, leans: 0.2, opens: 0.2, own: 1 },
   // One body with whoever plays the riff.
   locks: { back: 0, top: 0, leans: 0.15, opens: -0.3, own: 0.3 },
 };

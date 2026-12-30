@@ -2,7 +2,7 @@
 // leads, an acid bass, rave stabs, sirens, a drone, a plucked line, and what
 // rises into a drop.
 
-import { Noise, Poly, Svf, asks, bent, blep, chosen, clamp, held, hz, keep, on, player, saw, sine, soft, square } from "./dsp.js";
+import { HOLE, Noise, Poly, Svf, asks, bent, blep, chosen, clamp, held, hz, keep, on, player, saw, sine, soft, square } from "./dsp.js";
 
 const place = (e, wide) => {
   const x = Math.sin(e.midi * 12.9898) * wide;
@@ -165,7 +165,7 @@ export const acid = ({ wave = "saw", open = 320, res = 0.82, env = 0.7, decay = 
     seen,
     note(x) {
       to = hz(x.midi);
-      if (!tied || left <= 0) { f = to; e = 1; accent = x.hard ? Math.min(1.6, accent + 1) : accent * 0.4; fall = keep(x.hard ? decay * 0.55 : decay, rate); }
+      if (!tied || left < -HOLE * rate) { f = to; e = 1; accent = x.hard ? Math.min(1.6, accent + 1) : accent * 0.4; fall = keep(x.hard ? decay * 0.55 : decay, rate); }
       [left, vel, tied, t] = [x.n, x.vel, !!x.slide, 0];
       seen.pitch = x.midi;
     },

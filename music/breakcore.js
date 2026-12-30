@@ -303,10 +303,8 @@ export const danced = (x, meter, bars = 4) => {
 export const handsOn = ({ hear }, meter) => { const x = hear(whole(meter)), all = whole(meter).events.filter((e) => x.get(4 * e.at)?.has("snare")).map((e) => e.hit); return [...new Set(all)]; };
 /** A line in the rhythm of another, as the tape would be if it were played so. */
 export const timed = (line, len) => line.loop(len).map(({ at, dur }) => ({ at, dur, vel: 1, hit: LETTERS[Math.floor(2 * at) % 16] }));
-/** The tapes of some breaks, for a knife: near, and hardly any room on them. */
-export const recorded = (rand, beats) => beats.map(({ beat, kit, bpm }, i) => tape(beat, kit, { bpm, worn: i ? 0.9 : rand.between(0.3, 0.8), room: rand.between(0.02, 0.08) }));
-/** The tape on which one hears where he sat who played it. */
-export const inRoom = ({ beat, kit, bpm }) => tape(beat, kit, { bpm, worn: 0.15, room: 1 });
+/** The tapes of some breaks. */
+export const recorded = (rand, beats) => beats.map(({ beat, kit, bpm }, i) => tape(beat, kit, { bpm, worn: i ? 0.9 : rand.between(0.3, 0.8), room: rand.between(0.15, 0.4) }));
 
 /** A bar that runs out of the scene: a hand or two of this break, quicker and quicker. */
 export function rush(rand, snares) {
@@ -315,20 +313,5 @@ export function rush(rand, snares) {
 }
 /** A line in reach: what is over or under it is sung an octave nearer. */
 export const reached = (x, low, high) => x.map((e) => ({ ...e, degree: e.degree > high ? e.degree - 7 * Math.ceil((e.degree - high) / 7) : e.degree < low ? e.degree + 7 * Math.ceil((low - e.degree) / 7) : e.degree }));
-/** Turn about: so many beats of one and as many of the other, each where it is. */
-export const byTurns = (a, b, each) => join(Array.from({ length: Math.ceil(a.len / each) }, (_, i) => (i % 2 ? b : a).slice(each * i, each * (i + 1))));
-/** Four bars of four told in laps of so many beats, each from the head of the next bar on: against the bar, till all is over. */
-export const laps = (line, each, len) => join(Array.from({ length: Math.ceil(len / each) }, (_, i) => line.loop(16).slice(4 * (i % 4), 4 * (i % 4) + each))).take(len);
-/** Whether one piece of tape goes on where another stops, as if nobody had cut there. */
-const goesOn = (a, b) => a.tape === b.tape && a.at.plus(a.dur).is(b.at) && [a, b].every((e) => e.rate === 1 && !e.rev && !e.slow && !e.crush) && Math.abs(mod(b.from - a.from - a.dur + 1, 8) - 1) < 0.01;
-/** A cut in which nobody hears the two bars of the break from end to end: where they would be, the tape sticks. */
-export const torn = (line) => {
-  let [since, was] = [0, null];
-  return line.map((e) => {
-    const goes = was && goesOn(was, e);
-    if (!goes) since = e.at;
-    return (was = goes && e.at.plus(e.dur) - since > 7 ? { ...e, from: was.from } : e);
-  });
-};
-/** How often a chord has the root that the two before it had. */
-export const stands = (over) => count(over.events, ({ chord: [root] }, i, all) => i > 1 && root === all[i - 1].chord[0] && root === all[i - 2].chord[0]);
+/** Turn about: two bars of one and two of the other, each where it is. */
+export const byTurns = (a, b, meter) => join(Array.from({ length: Math.ceil(a.len / (2 * meter)) }, (_, i) => (i % 2 ? b : a).loop(a.len).slice(2 * meter * i, 2 * meter * (i + 1))));
