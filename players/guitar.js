@@ -73,6 +73,7 @@ export class String_ {
     this.f = this.to = this.tuned = 100; this.glide = 0.003; this.sharp = 0;
     // What its losses, its stiffness and a flat bridge remember.
     this.worn = this.under = 0; this.stages = new Float64Array(5); this.lift = this.lean = 0;
+    this.fret = this.travel = this.height = 0;
     // Samples of a stroke gone by, from 1 (0: none), and how much of the string the pick lets be heard, now and soon.
     this.stroke = 0; this.hush = this.still = 1;
   }
@@ -85,7 +86,7 @@ export class String_ {
    * `length` and `winding` are metres of speaking length and wrap pitch on electric guitar.
    * `sharp` how much higher it is while it is stretched.
    */
-  pluck({ f, vel, ring, length = 0, winding = 0, palm = 0, bright = 0.6, pick = 0.12, pickup = 0.17, coils = 0, wear = 5, slip = 6e-5 * 2 ** ((1 - bright * (0.55 + 0.45 * vel)) / 0.4), scrape = 0.08 * vel, stiff = 0, lies = 0, keeps = 0.2, up = false, sharp = 0, glide = 0.003 }) {
+  pluck({ f, vel, ring, length = 0, winding = 0, travel = 0, palm = 0, bright = 0.6, pick = 0.12, pickup = 0.17, coils = 0, wear = 5, slip = 6e-5 * 2 ** ((1 - bright * (0.55 + 0.45 * vel)) / 0.4), scrape = 0.08 * vel, stiff = 0, lies = 0, keeps = 0.2, up = false, sharp = 0, glide = 0.003 }) {
     if (length && !this.on && this.t) { this.line.fill(0); this.stages.fill(0); this.worn = 0; }
     Object.assign(this, { f, to: f, length, pickup, coils, lies, scrape, sharp, glide, loses: wear });
     this.stiff = stiff > 0 ? this.stiffened(stiff) : 0;
@@ -98,6 +99,10 @@ export class String_ {
       // The pick slides over the wound wire as it flexes. Speed falls as the force comes off (Zollner 1.5.2).
       this.speed = winding ? Math.min(0.5, (0.4 + vel) / (winding * this.rate)) : 0;
       this.contact = Math.min(this.width, this.rate * 0.0035); this.ridge = this.noise.next() * 0.5 + 0.5; this.catch = 0;
+      // At fret 24. A triangular pluck gives travelling velocity f × displacement / pick fraction.
+      this.fret = winding && travel ? Math.min(1, SCALE / (4 * length)) : 0;
+      this.travel = vel ? travel * f / (pick * vel * this.rate) : 0;
+      this.height = (up ? 1 : -1) * travel * this.fret / (1 - pick);
       this.energy = this.begin = Math.max(1e-20, -this.back * vel * vel * this.n); this.sum = this.samples = 0; this.stretch = 1;
     }
     this.on = true; this.level = Math.max(this.level, vel); this.t = 0;
@@ -177,6 +182,8 @@ export class String_ {
     const period = this.rate / this.f, reflected = period * this.pickup, across = period * this.coils;
     const n1 = reflected | 0, d1 = reflected - n1, n2 = across | 0, d2 = across - n2;
     const n3 = (reflected + across) | 0, d3 = reflected + across - n3, sets = 1 - keep(0.0008, this.rate);
+    const distance = period * this.fret, stop = distance | 0, part = distance - stop, travel = this.travel;
+    let height = this.height;
     let { at, worn, under, lift, lean, hush } = this, [p0, p1, p2, p3, p4] = stages, peak = 0, energy = 0;
     for (let i = from; i < to; i++) {
       const r = at - whole;
@@ -200,6 +207,15 @@ export class String_ {
       }
       y *= lose;
       if (this.stroke > 0) y = this.struck(y);
+      if (distance) {
+        // A low action: 1 mm to the last fret. Oppose only the approach, never add energy (Zollner 1.5.3).
+        const returning = tap(line, at - stop, part), velocity = y - returning;
+        height = 0.9999 * height + travel * velocity;
+        if (height > 0.001 && velocity > 0 && y > 0) {
+          const impact = Math.min(y, velocity, (height - 0.001) / travel);
+          y -= impact; height -= travel * impact;
+        }
+      }
       line[at] = y + 1e-20;
       energy += y * y;
       let h = y;
@@ -212,7 +228,7 @@ export class String_ {
       out[i] += h * hush;
       at = (at + 1) & MASK;
     }
-    this.at = at; this.worn = worn; this.under = under; this.lift = lift; this.lean = lean; this.hush = hush;
+    this.at = at; this.height = height; this.worn = worn; this.under = under; this.lift = lift; this.lean = lean; this.hush = hush;
     stages[0] = p0; stages[1] = p1; stages[2] = p2; stages[3] = p3; stages[4] = p4;
     if (this.length) {
       this.sum += energy; this.samples += to - from;
@@ -456,7 +472,7 @@ class Take {
     string.pluck({
       f, pick, pickup: clamp(rig.place * along, 0.05, 0.4), coils: 0.009 / length, up,
       vel: force, bright: clamp(rig.bright * (1 - 0.15 * lies) + (up ? 0.06 : 0) + 0.3 * edge + 0.04 * hand.next(), 0, 1),
-      palm, length, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? 0.45 : 0.12,
+      palm, length, travel, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? 0.45 : 0.12,
       ring: (squeal ? 9 : rig.ring) * clamp((110 / f) ** 0.35, 0.3, 1.3), wear: rig.wear,
     });
     string.midi = midi; string.stopped = false;

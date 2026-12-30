@@ -43,6 +43,19 @@ function off(x, f, from, to, stiff = 0) {
 /** How bright: the mean speed of the wave against its size, Hz. */
 const bright = (x, a, b) => { let [d, s] = [0, 0]; for (let i = Math.round(a * RATE) + 1; i < b * RATE; i++) { d += (x[i] - x[i - 1]) ** 2; s += x[i] ** 2; } return (Math.sqrt(d / s) * RATE) / (2 * Math.PI); };
 
+test("only a low string that reaches the fret clanks, and the fret cannot give it energy", () => {
+  const pluck = (travel) => {
+    const s = new String_(RATE, 3), x = new Float64Array(960);
+    s.pluck({ f: 50, vel: 1, pick: 0.1, pickup: 0, length: 0.7, winding: 0.0006, ring: 6, travel });
+    s.add(x, 0, x.length);
+    return x;
+  };
+  const clear = pluck(0), grazes = pluck(0.002);
+  assert.deepEqual(pluck(0.0005), clear);
+  assert.deepEqual(grazes.slice(0, 32), clear.slice(0, 32));
+  assert.ok(rms(grazes, 0, 0.02) < rms(clear, 0, 0.02));
+});
+
 test("a close chord uses two different wires and a stopped string stiffens with the square of shortening", (t) => {
   const heard = [], pluck = String_.prototype.pluck;
   t.mock.method(String_.prototype, "pluck", function (how) { heard.push([this, how]); pluck.call(this, how); });
