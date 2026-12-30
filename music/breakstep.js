@@ -58,14 +58,21 @@ export function lives(rand, { way, beats, kit, taped, worn, room, swing, say, si
 
 // ---- Everybody in his place ----
 
+/** A growl's line with nothing over `highest` (midi) and nothing under 65 Hz: what it says in one breath goes down by octaves together, for note by note it would be another phrase. */
+function tucked(line, highest, { key, way }) {
+  const own = readKey(key), heard = (e) => { const root = e.over ? chordAt(way, e.at)[0] : 1; return pitch(own, e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0)); }, breaths = [];
+  line.events.forEach((e, i, all) => { if (i && e.at.minus(all[i - 1].at.plus(all[i - 1].dur)) < 1 / 2) breaths.at(-1).push(e); else breaths.push([e]); });
+  const down = new Map(breaths.flatMap((all) => { const by = Math.max(0, Math.ceil((Math.max(...all.map(heard)) - highest) / 12)); return all.map((e) => [e, Math.min(by, Math.max(0, Math.floor((heard(e) + Math.min(0, e.bend ?? 0) - 36) / 12)))]); }));
+  return line.map((e) => (down.get(e) ? { ...e, oct: (e.oct ?? 0) - down.get(e) } : e));
+}
 /**
- * A scene as it can be played: the sub from 41 Hz to 123, a growl over 65 Hz and out of the mud, and nobody
+ * A scene as it can be played: the sub from 41 Hz to 123, a growl from 65 Hz to 392 and out of the mud, and nobody
  * holds a note a semitone from one that somebody before him holds: a chord leaves that note out, one alone lets go. The tune is first and gives way to nobody.
  */
 export function placed(scene, { key, mouths, octaves }) {
   const len = 4 * scene.bars, where = { key, way: scene.over }, out = { ...scene }, held = [], own = readKey(key);
   if (scene.low) out.low = notUnder(scene.low.loop(len), 28, { ...where, highest: 47 });
-  for (const who of mouths) if (scene[who]) out[who] = out.low ? clear(scene[who].loop(len), out.low, 36, where) : notUnder(scene[who].loop(len), 36, where);
+  for (const who of mouths) if (scene[who]) out[who] = tucked(out.low ? clear(scene[who].loop(len), out.low, 36, where) : notUnder(scene[who].loop(len), 36, where), 67, where);
   const LONG = 3 / 4;
   for (const who of ["tune", "low", ...mouths, "bed", "other"]) {
     if (!out[who]) continue;

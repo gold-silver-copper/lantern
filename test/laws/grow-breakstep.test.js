@@ -95,7 +95,7 @@ test("by bar nine all of them play, for eight bars", () => none(SONGS.filter((x)
 
 test("one sub from 41 Hz up, growls over 65 Hz, one at a time, and everybody in reach", () => {
   const faults = [];
-  for (const { n, k, score: { events, players } } of SONGS) for (const [who, low, high] of [["low", 28, 47], ["throat", 36, 72], ["mouth", 36, 72], ["bed", 40, 100], ["tune", 44, 108], ["other", 40, 108]]) {
+  for (const { n, k, score: { events, players } } of SONGS) for (const [who, low, high] of [["low", 28, 47], ["throat", 36, 67], ["mouth", 36, 67], ["bed", 40, 100], ["tune", 44, 108], ["other", 40, 108]]) {
     const own = events.filter((e) => players[e.p] === who && e.midi !== undefined);
     for (const e of own) if (e.midi + Math.min(0, e.bend ?? 0) < low || e.midi > high) faults.push(`${k.name} ${n}, ${who}: ${e.midi} bent by ${e.bend ?? 0}`);
     if (who === "low" && own.some((e, i) => i && e.f < own[i - 1].f + own[i - 1].n - 0.05 * RATE)) faults.push(`${k.name} ${n}: two subs at once`);
@@ -116,13 +116,33 @@ test("nobody holds a note a semitone from another's for a beat", () => {
   assert.deepEqual([scene.tune.events[0].degree, scene.bed.events[0].chord], [5, [8, 10]]);
 });
 
-test("a song lasts two minutes and more, and has a quiet place", () => {
+test("a phrase that lies too high comes down as a phrase", () => {
+  const { throat } = placed({ bars: 1, over: chords`i`, throat: notes`8'':1/2 10'':1/2 -:1 1:2` }, { key: "a minor", mouths: ["throat"], octaves: { throat: 1 } }), [a, b, c] = throat.events;
+  assert.deepEqual([a.oct, b.oct, c.degree], [1, 1, 1]);
+});
+
+test("a song lasts two minutes and more, has a quiet place, and once at least the break is gone for four bars and comes back", () => {
+  none(SONGS.filter(({ scenes }) => !scenes.some((x, i) => i && x.bars >= 4 && !x.form.drums && scenes[i + 1]?.form.drums)).map(({ n, k }) => `${k.name} ${n}: the break never stops`));
   none(SONGS.filter(({ score }) => score.sounding < 115 * RATE || score.sounding > 180 * RATE).map(({ n, k, score }) => `${k.name} ${n}: ${(score.sounding / RATE).toFixed(0)} s`));
   none(SONGS.filter(({ scenes }) => !scenes.some((x) => x.heat <= 0.4) || !scenes.some((x) => x.heat === 1)).map(({ n, k }) => `${k.name} ${n}`));
 });
 
+/** Who begins something in a scene. */
+const there = (x) => new Set(x.events.map((e) => e.who));
+test("it breathes: quiet is a chord and somebody far off, the floor is feet and floor, no roll is every roll, and all of them have two more than any before", () => {
+  const faults = [];
+  for (const { n, k, scenes } of SONGS) {
+    const only = (x, ...who) => { for (const one of there(x)) if (!who.includes(one)) faults.push(`${k.name} ${n}: ${one} in "${x.name}"`); }, great = scenes.find((x) => x.name === "all of it");
+    for (const x of scenes) { if (x.name === "quiet") only(x, "bed", "other"); if (x.name === "feet and floor") only(x, "drums", "low"); }
+    const most = Math.max(...scenes.filter((x) => x !== great).map((x) => there(x).size));
+    if (there(great).size < most + 2) faults.push(`${k.name} ${n}: ${there(great).size} in all of it, ${most} elsewhere`);
+    if (new Set(scenes.filter((x) => x.heat > 0.8).map((x) => [...there(x)].sort().join())).size < 4) faults.push(`${k.name} ${n}: it rolls in one way`);
+  }
+  none(faults);
+});
+
 test("a hundred songs, a hundred tunes and breaks, and it does not end as it began", () => {
   assert.equal(new Set(SONGS.map(({ scenes }) => scenes.find((x) => x.name === "all of it").events.filter((e) => e.who === "tune").map((e) => `${Math.round(4 * e.beat)}:${e.midi}`).join())).size, SONGS.length);
-  const still = SONGS.filter(({ scenes }) => { const own = scenes.filter((x) => x.name === "roll"), told = own.map((x) => said(x.form.throat) + said(x.form.mouth)); return new Set(told).size < Math.min(3, own.length); });
+  const still = SONGS.filter(({ scenes }) => { const own = scenes.filter((x) => x.name === "roll"), told = own.map((x) => said(x.form.throat)); return new Set(told).size < Math.min(3, own.length); });
   assert.ok(still.length < 6, `the bass says the same all along in ${still.map((x) => x.n)}`);
 });
