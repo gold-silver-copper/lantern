@@ -83,15 +83,18 @@ test("every stroke, including the fills and last crash, belongs to the kit", () 
   }
 });
 
-/** Two voices a semitone apart for half a beat, allowing one frame for rounding. */
-function clashes(s, one, other) {
+const perBeat = (s, bar) => (s.at[bar + 1] - s.at[bar]) / s.meter;
+/** Two voices a semitone apart for the given beats, allowing one frame for rounding. */
+function clashes(s, one, other, beats = 1 / 2, longer = false) {
   const bad = [], voice = (who) => s.events.filter((e) => s.players[e.p] === who), right = voice(other);
   let i = 0;
   for (const a of voice(one)) {
     while (right[i] && right[i].f + right[i].n <= a.f) i++;
     for (let j = i; j < right.length && right[j].f < a.f + a.n; j++) {
       const b = right[j], together = Math.min(a.f + a.n, b.f + b.n) - Math.max(a.f, b.f);
-      if (together + 1 >= s.perBeat / 2 && [1, 11].includes(Math.abs(a.midi - b.midi) % 12)) bad.push(`${one} ${a.midi} and ${other} ${b.midi} at ${Math.max(a.f, b.f)}`);
+      if (![1, 11].includes(Math.abs(a.midi - b.midi) % 12)) continue;
+      const at = Math.max(a.f, b.f), limit = beats * perBeat(s, s.at.findLastIndex((f) => f <= at));
+      if (longer ? together > limit + 1 : together + 1 >= limit) bad.push(`${one} ${a.midi} and ${other} ${b.midi} at ${at}`);
     }
   }
   return bad;
@@ -101,13 +104,31 @@ test("the bass never holds a semitone against a sounding string of the wall", ()
   none(SONGS.flatMap(({ n, s }) => clashes(s, "bass", "chords").map((what) => `song ${n}: ${what}`)), "low strings rub");
 });
 
-test("in slow songs the second guitar holds chord tones clear of the tune", () => {
-  for (const { it, n, s } of SONGS) if (["glass", "wake", "vault", "mill"].includes(it.character.name)) {
-    none(clashes(s, "left", "right"), `song ${n}: the guitars rub`);
+test("the bass reaches at least as low as the wall in every bar", () => {
+  const bad = [];
+  for (const { n, s } of SONGS) {
+    const low = { bass: Array(s.bars).fill(Infinity), chords: Array(s.bars).fill(Infinity) };
+    let bar = 0;
+    for (const e of s.events) {
+      const line = low[s.players[e.p]];
+      if (!line) continue;
+      while (bar + 1 < s.bars && s.at[bar + 1] <= e.f) bar++;
+      for (let b = bar; b < s.bars && s.at[b] < e.f + e.n; b++) line[b] = Math.min(line[b], e.midi);
+    }
+    low.chords.forEach((d, i) => { if (low.bass[i] > d) bad.push(`song ${n}, bar ${i + 1}: bass ${low.bass[i]} above ${d}`); });
+  }
+  none(bad, "the floor is gone");
+});
+
+test("the second guitar holds chord tones clear of the tune, and slow ghosts resolve", () => {
+  for (const { it, n, s } of SONGS) {
+    const slow = ["glass", "wake", "vault", "mill"].includes(it.character.name), long = slow ? 1 / 2 : 1;
+    if (slow) none(clashes(s, "clean", "chords", 1, true), `song ${n}: a ghost never gives in`);
+    none(clashes(s, "left", "right", long), `song ${n}: the guitars rub`);
     const k = readKey(it.key), right = s.players.indexOf("right");
-    for (const e of s.events) if (e.p === right && e.n + 1 >= s.perBeat / 2) {
+    for (const e of s.events) if (e.p === right) {
       const bar = s.at.findLastIndex((f) => f <= e.f), i = s.sections.findLastIndex((x) => x.bar <= bar), scene = it.scenes[i];
-      if (scene.act === "LEAVE") continue;
+      if (scene.act === "LEAVE" || e.n + 1 < perBeat(s, bar) * long) continue;
       const at = bar - s.sections[i].bar, chord = scene.passes[Math.floor(at / 8)].way.events[at % 8].chord;
       assert.ok(chord.some((d) => (pitch(k, d, 3) - e.midi) % 12 === 0), `song ${n}, bar ${bar + 1}: ${e.midi} outside ${chord}`);
     }

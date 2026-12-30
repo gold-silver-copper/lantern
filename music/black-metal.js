@@ -291,8 +291,8 @@ export const CHARACTERS = [
     form: "cold.4 storm.16/hack storm.16,storm.16 hack/ruin/hack storm.16,storm.16 hack/cold.4/floor.16/bones.4 cut.2,cut.2",
   },
   {
-    name: "rowan", kind: "pagan", meter: 3, bpm: [129, 143], kit: "wood",
-    beat: { kick: "X---------x-", snare: "----x---x---", hat: "X-x-x-x-x-x-" },
+    name: "rowan", kind: "pagan", keys: ["minor", "harmonic", "phrygian"], meter: 3, bpm: [129, 143], kit: "wood",
+    beat: { kick: "X-------X-x-", snare: "----x---X---", hat: "X-x-x-x-X-x-" },
     form: "fire.4 dance/dance storm.16,storm dance storm/ruin/sworn dance storm,dance storm.16/fire.4/home.16/dance ring.2,fire",
   },
   {
@@ -301,7 +301,7 @@ export const CHARACTERS = [
     form: "wind.4 walk/storm.16 walk storm,walk storm.16/ruin/climb storm.16,walk storm.16/climb/home.16/rain,far.4",
   },
   {
-    name: "mill", kind: "depressive", meter: 4, bpm: [92, 101], kit: "press",
+    name: "mill", kind: "depressive", keys: ["phrygian", "harmonic"], meter: 4, bpm: [92, 101], kit: "press",
     beat: { kick: "XxxxXxxxXxxxXxxx", snare: "--------X-------", china: "X-------x-------" },
     form: "storm/walk storm,storm.16/storm/climb storm,storm walk/alone/home.16/cut.2,alone.4",
   },
@@ -396,7 +396,7 @@ export function unheard(first, lines, len, meter, least) {
  */
 function lived(rand, goBy, character) {
   const { kind, meter, form } = character, nature = NATURES[kind], raw = kind === "raw", bpm = rand.int(...character.bpm);
-  const tonic = rand.pick("d", "e", "f", "f#", "g", "a", "c#"), mode = rand.pick(nature.keys), key = `${tonic} ${mode}`, wrong = sour(key);
+  const tonic = rand.pick("d", "e", "f", "f#", "g", "a", "c#"), mode = rand.pick(character.keys ?? nature.keys), key = `${tonic} ${mode}`, wrong = sour(key);
   const scenes = formed(rand, form);
 
   // ---- The seeds ----
@@ -404,7 +404,8 @@ function lived(rand, goBy, character) {
   const under = (lines) => roots(harmonise(lines.events.map((e) => ({ at: Number(e.at), long: Number(e.dur), degree: e.degree })), { beats: BARS * meter, each: meter, last: [1, 4, 5, 6, 7], used: Object.fromEntries(wrong.map((d) => [d, 60])) }));
   const good = [2, 3, 4, 5, 6, 7].filter((d) => !wrong.includes(d)), away = rand.shuffle(good), setsOut = rand.pick([1, 1, away[0], away[1]], [1, away[0], away[1], away[2]], [1, away[0], 1, away[1]]);
   const sung = (meter === 3 ? IN_THREE : RHYTHMS)[nature.rhythms].filter(([one]) => one > 0);
-  const song = character.name === "rowan" ? { shape: "insists", leap: 0.12, sighs: 0.15 } : { sighs: kind === "depressive" ? 0.7 : 0.35 };
+  const song = character.name === "rowan" ? { shape: "insists", leap: 0.12, sighs: 0.15 }
+    : character.name === "mill" ? { shape: rand.pick("sinks", "falls"), leap: 0.18, sighs: 0.7 } : { sighs: kind === "depressive" ? 0.7 : 0.35 };
   const first = raw ? riff(rand, meter) : plaint(rand, numbered([...setsOut, ...setsOut], { each: meter, meter }), { rhythms: sung, middle: nature.middle, meter, ...song });
   const ground = raw ? under(first) : roots([...setsOut, ...setsOut]);
   const pulse = hits(character.beat).loop(2 * meter), density = pulse.events.length / pulse.len;
