@@ -1,5 +1,6 @@
 // The amps by themselves, fed with what the hands give them:
 // node test/lab/amp.js parts [KIND...]   how large the signal is after each part of an amp: where it clips, and what its power valves get
+// node test/lab/amp.js times [KIND...]   what each part costs, in a version before and now, and how far apart the two sound
 // node test/lab/amp.js folds             what each brings that was never played, at twice and at four times the rate, and what that costs; and the old amp
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -9,15 +10,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Amp } from "../../players/amp.js";
 import { Box, impedance } from "../../players/cabinet.js";
 import { RIGS, guitar } from "../../players/guitar.js";
-import { AMPS, STROKES, played } from "./heavy-sounds.js";
+import { measure } from "../measure.js";
+import { AMPS, RIFF, STROKES, played } from "./heavy-sounds.js";
 
 const RATE = 48000, PIECE = 32;
 /** The last commit with the amp there was before: three valves alike and a power amp that is one curve. */
 const BEFORE = "2295290";
-/** What a file of that commit gives. */
-export async function before(path) {
-  const root = fileURLToPath(new URL("../../", import.meta.url)), there = join(tmpdir(), `lantern-${BEFORE}`);
-  if (!existsSync(there)) { const r = spawnSync("git", ["worktree", "add", "--detach", there, BEFORE], { cwd: root, encoding: "utf8" }); if (r.status) throw new Error(r.stderr); }
+/** What a file of that commit gives, or of another. */
+export async function before(path, commit = BEFORE) {
+  const root = fileURLToPath(new URL("../../", import.meta.url)), there = join(tmpdir(), `lantern-${commit}`);
+  if (!existsSync(there)) { const r = spawnSync("git", ["worktree", "add", "--detach", there, commit], { cwd: root, encoding: "utf8" }); if (r.status) throw new Error(r.stderr); }
   return import(pathToFileURL(join(there, path)));
 }
 /** What the strings of a rig's first take give its amp when `events` are played, and that amp's own setting. */
@@ -78,8 +80,57 @@ async function folds() {
   for (const [name, how] of [["fuzz", { gain: 70, tight: 55, mids: 6, bite: -5, body: 0.6 }], ["thall", { gain: 20, tight: 190, boost: 6, mids: 1.5, bite: 0.5, body: 0.4 }]]) console.log(`${name} before: ${say(folded(new old.Amp(RATE, how)))}`);
 }
 
+/** The last commit in which every part took as long as it liked. */
+const SLOW = "fe2bdf2";
+/** Milliseconds a second of riff costs in one version, two takes: all of it, and how much of that is strings, amp and box; and each part of its amps. */
+function timed({ String_, guitar: plays }, { Amp: Head }, { Box: Cab }, kind) {
+  const spent = new Map(), all = () => { const t = performance.now(); played(plays(kind), RIFF, 8); return (performance.now() - t) / 8; };
+  all();
+  const whole = Math.min(all(), all(), all()), watched = [[String_.prototype, "add", "strings"], [Head.prototype, "run", "amp"], [Cab.prototype, "run", "box"]].map(([on, what, name]) => {
+    const run = on[what];
+    on[what] = function (...given) {
+      if (name === "amp" && !this.watched) {
+        this.watched = true;
+        const seen = new Map();
+        for (const part of this.parts) { const own = part.run, is = part.constructor.name, k = (seen.get(is) ?? 0) + 1; seen.set(is, k); part.run = function (x, n) { const t = performance.now(); own.call(part, x, n); const label = `${is} ${k}`; spent.set(label, (spent.get(label) ?? 0) + performance.now() - t); }; }
+      }
+      const t = performance.now();
+      run.apply(this, given);
+      spent.set(name, (spent.get(name) ?? 0) + performance.now() - t);
+    };
+    return () => { on[what] = run; };
+  });
+  all();
+  for (const undo of watched) undo();
+  return { whole, spent: new Map([...spent].map(([name, ms]) => [name, ms / 8])) };
+}
+/** How far `y` is from `x`, dB: its furthest sample against the largest of `x`, moved by what part of a sample fits best; that part; and the band that differs the most, dB and Hz from. */
+function differ(x, y) {
+  const n = x.length - 8, far = (by) => {
+    const k = Math.floor(by), d = by - k, [a, b, c, e] = [(-d * (d - 1) * (d - 2)) / 6, ((d + 1) * (d - 1) * (d - 2)) / 2, (-(d + 1) * d * (d - 2)) / 2, ((d + 1) * d * (d - 1)) / 6];
+    let [most, sum] = [0, 0];
+    for (let i = 4; i < n; i++) { const v = a * y[i + k - 1] + b * y[i + k] + c * y[i + k + 1] + e * y[i + k + 2] - x[i]; sum += v * v; if (Math.abs(v) > most) most = Math.abs(v); }
+    return [sum, most];
+  };
+  let [least, best, most] = [Infinity, 0, 0];
+  for (let by = -1; by <= 1; by += 1 / 32) { const [sum, m] = far(by); if (sum < least) [least, best, most] = [sum, by, m]; }
+  const [a, b] = [x, y].map((s) => { const f = Float32Array.from(s); return measure(f, f).bands; }), lows = [25, 60, 120, 250, 500, 1000, 2000, 4000, 8000];
+  const bands = a.map((v, i) => [Math.abs(v - b[i]), lows[i]]).filter((_, i) => a[i] > -45).sort((p, q) => q[0] - p[0]);
+  return `furthest sample ${(20 * Math.log10(most / x.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-12))).toFixed(0)} dB, ${best.toFixed(2)} of a sample off; bands within ${bands[0][0].toFixed(2)} dB (${bands[0][1]} Hz)`;
+}
+async function times(kinds) {
+  const files = ["players/guitar.js", "players/amp.js", "players/cabinet.js"], old = await Promise.all(files.map((path) => before(path, SLOW))), now = await Promise.all(files.map((path) => import(`../../${path}`)));
+  for (const kind of kinds.length ? kinds : Object.keys(RIGS)) {
+    const [was, is] = [old, now].map((version) => timed(...version, kind)), of = (name) => `${name} ${(was.spent.get(name) ?? 0).toFixed(1)} > ${(is.spent.get(name) ?? 0).toFixed(1)}`;
+    console.log(`${kind}: ${was.whole.toFixed(0)} > ${is.whole.toFixed(0)} ms a second; ${["strings", "amp", "box"].map(of).join(", ")}`);
+    for (const [name, { spent }] of [["before", was], ["now", is]]) console.log(`  ${name.padEnd(7)}${[...spent].filter(([k]) => !["strings", "amp", "box"].includes(k)).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}`);
+    const x = direct(kind, RIFF, 8), load = impedance({ cab: kind });
+    console.log(`  ${differ(through(new old[1].Amp(RATE, { ...old[0].RIGS[kind], load }), x), through(new Amp(RATE, { ...RIGS[kind], load }), x))}`);
+  }
+}
+
 if (process.argv[1]?.endsWith("lab/amp.js")) {
-  const work = { parts, folds }[process.argv[2] ?? "parts"];
-  if (!work) throw new Error("parts or folds");
+  const work = { parts, folds, times }[process.argv[2] ?? "parts"];
+  if (!work) throw new Error("parts, folds or times");
   await work(process.argv.slice(3));
 }

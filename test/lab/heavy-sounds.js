@@ -130,13 +130,14 @@ async function same() {
   process.exitCode = differ ? 1 : 0;
 }
 
+/** Eight seconds of riff: open, muted, short, and a chord. */
+export const RIFF = Array.from({ length: 16 }, (_, i) => (i % 4 === 3 ? [28, 35, 40] : [28]).map((midi) => ({ midi, mute: i % 4 === 1, f: i / 2, n: i % 4 === 2 ? 0.25 : 0.5 }))).flat();
 function cost() {
   const middle = (all) => all.sort((a, b) => a - b)[all.length >> 1], timed = (work) => { const t = performance.now(); work(); return performance.now() - t; };
   const HITS = ["kick", "snare", "ghost", "rim", "hat", "open", "foot", "ride", "bell", "crash", "china", "tom", "floor"];
   // (Every stroke a song could ask for is made before it is played, so that the two are told apart.)
   const make = (kit) => timed(() => { for (const { make: one } of drums(kit).make({ rate: RATE, bpm: 120 }).ready(HITS.flatMap((hit) => [0.12, 0.24, 0.36, 0.5, 0.66, 0.82, 1].map((vel) => ({ hit, vel, f: 0, n: 1 }))))) one(); });
   const beat = Array.from({ length: 8 * 14 }, (_, i) => [{ hit: "kick" }, { hit: i % 2 ? "snare" : "hat" }, ...(i % 28 ? [] : [{ hit: "crash" }])].map((e) => ({ ...e, f: i / 14 }))).flat();
-  const riff = Array.from({ length: 16 }, (_, i) => (i % 4 === 3 ? [28, 35, 40] : [28]).map((midi) => ({ midi, mute: i % 4 === 1, f: i / 2, n: i % 4 === 2 ? 0.25 : 0.5 }))).flat();
   const say = (names, of) => {
     // (By turns, so that a slow minute of the machine is everybody's.)
     const all = [...names.old, ...names.now], spent = new Map(all.map((name) => [name, []]));
@@ -148,7 +149,7 @@ function cost() {
   make("studio");
   for (const kit of [...KITS.old, ...KITS.now]) console.log(`${kit.padEnd(9)}${make(kit).toFixed(0).padStart(8)} ms to make every stroke of it`);
   say(KITS, (kit) => { played(drums(kit), beat, 8); return timed(() => played(drums(kit), beat, 8)); });
-  say(AMPS, (kind) => timed(() => played(guitar(kind), riff, 8)));
+  say(AMPS, (kind) => timed(() => played(guitar(kind), RIFF, 8)));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
