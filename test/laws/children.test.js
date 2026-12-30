@@ -42,12 +42,12 @@ test("a child's text and its rules are its own", async () => {
   }
 });
 
-test("a child begins with one parent's tune and the other's beat, and ends as neither", async () => {
+test("a child begins with one parent's tune and the other's beat, and becomes neither in what it lives by", async () => {
   for (const name of BREED) {
     const m = await measured(name);
     assert.ok(m.tune > 0.95, `${name}: only ${m.tune} begin with the first one's tune`);
     assert.ok(m.beat >= 0.9, `${name}: only ${m.beat} with the second one's beat`);
-    assert.ok(m.far >= 0.75, `${name}: of ${m.far} the tune goes further than half the way between strangers`);
+    assert.ok(m.far >= 0.75, `${name}: of ${m.far} what it lives by goes further than half the way between strangers`);
     assert.ok(m.used >= 0.75, `${name}: ${m.used} use the rule that is theirs alone`);
     assert.equal(m.same + m.siblings, 0, `${name}: some are a parent, or their own sibling`);
   }

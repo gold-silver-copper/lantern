@@ -3,6 +3,7 @@
 // own rule was used, and how long it takes to write. Five children of each and their parents are left in out/children.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { misheard } from "../music/dubstep.js";
 import { unlike } from "../music/grow.js";
 import { rest, stack } from "../music/phrase.js";
 import { ruled, within } from "../music/rules.js";
@@ -11,8 +12,8 @@ import { written } from "../music/written.js";
 import { SONGS } from "../songs/index.js";
 import { differ } from "./written.js";
 
-/** Who has the tune in a genre, and who the beat and what is under it. */
-const WHO = { trap: { tune: ["hook"], beat: ["drums", "low"] }, breakcore: { tune: ["tune"], beat: ["drums", "low"] }, dubstep: { tune: ["tune"], beat: ["mouths"] } };
+/** Who has the tune in a genre, and who what the second parent gives; and how far apart two lines are of the voice it lives by (`breeds` in songs/index.js). */
+const WHO = { trap: { tune: ["hook"], beat: ["drums", "low"], apart: unlike }, breakcore: { tune: ["tune"], beat: ["drums", "low"], apart: unlike }, dubstep: { tune: ["tune"], beat: ["mouths"], apart: misheard } };
 /** What a dubstep song is known by is its word, whichever mouths say it. */
 const BAND = new Set(["over", "drums", "low", "tune", "line", "bed", "word", "air"]);
 const says = (s, who) => (who === "mouths" ? stack(...Object.entries(s).filter(([x, l]) => l?.events && !BAND.has(x)).map(([, l]) => l), rest(0)) : s[who]);
@@ -25,18 +26,18 @@ const begins = (song, who, { many = 3, heat = 0 } = {}) => [...song.form()].filt
 /** How near one of these is to one of those. */
 const near = (a, b) => Math.min(1, ...a.flatMap((x) => b.map((y) => mean(x.map((l, i) => unlike(l, y[i]))))));
 const mean = (all) => all.reduce((s, x) => s + x, 0) / all.length, median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1];
-/** All that its tune has been. (Some come home at the end: how far one was is seen where he was furthest.) */
-const became = ({ book }) => book.lives.filter(({ rule }) => /\btune$/.test(rule.voice ?? "")).map((x) => [line(x.line)]);
+/** All that has become of the voice it lives by. (Some come home at the end: how far one was is seen where he was furthest.) */
+const became = ({ book }, voice) => book.lives.filter(({ rule }) => new RegExp(`\\b${voice}\\b`).test(rule.voice ?? "")).map((x) => line(x.line));
 
 /** Forty pairs of a genre, measured: `{ tune, beat, far, used, ms, ... }`. */
 export async function measured(genre, { pairs = 40, more = () => {} } = {}) {
-  const { default: exported } = await import(`../songs/${genre}.js`), { tune, beat } = WHO[genre];
-  const songs = Array.from({ length: 2 * pairs }, (_, i) => { const song = write(exported, `${genre}/${i + 1}`); return { number: i + 1, song, score: perform(song), tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song) }; });
-  const apart = (a, b, what) => near(a[what], b[what]), furthest = (it, others) => Math.max(0, ...it.end.map((x) => Math.min(...others.map((o) => near([x], [...o.tune, ...o.end])))));
-  const strangers = median(songs.slice(0, pairs).flatMap((a, i) => (a.end.length && songs[i + pairs].end.length ? [near(a.end.slice(-1), songs[i + pairs].end.slice(-1))] : [])));
+  const { default: exported } = await import(`../songs/${genre}.js`), { tune, beat, apart: off } = WHO[genre], { breeds } = SONGS.find((s) => s.file === genre);
+  const songs = Array.from({ length: 2 * pairs }, (_, i) => { const song = write(exported, `${genre}/${i + 1}`); return { number: i + 1, song, score: perform(song), tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song, breeds) }; });
+  const apart = (a, b, what) => near(a[what], b[what]), furthest = (it, others) => Math.max(0, ...it.end.map((x) => Math.min(1, ...others.flatMap((o) => o.end.map((y) => off(x, y))))));
+  const strangers = median(songs.slice(0, pairs).flatMap((a, i) => (a.end.length && songs[i + pairs].end.length ? [off(a.end.at(-1), songs[i + pairs].end.at(-1))] : [])));
   const all = Array.from({ length: pairs }, (_, i) => {
     const [a, b] = [songs[i], songs[(i * 7 + 3) % pairs + pairs]], seed = `${genre}/${a.number}x${b.number}`, t = performance.now(), song = bred(exported, seed, [a.song, b.song]), sections = [...song.form()], ms = performance.now() - t;
-    const score = perform(song), it = { song, tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song) }, others = songs.filter((x) => x !== a && x !== b).slice(0, 40);
+    const score = perform(song), it = { song, tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song, breeds) }, others = songs.filter((x) => x !== a && x !== b).slice(0, 40);
     const sibling = bred(exported, `${genre}/${b.number}x${a.number}`, [b.song, a.song]);
     const one = {
       seed, ms, scenes: sections.length, meters: a.song.meter === b.song.meter,
@@ -65,7 +66,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const of = (what) => m.all.map((x) => x[what]), told = (all) => `${median(all).toFixed(2)} (most ${Math.max(...all).toFixed(2)})`, percent = (x) => `${Math.round(100 * x)}%`;
     console.log(`${genre}: its first tune is ${told(of("tune"))} from the first parent's, the nearest stranger's ${median(of("tuneOthers")).toFixed(2)}: nearer in ${percent(m.tune)}`);
     console.log(`   its beat is ${told(of("beat"))} from the second's, ${median(of("beatFirst")).toFixed(2)} from the first's, the nearest stranger's ${median(of("beatOthers")).toFixed(2)}: nearer in ${percent(m.beat)}`);
-    console.log(`   where its tune was furthest it is ${median(of("far")).toFixed(2)} from the nearest of what they had, two strangers ${m.strangers.toFixed(2)}: more than half of it in ${percent(m.far)}`);
+    console.log(`   where its ${SONGS.find((s) => s.file === genre).breeds} was furthest it is ${median(of("far")).toFixed(2)} from the nearest of what they had, two strangers ${m.strangers.toFixed(2)}: more than half of it in ${percent(m.far)}`);
     console.log(`   its own rule was used in ${percent(m.used)}, ${mean(of("used")).toFixed(1)} times; a parent again in ${percent(m.same)}, its sibling in ${percent(m.siblings)}; written in ${m.ms.toFixed(0)} ms, ${m.slowest.toFixed(0)} at most`);
     for (const x of m.all) console.log(`      ${x.seed.padEnd(18)} tune ${x.tune.toFixed(2)}/${x.tuneOthers.toFixed(2)} beat ${x.beat.toFixed(2)}/${x.beatOthers.toFixed(2)} far ${x.far.toFixed(2)} own ${x.used} ${x.ms.toFixed(0)} ms${x.meters ? "" : " (bars of another length)"}`);
   }

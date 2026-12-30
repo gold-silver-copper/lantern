@@ -6,6 +6,7 @@
 //   parentsOf("trap/7x31x12")     ["trap/7x31", "trap/12"], or null for who has none
 //   inherited(first, second)      what a genre asks for by `ownRules` and `ownSeed` (rules.js)
 
+import { SONGS } from "../songs/index.js";
 import { bent, within } from "./grow.js";
 import { within as parts } from "./rules.js";
 
@@ -54,13 +55,13 @@ export function inherited(first, second, rand) {
     for (const r of own.listed) if (mine.length < FEWEST) take([r], own);
     rules.set(voice, mine);
   }
-  // The one that nobody else has. It is the tune's if it can be, for that is what one knows a song by; and if that goes by others after a turn, it is one of those.
+  // The one that nobody else has. It is for the voice that one knows such a song by; and if that goes by others after a turn, it is one of those.
   const whole = (song, voice) => { const { used, listed } = left(song, voice), can = (all) => all.filter((r) => r.from === "?x" && Array.isArray(r.to)); return can(used).length ? can(used) : can(listed); };
-  const voices = [...rules.keys()], tune = voices.findLast((v) => /\btune\b/.test(v)), pairs = (all) => rand.shuffle(all.flatMap((voice) => whole(first, voice).flatMap((a) => whole(second, voice).filter((b) => b.name !== a.name).map((b) => ({ voice, a, b })))));
-  const pair = pairs(tune ? [tune] : [])[0] ?? pairs(voices)[0];
+  const { breeds } = SONGS.find((s) => s.file === String(first.seed).split("/")[0]) ?? {}, voices = [...rules.keys()], known = voices.filter((v) => new RegExp(`\\b${breeds}\\b`).test(v)).reverse(), pairs = (all) => rand.shuffle(all.flatMap((voice) => whole(first, voice).flatMap((a) => whole(second, voice).filter((b) => b.name !== a.name).map((b) => ({ voice, a, b })))));
+  const pair = [...known.map((v) => [v]), voices].map((some) => pairs(some)[0]).find(Boolean);
   if (pair) {
     const { voice, a, b } = pair, to = bent(rand, within(b.to, a.to));
-    rules.get(voice).push({ name: `${a.name} and ${b.name}`, from: "?x", to, weight: 3, kin: "own", of: "own" });
+    rules.get(voice).push({ name: [a, b].map((r) => r.name.replaceAll(", its own way", "")).join(" and "), from: "?x", to, weight: 3, kin: "own", of: "own" });
   }
   return { of, beat, rules, seeds };
 }

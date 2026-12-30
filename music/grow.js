@@ -213,12 +213,12 @@ export function grown(rand, start, { env, way = null, moves = MOVES, rules = RUL
       const rule = mine && 2 * i < tries ? mine : rand.pick(all), term = rewritten(rand, last.term, rule, moves);
       if (!term || size(term) > most) continue;
       const line = made(term, ctx, known), step = apart(line, last.line);
-      if (step < near[0] || step > near[1]) continue;
+      if (step < near[0] || step > near[1] * (rule === mine ? 1.5 : 1)) continue;
       // (The best that came to mind may still be a bad idea.)
       const does = good(line, ctx);
       if (does < was - falls) continue;
       const far = apart(line, first), been = life.slice(0, -1).some((x) => apart(x.line, line) < 0.05);
-      const score = does - 3 * Math.abs(far - wants) - 0.03 * size(term) - (been ? 1.5 : 0) + 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)) + 0.4 * ((rule.weight ?? 1) - 1) + 0.3 * rand() + (mine && rule === mine ? LEADS : 0);
+      const score = does - 3 * Math.abs(far - wants) - 0.03 * size(term) - (been ? 1.5 : 0) + 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)) + 0.4 * ((rule.weight ?? 1) - 1) + 0.3 * rand() + (rule === mine ? LEADS : 0);
       if (!best || score > best.score) best = { score, term, line, by: rule, step, far };
     }
     // (Nothing near enough was found: it stays as it is, and tries again from there.)
