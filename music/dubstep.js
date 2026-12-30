@@ -303,5 +303,24 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
   return { talk, feet: [...trodden, { ...last, by: null, step: 0 }], low, tunes: song, turn: early.length, home: talk.length - 1, born: [...new Set([...early.slice(1), ...late.slice(1), ...feet.slice(1), ...treads.slice(1)].map((x) => x.by).filter((by) => by && !known.has(by)))] };
 }
 
-/** Two of a kind, in turns that get shorter until nobody can tell them apart; and then `last`. */
-export const folded = (a, b, last) => join([8, 4, 2, 1].map((n) => [a.take(n), b.take(n)]), last, rest(SENTENCE * 2 - 30 - last.len));
+// ---- What a scene does with it ----
+
+const lasts = (events) => events.reduce((n, e) => n + Number(e.dur), 0);
+/** A quarrel: both have their say. Where one of them hardly has, they change places every second bar. */
+export function argued(line) {
+  const share = lasts(line.events.filter((e) => e.m === 1)) / lasts(line.events);
+  return share > 0.3 && share < 0.7 ? line : SPEECH.trade.make({}, line, SPEECH.mouth.make({}, line), 4);
+}
+/** A line so much too late, and what of it would still be there when a bar begins is not. */
+export const behind = (line, by) => join(join(rest(by), line.take(line.len.minus(by))).bars().map((bar) => bar.filter((e) => e.at >= by)));
+/** A scene in which everybody falls silent for so many of every eight beats. */
+export const torn = (scene, beats) => ({ ...scene, ...Object.fromEntries(Object.entries(scene).filter(([who, x]) => x?.events && who !== "over" && who !== "air").map(([who, x]) => [who, join(x.bars(8).map((b) => b.take(8 - beats).lasting(8)))])) });
+/** A tune so high that nothing of it is under home: down there a growl is a puff, and a line with one note of it elsewhere is another. */
+const overHome = (tune) => { const lowest = Math.min(...tune.events.map((e) => e.degree)); return tune.up(7 * Math.max(0, Math.ceil((1 - lowest) / 7))); };
+/** A tune as growls say it, a syllable a note: one asks two bars of it and goes up at the end, the other answers two and comes down. */
+export const saying = (tune) => join(overHome(tune).bars(8).map((part, i) => part.means(i % 2 ? "tells" : "asks").map(({ at, dur, src, degree, means }, j, all) => {
+  const e = { at, dur, src, degree, means, vel: 0.85, m: i % 2 };
+  return j === all.length - 1 ? slowly(e, i % 2 ? "fall" : "rise") : dur < 1 / 2 ? { ...e, tone: "bite" } : dur < 1 ? slowly(e, "fall") : { ...e, wob: 2 };
+})));
+/** A tune for a sub, which slides from each note to the one that touches it. */
+export const sunk = (tune) => overHome(tune).map(({ at, dur, src, degree }, i, all) => ({ at, dur, src, degree, vel: 0.9, ...(all[i + 1]?.at.is(at.plus(dur)) && { slide: true }) }));

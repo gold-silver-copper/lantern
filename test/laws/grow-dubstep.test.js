@@ -5,7 +5,7 @@ import { hits, join, notes, rest } from "../../music/phrase.js";
 import { spelled } from "../../music/grow.js";
 import { perform, readKey, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { SENTENCE, SPEECH, TALK, TREAD, folded, misheard, nods, telling, tread, turnedAbout, word } from "../../music/dubstep.js";
+import { SENTENCE, SPEECH, TALK, TREAD, argued, behind, misheard, nods, saying, sunk, telling, torn, tread, turnedAbout, word } from "../../music/dubstep.js";
 import dubstep, { material } from "../../songs/dubstep.js";
 
 const MANY = Array.from({ length: 100 }, (_, i) => i + 1), LIVES = MANY.map((n) => material(random(`dubstep/${n}`)));
@@ -87,25 +87,121 @@ test("the critics throw out what is planted", () => {
   }
 });
 
-test("folded, two sentences take turns and nothing is left over", () => {
-  const rand = random("fold"), [a, b] = [1, 2].map((d) => notes(`${d}:1`).loop(16).with({ m: d - 1 })), it = folded(a, b, notes("5:2").with({ m: 2 }));
-  assert.ok(it.len.is(32) && single(it));
-  assert.deepEqual([0, 8, 16, 20, 24, 26, 28, 29, 30].map((t) => it.events.find((e) => e.at.is(t)).degree), [1, 2, 1, 2, 1, 2, 1, 2, 5]);
-  assert.ok(tread(rand, {}).len.is(SENTENCE));
-  assert.ok(SPEECH.threes.make({}, a).len.is(16));
+test("what a scene does with a sentence", () => {
+  const said = (x) => x.events.map((e) => `${e.at}=${e.degree}`).join(" "), four = notes("1:1 2:1 3:1 4:1").with({ m: 0 }).loop(16);
+  assert.equal(said(behind(four, 1).take(8)), "1=1 2=2 3=3 5=1 6=2 7=3");
+  assert.equal(said(torn({ a: four }, 5).a), "0=1 1=2 2=3 8=1 9=2 10=3");
+  assert.equal(new Set(argued(four).events.map((e) => e.m)).size, 2);
+  assert.equal(said(sunk(notes("-1:1 5:3"))), "0=6 1=12");
+  assert.deepEqual(saying(notes("1:1/4 3:3/4 5:3").loop(16)).events.map((e) => e.m), [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]);
+  assert.ok(tread(random("tread"), {}).len.is(SENTENCE) && SPEECH.threes.make({}, four).len.is(16));
 });
 
-test("the seed and what became of it are heard together near the end, and nobody leaves his range", () => {
-  for (const n of MANY) {
-    const s = perform(write(dubstep, `dubstep/${n}`)), x = s.sections.find((x) => x.name === "all of it"), at = (x.f - s.sections[0].f) / s.sounding;
-    assert.ok(at > 0.6 && at < 0.95, `song ${n}: ${at}`);
-    for (const who of ["tune", "line"]) assert.ok(s.events.some((e) => s.players[e.p] === who && e.f >= x.f && e.f < x.f + x.n), `song ${n}: ${who}`);
-    for (const e of s.events) if (e.midi !== undefined) assert.ok(e.midi >= 16 && e.midi <= 108, `song ${n}, ${s.players[e.p]}: ${e.midi}`);
-    const song = write(dubstep, `dubstep/${n}`), { tonic } = readKey(song.key);
-    for (const e of s.events) {
-      const who = s.players[e.p], lowest = song.players[who].duck === 0.55 ? 24 + tonic : who === "low" ? 28 : 0;
-      assert.ok(e.midi === undefined || e.midi + Math.min(0, e.bend ?? 0) >= lowest, `song ${n}, ${who}: ${e.midi} bent by ${e.bend}, not under ${lowest}`);
-    }
-    assert.ok(s.sounding > 80 * s.rate && s.sounding < 240 * s.rate, `song ${n}: ${s.sounding / s.rate} s`);
+// ---- A promise, and how it is kept ----
+const SONGS = MANY.map((n) => {
+  const song = write(dubstep, `dubstep/${n}`), score = perform(song), form = [...song.form()], mouths = score.players.filter((x) => song.players[x].duck === 0.55);
+  const scenes = score.sections.map((x, i) => ({ ...x, key: form[i].key ?? score.key, events: score.events.filter((e) => e.f >= x.f && e.f < x.f + x.n).map((e) => ({ ...e, who: score.players[e.p], beat: ((e.f - x.f) * 4 * x.bars) / x.n })) }));
+  const at = scenes.findIndex((x) => x.name === "all of it");
+  return { n, kind: score.kind, score, scenes, mouths, at, great: scenes[at], before: scenes.slice(0, at) };
+});
+/** Nothing is wrong, or all that is. */
+const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
+const by = (x, ...who) => x.events.filter((e) => who.includes(e.who)), named = (all, name) => all.filter((x) => name.test(x.name));
+const said = (all) => all.map((e) => `${e.who} ${e.midi} ${Math.round(12 * e.beat)}`);
+/** How much of a scene nobody begins or holds anything, in beats of so many. */
+const silent = (x) => { const full = new Set(x.events.filter((e) => e.who !== "air").flatMap((e) => Array.from({ length: Math.max(1, Math.round((e.n * 16 * x.bars) / x.n)) }, (_, i) => Math.round(4 * e.beat) + i))); return 1 - [...full].filter((t) => t < 16 * x.bars).length / (16 * x.bars); };
+
+/** What each kind promises, as what is wrong with a song of it. */
+const PROMISES = {
+  brostep: ({ before, great, mouths }) => {
+    const sides = [/one side/, /other side/].map((x) => said(by(named(before, x)[0], ...mouths))), both = said(by(great, ...mouths)), out = [];
+    if (sides.some((x) => !x.length || x.length > 0.85 * both.length)) out.push(`sides of ${sides[0].length} and ${sides[1].length} notes, of ${both.length}`);
+    if (sides[0].some((x) => sides[1].includes(x)) || [...sides[0], ...sides[1]].sort().join() !== both.sort().join()) out.push("the two sides are not the quarrel");
+    return out;
+  },
+  riddim: ({ before, great, mouths }) => {
+    const low = [...mouths, "low"], out = named(before, /late/).flatMap((x, i) => by(x, ...low).filter((e) => e.beat % 4 < [0.49, 0.99, 1.49][i]).map((e) => `${e.who} at beat ${e.beat.toFixed(2)} of "${x.name}"`));
+    if (named(before, /late/).length !== 3) out.push("it is not late three times");
+    if (!["low", "drums"].every((who) => by(great, who).some((e) => e.beat < 0.05)) || !by(great, ...mouths).some((e) => e.beat < 0.05)) out.push("nobody is there on the one");
+    return out;
+  },
+  deep: ({ scenes, before, great, mouths }) => {
+    const out = [], tune = (x) => said(by(x, "low")), snares = (x) => by(x, "drums").filter((e) => e.hit === "snare" && e.beat < 28).length / 7;
+    if (tune(scenes.find((x) => x.name === "under the floor")).join() !== tune(great).join()) out.push("the sub does not go on as it began");
+    for (const x of named(before, /no bass/)) if (by(x, ...mouths, "low").length) out.push("there is a bass in it");
+    for (const x of before) if (snares(x) > 1.01) out.push(`${snares(x)} snares a bar in "${x.name}"`);
+    if (snares(great) < 1.9) out.push(`${snares(great)} snares a bar in the greatest`);
+    return out;
+  },
+  tearout: ({ before, great }) => {
+    const holes = named(before, /hole|hardly/).map(silent), out = [], small = named(before, /this is it/)[0], many = (x) => (x.events.length / x.n);
+    if (holes.some((x, i) => i && x < holes[i - 1] + 0.1) || !(silent(great) < holes[0])) out.push(`holes of ${[...holes, silent(great)].map((x) => x.toFixed(2))}`);
+    for (const x of before) if (!["nothing", small.name].includes(x.name) && many(x) <= many(small)) out.push(`"${x.name}" is smaller than the smallest`);
+    return out;
+  },
+  colour: ({ scenes, before, great }) => {
+    const out = [], away = named(scenes, /wrong key/);
+    if (!away.length || away.some((x) => x.key === great.key) || before.some((x) => x.name !== away[0].name && x.key !== great.key)) out.push("it is not away, or not home again");
+    for (const x of named(before, /without its tune/)) if (by(x, "tune").length) out.push("there is a tune in it");
+    return out;
+  },
+};
+
+test("each kind breaks its promise in its own way, and keeps it in the greatest place", () => {
+  const faults = [];
+  for (const song of SONGS) faults.push(...PROMISES[song.kind](song).map((x) => `${song.kind} ${song.n}: ${x}`));
+  none(faults);
+  assert.deepEqual([...new Set(SONGS.map((x) => x.kind))].sort(), Object.keys(PROMISES).sort());
+});
+
+test("and a promise that is kept too soon is heard", () => {
+  const faults = [];
+  for (const song of SONGS) {
+    const { kind, n, before, great } = song, spoilt = { brostep: /one side/, riddim: /late/, deep: /no bass/, tearout: /hole/, colour: /wrong key/ }[kind];
+    // (The first scene that breaks it is the greatest already.)
+    const i = before.findIndex((x) => spoilt.test(x.name)), now = before.map((x, j) => (j === i ? { ...great, name: x.name } : x));
+    if (!PROMISES[kind]({ ...song, before: now, scenes: [...now, ...song.scenes.slice(song.at)] }).length) faults.push(`${kind} ${n}`);
   }
+  none(faults);
+});
+
+test("before the greatest place nobody makes a sound for a second and more", () => {
+  const faults = [];
+  for (const { n, kind, score, great } of SONGS) {
+    let [end, most] = [0, 0];
+    for (const e of [...score.events, { f: great.f, n: 0 }]) if (e.f <= great.f) { if (e.f > great.f - 5 * score.rate) most = Math.max(most, e.f - end); end = Math.max(end, e.f + e.n); }
+    if (most < 1.6 * score.rate) faults.push(`${kind} ${n}: ${(most / score.rate).toFixed(2)} s`);
+  }
+  none(faults);
+});
+
+test("the greatest place is greater than all before it by what is written, and is not told again", () => {
+  const faults = [], voices = ({ mouths }, x) => new Set(x.events.map((e) => (mouths.includes(e.who) ? "mouth" : e.who))).size, many = (x) => (x.events.length * 48000) / x.n;
+  for (const song of SONGS) {
+    const { n, kind, scenes, before, great, at } = song, all = voices(song, great);
+    for (const x of before) {
+      if (voices(song, x) >= all) faults.push(`${kind} ${n}: ${voices(song, x)} voices in "${x.name}", ${all} in the greatest`);
+      if (many(x) >= many(great)) faults.push(`${kind} ${n}: ${many(x).toFixed(1)} notes a second in "${x.name}", ${many(great).toFixed(1)} in the greatest`);
+    }
+    for (const x of scenes.slice(at + 1)) if (voices(song, x) >= all && many(x) >= many(great)) faults.push(`${kind} ${n}: "${x.name}" is as great`);
+    const told = scenes.map((x) => said(x.events.filter((e) => e.who !== "air")).join());
+    told.forEach((x, i) => { if (x && told.indexOf(x) < i) faults.push(`${kind} ${n}: "${scenes[i].name}" is told twice`); });
+  }
+  none(faults);
+});
+
+test("the tune is heard whole in the first half minute, and songs last two to three minutes", () => {
+  const faults = [], long = SONGS.map(({ score }) => score.sounding / score.rate);
+  for (const { n, kind, scenes, score } of SONGS) { const x = scenes.find((x) => new Set(by(x, "tune", "low").map((e) => e.midi)).size > 2 && x.bars === 8); if ((x.f + x.n) / score.rate > 30) faults.push(`${kind} ${n}: at ${((x.f + x.n) / score.rate).toFixed(0)} s`); }
+  long.forEach((s, i) => { if (s < 110 || s > 190) faults.push(`${SONGS[i].kind} ${i + 1}: ${s.toFixed(0)} s`); });
+  none(faults);
+});
+
+test("nobody leaves his range", () => {
+  const faults = [];
+  for (const { n, kind, scenes, mouths } of SONGS) for (const x of scenes) for (const e of x.events) {
+    const lowest = mouths.includes(e.who) ? 24 + readKey(x.key).tonic : e.who === "low" ? 28 : 16;
+    if (e.midi !== undefined && !(e.midi + Math.min(0, e.bend ?? 0) >= lowest && e.midi <= 108)) faults.push(`${kind} ${n}, "${x.name}", ${e.who}: ${e.midi} bent by ${e.bend}, not under ${lowest}`);
+  }
+  none(faults);
 });
