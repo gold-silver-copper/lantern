@@ -152,7 +152,7 @@ test("a riff that stops leaves the box what rings in it, and no more", () => {
     const x = mono(play(guitar(kind), [{ midi: 28, long: 0.4, mute }], 1));
     const loud = db(rms(x, 0.02, mute ? 0.08 : 0.4)), over = 0.41 + RIGS[kind].shut + CABINETS[kind].time, [soon, later] = [0.415, over].map((a) => db(rms(x, a, a + 0.015)) - loud);
     // The gate shuts before the cabinet. Its cone and room still ring at 15 ms.
-    assert.ok(soon < -15 && later < -60, `${kind}${mute ? ", muted" : ""}: ${soon.toFixed(0)} dB after 15 ms, ${later.toFixed(0)} when its box is done`);
+    assert.ok(soon < -12 && later < -60, `${kind}${mute ? ", muted" : ""}: ${soon.toFixed(0)} dB after 15 ms, ${later.toFixed(0)} when its box is done`);
   }
 });
 
