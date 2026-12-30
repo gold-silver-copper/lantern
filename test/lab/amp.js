@@ -1,6 +1,6 @@
 // The amps by themselves, fed with what the hands give them:
 // node test/lab/amp.js parts [KIND...]   how large the signal is after each part of an amp: where it clips, and what its power valves get
-// node test/lab/amp.js folds             what each brings that was never played, beside the old amp
+// node test/lab/amp.js folds             what each brings that was never played, at twice and at four times the rate, and what that costs; and the old amp
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,7 +53,7 @@ export function folded(amp, box, f = 2500) {
 }
 
 /** The amp and the box of a rig. */
-export const rigged = (kind) => [new Amp(RATE, { ...RIGS[kind], load: impedance({ cab: kind }) }), new Box(RATE, { cab: kind })];
+export const rigged = (kind, more) => [new Amp(RATE, { ...RIGS[kind], ...more, load: impedance({ cab: kind }) }), new Box(RATE, { cab: kind })];
 
 function parts(kinds) {
   for (const kind of kinds.length ? kinds : [...AMPS.old, ...AMPS.now, "lead"]) for (const how of Object.keys(STROKES)) {
@@ -71,9 +71,11 @@ function parts(kinds) {
 async function folds() {
   const old = await before("players/amp.js");
   const say = ([all, worst, at]) => `${all.toFixed(0)} dB, the loudest ${worst.toFixed(0)} at ${at} Hz`;
-  for (const kind of Object.keys(RIGS)) console.log(`${kind.padEnd(8)}${say(folded(...rigged(kind)))}`);
+  const x = Float64Array.from({ length: 4 * RATE }, (_, i) => Math.sin((2 * Math.PI * 82 * i) / RATE)), cost = (amp) => { through(amp, x); const t = performance.now(); through(amp, x); return ((performance.now() - t) / 4).toFixed(1); };
+  // (A box is linear and folds nothing; but it can take the tone away and leave what lies beside it.)
+  for (const kind of Object.keys(RIGS)) for (const times of [2, 4]) { const [, box] = rigged(kind), amp = () => rigged(kind, { times })[0]; console.log(`${kind.padEnd(8)}at ${times} times the rate ${say(folded(amp()))}; behind its box ${say(folded(amp(), box))}; ${cost(amp())} ms a second`); }
   // (Of the old ones, the one that was driven the hardest and the riff's.)
-  for (const [name, how] of [["fuzz", { gain: 70, tight: 55, mids: 6, bite: -5, body: 0.6 }], ["thall", { gain: 20, tight: 190, boost: 6, mids: 1.5, bite: 0.5, body: 0.4 }]]) console.log(`${name} before: ${say(folded(new old.Amp(RATE, how), new Box(RATE, { cab: name })))}`);
+  for (const [name, how] of [["fuzz", { gain: 70, tight: 55, mids: 6, bite: -5, body: 0.6 }], ["thall", { gain: 20, tight: 190, boost: 6, mids: 1.5, bite: 0.5, body: 0.4 }]]) console.log(`${name} before: ${say(folded(new old.Amp(RATE, how)))}`);
 }
 
 if (process.argv[1]?.endsWith("lab/amp.js")) {
