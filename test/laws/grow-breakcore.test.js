@@ -152,22 +152,23 @@ test("nobody leaves his range, and a song is as long as a song", () => {
 });
 
 /** For each bar of a song whether drums, bass, chords and somebody who has the tune are heard in it. */
-export function wholeBars(made, score) {
+function wholeBars(made, score) {
   const guests = GUESTS[score.sections.find((s) => s.name in GUESTS)?.name]?.players ?? {}, who = (names) => new Set(names.map((x) => score.players.indexOf(x)));
   // (Of a guest anybody will do for tune, bass or chords: he is there with his whole band.)
   const parts = [["drums", "left", "club"], ["low", ...Object.keys(guests)], ["other", "bed", ...Object.keys(guests)], ["tune", "other", ...Object.keys(guests)]].map(who);
   return score.at.slice(0, -1).map((from, b) => parts.every((part) => score.events.some((e) => part.has(e.p) && e.f < score.at[b + 1] - 99 && e.f + e.n > from + 99)));
 }
 /** The first bar from which so many are whole without a hole. */
-export const settled = (bars, many) => bars.findIndex((_, i) => i + many <= bars.length && bars.slice(i, i + many).every(Boolean));
-const WHOLE = { by: 8, long: 8, share: 0.4 };
+const settled = (bars, many) => bars.findIndex((_, i) => i + many <= bars.length && bars.slice(i, i + many).every(Boolean));
+/** How many bars of a hundred were whole in songs 1 to 100 as they were in 2ec0c75: none has much less. */
+const WERE = "82 67 65 70 47 56 69 67 63 83 61 71 70 75 63 65 76 67 62 48 56 67 68 77 59 52 75 66 56 71 68 64 53 57 62 66 88 60 64 58 63 46 63 59 62 68 56 59 79 64 65 73 78 61 62 78 73 71 60 66 65 84 80 65 50 64 86 60 62 73 56 64 55 81 59 67 60 68 62 60 65 61 77 75 75 61 72 68 77 60 82 53 61 61 63 80 60 63 67 71".split(" "), WHOLE = { by: 8, long: 8, less: 0.08 };
 
-test("by the ninth bar all play, eight bars without a hole, and so they do for two fifths of a song; and one place is quiet", () => {
+test("by the ninth bar all play, eight bars without a hole, and so they do for about as much of a song as they did; and one place is quiet", () => {
   const faults = [];
   for (let n = 1; n <= 100; n++) {
     const made = write(breakcore, `breakcore/${n}`), score = perform(made), bars = wholeBars(made, score), share = bars.filter(Boolean).length / bars.length, from = settled(bars, score.meter === 7 ? 4 : WHOLE.long);
     if (from < 0 || from > WHOLE.by) faults.push(`${made.kind} ${n}: all play from bar ${from + 1}`);
-    if (share < WHOLE.share) faults.push(`${made.kind} ${n}: ${share.toFixed(2)} of it is whole`);
+    if (share < WERE[n - 1] / 100 - WHOLE.less) faults.push(`${made.kind} ${n}: ${share.toFixed(2)} of it is whole and was 0.${WERE[n - 1]} (${score.sections.map((s) => `${s.bars} ${s.name}`).join(" | ")})`);
     const still = score.sections.filter((s) => s.bar > from && s.heat < 0.62 && /clearing|small one|lid open|quietly|did it go/.test(s.name)).length;
     if (still !== 1) faults.push(`${made.kind} ${n}: ${still} quiet places`);
   }

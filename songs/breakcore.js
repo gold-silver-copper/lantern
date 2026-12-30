@@ -49,7 +49,7 @@ const KINDS = {
   },
   // Sugar at 200: a square wave, major, and no mercy.
   sugar: {
-    form: { late: ["grow trade rush", "rush trade grow", "trade grow rush", "bare trade rush"] },
+    form: { late: ["grow trade rush", "rush trade grow", "trade grow rush", "trade rush grow"] },
     bpm: [192, 208], keys: ["major", "lydian", "major"], says: ["quick", "quick", "sung"], means: "shines", kits: ["break", "studio", "march"], guests: ["a polka", "a square", "a rave next door", "the band goes by", "a waltz, suddenly"],
     ways: [chords`IV | V | iii | vi`, chords`I | V | vi | IV`, chords`vi | IV | V | I`, chords`I | iii | IV | V`, chords`IV7 | iii7 | ii7 | V`],
     tune: [lead({ level: -4, shape: "square", voices: 3, detune: 0.004, open: 5200 }), vibraphone({ level: -1, motor: 0 }), supersaw({ level: -4, open: 8000 })], low: reese({ level: -7, open: 1400, detune: 0.004 }),
@@ -84,7 +84,7 @@ const FORM = {
   begin: ["straight"],
   early: ["begin grow guest grow", "begin grow bare guest", "begin guest bare grow", "begin rush guest grow", "begin bare grow dial", "begin bare guest rush"],
   turn: ["clearing wound", "halved clearing wound", "toy wound", "halved toy wound", "clearing halved wound", "remembers wound"],
-  late: ["bare grow rush", "rush bare grow", "rush grow bare", "grow dial rush", "dial grow rush"],
+  late: ["grow grow rush", "rush grow grow", "grow rush grow", "grow dial rush", "dial grow rush"],
   end: ["worse all leaving", "all worse leaving"],
 };
 const told = (rand, form, word) => (form[word] ? rand.pick(form[word]).split(" ").flatMap((x) => told(rand, form, x)) : [word]);
@@ -186,16 +186,15 @@ export default function breakcore(rand) {
         return r.chance(0.35) ? still(scene, (U / 2 - 1) * M + r.pick(1, 2), r.pick(1, 2), ["tune"]) : scene;
       },
       // Nobody but the knife and the bass, or the knife and the tune: one hears what has become of it.
-      bare: () => { const now = band(++n), alone = r.chance(0.5); return { ...now, name: did(n), heat: r.between(0.66, 0.88), bed: null, other: null, [alone ? "tune" : "low"]: null, drums: ends(cuts[n]) }; },
+      bare: () => { const now = band(++n), alone = r.chance(0.5); return part({ ...now, name: did(n), heat: r.between(0.66, 0.88), bed: null, other: null, [alone ? "tune" : "low"]: null, drums: ends(cuts[n]) }, 1, 2); },
       rush: () => [0, 1].map((i) => { const now = band(++n), drums = i ? ends(cuts[n]) : cuts[n]; return part({ ...now, name: did(n), heat: 1, drums, ...(M !== 7 && !k.skank && { other: glitters(answers(r, now.tune, now.over, { step: 1 / 4, up: 7 })) }) }, i, 2); }),
-      guest: () => { const { name, bars = U, heat = 0.66 } = one, { over, tune } = band(n); return still({ name, bars, heat, over, ...guest(tune, over) }, bars * M - 1, 1); },
+      guest: () => { const { name, bars = U, heat = 0.66 } = one, { over, tune } = band(n); return still({ name, bars, heat, over, ...(!one.bars && !one.players.club && !one.players.skins && { drums: cuts[n].loud(0.85) }), ...guest(tune, over) }, bars * M - 1, 1); },
       // Two bars of each.
       dial: () => {
         if (one.bars) return scenes.guest();
         const { over, tune, ...own } = band(n), theirs = { over, ...guest(tune, over), name: one.name, heat: one.heat ?? 0.66 }, ours = { over, tune, ...own, other: null, drums: cuts[n], name: "click", heat: 0.95 };
         return [theirs, ours, theirs, ours].map((scene, i) => part(scene, i, 4));
       },
-      // So do two breaks, and two with the tune.
       trade: () => { const { tune, ...now } = band(++n), turns = (a, b) => byTurns(a.loop(long), b.loop(long), M); return { ...now, name: "two bars each", heat: 0.95, tune: turns(tune, rest(long)), other: turns(rest(long), glitters(tune)), drums: ends(turns(cuts[n], other)) }; },
       halved: () => { const now = band(n); return { ...now, name: "half of it", heat: 0.82, low: now.over.roots(), tune: now.tune.fast(1 / 2), other: null, drums: drawn(other), air: at("fall", U) }; },
       clearing: () => { const { over, tune } = band(n); return { heat: 0.34, over, bed: over, ...r.pick([{ tune }, { toy: tune }]) }; },
@@ -210,7 +209,7 @@ export default function breakcore(rand) {
         return { ...scene, name: "in threes", bars: 6, tune: tune.fast(SLOW), low: notes`^1:3/2`, stomp: hits({ kick: "x" }, 3 / 2).loud(0.8), drums: join([3, 3 / 2, 3 / 4, 3 / 8].map((beats) => cuts[n].take(beats).loop(6))), air: at("rise", 6) };
       },
       // Only the tune, as nobody had touched it; the tape is found again under it.
-      remembers: () => ({ name: "how did it go", heat: 0.52, tune: theme, bed: way, drums: cuts[0], sweep: { drums: [0.15, 0.7], bed: [0.4, 0.8] }, gap: 1 }),
+      remembers: () => ({ name: "how did it go", heat: 0.52, tune: theme, bed: way, low: late(lows[0].line), drums: cuts[0], sweep: { drums: [0.15, 0.7], bed: [0.4, 0.8] }, gap: 1 }),
       worse: () => { const now = band(n = last); return { ...now, heat: 1, tune: now.tune.octave(1).means("rages"), stomp: late(stomp), drums: ends(cuts[last]) }; },
       // The tune and what became of it, the break and what became of that.
       all: () => {
@@ -220,7 +219,6 @@ export default function breakcore(rand) {
         // (The other break, thin, a bar on this side, a bar on that.)
         const [, { beat, kit, bpm }] = beats, thin = tape(beat.filter((e) => e.vel < 0.5 || !/kick|bass|snare/.test(e.hit)), kit, { bpm }).loop(long);
         if (kind === "sugar") return [once, { ...again, drums: ends(cuts[0]), left: byTurns(thin, rest(long), M / 2), right: byTurns(rest(long), thin, M / 2) }];
-        // (The quick eighths go on in the hats, three to a beat.)
         const slow = { pace: SLOW, stomp: null, drums: stack(loop.pitch(12 * Math.log2(SLOW)).loop(long), hits({ hat: "Xoo" }, 1 / 3).loop(long)) };
         if (kind === "melodic") return [{ ...once, ...slow }, { ...again, ...slow }];
         return M === 7 || r.chance(0.4) ? [once, again] : once;
