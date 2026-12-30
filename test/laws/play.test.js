@@ -124,3 +124,14 @@ test("a note that a rule has pressed to nothing is not played, and hurts nobody"
   for (const e of events) for (const { from, to } of Object.values(e.how)) assert.ok(from >= 0 && to <= 1);
   assert.equal(notes`5:4`.slice(2, 2).events.length, 0);
 });
+
+test("who plays over drums keeps to them, and who plays alone may wait", async () => {
+  const { perform, song } = await import("../../music/song.js"), { hits, notes } = await import("../../music/phrase.js"), { drums, violin } = await import("../../players/index.js");
+  const line = notes`5:1 6:1 8:1 7:1 | 6:2 3:2 | 4:1 5:1 9:1 8:1 | 7:3 -:1`.means("aches");
+  const late = (beat) => Math.max(...Array.from({ length: 12 }, (_, n) => {
+    const score = perform({ ...song({ bpm: 100, players: { solo: violin(), kit: drums("machine") } }, function* () { yield { bars: 4, solo: line, ...(beat && { kit: hits({ kick: "x---" }) }) }; }), seed: `behind/${n}` });
+    return score.events.filter((e) => score.players[e.p] === "solo").map((e, i) => (e.f - Number(line.events[i].at) * score.perBeat) / 48000);
+  }).flat());
+  assert.ok(late(true) <= 0.0255, `${late(true)} s behind the drums`);
+  assert.ok(late(false) > 0.06, `${late(false)} s alone`);
+});

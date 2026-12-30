@@ -123,6 +123,8 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     const ground = (over ?? rest(4)).loop(len);
     const under = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur)), root = (at) => under(at)?.chord?.[0] ?? 1;
 
+    // (Whoever plays over drums keeps to them.)
+    const kept = names.some((who) => made.players[who].drums && said[who]?.events.some((e) => e.hit || e.tape));
     names.forEach((who, p) => {
       on();
       const line = said[who];
@@ -134,7 +136,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
       const end = player.rings ? len : len.minus(gap);
       const lines = line.loop(len).plain();
       for (const e of lines.events) able(`${where}: ${who}`, player, e);
-      const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still };
+      const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still, kept };
       for (const e of grooved(performed(lines, asked), asked).events) {
         if (e.at >= end) continue;
         const at = start.plus(e.at);

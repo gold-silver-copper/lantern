@@ -4,8 +4,8 @@
 //   travelled(rand, tune, { mode, meter, taste: TASTES.court, ends: "evaded" })
 //
 // A chord from outside the key says which steps it turns (`V7(#7)`, see phrase.js), and all who
-// play over it turn with it, the tune too. So one tune can be told over other chords each time,
-// and is another tune. Which chords a style knows at all is its `taste`: most know few.
+// play over it turn with it; but none is chosen that would turn a note of the tune. So one tune can be told
+// over other chords each time, and is the same tune. Which chords a style knows at all is its `taste`: most know few.
 //
 //   standing(tune, { mode, meter })      and what comes before a homecoming: the tune in
 //                                        pieces over the chord that wants to go home
@@ -108,11 +108,11 @@ export function travelled(rand, tune, { mode, meter = 4, each = meter, taste = T
     const from = Math.max(at, n.at), long = Math.min(to, n.to) - from;
     if (long <= 0) return bad;
     const turn = c.turns?.[n.step + 1] ?? 0, note = mod(scale[n.step] + turn, 12), leans = from % meter === 0 ? 1.4 : from % 1 === 0 ? 1 : 0.5;
-    // (It may be turned, and that is what one hears; but not while it sounds.)
-    const changed = turn ? (n.at < at ? 3 : 0.15 * long) : 0;
-    if (c.notes.includes(note)) return bad + changed;
+    // (A tune is as it was learnt: a chord that turns a note of it is not for it.)
+    if (turn) return bad + 60;
+    if (c.notes.includes(note)) return bad;
     const beside = c.notes.some((m) => mod(note - m, 12) === 1 || mod(m - note, 12) === 1);
-    return bad + changed + long * leans * (beside ? 1.9 : 1.1);
+    return bad + long * leans * (beside ? 1.9 : 1.1);
   }, 0);
   /** Steps of the key that sound over the end of a slot: what follows may not turn them. */
   const over = slots.map(({ to }) => sung.filter((n) => n.at < to && n.to > to).map((n) => n.step + 1));

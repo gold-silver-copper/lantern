@@ -48,8 +48,8 @@ test("each tune is led where it is to go, and sits on what it is led over", () =
       if (ends === "light") assert.equal(last[1], 4, own);
       if (ends === "evaded") assert.ok(last[0] === 8 || last[0] === 9, `${own}: ${last}`);
       if (ends === "open") assert.ok([1, 7, 10].includes(last[0]), `${own}: ${last}`);
-      // No note is turned while it sounds.
-      for (const e of tune.events) { const over = way.events.filter((c) => c.at < e.at.plus(e.dur) && c.at.plus(c.dur) > e.at).map((c) => c.turns?.[mod(e.degree - 1, 7) + 1] ?? 0); assert.equal(new Set(over).size, 1, `${own}, ${ends}: the note at ${e.at}`); }
+      // The tune is as it was learnt: nobody turns a note of it.
+      for (const e of tune.events) for (const c of way.events) if (c.at < e.at.plus(e.dur) && c.at.plus(c.dur) > e.at) assert.equal(c.turns?.[mod(e.degree - 1, 7) + 1] ?? 0, 0, `${own}, ${ends}: the note at ${e.at}`);
     }
   }
 });
@@ -58,7 +58,7 @@ test("two songs of a taste do not go the same way, and a court leaves its key wh
   const ways = (taste, mode) => Array.from({ length: 40 }, (_, n) => { const rand = random(`way/${n}`); return travelled(rand, air(rand), { mode, taste }); });
   const court = ways(TASTES.court, "minor"), said = new Set(court.map((w) => w.events.map((e) => pcs(e, "minor").join()).join("|")));
   assert.ok(said.size > 36, `${said.size} of 40`);
-  assert.ok(court.filter((w) => w.events.some((e) => e.turns)).length > 30);
+  assert.ok(court.filter((w) => w.events.some((e) => e.turns)).length > 15);
 });
 
 test("who waits begins with the tune, comes higher, and is silent before it is over", () => {
