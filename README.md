@@ -24,6 +24,7 @@ is a genre: it writes a song for every number, in one of four or five kinds.
 | Struck | marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, bowl, gong, tamtam, saron, bonang, kempul |
 | Sung | singer, choir, monks, witch, scream, shout, voice, talkbox, theremin, saw |
 | Drums | nine kits: break, studio, metal, blast, heavy, machine, gabber, march, hand |
+| Built by nobody | `strange`: a bow or breath on a piano's strings, breath on a bell, a plucked string in a throat |
 | Synths | sub808, wobble, reese, acid, supersaw, haze, stab, siren, drone, lead, pad, bell, pluck, sweeps |
 
 Those that stand for a real instrument are measured against recordings of real

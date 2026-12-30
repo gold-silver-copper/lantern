@@ -75,7 +75,8 @@ const PUSHES = {
   },
   /** Breath over a rim: mostly noise, and a little of it finds the lowest that rings there and stays with it. */
   breath(rate, e, f, id, { wind }) {
-    const noise = new Noise(id), found = 0.009, usual = 1100 * wind * 2 ** (2.4 * (e.vel - 0.7));
+    // (The higher, the sooner what it finds is still again, and the more of it has to stay: or the noise would pull the note off.)
+    const noise = new Noise(id), found = 0.009 * clamp(f / 250, 1, 2.4), usual = 1100 * wind * 2 ** (2.4 * (e.vel - 0.7));
     let [level, low, turn, gust] = [0, 0, 0, 0];
     return {
       on: true, tones: [[f, found]], hiss: (at) => 1 / Math.hypot(1, at / usual),
@@ -100,9 +101,13 @@ function turned(bank, by) {
   const { c, s } = bank;
   for (let k = 0; k < bank.n; k++) { const long = Math.hypot(c[k], s[k]), at = Math.atan2(s[k], c[k]) * by; c[k] = long * Math.cos(at); s[k] = long * Math.sin(at); }
 }
-/** Modes that stay as they are but for a bend; once let go of, `damped` (as `Bank.damp` has it), they sound until they are still. */
-function stays(rate, modes, e, id, damped) {
-  modes = modes.filter(([at]) => at < rate * 0.46);
+/**
+ * Modes that stay as they are but for a bend; once let go of, `damped` (as `Bank.damp` has it), they sound until they are still.
+ * Only the `few` are there that this push wakes most, and none 50 dB under the first: the others nobody would hear, but pay for.
+ */
+function stays(rate, modes, e, id, damped, hand, few) {
+  const all = modes.filter(([at]) => at < rate * 0.46).map((mode) => [mode, wakes([mode], hand, 1, rate)]).sort((a, b) => b[1] - a[1]);
+  modes = all.slice(0, few).filter(([, much]) => much > 1e-5 * all[0][1]).map(([mode]) => mode);
   const bank = new Bank(rate, modes);
   let [is, over, still] = [1, false, false];
   // (Nobody meets them twice alike.)
@@ -113,7 +118,7 @@ function stays(rate, modes, e, id, damped) {
     looks(t, n, pitch, pushed) {
       if (Math.abs(pitch / is - 1) > 1e-6) { turned(bank, pitch / is); is = pitch; }
       if (!over && t >= e.n) { over = true; bank.damp(...damped); }
-      if (over && !pushed && t % 1024 < n) still = !bank.rest(1e-8);
+      if (over && !pushed && t % 1024 < n) still = !bank.rest(1e-7);
     },
   };
 }
@@ -129,16 +134,16 @@ const BODIES = {
 /** How many partials a string has here, and how loud one that sounds along with it is. */
 const MOST = 18, BESIDE = 0.6;
 
-// `(rate, e, f, id, made)`, where `made` is what was asked of its maker, gives a thing: `as`, its modes as `Bank` has them, once for each way it is while it sounds; the `bank` they are in;
+// `(rate, e, f, id, made, hand)`, where `made` is what was asked of its maker and `hand` what pushes, gives a thing: `as`, its modes as `Bank` has them, once for each way it is while it sounds; the `bank` they are in;
 // `looks(t, n, pitch, pushed)`, before each `n` frames; `hush()`, if it has to make room for others; and `on`, whether it sounds.
 const THROUGH = {
   /** Partials, the lowest two and two; without a damper they would outlast the song. */
-  strings(rate, e, f, id, { ring, stands, others, body }) {
+  strings(rate, e, f, id, { ring, stands, others, body }, hand) {
     const it = { ...PULLED, ...BODIES[body] }, modes = [1, ...others].flatMap((times, k) => {
       const m = clamp(e.midi + 12 * Math.log2(times), 21, 108);
-      return wire(rate, it, m, { f: f * times, place: stands, side: clamp((m - 64) / 44, -1, 1) * 0.3 + 0.3 * k, most: k ? MOST / 2 : MOST, top: 9000, beside: k ? 1 : 4, astray: (h) => 0.6 * own(m, (h % 3) + 300) }).modes;
+      return wire(rate, it, m, { f: f * times, place: stands, side: clamp((m - 64) / 44, -1, 1) * 0.3 + 0.3 * k, most: k ? MOST / 2 : MOST, top: 9000, beside: k ? 1 : 3, astray: (h) => 0.6 * own(m, (h % 3) + 300) }).modes;
     });
-    return stays(rate, modes.map(([at, t60, ...more]) => [at, Math.min(t60, 5) * ring, ...more]), e, id, [1.3 * ring, 2500]);
+    return stays(rate, modes.map(([at, t60, ...more]) => [at, Math.min(t60, 5) * ring, ...more]), e, id, [1.3 * ring, 2500], hand, 20);
   },
   /** A man's throat: five hollows one behind the other, which is these five side by side, and as narrow as those of who sings overtones: of a string only
    * what lies in them is heard. It is a third of its note on its way to the second vowel, and as long again and more to the last. */
@@ -171,13 +176,13 @@ const THROUGH = {
     };
   },
   /** A bell as small as its note is high; one that is blown over is not let ring half a minute. */
-  bell(rate, e, f, id, { ring, of }) {
+  bell(rate, e, f, id, { ring, of }, hand) {
     const modes = THINGS[of].modes.flatMap(([ratio, loud, secs, , , beats = 0], k) => {
       // (The two of its lowest, which is its note, are no further apart than leaves it one.)
       const apart = k ? beats : Math.min(beats, 0.002), t60 = Math.min(secs, 3.6) * ring, side = k ? 0.5 * own(id, k) : 0;
       return apart > 0 ? [[f * ratio * (1 - 0.3 * apart), t60, 1, 0.7 * loud, side], [f * ratio * (1 + 0.7 * apart), t60, 1, 0.5 * loud, -side]] : [[f * ratio, t60, 1, loud, side]];
     });
-    return stays(rate, modes, e, id, [2.4 * ring, 4000]);
+    return stays(rate, modes, e, id, [2.4 * ring, 4000], hand, 16);
   },
 };
 
@@ -203,9 +208,9 @@ function wakes(modes, { tones, hiss }, s, rate) {
  * louder a harder note is (a power); `can`: what it can be asked for. The rest is its strip.
  */
 const PAIRS = {
-  "bow on strings": { beside: 0.03, leans: 1.4, octave: 3, level: -7, trim: 6.8, room: -10, can: { force: "the weight of the bow: louder and brighter", bright: "where it lies: far along the strings, dark, to beside the bridge, all edge" } },
+  "bow on strings": { beside: 0.03, leans: 1.4, octave: 3, level: -7, trim: 7.8, room: -10, can: { force: "the weight of the bow: louder and brighter", bright: "where it lies: far along the strings, dark, to beside the bridge, all edge" } },
   "pluck on throat": { beside: 0.02, leans: 1.2, octave: 3, level: -7, trim: 9, room: -14, can: { open: "the jaw: all but shut, to wide open", bright: "where it is plucked: round, to all edge" } },
-  "breath on bell": { beside: 0.012, leans: 1.3, octave: 4, level: -8, trim: 6.8, room: -8, can: { force: "how hard one blows: louder, and more of the crown of the bell wakes" } },
+  "breath on bell": { beside: 0.012, leans: 1.3, octave: 4, level: -8, trim: 8.5, room: -8, can: { force: "how hard one blows: louder, and more of the crown of the bell wakes" } },
   "breath on strings": { beside: 0.012, leans: 1.3, octave: 3, level: -8, trim: 6.8, room: -9, can: { force: "how hard the wind blows: louder, and higher partials wake" } },
 };
 
@@ -220,9 +225,9 @@ export const strange = ({ by = "bow", on = "strings", seed = 1, ring = 1, stands
   return player(({ rate }) => {
     const x = block();
     const notes = new Poly((e) => {
-      const f = hz(e.midi), id = Math.round((e.f % 9973) + 31 * e.midi + 977 * seed), hand = PUSHES[by](rate, e, f, id, made), thing = THROUGH[on](rate, e, f, id, made);
-      // How loud the push makes what it meets, and how loud it is by itself: so each can be as loud as it should. (Of a hard one more is heard past it: hair, nail, wind.)
-      const met = Math.sqrt(thing.as.reduce((a, modes) => a + wakes(modes, hand, 0.5, rate), 0) / thing.as.length), bare = Math.sqrt(hand.tones.reduce((a, [, much]) => a + much ** 2 / 2, 0) + hand.hiss(f) ** 2 / 40);
+      const f = hz(e.midi), id = Math.round((e.f % 9973) + 31 * e.midi + 977 * seed), hand = PUSHES[by](rate, e, f, id, made), thing = THROUGH[on](rate, e, f, id, made, hand);
+      // How loud the push makes what it meets, between a short note's end and a long one's middle, and how loud it is by itself: so each can be as loud as it should. (Of a hard one more is heard past it: hair, nail, wind.)
+      const met = Math.sqrt(thing.as.reduce((a, modes) => a + (wakes(modes, hand, 0.5, rate) + wakes(modes, hand, 1.5, rate)) / 2, 0) / thing.as.length), bare = Math.sqrt(hand.tones.reduce((a, [, much]) => a + much ** 2 / 2, 0) + hand.hiss(f) ** 2 / 40);
       const loud = (LOUD * clamp(e.vel, 0.02, 1) ** leans) / met, past = (beside * met * 2 ** (3 * (e.vel - 0.7))) / bare;
       let t = 0;
       return {
@@ -244,9 +249,9 @@ export const strange = ({ by = "bow", on = "strings", seed = 1, ring = 1, stands
     }, 16);
     return {
       note(e) {
-        // (Two notes that are over ring on under the next. Of more, one would hear no more, and have to pay for them.)
+        // (The note before rings on under the next. Of more, one would hear no more, and have to pay for them.)
         const ringing = notes.voices.filter((v) => v.over && !v.hushed);
-        for (const v of ringing.slice(0, -2)) v.hush();
+        for (const v of ringing.slice(0, -1)) v.hush();
         notes.note(e);
       },
       run(L, R, from, to) { notes.run(L, R, from, to); },

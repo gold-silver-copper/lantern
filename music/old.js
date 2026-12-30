@@ -175,8 +175,8 @@ export function routed(rand, route) {
  * says who `sings`, and what is not as `usual`. Between two of them stands one of `ways`,
  * `(from, to) => section`, or nothing: none twice until all are gone.
  */
-export function journey(rand, route, scenes, ways, usual) {
-  const all = routed(rand, route).map(([name, n]) => ({ ...usual, ...scenes[name](n) }));
+export function journey(rand, route, scenes, ways, usual, comes = (all) => all) {
+  const all = comes(routed(rand, route).map(([name, n]) => ({ ...usual, ...scenes[name](n) })));
   let left = rand.shuffle(ways);
   return all.map((from, i) => {
     const to = all[i + 1];

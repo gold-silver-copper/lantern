@@ -3,6 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { strange } from "../../players/index.js";
 import { invented } from "../../music/invented.js";
+import { perform, write } from "../../music/song.js";
+import { SONGS } from "../../songs/index.js";
 import { random } from "../../music/random.js";
 import { RATE, bright, heard, off, rms } from "./heard.js";
 
@@ -79,4 +81,24 @@ test("a song's own instrument is the same for its seed, another for others, and 
   const [a, b] = [random("x"), random("x")];
   invented(a);
   assert.equal(a(), b());
+});
+
+test("in about one song of three somebody brings one, once, and one hears first what it is", async () => {
+  for (const { file } of SONGS.filter((s) => ["living", "witch-house", "dungeon-synth"].includes(s.file))) {
+    const { default: exported } = await import(`../../songs/${file}.js`);
+    let came = 0;
+    for (let n = 1; n <= 60; n++) {
+      const made = write(exported, `${file}/${n}`), s = perform(made), guest = s.players.indexOf("guest");
+      if (guest < 0) continue;
+      const own = s.events.filter((e) => e.p === guest), where = s.sections.filter((x) => /^somebody brings the /.test(x.name));
+      if (!own.length && !where.length) continue;
+      came++;
+      assert.equal(where.length, 1, `${file} ${n}: ${where.map((x) => x.name)}`);
+      const [x] = where, first = s.events.filter((e) => e.f >= x.f && e.f < x.f + (3 * x.n) / x.bars);
+      assert.ok(own.every((e) => e.f >= x.f && e.f < x.f + x.n && e.midi >= 33 && e.midi <= 90), `${file} ${n}: ${own.map((e) => e.midi)}`);
+      assert.ok(first.some((e) => e.p === guest) && first.every((e) => e.p === guest), `${file} ${n}: he is not alone at first`);
+      assert.ok(s.events.some((e) => e.p !== guest && e.f > x.f + x.n / 2 && e.f < x.f + x.n), `${file} ${n}: nobody joins him`);
+    }
+    assert.ok(came >= 10 && came <= 32, `${file}: in ${came} of 60`);
+  }
 });
