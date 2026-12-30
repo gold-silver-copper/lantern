@@ -365,7 +365,7 @@ export function unheard(first, lines, len, meter, least) {
  * The whole life: `{ kind, nature, meter, bpm, key, tonic, mode, first, last, home, scenes, habits, learnt }`.
  * Each scene has `passes`, eight bars each: `{ tune, second, way, beat, lost, by }`.
  */
-export function life(rand) {
+function lived(rand) {
   const kind = rand.pick(Object.keys(NATURES)), nature = NATURES[kind], raw = kind === "raw", meter = rand.pick(nature.meters), bpm = rand.int(...nature.bpm);
   const tonic = rand.pick("d", "e", "f", "f#", "g", "a", "c#"), mode = rand.pick(nature.keys), key = `${tonic} ${mode}`, wrong = sour(key);
   const scenes = formed(rand, kind, { meter, bpm, slow: nature.slow });
@@ -396,7 +396,7 @@ export function life(rand) {
   };
   /** The tune is rewritten; and then all who go with it, each once, as it has become. */
   const turn = (many, wants, strokes, { more = () => 0, recalls = 0 } = {}) => {
-    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), most: FOLLOWED, env: { first }, tries: recalls ? 11 : 8, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
+    const on = way(now.ground), by = many ? goes("tune", many, { rules: fresh(tunes.rules), most: FOLLOWED, env: { first }, tries: kind === "depressive" ? 18 : recalls ? 11 : 8, good: (x) => aching(x, { way: on, meter, wants, middle: nature.middle }) + more(x) }) : [];
     for (const [name, n] of often) often.set(name, n / 2);
     for (const name of by) often.set(name, (often.get(name) ?? 0) + 1);
     if (many) {
@@ -446,6 +446,15 @@ export function life(rand) {
     kind, nature, meter, bpm, key, tonic, mode, first, last, home, habits, learnt,
     scenes: told.map((s) => ({ ...s, passes: s.passes.map((p) => ({ ...p, ...as[s.act] })) })),
   };
+}
+
+/** Whether a life got somewhere: its last tune is another than its first, and more than was left of that. */
+export const arrived = ({ first, last, scenes }) => unlike(first, last) > 0.4 && last.events.length > scenes.find((s) => s.act === "RUIN").passes[0].tune.events.length + 3;
+/** A life that got somewhere: one that did not is lived again, with another chance. */
+export function life(rand) {
+  let it = lived(rand);
+  for (let again = 1; again < 6 && !arrived(it); again++) it = lived(rand.fork(`again ${again}`));
+  return it;
 }
 
 /** Where the drummer begins: a foot on the first beat and where the tune's first bars begin their notes, one snare a bar, a plate. */
