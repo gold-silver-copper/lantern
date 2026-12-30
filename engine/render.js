@@ -153,7 +153,7 @@ export class Renderer {
     this.master = new Master(rate, m);
     // The mix, a strip, what goes to the room and to the echo; how hard the drums strike, and how far the others give way.
     for (const name of ["L", "R", "sl", "sr", "rl", "rr", "el", "er", "struck", "duck"]) this[name] = new Float32Array(BLOCK);
-    this.follow = 0;
+    this.follow = 0; this.held = this.ride(this.at);
     this.down = keep(0.002, rate); this.up = keep(0.085, rate);
     // (A master hears everything a little late.)
     this.skip = start + this.master.ahead - this.at;
@@ -175,6 +175,12 @@ export class Renderer {
     if (this.have || this.skip < BLOCK) return false;
     for (let i = 0; i < 16 && this.skip >= BLOCK; i++) { this.block(); this.skip -= BLOCK; }
     return true;
+  }
+
+  /** How far all of it is held back at a frame: a hand on the fader, for as long as a section says so. */
+  ride(at) {
+    const { sections } = this.score, s = sections.find((x) => at < x.f + x.n) ?? sections.at(-1), [a, b] = s.ride;
+    return a || b ? db(a + (b - a) * clamp((at - s.f) / s.n, 0, 1)) : 1;
   }
 
   get over() { return this.position >= this.score.frames; }
@@ -209,6 +215,8 @@ export class Renderer {
     this.echoes.run(el, er, L, R, 0, BLOCK);
     for (let i = 0; i < BLOCK; i++) { rl[i] += el[i] * 0.3; rr[i] += er[i] * 0.3; }
     this.reverb.run(rl, rr, L, R, 0, BLOCK);
+    const from = this.held, by = ((this.held = this.ride(this.at + BLOCK)) - from) / BLOCK;
+    if (from !== 1 || by) for (let i = 0; i < BLOCK; i++) { const g = from + by * i; L[i] *= g; R[i] *= g; }
     this.master.run(L, R, BLOCK);
     this.at += BLOCK;
     if (this.tell && ++this.blocks % TRACE === 0) {

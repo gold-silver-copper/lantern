@@ -437,9 +437,9 @@ export function planned(rand, forms, { meter, bpm }) {
  * with the tune in pieces. `beat` are strokes that swell, by who has them; `on` as in `standing`.
  */
 function waiting(to, tune, meter, { beat, on }) {
-  const mode = to.key.split(" ")[1], { way, tune: said, root } = standing(tune, { mode, meter, ...(on && { on }) }), here = Object.entries(to).filter(([who, line]) => who !== "over" && line instanceof Phrase);
+  const mode = to.key.split(" ")[1], { way, tune: said, root } = standing(tune, { mode, meter, hush: 2, ...(on && { on }) }), here = Object.entries(to).filter(([who, line]) => who !== "over" && line instanceof Phrase);
   const beds = here.filter(([who, { events }]) => who !== to.sings && events.length && events.every((e) => e.chord)).map(([who]) => who), low = here.find(([who]) => /^(low|drone)$/.test(who))?.[0];
-  return { name: "it wants to go home", bare: true, bars: 4, heat: 0.62, over: way, key: to.key, ...Object.fromEntries(beds.map((who) => [who, way.means("breathes")])), ...(low && { [low]: root.map((e) => ({ ...e, degree: lowered(e.degree) })) }), [to.sings]: said.means("aches"), ...beat, sweep: Object.fromEntries(beds.map((who) => [who, [0.45, 1]])) };
+  return { name: "it wants to go home", bare: true, bars: 4, heat: 0.62, ride: [-10, -4], over: way, key: to.key, ...Object.fromEntries(beds.map((who) => [who, way.means("breathes")])), ...(low && { [low]: root.map((e) => ({ ...e, degree: lowered(e.degree) })) }), [to.sings]: said.means("aches"), ...beat, sweep: Object.fromEntries(beds.map((who) => [who, [0.45, 1]])) };
 }
 
 /** The sections of a plan: `scenes[name](telling, how often it has been)`, one leading to the next by one of `ways`. `waits` says how all wait for the greatest. */
@@ -451,6 +451,8 @@ export function chronicle(rand, { plan, life, scenes, ways, meter, comes, waits 
     return { bars, over: t.way, key: t.key, ...scene, name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
   });
   const crown = waits ? all.findIndex((scene) => scene.heat === 1) : -1;
+  // (Till then nobody has all the room there is: the hand on the fader gives it back a little with every scene.)
+  if (crown > 0) for (let i = 0; i < crown; i++) all[i] = { ...all[i], ride: Math.round(10 * (-6 + (3 * i) / crown)) / 10 };
   if (crown > 0) all.splice(crown, 0, waiting(all[crown], life[0].tune, meter, waits));
   return journey(rand, all.map((_, i) => i).join(" "), Object.fromEntries(all.map((scene, i) => [i, () => scene])), ways, {}, comes);
 }

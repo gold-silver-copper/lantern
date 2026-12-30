@@ -148,7 +148,8 @@ export function standing(tune, { mode, meter = 4, hush = 1, on: [root, kind] = [
   const face = tune.take(meter), [first] = face.events, half = q(meter).over(2), beat = face.slice(first.at, first.at.plus(1)), top = Math.max(...tune.events.map((e) => e.degree));
   /** A piece of it so that it begins at a degree. */
   const from = (piece, degree) => piece.up(degree - first.degree);
-  const low = lead.chord.slice(0, 3).reduce((a, d) => (Math.abs(d - first.degree) < Math.abs(a - first.degree) ? d : a)), up = (n) => Math.min(top + 1, low + 2 * n);
+  // (It has to have somewhere to go up to.)
+  const begins = Math.min(first.degree, top - 4), low = lead.chord.slice(0, 3).flatMap((d) => [d - 7, d]).reduce((a, d) => (Math.abs(d - begins) < Math.abs(a - begins) ? d : a)), up = (n) => Math.min(top + 1, low + 2 * n);
   const said = join(from(face, low), from(face, up(1)), from(face.take(half), up(1)), from(face.take(half), up(2)), ...Array.from({ length: meter - hush }, () => from(beat, up(2))), rest(hush));
   const line = sits(said).take(len - hush).lasting(len), n = line.events.length;
   const held = new Phrase([{ at: q(0), dur: q(len - hush), vel: 0.7, ...lead }], len);
