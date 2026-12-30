@@ -121,7 +121,7 @@ const HANDS = {
 };
 
 export default function blackMetal(rand) {
-  const { character: { name, kit }, kind, meter, bpm, key, scenes } = life(rand), raw = kind === "raw", pagan = kind === "pagan";
+  const { character: { name, kit, feet, hand }, kind, meter, bpm, key, scenes } = life(rand), raw = kind === "raw", pagan = kind === "pagan";
   const h = HANDS[name], bar = inBars(meter), half = 4 * meter, whole = 8 * meter, toll = notes`1:1`;
   const slow = ["glass", "wake", "vault", "mill"].includes(name), scale = readKey(key);
   const read = (line) => spelt(line, meter), arp = (w) => w.arp(1 / 2), ghosts = (p) => read(p.lost);
@@ -132,21 +132,26 @@ export default function blackMetal(rand) {
     glass: () => strings("viola", { players: 3, level: -14, room: -5, octave: 3 }), muster: () => monks({ singers: 3, level: -11, room: -8, octave: 3 }),
   }[name];
   const solo = {
-    bridle: () => violin({ level: -7, room: -8 }), rowan: () => gaida({ level: -8, room: -10, octave: 4 }), muster: () => accordion({ level: -8, room: -9, octave: 4 }),
-    wake: () => cello({ level: -5, room: -7, octave: 3 }), glass: () => piano({ level: -6, room: -7, octave: 4 }),
-  }[name] ?? (() => guitar("lead", { level: -7, room: -6 }));
+    violin: () => violin({ level: -7, room: -8 }), pipes: () => gaida({ level: -8, room: -10, octave: 4 }), accordion: () => accordion({ level: -8, room: -9, octave: 4 }),
+    cello: () => cello({ level: -6, room: -7, octave: 3 }), piano: () => piano({ level: -6, room: -7, octave: 4 }),
+    monks: () => monks({ singers: 2, level: -9, room: -8, octave: 3 }), organ: () => organ("reed", { level: -9, room: -8, octave: 3 }),
+    wake: () => cello({ level: -5, room: -7, octave: 3 }),
+  }[hand?.beside ?? { bridle: "violin", rowan: "pipes", muster: "accordion", glass: "piano", wake: "wake" }[name]] ?? (() => guitar("lead", { level: -7, room: -6 }));
+
+  const chords = hand ? (w) => power(w, hand.rhythm, ["bridle", "mill", "flint"].includes(name), name === "glass") : h.chords;
+  const low = feet ? (p) => steps(p.way, ...feet) : (p) => h.low(p.way, read(p.tune), scale);
 
   /** Keep the pulse through every change. The second line comes out of hiding at the turn. */
   const band = (passes, word) => {
     const all = (f) => join(passes.map(f)), home = word === "home" || word === "floor", storm = word === "storm" || word === "hack" || home;
-    const folk = pagan && (home || word === "dance" || word === "soar"), bare = name === "splinters" && word === "hack";
+    const folk = pagan ? home || word === "dance" || word === "soar" : hand?.beside && (home || word === "soar" || word === "walk"), bare = name === "splinters" && word === "hack";
     return {
       over: all((p) => p.way), left: all(lead), right: !bare && (storm || word === "soar" || word === "sworn") && all((p) => picked(read(held(p, scale, slow ? 1 / 2 : 1)), h.answer)),
-      chords: all((p) => h.chords(p.way)), bass: all((p) => h.low(p.way, read(p.tune), scale)), drums: all((p) => drummed(p.beat, p.tune, meter, storm ? 2 : 1)),
+      chords: all((p) => chords(p.way)), bass: all(low), drums: all((p) => drummed(p.beat, p.tune, meter, storm ? 2 : 1)),
       bed: bed && all((p) => name === "muster" ? read(p.tune).octave(-1) : p.way),
       clean: !raw && !home && passes.some((p) => p.lost.events.length) && all(ghosts),
       voice: storm && all((_, i) => cries(rand, { meter, sparse: h.seldom || i > 0 })),
-      solo: folk && all((p, i) => read(i ? p.second : p.tune).means("sings")),
+      solo: folk && all((p, i) => read(i ? (hand ? held(p, scale, slow ? 1 / 2 : 1) : p.second) : p.tune).means("sings")),
       oath: pagan && home && read(passes[0].tune).octave(-1).means("sings"),
     };
   };
@@ -194,7 +199,7 @@ export default function blackMetal(rand) {
     right: () => guitar(h.right, { level: -6, pan: h.pan, octave: 3 }),
     chords: () => guitar(h.wall, { level: name === "mill" ? -8 : -5, octave: 2, pan: name === "vault" ? -h.pan : 0 }),
     bass: () => bass({ level: -7, grit: h.grit, octave: 2 }),
-    voice: () => scream(h.voice, { level: -7, room: raw ? -15 : -6, echo: raw ? -30 : -12 }),
+    voice: () => scream(hand?.throat ?? h.voice, { level: -7, room: raw ? -15 : -6, echo: raw ? -30 : -12 }),
     bed, solo, clean: () => clean({ level: -5, room: -5, octave: 3 }),
     hand: () => nylon({ level: -5, room: -16, octave: 3 }), strum: () => steel({ level: -9, room: -12, octave: 3 }),
     oath: () => choir({ level: -7, room: -7, octave: 3, singers: 2 }), bell: () => churchbell({ level: -12, room: -5 }),

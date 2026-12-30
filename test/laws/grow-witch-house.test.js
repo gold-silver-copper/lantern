@@ -264,3 +264,25 @@ test("vespers: move the A chord, never the D sharp held above it", () => {
   assert.equal(line.events.at(-1).degree, 5);
   assert.ok(way.events.every((e) => e.chord[0] !== 2));
 });
+
+// Give every hand the same two chords: a new key or a hole in the tape cannot disguise a repeated take.
+test("three nights of each band, then the feet, route and voices turn separately", () => {
+  const chords = notes("1+3+5:4 4+6+8:4"), seen = [], pairs = new Map();
+  const rhythm = (line) => line?.events.map((e) => `${e.at}:${e.dur}`).join(" ");
+  for (let n = 1; n <= 108; n++) {
+    const c = character(random(`witch-house/${n}`)), bed = c.play ? c.play(chords) : chords;
+    assert.ok(c.feet.len.is(8) && c.top.len.is(8), `song ${n}: not two bars`);
+    const drums = [...c.feet.events, ...c.top.events].map((e) => `${e.hit}:${e.at}`).sort().join(" ");
+    const way = `${c.route}/${c.wait?.drums ?? 0}/${c.wait?.low ?? 0}`, voices = `${rhythm(bed)}/${rhythm(c.pulse)}`;
+    if (n <= 36) {
+      const pair = `${drums}/${rhythm(bed)}`;
+      assert.ok(!pairs.has(pair), `songs ${pairs.get(pair)} and ${n} share drums and chord rhythm`);
+      pairs.set(pair, n);
+    }
+    for (const x of seen.filter((x) => x.name === c.name)) {
+      const same = Number(x.drums === drums) + Number(x.way === way) + Number(x.voices === voices);
+      assert.ok(same < 3 && (n - x.n !== 36 || same <= 1), `${c.name} ${x.n} and ${n} share ${same} parts`);
+    }
+    seen.push({ n, name: c.name, drums, way, voices });
+  }
+});

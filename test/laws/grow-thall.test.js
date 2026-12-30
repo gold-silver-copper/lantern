@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
 import { asked } from "../../players/dsp.js";
 import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
-import { random } from "../../music/random.js";
+import { random, turns } from "../../music/random.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
-import thall, { CHARACTERS, material } from "../../songs/thall.js";
+import thall, { CHARACTERS, material, taken } from "../../songs/thall.js";
 
-const MANY = 100, numbers = Array.from({ length: MANY }, (_, i) => i + 1);
+// (As many as there are until a character has the same night again.)
+const MANY = 108, numbers = Array.from({ length: MANY }, (_, i) => i + 1);
 const lived = numbers.map((n) => material(random(`thall/${n}`))), scenes = numbers.map((n) => [...write(thall, `thall/${n}`).form()]);
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
 const at = (line, test = () => true) => [...new Set(line.events.filter(test).map((e) => Math.round(4 * e.at)))].sort((a, b) => a - b);
@@ -111,12 +112,35 @@ test("a song's character goes by its number: neighbours never share one, all are
   assert.equal(new Set(bands).size, names.length, bands.join(" | "));
 });
 
-test("in every form of every character it begins with the riff by the second scene, somewhere it is quiet, and nobody is sent for who is not there", () => {
-  for (const [name, c] of Object.entries(CHARACTERS)) for (const form of c.forms.map((x) => x.split(" "))) {
-    assert.ok(form.indexOf("seed") >= 0 && form.indexOf("seed") <= 1, `${name}: ${form}`);
-    assert.ok(form.some((x) => ["fog", "choir", "remembers", "hush", "alone", "off"].includes(x)), `${name}: ${form}`);
-    if (c.second === "silent") assert.ok(!form.includes("twin") && !form.includes("sings"), `${name} has one guitar`);
-    if (c.second === "drones") assert.ok(c.go, `${name}: a guitar that holds chords over a riff that does not go with them is sour`);
+/** All the nights a character can have: each take of each part with each of the others. */
+const NIGHTS = [0, 1, 2].flatMap((beat) => [0, 1, 2].flatMap((way) => [0, 1, 2].map((voice) => ({ beat, way, voice }))));
+const PARTS = ["beat", "way", "voice"];
+
+test("every take of a part fits every take of the others: the riff by the second scene, somewhere quiet, and nobody sent for who is not there", () => {
+  for (const name of Object.keys(CHARACTERS)) for (const night of NIGHTS) {
+    const c = taken(name, night), where = `${name}, ${JSON.stringify(night)}`;
+    for (const form of c.forms.map((x) => x.split(" "))) {
+      assert.ok(form.indexOf("seed") >= 0 && form.indexOf("seed") <= 1, `${where}: ${form}`);
+      assert.ok(form.some((x) => ["fog", "choir", "remembers", "hush", "alone", "off"].includes(x)), `${where}: ${form}`);
+      if (c.second === "silent") assert.ok(!form.includes("twin") && !form.includes("sings"), `${where}: there is one guitar`);
+      if (c.second === "drones") assert.ok(!form.includes("twin"), `${where}: who holds chords finishes nobody's bars`);
+    }
+    if (c.second === "drones" || c.over?.includes("lead")) assert.ok(c.go, `${where}: what is held or sung over a riff that does not go with the chords is sour`);
+    if (c.runs) assert.ok(c.over?.includes("lead"), `${where}: feet run only under a tune`);
+  }
+});
+
+test("a character's three nights are three songs, and no two songs of a hundred and eight have all in common", () => {
+  const beat = (c) => JSON.stringify([c.snare.split(" "), c.hand.loop(32).events.map((e) => [`${e.at}`, e.hit])]), seen = new Map();
+  for (const name of Object.keys(CHARACTERS)) {
+    const all = [0, 1, 2].map((k) => taken(name, { beat: k, way: k, voice: k }));
+    for (const [what, of] of Object.entries({ beat, opening: (c) => c.forms[0].split(" ")[0], form: (c) => c.forms[0] })) assert.equal(new Set(all.map(of)).size, 3, `${name}: two nights with one ${what}`);
+    for (const c of all) { const both = `${beat(c)} ${c.turns ?? 4}`; assert.ok(!seen.has(both), `${name} has the drums and the chords' pace of ${seen.get(both)}`); seen.set(both, name); }
+  }
+  for (let n = 1; n <= 12; n++) assert.deepEqual(turns(n), { beat: 0, way: 0, voice: 0 });
+  for (let a = 1; a <= 108; a++) for (let b = a + 12; b <= 108; b += 12) {
+    const shared = PARTS.filter((part) => turns(a)[part] === turns(b)[part]).length;
+    assert.ok(shared < 3 && (b - a !== 36 || shared <= 1), `${a} and ${b} share ${shared}`);
   }
 });
 

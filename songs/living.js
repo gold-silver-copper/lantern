@@ -4,7 +4,7 @@
 // play it answer one by one, with the new one who is for it, with the old one who is not.
 // The rules by which it goes are turned round, and what was added goes. The tune becomes two,
 // and they fit. Then it comes home as it was, and what became of it is sung over it.
-// Who plays, how fast, in what metre and how it begins is a matter of character: there are twelve, and twelve songs in a row are twelve bands.
+// Who plays, how fast, in what metre and how it begins is a matter of character: there are twelve, and twelve songs in a row are twelve bands. Each has three nights.
 import { answers, chords, hits, join, kicked, notes, readKey, rest, riff, song, stack, stomped, tape } from "../music/index.js";
 import { SAYS, cut, fits, heard, hook, keyUp } from "../music/cut.js";
 import { sour } from "../music/heavy.js";
@@ -12,8 +12,9 @@ import { JUDGES, MOVES, STROKES, beside, differ, grates, mind, onGrid, retimed, 
 import { visitor } from "../music/invented.js";
 import { best } from "../music/compose.js";
 import { chordAt } from "../music/phrase.js";
+import { turns } from "../music/random.js";
 import { mod } from "../music/time.js";
-import { accordion, acid, bandoneon, bass, bassoon, bell, cello, choir, clarinet, clavinet, clean, contrabass, drums, epiano, erhu, flute, glockenspiel, guitar, harp, haze, horn, kanun, lead, marimba, musicbox, ney, nylon, oboe, organ, oud, piano, pluck, recorder, reese, stab, steelpan, strings, sub808, sweeps, tonewheels, trombone, trumpet, tuba, vibraphone, viola, violin, voice, xylophone } from "../players/index.js";
+import { accordion, acid, balafon, bandoneon, bass, bassoon, bell, cello, choir, clarinet, clavinet, clean, contrabass, drums, epiano, erhu, flute, glockenspiel, guitar, harp, haze, horn, kanun, kora, lead, lute, marimba, musicbox, ney, nylon, oboe, organ, oud, piano, pluck, recorder, reese, stab, steelpan, strings, sub808, sweeps, tambura, tonewheels, trombone, trumpet, tuba, vibraphone, viola, violin, voice, xylophone } from "../players/index.js";
 
 // ---- How it may go ----
 const STORY = {
@@ -52,6 +53,7 @@ const PHASES = [0, 2, 4, 1, 3, 2, 5, 1];
  * play a line, each with his lowest and highest note (the `low` one plays an octave more when he is asked). How the `bed` has its chords, and what else somebody `plays`; or somebody else than a
  * drummer has the `beats`. `opens` says `who` of them begins, `ends` who is left, and `cools` who of those is heard as through a door. Whether the beat goes on (`keeps`) while they are asked, whether three
  * hum there (`hums`), and whether there is `air`: what rises and falls. A `meter` other than four has its `halves`.
+ * And its `takes`, the same band on other nights: each says only what is not as it was, but for how the `bed` has its chords and who `cools`, which it says or has not. `tells` is what who has the tune is called, a `*` in how it begins.
  */
 export const CHARACTERS = {
   // Two mallets on one figure of eight. With each thought the second is a stroke later; at the end they are one again. Under them a reed that taps, and no backbeat at all.
@@ -63,26 +65,58 @@ export const CHARACTERS = {
     players: { beat: drums("studio", { level: -10 }), bed: strings("viola", { level: -14, octave: 3, players: 4 }) },
     plays: ({ way, n }) => ({ mallets: round(way, 1 / 4, PHASES), twin: round(way, 1 / 4, PHASES, n) }),
     opens: { name: "a figure of eight", bars: 4, heat: 0.38, who: ["mallets"] }, ends: ["tune", "mallets", "twin"],
+    takes: [
+      { beat: hits({ rim: "x---x-x-x---x-x- x-x---x-x-x---x-", foot: "x---x---x---x---", tom: "--------------x- ------x---------", kick: "x-----------x--- ----------x-----" }),
+        low: notes`^1:1/2 -:1/2 ^1:1/2 -:1/2 ^8:1/2 ^1:1/2 -:1/2 ^5:1/2 | -:1/2 ^1:1/2 -:1/2 ^1:1/2 ^5:1/2 -:1/2 ^1:1/2 ^8:1/2`.with({ tone: "stac" }),
+        opens: { name: "two who begin together", bars: 2, heat: 0.4, who: ["mallets", "twin"] }, tales: ["two kept gains turns", "two kept kept ask kept turned"], ends: ["tune", "twin"],
+        seats: { tune: [flute({ level: -3 }), 60, 93], other: [kora({ level: -5 }), 45, 88], second: [clarinet({ level: -7 }), 50, 86], mallets: [piano({ level: -7, octave: 3, pan: -0.4 }), 45, 84], twin: [piano({ level: -8, octave: 3, pan: 0.4 }), 45, 84] },
+        bed: (way) => rung(way, "x---------x-----"), plays: ({ way, n }) => ({ mallets: round(way, 1 / 4, [0, 3, 1, 4, 2, 4, 1, 3]), twin: round(way, 1 / 4, [0, 3, 1, 4, 2, 4, 1, 3], n) }) },
+      { beat: hits({ rim: "--x--x--x-x--x-- --x--x-x--x--x--", foot: "----x-------x---", kick: "x-----x--------- --------x-------" }),
+        low: notes`^1:1/2 ^1:1/2 ^1:1/2 -:1/2 ^5:1/2 ^5:1/2 -:1 | ^1:1/2 ^1:1/2 -:1/2 ^8:1/2 -:1 ^5:1/2 ^1:1/2`.with({ tone: "stac" }),
+        opens: { name: "somebody taps", bars: 2, heat: 0.5, who: ["beat", "low"] }, tales: ["ask kept kept turns two", "ask kept kept two kept turns"], ends: ["tune", "low", "mallets"],
+        seats: { tune: [violin({ level: -3 }), 55, 96], other: [vibraphone({ level: -6 }), 53, 89], second: [flute({ level: -7 }), 60, 88], mallets: [balafon({ level: -5, octave: 3, pan: -0.4 }), 48, 84], twin: [marimba({ level: -5, octave: 3, pan: 0.4 }), 48, 84] },
+        players: { bed: organ("flute", { level: -15, octave: 3 }) }, cools: { bed: [0.7, 0.4] }, bed: (way) => rung(way, "x-----x-----x---"), plays: ({ way, n }) => ({ mallets: round(way, 1 / 4, [0, 1, 2, 4, 3, 1, 2, 3]), twin: round(way, 1 / 4, [0, 1, 2, 4, 3, 1, 2, 3], n) }) },
+    ],
   },
   // Guitars and feet are one, dry and shut, and the riff goes where the chords go; far over it one string that weeps.
   "the anvil": {
-    bpm: [96, 104], tonics: ["e", "f", "f#", "g"], modes: ["phrygian", "minor"], home: [chords`i | i | VI | VII`, chords`i | VI | iv | i`], says: "broad", tales: ["gains turns two", "turned gains two"], air: true, hums: true,
+    bpm: [96, 104], tonics: ["e", "f", "f#", "g"], modes: ["phrygian", "minor"], home: [chords`i | i | VI | VII`, chords`i | VI | iv | i`], says: "broad", tales: ["gains turns two", "turned gains two"], air: true, hums: true, tells: "one string",
     beat: hits({ snare: "--------X------- --------X-----o-", china: "X---x---x---x---" }), fills: [hits({ snare: "x-xx----", tom: "----xx--", floor: "------Xx" }), hits({ snare: "-X---X--" }), hits({ snare: "xxxxX---", china: "----X---" })], strokes: KNOWS.iron,
     low: [riff("0--x0.x.0--x5-7- 0--x0.x.xx0-7-5- 0--x0.x.0--x5-7- 0---x.x.c---7---"), riff("0-xx7-x0-xx5-x0- xx7-x0-xx5-x0-.. 0-xx7-x0-xx5-x0- 0-----..5---7---")],
     beats: ({ beat, low }) => stack(stomped(low), beat).means("locks"),
     seats: { low: [bass({ level: -5 }), 28, 47], iron: [guitar("thall", { level: 1, cut: 105 }), 28, 47], wall: [guitar("wall", { level: -1, octave: 2, cut: 125 }), 40, 59], tune: [erhu({ level: -4, octave: 4 }), 62, 93], other: [cello({ level: -5, octave: 3 }), 43, 76], second: [horn({ level: -6, octave: 4 }), 45, 74] },
     players: { beat: drums("press", { level: -4 }), bed: haze("strings", { level: -13 }) },
     plays: ({ low, n }) => ({ iron: low, ...(n % 2 === 0 && { wall: low }) }),
-    opens: { name: "one string over nothing", bars: 4, heat: 0.38, who: ["tune", "bed"] }, ends: ["tune", "bed"],
+    opens: { name: "* over nothing", bars: 4, heat: 0.38, who: ["tune", "bed"] }, ends: ["tune", "bed"],
+    takes: [
+      { beat: hits({ snare: "--------X---o--- --------X-------", ride: "x-x-x---x-x-x---" }), low: riff("0--0x--7--0x--5- 0--0x--7--c---7- 0--0x--7--0x--5- 0-----7---5---x-"),
+        opens: { name: "feet before hands", bars: 2, heat: 0.6, who: ["beat", "low"] }, tales: ["kept two ask kept turned", "kept turned ask kept two"], ends: ["tune"],
+        seats: { tune: [horn({ level: -2, octave: 4 }), 45, 77], other: [viola({ level: -5 }), 50, 86], second: [strings("violin", { level: -8, players: 3 }), 55, 93] }, tells: "a horn",
+        players: { bed: strings("cello", { level: -13, players: 4 }) }, bed: (way) => rung(way, "x-------x-------"), plays: ({ low }) => ({ iron: low, wall: low }) },
+      { beat: hits({ snare: "--------X------- --------X--X----", hat: "x---x-x-x---x-x-", china: "---------------- X---------------" }), low: riff("0-.0-.0-.7-.0-5- 0-.0-.0-.5-.xx0- 0-.0-.0-.7-.0-5- 0---7---5---7---"),
+        opens: { name: "the pick before the blow", bars: 2, heat: 0.5, who: ["iron"] }, tales: ["ask kept turned two", "ask kept kept two turned"], ends: ["tune", "bed"],
+        seats: { tune: [viola({ level: -2 }), 48, 88], other: [clarinet({ level: -5 }), 50, 88] }, tells: "one string",
+        players: { bed: organ("principal", { level: -15, octave: 3 }) }, cools: { bed: [0.7, 0.4] }, bed: (way) => rung(way, "x-----------x---") },
+    ],
   },
   // A room with five people in it who can hear each other breathe. Nobody drums: a viola is plucked, and it rocks like a boat.
   "the parlour": {
-    bpm: [86, 94], meter: 3, halves: ROCKS, tonics: ["c", "d", "g", "a"], modes: ["minor"], home: [chords`i | iv | VI | v`, chords`i | VI | III | VII`], says: "sung", tales: ["two gains turns", "two kept gains turned"], keeps: true,
+    bpm: [86, 94], meter: 3, halves: ROCKS, tonics: ["c", "d", "g", "a"], modes: ["minor"], home: [chords`i | iv | VI | v`, chords`i | VI | III | VII`], says: "sung", tales: ["two gains turns", "two kept gains turned"], keeps: true, tells: "an oboe",
     beat: notes`^1:1 ^5:1/2 ^3:1/2 ^8:1 ^5:1 | ^1:1 ^5:1 ^3:1 ^5:1/2 ^3:1/2`.with({ tone: "pizz" }), beats: ({ beat, way }) => grounded(beat, way).means("speaks"), strokes: KNOWS.clock,
     low: notes`^1:2 ^5:2 | ^1:3 ^3:1 | ^1:2 ^8:2 | ^3:2 ^5:2`, means: "speaks",
     seats: { beat: [viola({ level: -5 }), 48, 76], low: [cello({ level: -5, octave: 2 }), 36, 57], tune: [oboe({ level: -3 }), 58, 89], other: [violin({ level: -5 }), 55, 93], second: [flute({ level: -7 }), 60, 88] },
     players: { bed: piano({ level: -9, octave: 4, room: -12 }) }, bed: (way) => rung(way, "x---x---x-----x-"), master: { room: 1.8 },
-    opens: { name: "an oboe tunes the room", bars: 4, heat: 0.38, who: ["tune"] }, ends: ["tune", "beat"],
+    opens: { name: "* tunes the room", bars: 4, heat: 0.38, who: ["tune"] }, ends: ["tune", "beat"],
+    takes: [
+      { beat: notes`^1:1/2 ^5:1/2 ^8:1 ^5:1/2 ^8:1/2 ^3:1 | ^1:1/2 ^5:1/2 ^8:1 ^3:1 ^5:1`.with({ tone: "pizz" }), low: notes`^1:3 ^5:1 | ^1:2 ^3:2 | ^1:3 ^5:1 | ^5:2 ^3:1 ^1:1`,
+        opens: { name: "fingers on a string", bars: 2, heat: 0.5, who: ["beat"] }, tales: ["kept ask kept turns two", "kept gains two turned"], ends: ["tune", "bed"],
+        seats: { tune: [violin({ level: -3 }), 55, 95], other: [oboe({ level: -5 }), 58, 88], second: [clarinet({ level: -7 }), 50, 86] }, tells: "a violin",
+        players: { bed: harp({ level: -8 }) }, bed: (way) => rung(way, "x-------x---x---") },
+      { beat: notes`^1:1 -:1 ^5:1 ^8:1 | ^3:1 ^5:1 ^8:1/2 ^5:1/2 ^3:1`.with({ tone: "pizz" }), low: notes`^1:4 | ^1:2 ^5:1 ^3:1 | ^1:4 | ^1:2 ^5:2`,
+        opens: { name: "they sit down", bars: 4, heat: 0.4, who: ["bed", "low"] }, tales: ["ask kept two kept turns", "ask kept kept turned two"], ends: ["tune", "low"],
+        seats: { tune: [flute({ level: -3 }), 60, 93], other: [clarinet({ level: -5 }), 50, 88], second: [violin({ level: -7 }), 55, 90] }, tells: "a flute",
+        players: { bed: nylon({ level: -6, octave: 3 }) }, bed: (way) => rung(way, "x---x-x-----x-x-") },
+    ],
   },
   // A floor that lights up. Four feet to the bar, organs off the beat, and a bass that answers each foot.
   "the glass floor": {
@@ -92,6 +126,16 @@ export const CHARACTERS = {
     seats: { low: [acid({ level: -6, res: 0.45, open: 420, echo: -60 }), 33, 54], tune: [voice("oh", { level: -4, octave: 4 }), 55, 81], other: [epiano({ level: -5 }), 48, 88], second: [strings("violin", { level: -9, players: 3 }), 55, 93] },
     players: { beat: drums("tight", { level: -3 }), bed: stab("organ", { level: -8 }) }, bed: (way) => way.struck("---x--x----x--x-"),
     opens: { name: "the lights go on", bars: 4, heat: 0.55, who: ["beat", "bed"] }, ends: ["tune"],
+    takes: [
+      { beat: hits({ kick: "X---X---X---X---", clap: "----X-------X--- ----X-------X--x", open: "------x-------x-", hat: "x-x-x-x-x-x-x-xx", rim: "--x--x--x--x--x- ---x--x--x--x---" }),
+        low: notes`^1:1/4 -:1/4 ^1:1/2 -:1/2 ^8:1/2 -:1/2 ^1:1/4 ^1:1/4 -:1/2 ^7:1/2 | ^1:1/4 -:1/4 ^1:1/2 -:1/2 ^8:1/2 -:1/2 ^5:1/2 -:1/2 ^7:1/2`,
+        opens: { name: "four feet in the dark", bars: 4, heat: 0.5, who: ["beat", "low"] }, tales: ["kept two kept gains turns", "gains kept two turns"], ends: ["tune", "bed"],
+        seats: { tune: [epiano({ level: -3 }), 48, 88], other: [pluck({ level: -6, octave: 4 }), 48, 88] }, players: { bed: piano({ level: -7 }) }, bed: (way) => way.struck("x--x--x---x--x--") },
+      { beat: hits({ kick: "X---X---X---X--- X---X---X---X-x-", clap: "----X-------X---", hat: "--x---x---x---x-", perc: "x--x--x-x--x--x- --x--x--x--x-x--", snap: "------x--------- ------x--x------" }),
+        low: notes`^1:3/4 -:3/4 ^1:1/2 ^8:1/4 -:1/4 ^5:1/2 -:1/2 ^7:1/2 | ^1:3/4 ^1:1/4 -:1/2 ^8:1/2 -:1/2 ^5:3/4 ^7:1/4 -:1/2`,
+        opens: { name: "somebody at the keys", bars: 2, heat: 0.5, who: ["bed", "low"] }, tales: ["ask kept kept two kept turned", "kept ask kept turned born two"], ends: ["tune"],
+        seats: { tune: [trumpet({ level: -4 }), 55, 84], other: [marimba({ level: -6 }), 50, 88], second: [clarinet({ level: -7 }), 50, 86] }, players: { bed: tonewheels({ level: -9 }) }, cools: { bed: [0.7, 0.4] }, bed: (way) => way.struck("--x---x---x---x-") },
+    ],
   },
   // A break on tape, and a knife that never cuts it twice the same; a violin that has all the time there is over it.
   "the knife": {
@@ -102,6 +146,14 @@ export const CHARACTERS = {
     seats: { low: [reese({ level: -8 }), 28, 47], tune: [violin({ level: -3 }), 55, 98], other: [clean({ level: -6 }), 45, 88], second: [cello({ level: -7, octave: 3 }), 45, 76] },
     players: { beat: drums("break", { level: -3 }), bed: epiano({ level: -8, bark: 1.2 }) }, bed: (way) => rung(way, "x-----x---x-----"),
     opens: { name: "a tape by itself", bars: 2, heat: 0.6, who: ["beat"] }, ends: ["tune", "bed"],
+    takes: [
+      { beat: cut(tape(hits({ kick: "X-----x---x--x-- X--x------x-x---", snare: "----X--o-X--X--- ----X-o--o--X--x", ride: "x-x-x-x-x-x-x-x-" }), "break", { bpm: 136, worn: 0.5 }), "ab cd ef gh ij kl mn op"), low: notes`^1:1 -:1/2 ^1:3/2 ^5:1 | ^1:3 ^7:1/2 ^5:1/2 | ^1:1 -:1/2 ^1:3/2 ^3:1 | ^1:5/2 -:1/2 ^5:1`,
+        opens: { name: "nothing but a floor", bars: 4, heat: 0.45, who: ["low", "bed"] }, tales: ["kept kept ask kept kept turns two", "kept two kept gains kept turned"], ends: ["tune"],
+        seats: { tune: [piano({ level: -3 }), 48, 96], other: [harp({ level: -5 }), 45, 93], second: [viola({ level: -7 }), 50, 86] }, players: { bed: strings("violin", { level: -11, players: 4 }) } },
+      { beat: cut(tape(hits({ kick: "X-x---x----x---- X-x---x---xx--x-", snare: "----X--x-o--X--o ----X--o-xo-X---", hat: "xxx-x-xxx-x-xxx-" }), "break", { bpm: 140, worn: 0.5 }), "ab cd ef gh ij kl mn op"), low: notes`^1:4 | ^1:3/2 ^1:1 ^5:3/2 | ^1:4 | ^3:3/2 ^5:5/2`,
+        opens: { name: "the tune goes by alone", bars: 2, heat: 0.4, who: ["tune"] }, tales: ["gains kept turns two kept kept", "ask kept kept kept two kept turns"], ends: ["tune", "bed"],
+        seats: { tune: [flute({ level: -3 }), 60, 94], other: [vibraphone({ level: -6 }), 53, 89], second: [strings("violin", { level: -9, players: 3 }), 55, 93] }, players: { bed: tonewheels({ level: -10 }) }, cools: { bed: [0.7, 0.4] }, bed: (way) => way.struck("---x--x---x-----") },
+    ],
   },
   // It walks on four feet, two long steps and two short ones: a lute that goes round, a plucked bass on every step, a cane flute, and skins.
   "the lame horse": {
@@ -111,6 +163,18 @@ export const CHARACTERS = {
     seats: { low: [contrabass({ level: -3, octave: 1 }), 28, 50], tune: [ney({ level: -3 }), 57, 86], other: [kanun({ level: -6 }), 50, 88], second: [viola({ level: -6 }), 50, 86], lute: [oud({ level: -6 }), 48, 77] },
     players: { beat: drums("hand", { level: -6, room: -14 }), bed: bandoneon({ level: -14, octave: 3 }) }, plays: ({ way }) => ({ lute: round(way, 1 / 2, [0, 2, 1, 2, 3, 2, 1, 2]) }),
     opens: { name: "a lute, walking", bars: 2, heat: 0.4, who: ["lute"] }, ends: ["tune", "lute"],
+    takes: [
+      { beat: retimed(hits({ darbuka: "X-x---X-x---X---X-x- X-x-x-X---x-X-x-X---", frame: "x-----------x------- ------x-----------x-", shaker: "x-x-x-x-x-x-x-x-x-x-", davul: "X-----X-----X---X---" }), LIMPS, EVEN),
+        low: notes`^1:1 ^1:1 ^5:1/2 ^3:1/2 ^1:1 | ^1:1 ^8:1 ^5:1 ^3:1 | ^1:1 ^1:1 ^5:1/2 ^3:1/2 ^1:1 | ^1:1 ^5:1 ^3:1 ^5:1`.with({ tone: "pizz" }),
+        opens: { name: "skins, walking", bars: 2, heat: 0.5, who: ["beat"] }, tales: ["kept two ask kept turns kept", "gains kept two turns"], ends: ["tune", "bed"],
+        seats: { tune: [clarinet({ level: -3 }), 50, 88], other: [nylon({ level: -4 }), 45, 83], second: [violin({ level: -7 }), 55, 90], lute: [tambura({ level: -7 }), 50, 80] },
+        players: { bed: accordion({ level: -14, octave: 3 }) }, bed: (way) => rung(way, "x-------x-------"), plays: ({ way }) => ({ lute: round(way, 1 / 2, [0, 1, 2, 1, 3, 1, 2, 1]) }) },
+      { beat: retimed(hits({ darbuka: "X---X-X---X-X---x-x- X---X-x-x-X-X-X-x---", frame: "x---x-x---x-x-x-x-x-", claps: "------x-----x------- ------x---------x---", shaker: "--x---x-x---x---x---", davul: "X-----------X-------" }), LIMPS, EVEN),
+        low: notes`^1:1 ^3:1 ^5:1 ^1:1 | ^1:1 ^5:1 ^1:1/2 ^3:1/2 ^5:1 | ^1:1 ^3:1 ^5:1 ^8:1 | ^5:1 ^3:1 ^1:2`.with({ tone: "pizz" }),
+        opens: { name: "the bass knows the way", bars: 2, heat: 0.5, who: ["low", "lute"] }, tales: ["ask kept kept two turns", "two kept ask kept turns"], ends: ["tune", "low"],
+        seats: { tune: [violin({ level: -3 }), 55, 93], other: [ney({ level: -5 }), 57, 84], second: [clarinet({ level: -7 }), 50, 86], lute: [lute({ level: -5 }), 48, 79] },
+        players: { bed: kanun({ level: -9 }) }, bed: (way) => rung(way, "x---x---x-x-x---"), plays: ({ way }) => ({ lute: round(way, 1 / 2, [0, 2, 3, 2, 1, 2, 3, 1]) }) },
+    ],
   },
   // Three in the morning. A box goes round in threes over a beat in fours, an 808 leaves most of the bar empty, and bars of metal have the tune.
   "the streetlight": {
@@ -121,6 +185,16 @@ export const CHARACTERS = {
     seats: { low: [sub808({ level: -5, drive: 2.6, ring: 1.6 }), 28, 47], tune: [vibraphone({ level: -2 }), 53, 89], other: [nylon({ level: -4 }), 45, 83], second: [strings("violin", { level: -9, players: 3 }), 55, 93], box: [musicbox({ level: -9, octave: 5 }), 72, 100] },
     players: { beat: drums("machine", { level: -4 }), bed: haze("glass", { level: -12 }) }, plays: ({ way }) => ({ box: round(way, 1 / 2, [4, 2, 3]) }),
     opens: { name: "a box goes round", bars: 2, heat: 0.4, who: ["box", "bed"] }, ends: ["tune", "box"],
+    takes: [
+      { beat: hits({ clap: "--------X------- --------X-----x-", perc: "-----x-----x---- --x-------x-----", hat: "xxx-x-x-x-xxx-x- x-x-x-3-x-x-x-xx" }), low: notes`^1:1! -:1 ^1:3/4! ^1:3/4! -:1/2 | ^1:5/2! ^5:3/2 | ^1:1! -:1 ^1:3/4! ^1:3/4! -:1/2 | -:1/2 ^1:3/2! ^8:1! ^7:1`,
+        opens: { name: "far off, a bass", bars: 4, heat: 0.5, who: ["low", "bed"] }, tales: ["two kept kept gains turns", "gains kept kept two turned"], ends: ["tune", "bed"],
+        seats: { tune: [trumpet({ mute: "harmon", level: -3 }), 55, 84], other: [harp({ level: -5 }), 45, 93], second: [cello({ level: -7, octave: 3 }), 48, 76] },
+        players: { bed: epiano({ level: -9 }) }, bed: (way) => rung(way, "x-------x-----x-"), plays: ({ way }) => ({ box: round(way, 1 / 2, [3, 5, 4, 2]) }) },
+      { beat: hits({ clap: "--------X-------", open: "--------------x- ----------------", rim: "------x-------x- x--x------------", hat: "x--x--x-x--x--x- x--x--x-x-x-3-3-" }), low: notes`^1:9/4! ^1:3/4! -:1 | ^1:1/2! -:1 ^5:5/2! | ^1:9/4! ^1:3/4! -:1 | ^1:1! -:1/2 ^7:1/2 ^8:2!`,
+        opens: { name: "hats in an empty street", bars: 2, heat: 0.5, who: ["beat", "box"] }, tales: ["ask kept kept kept turns two", "kept ask kept two kept turned born"], ends: ["tune"],
+        seats: { tune: [flute({ level: -3 }), 60, 93], other: [epiano({ level: -5 }), 48, 86], second: [clarinet({ level: -7 }), 50, 86] },
+        players: { bed: strings("viola", { level: -13, octave: 3, players: 4 }) }, bed: (way) => rung(way, "x-----------x---"), plays: ({ way }) => ({ box: round(way, 1 / 2, [2, 4, 3, 5, 4]) }) },
+    ],
   },
   // Tin soldiers in the sun: a tuba and an accordion share the oom and the pah, a field drum runs, and a recorder is very sure of itself.
   "the toy army": {
@@ -131,6 +205,16 @@ export const CHARACTERS = {
     players: { beat: drums("march", { level: -7 }), bed: accordion({ level: -9 }) }, bed: (way) => way.struck("----x-------x---").short(0.9), plays: ({ way }) => ({ wood: round(way, 1 / 2, [0, 2, 1, 3]) }),
     master: { room: 1.4, echo: 0.5 },
     opens: { name: "round the corner", bars: 2, heat: 0.5, who: ["beat", "low", "bed"] }, ends: ["tune", "wood"],
+    takes: [
+      { beat: hits({ bass: "X-------x---x---", snare: "x-x-X-xxx-x-X-oo x-x-X-xxX-X-X-3-", tambourine: "x-x-x-x-x-x-x-x-", triangle: "----x-------x---", cymbal: "---------------- ------------x---" }), low: notes`^1:1 -:1 ^5:1 -:1 | ^1:1 -:1 ^5:1 ^3:1 | ^1:1 -:1 ^5:1 -:1 | ^1:1 ^8:1 ^5:1 ^3:1`.with({ tone: "stac" }),
+        opens: { name: "one goes ahead", bars: 2, heat: 0.4, who: ["tune"] }, tales: ["kept two gains kept turns", "two kept ask kept kept turns"], ends: ["tune", "bed"],
+        seats: { tune: [trumpet({ level: -4 }), 55, 86], second: [flute({ level: -7 }), 60, 90], wood: [marimba({ level: -7 }), 57, 88] },
+        players: { bed: organ("flute", { level: -9 }) }, cools: { bed: [0.7, 0.4] }, bed: (way) => way.struck("--x---x---x---x-").short(0.9), plays: ({ way }) => ({ wood: round(way, 1 / 2, [2, 0, 3, 0]) }) },
+      { beat: hits({ bass: "X---x---X---x---", snare: "X-ooX-ooX-oo3-3- X-ooX-ooX-x-X---", tambourine: "--x---x---x---x-", cymbal: "x--------------- ----------------" }), low: notes`^1:1 ^5:1 ^1:1 ^5:1 | ^1:1 ^3:1 ^5:1 -:1 | ^1:1 ^5:1 ^1:1 ^5:1 | ^5:1 ^3:1 ^1:1 -:1`.with({ tone: "stac" }),
+        opens: { name: "only the drum", bars: 2, heat: 0.5, who: ["beat"] }, tales: ["kept ask kept two kept turned born", "kept kept gains turned two"], ends: ["tune", "low"],
+        seats: { tune: [clarinet({ level: -3 }), 50, 91], other: [recorder({ level: -6 }), 65, 93], second: [trombone({ level: -8 }), 45, 72], wood: [steelpan({ level: -9 }), 57, 88] },
+        bed: (way) => way.struck("----x-x-----x-x-").short(0.8), plays: ({ way }) => ({ wood: round(way, 1 / 2, [0, 1, 2, 1]) }) },
+    ],
   },
   // Very slow and very wide. A blow, and one hears the whole valley; an organ's feet for a floor, a piano that rolls its chords, and a horn.
   "the glacier": {
@@ -141,6 +225,16 @@ export const CHARACTERS = {
     players: { beat: drums("hall", { level: -5, room: -12 }), bed: haze("warm", { level: -11 }) }, plays: ({ way }) => ({ hands: round(way, 1 / 2, [0, 2, 4, 5, 4, 2, 3, 1]) }),
     master: { room: 5, size: 1.7 },
     opens: { name: "ice", bars: 2, heat: 0.36, who: ["bed", "hands"] }, ends: ["tune", "bed"],
+    takes: [
+      { beat: hits({ kick: "X------------x-- X---------------", snare: "--------X------- --------X-----o-", ride: "x-------x-------", floor: "---------------- ------------x---" }), low: notes`^1:3 ^5:1 | ^1:4 | ^1:3 ^3:1 | ^1:4`,
+        opens: { name: "a far call", bars: 2, heat: 0.38, who: ["tune"] }, tales: ["two ask kept turned", "two turned ask kept"], ends: ["tune", "hands"],
+        seats: { tune: [cello({ level: -2, octave: 3 }), 45, 79], other: [flute({ level: -5 }), 60, 93], second: [horn({ level: -6, octave: 4 }), 45, 74], hands: [harp({ level: -6, octave: 3 }), 45, 86] },
+        players: { bed: organ("flute", { level: -12, octave: 3 }) }, cools: { bed: [0.7, 0.4] }, bed: (way) => rung(way, "x-------x-------"), plays: ({ way }) => ({ hands: round(way, 1 / 2, [0, 1, 2, 3, 4, 3, 2, 1]) }) },
+      { beat: hits({ kick: "X-----------x--- X---------------", snare: "--------X-------", tom: "---------------- ------x-----x-x-", crash: "x---------------" }), low: notes`^1:4 | ^1:4 | ^1:2 ^5:2 | ^1:3 ^5:1`,
+        opens: { name: "it moves", bars: 2, heat: 0.5, who: ["low", "hands"] }, tales: ["turned ask kept two", "turned two ask kept"], ends: ["tune"],
+        seats: { tune: [oboe({ level: -3 }), 58, 89], other: [piano({ level: -6 }), 48, 93], hands: [vibraphone({ level: -8, octave: 3 }), 53, 86] },
+        players: { bed: strings("viola", { level: -10, octave: 3, players: 6 }) }, bed: (way) => rung(way, "x-----------x---"), plays: ({ way }) => ({ hands: round(way, 1 / 2, [0, 2, 3, 1]) }) },
+    ],
   },
   // It never falls where one steps: a kit of wood that stumbles on purpose, a bass that slaps and jumps, keys like teeth, and a flute that finds it easy.
   "the loose step": {
@@ -150,6 +244,14 @@ export const CHARACTERS = {
     seats: { low: [bass({ level: -4, grit: 0.15 }), 28, 52], tune: [flute({ level: -3 }), 60, 93], other: [steelpan({ level: -7 }), 57, 88], second: [trombone({ level: -7 }), 45, 72] },
     players: { beat: drums("wood", { level: -5 }), bed: clavinet({ level: -8 }) }, bed: (way) => way.struck("--x--x-x-x--x--- --x--x----x-x--x").short(0.8), master: { room: 1.6 },
     opens: { name: "a bass, and somebody nods", bars: 2, heat: 0.5, who: ["low"] }, ends: ["tune"],
+    takes: [
+      { beat: hits({ kick: "X-----x--x------ --x---x----X-x--", snare: "----X----o-X---- ----X--o-o--X-o-", hat: "x-xx-xx-x-xx-xx-" }), low: notes`^1:1/2 ^1:1/4 -:1/4 ^8:1/2 -:1/2 ^5:1/2 ^7:1/2 -:1/2 ^8:1/2 | -:1/2 ^1:3/4 ^1:1/4 -:1/2 ^5:1/2 ^8:1/4 -:1/4 ^7:1`,
+        opens: { name: "the drummer first", bars: 2, heat: 0.55, who: ["beat"] }, tales: ["ask kept two kept kept turns", "ask kept kept turned two kept"], ends: ["tune", "low"],
+        seats: { tune: [trumpet({ level: -4 }), 55, 86], other: [flute({ level: -5 }), 60, 93], second: [clarinet({ level: -7 }), 50, 86] }, players: { bed: epiano({ level: -8, bark: 1.3 }) }, bed: (way) => way.struck("x--x------x--x-- --x---x--x----x-") },
+      { beat: hits({ kick: "X--x--x---x----- X------x--x--x--", snare: "----X-o----oX--- ---X---o----X-o-", ride: "x--x--x-x--x--x-", foot: "--x---x---x---x-" }), low: notes`^1:1/4 ^1:1/4 -:1/2 ^5:1/2 ^7:1/2 ^8:3/4 ^7:1/4 ^5:1/2 -:1/2 | ^1:1 -:1/2 ^8:1/2 -:1/4 ^8:1/4 ^7:1/2 ^5:1/2 -:1/2`,
+        opens: { name: "keys with nothing to do", bars: 4, heat: 0.45, who: ["bed", "low"] }, tales: ["gains two kept turns", "kept kept turned ask kept two"], ends: ["tune", "bed"],
+        seats: { tune: [vibraphone({ level: -3 }), 53, 89], other: [clean({ level: -6 }), 45, 88], second: [flute({ level: -7 }), 60, 90] }, players: { bed: tonewheels({ level: -10 }) }, cools: { bed: [0.7, 0.4] }, bed: (way) => way.struck("x-----x--x------ ---x--x-----x--x").short(0.8) },
+    ],
   },
   // An engine, and a road without a bend. Eight strokes a bar on one string, a drummer who hardly ever looks up, a square wave going up and down stairs, and a guitar that sings.
   "the engine": {
@@ -159,6 +261,16 @@ export const CHARACTERS = {
     seats: { low: [bass({ level: -5, grit: 0.45 }), 28, 50], tune: [guitar("lead", { level: -4 }), 50, 86], other: [pluck({ level: -6, octave: 4 }), 48, 88], second: [clean({ level: -7 }), 48, 84], stairs: [lead({ level: -13, shape: "square", voices: 1, open: 2200 }), 55, 91] },
     players: { beat: drums("room", { level: -5 }), bed: tonewheels({ level: -13 }) }, plays: ({ way }) => ({ stairs: round(way, 1 / 4, [0, 1, 2, 3, 4, 3, 2, 1]) }), master: { room: 1.4 },
     opens: { name: "it starts at once", bars: 4, heat: 0.6, who: ["low", "beat"] }, ends: ["tune", "bed"], cools: { tune: [0.7, 0.4] },
+    takes: [
+      { beat: hits({ kick: "X---x-x-X---x-x- X---x-x-X-x-x---", snare: "----X-------X--- ----X-------X--o", hat: "xxx-xxx-xxx-xxx-" }), low: notes`^1:1/2 ^1:1/4 ^1:1/4 ^1:1/2 ^1:1/4 ^1:1/4 ^1:1/2 ^1:1/4 ^1:1/4 ^1:1/2 ^5:1/2 | ^1:1/2 ^1:1/4 ^1:1/4 ^1:1/2 ^1:1/4 ^1:1/4 ^1:1/2 ^1:1/4 ^1:1/4 ^7:1/2 ^8:1/2`,
+        opens: { name: "stairs first", bars: 4, heat: 0.45, who: ["stairs", "bed"] }, tales: ["kept kept ask kept kept two kept turned", "kept kept kept two kept ask kept turns"], ends: ["tune", "bed"],
+        seats: { tune: [lead({ level: -6, voices: 3 }), 50, 86], other: [clean({ level: -6 }), 48, 88], second: [strings("violin", { level: -9, players: 3 }), 55, 93], stairs: [pluck({ level: -8, octave: 4 }), 55, 91] }, cools: { tune: [0.7, 0.4] },
+        players: { bed: haze("strings", { level: -12 }) }, bed: (way) => rung(way, "x-------x-------"), plays: ({ way }) => ({ stairs: round(way, 1 / 4, [0, 2, 1, 3]) }) },
+      { beat: hits({ kick: "X-x-----X-x---x- X-x-----X-x-x---", snare: "----X-------X---", hat: "--x---x---x---x-" }), low: notes`^1:1 ^1:1/2 ^1:1/2 ^1:1 ^1:1/2 ^5:1/2 | ^1:1 ^1:1/2 ^1:1/2 ^1:1 ^7:1/2 ^8:1/2`,
+        opens: { name: "the road by itself", bars: 2, heat: 0.5, who: ["beat", "bed"] }, tales: ["ask kept kept kept kept two turns", "kept two kept kept kept ask kept turned"], ends: ["tune"],
+        seats: { tune: [violin({ level: -3 }), 55, 96], second: [flute({ level: -7 }), 60, 90], stairs: [clean({ level: -9 }), 52, 88] },
+        players: { bed: organ("reed", { level: -14 }) }, cools: { bed: [0.7, 0.4] }, bed: (way) => way.struck("x-x-x-x-x-x-x-x-"), plays: ({ way }) => ({ stairs: round(way, 1 / 2, [0, 1, 2, 1, 3, 1, 2, 1]) }) },
+    ],
   },
   // Things other people have parted with: a tired machine that drags, a gut string strummed, a round bass with its thumbs in its pockets, and a trumpet with a hat in its bell.
   "the pawnshop": {
@@ -168,6 +280,14 @@ export const CHARACTERS = {
     seats: { low: [bass({ level: -3, grit: 0 }), 28, 50], tune: [trumpet({ mute: "harmon", level: -3 }), 55, 84], other: [piano({ level: -7, worn: 0.6 }), 48, 90], second: [clarinet({ level: -7 }), 50, 86] },
     players: { beat: drums("dusty", { level: -4 }), bed: nylon({ level: -5, octave: 3 }) }, bed: (way) => rung(way, "x-----x---x--x--"), master: { room: 1.4, dark: 0.55 },
     opens: { name: "a gut string", bars: 2, heat: 0.4, who: ["bed"] }, ends: ["tune", "bed"],
+    takes: [
+      { beat: hits({ kick: "X------x--X----- X--x------X--x--", snare: "----X-------X--o ----X--o-o--X---", hat: "x-xxx-x-x-x-x-xx" }), low: notes`^1:1 -:1/2 ^8:1/2 ^7:1/2 -:1/2 ^5:1 | ^1:3/2 ^1:1/2 -:1 ^3:1/2 ^5:1/2`,
+        opens: { name: "a bass looks in", bars: 2, heat: 0.45, who: ["low"] }, tales: ["ask kept kept two turned", "two kept ask kept turned"], ends: ["tune"],
+        seats: { tune: [clarinet({ level: -3 }), 50, 88], other: [epiano({ level: -6 }), 48, 88], second: [flute({ level: -7 }), 60, 88] }, players: { bed: lute({ level: -5, octave: 3 }) }, bed: (way) => rung(way, "x---------x-x---") },
+      { beat: hits({ kick: "X-x-------X--x-- X---------Xx----", snare: "----X----o--X--- ----X--o----X--x", hat: "x-x-x-x-x-x-xx-x" }), low: notes`^1:1/2 -:1/2 ^1:3/4 -:1/4 ^5:1 ^7:1/2 -:1/2 | ^8:1/2 ^7:1/2 ^5:1 -:1/2 ^1:3/2`,
+        opens: { name: "the machine wakes", bars: 2, heat: 0.5, who: ["beat", "bed"] }, tales: ["kept two ask kept turned", "ask kept turned born two"], ends: ["tune", "bed"],
+        seats: { tune: [vibraphone({ level: -3 }), 53, 86], other: [trumpet({ mute: "harmon", level: -6 }), 55, 84], second: [cello({ level: -7, octave: 3 }), 48, 76] }, players: { bed: harp({ level: -7, octave: 3 }) }, bed: (way) => rung(way, "x--x------x-----") },
+    ],
   },
 };
 
@@ -190,15 +310,17 @@ const hummed = (way, votes, aloud) => {
   return way.map((e) => (aloud && e.at >= 12 ? { ...e, tone: "yes" } : e)).how({ open: [-1, ...mouth, 1], force: [-0.6, -0.4, 0, 1, 0.6], ...(all.includes(false) && { apart: [0, 0.7, 1, -0.5, -0.5] }) });
 };
 
-/** Which character a song has: it goes by its number, that neighbours never share one. */
+const only = (take, ...names) => Object.fromEntries(names.filter((name) => take[name]).map((name) => [name, take[name]]));
+/** Which character a song has, and which of its takes: both go by its number. Beat, way and voices are each a take's own, and turn at different speeds: neighbours never share a character, and for a hundred and eight songs none has all of another's. */
 export const character = (rand) => {
-  const all = Object.keys(CHARACTERS), number = Number(/\/(\d+)$/.exec(rand.seed)?.[1] ?? rand.fork("character").int(1, all.length));
-  return all[(number + all.length - 1) % all.length];
+  const names = Object.keys(CHARACTERS), n = Math.max(1, Number(/\/(\d+)$/.exec(rand.seed)?.[1] ?? rand.fork("character").int(1, 9 * names.length))), name = names[(n - 1) % names.length];
+  const own = CHARACTERS[name], all = [own, ...own.takes], { beat, way, voice } = turns(n), { seats, players, bed, cools, ...they } = all[voice];
+  return { ...own, name, ...only(all[beat], "beat", "low", "fills"), ...only(all[way], "opens", "tales", "ends"), ...only(they, "plays", "tells"), bed, cools, seats: { ...own.seats, ...seats }, players: { ...own.players, ...players } };
 };
 
 /** All that is drawn for a song, and `think`, which is what then happens in it. All of it is in fours: `timed` tells a line in the song's own metre. */
 export function begun(rand) {
-  const name = character(rand), c = CHARACTERS[name], { meter = 4 } = c, bpm = rand.int(...c.bpm), quick = (32 * meter * 15) / bpm < 14.2;
+  const c = character(rand), { name, meter = 4 } = c, bpm = rand.int(...c.bpm), quick = (32 * meter * 15) / bpm < 14.2;
   const thing = rand.pick("animal", "river", "garden", "engine", "weather", "letter", "tooth", "tide", "window", "machine", "orchard", "mirror", "ladder", "season", "stranger", "question");
   const title = `${rand.pick("a", "the", "one", "every")} ${rand.pick("slow", "small", "second", "patient", "salt", "green", "moving", "borrowed", "restless", "seventh", "quiet", "glad", "unfinished")} ${thing}`;
   const key = `${rand.pick(c.tonics)} ${rand.pick(c.modes)}`, { tonic } = readKey(key), home = rand.pick(c.home), seeds = { beat: c.beat.loop(16), low: rand.pick([c.low].flat()).loop(16) };
@@ -240,7 +362,7 @@ export default function living(rand) {
     const told = think(), first = told[0].now, last = told.at(-1).now, boom = hits({ boom: "x" }, 32), rise = join(rest(24), hits({ rise: "x" }, 8));
     const heat = (g) => 0.62 + (0.2 * g.n) / last.n, goesOn = ({ now }) => ({ name: now.name, bars: 8, heat: heat(now), ...together(now) });
     const scenes = {
-      opens: () => { const { who, ...about } = c.opens; return { ...about, over: home, ...some(together(first), who) }; },
+      opens: () => { const { who, ...about } = c.opens; return { ...about, name: about.name.replace("*", c.tells), over: home, ...some(together(first), who) }; },
       seed: () => ({ name: "a seed", bars: 8, heat: 0.7, ...together(first), ...air(boom) }),
       ends: () => { const tune = join(theme.take(8), theme.skip(24)).loop(32); return { name: "a seed", bars: 4, heat: 0.36, over: home, ...some(together(first, { tune }), c.ends), ...(c.cools && { sweep: c.cools }), pace: [0.96, 0.6] }; },
       kept: goesOn, born: goesOn,
