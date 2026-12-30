@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { drums, sweeps } from "../../players/index.js";
 import { KITS } from "../../players/drums-kits.js";
 import { hits, tape } from "../../music/phrase.js";
+import { KITS as HEAVY, apart, standsOut, stroke } from "../lab/heavy-sounds.js";
 
 const RATE = 48000, BLOCK = 128;
 /** What a player makes of these events (`f`, `n` in seconds), and nothing else. */
@@ -32,6 +33,7 @@ const WHOLE = {
   ...Object.fromEntries(["tight-heavy", "dub", "steel"].map((kit) => [kit, [...ROCK, "clap"]])), ...Object.fromEntries(["tight", "dusty", "wide"].map((kit) => [kit, [...ROCK, "clap", "snap", "perc", "cow"]])),
   march: ["bass", "snare", "roll", "timpani", "cymbal", "suspended", "swell", "tambourine", "triangle", "tamtam"], hand: ["frame", "davul", "darbuka", "conga", "claps", "shaker"],
 };
+for (const kit of HEAVY.now) WHOLE[kit] = ROCK;
 
 test("every kit has its drums, and says what it has not", () => {
   for (const [kit, all] of Object.entries(WHOLE)) for (const hit of all) assert.ok(KITS[kit].hits[hit], `${kit} has no ${hit}`);
@@ -50,6 +52,33 @@ for (const kit of Object.keys(WHOLE)) test(`${kit}: every drum is heard, alone a
     if (hit !== "tamtam") assert.ok(energy(L, 11.5 * RATE) < 1e-7 * energy(L), `${what} is still heard after 11.5 s`);
     assert.ok(Math.abs(L[0]) < 0.2 * top, `${what} begins with a step`);
   }
+});
+
+test("the heavy kits are as loud as each other, stroke for stroke", () => {
+  const not = [];
+  for (const hit of ROCK) {
+    const old = HEAVY.old.map((kit) => stroke(kit, hit).loud);
+    for (const kit of HEAVY.now) { const { loud, peak: top } = stroke(kit, hit); if (!(loud > Math.min(...old) - 4 && loud < Math.max(...old) + 4 && top < 1)) not.push(`${kit} ${hit}: ${loud.toFixed(1)} dB, peak ${top.toFixed(2)}, against ${old.map((v) => v.toFixed(1)).join(" and ")}`); }
+  }
+  assert.deepEqual(not, []);
+});
+
+test("no two heavy kits have one kick or one snare", () => {
+  const not = [], all = [...HEAVY.old, ...HEAVY.now];
+  for (const hit of ["kick", "snare"]) {
+    const each = all.map((kit) => stroke(kit, hit));
+    for (let i = HEAVY.old.length; i < all.length; i++) for (let k = 0; k < i; k++) { const { spectrum, decay } = apart(each[i], each[k]); if (spectrum < 3 && decay < 1.5) not.push(`${hit}: ${all[i]} and ${all[k]}, ${spectrum.toFixed(1)} dB and ${decay.toFixed(2)} times as long`); }
+  }
+  assert.deepEqual(not, []);
+});
+
+test("a hall rings long after one stroke and does not bury a blast; one microphone has no sides", () => {
+  const late = (kit) => { const [L, R] = played(drums(kit), [{ hit: "snare", vel: 0.8 }], 2); return 10 * Math.log10((energy(L, 0.7 * RATE, 1.1 * RATE) + energy(R, 0.7 * RATE, 1.1 * RATE)) / (energy(L) + energy(R)) + 1e-12); };
+  const [hall, ...others] = ["hall", "metal", "blast"].map(late);
+  for (const other of others) assert.ok(hall > other + 6, `the hall is at ${hall.toFixed(1)} dB, others at ${others.map((v) => v.toFixed(1))}`);
+  assert.ok(standsOut("hall") > standsOut("blast") - 1, `a snare stands ${standsOut("hall").toFixed(1)} dB out of its blast, the old one ${standsOut("blast").toFixed(1)}`);
+  const [L, R] = played(drums("cellar"), ["snare", "crash", "tom"].map((hit, i) => ({ hit, f: i * 0.3 })), 2);
+  assert.ok(peak(L.map((v, i) => v - R[i])) < 1e-6);
 });
 
 test("harder is louder", () => {
@@ -77,7 +106,7 @@ const clearly = ({ by, error }, level = false) => (level ? by > -2 * error : by 
 
 test("a harder stroke is a brighter one, on every skin and all metal", () => {
   const not = [];
-  for (const kit of ["studio", "metal", "break", "blast", "heavy", "march", "hand"]) for (const [hit, drum] of Object.entries(KITS[kit].hits)) {
+  for (const kit of ["studio", "metal", "break", "blast", "heavy", ...HEAVY.now, "march", "hand"]) for (const [hit, drum] of Object.entries(KITS[kit].hits)) {
     // (What is no skin or plate: rolls are of others, claps are hands and a circuit, a shaker is seeds.)
     if (drum.roll || ["claps", "clap", "shaker"].includes(hit)) continue;
     const b = brightens({ ...drum, d: { ...drum.d, lasts: 1 } });
@@ -97,7 +126,7 @@ test("and that law hears a drum whose sound does not change with force", () => {
 });
 
 test("no stroke is the one before it again", () => {
-  for (const [kit, hit] of [["blast", "snare"], ["blast", "kick"], ["break", "snare"], ["metal", "hat"], ["march", "snare"], ["studio", "ghost"], ["hand", "darbuka"], ["hand", "claps"]]) {
+  for (const [kit, hit] of [["blast", "snare"], ["blast", "kick"], ["hall", "snare"], ["cellar", "snare"], ["wood", "snare"], ["press", "snare"], ["room", "kick"], ["break", "snare"], ["metal", "hat"], ["march", "snare"], ["studio", "ghost"], ["hand", "darbuka"], ["hand", "claps"]]) {
     const gap = 60 / 220 / 4 + 0.25, [L] = played(drums(kit), Array.from({ length: 16 }, (_, i) => ({ hit, f: i * gap, vel: 0.72 })), 16 * gap);
     const each = Array.from({ length: 16 }, (_, i) => L.slice(Math.round(i * gap * RATE), Math.round(i * gap * RATE) + 9000));
     for (let i = 1; i < 16; i++) assert.ok(alike(each[i], each[i - 1]) < 0.995, `${kit} ${hit}: stroke ${i} is ${alike(each[i], each[i - 1]).toFixed(4)} of the last`);
