@@ -184,6 +184,8 @@ async function go(name, number = 1, tab = at.tab) {
   document.documentElement.style.setProperty("--ground", ground[0]);
   document.documentElement.style.setProperty("--raised", ground[1]);
   score = null;
+  // (What was said was said of the song before.)
+  if (host.out) say(drafts.has(shows()) ? "Your version plays." : HINT);
   lay();
   open(shows());
   if (!numbered(name)) return;

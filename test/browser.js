@@ -206,6 +206,7 @@ try {
   if (quick) {
     await f.run(() => { lantern.go("black-metal", 3, "song"); });
     await showing((x) => x.includes('seed: "black-metal/3"'));
+    check("another song is not told what was said of the one before", !/own text/.test((await state()).say), (await state()).say);
     for (const tab of ["song", "rules", "genre"]) {
       await f.picture(`out/phone-${tab}.png`, 375, 740);
       await turn(tab); await wait(400);
