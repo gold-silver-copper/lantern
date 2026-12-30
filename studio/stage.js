@@ -14,6 +14,7 @@ const LOOKS = {
   baroque: { ground: ["#120b0c", "#221516"], inks: ["#f3dfc0", "#e0a458", "#d97a6c", "#9fbf9a", "#c9b3e6", "#e8c7a0", "#a9c4d6", "#d8a0b0"] },
   "witch-house": { ground: ["#0a0a10", "#15151f"], inks: ["#e6e6f2", "#c58cff", "#7de3d1", "#f27aa8", "#8f9cff", "#d6d0a0", "#a3b0c9", "#ff9d7a"] },
   thall: { ground: ["#100e0d", "#1d1816"], inks: ["#ece2d6", "#ff7c4c", "#ffbd70", "#e06a58", "#d59a80", "#a6d9e8", "#f3e4b8", "#8fb3c4"] },
+  breakstep: { ground: ["#0c0d0a", "#191b14"], inks: ["#f2ead0", "#ffb000", "#6fd0c0", "#e8743b", "#c9d86a", "#8fa8b8", "#f0c9a0", "#a89f8c"] },
 };
 export const look = (name) => LOOKS[name] ?? LOOKS.breakcore;
 
