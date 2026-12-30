@@ -154,7 +154,7 @@ const CHARACTERS = [
     hook: bell("dark", { level: -4, octave: 4 }), born: singer("soprano", { level: -4 }), takes: [
       { wait: { drums: 4 }, route: "seed copy rush copy stop turn born both sign", play: (x) => x.arp(1, [2, 1, 0, 2]), pulse: notes("^1:4 | -:2/3 ^1:10/3"),
         ...beat({ kick: "X----x------ X--------x--", snare: "------X----- ------X---oo", rim: "--o------o--" }, { ride: "x--x--x--x-o x----ox--x--", hat: "----oo------ -----------o" }, 1 / 3) },
-      { wait: {}, route: "seed copy copy stop born rush turn both sign", play: (x) => x.short(0.8), hook: musicbox({ octave: 4, level: -4, echo: -10 }),
+      { wait: {}, route: "seed copy copy stop born rush turn both sign", guestLevel: 7, play: (x) => x.short(0.8), hook: musicbox({ octave: 4, level: -4, echo: -10 }),
         ...beat({ kick: "X---------x- X--o----x---", snare: "------x--o-- ------X-----", rim: "---o-------- -----o-----o" }, { ride: "x-ox--x--x-o x--x-ox--x--", hat: "---------ooo ------------" }, 1 / 3) },
     ] },
 ];
@@ -301,7 +301,10 @@ function arranged(scene, c, key, players, home) {
     return way.events.length === scene.bars ? all : join(way.events.map((e) => all.slice(e.at, e.at.plus(e.dur))));
   };
   out.bed = c.play ? c.play(way) : way;
-  if (scene.guest) out.bed = join(rest(16), out.bed.skip(16));
+  if (scene.guest) {
+    const alone = c.guestLevel != null && scene.born === null ? 12.125 : 16;
+    out.bed = join(rest(alone), out.bed.skip(alone));
+  }
   if (scene.bell) out.bell = across(scene.bell).map((e) => ({ ...e, degree: chord(e)[0] }));
   if (scene.low) {
     const bass = across(scene.low).map(({ over, ...e }) => {
@@ -336,7 +339,16 @@ export default function witchHouse(rand) {
   const sections = journey(rand, c.route, scenes, [], { bars: 8 }, (all) => {
     const first = all.findIndex((x) => !x.sign), intro = all[first];
     for (const [who, beats] of Object.entries(c.wait ?? {})) intro[who] = join(rest(beats), intro[who].skip(beats));
-    return guest.comes(all.map((x, i) => (i <= first + 1 || x.bars !== 8 ? { ...x, bare: true } : x)), { key });
+    const came = guest.comes(all.map((x, i) => (i <= first + 1 || x.bars !== 8 ? { ...x, bare: true } : x)), { key });
+    // On the ferry the box doubles the visitor when the band rejoins, just behind the fourth downbeat.
+    const i = came.findIndex((x) => x.guest && x.born === null);
+    if (i >= 0 && c.guestLevel != null) {
+      players.guest = { ...players.guest, level: c.guestLevel };
+      const back = (line) => join(rest(12.125), line.skip(12.125)).loud(1.3);
+      const drums = all[i].drums.map((e) => e.at.is(12) ? { ...e, at: e.at.plus(1 / 8) } : e);
+      came[i] = { ...came[i], guest: came[i].guest.loud(1.3), hook: back(came[i].guest), drums: back(drums), low: back(all[i].low) };
+    }
+    return came;
   });
   // The opening and the homecoming must stand on the same chords, even when a second tune joins in.
   const last = sections.findLast((x) => x.heat === 1), both = arranged(last, c, key, players);
