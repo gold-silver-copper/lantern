@@ -89,6 +89,8 @@ function told(rand, seed, mode, liked) {
 }
 /** Five seconds in which there is nobody, once whoever was there has put down what he had. */
 const nobody = (name, bpm, hit) => ({ name, bars: 1, heat: 0.4, pace: Math.round(48000 / bpm) / 1000, bare: true, drums: hits({ [hit]: "x" }, 4) });
+/** What is said and over before its time is, begun again at the next bar. */
+const round = (line) => { const end = line.events.at(-1); return line.take(4 * Math.ceil((end.at + end.dur) / 4)).loop(line.len); };
 /** Twelve to a bar, over feet that go in four, and slowly. */
 const THREES = hits({ hat: "XooxooXooxoo" }, 1 / 3).and(hits({ open: "-----------x" }, 1 / 3).events);
 
@@ -101,16 +103,17 @@ const KINDS = {
     return {
       bpm,
       who: {
-        hook: arc.pick(HOOKS.chapel)(), other: strings(arc.pick("viola", "cello"), { level: -8, octave: 4 }), hum: choir({ level: -9, octave: 3, room: -5 }), all: choir({ level: -3, octave: 4, singers: 4, room: -7 }),
+        hook: arc.pick(HOOKS.chapel)(), other: strings(arc.pick("viola", "cello"), { level: -8, octave: 4 }), hum: choir({ level: -9, octave: 3, singers: 2, room: -5 }), all: choir({ level: -3, octave: 4, singers: 4, room: -7 }),
         pipes: organ(arc.pick("full", "flute", "principal"), { level: -9, octave: 3 }), bell: arc.pick(() => churchbell({ level: -7, octave: 3 }), () => tubular({ level: -9, octave: 4 }))(), haze: haze("dark", { level: -15, room: -3 }),
       },
       low: { drive: 3.4, ring: 2.4, grit: 1.3, glide: 0.12 },
-      route: arc.pick("hymn verse sign verse empty hush crown after sign", "sign hymn verse verse empty hush crown after sign", "hymn verse verse sign empty hush crown after sign?"),
+      route: arc.pick("hymn verse sign verse empty hush crown after sign", "sign hymn verse verse empty hush crown after sign", "hymn sign verse verse empty hush crown after sign?"),
       scenes: {
         hymn: () => { const { line, over } = from(0, 1), way = dark(over); return { name: "four bars of a hymn", bars: 4, heat: 0.42, sings: "hook", hook: line, pipes: way, bell: every(way, 4), over: way }; },
+        // (The choir holds the chords, and the pipes go up and down in them.)
         verse: (n) => {
           const k = 1 + 2 * n, { name, line, over, gone } = from(k), way = dark(over), low = floor(gone, way), apart = [0.1 + 0.4 * n, 0.5 + 0.5 * n];
-          return { name, heat: 0.68 + 0.1 * n, sings: "hook", hook: line, over: way, pipes: way, low, drums: stack(kicked(low), wears(k, hand(n))), hum: way.how({ open: [-1], apart }), ...(n && { other: beneath(line, way, [-3, -4, -2]), bell: every(way, 2) }) };
+          return { name, heat: 0.68 + 0.1 * n, sings: "hook", hook: line, over: way, pipes: way.arp(n ? 1 / 2 : 1, n ? [0, 1, 2, 1, 3, 1, 2, 1] : [0, 2, 1, 2]).means("speaks"), low, drums: stack(kicked(low), wears(k, hand(n))), hum: way.how({ open: [-1], apart }), ...(n && { other: beneath(line, way, [-3, -4, -2]), bell: every(way, 2) }) };
         },
         // One of them is left, and a bell that was for everybody.
         empty: () => { const { over } = from(6, 1), way = dark(over); return { name: "nobody else comes", bars: 4, heat: 0.38, bare: true, hook: last, bell: every(way, 2), over: way, pace: [0.95, 0.8] }; },
@@ -157,34 +160,34 @@ const KINDS = {
           const over = doors(arc.fork("that day"), whole, mode, { half: "open" }), from = (line) => join(rest(8), line.loop(32).skip(8)), bass = low808(arc.fork("low"), { busy: 0.45, slide: 0.6 }).loop(32), sung = seated(saysLast(whole, "stay"), key, { octave: 4 }, reach);
           return { name: "what was on it", heat: 1, bare: true, over, she: sung.means("sings"), haze: from(over), other: from(beneath(whole, over)), low: from(bass), drums: from(stack(kicked(bass), counted(stack(both, top(3)), turn, 4).loop(32))), air: join(rest(4), long("rise", 4), long("fall", 24)) };
         },
-        // It stays: on the bar she said it in the reel sticks, and runs down.
-        stays: () => ({ name: "it stays", bars: 4, heat: 0.37, bare: true, hook: whole.slice(24, 26).loop(16), tape: reel.slow(2).loud(0.5), over: chords("i5").loop(16), ...slowed(key, SLOW, 18) }),
+        // It stays: before the bar she said it in the reel sticks, closer and closer, and runs down.
+        stays: () => ({ name: "it stays", bars: 3, heat: 0.37, bare: true, hook: join([2, 2, 2, 1, 1, 1 / 2, 1 / 2, 1 / 2, 1 / 2].map((beats) => whole.slice(24, 24 + beats)), rest(2)), tape: reel.slow(2).loud(0.5), over: chords("i5").loop(12), ...slowed(key, SLOW, 18) }),
       },
       leaves: [own.breath, own.hole, rising],
     };
   },
   // A spell: each word is the one before it, rewritten letter by letter, and the drums say the word of two rounds ago. Under it one fifth, and it does not move.
   hex({ rand, arc, mode, seed, rules, letters }) {
-    const all = words(rules, 7), says = (k) => chanted(all[k], letters).means("speaks"), bpm = arc.int(72, 84), fifth = chords("i5"), own = ways(4);
+    const all = words(rules, 7), says = (k) => round(chanted(all[k], letters)).means("speaks"), bpm = arc.int(72, 84), fifth = chords("i5"), own = ways(4);
     const blow = hits({ kick: "X---------------", snare: "--------X-------" }), great = hits({ kick: "X-----X---X-----", clap: "--------X-------" }), still = (bars) => { const over = fifth.loop(4 * bars); return { over, haze: over.with({ tone: "trem" }) }; }, voices = (over) => ({ deep: over.roots(), low: over.roots() });
     const strokes = (k) => (k < 2 ? hits({ floor: "X---------------" }).loop(16) : counted(drummed(says(k - 2)), hits({ tom: "xxXx", floor: "X--X" }), 4)).means("drags");
     /** In the dark behind a word, the one before it. */
     const behind = (k) => inGaps(says(k), join(rest(8), says(k - 1).take(8)));
     // What comes of it: a word read from the right, and what grows out of that.
-    const back = chanted(backwards(all[4]), letters), end = back.events.at(-1), last = back.take(4 * Math.ceil((end.at + end.dur) / 4)).loop(16), comes = born(rand, { term: "tune", line: last }, { tune: last }, { seed, way: doors(arc.fork("comes"), last, mode) }).slice(-2);
+    const last = round(chanted(backwards(all[4]), letters)), comes = born(rand, { term: "tune", line: last }, { tune: last }, { seed, way: doors(arc.fork("comes"), last, mode) }).slice(-2);
     // The longest word that eight bars have room for, said at half its pace: each letter opens a door, and holds it.
-    const slow = (k) => [...all[k]].reduce((sum, c) => sum + 2 * letters[c].long, 0), called = all.findLastIndex((_, k) => slow(k) <= 32), whole = chanted(all[called], letters, 16).fast(1 / 2), way = chorded(whole, opened(arc.fork("doors"), { letters }, mode));
+    const slow = (k) => [...all[k]].reduce((sum, c) => sum + 2 * letters[c].long, 0), called = all.findLastIndex((_, k) => slow(k) <= 32), whole = round(chanted(all[called], letters, 16).fast(1 / 2)), way = chorded(whole, opened(arc.fork("doors"), { letters }, mode));
     return {
       bpm,
       who: {
-        great: drums("machine", { level: -4, room: -5 }), low: reese({ level: -9, open: 500, drive: 3 }), hook: arc.pick(HOOKS.hex)(), called: choir({ level: -4, octave: 4, room: -5 }),
+        great: drums("machine", { level: -4, room: -5 }), low: reese({ level: -9, open: 500, drive: 3 }), hook: arc.pick(HOOKS.hex)(), called: choir({ level: -4, octave: 4, singers: 2, room: -5 }),
         born: arc.pick(() => singer("soprano", { level: -4, octave: 4, room: -7 }), () => saw({ level: -5, octave: 4, room: -5 }), () => viola({ level: -3, octave: 4, room: -5 }), () => theremin({ level: -5, octave: 4, room: -5 }))(),
-        under: arc.pick(() => voice("oh", { choir: true, level: -7, octave: 2, room: -5 }), () => trombone({ level: -6, octave: 2, room: -5 }), () => cello({ level: -5, octave: 2, room: -5 }))(), haze: strings("violin", { level: -15, octave: 5, room: -3 }),
+        under: arc.pick(() => voice("oh", { choir: true, level: -7, octave: 3, room: -5 }), () => trombone({ level: -6, octave: 3, room: -5 }), () => cello({ level: -5, octave: 3, room: -5 }))(), haze: strings("violin", { level: -12, octave: 4, room: -3 }),
       },
       drums: "metal", low: { drive: 2, ring: 3 }, deep: true,
       route: arc.pick("one sign word word all dark? hush opens unsaid sign", "sign one word word all dark? hush opens unsaid sign", "one word sign word all hush opens unsaid sign"),
       scenes: {
-        one: () => ({ name: "one letter", bars: 4, heat: 0.38, sings: "hook", hook: join(chanted(all[0], letters, 8), chanted(all[1], letters, 8)).means("speaks"), ...still(4), pace: [0.9, 1] }),
+        one: () => ({ name: "one letter", bars: 4, heat: 0.38, sings: "hook", hook: join(says(0).take(8), says(1).take(8)), ...still(4), pace: [0.9, 1] }),
         word: (n) => { const pair = [2 + 2 * n, 3 + 2 * n], base = still(8); return { name: `${all[pair[1]].length} letters`, heat: 0.6 + 0.14 * n, sings: "hook", hook: join(pair.map(says)), ...base, drums: join(pair.map(strokes)), under: join(pair.map(behind)), ...(n && { great: blow, ...voices(base.over), haze: null }) }; },
         all: () => { const base = still(4); return { name: `all ${all[6].length}, in one breath`, bars: 4, heat: 0.84, sings: "hook", hook: says(6), ...base, drums: strokes(6), great, ...voices(base.over) }; },
         dark: () => ({ name: "in the dark", bars: 4, heat: 0.38, bare: true, under: says(2).mirror(letters.a.says[0]).octave(1), ...still(4) }),
@@ -229,7 +232,8 @@ const KINDS = {
           const over = join([0, 1, 2].map((i) => doors(arc.fork(`sung ${i}`), seed, mode, { ends: i === 1 ? "open" : "home" })));
           return { name: "the blows have it", bars: 12, heat: 1, bare: true, over, low: low.loop(48), drums: join(struck, stack(struck, top[1].loop(16)), stack(struck, top[2].loop(16))), born: later(join(clean)), haze: later(over.skip(16)), air: join(long("boom", 16), stack(long("boom", 32), long("fall", 32))) };
         },
-        alone: () => ({ name: "and it has no scratch on it", bars: 4, heat: 0.36, bare: true, born: clean[1], over: doors(arc.fork("alone"), clean[1], mode), pace: [0.95, 0.75] }),
+        // The tune as it was, by him who came of its last copy.
+        alone: () => ({ name: "and it has no scratch on it", bars: 4, heat: 0.36, bare: true, born: seed, over: doors(arc.fork("alone"), seed, mode), pace: [0.95, 0.75] }),
       },
       leaves: [own.breath, own.hole, own.alone, rising],
     };
@@ -244,25 +248,27 @@ const KINDS = {
     return {
       bpm, swing: 0.5,
       who: {
-        hook: arc.pick(() => lead({ level: -4, voices: 7, detune: 0.02, open: 3400, room: -9 }), () => stab("hoover", { level: -6, octave: 4, room: -10 }), () => supersaw({ level: -7, octave: 4, detune: 0.5, open: 5000, room: -10 }))(), feet: drums("machine", { level: -4, room: -12 }),
-        wall: supersaw({ level: -13, octave: 3, detune: 0.6, open: 2600, room: -8 }), chop: voice(arc.pick("ah", "oh", "eh"), { level: -7, octave: 4, room: -8 }), haze: haze(arc.pick("warm", "air"), { level: -12, room: -4 }),
+        hook: arc.pick(() => lead({ level: -2, voices: 7, detune: 0.02, open: 3400, room: -9 }), () => stab("hoover", { level: -4, octave: 4, room: -10 }), () => supersaw({ level: -5, octave: 4, detune: 0.5, open: 5000, room: -10 }))(), feet: drums("machine", { level: -1, room: -12 }),
+        wall: supersaw({ level: -11, octave: 3, detune: 0.6, open: 2600, room: -8 }), chop: voice(arc.pick("ah", "oh", "eh"), { level: -7, octave: 4, room: -8 }), haze: haze(arc.pick("warm", "air"), { level: -12, room: -4 }),
       },
       low: { drive: 4, ring: 1.8, grit: 1.4, glide: 0.09 },
       route: arc.pick("home street sign street door hush doors walks sign", "sign home street street door hush doors walks sign", "home street street sign door? hush doors walks sign"),
       scenes: {
         home: () => { const { line, over } = from(0, 1); return { name: "somebody goes home, humming", bars: 4, heat: 0.42, sings: "chop", chop: line, haze: over, over, feet: join(rest(8), feet.loop(8)), sweep: wall(0.18, 0.24) }; },
-        street: (n) => { const k = 1 + 2 * n, { name, line, over } = from(k); return { name, heat: 0.7 + 0.1 * n, sings: "chop", chop: line, over, ...beat(k, n), feet, wall: cut(over), haze: n ? null : over, sweep: wall(0.24 + 0.12 * n, 0.34 + 0.14 * n) }; },
+        street: (n) => { const k = 1 + 2 * n, { name, line, over } = from(k); return { name, heat: 0.62 + 0.1 * n, sings: "chop", chop: line, over, ...beat(k, n), feet, wall: cut(over), haze: n ? null : over, sweep: wall(0.24 + 0.12 * n, 0.34 + 0.14 * n) }; },
         // He stands before it, and has forgotten his.
-        door: () => { const { line, over } = from(5, 1); return { name: "at the door", bars: 4, heat: 0.5, sings: "chop", chop: line.take(4).lasting(16), over, feet: stack(feet, hands).loop(16), wall: cut(over), sweep: wall(0.42, 0.55) }; },
+        door: () => { const { line, over } = from(5, 1); return { name: "at the door", bars: 4, heat: 0.5, bare: true, chop: line.take(4).lasting(16), over, feet: stack(feet, hands).loop(16), wall: cut(over), sweep: wall(0.42, 0.55) }; },
         hush: () => nobody("they have heard him", bpm, "rim"),
-        // It is his: twice as fast. The second time he sings it as slowly as he had it, and it fits.
+        // It is his: twice as fast. The second time he sings it as slowly as he had it, and it fits; the third he walks as he walked, and they dance.
         doors: () => {
-          const over = join([0, 1, 2].map((i) => doors(arc.fork(`doors ${i}`), quick, mode, { each: 2, half: "open", ends: i === 1 ? "open" : "home" }))), low = over.struck("--X---X---X---X-").roots().short(0.8), slow = within(seed, over.slice(16, 32));
+          const over = join([[2, "home"], [2, "open"], [4, "home"]].map(([each, ends], i) => doors(arc.fork(`doors ${i}`), quick, mode, { each, half: "open", ends }))), offs = over.struck("--X---X---X---X-").roots().short(0.8), slow = within(seed, over.slice(16, 32)), walk = low.take(16);
           return {
-            name: "the doors", bars: 12, heat: 1, bare: true, over, hook: join(quick, quick, quick), feet: join(feet.loop(8), stack(feet, hands).loop(39), rest(1)), wall: cut(over), low: join(rest(8), low.skip(8)), chop: join(rest(16), slow, rest(16)), haze: join(rest(32), over.skip(32)), air: stack(long("boom", 48), join(rest(12), long("rise", 4), long("fall", 32))),
+            name: "the doors", bars: 12, heat: 1, bare: true, over, hook: join(quick, quick, quick), feet: join(feet.loop(8), stack(feet, hands).loop(39), rest(1)), wall: cut(over), low: join(rest(8), offs.slice(8, 32), walk), chop: join(rest(16), slow, rest(16)),
+            drums: join(rest(32), stack(kicked(walk), counted(stack(both, top(2)), turn, 4))), haze: join(rest(32), over.skip(32)), air: stack(long("boom", 48), join(rest(12), long("rise", 4), long("fall", 32))),
           };
         },
-        walks: () => { const over = doors(arc.fork("walks"), quick, mode, { each: 2 }); return { name: "now he has it right", bars: 4, heat: 0.38, bare: true, over, chop: quick, feet, wall: cut(over), sweep: wall(0.4, 0.12) }; },
+        // All eight bars of it, at his own pace; half way he is out of hearing of them.
+        walks: () => { const over = doors(arc.fork("walks"), whole, mode, { half: "open" }), near = (line) => line.loop(16).lasting(32); return { name: "now he has it right", heat: 0.38, bare: true, over, chop: whole, feet: near(feet), wall: near(cut(over).take(16)), sweep: wall(0.36, 0.05), pace: [1, 0.9] }; },
       },
       leaves: [own.hole, own.breath, rising],
     };
