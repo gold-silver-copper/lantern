@@ -13,6 +13,7 @@ import { cut } from "./cut.js";
 import { follows, strokes } from "./heavy.js";
 import { Phrase, hits, inBars, join, rest, riff, soundsAt, stack, tape } from "./phrase.js";
 import { random } from "./random.js";
+import { spelled } from "./grow.js";
 import { q } from "./time.js";
 
 const hundredths = (x) => Math.round(x * 100), whole = (x) => Number.isInteger(x) || Math.abs(x - Math.round(x)) < 1e-9;
@@ -72,7 +73,9 @@ const meant = (e) => (e.tape ? "" : `${e.hit ? "" : said(e, "tone", "wob")}${sai
 /** What may be said of all of a line at once: what it means, and the gestures drawn over it. */
 const wordOf = (e) => `${e.means ?? ""} ${e.how ? JSON.stringify(pointsOf(e)) : ""}`;
 const place = (e) => e.degree ?? e.chord?.[0] ?? 0;
-const keyOf = once((p) => `${p.len}: ${plain(p).events.map((e) => `${e.at}+${e.dur} ${e.chord || !e.hit && !e.tape ? `${place(e)}^${e.oct ?? 0}` : ""}${manner(e)}${meant(e)}%${hundredths(e.vel)}`).join(" ")}`);
+/** An event but for when it is, all of it that can be heard. */
+const told = once((e) => `+${e.dur} ${e.chord || !e.hit && !e.tape ? `${place(e)}^${e.oct ?? 0}` : ""}${manner(e)}${meant(e)}%${hundredths(e.vel)}`);
+const keyOf = once((p) => `${p.len}: ${plain(p).events.map((e) => `${e.at}${told(e)}`).join(" ")}`);
 const alike = (a, b) => keyOf(a) === keyOf(b);
 /** The same for two lines of which one is the other higher, louder or otherwise meant. */
 const shapeOf = once((p) => { const { events } = plain(p), [first] = events; return `${p.len}: ${events.map((e) => `${e.at}+${e.dur} ${place(e) - place(first)}^${(e.oct ?? 0) - (first.oct ?? 0)}${manner(e)}`).join(" ")}`; });
@@ -171,8 +174,10 @@ class Hand {
   }
   best(p) {
     if (!p.events.length) return this.node(p, [], () => `rest(${beats(p.len)})`);
-    const ways = [...this.kin(p), ...this.places(p), this.round(p), this.parts(p), this.meant(p), this.straight(p)].filter(Boolean);
-    return ways.length ? ways.reduce((a, b) => (b.cost < a.cost ? b : a)) : this.halved(p);
+    const least = (ways) => ways.filter(Boolean).reduce((a, b) => (a && a.cost <= b.cost ? a : b), null), near = least([...this.kin(p), ...this.places(p)]);
+    // (What is said as shortly as that is not looked for any further.)
+    if (near?.cost < 24) return near;
+    return least([near, this.round(p), this.parts(p), this.meant(p), this.straight(p)]) ?? this.halved(p);
   }
 
   /** Has a line known as one that others may be said by. */
@@ -201,7 +206,7 @@ class Hand {
       return is && this.node(is.line, [found.node], (x) => `${found.code(x)}${back}${is.text}`, `    ${found.code("")}${back}${is.text}`);
     };
     yield known(p);
-    if (notes) {
+    if (notes && p.len >= 2 * this.meter) {
       // (Upside down, about whatever degree puts it there.)
       const mirror = p.mirror(0), found = this.shapes.get(shapeOf(mirror));
       if (found) { const about = (place(events[0]) + place(found.value.events[0])) / 2; yield known(mirror, (x) => x.mirror(about), `.mirror(${about})`); }
@@ -211,10 +216,11 @@ class Hand {
   }
   /** What a hand makes of chords: a rhythm, or one note after another. */
   *overs(p, way, notes) {
-    const { events } = p, { value } = way, chords = value.loop(p.len);
+    const { events } = p, { value } = way, [{ dur }] = events;
+    if (!value.len.is(p.len) || !events.every((e) => e.dur.is(dur))) return;
+    const chords = value.loop(p.len), under = events.map((e) => soundsAt(chords, e.at)?.chord);
+    if (under.includes(undefined)) return;
     const made = (line, text) => { const is = shapeOf(line) === shapeOf(p) ? change(line, p) : null; return is && this.node(is.line, [way], (x) => `${x}${text}${is.text}`); };
-    const [{ dur }] = events, even = events.every((e) => e.dur.is(dur)), under = events.map((e) => soundsAt(chords, e.at)?.chord);
-    if (!even || under.includes(undefined) || !value.len.is(p.len)) return;
     if (events.every((e) => whole(e.at * 4)) && dur <= 1 / 4 && events.every((e, i) => (notes ? e.degree === under[i][0] : `${e.chord}` === `${under[i]}`))) {
       const most = Math.max(...events.map((e) => e.vel)), cells = Array(4 * this.meter * Math.ceil(p.len / this.meter)).fill("-");
       for (const e of events) cells[Math.round(e.at * 4)] = e.vel === most && events.some((o) => o.vel < most) ? "X" : e.vel < most * 0.5 ? "o" : "x";
@@ -239,8 +245,16 @@ class Hand {
   // ---- As parts ----
   /** What each bar is, as a number: 0 is silence. */
   barsOf(p) {
-    if (!this.barred.has(p)) this.barred.set(p, p.bars(this.meter).map((bar) => { if (!bar.events.length) return 0; const key = keyOf(bar); if (!this.bars.has(key)) this.bars.set(key, this.bars.size + 1); return this.bars.get(key); }));
+    if (!this.barred.has(p)) this.barred.set(p, this.barsIn(plain(p)).map((key) => { if (!key) return 0; if (!this.bars.has(key)) this.bars.set(key, this.bars.size + 1); return this.bars.get(key); }));
     return this.barred.get(p);
+  }
+  barsIn(p) {
+    const { meter } = this, n = Math.ceil(p.len / meter), crosses = !whole(p.len / meter) || p.events.some((e) => !e.hit && e.at.plus(e.dur) > meter * (Math.floor(e.at / meter) + 1));
+    if (crosses) return p.bars(meter).map((bar) => (bar.events.length ? keyOf(bar) : ""));
+    // (Where nothing goes over a bar line a bar is its events: that is most of them, and it is asked for all the time.)
+    const bars = Array.from({ length: n }, () => []);
+    for (const e of p.events) { const b = Math.floor(e.at / meter); bars[b]?.push(`${e.at.minus(b * meter)}${told(e)}`); }
+    return bars.map((all) => (all.length ? `${meter}: ${all.join(" ")}` : ""));
   }
   /** As some bars of a line that is known, or as that going round. */
   *places(p) {
@@ -357,7 +371,7 @@ class Hand {
     if (all !== hundredths(usual)) for (const near of [0, 1, -1]) { const k = Math.round(all / usual + near) / 100; if (events.every((e) => !marks(e, usual, k).includes("%"))) tried.push(k); }
     const k = tried[tried.length > 1 ? 1 : 0];
     // (Chords that share a bar need not say how long they are.)
-    const barOf = (at) => Math.floor(at / meter), filled = (bar) => { const own = events.filter((e) => barOf(e.at) === bar); return chord && own.every((e, i) => { const share = q(meter).over(own.length); return e.dur.is(share) && e.at.is(share.times(i).plus(bar * meter)); }); };
+    const barOf = (at) => Math.floor(at / meter), filled = (bar) => { if (!chord) return false; const own = events.filter((e) => barOf(e.at) === bar); return own.every((e, i) => { const share = q(meter).over(own.length); return e.dur.is(share) && e.at.is(share.times(i).plus(bar * meter)); }); };
     const word = (e) => `${head(e)}${octaves(e)}${filled(barOf(e.at)) ? "" : `:${e.dur}`}${marks(e, usual, k)}`;
     const text = barred(events.map((e) => ({ ...e, word: word(e) })), p.len, meter, (dur) => (chord && dur.is(meter) ? "-" : `-:${dur}`)), loud = k === 1 ? "" : `.loud(${k})`;
     let value;
@@ -633,13 +647,15 @@ export function written(song) {
   for (const { node, who, i } of jobs) { node.whole = true; visit(node, who === "over" ? "way" : song.players[who].drums ? (/^(drums|beat)$/.test(who) ? "beat" : `${who}Beat`) : who); }
   const playing = names.filter((who) => jobs.some((job) => job.who === who)), cast = playing.map((who) => [who, player(who, song.players[who])]);
   const called = [...new Set(cast.map(([, text]) => /(\w+)\(/.exec(text)[1]))], fixed = new Set([...TAKEN, ...called]), taken = new Set(fixed);
+  // How a line came to be what it is, where the song knows it: the rule that did it, and the whole of what was done.
+  const grown = new Map((song.book?.lives ?? []).map((x) => ({ ...x, line: x.line.events ? x.line : x.line.line })).filter(({ line }) => line?.events.length).map(({ rule, term, line }) => { const tree = spelled(term); return [shapeOf(line), `${rule.name}${tree.length < 90 ? `: ${tree}` : ""}`]; }));
   const text = (node) => node.name ?? node.code(...node.kids.map(text)), named = [];
   for (const node of order) if (stands(node)) {
     const base = fixed.has(node.who) ? `${node.who}Line` : node.who;
     let name = base;
     for (let k = 2; taken.has(name); k++) name = `${base}${k}`;
-    const code = text(node);
-    taken.add(name); node.name = name; named.push(node); node.said = `const ${name} = ${code};`;
+    const code = text(node), how = node.value?.events.length && grown.get(shapeOf(node.value));
+    taken.add(name); node.name = name; named.push(node); node.said = `${how ? `// ${how}\n` : ""}const ${name} = ${code};`;
   }
 
   const field = (name, value) => (name === value ? name : `${name}: ${value}`);

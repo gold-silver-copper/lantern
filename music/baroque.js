@@ -9,6 +9,7 @@
 import { MOVES, grown, rulebook } from "./grow.js";
 import { Phrase, join } from "./phrase.js";
 import { lined, phrased } from "./counterpoint.js";
+import { ownRules } from "./rules.js";
 import { mod } from "./time.js";
 
 const says = (text) => { const parts = text.split(" ").map((x) => x.split(":").map(Number)); return () => parts.map(([step, long = 1]) => ({ step, long })); };
@@ -136,10 +137,11 @@ export const sayable = ({ rest = true, wide = 10, pace } = {}) => (x) => {
  * what is asked of it besides being `sayable`.
  */
 export function lineage(rand, line, { beats = 8, many = 8, threes = false, stages = [{ rules: threes ? GIGUED : DIMINUTIONS }, { rules: TRANSFORMATIONS }], good = () => 0, ...taste } = {}) {
-  const env = { idea: phrased(line, beats) }, learnt = [], habits = new Map(), books = new Map(stages.map(({ rules }) => [rules, rulebook(rand, rules, { lost: Math.round(rules.length / 5), born: 1, keep: ["forgets"] })]));
+  const env = { idea: phrased(line, beats) }, learnt = [], habits = new Map(), drawn = new Map(stages.map(({ rules }) => [rules, rulebook(rand, rules, { lost: Math.round(rules.length / 5), born: 1, keep: ["forgets"] })]));
+  const books = new Map([...drawn].map(([rules, book]) => [rules, ownRules(rand, rules === TRANSFORMATIONS ? "once it is turned about" : "while it is cut", () => book)]));
   let life = [{ term: "idea", line: env.idea, by: null, step: 0 }];
   stages.forEach(({ rules, pace }, i) => {
-    const born = life.length > 1 ? [{ name: "remembers", from: "?x", to: ["then", "?x", life[1].term] }] : [], said = sayable({ pace, ...taste });
+    const born = life.length > 1 ? [{ name: "remembers", from: "?x", to: ["then", "?x", life[1].term], voice: books.get(rules)[0]?.voice }] : [], said = sayable({ pace, ...taste });
     const next = grown(rand, life.at(-1).term, {
       env, habits, learnt, apart, moves: TURNED, rules: [...books.get(rules), ...born], many: 1 + Math.round((many - life.length) / (stages.length - i)),
       near: [0.05, 0.5], reach: 0.6, falls: 1.6, tries: 32, good: (x) => said(x) + good(x),

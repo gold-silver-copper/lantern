@@ -7,6 +7,7 @@
 
 import { best } from "./compose.js";
 import { BEATEN, MOVES, RULES, grown, joined, made, size, spelled } from "./grow.js";
+import { ownRules } from "./rules.js";
 import { chordAt, hits, join, notes, phrase, rest, soundsAt, stack } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
 import { least, mod, q } from "./time.js";
@@ -272,18 +273,19 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
   // One of them says it and the other answers, sooner or later; some ask at the end, and some know.
   const pair = rand.pick(["trade", "say", ["mouth", "say"], rand.pick(4, 8)], ["ends", "say", ["mouth", "say"], rand.pick(4, 8)], ["trade", ["breathes", "say"], ["mouth", "say"], 4], ["ends", ["trade", "say", ["drawl", "say"], 8], ["mouth", "say"], 8]);
   const first = rand.pick(pair, ["ends", pair, ["mouth", ["ask", "say", rand.pick(5, 7)]], rand.pick(8, 16)], ["ends", pair, ["tell", "say", rand.pick(-12, -7)], 16]);
-  const song = grown(rand.fork("tune"), "tune", { env: { tune }, way, rules: RULES, many: tunes, near: [0.08, 0.5], reach: 0.6, tries: 16, habits });
+  const song = grown(rand.fork("tune"), "tune", { env: { tune }, way, rules: ownRules(rand, "tune", () => RULES), many: tunes, near: [0.08, 0.5], reach: 0.6, tries: 16, habits });
+  const talks = ownRules(rand, "talk", () => TALK), walks = ownRules(rand, "feet", () => TREAD), later = ownRules(rand, "talk, once it has turned about", () => LATER);
   const mouth = { moves: SPEECH, near: [0.04, 0.5], apart: misheard, tries: 14, falls: 1, habits }, foot = { moves: SPEECH, near: [0.05, 0.45], good: nods, apart: stumbled, tries: 9, reach: 0.6, falls: 1, habits };
-  const early = grown(rand.fork("talk"), first, { ...mouth, env, good: telling, rules: TALK, learnt: learnt[0], many: drops + 1, reach: 0.55, most: 16 });
-  const feet = grown(rand.fork("feet"), "beat", { ...foot, env: { beat, word: early[0].line }, rules: taught(TREAD, early), learnt: learnt[1], many: drops + 1, most: 14 });
+  const early = grown(rand.fork("talk"), first, { ...mouth, env, good: telling, rules: talks, learnt: learnt[0], many: drops + 1, reach: 0.55, most: 16 });
+  const feet = grown(rand.fork("feet"), "beat", { ...foot, env: { beat, word: early[0].line }, rules: taught(walks, early), learnt: learnt[1], many: drops + 1, most: 14 });
   // It turns about: the program is rewritten, and so are the rules it is rewritten by.
   // (Out of the other mouth, unless by now that is where it was at first: whichever is further from there.)
   const turned = turnedAbout(early.at(-1).term), other = { ...env, unsaid: SPEECH.back.make({}, say) }, [after] = [env, other].sort((a, b) => { const [x, y] = [a, b].map((e) => misheard(made(turned, { env: e, moves: SPEECH }), early[0].line)); return y - x; });
   // (What the mouth has made its own the feet may do too.)
-  const own = lessons(early, TALK, new Set(Object.keys(SPEECH))), steps = [...lessons(feet, TREAD, BOTH), ...lessons(early, TREAD, BOTH)];
+  const by = (voice, rules) => rules.map((r) => ({ ...r, voice })), own = by("talk", lessons(early, talks, new Set(Object.keys(SPEECH)))), steps = by("feet", [...lessons(feet, walks, BOTH), ...lessons(early, walks, BOTH)]);
   const thrice = (rules) => [...rules, ...rules, ...rules];
-  const late = grown(rand.fork("turned"), turned, { ...mouth, env: after, good: eloquent, rules: [...changed(TALK, habits), ...LATER, ...thrice(own), ...learnt[0]], learnt: learnt[0], many: turns + 1, reach: 0.6, most: 32, tries: 18 });
-  const treads = grown(rand.fork("steps"), feet.at(-1).term, { ...foot, good: dances, env: { beat, word: late[0].line }, rules: [...taught(changed(TREAD, habits), late).filter((r) => !(r.name in EMPTIES)), ...thrice(steps)], learnt: learnt[1], many: turns + 1, most: 26, tries: 12 });
+  const late = grown(rand.fork("turned"), turned, { ...mouth, env: after, good: eloquent, rules: [...changed(talks, habits), ...later, ...thrice(own), ...learnt[0]], learnt: learnt[0], many: turns + 1, reach: 0.6, most: 32, tries: 18 });
+  const treads = grown(rand.fork("steps"), feet.at(-1).term, { ...foot, good: dances, env: { beat, word: late[0].line }, rules: [...taught(changed(walks, habits), late).filter((r) => !(r.name in EMPTIES)), ...thrice(steps)], learnt: learnt[1], many: turns + 1, most: 26, tries: 12 });
   // And home: the sentence it has learnt to make, and in it the word it began with, the right way round and with nothing left out.
   // (Where that has put all of it into one mouth, the other has every second bar.)
   const whole = (t) => (t === "unsaid" ? "say" : !Array.isArray(t) ? t : t[0] === "thin" ? whole(t[1]) : t.map((x, i) => (i ? whole(x) : x)));
@@ -294,7 +296,7 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
   const begun = (life, last, apart) => [{ ...life[0], by: "is turned about", step: apart(last.line, life[0].line) }, ...life.slice(1)];
   const talk = [...early, ...begun(late, early.at(-1), misheard), home], trodden = [...feet, ...begun(treads, feet.at(-1), stumbled)], sub = { say: notes(flat ? "1:2" : "^1:2").with({ m: 0 }).loop(SENTENCE), tune };
   const low = talk.map(({ line }, k) => beneath(made(talk[Math.max(0, k - 1)].term, { env: { ...sub, unsaid: sub.say }, moves: SPEECH }), line, flat));
-  const known = new Set([...TALK, ...TREAD, ...LATER].map((r) => r.name)), last = trodden.at(-1);
+  const known = new Set([...talks, ...walks, ...later].map((r) => r.name)), last = trodden.at(-1);
   return { talk, feet: [...trodden, { ...last, by: null, step: 0 }], low, tunes: song, turn: early.length, home: talk.length - 1, born: [...new Set([...early.slice(1), ...late.slice(1), ...feet.slice(1), ...treads.slice(1)].map((x) => x.by).filter((by) => by && !known.has(by)))] };
 }
 

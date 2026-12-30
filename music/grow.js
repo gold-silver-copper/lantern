@@ -12,6 +12,7 @@
 // fail, only be a bad idea, and which ideas are kept is up to `good`.
 
 import { Phrase, chordAt, join, onto, stack } from "./phrase.js";
+import { lived } from "./rules.js";
 import { mod } from "./time.js";
 
 /** So many beats from the start put last. */
@@ -129,11 +130,11 @@ export function rewritten(rand, term, rule, moves = MOVES) {
 }
 
 /** Rules out of rules: two that followed each other become one; one that can be is turned round. */
-export const joined = (a, b) => ({ name: `${a.name}, and ${b.name}`, both: [a, b], weight: 1.5 });
+export const joined = (a, b) => ({ name: `${a.name}, and ${b.name}`, both: [a, b], weight: 1.5, voice: a.voice });
 const names = (x) => new Set(JSON.stringify(x).match(/\?\w+/g));
 export function undone(rule) {
   if (rule.both || held(rule.from) || JSON.stringify(rule.to).includes("one of") || [...names(rule.from)].some((n) => !names(rule.to).has(n))) return null;
-  return { name: `${rule.name}, undone`, from: rule.to, to: rule.from };
+  return { name: `${rule.name}, undone`, from: rule.to, to: rule.from, voice: rule.voice };
 }
 
 /** Every number that is drawn when a rule is used, drawn now: this one's own. */
@@ -156,7 +157,7 @@ export function rulebook(rand, rules, { lost = 3, bent: many = 3, born = 2, keep
     return { name: `${a.name} and ${b.name}`, from: "?x", to: bent(rand, within(b.to, a.to)), weight: 1.6, kin: "born" };
   });
   const leans = (r) => ({ ...r, weight: (r.weight ?? 1) * rand.between(0.5, 1.6) });
-  return [...spine, ...left.map((r) => leans(own.has(r) ? { ...r, name: `${r.name}, its own way`, to: bent(rand, r.to), kin: "bent" } : r)), ...kids];
+  return [...spine, ...left.map((r) => leans(own.has(r) ? { ...r, name: `${r.name}, its own way`, to: bent(rand, r.to), was: r.to, kin: "bent" } : r)), ...kids];
 }
 
 // ---- How far apart two lines are ----
@@ -186,23 +187,24 @@ export function singable(x) {
 }
 
 /**
- * A line and what becomes of it in `many` steps: `[{ term, line, by, step, far }]`, `by` the
- * rule that did it, `step` how unlike it is to the one before, `far` to the first.
+ * A line and what becomes of it in `many` steps: `[{ term, line, by, rule, step, far }]`, `by` the
+ * name of the rule that did it, `step` how unlike it is to the one before, `far` to the first.
  * `near` is how small and how great a step may be; `reach` how far the last is to be.
  * `good` says how well a line does, `apart` how far two of them are from each other (0 to 1), where
  * more than time and pitch counts: a growl's mouth, a cut's text. `falls` is how much worse than the
  * line it comes from one may do: if nothing better comes to mind it stays as it is. `habits`, a Map from a rule's name to how often it was
  * used, may be one for several voices: what one has done the others are the likelier to do.
  * So may `learnt`, the rules that were born: hand it to another life, or to the same voice's
- * after the turning point, and that begins with what this one found out.
+ * after the turning point, and that begins with what this one found out. What is `quiet` is only tried, and not
+ * written in the song's book.
  */
-export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, falls = Infinity, most = 18, tries = 28, habits = new Map(), learnt = [] }) {
+export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, falls = Infinity, most = 18, tries = 28, habits = new Map(), learnt = [], quiet = false }) {
   const ctx = { env, way, moves }, known = new Map(), first = made(start, ctx, known), life = [{ term: start, line: first, by: null, step: 0, far: 0 }];
   for (let k = 1; k < many; k++) {
     const last = life.at(-1), wants = (reach * k) / (many - 1), was = good(last.line, ctx);
     const all = [...rules, ...learnt];
     let best = null;
-    for (let i = 0; i < tries; i++) {
+    for (let i = 0; i < tries && all.length; i++) {
       const rule = rand.pick(all), term = rewritten(rand, last.term, rule, moves);
       if (!term || size(term) > most) continue;
       const line = made(term, ctx, known), step = apart(line, last.line);
@@ -215,9 +217,10 @@ export function grown(rand, start, { env, way = null, moves = MOVES, rules = RUL
       if (!best || score > best.score) best = { score, term, line, by: rule, step, far };
     }
     // (Nothing near enough was found: it stays as it is, and tries again from there.)
-    if (!best) { life.push({ ...last, by: null, step: 0 }); continue; }
+    if (!best) { life.push({ ...last, by: null, rule: null, step: 0 }); continue; }
     const { score, by, ...next } = best, before = life.at(-1).by && all.find((r) => r.name === life.at(-1).by);
-    life.push({ ...next, by: by.name });
+    life.push({ ...next, by: by.name, rule: by });
+    if (!quiet) lived(rand, life.at(-1));
     habits.set(by.name, (habits.get(by.name) ?? 0) + 1);
     // What it has just learned it may do again, in one breath; and take back.
     for (const more of [before && before !== by && !by.both && !before.both && joined(before, by), undone(by)]) if (more && !all.some((r) => r.name === more.name)) learnt.push(more);
