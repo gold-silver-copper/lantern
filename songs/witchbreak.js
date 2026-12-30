@@ -42,7 +42,7 @@ const bands = [
       take("a. c2. e_ g<. i_ .l mn o_", "X-------x-x-----", "heel home flight copy ash still tear new return", cloud("air", -16), "x-----------x---"),
       take("ab c. .f gh< i. k_ a2. o_", "X---x-------x---", "back home slip copy alone ash still flight new return", veil(2300), "--x-----x-----x-"),
     ] },
-  { name: "salt wire", torn: "bed", grain: 28, kit: "steel", bpm: [86, 88], room: 3.5, hum: -6, hiss: -11, mode: "minor", low: smoke(610),
+  { name: "salt wire", torn: "bed", fitBreak: 0.84, fitTune: 1.26, grain: 28, kit: "steel", bpm: [86, 88], room: 3.5, hum: -6, hiss: -11, mode: "minor", low: smoke(610),
     tune: pluck({ level: 4, octave: 5, echo: -8 }), takes: [
       take("ab c3. ef g. i. k_ m2. op<", "X--x------x-----", "back home chase copy ash still tear new return", blow("brass"), "--x--x----x---x-"),
       take("a2b c_ .f gh ij .l m_ g<.", "X-----x-x-----x-", "chime home slip copy ash flight still new return", veil(3400), "x--x----x--x----"),
@@ -78,7 +78,7 @@ const bands = [
       take("a2. c. ef .h< i_ kl m. o_", "X-----x--x------", "back home copy chase ash still tear return new", mouths("oo"), "---x--------x---"),
       take("ab c_ .f g2. i. k_ m<. o.", "X--x--------x---", "chime home slip copy ash still new alone return chase", frost(), "x--x---x---x----"),
     ] },
-  { name: "rail sparks", torn: "tune", grain: 24, kit: "press", bpm: [85, 88], room: 3.2, hum: -5, hiss: -11, mode: "minor", low: smoke(520),
+  { name: "rail sparks", torn: "tune", fitBreak: 0.84, grain: 24, kit: "press", bpm: [85, 88], room: 3.2, hum: -5, hiss: -11, mode: "minor", low: smoke(520),
     tune: voice("eh", { level: 3, octave: 4, echo: -8 }), takes: [
       take("ab cd e2. g. i_ k<. mn o2.", "X--x--x---x--x--", "chime home chase copy ash still tear new return", blow("organ"), "--x---x---x---x-"),
       take("a_ c3. ef g<. i. kl a2. op", "X---x--x--x-----", "fog home slip copy ash still new flight return", veil(2500), "x----x----x-----"),
@@ -169,7 +169,8 @@ export default function witchbreak(rand) {
     const at = bars * 4, band = play(name, 1, whole.take(at + 4), join(reels, two.take(4)));
     // One knife: keep even the rolls and the backwards grains exactly together.
     const cuts = band.drums.take(at).with({ tape: printOf.events[0].tape });
-    const torn = { ...band, [c.torn]: null, [head]: cuts };
+    const torn = { ...band, drums: band.drums.loud(c.fitBreak ?? 1), [c.torn]: null, [head]: cuts };
+    if (c.fitTune) torn.tune = band.tune.loud(c.fitTune);
     const part = (s, from, to) => ({ ...lines(s, (x) => x.slice(from, to)), bars: (to - from) / 4 });
     const fall = part(torn, at - 4, at);
     return [
