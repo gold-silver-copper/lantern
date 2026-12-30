@@ -11,8 +11,10 @@ import { random } from "../../../music/random.js";
 import { distance, unfolds } from "../../like.js";
 
 const RATE = 48000, NOTES = [48, 57, 66], hz = (m) => 440 * 2 ** ((m - 69) / 12), mono = ([L, R]) => L.map((v, i) => (v + R[i]) / 2);
-const PAIRS = [["bow", "strings"], ["pluck", "throat"], ["breath", "bell"]].map(([by, on]) => [`${by} on ${on}`, (more) => PLAYERS.strange({ by, on, ...more })]);
-const NOT = ["player", "Poly", "drums", "sweeps", "strange", "siren"];
+const PAIRS = [["bow", "strings"], ["pluck", "throat"], ["breath", "bell"], ["breath", "strings"]].map(([by, on]) => [`${by} on ${on}`, (more) => PLAYERS.strange({ by, on, ...more })]);
+const NOT = ["player", "Poly", "drums", "sweeps", "strange", "siren", "haze"];
+/** Who plucks: nobody new may be near them for being plucked. */
+const PLUCKED = ["pluck", "clean", "guitar", "harp", "nylon", "steel", "lute", "oud", "koto", "kora", "kanun", "tambura", "sitar", "tanpura", "harpsichord", "clavinet"];
 const rest = Object.entries(PLAYERS).filter(([name]) => !NOT.includes(name)).map(([name, make]) => [name, name === "guitar" ? () => make("lead") : make]);
 
 /** How rough a held sound is: each two of its partials rub by how near they are (Plomp and Levelt's curve, as Sethares wrote it), by how loud they are; 0 for a pure note. */
@@ -42,7 +44,7 @@ console.log(`players there are: to the nearest other ${spread(1)} dB, rough ${sp
 const PHRASE = [[0, 1.5, 0], [1.5, 0.5, 3], [2, 1, 7], [3, 1, 5], [4, 0.5, 3], [4.5, 0.5, 2], [5, 3, 0], [5, 3, 7], [5, 3, 15]];
 mkdirSync("out", { recursive: true });
 for (const [name, make] of PAIRS) {
-  console.log(`\n${name}: level ${level(make()).toFixed(1)}, rough ${mean(all.get(name).map((x) => x.rough)).toFixed(3)}; nearest ${nearest(name).slice(0, 6).map(([o, d]) => `${o} ${d.toFixed(1)}`).join(", ")}`);
+  console.log(`\n${name}: level ${level(make()).toFixed(1)}, rough ${mean(all.get(name).map((x) => x.rough)).toFixed(3)}; nearest ${nearest(name).slice(0, 6).map(([o, d]) => `${o} ${d.toFixed(1)}`).join(", ")}; of who plucks ${nearest(name).find(([o]) => PLUCKED.includes(o)).map((x) => (x.toFixed ? x.toFixed(1) : x)).join(" ")}`);
   for (const midi of NOTES) {
     const x = mono(heard(make(), [{ midi, n: 2 * RATE, vel: 0.7 }], 8)), l = Array.from({ length: 158 }, (_, i) => loud(x, i * 0.05)), top = Math.max(...l), when = (test) => l.findIndex(test) * 0.05;
     const gone = (by) => (l.findLastIndex((v) => v > top - by) + 1) * 0.05 - 2;
@@ -60,9 +62,10 @@ for (const [name, make] of PAIRS) {
 }
 
 // What songs would be given: each in tune, as loud as anybody, and how far from the others.
-const ones = Array.from({ length: 18 }, (_, i) => invented(random(`judge/${i}`))), kept = ones.map(({ player }) => known(() => player));
+const ones = Array.from({ length: 40 }, (_, i) => invented(random(`judge/${i}`))), kept = ones.map(({ player }) => known(() => player));
 console.log("");
+const middle = (s) => s.sort((a, b) => a - b)[s.length >> 1];
 ones.forEach(({ name, by, on, player }, i) => {
-  const cents = NOTES.map((midi) => off(mono(heard(player, [{ midi, n: 2 * RATE }], 2)), hz(midi), 0.5, 1.9)), next = Math.min(...kept.flatMap((it, j) => (j === i ? [] : [apart(kept[i], it)])));
-  console.log(`${name.padEnd(30)} ${`${by} on ${on}`.padEnd(16)} level ${level(player).toFixed(1)}, ${cents.join(" ")} cents, rough ${mean(kept[i].map((x) => x.rough)).toFixed(3)}, ${next.toFixed(1)} dB from the nearest invented`);
+  const cents = NOTES.map((midi) => off(mono(heard(player, [{ midi, n: 2 * RATE }], 2)), hz(midi), 0.5, 1.9)), far = kept.flatMap((it, j) => (j === i || ones[j].by !== by || ones[j].on !== on ? [] : [apart(kept[i], it)]));
+  console.log(`${name.padEnd(30)} ${`${by} on ${on}`.padEnd(16)} level ${level(player).toFixed(1)}, ${cents.join(" ")} cents, rough ${mean(kept[i].map((x) => x.rough)).toFixed(3)}, dB from its pair's others: nearest ${Math.min(...far).toFixed(1)}, median ${middle(far).toFixed(1)}`);
 });
