@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { notes, random } from "../../music/index.js";
 import { CLOSES, DIMINUTIONS, ENDING, FIGURES, SOONER, TRANSFORMATIONS, TURNED, aged, apart, bridged, chained, lineage, sayable, voyage } from "../../music/baroque.js";
-import { around, ends, friction, lined, meeting, mended, parallels, phrased, sounding, spelt, subject } from "../../music/counterpoint.js";
+import { around, ends, friction, lined, meeting, mended, parallels, phrased, sounding, spelt, subject, unlocked } from "../../music/counterpoint.js";
 import { made, spelled } from "../../music/grow.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import baroque from "../../songs/baroque.js";
@@ -200,6 +200,35 @@ test("all who make its sound are there, early, together, and for most of it", ()
   // Without its lowest player, or with him only at the end, each is found.
   const without = HUNDRED.map((s) => ({ ...s, sections: s.sections.map((x, i) => (i < s.sections.length / 2 ? { ...x, [WHOLE[s.made.kind].low]: null } : x)) }));
   assert.deepEqual(failing((s) => !lacks(s) && "is not found", without), []);
+});
+
+test("where two go in parallel the freest gives way by a note, and who has the tune never", () => {
+  const free = (chord, rank = 0) => ({ rank, chord, lead: 11 }), at = (midis, may) => midis.map((midi, i) => ({ at: i, long: 1, midi, may: may?.[i] ?? null }));
+  const top = at([67, 69, 67]), chords = [free([0, 4, 7]), free([2, 5, 9]), free([0, 4, 7])], inner = at([60, 62, 60], chords);
+  const after = unlocked({ top, inner });
+  assert.equal(parallels(top, inner).length, 2);
+  assert.deepEqual(after.top.map((n) => n.midi), [67, 69, 67]);
+  assert.equal(parallels(after.top, after.inner).length, 0);
+  assert.equal(after.inner.filter((n, i) => n.midi !== inner[i].midi).length, 1);
+  assert.ok(after.inner.every((n, i) => n.midi < after.top[i].midi && Math.abs(n.midi - inner[i].midi) <= 12));
+  // Of two that may the one asked first; and where nobody may, all stays.
+  assert.deepEqual(unlocked({ top: at([67, 69, 67], chords.map((x) => ({ ...x, rank: 1 }))), inner }).top.map((n) => n.midi), [67, 69, 67]);
+  assert.deepEqual(unlocked({ top, inner: at([60, 62, 60]) }).inner.map((n) => n.midi), [60, 62, 60]);
+});
+
+/** Parallels as they are heard in a song, and not the one sixteenth off the beat that goes by within a run or a shake. */
+function locked({ n, score: s }) {
+  const beat = (f) => { let b = 0; while (b + 1 < s.at.length - 1 && s.at[b + 1] <= f + 400) b++; return Math.round(12 * s.meter * (b + (f - s.at[b]) / (s.at[b + 1] - s.at[b]))) / 12; };
+  const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: e.midi })));
+  return lines.flatMap((a, i) => lines.slice(i + 1).flatMap((b, k) => {
+    const all = parallels(a, b), passes = (t) => Math.abs(t - Math.round(t)) > 1e-6 && Math.min(sounding(a, t).long, sounding(b, t).long) <= 0.26 && all.every((o) => o === t || Math.abs(o - t) > 1);
+    return all.filter((t) => !passes(t)).map((t) => `${n}, ${s.kind}, "${s.sections.findLast((x) => x.bar * s.meter <= t + 1e-6).name}", beat ${(t + 1).toFixed(2)}: ${s.players[i]} and ${s.players[i + 1 + k]}, ${sounding(a, t).midi}/${sounding(b, t).midi}`);
+  }));
+}
+test("voices hardly ever go in parallel, seams and all", () => {
+  const songs = HUNDRED.filter((s) => s.made.kind !== "concerto"), left = songs.flatMap(locked);
+  console.log(`${left.length} in ${songs.length} pieces:\n${left.join("\n")}`);
+  assert.ok(left.length <= 0.3 * songs.length, `${left.length} in ${songs.length} pieces:\n${left.join("\n")}`);
 });
 
 test("a hundred songs end in a hundred places, clean, and are written soon", () => {
