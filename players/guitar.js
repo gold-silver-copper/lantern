@@ -474,8 +474,8 @@ export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) =
           const [string, ...others] = t.strings, { hand } = t;
           if (first) {
             t.late.length = 0; for (const s of others) if (s.on) s.hand(0.9, 0.05);
-            t.depth = (e.bend || 0) * (1 + 0.03 * hand.next()); t.phase = hand.next();
-            t.start = 0.12 + 0.03 * hand.next(); t.over = 0.7 + 0.08 * hand.next();
+            t.offset = 0.03 * hand.next(); t.phase = hand.next();
+            t.start = 0.12 + 0.03 * hand.next(); t.over = Math.min(0.84 - t.start, 0.7 + 0.08 * hand.next());
           }
           if (slid && string.on) t.slide(string, e);
           else if (!hold.every) {
@@ -507,7 +507,9 @@ export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) =
           }
           t.late.length = pending;
           const sway = wide ? rocked(s, wide, squeal ? 6.4 : 5.2, t.phase) : 1;
-          const pull = t.depth ? bent(t.depth, smooth(clamp((x - t.start) / t.over, 0, 1))) * along : along;
+          // The hand can overshoot, but it comes to rest on the note asked for.
+          const travel = smooth(clamp((x - t.start) / t.over, 0, 1));
+          const pull = bent(e.bend, travel * (1 + t.offset * Math.min(1, (1 - travel) * 8))) * along;
           for (const string of t.strings) if (string.on) string.move(m, 0.03, pull, sway);
           t.play(m, held);
           if (sings && left > 0 && t.strings[0].on) t.feed(t.strings[0], sings, m);
