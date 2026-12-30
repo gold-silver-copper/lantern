@@ -57,7 +57,7 @@ test("who waits begins with the tune, comes higher, and is silent before it is o
   for (let n = 0; n < 40; n++) for (const meter of [3, 4]) {
     const tune = air(random(`wait/${n}`), { meter }), { way, tune: said, root } = standing(tune, { mode: "minor", meter, hush: 2 });
     for (const x of [way, said, root]) { assert.ok(x.len.is(4 * meter)); assert.ok(x.events.every((e) => e.at.plus(e.dur) <= 4 * meter - 2)); }
-    const half = (k) => said.slices(2)[k].events.map((e) => e.degree), mean = (d) => d.reduce((a, b) => a + b, 0) / d.length;
-    assert.ok(mean(half(1)) > mean(half(0)), `${n}`);
+    const begins = said.bars(meter).map((bar) => bar.events[0].degree);
+    assert.ok(begins.every((d, i) => !i || d >= begins[i - 1]) && begins.at(-1) > begins[0], `${n}: ${begins}`);
   }
 });
