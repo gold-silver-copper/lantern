@@ -67,17 +67,21 @@ test("no note is said twice alike, and the same song is the same twice", () => {
 });
 
 test("a song's own instrument is the same for its seed, another for others, and can be played whatever it is", () => {
-  const one = (i) => invented(random(`song/${i}`)), midis = [45, 58, 71], names = new Set();
+  const one = (i) => invented(random(`song/${i}`)), midis = [45, 58, 71], names = new Set(), wrong = [];
   for (let i = 0; i < 32; i++) {
-    const { name, player } = one(i), x = mono(heard(player, [{ midi: midis[i % 3], n: 2 * RATE }], 8.5)), c = off(x, hz(midis[i % 3]), 0.5, 1.9), l = 20 * Math.log10(rms(x, 0.2, 1.9)) + player.trim;
+    const { name, by, player } = one(i), midi = midis[i % 3], x = mono(heard(player, [{ midi, n: 2 * RATE }], 8.5)), low = mono(heard(player, [{ midi: 48, n: 2 * RATE }], 2));
+    // (What is plucked is loud at once and then dies away; what is blown or bowed has to come first.)
+    const [from, to] = by === "pluck" ? [0, 0.6] : [0.2, 1.9], cents = off(x, hz(midi), 0.5, 1.9), under = off(low, hz(48), 0.5, 1.9), l = 20 * Math.log10(rms(x, from, to)) + player.trim, after = rms(x, 7.5, 8.5);
+    const no = (fails, what) => fails && wrong.push(`${name} (song/${i}, by ${by}) ${what}`);
     names.add(name);
-    assert.ok(Math.abs(c) <= 5, `${name} is ${c} cents off`);
-    const low = off(mono(heard(player, [{ midi: 48, n: 2 * RATE }], 2)), hz(48), 0.5, 1.9);
-    assert.ok(Math.abs(low) <= 5, `${name} is ${low} cents off at 48`);
-    assert.ok(l > -24 && l < -8, `${name}: ${l} dB`);
-    assert.ok(rms(x, 7.5, 8.5) < 1e-4, `${name} still sounds`);
+    no(!(Math.abs(cents) <= 5), `is ${cents} cents off at ${midi}`);
+    no(!(Math.abs(under) <= 5), `is ${under} cents off at 48`);
+    no(!(l > -24 && l < -8), `is at ${l.toFixed(1)} dB at ${midi}`);
+    no(!(after < 1e-4), `still sounds: ${after}`);
     if (i < 3) { const again = one(i); assert.equal(again.name, name); assert.deepEqual(mono(heard(again.player, [{ midi: 57 }], 1)), mono(heard(player, [{ midi: 57 }], 1))); }
   }
+  // (All of them told at once.)
+  assert.deepEqual(wrong, [], wrong.join("; "));
   assert.ok(names.size > 22, [...names].join(", "));
   // Who asks for one draws nothing else differently.
   const [a, b] = [random("x"), random("x")];
