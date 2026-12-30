@@ -3,11 +3,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { String_, bass, clean, guitar } from "../../players/guitar.js";
 import * as plucked from "../../players/plucked.js";
+import { level } from "../level.js";
+import { AMPS, STROKES, apart, between, strummed } from "../lab/heavy-sounds.js";
 
 const RATE = 48000, hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 const { harp, nylon, steel, lute, oud, koto, kora, kanun, tambura, sitar, tanpura } = plucked;
 const BOXES = { harp, nylon, steel, lute, oud, koto, kora, kanun, tambura, sitar, tanpura };
-const KINDS = ["thall", "wall", "black", "doom", "crunch", "lead"];
+const KINDS = ["thall", "wall", "black", "doom", "crunch", ...AMPS.now, "lead"];
 const AMPED = Object.fromEntries(KINDS.map((k) => [k, (strip) => guitar(k, strip)]));
 const ALL = { ...BOXES, ...AMPED, bass, clean };
 /** Events (`at` and `long` in seconds) as a player plays them, dry. */
@@ -66,7 +68,7 @@ test("every instrument is in tune, sound, and silent when it is done", () => {
 });
 
 test("a riff that stops is silent in 15 ms", () => {
-  for (const kind of ["thall", "wall"]) for (const mute of [false, true]) {
+  for (const kind of ["thall", "wall", "hollow", "chug"]) for (const mute of [false, true]) {
     const x = mono(play(guitar(kind), [{ midi: 28, long: 0.4, mute }], 1));
     const fall = db(rms(x, 0.415, 0.43)) - db(rms(x, 0.02, mute ? 0.08 : 0.4));
     assert.ok(fall < -60, `${kind}${mute ? ", muted" : ""}: ${fall.toFixed(0)} dB after 15 ms`);
@@ -74,7 +76,7 @@ test("a riff that stops is silent in 15 ms", () => {
 });
 
 test("an open low string holds for four seconds and its weight never drops out", () => {
-  for (const kind of ["thall", "wall", "doom", "crunch"]) {
+  for (const kind of ["thall", "wall", "doom", "crunch", "hollow", "fuzz", "chug"]) {
     // (Of both sides, not of their sum: two players in mono take from each other, real ones too.)
     const both = play(guitar(kind), [{ midi: 28, long: 4 }], 4), all = Array.from({ length: 12 }, (_, i) => db(Math.hypot(...both.map((x) => rms(x, 0.1 + i * 0.3, 0.1 + i * 0.3 + 0.2)))));
     // (Its partials beat against each other, and with less mud under them one hears that they do: some six decibels.)
@@ -111,7 +113,7 @@ test("the same note again is not the same sound, and the same song is", () => {
 });
 
 test("a tremolo is as many strokes as it is asked, unlike, the first of a beat leant on", () => {
-  for (const [kind, wob, bpm] of [["black", 4, 200], ["black", 4, 150], ["black", 3, 180]]) {
+  for (const [kind, wob, bpm] of [["black", 4, 200], ["black", 4, 150], ["black", 3, 180], ["cold", 4, 200], ["hollow", 4, 160], ["ember", 4, 150]]) {
     const x = mono(play(guitar(kind, { pan: -0.7 }), [{ midi: 52, long: 2.4, tone: "tremolo", wob }], 2.5, bpm));
     // Before each stroke the pick lies on the string: a gap, in dB, every so often.
     const step = 144, e = Array.from({ length: Math.floor((2.4 * RATE) / step) - 1 }, (_, k) => { let s = 0; for (let i = Math.max(1, k * step); i < (k + 2) * step; i++) s += (x[i] - x[i - 1]) ** 2; return db(Math.sqrt(s / step) + 1e-4); });
@@ -155,7 +157,7 @@ test("a hand does what it is asked: darker over the neck, dead under the palm, r
     assert.ok(at({ rings: 1 }, 1.1, 1.2) > at({}, 1.1, 1.2) + 6, `${name} is left ringing`);
   }
   // A palm is heard through any amp, and what is left ringing holds the gate open a while.
-  for (const kind of ["thall", "black"]) {
+  for (const kind of ["thall", "black", ...AMPS.now]) {
     const [palm, own, lets] = [-1, 0, 1].map((v) => asked(guitar(kind), 40, { rings: v }));
     assert.ok(bright(palm, 0.1, 0.4) < 0.9 * bright(own, 0.1, 0.4), `${kind} is no darker under the palm`);
     assert.ok(db(rms(lets, 1.1, 1.2)) > db(rms(own, 1.1, 1.2)) + 6 && db(rms(lets, 1.6, 2)) < -80, `${kind} rings on, and stops`);
@@ -168,13 +170,33 @@ test("a hand does what it is asked: darker over the neck, dead under the palm, r
   }
 });
 
+test("the amps are as loud as each other, and no two are one", () => {
+  const not = AMPS.now.flatMap((kind) => { const is = level(guitar(kind)); return Math.abs(is + 17) < 1.5 ? [] : [`${kind} is at ${is.toFixed(1)} dB, not -17`]; });
+  const all = [...AMPS.old, ...AMPS.now], each = all.map((kind) => Object.keys(STROKES).map((how) => strummed(kind, how)));
+  for (let i = AMPS.old.length; i < all.length; i++) for (let k = 0; k < i; k++) {
+    const far = each[i].map((it, j) => apart(it, each[k][j]).spectrum), mean = far.reduce((a, b) => a + b) / far.length;
+    if (mean < 2.5) not.push(`${all[i]} and ${all[k]} are ${mean.toFixed(1)} dB apart`);
+  }
+  assert.deepEqual(not, []);
+});
+
+test("a chug is shorter under the palm, ember keeps a third apart, cold has no needle", () => {
+  const [chug, thall] = ["chug", "thall"].map((kind) => strummed(kind, "palm mute").short);
+  assert.ok(chug < 0.85 * thall, `muted, chug lasts ${chug.toFixed(3)} s and thall ${thall.toFixed(3)}`);
+  const [ember, wall] = ["ember", "wall"].map(between);
+  assert.ok(ember < wall - 3, `between two notes ember tears ${ember.toFixed(1)} dB, wall ${wall.toFixed(1)}`);
+  // (Of all of it, what lies from 2 to 8 kHz.)
+  const [cold, black] = ["cold", "black"].map((kind) => { const { bands } = strummed(kind, "power chord"); return db(Math.sqrt(10 ** (bands[6] / 10) + 10 ** (bands[7] / 10))); });
+  assert.ok(cold < black - 1, `cold has ${cold.toFixed(1)} dB there, black ${black.toFixed(1)}`);
+});
+
 test("crunch cleans up under a soft hand", () => {
   const [soft, hard] = [0.15, 1].map((vel) => mono(play(guitar("crunch"), [{ midi: 40, vel }], 1)));
   assert.ok(db(rms(hard, 0.05, 0.5)) > db(rms(soft, 0.05, 0.5)) + 4 && bright(hard, 0.05, 0.5) > 1.2 * bright(soft, 0.05, 0.5), `${bright(soft, 0.05, 0.5).toFixed(0)} Hz soft, ${bright(hard, 0.05, 0.5).toFixed(0)} hard`);
 });
 
 test("a bend gets where it is sent, in tune", () => {
-  for (const [kind, midi, bend] of [["lead", 64, 2], ["thall", 40, -5], ["bass", 40, -5], ["sitar", 60, 3]]) {
+  for (const [kind, midi, bend] of [["lead", 64, 2], ["thall", 40, -5], ...AMPS.now.map((kind) => [kind, 40, -5]), ["bass", 40, -5], ["sitar", 60, 3]]) {
     const x = mono(play(ALL[kind](kind === "lead" ? { rig: { sways: 0 } } : {}), [{ midi, long: 1.6, bend }], 1.6));
     const cents = off(x, hz(midi + bend), 1.36, 1.58);
     assert.ok(Math.abs(cents) <= 10, `${kind}: ${cents} cents from the note it is bent to`);
