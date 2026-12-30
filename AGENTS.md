@@ -18,6 +18,7 @@ No runtime dependency, no build step, no framework, no WASM.
       seen,                       // optional { pitch, mouth }: what a page may show
       ready(events) {},           // optional: all its events, before the first
       note(event) {},             // now
+      resume(event, elapsed) {},  // optional: a tape's, so many frames in
       run(L, R, from, to) {},     // adds to both
     }), { octave: 5, level: -5, trim: 3, room: -14, ...strip });
 

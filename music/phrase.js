@@ -4,7 +4,7 @@
 //   notes`5:3 4:1 | 3:2 1:2`       degrees of the key and their beats
 //   hits({ kick: "x---x---" })     a sixteenth a character
 //   chords`i VI | iv v`            the bar shared among its chords
-//   tape(beat, kit)                a beat as one recording, to be cut
+//   tape(beat, kit)                a beat as one recording, to be cut; or tape(line, player)
 //
 // An event keeps `src`, the place in the text that wrote it, through every
 // change: that is how a page lights what sounds.
@@ -376,11 +376,15 @@ export function hits(rows, step = 1 / 4, own = {}) {
 }
 
 /**
- * A beat played by a kit and recorded: one event to be cut, turned round and
- * sped up. Recorded at `bpm`, it is played as fast as the song is, and as high.
+ * A beat played by a kit, or a line by any player, and recorded: one event to be cut, turned round and
+ * sped up. Recorded at `bpm`, it is played as fast as the song is, and as high. A line has its pitches from the
+ * `key` (the section's, if none is said) and from the chords it is `over`.
  */
-export function tape(beat, kit, { bpm = null, worn = 0.4, room = 0.3 } = {}) {
-  const reel = Object.freeze({ beat: beat.plain(), kit, bpm, worn: near(worn, 100), room: near(room, 100) });
+export function tape(line, who, { bpm = null, worn = 0.4, room = 0.3, over = null, key = null } = {}) {
+  const beat = line.plain(), how = { bpm, worn: near(worn, 100), room: near(room, 100) };
+  if (beat.events.some((e) => e.tape)) throw new TypeError("a tape is of a line that is played, not of another tape");
+  if (typeof who === "string" ? over || key : typeof who?.make !== "function" || !(beat.len > 0) || !(over === null || over instanceof Phrase)) throw new TypeError("a tape is of a beat by a kit, tape(beat, \"break\"), or of a line by a player, tape(line, cello(), { over: chords })");
+  const reel = Object.freeze({ beat, ...(typeof who === "string" ? { kit: who } : { player: who, over: over?.plain() ?? null, key }), ...how });
   return new Phrase([{ at: ZERO, dur: beat.len, tape: reel, from: 0, rate: 1, rev: false, vel: 1 }], beat.len);
 }
 

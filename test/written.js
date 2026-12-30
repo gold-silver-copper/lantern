@@ -11,7 +11,7 @@ const ROOT = new URL("../", import.meta.url).href;
 export const read = async (text) => write((await import(`data:text/javascript,${encodeURIComponent(text.replaceAll('from "../', `from "${ROOT}`))}`)).default, "no chance");
 export const of = async (genre, n) => write((await import(`../songs/${genre}.js`)).default, `${genre}/${n}`);
 
-const reel = ({ beat, ...how }) => JSON.stringify([how, String(beat.len), beat.events.map(({ at, dur, hit, vel, rate = 1 }) => [`${at}`, `${dur}`, hit, vel, rate])]);
+const reel = ({ beat, kit, bpm, worn, room, print, player }) => (player ? print : JSON.stringify([kit, bpm, worn, room, String(beat.len), beat.events.map(({ at, dur, hit, vel, rate = 1 }) => [`${at}`, `${dur}`, hit, vel, rate])]));
 const reels = new WeakMap(), known = (tape) => { if (!reels.has(tape)) reels.set(tape, reel(tape)); return reels.get(tape); };
 /** An event as it is heard: who plays by name, no place in a text, and nothing that says no. */
 const heard = (score, { p, src, tape, ...e }) => JSON.stringify(Object.entries({ ...e, who: score.players[p], tape: tape && known(tape), rate: e.rate ?? 1 }).filter(([, x]) => x !== undefined && x !== false && x !== 0).sort(([a], [b]) => (a < b ? -1 : 1)));
