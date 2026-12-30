@@ -62,7 +62,7 @@ const CHARACTERS = [
     bass: sub808({ drive: 1.2, ring: 1.4, grit: 0.35, duck: 0.8 }), pulse: notes("^1:5/2 -:3/2 | -:3/2 ^1:2 -:1/2"),
     bed: epiano({ octave: 4, level: -10, room: -22 }), play: gate("--x------------- --------x-----o-"),
     hook: witch({ level: -2, octave: 4, room: -24, echo: -28 }), born: musicbox({ level: -6, octave: 5, room: -18 }) },
-  { name: "red balloons", kind: "rave", kit: "heavy", bpm: [60, 64], route: "seed copy copy turn doors born both sign", wait: { low: 4 }, air: true,
+  { name: "red balloons", kind: "rave", kit: "heavy", softly: { start: 0.55, hum: 0.6 }, bpm: [60, 64], route: "seed copy copy turn doors born both sign", wait: { low: 4 }, air: true,
     ...beat({ kick: "X---X---X---X--- X---X---X--x--x-", snare: "--------X-------", clap: "--------X------- --------X-----o-" }, { hat: "XooxooXooxoo XooxooXoox33" }, 1 / 3, 1 / 4),
     bass: reese({ open: 720, drive: 3.2, duck: 0.9 }), pulse: notes("^1:4 | ^1:3~ ^5:1"),
     bed: supersaw({ level: -12, octave: 4, detune: 0.65, open: 2700, duck: 0.65 }),
