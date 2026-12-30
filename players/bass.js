@@ -185,7 +185,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
       t = 0;
       [left, long, vel, wob, hot, bend, tied] = [e.n, e.n, e.hard ? Math.min(1, e.vel * 1.1) : e.vel, e.wob ?? 0, e.heat, e.bend ?? 0, !!e.slide];
       way = GOES[e.tone] ?? usual; how = e.how ?? {}; ahead = 0;
-      start = e.f ?? 0; first = clock.at(start).beat;
+      start = e.f ?? 0; first = clock.at(e.began ?? start).beat;
       seen.pitch = e.midi;
     },
     run(L, R, from, end) {

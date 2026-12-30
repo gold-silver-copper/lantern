@@ -8,6 +8,8 @@ import { Biquad, Echo, Floor, Room, Svf, clamp, db, keep, soft } from "../player
 export const BLOCK = 128;
 /** Seconds played unheard before a place that is gone to, so that it rings. (A slow machine is asked for fewer.) */
 const BEFORE = 3;
+/** Seconds of running strokes to reconstruct per strip. The longest rises are 16 beats (under 18 s at thall’s 56 bpm); 32-beat falls sound for 4 s. */
+const REPLAY = 32;
 /** The highest a sample goes. */
 const CEILING = db(-2.2);
 
@@ -68,7 +70,7 @@ const WIDE = TRACE * (BLOCK / THIN);
 /** One player at the desk: his instrument, what he has yet to play, and how his strip stands. */
 class Strip {
   constructor(name, p, of, { rate, bpm, clock, events, sections }) {
-    Object.assign(this, { name, p, of, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, until: 0, quiet: 1e9 });
+    Object.assign(this, { name, p, of, perBeat: (60 / bpm) * rate, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, until: 0, quiet: 1e9 });
     const gain = db(of.level + of.trim), filters = (f) => [new Svf(rate, f), new Svf(rate, f)];
     this.left = gain * Math.min(1, 1 - of.pan); this.right = gain * Math.min(1, 1 + of.pan);
     this.room = of.room > -50 ? db(of.room) : 0; this.echo = of.echo > -50 ? db(of.echo) : 0;
@@ -77,12 +79,34 @@ class Strip {
     this.squeeze = keep(0.0015, rate); this.ease = keep(0.09, rate); this.rate = rate;
   }
 
-  /** Has a note played. (It may take its time to be heard.) */
-  strike(e) { this.inst.note(e); this.until = Math.max(this.until, e.f + e.n); this.quiet = 0; }
+  /** Has a note played. A tape head can jump straight to the frame heard. */
+  strike(e, elapsed = 0) {
+    if (!elapsed) this.inst.note(e);
+    else if (this.inst.resume) this.inst.resume(e, elapsed);
+    else {
+      const from = e.from + (e.rev ? 0 : elapsed * e.rate / this.perBeat / (e.slow ?? 1));
+      this.inst.note({ ...e, from, f: e.f + elapsed, n: e.n - elapsed });
+    }
+    this.until = Math.max(this.until, e.f + e.n); this.quiet = 0;
+  }
 
-  /** Goes to a frame: what is held into it is struck there. */
-  seek(at) {
-    for (let e; (e = this.events[this.next])?.f < at; this.next++) if (!e.hit && !e.tape && e.f + e.n > at) this.strike({ ...part(e, (at - e.f) / e.n, 1), n: e.f + e.n - at, f: at });
+  /** Rebuild only the strokes still going, yielding to the worker every few blocks. */
+  *seek(at, L, R) {
+    const held = [], strokes = [];
+    for (let e; (e = this.events[this.next])?.f < at; this.next++) {
+      if (e.f + e.n > at) (e.hit ? strokes : held).push(e);
+    }
+    let frame = Math.max(strokes[0]?.f ?? at, at - REPLAY * this.rate), blocks = 0, next = 0;
+    while (frame < at) {
+      while (strokes[next]?.f <= frame) this.strike(strokes[next++]);
+      const n = Math.min(BLOCK, (strokes[next]?.f ?? at) - frame);
+      L.fill(0); R.fill(0); this.inst.run(L, R, 0, n); frame += n;
+      if (++blocks % 16 === 0) yield;
+    }
+    for (const e of held) {
+      if (e.tape) this.strike(e, at - e.f);
+      else this.strike({ ...part(e, (at - e.f) / e.n, 1), n: e.f + e.n - at, f: at, began: e.f });
+    }
   }
 
   /** The block that begins at a frame, into `L` and `R`. False if there is nothing in it. */
@@ -146,7 +170,7 @@ export class Renderer {
     // What is `first` takes long, and is made before that; the rest when there is time, or as it is struck.
     const jobs = this.strips.flatMap((s) => s.inst.ready?.(s.events, start - before * rate) ?? []).sort((a, b) => a.at - b.at);
     this.first = jobs.filter((j) => j.first); this.later = jobs.filter((j) => !j.first);
-    for (const s of this.strips) s.seek(this.at);
+    this.enter = this.seek();
     this.scope = new Int8Array(players.length * WIDE);
     this.reverb = new Room(rate, m.room ?? 2.2, m.dark ?? 0.4, m.size ?? 1.1, this.at);
     this.echoes = new Echo(rate, (60 / bpm) * (m.echo ?? 0.75), m.again ?? 0.42);
@@ -161,6 +185,11 @@ export class Renderer {
     this.position = start;
   }
 
+  *seek() {
+    for (const strip of this.strips) yield* strip.seek(this.at, this.sl, this.sr);
+    this.enter = null;
+  }
+
   /** Whether something has to be made before the next `n` frames are played. */
   due(n) { return this.first[0]?.at < this.at + n + BLOCK; }
   /** Does a little of what will be needed, the soonest first; `now` only what cannot wait. Whether there was any. */
@@ -172,6 +201,7 @@ export class Renderer {
   }
   /** Plays a little of what is not heard, before the place it begins at. Whether there was any. */
   warm() {
+    if (this.enter && !this.enter.next().done) return true;
     if (this.have || this.skip < BLOCK) return false;
     for (let i = 0; i < 16 && this.skip >= BLOCK; i++) { this.block(); this.skip -= BLOCK; }
     return true;
@@ -197,6 +227,7 @@ export class Renderer {
   }
 
   block() {
+    while (this.enter) this.enter.next();
     const { L, R, rl, rr, el, er, struck, duck, strips } = this;
     for (const b of [L, R, rl, rr, el, er, struck]) b.fill(0);
     // The drums first: the others make way for them.

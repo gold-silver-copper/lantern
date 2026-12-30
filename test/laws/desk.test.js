@@ -3,9 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Renderer } from "../../engine/render.js";
 import { perform, song } from "../../music/song.js";
-import { notes, stack } from "../../music/phrase.js";
+import { hits, notes, stack, tape } from "../../music/phrase.js";
 import { Poly, player } from "../../players/dsp.js";
 import { reese, wobble } from "../../players/bass.js";
+import { drums, sweeps } from "../../players/index.js";
 
 const rate = 48000;
 const one = (x, line, section = {}) => song({ players: { x } }, function* () { yield { bars: 1, x: line, ...section }; });
@@ -94,4 +95,24 @@ test("stolen voices taper together, even across a block boundary", () => {
     assert.ok(Math.abs(L[i] - L[i - 1]) < 0.04);
     assert.ok(R[i] === -L[i]);
   }
+});
+
+test("a jump into a rise or tape hears its middle, not its attack", () => {
+  const beat = hits({ kick: "---x-----x--" }, 1), reel = tape(beat, "break", { worn: 0, room: 0 });
+  for (const [x, line] of [[drums(), reel], [drums(), reel.reverse()], [sweeps(), hits({ rise: "x" }, 12)]]) {
+    const made = one({ ...x, room: -60 }, line, { bars: 3 }), start = 4 * rate;
+    const full = desk(made), jump = desk(made, start), skip = new Float32Array(start);
+    full.fill(skip, new Float32Array(start));
+    const a = new Float32Array(rate), b = new Float32Array(rate);
+    full.fill(a, new Float32Array(rate)); jump.fill(b, new Float32Array(rate));
+    assert.ok(peak(a) > 0.001);
+    assert.ok(peak(a.map((y, i) => y - b[i])) < 0.001);
+  }
+});
+
+test("a held wobble keeps its place in the turn after a jump", () => {
+  const made = one(wobble(), notes`1:4*1`, { pace: 0.5 });
+  const d = new Renderer(perform(made), made, rate / 2, null, 0);
+  for (let i = 0; i < 8; i++) d.block();
+  assert.ok(d.strips[0].inst.seen.mouth > 0.9);
 });
