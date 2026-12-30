@@ -206,12 +206,6 @@ const dances = once((x) => nods(x) - 0.15 * over(14, x.events.length / 4) - 0.8 
 
 // ---- Feet, and what is under them ----
 
-/** Two bars of feet: the one and the snare are given, and the rest of the kicks look for a place between them. */
-export function tread(rand, { busy = 0.25, top = rand.pick(2, 2, 4, 3) }) {
-  const bar = () => best(16, () => [0, ...[3, 5, 6, 7, 10, 11, 13, 14].filter(() => rand.chance(busy))], (x) => -Math.abs(x.length - 1 - 6 * busy) - 2 * x.filter((k, i) => x[i + 1] - k === 1).length + (x.some((k) => k > 8) ? 0.5 : 0));
-  const row = (at) => Array.from({ length: 16 }, (_, i) => (at.includes(i) ? (i ? "x" : "X") : "-")).join(""), hat = Array.from({ length: 16 }, (_, i) => (i % top === 0 ? "x" : rand.chance(0.2) ? "o" : "-")).join("");
-  return hits({ kick: `${row(bar())} ${row(bar())}`, snare: "--------X-------", hat }).loop(SENTENCE);
-}
 /** The last two beats before everything begins again: hands that hurry down the kit. */
 export function fill(rand) {
   const strokes = Array.from({ length: 8 }, (_, i) => (rand.chance(0.35 + 0.08 * i) ? rand.pick("snare", "snare", i < 4 ? "tom" : "floor") : null));
@@ -309,3 +303,5 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
 export const rootless = (way) => way.map((e) => { const [root, ...left] = e.chord; return left.length < 3 ? e : { ...e, chord: left[2] - root === 8 ? [4, 6, 8].map((up) => root + up) : left }; });
 /** A tune for a sub, high enough that nothing of it is under home; it slides from each note to the one that touches it. */
 export const sunk = (tune) => { const up = 7 * Math.max(0, Math.ceil((1 - Math.min(...tune.events.map((e) => e.degree))) / 7)); return tune.map(({ at, dur, src, degree }, i, all) => ({ at, dur, src, degree: degree + up, vel: 0.9, ...(all[i + 1]?.at.is(at.plus(dur)) && { slide: true }) })); };
+/** A sub that is one with the kick: struck with it, and held for two beats at the most. */
+export const stamped = (feet, flat) => phrase(feet.only("kick").events.filter((e, i, all) => !i || e.at > all[i - 1].at).map(({ at, src }, i, all) => ({ at, dur: least(q(2), (all[i + 1]?.at ?? feet.len).minus(at)), src, degree: 1, ...(!flat && { over: true }), vel: 0.85 })), feet.len);

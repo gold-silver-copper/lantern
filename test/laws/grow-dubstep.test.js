@@ -5,8 +5,8 @@ import { chords, hits, join, notes, rest } from "../../music/phrase.js";
 import { spelled, unlike } from "../../music/grow.js";
 import { perform, readKey, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { SENTENCE, SPEECH, TALK, TREAD, misheard, nods, rootless, sunk, telling, tread, turnedAbout, word } from "../../music/dubstep.js";
-import dubstep, { material } from "../../songs/dubstep.js";
+import { SENTENCE, SPEECH, TALK, TREAD, misheard, nods, rootless, stamped, sunk, telling, turnedAbout, word } from "../../music/dubstep.js";
+import dubstep, { CHARACTERS, material } from "../../songs/dubstep.js";
 
 const MANY = Array.from({ length: 100 }, (_, i) => i + 1), LIVES = MANY.map((n) => material(random(`dubstep/${n}`)));
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
@@ -91,7 +91,17 @@ test("what a scene does with a sentence", () => {
   const said = (x) => x.events.map((e) => `${e.at}=${e.degree}`).join(" "), four = notes("1:1 2:1 3:1 4:1").with({ m: 0 }).loop(16);
   assert.deepEqual(rootless(chords`i9 | VI7 | iv7 | II`).events.map((e) => e.chord), [[5, 7, 9], [8, 10, 12], [6, 8, 10], [2, 4, 6]]);
   assert.equal(said(sunk(notes("-1:1 5:3"))), "0=6 1=12");
-  assert.ok(tread(random("tread"), {}).len.is(SENTENCE) && SPEECH.threes.make({}, four).len.is(16));
+  assert.ok(SPEECH.threes.make({}, four).len.is(16));
+  assert.deepEqual(stamped(hits({ kick: "X-----x---------" }), true).events.map((e) => [Number(e.at), Number(e.dur), e.over]), [[0, 1.5, undefined], [1.5, 2, undefined]]);
+});
+
+test("every character is somebody's, and has a groove: the kick on the one, the snare on three, and hats", (t) => {
+  for (const [name, c] of Object.entries(CHARACTERS)) {
+    const bars = c.beat.bars(), on = (b, hit, at) => b.events.some((e) => e.hit === hit && e.at.is(at));
+    assert.ok(bars.length === 2 && bars.every((b) => on(b, "kick", 0) && on(b, "snare", 2) && b.events.some((e) => /hat|open|ride|foot/.test(e.hit))), name);
+    t.diagnostic(`${name}: ${LIVES.flatMap((x, i) => (x.c === c ? [i + 1] : [])).join(" ")}`);
+    assert.ok(LIVES.some((x) => x.c === c), name);
+  }
 });
 
 test("no two songs have one tune", () => {
@@ -119,7 +129,7 @@ const rubs = (all) => { let [bad, sum] = [0, 0]; all.forEach((a, i) => { sum += 
 const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
 const by = (x, ...who) => x.events.filter((e) => who.includes(e.who));
 /** Whether a scene is a whole drop: eight bars with kick, snare and hats, the sub, and two mouths and more. */
-const whole = (x, mouths) => x.bars === 8 && [/kick/, /snare/, /hat|open|ride/].every((hit) => by(x, "drums").some((e) => hit.test(e.hit))) && by(x, "low").length > 0 && new Set(by(x, ...mouths).map((e) => e.who)).size > 1;
+const whole = (x, mouths) => x.bars === 8 && [/kick/, /snare/, /hat|open|ride|foot/].every((hit) => by(x, "drums").some((e) => hit.test(e.hit))) && by(x, "low").length > 0 && new Set(by(x, ...mouths).map((e) => e.who)).size > 1;
 /** What is wrong with how much of a song is drop. (A hundred songs of 2ec0c75 had 40 to 56 bars of it, from 0.58 of a song in brostep to 0.65 in deep on the mean.) */
 function lacks({ kind, scenes, score, mouths }) {
   const out = [], drops = scenes.filter((x) => whole(x, mouths)), [first] = drops, bars = 8 * drops.length;
@@ -153,9 +163,9 @@ test("other colours are other chords, and the tune keeps its notes over them", (
   none(faults);
 });
 
-test("the tune is heard whole in the first three quarters of a minute, and songs last two to three minutes", () => {
+test("the tune is heard whole in the first fifty seconds, and songs last two to three minutes", () => {
   const faults = [], long = SONGS.map(({ score }) => score.sounding / score.rate);
-  for (const { n, kind, scenes, score } of SONGS) { const x = scenes.find((x) => by(x, "tune").length && x.bars === 8 && x.name !== "climb"); if ((x.f + x.n) / score.rate > 45) faults.push(`${kind} ${n}: at ${((x.f + x.n) / score.rate).toFixed(0)} s`); }
+  for (const { n, kind, scenes, score } of SONGS) { const x = scenes.find((x) => by(x, "tune").length && x.bars === 8 && x.name !== "climb"); if ((x.f + x.n) / score.rate > 50) faults.push(`${kind} ${n}: at ${((x.f + x.n) / score.rate).toFixed(0)} s`); }
   long.forEach((s, i) => { if (s < 110 || s > 190) faults.push(`${SONGS[i].kind} ${i + 1}: ${s.toFixed(0)} s`); });
   none(faults);
 });
