@@ -199,7 +199,7 @@ Object.assign(KITS, {
   }) },
   // Off a tape somebody has had in his car: low, dull and pushed.
   dusty: { room: { seconds: 0.4, size: 0.4, dark: 0.65, much: 0.5, squash: 0.45 }, hits: turned(MACHINE, {
-    kick: { hz: 46, decay: 0.55, drive: 1 }, snare: { hz: 168, decay: 0.2, tone: 0.7, snappy: 0.55 }, clap: { tone: 760, decay: 0.2, drive: 1.1, air: 0.015, beside: 0.25, gain: 1.35 },
+    kick: { hz: 46, decay: 0.55, drive: 1 }, snare: { hz: 168, decay: 0.2, tone: 0.7, snappy: 0.55 }, clap: { tone: 760, decay: 0.2, drive: 1.1, air: 0.015, beside: 0.25, gain: 1.15 },
     hat: { tone: 5200, decay: 0.06, gain: 1.15 }, open: { tone: 5200, decay: 0.4 }, perc: { hz: 190, decay: 0.3 },
   }) },
   // In a hall with nobody in it.
