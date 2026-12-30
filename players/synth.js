@@ -151,40 +151,134 @@ export class Ensemble {
   }
 }
 
+/** Places in a wave's table. */
+const WAVE = 4096, SHAPES = {};
+/** A saw and a square as the sines they are made of, more of them from table to table: three tables an octave. */
+function shaped(odd) {
+  const all = [], sum = new Float64Array(WAVE + 1);
+  for (let k = 0, h = 1; k < 32; k++) {
+    for (; h <= 2 ** (k / 3); h++) if (!odd || h & 1) for (let i = 0, by = odd ? 4 / Math.PI / h : -2 / Math.PI / h; i <= WAVE; i++) sum[i] += by * sine(((i * h) % WAVE) / WAVE);
+    all.push(Float32Array.from(sum));
+  }
+  return all;
+}
+/** The table for a phase that moves by `step`: what of it folds back at half the rate lies where nobody hears it (over 20 of 48 kHz). */
+function table(shape, step) {
+  const all = (SHAPES[shape] ??= shaped(shape === "square"));
+  return all[clamp(Math.floor(3 * Math.log2(0.583 / step)), 0, all.length - 1)];
+}
+const reads = (wave, phase) => { const x = phase * WAVE, i = x | 0; return wave[i] + (wave[i + 1] - wave[i]) * (x - i); };
+
+/** A soft clip, x / sqrt(1 + x * x), as the mean of the curve along each step: little of what it tears folds back (Parker, Zavalishin and Le Bivic 2016). */
+class Drive {
+  was = 0; root = 1;
+  run(x) {
+    const root = Math.sqrt(1 + x * x), y = (x + this.was) / (root + this.root);
+    this.was = x; this.root = root;
+    return y;
+  }
+}
+
+/** Two samples in, one out, flat to 20 kHz and 60 dB down from 28 on: every other tap of a half-band under a Kaiser window, one side of it. */
+const HALF = (() => {
+  const bessel = (x) => { let [sum, term] = [1, 1]; for (let k = 1; k < 25; k++) sum += term *= (x / 2 / k) ** 2; return sum; };
+  const taps = Array.from({ length: 12 }, (_, i) => { const d = 2 * i + 1; return ((i & 1 ? -1 : 1) / Math.PI / d) * bessel(5.65 * Math.sqrt(1 - (d / 24) ** 2)); });
+  const all = 4 * taps.reduce((a, x) => a + x, 0);
+  return Float64Array.from(taps, (x) => x / all);
+})();
+class Halved {
+  z = new Float64Array(64); at = 0;
+  run(a, b) {
+    const { z } = this, i = this.at;
+    z[i] = a; z[i + 1] = b;
+    this.at = (i + 2) & 63;
+    const mid = i - 22;
+    let y = 0.5 * z[mid & 63];
+    for (let k = 0, d = 1; k < 12; k++, d += 2) y += HALF[k] * (z[(mid - d) & 63] + z[(mid + d) & 63]);
+    return y;
+  }
+}
+
+/**
+ * The silver box's filter: four poles in a ladder of diodes, each leaning on the next, so that it sings at 17
+ * times round and not at 4 (Zavalishin, The Art of VA Filter Design, 5.10). What feeds back is
+ * without its bottom (150 Hz: Schmidt's Open303), which is why the bass stays as the resonance rises.
+ * Solved without a delay in the loop; what goes in bends as tanh does, by how it stood a sample ago (Voipio 2012).
+ */
+export class Diode {
+  constructor(rate) {
+    this.rate = rate; this.low = Math.tan((Math.PI * 150) / rate); this.a = 1 / (1 + this.low);
+    this.z1 = this.z2 = this.z3 = this.z4 = this.zh = 0; this.bends = 1;
+    this.set(500, 0);
+  }
+  /** Its peak at `f` Hz, and how far its knob is turned (0 to 1: nearly singing). */
+  set(f, knob) {
+    f = clamp(f, 60, this.rate * 0.18);
+    // (Poles lie sqrt 2 over the peak. What the loop has lost of its bottom pushes that up, and is taken off again.)
+    const g = Math.SQRT2 * Math.tan((Math.PI * f * Math.exp(-0.75 * Math.atan(150 / f))) / this.rate), h = (0.5 * g) / (1 + g);
+    this.q = 1 / (1 + g); this.h = h;
+    this.d3 = 1 / (1 - h * h); this.c3 = h * this.d3;
+    this.d2 = 1 / (1 - h * this.c3); this.c2 = h * this.d2;
+    this.d1 = 1 / (1 - 2 * h * this.c2); this.c1 = 2 * h * this.d1;
+    this.all = h * this.c3 * this.c2 * this.c1;
+    const k = (15.5 * (1 - Math.exp(-3 * knob))) / (1 - Math.exp(-3));
+    this.k = k * this.a; this.up = 1 + 0.6 * k;
+  }
+  run(x) {
+    const { q, h, c1, c2, c3, k, zh, bends } = this;
+    const s1 = this.z1 * q, s2 = this.z2 * q, s3 = this.z3 * q, s4 = this.z4 * q;
+    const t3 = (h * s4 + s3) * this.d3, t2 = (h * t3 + s2) * this.d2, t1 = (2 * h * t2 + s1) * this.d1;
+    const by = this.all * bends, end = (by * (x + k * zh) + h * (c3 * (c2 * t1 + t2) + t3) + s4) / (1 + k * by);
+    const u = x - k * (end - zh), y1 = c1 * bends * u + t1, y2 = c2 * y1 + t2, y3 = c3 * y2 + t3, y4 = h * y3 + s4, s = u * u;
+    this.z1 = 2 * y1 - this.z1; this.z2 = 2 * y2 - this.z2; this.z3 = 2 * y3 - this.z3; this.z4 = 2 * y4 - this.z4;
+    this.zh = zh + 2 * this.a * this.low * (y4 - zh);
+    this.bends = ((s + 105) * s + 945) / ((15 * s + 420) * s + 945);
+    return y4 * this.up;
+  }
+}
+
 /**
  * The silver box: one saw or square, a ladder that an envelope opens, notes that
- * slide (`~`) and notes that are leant on (`!`), which open it further each time
- * they come close together.
+ * slide (`~`) and notes that are leant on (`!`). Those die sooner, and charge a condenser that
+ * opens the filter too, late and round: leant on again before it has run empty, it goes higher
+ * (through 147k and out of 100k, 1 uF: Whittle on the TB-303; how far that opens it is ours).
  */
 export const acid = ({ wave = "saw", open = 320, res = 0.82, env = 0.7, decay = 0.28, drive = 2.6, ...strip } = {}) => player(({ rate }) => {
-  const ladder = new Ladder(rate), floor = new Svf(rate, 38);
-  let [p, f, to, left, amp, e, accent, tied, vel, t, fall, long, how, push] = [0, 50, 50, 0, 0, 0, 0, false, 0, 0, 0, 1, {}, drive];
-  const slide = keep(0.045, rate);
+  const over = 2 * rate, ladder = new Diode(over), torn = new Drive(), half = new Halved(), floor = new Svf(rate, 38), sign = wave === "square" ? 0.48 : -0.8;
+  let [p, f, to, left, amp, e, leant, tied, vel, t, fall, long, how, push] = [0, 50, 50, 0, 0, 0, false, false, 0, 0, 0, 1, {}, drive];
+  // What the condenser holds, and how far (octaves) the filter is open.
+  let [holds, lift, waves] = [0, 0, null];
+  const slide = keep(0.045, rate), often = rate / 8, fills = 1 - keep(0.147, often), empties = keep(0.1, often), comes = 1 - keep(0.0015, often);
   const seen = { pitch: 0, mouth: 0 };
   return {
     seen,
     note(x) {
-      to = hz(x.midi);
-      if (!tied || left < -HOLE * rate) { f = to; e = 1; accent = x.hard ? Math.min(1.6, accent + 1) : accent * 0.4; fall = keep(x.hard ? decay * 0.55 : decay, rate); }
+      to = hz(x.midi); leant = !!x.hard;
+      if (!tied || left < -HOLE * rate) { f = to; e = 1; fall = keep(leant ? Math.min(decay, 0.2) : decay, rate); }
       [left, long, vel, tied, t, how] = [x.n, x.n, x.vel, !!x.slide, 0, x.how ?? {}];
       seen.pitch = x.midi;
     },
     run(L, R, from, end) {
-      if (left <= 0 && amp < 1e-5) { seen.mouth = 0; return; }
+      if (left <= 0 && amp < 1e-5) { seen.mouth = 0; holds *= empties ** ((end - from) / 8); return; }
       for (let i = from; i < end; i++, t++) {
         f = to + (f - to) * slide;
         e *= fall;
+        const step = f / over;
         if (!(t & 7)) {
-          const o = Math.min(1, e * (0.55 + 0.45 * accent)), x = t / long;
-          ladder.set(open * 2 ** (2 * asks(how.open, x) + env * 5.2 * o + 0.6 * accent * e), 3.9 * res * (1 + 0.06 * accent));
-          push = drive * 2 ** (1.3 * asks(how.grit, x)); seen.mouth = o;
+          const x = t / long;
+          if (leant && e > holds) holds += (e - holds) * fills;
+          holds *= empties;
+          lift += (env * 2.9 * e + 6 * holds - lift) * comes;
+          ladder.set(open * 2 ** (2 * asks(how.open, x) + lift), res);
+          waves = table(wave, step); push = drive * 2 ** (1.3 * asks(how.grit, x)); seen.mouth = Math.min(1, lift / 3.6);
         }
-        const step = f / rate;
-        p = on(p, step);
-        const x = wave === "square" ? square(p, step) * 0.6 : -saw(p, step);
-        const want = left-- > 0 ? 0.6 + 0.4 * vel + 0.25 * accent : 0;
+        const want = left-- > 0 ? 0.6 + 0.4 * vel + (leant ? 0.2 + 0.4 * holds : 0) : 0;
         amp += (want - amp) * (want > amp ? 0.02 : 0.006);
-        floor.run(soft(ladder.run(x * 0.8) * push * amp));
+        const by = push * amp;
+        p = on(p, step);
+        const a = torn.run(ladder.run(reads(waves, p) * sign) * by);
+        p = on(p, step);
+        floor.run(half.run(a, torn.run(ladder.run(reads(waves, p) * sign) * by)));
         const y = floor.high * 0.8;
         L[i] += y; R[i] += y;
       }
