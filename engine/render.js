@@ -2,7 +2,7 @@
 // to a file and what the tests measure are the same samples.
 
 import { part } from "../music/phrase.js";
-import { Biquad, Echo, Room, Svf, clamp, db, keep, soft } from "../players/dsp.js";
+import { Biquad, Echo, Room, Svf, clamp, db, keep, soft, yields } from "../players/dsp.js";
 
 /** Frames worked on at a time. */
 export const BLOCK = 128;
@@ -63,6 +63,28 @@ class Master {
   }
 }
 
+/**
+ * How near one stroke of the drummers is, 0 to 1, by the score and not by its sound: there in a millisecond, held for as
+ * long as a kick has its weight, and soon gone. (That it is only the lows, only the kick and over at once is how Odeholm
+ * mixes, Herbst and Mynett 2025; for how long is ours.)
+ */
+class Near {
+  constructor(rate, strokes) {
+    this.strokes = strokes; this.next = 0; this.until = -1; this.hard = this.now = 0; this.out = new Float32Array(BLOCK);
+    this.hold = Math.round(0.04 * rate); this.up = keep(0.0005, rate); this.down = keep(0.02, rate);
+  }
+  run(begin) {
+    const { strokes, out, hold, up, down } = this;
+    for (let i = 0; i < BLOCK; i++) {
+      for (let e; (e = strokes[this.next])?.f <= begin + i; this.next++) { this.hard = e.vel; this.until = e.f + hold; }
+      const want = begin + i < this.until ? this.hard : 0;
+      this.now = want + (this.now - want) * (want > this.now ? up : down);
+      if (this.now < 1e-6) this.now = 0;
+      out[i] = this.now;
+    }
+  }
+}
+
 /** Blocks in one trace, and how many samples of a player's sound become one of it. */
 const TRACE = 15, THIN = 8;
 const WIDE = TRACE * (BLOCK / THIN);
@@ -76,6 +98,9 @@ class Strip {
     this.room = of.room > -50 ? db(of.room) : 0; this.echo = of.echo > -50 ? db(of.echo) : 0;
     this.cuts = of.cut > 20 ? filters(of.cut) : null; this.lids = filters(1000);
     this.sweeps = sections.filter((s) => name in s.sweep).map((s) => ({ f: s.f, n: s.n, of: s.sweep[name] }));
+    // Who gives way only under a corner: how much of that, what he has there, and whom he hears (from whoever has the desk).
+    const low = of.drums ? null : yields(of.duck);
+    this.by = low?.by; this.much = low?.much ?? 0; this.corner = low ? 1 - Math.exp((-2 * Math.PI * low.under) / rate) : 0; this.lowL = this.lowR = 0; this.near = null;
     this.squeeze = keep(0.0015, rate); this.ease = keep(0.09, rate); this.rate = rate;
   }
 
@@ -171,6 +196,11 @@ export class Renderer {
     this.score = score; this.tell = tell; this.blocks = 0;
     this.at = Math.max(0, start - before * rate);
     this.strips = players.map((name, p) => new Strip(name, p, song.players[name], score));
+    this.near = new Map();
+    for (const s of this.strips) if (s.by) {
+      if (!this.near.has(s.by)) this.near.set(s.by, new Near(rate, score.events.filter((e) => e.hit === s.by && song.players[players[e.p]].drums)));
+      s.near = this.near.get(s.by).out;
+    }
     // Whoever has much to make gives it as jobs: `make` does a part of it and says if there is more, `at` is when it is needed.
     // What is `first` takes long, and is made before that; the rest when there is time, or as it is struck.
     const jobs = this.strips.flatMap((s) => s.inst.ready?.(s.events, start - before * rate) ?? []).sort((a, b) => a.at - b.at);
@@ -241,7 +271,8 @@ export class Renderer {
       const x = Math.min(1, struck[i] * 0.9), f = this.follow;
       duck[i] = this.follow = x + (f - x) * (x > f ? this.down : this.up);
     }
-    for (const s of strips) if (!s.of.drums) this.mix(s, s.of.duck);
+    for (const x of this.near.values()) x.run(this.at);
+    for (const s of strips) if (!s.of.drums) this.mix(s, s.near ? 0 : s.of.duck);
     const { sl, sr } = this;
     sl.fill(0); sr.fill(0);
     this.echoes.run(el, er, sl, sr, 0, BLOCK);
@@ -261,13 +292,15 @@ export class Renderer {
 
   /** Puts a strip into the mix, giving way as far as it does. */
   mix(s, away) {
-    const { L, R, sl, sr, rl, rr, el, er, struck, duck, scope, tell } = this, { left, right, room, echo, cuts, of: { drums } } = s;
+    const { L, R, sl, sr, rl, rr, el, er, struck, duck, scope, tell } = this, { left, right, room, echo, cuts, near, much, corner, of: { drums } } = s;
     if (!s.run(sl, sr, this.at)) return;
     const trace = s.p * WIDE + (this.blocks % TRACE) * (BLOCK / THIN);
     let peak = 0, all = 0;
     for (let i = 0; i < BLOCK; i++) {
       let x = sl[i], y = sr[i];
       if (cuts) { cuts[0].run(x); cuts[1].run(y); x = cuts[0].high; y = cuts[1].high; }
+      // (One pole, taken away from what it was taken of: it only ever takes, and nothing over it is moved.)
+      if (near) { s.lowL += (x - s.lowL) * corner; s.lowR += (y - s.lowR) * corner; x -= much * near[i] * s.lowL; y -= much * near[i] * s.lowR; }
       const g = 1 - away * duck[i];
       x = x * left * g; y = y * right * g;
       const h = Math.abs(x) + Math.abs(y);

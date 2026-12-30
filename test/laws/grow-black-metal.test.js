@@ -148,6 +148,58 @@ test("the bass reaches at least as low as the wall in every bar", () => {
   none(bad, "the floor is gone");
 });
 
+test("the bass is on its low string in every bar that has a note for it there", () => {
+  const bad = [];
+  for (const { n, s } of SONGS) for (let b = 0; b < s.bars; b++) {
+    const own = s.events.filter((e) => s.players[e.p] === "bass" && e.f >= s.at[b] - 2 && e.f < s.at[b + 1] - 2), lowest = Math.min(...own.map((e) => e.midi));
+    if (own.length && lowest - 12 >= 28) bad.push(`song ${n}, bar ${b + 1}: ${lowest}`);
+  }
+  none(bad, "it plays what the wall does");
+});
+
+/** The scenes of a song that go by one of these words, each with who plays what in it. */
+const under = ({ it, s }, ...words) => s.sections.filter((_, i) => words.includes(it.scenes[i].word)).map((x) => (who) => s.events.filter((e) => s.players[e.p] === who && e.f >= x.f && e.f < x.f + x.n));
+
+test("in a storm most walls are chords picked without end, and no wall is every band's", () => {
+  const PICKED = { razor: 4, vault: 4, glass: 4, drift: 4, aurora: 4, wake: 2 }, STRINGS = { splinters: 2, razor: 2, flint: 2, glass: 3, wake: 3, bridle: 3, mill: 3, vault: 4, drift: 4, aurora: 4, rowan: 4, muster: 4 };
+  for (const x of SONGS) {
+    const { character: { name } } = x.it, where = `song ${x.n}, ${name}`;
+    let most = 0;
+    for (const of of under(x, "storm", "home", "floor")) {
+      const wall = of("chords"), at = new Map();
+      for (const e of wall) at.set(e.f, [...(at.get(e.f) ?? []), e.midi]);
+      assert.ok(wall.every((e) => (e.tone === "tremolo" ? e.wob : undefined) === PICKED[name]), `${where}: its wrist`);
+      most = Math.max(most, ...[...at.values()].map((all) => new Set(all).size));
+    }
+    assert.equal(most, STRINGS[name], `${where}: its strings`);
+  }
+});
+
+test("a third in the wall never rubs against a note that is held", () => {
+  for (const { it, n, s } of SONGS) {
+    const at = new Map(), wall = s.players.indexOf("chords"), long = ["glass", "wake", "vault", "mill"].includes(it.character.name) ? 1 / 2 : 1;
+    for (const e of s.events) if (e.p === wall) at.set(e.f, Math.min(at.get(e.f) ?? Infinity, e.midi));
+    const thirds = { ...s, events: s.events.filter((e) => e.p !== wall || [3, 4].includes((e.midi - at.get(e.f)) % 12)) };
+    for (const who of ["left", "right", "solo", "clean"]) none(clashes(thirds, "chords", who, long), `song ${n}: against ${who}`);
+  }
+});
+
+test("until there is a second line both hands have the tune, one a side", () => {
+  for (const x of SONGS) for (const of of under(x, "walk", "dance", "climb")) {
+    const [left, right] = ["left", "right"].map((who) => of(who).map((e) => `${e.f} ${e.midi}`).join());
+    assert.equal(left, right, `song ${x.n}`);
+    const { left: { pan }, right: { pan: other } } = write(blackMetal, `black-metal/${x.n}`).players;
+    assert.ok(other > 0 && (pan === -other || pan === 0), `song ${x.n}: they stand at ${pan} and ${other}`);
+  }
+});
+
+test("wall and bass give way under the feet of their own drummer, and under a corner", () => {
+  for (let n = 1; n <= 36; n++) {
+    const { players } = write(blackMetal, `black-metal/${n}`), { s } = SONGS[n - 1], struck = new Set(s.events.map((e) => e.hit));
+    for (const who of ["chords", "bass"]) assert.ok(struck.has(players[who].duck.by) && players[who].duck.under <= 150, `song ${n}: ${who} gives way by ${JSON.stringify(players[who].duck)}`);
+  }
+});
+
 test("the second guitar holds chord tones clear of the tune, and slow ghosts resolve", () => {
   for (const { it, n, s } of SONGS) {
     const slow = ["glass", "wake", "vault", "mill"].includes(it.character.name), long = slow ? 1 / 2 : 1;
@@ -156,6 +208,8 @@ test("the second guitar holds chord tones clear of the tune, and slow ghosts res
     const k = readKey(it.key), right = s.players.indexOf("right");
     for (const e of s.events) if (e.p === right) {
       const bar = s.at.findLastIndex((f) => f <= e.f), i = s.sections.findLastIndex((x) => x.bar <= bar), scene = it.scenes[i];
+      // (Until there is a second line he has the tune itself.)
+      if (["walk", "dance", "climb"].includes(scene.word)) continue;
       if (scene.act === "LEAVE" || e.n + 1 < perBeat(s, bar) * long) continue;
       const at = bar - s.sections[i].bar, chord = scene.passes[Math.floor(at / 8)].way.events[at % 8].chord;
       assert.ok(chord.some((d) => (pitch(k, d, 3) - e.midi) % 12 === 0), `song ${n}, bar ${bar + 1}: ${e.midi} outside ${chord}`);

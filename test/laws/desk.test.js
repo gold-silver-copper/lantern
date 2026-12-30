@@ -58,6 +58,28 @@ test("narrowing the side does not move a centred attack", () => {
   });
 });
 
+/** What a strip that sounds a sine and gives way by `duck` puts into the mix, beside a drummer nobody hears. */
+function beside(duck, hz) {
+  const x = plays((t) => 0.1 * Math.sin(2 * Math.PI * hz * t / rate), { duck }), feet = { ...plays(() => 0), drums: true };
+  const made = song({ players: { x, feet } }, function* () { yield { bars: 1, heat: 1, x: notes`1:4`, feet: hits({ snare: "X---", kick: "--X-" }, 1) }; }), d = desk(made), out = new Float32Array(2 * rate);
+  d.master = { run() {} };
+  for (let at = d.at; at + 128 <= out.length; at = d.at) { d.block(); out.set(d.L, at); }
+  return { out, at: (hit) => d.score.events.find((e) => e.hit === hit).f };
+}
+
+test("a strip that gives way under a corner does so to the kick alone, and only there", () => {
+  const power = (x, at) => 10 * Math.log10(x.subarray(at, at + 0.04 * rate).reduce((s, y) => s + y * y, 0));
+  const falls = (hz, hit, late = 0) => { const [free, gives] = [0, 0.6].map((much) => beside({ by: "kick", under: 120, much }, hz)), at = free.at(hit) + late; return power(gives.out, at) - power(free.out, at); };
+  assert.ok(falls(50, "kick") < -3.5 && falls(50, "kick") > -7, `at 50 Hz it gives ${falls(50, "kick")} dB`);
+  for (const hz of [500, 1000, 3000]) assert.ok(Math.abs(falls(hz, "kick")) < 0.5, `at ${hz} Hz it gives ${falls(hz, "kick")} dB`);
+  for (const hz of [50, 1000]) assert.equal(falls(hz, "snare"), 0, `to a snare at ${hz} Hz`);
+  assert.ok(Math.abs(falls(50, "kick", 0.25 * rate)) < 0.1, "and it is back at once");
+});
+
+test("a strip that gives way in a way there is not is told so", () => {
+  for (const duck of [{}, { by: "kick" }, { by: "kick", under: 5, much: 0.5 }, { by: "kick", under: 120, much: 2 }, "much"]) assert.throws(() => player(() => ({}), { duck }), RangeError);
+});
+
 test("three turns per beat stay three under a change of pace", () => {
   for (const pace of [0.5, [1, 0.5], [0.5, 1]]) {
     const d = desk(one(wobble(), notes`1:4*3`, { pace }));
