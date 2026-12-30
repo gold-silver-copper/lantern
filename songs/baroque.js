@@ -3,7 +3,7 @@
 // or slips away under it, and comes home at the end. The one idea it is made of goes along and is changed
 // by it. Five kinds: a fugue, a concerto, a passacaglia on eight bars of bass, an invention for two
 // hands, and an air.
-import { song, best, chords, inBars, notes, phrase, parallels, subject, against, harmonise } from "../music/index.js";
+import { song, best, chords, inBars, notes, phrase, stack, parallels, subject, against, harmonise } from "../music/index.js";
 import { CLOSES, DIMINUTIONS, ENDING, SOONER, TRANSFORMATIONS, aged, bridged, chained, lineage, voyage } from "../music/baroque.js";
 import { around, ends, free, friction, later, lined, loom, meeting, numbered, ornate, rows, spelt, suspended, until } from "../music/counterpoint.js";
 import { air, routed, transposed } from "../music/old.js";
@@ -492,7 +492,7 @@ function passacaglia(rand, key, church, bpm) {
     },
   };
   // What there is time for: some rooms are left out, and never those on which it stands.
-  const route = (church ? r.pick("bass tune one under? both hush light deep all? again close", "tune one both hush under deep light one? all again close", "bass slow tune one under? both high light one? all again close")
+  const route = (church ? r.pick("bass tune one under? both hush light deep all? again close", "tune one both hush under deep light one? all again close", "bass slow? tune high under one both hush light? all again close")
     : r.pick("tune one both third one? hush fifth under? away all again close", "bass tune one third both? hush fifth away under? all again close", "slow? tune one third both hush fifth away one? all again close")).split(" ");
   const most = Math.floor((222 * bpm) / 60 / 24), extra = r.shuffle(route.filter((x) => x.endsWith("?"))).slice(0, Math.max(0, most - route.filter((x) => !x.endsWith("?")).length));
   const names = route.filter((x) => !x.endsWith("?") || extra.includes(x)).map((x) => x.replace("?", "")), moving = names.filter((x) => !STILL.has(x)).length;
@@ -674,7 +674,11 @@ const KINDS = {
         top: violin({ octave: 4, pan: 0.2, level: -7 }), middle: rand.pick(() => viola({ octave: 4, pan: -0.25 }), () => oboe({ octave: 4, pan: -0.25, level: -6 }))(),
         inner: rand.pick(() => lute({ octave: 3, level: -3 }), () => harpsichord({ octave: 3, level: -7 }), () => strings("viola", { octave: 3, level: -8 }))(), pedal: strings("contrabass", { octave: 2, players: 3, level: -4 }),
       };
-    return { title: `${church ? "passacaglia" : "chaconne"} in ${key}`, meter: 3, bpm, master: HALLS[church ? "church" : "hall"], players, plan };
+    return {
+      title: `${church ? "passacaglia" : "chaconne"} in ${key}`, meter: 3, bpm, master: HALLS[church ? "church" : "hall"], players,
+      // (An organ does not grow by being struck harder: where it is greatest, and to the end, the hand has the tune in octaves.)
+      plan: church ? plan.map((p) => (p.heat >= 0.95 ? { ...p, top: stack(p.top, p.top.octave(1)) } : p)) : plan,
+    };
   },
   invention(rand, key) {
     const { plan, sort } = invention(rand, key), stop = rand.pick("back", "front", "back", "lute");
