@@ -47,3 +47,17 @@ Named in our code until now without having been read, and taken out: Rossing and
 4. Strokes on what still rings are added, not struck.
 5. The kit does not answer itself: no wires under the kick.
 6. The stick has no voice, and never strikes twice.
+
+## Fast strokes
+
+[Mynett](https://www.soundonsound.com/techniques/mixing-metal) (read, SOS)
+keeps feet unusually even in extreme metal but insists on dynamics in snare
+rolls. [Räsänen et al.](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0127902)
+(read, CC BY) find recurring accents and longer correlations on a single
+pop hi-hat. Not measurements of blast beats. Here a run within 180 ms shares
+stick height and position, the latter heard as a change in brightness. The
+second hand has less reach, a hard stroke gives more back. The kick has much
+less of this and its last stroke dies faster under the returning beater.
+The amounts and times are playing choices. Three takes on each crash and
+china avoid a forced two-stroke pattern without duplicating whole long tails
+for each hand. Repeats on tape are still repeats of the same performance.

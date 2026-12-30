@@ -19,7 +19,7 @@ test("the band stays together: nobody is far from his place, in quick strokes ne
     const all = by(n, line.loop(32), word, { beat });
     assert.deepEqual(all.filter((e) => e.hit === "kick"), (word ? line.means(word) : line).loop(32).events.filter((e) => e.hit === "kick"));
     for (const e of all.filter((e) => e.hit !== "kick")) {
-      const most = line === BLAST ? beat / 20 : 0.025;
+      const most = line === BLAST ? beat / 50 : 0.025;
       assert.ok(Math.abs(e.late) <= most + 1e-9, `${word}: a ${e.hit} at ${e.at} is ${e.late} s from its place`);
       assert.equal(e.ends, e.late);
       if (e.at.n === 0) assert.equal(e.late, 0);

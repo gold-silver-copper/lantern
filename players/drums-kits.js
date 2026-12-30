@@ -69,8 +69,8 @@ const ROCK = {
   foot: { ...HAT, gain: 0.06 },
   ride: { ...KEPT, gain: 0.08, side: -0.35 },
   bell: { ...KEPT, gain: 0.085, side: -0.32, takes: 2 },
-  crash: { ...KEPT, gain: 0.175, side: 0.38, takes: 2 },
-  china: { ...KEPT, gain: 0.2, side: -0.45, takes: 2 },
+  crash: { ...KEPT, gain: 0.175, side: 0.38 },
+  china: { ...KEPT, gain: 0.2, side: -0.45 },
 };
 /** Those, made of `d`; a ghost is the snare nearer its rim. */
 const rock = (d) => Object.fromEntries(Object.entries(ROCK).map(([hit, played]) => [hit, { ...played, d: hit === "ghost" ? { ...d.snare, at: 0.55 } : d[hit] }]));

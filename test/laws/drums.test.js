@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drums, sweeps } from "../../players/index.js";
+import { Band } from "../../players/drums.js";
 import { KITS } from "../../players/drums-kits.js";
 import { hits, tape } from "../../music/phrase.js";
 import { KITS as HEAVY, apart, standsOut, stroke } from "../lab/heavy-sounds.js";
@@ -132,6 +133,32 @@ test("no stroke is the one before it again", () => {
     for (let i = 1; i < 16; i++) assert.ok(alike(each[i], each[i - 1]) < 0.995, `${kit} ${hit}: stroke ${i} is ${alike(each[i], each[i - 1]).toFixed(4)} of the last`);
     const loud = each.map((x) => 10 * Math.log10(energy(x)));
     assert.ok(Math.max(...loud) - Math.min(...loud) < 5, `${kit} ${hit}: strokes asked for alike are ${(Math.max(...loud) - Math.min(...loud)).toFixed(1)} dB apart`);
+  }
+});
+
+test("the same two takes cannot go backwards and forwards through a blast", () => {
+  for (const hit of ["snare", "kick", "crash", "china"]) {
+    const band = new Band("blast", RATE), [l, r] = [new Float32Array(3600), new Float32Array(3600)], takes = [];
+    for (let i = 0; i < 20; i++) {
+      band.note({ hit, vel: 0.82, f: i * l.length, n: l.length });
+      takes.push(band.playing.at(-1).l);
+      if (i >= 3) assert.ok(new Set(takes.slice(-4)).size >= 3, `${hit} stroke ${i}`);
+      band.run(l, r, 0, l.length);
+    }
+  }
+});
+
+test("the next stick bounces higher off a hard stroke, but only while the hand is moving fast", () => {
+  const second = (hit, gap, vel) => {
+    const band = new Band("break", RATE), n = Math.round(gap * RATE);
+    band.note({ hit, vel, f: 0, n });
+    band.run(new Float32Array(n), new Float32Array(n), 0, n);
+    band.note({ hit, vel: 0.72, f: n, n });
+    return band.playing.at(-1).gl;
+  };
+  for (const hit of ["snare", "kick"]) {
+    assert.ok(second(hit, 0.075, 1) > second(hit, 0.075, 0.3));
+    assert.equal(second(hit, 0.3, 1), second(hit, 0.3, 0.3));
   }
 });
 
