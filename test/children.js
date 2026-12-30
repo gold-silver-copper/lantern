@@ -5,21 +5,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { misheard } from "../music/dubstep.js";
 import { unlike } from "../music/grow.js";
-import { rest, soundsAt, stack } from "../music/phrase.js";
+import { rest, stack } from "../music/phrase.js";
 import { ruled, within } from "../music/rules.js";
 import { bred, perform, write } from "../music/song.js";
 import { written } from "../music/written.js";
 import { SONGS } from "../songs/index.js";
 import { differ } from "./written.js";
 
-/** What was done to a tune, by half beats: nothing, silence, another note; and a dash where there was none to do anything to. */
-const wounds = (was, is) => Array.from({ length: 2 * was.len }, (_, i) => { const [a, b] = [was, is].map((x) => soundsAt(x, i / 2)?.degree); return a === undefined ? "-" : a === b ? 0 : b === undefined ? 1 : 2; });
-/** How unlike the marks are that one song bears from its first steps to the likest that another ever bore, where both had something to mark. */
-const unlikeMarks = (x, y) => { let [off, all] = [0, 0]; x.forEach((m, i) => { if (m !== "-" && y[i] !== "-" && (m || y[i])) { all++; if (m !== y[i]) off++; } }); return all ? off / all : 1; };
-const marked = (a, b) => mean(a.slice(0, 2).map((x) => Math.min(...b.map((y) => unlikeMarks(x, y)))));
-
-/** Who has the tune in a genre, and who what the second parent gives, or how what was done to his line is seen (`marks`); and how far apart two lines are of the voice it lives by (`breeds` in songs/index.js). */
-const WHO = { trap: { tune: ["hook"], beat: ["drums", "low"], apart: unlike }, breakcore: { tune: ["tune"], beat: ["drums", "low"], apart: unlike }, dubstep: { tune: ["tune"], beat: ["mouths"], apart: misheard }, "witch-house": { tune: ["hook"], marks: wounds, apart: unlike } };
+/** Who has the tune in a genre, and who what the second parent gives; and how far apart two lines are of the voice it lives by (`breeds` in songs/index.js). */
+const WHO = { trap: { tune: ["hook"], beat: ["drums", "low"], apart: unlike }, breakcore: { tune: ["tune"], beat: ["drums", "low"], apart: unlike }, dubstep: { tune: ["tune"], beat: ["mouths"], apart: misheard } };
 /** What a dubstep song is known by is its word, whichever mouths say it. */
 const BAND = new Set(["over", "drums", "low", "tune", "line", "bed", "word", "air"]);
 const says = (s, who) => (who === "mouths" ? stack(...Object.entries(s).filter(([x, l]) => l?.events && !BAND.has(x)).map(([, l]) => l), rest(0)) : s[who]);
@@ -35,23 +29,15 @@ const mean = (all) => all.reduce((s, x) => s + x, 0) / all.length, median = (all
 /** All that has become of the voice it lives by. (Some come home at the end: how far one was is seen where he was furthest.) */
 const became = ({ book }, voice) => book.lives.filter(({ rule }) => new RegExp(`\\b${voice}\\b`).test(rule.voice ?? "")).map((x) => line(x.line));
 
-/** The first songs of a genre that can have children. */
-export function able(exported, genre, many) {
-  const { barren } = SONGS.find((s) => s.file === genre), out = [];
-  for (let number = 1; out.length < many; number++) { const song = write(exported, `${genre}/${number}`); if (!(song.kind in barren)) out.push({ number, song }); }
-  return out;
-}
-
 /** Forty pairs of a genre, measured: `{ tune, beat, far, used, ms, ... }`. */
 export async function measured(genre, { pairs = 40, more = () => {} } = {}) {
-  const { default: exported } = await import(`../songs/${genre}.js`), { tune, beat, marks, apart: off } = WHO[genre], { breeds } = SONGS.find((s) => s.file === genre);
-  const second = (song) => { const path = marks && song.book.paths.get(breeds); return marks ? (path ? path.steps.map((x) => marks(path.start, x.line)) : []) : begins(song, beat, HOT); };
-  const songs = able(exported, genre, 2 * pairs).map(({ number, song }) => { return { number, song, score: perform(song), tune: begins(song, tune), beat: second(song), end: became(song, breeds) }; });
-  const apart = (a, b, what) => (what === "beat" && marks ? (a.beat.length && b.beat.length ? marked(a.beat, b.beat) : 1) : near(a[what], b[what])), furthest = (it, others) => Math.max(0, ...it.end.map((x) => Math.min(1, ...others.flatMap((o) => o.end.map((y) => off(x, y))))));
+  const { default: exported } = await import(`../songs/${genre}.js`), { tune, beat, apart: off } = WHO[genre], { breeds } = SONGS.find((s) => s.file === genre);
+  const songs = Array.from({ length: 2 * pairs }, (_, i) => { const song = write(exported, `${genre}/${i + 1}`); return { number: i + 1, song, score: perform(song), tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song, breeds) }; });
+  const apart = (a, b, what) => near(a[what], b[what]), furthest = (it, others) => Math.max(0, ...it.end.map((x) => Math.min(1, ...others.flatMap((o) => o.end.map((y) => off(x, y))))));
   const strangers = median(songs.slice(0, pairs).flatMap((a, i) => (a.end.length && songs[i + pairs].end.length ? [off(a.end.at(-1), songs[i + pairs].end.at(-1))] : [])));
   const all = Array.from({ length: pairs }, (_, i) => {
     const [a, b] = [songs[i], songs[(i * 7 + 3) % pairs + pairs]], seed = `${genre}/${a.number}x${b.number}`, t = performance.now(), song = bred(exported, seed, [a.song, b.song]), sections = [...song.form()], ms = performance.now() - t;
-    const score = perform(song), it = { song, tune: begins(song, tune), beat: second(song), end: became(song, breeds) }, others = songs.filter((x) => x !== a && x !== b).slice(0, 40);
+    const score = perform(song), it = { song, tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song, breeds) }, others = songs.filter((x) => x !== a && x !== b).slice(0, 40);
     const sibling = bred(exported, `${genre}/${b.number}x${a.number}`, [b.song, a.song]);
     const one = {
       seed, ms, scenes: sections.length, gives: song.book.parents.gives.length > 0,

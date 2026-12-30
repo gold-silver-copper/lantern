@@ -66,8 +66,8 @@ export function readRule(name, text) {
 
 // ---- What a song keeps of them ----
 
-/** What is written down while a song is thought of: `given` rules in the place of its own, those it goes by (`rules`, by voice), what its voices begin with (`seeds`), all that became of its lines (`lives`), and the way a voice went (`paths`). A child has `parents`, what it inherits (`inherited` in children.js), and chance of its own for how it grows (`grows`, a seed). */
-export const notebook = (given = null, { parents = null, grows = null } = {}) => ({ given, parents, grows, rules: new Map(), gone: new Set(), seeds: new Map(), paths: new Map(), lives: [] });
+/** What is written down while a song is thought of: `given` rules in the place of its own, those it goes by (`rules`, by voice), what its voices begin with (`seeds`), and all that became of its lines (`lives`). A child has `parents`, what it inherits (`inherited` in children.js), and chance of its own for how it grows (`grows`, a seed). */
+export const notebook = (given = null, { parents = null, grows = null } = {}) => ({ given, parents, grows, rules: new Map(), gone: new Set(), seeds: new Map(), lives: [] });
 
 /** What a voice begins with, a line or whatever a genre makes it of: that which `draw` gives, or a parent's. It is drawn all the same. `voices` are those whose rules go with it, the first by whose name it is known. */
 export function ownSeed(rand, voices, draw) {
