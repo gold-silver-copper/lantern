@@ -8,6 +8,7 @@
 import { answers, chords, hats, hits, join, kicked, low808, notes, readKey, rest, riffs, song, soundsAt, stack, stomped, tape } from "../music/index.js";
 import { BREAKS, SAYS, cut, fits, heard, hook, hush, keyUp, lines } from "../music/cut.js";
 import { JUDGES, MOVES, STROKES, beside, differ, mind, seated, spoken } from "../music/living.js";
+import { visitor } from "../music/invented.js";
 import { best } from "../music/compose.js";
 import { Phrase, chordAt } from "../music/phrase.js";
 import { q } from "../music/time.js";
@@ -140,7 +141,7 @@ export function begun(rand) {
 
 export default function living(rand) {
   const { name, kind, bpm, small, title, key: begins, home, theme, think } = begun(rand), { tonic } = readKey(begins);
-  const [lead, other, bed] = [rand.pick(LEADS[name]), rand.pick(OTHERS), rand.pick(BEDS)], seats = { tune: lead, other };
+  const [lead, other, bed] = [rand.pick(LEADS[name]), rand.pick(OTHERS), rand.pick(BEDS)], guest = visitor(rand), seats = { tune: lead, other, ...guest.seats };
   const band = Object.keys(kind.players), low = ["low", ...rand.shuffle(band.filter((w) => w !== "beat" && w !== "low"))];
   // Who comes when: hands and low end first or one by one, then the others.
   const arrive = [...(rand.chance(0.5) ? [low, ["beat"]] : [["beat", ...low]]), ...rand.shuffle(["other", "bed", ...(rand.chance(0.5) ? ["second"] : [])])];
@@ -163,7 +164,7 @@ export default function living(rand) {
   /** The tune where the bass is. */
   const deep = (t, g) => (kind.sings ? kind.sings(t, { low: g.voices.low.line }) : t.octave(1)).means("speaks");
 
-  const players = { ...kind.players, tune: lead[0], other: other[0], bed, second: strings("violin", { level: -9, players: 3 }), jury: choir({ level: -8, singers: 1 }), air: sweeps({ level: -8 }) };
+  const players = { ...kind.players, tune: lead[0], other: other[0], bed, second: strings("violin", { level: -9, players: 3 }), jury: choir({ level: -8, singers: 1 }), air: sweeps({ level: -8 }), ...guest.players };
   return song({ title, kind: name, bpm, key: begins, master: { loud: 0, room: 2.8, dark: 0.38, echo: 0.75, top: -2 }, players }, function* () {
     const told = think(), life = told.map((x) => x.now).filter((g, i, all) => all.findIndex((o) => o.line === g.line) === i), last = told.at(-1).now, many = Math.max(...life.map((g) => g.n));
     const boom = hits({ boom: "x" }, 32), rise = (from) => join(rest(from), hits({ rise: "x" }, from ? 8 : 16));
@@ -230,6 +231,8 @@ export default function living(rand) {
       // It is the seed again; but one bar of it has been somewhere.
       after: () => quiet(join(home.take(12), chords`i`), { name: "a seed that has been somewhere", [rand.fork("last").pick("tune", "other")]: join(theme.take(8), fits(last.line, home).slice(8, 12), theme.skip(28)), pace: [0.96, 0.6] }),
     };
-    for (const [i, step] of told.entries()) for (const section of [scenes[step.word](step, i)].flat()) yield placed(section);
+    // (Who comes by comes while the tune goes on, and not where something else happens to it.)
+    const all = told.flatMap((step, i) => [scenes[step.word](step, i)].flat().map((section) => (["kept", "born"].includes(step.word) ? { ...section, sings: "tune" } : section)));
+    for (const { sings, ...section } of guest.comes(all)) yield placed(section);
   });
 }
