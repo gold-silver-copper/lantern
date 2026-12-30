@@ -13,16 +13,16 @@ import { SONGS } from "../songs/index.js";
 import { differ } from "./written.js";
 
 /** Who has the tune in a genre, and who what the second parent gives; and how far apart two lines are of the voice it lives by (`breeds` in songs/index.js). */
-const WHO = { trap: { tune: ["hook"], beat: ["drums", "low"], apart: unlike }, breakcore: { tune: ["tune"], beat: ["drums", "low"], apart: unlike }, dubstep: { tune: ["tune"], beat: ["mouths"], apart: misheard } };
-/** What a dubstep song is known by is its word, whichever mouths say it. */
+const WHO = { trap: { tune: ["hook"], beat: ["drums", "low"], apart: unlike }, breakcore: { tune: ["tune"], beat: ["drums", "low"], apart: unlike }, dubstep: { tune: ["tune"], beat: ["mouths"], apart: misheard, whole: { bars: 8 }, hot: { many: Infinity, heat: 0.86, bars: 4, long: 14 } } };
+/** What a dubstep song is known by is its word, whichever mouths say it. Each kind says its first sentence once as it is, sooner or later, but maybe not its last word; and a climb of four bars has a piece of the tune over and over, as many tunes have it. (Under four bars is only how a tearout stops: one stroke of the first note, the same in all of them.) */
 const BAND = new Set(["over", "drums", "low", "tune", "line", "bed", "word", "air"]);
 const says = (s, who) => (who === "mouths" ? stack(...Object.entries(s).filter(([x, l]) => l?.events && !BAND.has(x)).map(([, l]) => l), rest(0)) : s[who]);
 const LONG = 32, HOT = { many: 2, heat: 0.9 };
 /** A line as strokes and notes: of a tape what is struck on it. */
 const heard = (line) => (line.events.some((e) => e.tape) ? line.events.flatMap((e) => (e.tape ? e.tape.beat.events.filter((s) => s.at >= e.from && s.at < e.from + e.dur * e.rate).map((s) => ({ ...s, at: e.at.plus(Math.round(16 * (e.rev ? Number(e.dur) - (s.at - e.from) / e.rate : (s.at - e.from) / e.rate)) / 16) })) : [e])) : line.events);
-const line = (x) => { const all = x.loop(LONG); return { len: all.len, events: heard(all) }; };
+const line = (x, long = LONG) => { const all = x.loop(LONG).take(long); return { len: all.len, events: heard(all) }; };
 /** What some of a song say first, together: their lines in the first few scenes where all of them are, and no cooler than that. */
-const begins = (song, who, { many = 3, heat = 0 } = {}) => [...song.form()].filter((s) => (s.heat ?? 0.7) >= heat && who.every((x) => says(s, x)?.events.length)).slice(0, many).map((s) => who.map((x) => line(says(s, x))));
+const begins = (song, who, { many = 3, heat = 0, bars = 0, long = LONG } = {}) => [...song.form()].filter((s) => (s.heat ?? 0.7) >= heat && s.bars >= bars && who.every((x) => says(s, x)?.events.length)).slice(0, many).map((s) => who.map((x) => line(says(s, x), long)));
 /** How near one of these is to one of those. */
 const near = (a, b) => Math.min(1, ...a.flatMap((x) => b.map((y) => mean(x.map((l, i) => unlike(l, y[i]))))));
 const mean = (all) => all.reduce((s, x) => s + x, 0) / all.length, median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1];
@@ -31,13 +31,13 @@ const became = ({ book }, voice) => book.lives.filter(({ rule }) => new RegExp(`
 
 /** Forty pairs of a genre, measured: `{ tune, beat, far, used, ms, ... }`. */
 export async function measured(genre, { pairs = 40, more = () => {} } = {}) {
-  const { default: exported } = await import(`../songs/${genre}.js`), { tune, beat, apart: off } = WHO[genre], { breeds } = SONGS.find((s) => s.file === genre);
-  const songs = Array.from({ length: 2 * pairs }, (_, i) => { const song = write(exported, `${genre}/${i + 1}`); return { number: i + 1, song, score: perform(song), tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song, breeds) }; });
+  const { default: exported } = await import(`../songs/${genre}.js`), { tune, beat, apart: off, whole, hot = HOT } = WHO[genre], { breeds } = SONGS.find((s) => s.file === genre);
+  const songs = Array.from({ length: 2 * pairs }, (_, i) => { const song = write(exported, `${genre}/${i + 1}`); return { number: i + 1, song, score: perform(song), tune: begins(song, tune, whole), beat: begins(song, beat, hot), end: became(song, breeds) }; });
   const apart = (a, b, what) => near(a[what], b[what]), furthest = (it, others) => Math.max(0, ...it.end.map((x) => Math.min(1, ...others.flatMap((o) => o.end.map((y) => off(x, y))))));
   const strangers = median(songs.slice(0, pairs).flatMap((a, i) => (a.end.length && songs[i + pairs].end.length ? [off(a.end.at(-1), songs[i + pairs].end.at(-1))] : [])));
   const all = Array.from({ length: pairs }, (_, i) => {
     const [a, b] = [songs[i], songs[(i * 7 + 3) % pairs + pairs]], seed = `${genre}/${a.number}x${b.number}`, t = performance.now(), song = bred(exported, seed, [a.song, b.song]), sections = [...song.form()], ms = performance.now() - t;
-    const score = perform(song), it = { song, tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song, breeds) }, others = songs.filter((x) => x !== a && x !== b).slice(0, 40);
+    const score = perform(song), it = { song, tune: begins(song, tune, whole), beat: begins(song, beat, hot), end: became(song, breeds) }, others = songs.filter((x) => x !== a && x !== b).slice(0, 40);
     const sibling = bred(exported, `${genre}/${b.number}x${a.number}`, [b.song, a.song]);
     const one = {
       seed, ms, scenes: sections.length, gives: song.book.parents.gives.length > 0,

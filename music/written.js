@@ -65,10 +65,15 @@ const drawn = (how) => (how ? JSON.stringify(Object.entries(how).sort()) : "");
 const pointsOf = (e) => Object.fromEntries(Object.entries(e.how).map(([name, { points }]) => [name, points]));
 const cents = (e) => Math.round(1200 * Math.log2(e.rate ?? 1));
 const reelOf = once((reel) => `${keyOf(reel.beat)}/${reel.kit}/${reel.bpm}/${reel.worn}/${reel.room}`);
+/** What a chord turns of its key, as it is written: `(#7)`. */
+const turned = ({ turns }) => (turns ? `(${Object.entries(turns).map(([step, by]) => `${by > 0 ? "#" : "b"}${step}`).join("")})` : "");
+/** Whether some chord of the song that is written turns its key: then a note goes with it, and one on an open string (`semis` nought) does not. */
+let turning = false;
+const stays = (e) => turning && e.semis === 0;
 /** All of an event that can be heard, but for its time, its place in the key and how hard it is. */
 const manner = (e) => (e.tape ? `tape${reelOf(e.tape)}@${e.from}x${cents(e)}${said(e, "rev", "crush")}${e.slow && e.slow !== 1 ? `slow${e.slow}/${e.grain}` : ""}`
   : e.hit ? `${e.hit}x${cents(e)}${said(e, "rev", "tone")}`
-  : `${e.chord ? `chord${e.chord.map((d) => d - e.chord[0])}` : "note"}${said(e, "over", "semis", "hard", "slide", "bend", "mute")}`);
+  : `${e.chord ? `chord${e.chord.map((d) => d - e.chord[0])}${turned(e)}` : "note"}${stays(e) ? "stays" : ""}${said(e, "over", "semis", "hard", "slide", "bend", "mute")}`);
 /** And how it is meant, which can be said of a whole line. */
 const meant = (e) => (e.tape ? "" : `${e.hit ? "" : said(e, "tone", "wob")}${said(e, "means")}${drawn(e.how)}`);
 /** What may be said of all of a line at once: what it means, and the gestures drawn over it. */
@@ -118,7 +123,7 @@ function numeral({ chord, src }) {
   const own = /^[ivIV]+/.exec(src?.text.slice(src.from, src.to) ?? "")?.[0];
   return `${own?.toLowerCase() === root ? own : root}${kind}`;
 }
-const head = (e) => (e.chord ? numeral(e) : `${e.over ? "^" : ""}${e.degree}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : Math.abs(e.semis)}` : ""}`);
+const head = (e) => (e.chord ? numeral(e) + turned(e) : `${e.over ? "^" : ""}${e.degree}${stays(e) ? "#0" : ""}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : Math.abs(e.semis)}` : ""}`);
 
 /** Bars in rows: four to one, or two, or one, so that no row is longer than a page is wide. */
 function rowed(bars) {
@@ -359,6 +364,8 @@ class Hand {
     const [e] = p.events, how = pointsOf(e), [{ from, to }] = Object.values(e.how);
     let long, late;
     try { long = q(Math.round((960 * e.dur) / (to - from)) / 960); late = q(Math.round(960 * (from * long - e.at)) / 960); } catch { return null; }
+    // (Drawn over what comes after a silence: the silence first.)
+    if (late < 0) { const wait = q(0).minus(late), node = p.events.every((e) => e.at >= wait) && this.say(p.skip(wait)); return node ? this.told(p, join(rest(wait), node.value), [node], (x) => `join(rest(${beats(wait)}), ${x})`) : null; }
     const node = this.say(line), text = `.how(${literal(how)})`;
     if (late.is(0) && long.is(p.len)) return this.told(p, node.value.how(how), [node], (x) => x + text);
     const drawn = join(rest(late), node.value).lasting(long).how(how).slice(late, late.plus(p.len));
@@ -608,12 +615,13 @@ const FROM = { "../music/index.js": ["song", "inBars", "notes", "chords", "hits"
 const TAKEN = new Set([...Object.values(FROM).flat(), ..."break case catch class const continue default delete do else enum export extends false finally for function if import in new null return static super switch this throw true try typeof var void while with yield let await".split(" ")]);
 
 /** What chords are to those who play over them: how hard they were struck is nothing to that. */
-const harmony = (way) => way.map(({ at, dur, chord, src }) => chord && { at, dur, chord, src, vel: 0.7 }).plain();
+const harmony = (way) => way.map(({ at, dur, chord, turns, src }) => chord && { at, dur, chord, ...(turns && { turns }), src, vel: 0.7 }).plain();
 
 /** A song as the text of a file that plays it. */
 export function written(song) {
-  const { meter } = song, hand = new Hand(meter), names = Object.keys(song.players);
   const sections = [...song.form({ rand: random(`${song.seed}/form`) })].map((s) => ({ bars: 4, ...s }));
+  turning = sections.some((s) => s.over?.events.some((e) => e.turns));
+  const { meter } = song, hand = new Hand(meter), names = Object.keys(song.players);
   // Who plays what: a line as long as it is ever heard.
   const jobs = sections.flatMap((s, i) => ["over", ...names].filter((who) => s[who]?.events.length).map((who) => ({ i, who, line: who === "over" ? harmony(s[who]) : s[who].plain(), beats: meter * s.bars }))).filter(({ line, beats: long }) => line.loop(long).events.length);
   const longest = new Map();

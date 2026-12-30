@@ -79,7 +79,7 @@ const saws = once(() => new Array(SHAPES.length).fill(tables((k) => [0, -(k ** -
 const SPELT = { ah: "a", aa: "a", eh: "e", ee: "i", oh: "o", oo: "u", uh: "x", ay: "ei", ey: "ei", ai: "ai", ow: "au", au: "au", oy: "oi", sh: "S", ch: "tS", th: "T", ng: "N", c: "k", j: "dS", y: "j" };
 const SPELLING = new RegExp(Object.keys(SPELT).join("|"), "g");
 /** Words not said as they are written. */
-const WORDS = { hey: "hei", yo: "jou", go: "gou", no: "nou", rewind: "riwaind", what: "wxt", drop: "drap", come: "kxm", fire: "faix", bass: "beis", one: "wxn", you: "ju", me: "mi", the: "Tx" };
+const WORDS = { hey: "hei", yo: "jou", go: "gou", no: "nou", rewind: "riwaind", what: "wxt", drop: "drap", come: "kxm", fire: "faix", bass: "beis", one: "wxn", you: "ju", me: "mi", the: "Tx", two: "tu", who: "hu", low: "lou", remember: "rimembxr" };
 
 /** A word as `{ on, vowels, off }`, one for each syllable; nothing if it cannot be said. */
 export function says(word) {
@@ -105,32 +105,35 @@ function read(word) {
 export const MOUTHS = {
   man: {
     a: [649, 983, 2700, 2990, 3280], e: [462, 1780, 2620, 2940, 3340], i: [254, 1850, 2660, 3190, 3360], o: [439, 887, 2710, 2930, 3240], u: [294, 874, 2600, 2680, 3490], x: [509, 1290, 2650, 2940, 3340],
-    uneven: 1.7, sway: 0.72, wide: [162, 66.9, 61.2, 93.6, 69.2], top: 3150, air: 1.73, folds: [2.07, 1.55], collar: [2650, 1.3, 9, 18], swell: [0.328, 0.197], rise: [0.0575, 0.002],
+    small: 1, uneven: 1.7, sway: 0.72, wide: [162, 66.9, 61.2, 93.6, 69.2], top: 3150, air: 1.73, folds: [2.07, 1.55], collar: [2650, 1.3, 9, 18], swell: [0.328, 0.197], rise: [0.0575, 0.002],
   },
   woman: {
     a: [727, 1310, 3170, 3740, 4310], e: [502, 2230, 3020, 3770, 4280], i: [327, 2100, 2910, 3770, 4410], o: [477, 1100, 3120, 3720, 3880], u: [304, 1000, 2980, 3620, 4240], x: [574, 1550, 3020, 3710, 4230],
-    uneven: 0.7, sway: 1.05, wide: [137, 241, 83, 90, 238], top: 3580, air: 1.57, folds: [2.06, 1.36], collar: [3410, 0.89, 6.79, 11.7], swell: [0.459, 0.247], rise: [0.008, 0.0309],
+    small: 1.16, uneven: 0.7, sway: 1.05, wide: [137, 241, 83, 90, 238], top: 3580, air: 1.57, folds: [2.06, 1.36], collar: [3410, 0.89, 6.79, 11.7], swell: [0.459, 0.247], rise: [0.008, 0.0309],
   },
 };
 
 /** All a sound may ask of the mouth; what it does not say is so. `quick` is how soon the mouth is there (s), `even` what makes it as loud as another. */
-const SOUND = { to: [], voice: 0, breath: 0, nose: 0, hiss: 0, at: 0, q: 0, shut: 0, burst: 0, puff: 0, long: 0, quick: 0.014, even: 1 };
+const SOUND = { to: [], voice: 0, breath: 0, nose: 0, hiss: 0, at: 0, q: 0, shut: 0, back: false, burst: 0, puff: 0, long: 0, quick: 0.014, even: 1 };
 /**
  * Consonants: where the mouth goes (where the vowel has it, if they do not say),
  * how much voice, breath and hiss there is, where it hisses, how long it is (s).
- * `shut` ones let go with a burst, and some with a puff of breath.
+ * `shut` ones let go with a burst, some with a puff of breath, and what is shut at the `back` as high as the vowel's
+ * second ring. Where a man's mouth aims is Klatt's (1980); a woman's is a sixth shorter.
  */
 const CONSONANTS = {
-  m: { to: [250, 1000, 2200], voice: 0.45, nose: 1, long: 0.075 }, n: { to: [260, 1650, 2600], voice: 0.45, nose: 1, long: 0.065 }, N: { to: [270, 2000, 2500], voice: 0.45, nose: 1, long: 0.08 },
-  l: { to: [340, 1150, 2700], voice: 0.6, long: 0.06 }, r: { to: [360, 1150, 1650], voice: 0.55, long: 0.07 }, w: { to: [300, 650, 2250], voice: 0.55, long: 0.07 }, j: { to: [280, 2200, 3000], voice: 0.6, long: 0.07 },
-  v: { to: [280, 1100, 2300], voice: 0.4, hiss: 0.05, at: 5500, q: 0.5, long: 0.06 }, z: { to: [280, 1700, 2600], voice: 0.35, hiss: 0.22, at: 6800, q: 1.6, long: 0.075 },
-  f: { to: [320, 1100, 2300], hiss: 0.09, at: 6000, q: 0.5, long: 0.08 }, s: { to: [320, 1700, 2600], hiss: 0.42, at: 7200, q: 1.8, long: 0.095 }, S: { to: [320, 1900, 2500], hiss: 0.45, at: 3300, q: 1.4, long: 0.095 }, T: { to: [320, 1400, 2600], hiss: 0.07, at: 6500, q: 0.6, long: 0.06 },
+  m: { to: [270, 1270, 2130], voice: 0.45, nose: 1, long: 0.075 }, n: { to: [270, 1340, 2470], voice: 0.45, nose: 1, long: 0.065 }, N: { to: [270, 1990, 2850], voice: 0.45, nose: 1, long: 0.08 },
+  l: { to: [310, 1050, 2880], voice: 0.6, long: 0.06 }, r: { to: [310, 1060, 1380], voice: 0.55, long: 0.07 }, w: { to: [290, 610, 2150], voice: 0.55, long: 0.07 }, j: { to: [260, 2070, 3020], voice: 0.6, long: 0.07 },
+  v: { to: [220, 1100, 2080], voice: 0.4, hiss: 0.05, at: 5500, q: 0.5, long: 0.06 }, z: { to: [240, 1390, 2530], voice: 0.35, hiss: 0.22, at: 6800, q: 1.6, long: 0.075 },
+  f: { to: [340, 1100, 2080], hiss: 0.09, at: 6000, q: 0.5, long: 0.08 }, s: { to: [320, 1390, 2530], hiss: 0.42, at: 7200, q: 1.8, long: 0.095 }, S: { to: [300, 1840, 2750], hiss: 0.45, at: 3300, q: 1.4, long: 0.095 }, T: { to: [320, 1290, 2540], hiss: 0.07, at: 6500, q: 0.6, long: 0.06 },
   h: { breath: 1, long: 0.055 },
-  b: { to: [260, 850, 2250], voice: 0.12, shut: 0.35, at: 900, q: 0.7, long: 0.05 }, d: { to: [260, 1700, 2700], voice: 0.12, shut: 0.45, at: 3900, q: 1, long: 0.045 }, g: { to: [260, 2050, 2350], voice: 0.12, shut: 0.45, at: 1900, q: 2, long: 0.05 },
-  p: { to: [300, 850, 2250], shut: 0.6, at: 900, q: 0.6, puff: 0.045, long: 0.07 }, t: { to: [300, 1750, 2700], shut: 0.8, at: 4300, q: 1, puff: 0.04, long: 0.06 }, k: { to: [300, 2000, 2350], shut: 0.8, at: 1950, q: 2, puff: 0.05, long: 0.065 },
+  b: { to: [200, 1100, 2150], voice: 0.12, shut: 0.35, at: 900, q: 0.7, long: 0.05 }, d: { to: [200, 1600, 2600], voice: 0.12, shut: 0.45, at: 3900, q: 1, long: 0.045 }, g: { to: [200, 1990, 2850], voice: 0.12, shut: 0.45, back: true, q: 2, long: 0.05 },
+  p: { to: [400, 1100, 2150], shut: 0.6, at: 900, q: 0.6, puff: 0.045, long: 0.07 }, t: { to: [400, 1600, 2600], shut: 0.8, at: 4300, q: 1, puff: 0.04, long: 0.06 }, k: { to: [300, 1990, 2850], shut: 0.8, back: true, q: 2, puff: 0.05, long: 0.065 },
 };
+/** Where a shut mouth rings that only hums: rounder than an m on its way to a vowel. */
+const HUM = [250, 1000, 2200];
 /** What a shut mouth does when it opens. */
-const lets = ({ shut, at, q, puff }) => ({ voice: puff ? 0 : 1, breath: puff ? 0.7 : 0, burst: shut, at, q, quick: 0.012 });
+const lets = ({ shut, back, at, q, puff }) => ({ back, voice: puff ? 0 : 1, breath: puff ? 0.7 : 0, burst: shut, at, q, quick: 0.012 });
 
 /** What the mouth does in a note of so many seconds, and when (s). What was `begun` before it only lets go here; out of silence (`fresh`) nobody hears what is shut. */
 function plans(seconds, said, then, { begun, fresh }) {
@@ -154,8 +157,10 @@ function plans(seconds, said, then, { begun, fresh }) {
       }
       if (sound.shut) { add(at, vowels[0], lets(sound)); at += sound.puff ?? 0.008; }
     });
-    vowels.forEach((vowel, k) => add(k ? at + (Math.min(share - (at - i * share), 0.9) * (0.32 + 0.4 * k)) / (vowels.length - 1) : at, vowel, { voice: 1, quick: 0 }));
-    const end = (i + 1) * share, last = vowels.at(-1);
+    // (A double vowel is held on its first half, however long the note, and turns at the end. Three, a howl or
+    // a "fire", go by at once: he is through two of them within half a second, and stays on the last.)
+    const end = (i + 1) * share, last = vowels.at(-1), shuts = end - off.reduce((s, c) => s + Math.min(CONSONANTS[c].long, share * 0.22), 0);
+    vowels.forEach((vowel, k) => add(!k ? at : vowels.length > 2 ? at + (Math.min(end - at, 0.9) * (0.32 + 0.4 * k)) / (vowels.length - 1) : Math.max(at + (end - at) * 0.35, shuts - 0.2), vowel, { voice: 1, quick: 0 }));
     before(end, off, last, { from: at, most: share * 0.22 });
     for (const c of off) if (CONSONANTS[c].shut) add(end - 0.003, last, lets(CONSONANTS[c]));
   });
@@ -219,7 +224,8 @@ function person(rate, joins, how) {
   const catches = drawn(21, 0.028, 0.02) * how.catches, shakes = drawn(22, 0.03, 0.03) * rough * (1 + 3 * how.old);
   const drifts = [0, 1].map((j) => drawn(26 + j, 0.19 + 0.17 * j, 0.05) * seconds);
   const [leftward, rightward] = [Math.min(1, 1 - how.pan), Math.min(1, 1 + how.pan)];
-  const [firms, soon, swift, evenly, grows] = [part(0.07), part(0.009), part(0.015), part(0.03), part(0.22)];
+  // (A vowel beside an m or an n is nasal too, for a moment: `leaves`.)
+  const [firms, soon, swift, evenly, leaves, grows] = [part(0.07), part(0.009), part(0.015), part(0.03), part(0.035), part(0.22)];
   const over = 1 - Math.exp((-TAU * mouth.top) / how.size / rate), [steady, dies] = [1 / (0.004 * rate), 1 / (0.003 * rate)];
   // Nobody's mouth is another's: each of its rings a little off, and all of them by its length.
   // (People who sing together read one gesture, each in his own time: up to a tenth of a second behind.)
@@ -271,10 +277,10 @@ function person(rate, joins, how) {
   function speaks() {
     while (left > 0 && t / rate >= plan[0]?.when) {
       want = plan.shift();
-      if (want.at) hiss.set(want.at, want.q);
+      if (want.at || want.back) hiss.set(want.back ? clamp(1.15 * mouth[want.vowel][1], 1000, 2900) : want.at, want.q);
       if (want.burst) now.burst = want.burst;
       want.even = evens(want.vowel);
-      rings.forEach((ring, k) => { ring.aim = (want.to[k] || mouth[want.vowel][k]) * ring.shift; });
+      rings.forEach((ring, k) => { ring.aim = (want.to[k] * mouth.small || mouth[want.vowel][k]) * ring.shift; });
       want.quick ||= t > 0.12 * rate ? 0.045 : 0.022;
     }
   }
@@ -345,7 +351,7 @@ function person(rate, joins, how) {
     // The breath comes up, and the folds catch in it; a strong one is there sooner. Then it still grows a while.
     press = near(press, singing ? near(first, 1, 1 - Math.exp(-(t / rate) / (slow - 0.12 * firm))) : 0, part(singing ? rise + softly * (1 - firm) : 0.055 * how.tail));
     caught = near(caught, singing ? 1 : 0, part(singing ? catches * (1.5 - 0.9 * firm) : 0.05 * how.tail));
-    now.voice = near(now.voice, want.voice, soon); now.breath = near(now.breath, want.breath, soon); now.nose = near(now.nose, Math.max(want.nose, hum), soon); now.hiss = near(now.hiss, singing ? want.hiss : 0, soon);
+    now.voice = near(now.voice, want.voice, soon); now.breath = near(now.breath, want.breath, soon); now.nose = near(now.nose, Math.max(want.nose, hum), want.nose < now.nose ? leaves : soon); now.hiss = near(now.hiss, singing ? want.hiss : 0, soon);
     even = near(even, want.even, evenly);
     // Under the pitch lie a drift, an unrest, and once the note is held, the vibrato. (A breath that gives out lets it sag.)
     const heeds = 1 / (1 + cloud * lazy);
@@ -376,8 +382,8 @@ function person(rate, joins, how) {
     const goes = part(want.quick), tuned = how.tune * f0 * 0.98, slack = 1 + 0.5 * (1 - caught);
     const { open, bright } = ask, jaw = 1 + 0.41 * up(open), lips = 1 + 0.12 * bright;
     const astray = 0.9 * up(ask.apart) * (0.5 + 0.5 * sine(drift[1]));
-    /** Where a ring lies: on the way to a vowel of his own, moved by jaw and lips, and by a jaw that shuts to where an m has it. */
-    const lies = (ring, k) => near(near(ring.f, other[k] * ring.shift, astray) * (k ? lips : jaw), k < 3 ? CONSONANTS.m.to[k] * ring.shift : ring.f, 0.9 * up(-open));
+    /** Where a ring lies: on the way to a vowel of his own, moved by jaw and lips, and by a jaw that shuts. */
+    const lies = (ring, k) => near(near(ring.f, other[k] * ring.shift, astray) * (k ? lips : jaw), k < 3 ? HUM[k] * ring.shift : ring.f, 0.9 * up(-open));
     for (const ring of rings) { ring.to = near(ring.to, ring.aim, goes); ring.f = near(ring.f, ring.to, goes); }
     const first = lies(rings[0], 0), lift = Math.max(0, tuned - first);
     // (Who sings overtones brings the second and the third ring together on one partial, and presses hard: Bergevin and others 2020.)

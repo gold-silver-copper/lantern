@@ -45,11 +45,11 @@ export function song(about, form) {
   return Object.freeze({ title, kind, bpm, key, swing, meter, seed, players, master, form });
 }
 
-/** A degree of a key as a MIDI number. */
-export function pitch({ tonic, scale }, degree, octave) {
+/** A degree of a key as a MIDI number; `turns` are steps that a chord has made higher or lower, `{ 7: 1 }`. */
+export function pitch({ tonic, scale }, degree, octave, turns) {
   const d = degree - 1;
   const step = ((d % 7) + 7) % 7;
-  return 12 * (octave + 1 + Math.floor(d / 7)) + tonic + scale[step];
+  return 12 * (octave + 1 + Math.floor(d / 7)) + tonic + scale[step] + (turns?.[step + 1] ?? 0);
 }
 
 /** The nearest voicing to the one before, about a middle. */
@@ -121,7 +121,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     map.push({ beat: meter * bar, beats: meter * bars, f: begins, from: paceFrom, to: paceTo });
     const ends = straight(meter * (bar + bars));
     const ground = (over ?? rest(4)).loop(len);
-    const root = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur))?.chord?.[0] ?? 1;
+    const under = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur)), root = (at) => under(at)?.chord?.[0] ?? 1;
 
     names.forEach((who, p) => {
       on();
@@ -149,7 +149,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
         else if (e.tape) events.push({ ...common, tape: e.tape, from: e.from, rate: e.rate });
         else if (e.chord) {
           const oct = octave + (e.oct ?? 0);
-          const raw = e.chord.map((d) => pitch(key, d, oct));
+          const turns = e.turns ?? under(e.at)?.turns, raw = e.chord.map((d) => pitch(key, d, oct, turns));
           const v = voiced(raw, before[who], 12 * (oct + 1) + 6);
           before[who] = v;
           for (const midi of v) events.push({ ...common, midi });
@@ -157,7 +157,8 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
           const degree = e.over ? e.degree + root(e.at) - 1 : e.degree;
           // (A bass over a chord stays in its own octave.)
           const low = e.over && root(e.at) > 5 ? -1 : 0;
-          let midi = pitch(key, degree, octave + (e.oct ?? 0) + low) + (e.semis ?? 0);
+          // (Who says himself how many semitones up he is, on a fret or by a sharp, is not turned.)
+          let midi = pitch(key, degree, octave + (e.oct ?? 0) + low, e.semis === undefined ? under(e.at)?.turns : null) + (e.semis ?? 0);
           // (Under 30 Hz nobody hears a note, only the money it costs.)
           while (e.over && midi < 23) midi += 12;
           events.push({ ...common, midi });

@@ -8,7 +8,8 @@
 
 import { MOVES, grown, rulebook } from "./grow.js";
 import { Phrase, join } from "./phrase.js";
-import { lined, phrased } from "./counterpoint.js";
+import { around, lined, phrased } from "./counterpoint.js";
+import { transposed } from "./old.js";
 import { ownRules } from "./rules.js";
 import { mod } from "./time.js";
 
@@ -150,5 +151,72 @@ export function lineage(rand, line, { beats = 8, many = 8, threes = false, stage
   });
   return life.map((x) => ({ ...x, far: apart(x.line, env.idea), line: lined(x.line) }));
 }
-/** What a line has come to at a time of its life, 0 to 1. */
-export const aged = (life, time) => life[Math.round(Math.min(1, time) * (life.length - 1))].line;
+/** What a line has come to at a time of its life, 0 to 1. (Where nothing came to its mind it stood still: that is no age of it.) */
+export function aged(life, time) {
+  const ages = life.filter((x, i) => !i || x.by);
+  return ages[Math.round(Math.min(1, time) * (ages.length - 1))].line;
+}
+
+// ---- Where a movement goes ----
+
+/** Keys beside home, semitones over it and their mode: `near` in the order one goes to them, those over the fifth first and the fourth last, since from there one falls home; and those that are `far`. */
+const REGIONS = {
+  minor: { near: [[3, "major"], [7, "minor"], [10, "major"], [5, "minor"]], far: [[8, "major"], [8, "major"], [1, "major"]] },
+  major: { near: [[7, "major"], [9, "minor"], [2, "minor"], [5, "major"]], far: [[4, "minor"], [4, "minor"], [8, "major"]] },
+};
+/** A key so many semitones over another. */
+export const beyond = (k, [up, mode]) => around(transposed(k.key, up, mode));
+/**
+ * The keys of a whole movement, thought of before a note of it: `near`, so many of them in
+ * the order they come, and one that is `far`, which nobody touches till it is reached.
+ */
+export function voyage(rand, home, many) {
+  const { near, far } = REGIONS[home.minor ? "minor" : "major"], out = new Set(rand.shuffle(near.map((_, i) => i)).slice(0, near.length - many));
+  return { near: near.filter((_, i) => !out.has(i)).map((x) => beyond(home, x)), far: beyond(home, rand.pick(far)) };
+}
+
+/** Home with its second step low: its chord on that is the Neapolitan. */
+const low = (k) => around(transposed(k.key, 0, "phrygian"));
+const chord = (k, root, bass = root, beats = 2) => ({ k, root, bass, beats });
+/**
+ * How one closes, two bars from a key to another: chords as `{ k, root, bass, beats }`. All but
+ * `full` promise and do not keep it: the bass steps up past home, or slips away under it,
+ * or it stays on the fifth and asks. What follows the last of them is in the new key.
+ */
+export const CLOSES = {
+  full: (k, to) => [chord(k, 4), chord(k, 5), chord(k, 1), chord(to, 5)],
+  deceptive: (k, to) => [chord(k, 4), chord(k, 5), chord(k, 6), chord(to, 5)],
+  evaded: (k, to) => [chord(k, 2, 4), chord(k, 5, 5, 1), chord(k, 5, 4, 1), chord(k, 1, 3), chord(to, 5, 7)],
+  // (From the sixth down a semitone to the fifth: Phrygian, where the key is minor. It begins on home, but on its third: to come there on its feet would be an answer.)
+  asks: (_, to) => [chord(to, 1, 3), chord(to, 4), chord(to, 4, 6), chord(to, 5)],
+};
+/** The last of all, before its last chord. `solemn`: it is evaded once more, and goes by the Neapolitan. */
+export const ENDING = {
+  plain: (k) => [chord(k, 4), chord(k, 2, 4), chord(k, 5, 5, 4)],
+  solemn: (k) => [chord(k, 4), chord(k, 5), chord(k, 6), chord(low(k), 2, 4), chord(k, 5, 5, 4)],
+};
+
+/** Five chords that go on by one step again and again: falling fifths, or rising. */
+const TURNS = [[1, 4, 7, 3, 6], [4, 7, 3, 6, 2], [6, 2, 5, 1, 4], [1, 4, 2, 5, 3], [1, 5, 2, 6, 3], [6, 4, 7, 5, 1]];
+/** Which of them leads from a key to the fifth of another: its last chord is at home in both, and goes there gladly. `falling`: only those that fall. */
+export function bridged(rand, k, to, falling = false) {
+  const cost = (roots) => {
+    const notes = k.chord(roots.at(-1)), up = mod(notes[0] - to.tonic, 12), strange = notes.filter((p) => !to.scale.includes(mod(p - to.tonic, 12))).length;
+    return 1.5 * strange + ({ 2: 0, 5: 0, 8: 0.5, 9: 0.5, 0: 1 }[up] ?? 3) + (roots[0] === 1 ? 0 : 0.6) + 0.5 * rand();
+  };
+  return TURNS.slice(0, falling ? 2 : TURNS.length).map((roots) => [roots, cost(roots)]).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+}
+
+/**
+ * Two voices over fifths that fall, a chain in which each holds what the other makes
+ * bitter: the third of a chord stays, is the seventh of the next, and falls a step to be the
+ * third of the one after; and by then the other has stayed. Degrees, a chord to `each` beats.
+ */
+export function chained(roots, each) {
+  const nearest = (step, to) => [0, -1, 1, -2, 2, -3, 3].map((d) => to + d).find((d) => mod(d - step, 7) === 0), long = roots.length * each;
+  const voice = (from, first) => { const out = first; for (let i = from; i < roots.length; i += 2) out.push({ at: i * each, long: Math.min(2 * each, long - i * each), degree: nearest(roots[i] + 2, out.at(-1)?.degree ?? roots[i] + 2) }); return out; };
+  return [voice(0, []), voice(1, [{ at: 0, long: each, degree: roots[0] }])];
+}
+
+/** When those enter who will not wait for each other: every one sooner after the last. */
+export const SOONER = [0, 4, 7, 9, 10, 11];

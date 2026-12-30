@@ -1,18 +1,22 @@
 // Witch house's own: a tape that is copied from its copy, until the damage is the
 // music; what is born of the last copy; and a spell whose letters are rewritten.
 //
-//   const worn = copied(rand, seed, way);           seven generations, each a copy of the one before
+//   const worn = copied(rand, seed);                seven generations, each a copy of the one before
 //   lost(seed, worn[4].line)                        what the fourth no longer says: somebody else has it
 //   follows(worn, 3, beat)                          the drums, through what was done to the tune
 //   const clean = born(rand, worn.at(-1), { tune: seed }, { seed, way });
 //
 // Damage is a program, so it can be run on anything: what became of the tune
-// becomes of the beat a round or two later.
+// becomes of the beat a round or two later. The chords under all this are doors that
+// lead nowhere; how each kind of song goes through them is in songs/witch-house.js.
 
 import { best, steps } from "./compose.js";
 import { MOVES, RULES, grown, made, unlike } from "./grow.js";
 import { lived, ownRules } from "./rules.js";
-import { hits, join, notes, rest, soundsAt, stack } from "./phrase.js";
+import { chordOn, travelled } from "./harmony.js";
+import { transposed } from "./old.js";
+import { hits, join, notes, onto, rest, soundsAt, stack } from "./phrase.js";
+import { SCALES, pitch } from "./song.js";
 import { least, mod, q } from "./time.js";
 
 const sum = (all) => all.reduce((a, b) => a + b, 0);
@@ -193,10 +197,10 @@ export const stands = (was, is) => is.events.length > 0 && stack(is).events[0].a
 
 const told = (life, word) => life.map((x) => ({ ...x, line: seated(x.line).means(word) }));
 /** A seed and its copies, each made from the one before. `liked`: the rules that this tape has a weakness for; into `learnt` go those it is the first to know. */
-export function copied(rand, seed, way, { many = 7, liked = [], learnt } = {}) {
+export function copied(rand, seed, { many = 7, liked = [], learnt } = {}) {
   const copies = ownRules(rand, "the tape", () => COPIES);
   return told(grown(rand, "tune", {
-    env: { tune: seed }, way, moves: WEAR, rules: [...copies, ...copies.filter((r) => liked.includes(r.name)).map((r) => ({ ...r, weight: r.weight + 0.8 }))],
+    env: { tune: seed }, moves: WEAR, rules: [...copies, ...copies.filter((r) => liked.includes(r.name)).map((r) => ({ ...r, weight: r.weight + 0.8 }))],
     many, near: [0.03, 0.4], reach: 0.8, good: haunts(seed), falls: 2, most: 24, tries: 60, learnt,
   }), "aches");
 }
@@ -234,6 +238,42 @@ export function blows(seed, copies) {
   const low = WEAR.rings.make(null, struck).map(({ at, dur, src }) => ({ at, dur, src, degree: 1, over: true, hard: true, vel: 1 }));
   return { struck, low };
 }
+
+// ---- Doors ----
+
+/** What this harmony likes: the chord a semitone over home, and thirds that share a note and no key. It knows no dominant: nothing leads home, one is only there again. */
+export const DOORS = { low: 0, thirds: 0.3, borrowed: 0.8, moves: { 1: -0.5, 11: -0.4, 4: -0.4, 8: -0.4, 3: -0.2, 9: -0.2, 10: 0.1, 2: 0.2, 5: 0.3, 7: 0.3 } };
+export const doors = (rand, line, mode, more = {}) => travelled(rand, line, { mode, taste: DOORS, ...more });
+
+/** Whether a chord has a great third. */
+export function bright({ chord: [root, third], turns }, mode) {
+  const own = { tonic: 0, scale: SCALES[mode] };
+  return pitch(own, third, 4, turns) - pitch(own, root, 4, turns) === 4;
+}
+/** Chords with nothing in them that shines: a bare fifth where the third would be great. */
+export const hollow = (way, mode) => way.map((e) => (bright(e, mode) ? { ...e, chord: [0, 4, 7].map((d) => e.chord[0] + d) } : e));
+
+/** Chords that stand near no key of home, each a root in semitones over it: what a letter may open. */
+const BEHIND = [[1, "major"], [8, "minor"], [4, "minor"], [3, "minor"], [11, "minor"], [6, "minor"], [10, "minor"], [8, "major"]];
+/** For each letter of a spell its chord: `a` is home, and behind each of the others is one that has what the letter says. */
+export function opened(rand, { letters }, mode) {
+  const taken = new Set(), has = (chord, d) => chord.some((c) => mod(c - d, 7) === 0);
+  const behind = ({ says }) => {
+    const all = BEHIND.filter(([root]) => !taken.has(root)).map(([root, kind]) => ({ root, ...chordOn(root, kind, mode) }));
+    const { root, ...door } = best(all.length, (i) => all[i], ({ chord }) => says.filter((d) => has(chord, d)).length / says.length + 0.3 * rand());
+    taken.add(root);
+    return door;
+  };
+  const home = SCALES[mode][2] === 4 ? "major" : "minor";
+  return { a: chordOn(0, home, mode), b: behind(letters.b), c: behind(letters.c) };
+}
+/** A chant as chords: each letter opens its own, until the next. */
+export const chorded = (line, opens) => WEAR.rings.make(null, line).map(({ at, letter }, i, all) => ({ at, dur: (all[i + 1]?.at ?? line.len).minus(at), vel: 0.7, ...opens[letter] }));
+/** A line with every note where the chord there is has it. */
+export const within = (line, way) => line.map((e) => ({ ...e, degree: onto(e.degree, soundsAt(way, e.at).chord) }));
+
+/** What a tape does that runs so many semitones too slow: it is lower, and it takes longer, and one is as much as the other. */
+export const slowed = (key, by, to = by) => ({ key: transposed(key, -by), pace: [by, to].map((x) => Math.round(1000 * 2 ** (-x / 12)) / 1000) });
 
 // ---- Spells ----
 
