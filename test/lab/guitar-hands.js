@@ -1,4 +1,4 @@
-// node test/lab/guitar-hands.js pairs|strokes|numbers|touch|sweep|bass|palm|references OLD [NEW ...]. Each argument is a checkout.
+// node test/lab/guitar-hands.js pairs|strokes|numbers|touch|sweep|bass|pitch|palm|references OLD [NEW ...]. Each argument is a checkout.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { laid } from "../pairs.js";
@@ -278,5 +278,45 @@ if (job === "touch") {
       }
     }
     for (const scrape of [0, 0.08, 0.2, 0.35, 0.6]) console.log(`scrape ${scrape}`, trial(rate / 2, 0.45, 4, 0.45, scrape, 20));
+  }
+}
+
+// Trace the fundamental of the music law's open A2 through each take and the master.
+if (job === "pitch") {
+  const { song, perform } = await import("../../music/song.js"), { notes } = await import("../../music/phrase.js"), { Renderer } = await import("../../engine/render.js");
+  const peak = (x, f = 110) => {
+    let best = 0, at = 0;
+    for (let c = -40; c <= 40; c += 2) {
+      const w = 2 * Math.PI * f * 2 ** (c / 1200) / rate;
+      let a = 0, b = 0;
+      for (let i = 12000; i < 84000; i += 4) {
+        const y = x[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * (i - 12000) / 72000));
+        a += y * Math.cos(w * i); b += y * Math.sin(w * i);
+      }
+      if (a * a + b * b > best) { best = a * a + b * b; at = c; }
+    }
+    return `${at}c/${(10 * Math.log10(best / 4500 ** 2)).toFixed(1)}dB`;
+  };
+  const pluck = String_.prototype.pluck, run = Amp.prototype.run;
+  for (const [label, change, rig, gain = 1] of [
+    ["as played"], ["one take", null, { takes: 1 }], ["no stretch", { sharp: 0 }], ["no stiffness", { stiff: 0 }], ["no fret", { travel: 0 }],
+    ...[8, 12, 18, 24].map((wear) => [`wear ${wear}`, null, { wear }]), ...[0.75, 0.5, 0.25].map((v) => [`volume ${v}`, null, {}, v]),
+  ]) {
+    const takes = new Map(), [L, R] = stereo(rate * 2);
+    const x = { ...guitar("thall", { octave: 2, rig }), duck: 0, room: -60, echo: -60 };
+    const made = song({ bpm: 60, key: "a minor", players: { x } }, function* () { yield { bars: 1, heat: 0.7, x: notes`1:4` }; });
+    String_.prototype.pluck = function (how) {
+      if (label === "as played") console.log(`f ${how.f}, palm ${how.palm}, sharp ${how.sharp}, stiffness ${how.stiff}`);
+      pluck.call(this, { ...how, ...change });
+    };
+    Amp.prototype.run = function (block, n) {
+      if (!takes.has(this)) takes.set(this, { at: 0, di: new Float64Array(L.length), out: new Float64Array(L.length) });
+      const t = takes.get(this);
+      for (let i = 0; i < n; i++) t.di[t.at + i] = block[i] *= gain;
+      run.call(this, block, n);
+      for (let i = 0; i < n; i++) t.out[t.at++] = block[i];
+    };
+    try { new Renderer(perform(made), made).fill(L, R); } finally { String_.prototype.pluck = pluck; Amp.prototype.run = run; }
+    console.log(`${label}: ${[...takes.values()].map(({ di, out }) => `DI ${peak(di)} amp ${peak(out)}`).join("; ")}; master ${peak(L)} ${peak(R)}; left partials ${peak(L, 220)} ${peak(L, 330)}`);
   }
 }

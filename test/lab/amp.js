@@ -24,13 +24,25 @@ export async function before(path, commit = BEFORE) {
   if (!existsSync(there)) { const r = spawnSync("git", ["worktree", "add", "--detach", there, commit], { cwd: root, encoding: "utf8" }); if (r.status) throw new Error(r.stderr); }
   return import(pathToFileURL(join(there, path)));
 }
-/** What the strings of a rig's first take give its amp when `events` are played, and that amp's own setting. */
-export function direct(kind, events, seconds, strip) {
-  const run = Amp.prototype.run, takes = new Map();
-  Amp.prototype.run = function (x, n) { if (!takes.has(this)) takes.set(this, []); takes.get(this).push(x.slice(0, n)); run.call(this, x, n); };
-  try { played(guitar(kind, strip), events, seconds); } finally { Amp.prototype.run = run; }
-  return Float64Array.from([...takes.values()][0].flatMap((x) => [...x]));
+/** Record the first take on the event clock. A resting hand skips the amp, even before the first note. */
+function recorded(kind, events, seconds, strip) {
+  const of = guitar(kind, strip), x = new Float64Array(Math.round(seconds * RATE)), run = Amp.prototype.run;
+  let first, frame;
+  Amp.prototype.run = function (block, n) {
+    first ??= this;
+    if (this === first) { x.set(block.subarray(0, n), frame); frame += n; }
+    run.call(this, block, n);
+  };
+  try {
+    const [heard] = played({ make(desk) {
+      const inst = of.make(desk);
+      return { ...inst, run(L, R, from, to) { frame = from; inst.run(L, R, from, to); } };
+    } }, events, seconds);
+    return { x, heard };
+  } finally { Amp.prototype.run = run; }
 }
+/** What the strings of the first take give the amp, including rests. */
+export function direct(kind, events, seconds, strip) { return recorded(kind, events, seconds, strip).x; }
 /** What an amp makes of a signal: at the speaker's terminals, or `heard` of a box after them. */
 export function through(amp, x, box) {
   const out = Float64Array.from(x), piece = new Float64Array(PIECE);
@@ -131,10 +143,14 @@ async function times(kinds) {
   }
 }
 
-/** How much brighter a stroke begins than it goes on, dB: what lies from 2 to 6 kHz in its first 10 ms against 35 to 45 ms after it, over all strokes (`at`, seconds). */
-function front(x, at, rate = RATE) {
+function edge(x, rate) {
   const y = Float64Array.from(x);
   for (const [kind, f] of [["high", 2000], ["high", 2000], ["low", 6000], ["low", 6000]]) { const q = new Biquad(rate, kind, f); for (let i = 0; i < y.length; i++) y[i] = q.run(y[i]); }
+  return y;
+}
+/** Level from 2 to 6 kHz in the first 10 ms against 35 to 45 ms, dB over all strokes at `at` seconds. */
+function front(x, at, rate = RATE) {
+  const y = edge(x, rate);
   const lies = (from) => at.reduce((s, t) => { for (let i = Math.round((t + from) * rate); i < (t + from + 0.01) * rate; i++) s += y[i] ** 2; return s; }, 0);
   return 10 * Math.log10((lies(0) + 1e-20) / (lies(0.035) + 1e-20));
 }
@@ -144,11 +160,25 @@ function fronts(kinds) {
   const at = Array.from({ length: 8 }, (_, i) => 0.05 + i * 0.4), chugs = at.map((f) => ({ midi: 28, mute: true, f, n: 0.35 })), say = (v) => v.toFixed(1);
   for (const kind of kinds.length ? kinds : ["thall", "chug", "wall", "doom", "black"]) {
     // (One guitarist alone is never late.)
-    const x = direct(kind, chugs, 3.3, { pan: -0.5 }), [amp] = rigged(kind), lines = new Map();
+    const { x, heard } = recorded(kind, chugs, 3.3, { pan: -0.5 }), [amp] = rigged(kind), lines = new Map();
     for (const [k, part] of amp.parts.entries()) { const own = part.run; lines.set(`${k + 1} ${part.constructor.name}`, []); part.run = function (y, n) { own.call(part, y, n); lines.get(`${k + 1} ${part.constructor.name}`).push(y.slice(0, n)); }; }
-    const out = through(amp, x), [, box] = rigged(kind), heard = Float64Array.from(out), piece = new Float64Array(PIECE);
-    for (let i = 0; i + PIECE <= heard.length; i += PIECE) { piece.set(heard.subarray(i, i + PIECE)); box.run(piece, PIECE); heard.set(piece, i); }
+    const out = through(amp, x);
     console.log(`${kind}: string ${say(front(x, at))}; ${[...lines].map(([name, some]) => `${name} ${say(front(some.flatMap((y) => [...y]), at, 2 * RATE))}`).join(", ")}; terminals ${say(front(out, at))}, box ${say(front(heard, at))}`);
+    for (const [name, how] of [["mute", { mute: true }], ["open", {}], ["tremolo", { tone: "tremolo", wob: 4 }]]) {
+      const take = name === "mute" ? { x, heard } : recorded(kind, chugs.map(({ f, n, midi }) => ({ f, n, midi, ...how })), 3.3, { pan: -0.5 });
+      const times = name === "tremolo" ? at.flatMap((f) => [f, f + 0.125, f + 0.25]) : at;
+      for (const [stage, signal] of [["string", take.x], ["box", take.heard]]) {
+        const y = edge(signal, RATE), levels = Array.from({ length: 61 }, (_, k) => {
+          let sum = 0;
+          for (const t of times) {
+            const start = Math.round(t * RATE) + (k - 10) * 48;
+            for (let i = start; i < start + 48; i++) sum += y[i] ** 2;
+          }
+          return 10 * Math.log10(sum / (48 * times.length) + 1e-15);
+        });
+        console.log(`${kind} ${name} ${stage} front ${say(front(signal, times))} dB, peak ${levels.indexOf(Math.max(...levels)) - 10} ms, 2–6 kHz dB each ms -10..50: ${levels.map(say).join(" ")}`);
+      }
+    }
     // Each suspect by itself, and what might mend it: behind the box, and at the terminals.
     const valves = (a) => within(a.parts).filter((p) => p.constructor.name === "Valve"), power = (a) => a.parts.filter((p) => p.constructor.name === "Power");
     const tried = {
