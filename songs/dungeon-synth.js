@@ -162,7 +162,7 @@ export const CHARACTERS = [
       opens: (t) => ({ name: "it begins by itself", heat: 0.4, hand: t.hand, pace: [0.55, 1] }),
       runs: (t, n) => ({ ...base.full(t, 1), name: n ? "and faster" : "faster than anybody asked", heat: 0.92, pace: n ? [1.04, 1.2] : [1, 1.14] }),
       lost: (t) => ({ name: "it listens", heat: 0.42, sings: "second", second: t.tune.means("aches"), hand: t.hand.filter((e) => e.at % 7 < 4), low: t.roots, pace: [0.8, 0.9] }),
-      ends: () => ({ name: "a string breaks", heat: 0.38, first: close.tune, bed: close.way, low: roots(close.way), pace: [1.1, 0.5] }),
+      ends: () => ({ name: "a string breaks", heat: 0.38, first: close.tune, bed: close.way.loud(0.45), low: roots(close.way).loud(0.45), pace: [1.1, 0.5] }),
     }),
     players: { first: harpsichord({ level: -5, stop: "full", octave: 4, pan: 0.2 }), second: theremin({ level: -8, octave: 4 }), hand: harpsichord({ level: -8, octave: 3, pan: -0.25 }), bed: harpsichord({ level: -7, octave: 3, stop: "lute" }), low: bassoon({ level: -5 }) },
     reach: { first: [57, 89], hand: [48, 79], low: [34, 50] }, master: { room: 3, dark: 0.3, size: 1.4 },
