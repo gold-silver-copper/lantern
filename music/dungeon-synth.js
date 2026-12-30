@@ -269,20 +269,21 @@ const open = ([root]) => [root, root + 4], bare = (e) => ({ ...e, chord: open(e.
 export const HELD = (meter) => (meter > 5 ? 3 : 2);
 /**
  * Chords that bear what a tune holds: where a long note is not of the chord under it that is another, the nearest that has it; and
- * where two are held that no chord has together, one for each. The tune is as it was.
+ * where two are held that no chord has together, one for each. A chord that is changed so still has the note it begins under. The tune is as it was.
  */
 export function bearing(way, tune, mode, meter) {
   const { scale } = readKey(`c ${mode}`), long = HELD(meter);
   const over = (e, n) => Math.min(e.at.plus(e.dur), n.at.plus(n.dur)) - Math.max(e.at, n.at), has = (root, n) => [0, 2, 4].includes(mod(n.degree - root, 7));
-  const borne = (e) => {
-    const sung = tune.events.filter((n) => over(e, n) > 0), notes = sung.filter((n) => n.dur >= long && over(e, n) >= 1), bears = (root) => notes.every((n) => has(root, n));
-    if (bears(e.chord[0])) return [e];
-    const roots = [1, 2, 3, 4, 5, 6, 7].filter(bears);
-    if (!roots.length) { const { at } = notes[1], end = e.at.plus(e.dur); return [{ ...e, dur: at.minus(e.at) }, { ...e, at, dur: end.minus(at) }].flatMap(borne); }
+  const borne = (e, changed = false) => {
+    const sung = tune.events.filter((n) => over(e, n) > 0), leans = (n) => n.at <= e.at, held = (n) => n.dur >= long, bears = (some) => (root) => some.every((n) => has(root, n));
+    const notes = sung.filter((n) => over(e, n) >= 1 && (held(n) || leans(n)));
+    if (bears(changed ? notes : notes.filter(held))(e.chord[0])) return [e];
+    const roots = [1, 2, 3, 4, 5, 6, 7].filter(bears(notes));
+    if (!roots.length) { const { at } = notes[1], end = e.at.plus(e.dur); return [{ ...e, dur: at.minus(e.at) }, { ...e, at, dur: end.minus(at) }].flatMap((half) => borne(half, true)); }
     const cost = (root) => sung.reduce((x, n) => x + (has(root, n) ? 0 : over(e, n)), 0) + (mod(scale[(root + 3) % 7] - scale[root - 1], 12) === 7 ? 0 : 3) + (root === 5 ? 0.4 : 0);
     return [{ ...e, chord: triad(roots.reduce((a, b) => (cost(b) < cost(a) ? b : a))) }];
   };
-  return new Phrase(way.events.flatMap(borne), way.len);
+  return new Phrase(way.events.flatMap((e) => borne(e)), way.len);
 }
 const grounded = (tune, mode, meter, how) => bearing(ground(tune, mode, meter, how), tune, mode, meter);
 /** What was held under a tune, by its age. */
@@ -368,6 +369,11 @@ export const met = (old, young, mode, meter) => ({ old, young: wed(young, old), 
 
 // ---- A life, and the places it is told in ----
 
+/** Whether a telling, sung with the first of them, is that one again. */
+const same = (line, first) => unlike(wed(line, first), first) < 0.1;
+/** The newest telling that has become something else. */
+export const newest = (tellings) => tellings.findLast(({ tune }) => !same(tune, tellings[0].tune)) ?? tellings.at(-1);
+
 /**
  * A tune's tellings, `many` of them from `start`: `{ line, term, by }`. No two villages have the same rules to begin
  * with (`rulebook`), and none does again what the last two did. At telling `turn` nobody is left who sang it, and the
@@ -390,12 +396,13 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
     // (What was born here is drawn twice as often as what was given.)
     const recent = did.slice(-2).map((rule) => rule.name), pool = [...ways, ...learnt, ...learnt].filter((rule) => !recent.includes(rule.name));
     const last = life.at(-1), wants = 0.2 + (0.55 * k) / (many - 1), born = [];
-    const likes = (x) => good(x) - 3 * Math.abs(unlike(x, first) - wants) - (life.slice(0, -1).some((o) => unlike(o.line, x) < 0.05) ? 1.5 : 0) + (k >= half ? 2 * agrees(x, tune) : 0);
+    // (Whoever sings it last has not gone back to where it began.)
+    const back = (x) => k === many - 1 && same(x, first), likes = (x) => (back(x) ? -8 : 0) + good(x) - 3 * Math.abs(unlike(x, first) - wants) - (life.slice(0, -1).some((o) => unlike(o.line, x) < 0.05) ? 1.5 : 0) + (k >= half ? 2 * agrees(x, tune) : 0);
     const tries = (name, more) => grown(rand.fork(`${name} ${k}`), last.term, { ...usual, rules: pool, learnt: born, good: likes, ...more })[1];
     // (Who has no good idea sleeps on it, and is not so particular in the morning; and then asks a stranger.)
     let next = tries("telling", { near: [0.14, 0.4], falls: 1 });
-    if (!next.by) next = tries("morning", { near: [0.1, 0.45], falls: 3 });
-    if (!next.by) next = tries("stranger", { rules: strangers.filter((rule) => !recent.includes(rule.name)), near: [0.1, 0.45], falls: 3 });
+    if (!next.by || back(next.line)) next = tries("morning", { near: [0.1, 0.45], falls: 3 });
+    if (!next.by || back(next.line)) next = tries("stranger", { rules: strangers.filter((rule) => !recent.includes(rule.name)), near: [0.1, 0.45], falls: 3 });
     const { term, line, by } = next, rule = [...pool, ...strangers].find((r) => r.name === by), before = did.at(-1);
     life.push({ term, line, by });
     if (!rule) continue;

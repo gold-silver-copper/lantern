@@ -8,7 +8,7 @@
 import { song, hits, inBars, join, rest, beneath } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
 import { air, bones, counter, every, leading, long, ways } from "../music/old.js";
-import { chronicle, housed, leaning, met, placed, planned, roots, story, struck } from "../music/dungeon-synth.js";
+import { chronicle, housed, leaning, met, newest, placed, planned, roots, story, struck } from "../music/dungeon-synth.js";
 import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";
 import { bell, cello, choir, churchbell, contrabass, drums, flute, harp, harpsichord, haze, horn, lead, lute, monks, musicbox, nylon, oboe, organ, pad, recorder, singer, strings, theremin, trumpet, tuba, tubular } from "../players/index.js";
@@ -279,7 +279,7 @@ export const character = (rand) => {
 
 /** The scenes of a character: those that all have, each by its own band, and those that are its alone. */
 function told(rand, c, { tune, life, key }) {
-  const { meter, says, players, under } = c, four = 4 * meter, mode = key.split(" ")[1], whole = met(tune, life.at(-1).tune, mode, meter);
+  const { meter, says, players, under } = c, four = 4 * meter, mode = key.split(" ")[1], whole = met(tune, newest(life).tune, mode, meter);
   const close = { way: whole.way.skip(four), tune: tune.skip(four) };
   /** All who are under a tune, on the chords of a telling or on others. */
   const band = (t, way) => ({
