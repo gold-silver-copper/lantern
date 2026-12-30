@@ -51,7 +51,7 @@ export async function measured(genre, { pairs = 40, more = () => {} } = {}) {
   });
   const share = (f) => all.filter(f).length / all.length;
   return {
-    all, strangers, tune: share((x) => x.tune < x.tuneOthers), beat: share((x) => !x.gives || x.beat < x.beatOthers), far: share((x) => !x.gives || x.far > strangers / 2), used: share((x) => x.used > 0),
+    all, strangers, tune: share((x) => x.tune < x.tuneOthers), beat: share((x) => !x.gives || x.beat < x.beatOthers), far: share((x) => x.far > strangers / 2), used: share((x) => x.used > 0),
     same: share((x) => x.same), siblings: share((x) => x.siblings), ms: median(all.map((x) => x.ms)), slowest: Math.max(...all.map((x) => x.ms)),
   };
 }
@@ -66,7 +66,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const of = (what) => m.all.map((x) => x[what]), told = (all) => `${median(all).toFixed(2)} (most ${Math.max(...all).toFixed(2)})`, percent = (x) => `${Math.round(100 * x)}%`;
     console.log(`${genre}: its first tune is ${told(of("tune"))} from the first parent's, the nearest stranger's ${median(of("tuneOthers")).toFixed(2)}: nearer in ${percent(m.tune)}`);
     console.log(`   what the second gives is ${told(of("beat"))} from the second's, ${median(of("beatFirst")).toFixed(2)} from the first's, the nearest stranger's ${median(of("beatOthers")).toFixed(2)}: nearer in ${percent(m.beat)}`);
-    console.log(`   where ${SONGS.find((s) => s.file === genre).breeds} was furthest it is ${median(of("far")).toFixed(2)} from the nearest of what they had, two strangers ${m.strangers.toFixed(2)}: more than half of it in ${percent(m.far)}`);
+    console.log(`   where its ${SONGS.find((s) => s.file === genre).breeds} was furthest it is ${median(of("far")).toFixed(2)} from the nearest of what they had, two strangers ${m.strangers.toFixed(2)}: more than half of it in ${percent(m.far)}`);
     console.log(`   its own rule was used in ${percent(m.used)}, ${mean(of("used")).toFixed(1)} times; a parent again in ${percent(m.same)}, its sibling in ${percent(m.siblings)}; written in ${m.ms.toFixed(0)} ms, ${m.slowest.toFixed(0)} at most`);
     for (const x of m.all) console.log(`      ${x.seed.padEnd(18)} tune ${x.tune.toFixed(2)}/${x.tuneOthers.toFixed(2)} beat ${x.beat.toFixed(2)}/${x.beatOthers.toFixed(2)} far ${x.far.toFixed(2)} own ${x.used} ${x.ms.toFixed(0)} ms${x.gives ? "" : " (nothing but rules from the second)"}`);
   }
