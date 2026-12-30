@@ -50,7 +50,7 @@ const PHASES = [0, 2, 4, 1, 3, 2, 5, 1];
  * Whole characters. `beat` is two bars that are its own and `low` four, on their chords; what `fills` its lines, two beats; the `strokes` it knows.
  * `home` are chords it may come from, with a true fifth on each in all its `modes`; `says` the rhythms of its tune, `tales` what happens to it between the first time and the last. `seats` are those who
  * play a line, each with his lowest and highest note (the `low` one plays an octave more when he is asked). How the `bed` has its chords, and what else somebody `plays`; or somebody else than a
- * drummer has the `beats`. `opens` says `who` of them begins, and `ends` who is left. Whether the beat goes on (`keeps`) while they are asked, whether three
+ * drummer has the `beats`. `opens` says `who` of them begins, `ends` who is left, and `cools` who of those is heard as through a door. Whether the beat goes on (`keeps`) while they are asked, whether three
  * hum there (`hums`), and whether there is `air`: what rises and falls. A `meter` other than four has its `halves`.
  */
 export const CHARACTERS = {
@@ -158,7 +158,7 @@ export const CHARACTERS = {
     low: notes`^1:1/2 ^1:1/2 ^1:1/2 ^1:1/2 ^1:1/2 ^1:1/2 ^1:1/2 ^5:1/2 | ^1:1/2 ^1:1/2 ^1:1/2 ^1:1/2 ^1:1/2 ^1:1/2 ^7:1/2 ^8:1/2`,
     seats: { low: [bass({ level: -5, grit: 0.45 }), 28, 50], tune: [guitar("lead", { level: -4 }), 50, 86], other: [pluck({ level: -6, octave: 4 }), 48, 88], second: [clean({ level: -7 }), 48, 84], stairs: [lead({ level: -13, shape: "square", voices: 1, open: 2200 }), 55, 91] },
     players: { beat: drums("room", { level: -5 }), bed: tonewheels({ level: -13 }) }, plays: ({ way }) => ({ stairs: round(way, 1 / 4, [0, 1, 2, 3, 4, 3, 2, 1]) }), master: { room: 1.4 },
-    opens: { name: "it starts at once", bars: 4, heat: 0.6, who: ["low", "beat"] }, ends: ["tune", "bed"],
+    opens: { name: "it starts at once", bars: 4, heat: 0.6, who: ["low", "beat"] }, ends: ["tune", "bed"], cools: { tune: [0.7, 0.4] },
   },
   // Things other people have parted with: a tired machine that drags, a gut string strummed, a round bass with its thumbs in its pockets, and a trumpet with a hat in its bell.
   "the pawnshop": {
@@ -242,7 +242,7 @@ export default function living(rand) {
     const scenes = {
       opens: () => { const { who, ...about } = c.opens; return { ...about, over: home, ...some(together(first), who) }; },
       seed: () => ({ name: "a seed", bars: 8, heat: 0.7, ...together(first), ...air(boom) }),
-      ends: () => { const tune = join(theme.take(8), theme.skip(24)).loop(32); return { name: "a seed", bars: 4, heat: 0.36, over: home, ...some(together(first, { tune }), c.ends), pace: [0.96, 0.6] }; },
+      ends: () => { const tune = join(theme.take(8), theme.skip(24)).loop(32); return { name: "a seed", bars: 4, heat: 0.36, over: home, ...some(together(first, { tune }), c.ends), ...(c.cools && { sweep: c.cools }), pace: [0.96, 0.6] }; },
       kept: goesOn, born: goesOn,
       // The one quiet place. Tried aloud by one alone: two bars as they were, the same as they might be. Then three are asked: each has one of them, as he would have it; and they say it together. (Some have a beat that nothing stops.)
       ask: ({ now, may }) => {

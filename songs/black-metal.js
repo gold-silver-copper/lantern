@@ -154,11 +154,13 @@ export default function blackMetal(rand) {
     const home = bar.chords("i | i"), [one, five, chords] = [bar.notes(`1:${long}`), bar.notes(`5:${long}`), power(home).take(long)].map((line) => line.lasting(2 * meter));
     return { over: home, left: one, right: five, chords, bass: one, drums: hits({ crash: "X", kick: "X", floor: "X" }, 2 * meter) };
   };
+  /** An organ in its box, or an amp in the next room: neither knows how to be soft. */
+  const shut = { sweep: { left: raw ? [0.3, 0.5] : [0.45, 0.65] } };
   const SCENES = {
     rain: (p) => ({ name: "rain", heat: 0.36, clean: arp(p.way), bed: p.way, ...softly(p) }),
-    pipes: (p) => ({ name: "pipes", heat: 0.39, left: stack(read(p.tune), p.way.roots().octave(-1)) }),
-    alone: (p) => ({ name: "one alone", heat: 0.38, ...softly(p), clean: p.lost.events.length ? ghosts(p) : arp(p.way) }),
-    ruin: (p) => ({ name: "what still stands", heat: 0.38, ...softly(p), clean: ghosts(p), bed: bed && p.way, bell: !raw && toll.lasting(half), ...(raw && { sweep: { left: [0.35, 0.6] } }) }),
+    pipes: (p) => ({ name: "pipes", heat: 0.39, left: stack(read(p.tune), p.way.roots().octave(-1)), ...shut }),
+    alone: (p) => ({ name: "one alone", heat: 0.38, ...softly(p), clean: p.lost.events.length ? ghosts(p) : arp(p.way), ...(name === "vault" && shut) }),
+    ruin: (p) => ({ name: "what still stands", heat: 0.38, ...softly(p), clean: ghosts(p), bed: bed && p.way, bell: !raw && toll.lasting(half), ...((raw || name === "vault") && shut) }),
     far: (p) => ({ name: "far off", heat: 0.34, pace: [0.95, 0.7], clean: arp(p.way), bed: bed && p.way, bell: toll.lasting(2 * meter) }),
     wind: (p) => ({ name: "wind", heat: 0.4, left: lead(p), bed: p.way, sweep: { left: [0.45, 0.9] } }),
     cold: (p) => ({ name: "one guitar", heat: 0.4, left: lead(p) }),
