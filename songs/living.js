@@ -26,6 +26,8 @@ const STORY = {
   parts: ["parted met"],
   ends: ["all hush home crown after", "all hush home crown seed"],
 };
+/** What is said where bars are long and time is short: one no, one yes. */
+const SHORT = { gains: ["regret asked", "refused asked"], news: ["born rush", "rush born"] };
 const STORIES = {
   razor: ["opens gains stuck turned news parts ends", "opens gains parts stuck turned news ends", "opens parts gains stuck turned news ends"],
   iron: ["opens gains refused refused turned news parts ends", "opens gains parts refused refused turned news ends", "opens asked regret refused refused turned news parts ends"],
@@ -159,9 +161,9 @@ export function begun(rand) {
   const theme = hook(rand.fork("tune"), home, { says: SAYS[rand.pick("sung", "sung", "broad", "holes")], middle: tonic > 5 ? 3 : 4, high: tonic > 5 ? 9 : 10 });
   // A story as long as it is to be, in which something is asked and something refused.
   const tale = rand.fork("story"), beats = (tale.between(125, 205) * bpm) / 60, long = (words) => words.reduce((n, w) => n + 4 * BARS[w][quick], 0);
-  const told = (many, most) => best(many, () => spoken(tale, { ...STORY, song: STORIES[name] }), (all) => -Math.abs(long(all) - Math.min(beats, (most * bpm) / 60)) - (all.includes("yes") ? 0 : 500) - (all.includes("no") || all.includes("regret") ? 0 : 500)), once = told(40, 205);
-  // (Where a bar is long it is told again till it is short enough.)
-  const words = (long(once) * 60) / bpm > 208 ? told(200, 190) : once;
+  const told = (many, most, short) => best(many, () => spoken(tale, { ...STORY, ...short, song: STORIES[name] }), (all) => -Math.abs(long(all) - Math.min(beats, (most * bpm) / 60)) - (all.includes("yes") ? 0 : 500) - (all.includes("no") || all.includes("regret") ? 0 : 500)), once = told(40, 205);
+  // (Where a bar is long it is told again, with less said for and against.)
+  const words = (long(once) * 60) / bpm > 208 ? told(200, 190, SHORT) : once;
   const think = () => mind(rand.fork("mind"), words, { theme, home, seeds: kind.seeds, strokes: [...STROKES, ...kind.strokes, ...kind.strokes], mode: key.split(" ")[1], taste: kind.taste, does: `does as the ${thing} does` });
   return { name, kind, bpm, quick, title, key, home, theme, words, think };
 }
