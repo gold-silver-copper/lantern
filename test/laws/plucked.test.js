@@ -43,6 +43,20 @@ function off(x, f, from, to, stiff = 0) {
 /** How bright: the mean speed of the wave against its size, Hz. */
 const bright = (x, a, b) => { let [d, s] = [0, 0]; for (let i = Math.round(a * RATE) + 1; i < b * RATE; i++) { d += (x[i] - x[i - 1]) ** 2; s += x[i] ** 2; } return (Math.sqrt(d / s) * RATE) / (2 * Math.PI); };
 
+test("a humbucker cancels both the reflection at its centre and the wave between its coils", () => {
+  // A ten-sample wave cancels at the centre (50 samples round trip); a sixteen-sample one across the coils (eight samples).
+  for (const period of [10, 16, 23]) {
+    const s = new String_(RATE, 3), x = new Float64Array(240);
+    s.pluck({ f: 100, vel: 1, ring: 6, pickup: 50 / 480, coils: 8 / 480 });
+    s.struck = () => Math.sin(2 * Math.PI * s.at / period);
+    s.add(x, 0, x.length);
+    const peak = Math.max(...x.slice(60));
+    assert.ok(period === 23 ? peak > 0.1 : peak < 1e-6, `${period} samples: ${peak}`);
+  }
+  const riff = [{ midi: 40, long: 0.5 }];
+  assert.notDeepEqual(...[300, 1000].map((cable) => play(guitar("crunch", { rig: { cable } }), riff, 0.5)[0]));
+});
+
 test("a string is in tune down to the lowest a riff has", () => {
   for (const midi of [26, 30, 35, 40, 52, 64, 76]) for (const palm of [0, 0.75]) for (const stiff of [0, 1e-4]) {
     const s = new String_(RATE, 3), x = new Float64Array(palm ? 24000 : 96000);

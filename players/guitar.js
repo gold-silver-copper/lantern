@@ -7,6 +7,7 @@ import { Biquad, Half, Noise, Svf, TAU, asks, bent, chosen, clamp, hz, keep, pla
 
 /** A string's wave is kept in this many places, less one. */
 const MASK = 4095;
+const tap = (line, i, d) => { const v = line[i & MASK]; return v + (line[(i - 1) & MASK] - v) * d; };
 /** What a one-pole of `a` holds back a partial at `w` (samples), and what it leaves of it; and what an allpass of `c` holds back. */
 const poleLate = (a, w) => (a >= 1 ? 0 : Math.atan2((1 - a) * Math.sin(w), 1 - (1 - a) * Math.cos(w)) / w);
 const poleLeaves = (a, w) => a / Math.sqrt(1 + (1 - a) * (1 - a) - 2 * (1 - a) * Math.cos(w));
@@ -77,7 +78,7 @@ export class String_ {
   }
   /**
    * `pick` and `pickup` are places, parts of the string from the bridge (no
-   * pickup: the bridge is heard); `slip` the seconds the string takes to leave
+   * pickup: the bridge is heard); `coils` half the coil spacing as a fraction too; `slip` the seconds the string takes to leave
    * what plucks it; `wear` what steel or nylon loses at 1 kHz, dB a second,
    * four times that at 2; `stiff` its inharmonicity B; `lies` how far it rolls
    * onto a flat bridge as it swings; `keeps` what a stroke leaves of the last;
@@ -146,8 +147,10 @@ export class String_ {
     const { line, taps, wear, palm, lose, stiff, whole, flat, still, stages } = this;
     // (The less it swings, the less of it rolls onto the bridge.)
     const [c0, c1, c2, c3, c4, c5] = taps, pressed = palm < 1, lying = flat * Math.min(1, (this.level / (Math.abs(this.force) + 1e-9)) ** 0.6);
-    const heard = this.pickup > 0, long = this.rate / this.f, near = Math.max(1, long * (this.pickup - this.coils)), far = Math.max(1, long * (this.pickup + this.coils));
-    const n1 = near | 0, d1 = near - n1, n2 = far | 0, d2 = far - n2, sets = 1 - keep(0.0008, this.rate);
+    // The bridge reflection travels twice the distance to the centre. Between coils it travels the spacing once (Zollner 2.8.3).
+    const period = this.rate / this.f, reflected = period * this.pickup, across = period * this.coils;
+    const n1 = reflected | 0, d1 = reflected - n1, n2 = across | 0, d2 = across - n2;
+    const n3 = (reflected + across) | 0, d3 = reflected + across - n3, sets = 1 - keep(0.0008, this.rate);
     let { at, worn, under, lift, lean, hush } = this, [p0, p1, p2, p3, p4] = stages, peak = 0;
     for (let i = from; i < to; i++) {
       const r = at - whole;
@@ -169,9 +172,9 @@ export class String_ {
       if (this.stroke > 0) y = this.struck(y);
       line[at] = y + 1e-20;
       let h = y;
-      if (heard) {
-        const a = line[(at - n1) & MASK], b = line[(at - n2) & MASK];
-        h -= 0.5 * (a + (line[(at - n1 - 1) & MASK] - a) * d1 + b + (line[(at - n2 - 1) & MASK] - b) * d2);
+      if (reflected > 0) {
+        h -= tap(line, at - n1, d1);
+        if (across) h = 0.5 * (h + tap(line, at - n2, d2) - tap(line, at - n3, d3));
       }
       if (y > peak) peak = y; else if (-y > peak) peak = -y;
       hush += (still - hush) * sets;
@@ -351,6 +354,16 @@ function steel(midi) {
 const OPEN = [28, 33, 40, 45, 50, 55, 59, 64];
 const shorter = (midi, from = 0) => 2 ** (clamp(midi - (OPEN.findLast((open) => midi - open >= from) ?? OPEN[0]), 0, 20) / 12);
 
+// Lemme’s loaded pickup: series R + sL driving the pots and amp in parallel with winding and cable capacitance.
+// H = 1 / (a + bs + cs²). Two 500k pots wide open and a 1M input. A brighter rig uses fewer turns.
+function pickup(rate, { bright, cable = 470 }) {
+  const l = 6 - 4 * bright, r = 8000 * Math.sqrt(l / 4), load = 200000, cap = (100 + cable) * 1e-12;
+  const a = 1 + r / load, b = r * cap + l / load, c = l * cap;
+  const low = new Biquad(rate, "low", Math.sqrt(a / c) / TAU, Math.sqrt(a * c) / b);
+  low.b0 /= a; low.b1 /= a; low.b2 /= a;
+  return low;
+}
+
 /** One guitarist: strings under two hands, the pick, a pickup, and all that follows. */
 class Take {
   constructor(rate, rig, k, seed) {
@@ -363,7 +376,7 @@ class Take {
     this.late = []; this.lag = this.where = 0;
     // The pick on the windings, a finger along them, the palm on the bridge and samples since.
     this.scrape = this.fret = this.thud = this.beat = 0; this.air = new Svf(rate); this.skin = new Svf(rate, 95, 1.2);
-    this.coil = filters(rate, ["low", 2600 + 2600 * rig.bright, 1.9]); this.howl = new Svf(rate);
+    this.coil = [pickup(rate, rig)]; this.howl = new Svf(rate);
     this.amp = new Amp(rate, { ...rig, gain: rig.gain * (1 + 0.12 * k), top: rig.top * (1 - 0.05 * k) });
     this.gate = new Gate(rate, 0.0006, rig.shut); this.heard = 0; this.key = 1;
   }
@@ -379,7 +392,7 @@ class Take {
     const along = shorter(midi, rig.from);
     // (An upstroke has not the arm's weight, and only the pick's tip: softer, sharper, the other way about.)
     string.pluck({
-      f, pick: clamp((0.1 + (squeal ? -0.05 : place - 0.06 * edge) + 0.018 * hand.next()) * along, 0.03, 0.42), pickup: clamp(rig.place * along, 0.05, 0.4), coils: 0.012, up,
+      f, pick: clamp((0.1 + (squeal ? -0.05 : place - 0.06 * edge) + 0.018 * hand.next()) * along, 0.03, 0.42), pickup: clamp(rig.place * along, 0.05, 0.4), coils: (0.009 / 0.7) * along, up,
       vel: vel * (up ? 0.86 : 1) * (1 + 0.05 * hand.next()), bright: clamp(rig.bright * (1 - 0.15 * lies) + (up ? 0.06 : 0) + 0.3 * edge + 0.04 * hand.next(), 0, 1),
       palm, ring: (squeal ? 9 : rig.ring) * clamp((110 / f) ** 0.35, 0.3, 1.3), wear: rig.wear, stiff: steel(midi), keeps: tone === "tremolo" ? 0.45 : 0.12, sharp: (0.0035 + 0.0025 * lies) * v, glide: string.glide,
     });
