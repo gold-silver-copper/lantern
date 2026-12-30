@@ -127,17 +127,21 @@ function homecomings(made, sections = [...made.form()]) {
   for (const low of all) {
     if (low.scene === sections.length - 1 || pc(low) || low.to - low.at < 1.5 - near) continue;
     const there = all.filter((e) => e.at < low.at + 1.5 - near && e.to > low.at + near);
-    if (there.length < 3 || there.some((e) => e.midi < low.midi || e.at > low.at + near || ![0, 3, 4, 7].includes(pc(e)))) continue;
+    if (new Set(there.map((e) => e.who)).size < 2 || there.some((e) => e.midi < low.midi || e.at > low.at + near || ![0, 3, 4, 7].includes(pc(e)))) continue;
     const high = there.reduce((a, e) => (e.midi > a.midi ? e : a)), before = all.filter((e) => e.who === low.who && Math.abs(e.to - low.at) < near);
     if (!pc(high) && before.some((e) => pc(e) === 7)) out.add(`bar ${Math.floor(low.at / made.meter) + 1}, "${sections[low.scene].name}"`);
   }
   return [...out];
 }
 test("nobody comes home before the end", () => {
-  // Such a close is planted in the middle of every fugue, and each of them has to be found where it is.
-  const planted = HUNDRED.filter((s) => s.made.kind === "fugue").map((s) => ({ ...s, sections: [...s.sections.slice(0, 5), { name: "planted", bars: 2, key: s.made.key, soprano: notes`2:4 | 1:4`, [s.made.players.alto ? "alto" : "tenor"]: notes`5:4 | 5:4`, bass: notes`5:4 | 1:4` }, ...s.sections.slice(5)] }));
-  assert.ok(planted.length > 20);
+  // Such a close is planted in the middle: in a fugue with its bass, and where the bass has gone away; and between two hands. Each has to be found where it is.
+  const plant = (kind, close) => HUNDRED.filter((s) => s.made.kind === kind).map((s) => ({ ...s, sections: [...s.sections.slice(0, 5), { name: "planted", bars: 2, key: s.made.key, ...close(s.made.players.alto ? "alto" : "tenor") }, ...s.sections.slice(5)] }));
+  const top = notes`9:4 | 8:4`, low = notes`5:4 | 1:4`, planted = [...plant("fugue", (middle) => ({ soprano: top, [middle]: notes`5:4 | 5:4`, bass: low })), ...plant("fugue", (middle) => ({ soprano: top, [middle]: low })), ...plant("invention", () => ({ right: top, left: low }))];
+  assert.ok(planted.length > 50);
   assert.deepEqual(failing(({ made, sections }) => !homecomings(made, sections).some((x) => x.includes("planted")) && "is not found", planted), []);
+  // And what is none is not taken for one: the bass goes up past home, or the highest has not come there.
+  const none = [...plant("fugue", (middle) => ({ soprano: top, [middle]: notes`5:4 | 3:4`, bass: notes`5:4 | 6:4` })), ...plant("fugue", (middle) => ({ soprano: notes`9:4 | 10:4`, [middle]: notes`5:4 | 5:4`, bass: low }))];
+  assert.deepEqual(failing(({ made, sections }) => homecomings(made, sections).some((x) => x.includes("planted")) && "is taken for one", none), []);
   // (A ground rests once before its last bars, and that is its greatest place.)
   assert.deepEqual(failing(({ made, sections }) => { const found = homecomings(made, sections).filter((x) => made.kind !== "passacaglia" || !x.includes("over all it has become")); return found.length > 0 && found.join(", "); }), []);
 });

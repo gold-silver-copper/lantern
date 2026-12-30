@@ -37,9 +37,11 @@ const steady = (beats, long) => Array.from({ length: beats / long }, (_, i) => (
 const paced = (meter, bars) => bars.flatMap((bar, b) => bar.map((long, i) => ({ long, at: bar.slice(0, i).reduce((x, y) => x + y, b * meter) })));
 /** Notation whose raised notes are raised in a minor key only. */
 const raised = (k, text, meter = 4) => inBars(meter).notes(k.minor ? text : text.replaceAll("#", ""));
+/** How high a note of a phrase is, for a player in an octave. */
+const height = (e, k, octave) => k.midi(e.degree, octave + (e.oct ?? 0)) + (e.semis ?? 0);
 /** A line, and the same an octave off, up or down, softer; where that is no note the player has (`from` to `to`) there is none. */
 const doubled = (line, k, octave, up, [from, to]) => stack(line, line.map((e) => {
-  const midi = k.midi(e.degree, octave + (e.oct ?? 0) + up) + (e.semis ?? 0);
+  const midi = height(e, k, octave + up);
   return midi < from || midi > to ? null : { ...e, oct: (e.oct ?? 0) + up, vel: 0.85 * e.vel };
 }));
 /** The lowest and the highest that great pipes, great strings and a harpsichord's longest and shortest wires are asked for. */
@@ -693,7 +695,7 @@ const SINGERS = {
   soprano: [() => singer("soprano", { level: -3, octave: 4, vowel: "a", scoop: 0.4 }), [60, 81]], alto: [() => singer("alto", { level: -2, octave: 4, vowel: "a", scoop: 0.4 }), [55, 75]],
 };
 /** A line in the octave where most of it is in a compass. */
-const seated = (line, k, [low, high]) => line.octave(best(5, (i) => [0, 1, -1, 2, -2][i], (up) => -line.events.reduce((sum, e) => { const midi = k.midi(e.degree, 4 + up + (e.oct ?? 0)); return sum + Math.max(0, low - midi, midi - high); }, 0)));
+const seated = (line, k, [low, high]) => line.octave(best(5, (i) => [0, 1, -1, 2, -2][i], (up) => -line.events.reduce((sum, e) => { const midi = height(e, k, 4 + up); return sum + Math.max(0, low - midi, midi - high); }, 0)));
 const HALLS = {
   church: { room: 4.5, size: 1.7, dark: 0.35, top: 0, loud: 3 }, hall: { room: 2.2, size: 1.1, dark: 0.35, top: 0, loud: 3 },
   court: { room: 2, size: 1, dark: 0.45, top: -3, loud: 2 }, chamber: { room: 1.4, size: 0.8, dark: 0.5, top: 0, loud: 3 },
@@ -701,6 +703,11 @@ const HALLS = {
 
 /** Where it is greatest: `f(section, key)` makes more of those scenes. */
 const greatest = (plan, f) => plan.map((p) => (p.heat === 1 ? { ...p, ...f(p, around(p.key)) } : p));
+/** What he who has the lowest line plays where it is greatest: it, and an octave under it; and it goes down till that is lower than all he has had before. */
+const sunk = (plan, who, octave) => {
+  const least = (line, k) => Math.min(...line.events.map((e) => height(e, k, octave))), before = Math.min(...plan.filter((p) => p.heat < 1 && p[who]?.events.length).map((p) => least(p[who], around(p.key))));
+  return (line, k) => { let low = line; while (least(low, k) - 12 >= before) low = low.octave(-1); return doubled(low, k, octave, -1, REACH); };
+};
 /** Who has the bass of a consort where it is greatest, an octave under it as well. (Those who sing and those who blow have a church's pedal beside them, or great strings.) */
 const FLOORS = {
   organ: () => organ("pedal", { level: 1 }), harpsichord: () => harpsichord({ octave: 2 }), strings: () => strings("contrabass", { players: 4, level: -3, octave: 2 }),
@@ -715,7 +722,7 @@ const KINDS = {
     const end = name === "voices" && plan.pop();
     if (end) plan.push({ ...end, ...Object.fromEntries(all.filter((v) => end[v]?.events.length).map((v) => [v, saysLast(end[v], "amen", (3 - voices.indexOf(v)) / 8)])) });
     // (Who plays with his fingers pulls the stop an octave higher, too.)
-    const played = greatest(plan, ({ bass, soprano }, k) => ({ bass: null, floor: doubled(bass, k, 2, -1, REACH), ...(KEYED.has(name) && { soprano: doubled(soprano, k, 4, 1, REACH) }) }));
+    const under = sunk(plan, "bass", 2), played = greatest(plan, ({ bass, soprano }, k) => ({ bass: null, floor: under(bass, k), ...(KEYED.has(name) && { soprano: doubled(soprano, k, 4, 1, REACH) }) }));
     return {
       title: `${title(`fugue a ${all.length} in ${key}`)}${name === "voices" ? ", sung" : ""}`, bpm: rand.int(...bpm), master: HALLS[CHURCHLY.includes(name) ? "church" : "hall"], plan: played,
       players: { ...Object.fromEntries(all.map((v) => [v, { ...four[voices.indexOf(v)], octave: VOICES[v].octave }])), floor: { ...FLOORS[FLOOR[name]](), octave: 2 } },
@@ -742,14 +749,14 @@ const KINDS = {
         top: violin({ octave: 4, pan: 0.2, level: -7 }), middle: rand.pick(() => viola({ octave: 4, pan: -0.25 }), () => oboe({ octave: 4, pan: -0.25, level: -6 }))(),
         inner: rand.pick(() => lute({ octave: 3, level: -3 }), () => harpsichord({ octave: 3, level: -7 }), () => strings("viola", { octave: 3, level: -8 }))(), pedal: strings("contrabass", { octave: 2, players: 3, level: -4 }),
       };
-    return { title: `${church ? "passacaglia" : "chaconne"} in ${key}`, meter: 3, bpm, master: HALLS[church ? "church" : "hall"], players, plan: greatest(plan, ({ top, pedal }, k) => ({ pedal: doubled(pedal, k, 2, -1, REACH), ...(church && { top: doubled(top, k, 4, 1, REACH) }) })) };
+    return { title: `${church ? "passacaglia" : "chaconne"} in ${key}`, meter: 3, bpm, master: HALLS[church ? "church" : "hall"], players, plan: greatest(plan, ({ top, pedal }, k) => ({ pedal: sunk(plan, "pedal", 2)(pedal, k), ...(church && { top: doubled(top, k, 4, 1, REACH) }) })) };
   },
   invention(rand, key) {
     const { plan, sort } = invention(rand, key), stop = rand.pick("back", "front", "back", "lute");
     return {
       title: `${sort === "plain" ? "invention" : sort} in ${key}`, bpm: rand.int(...(sort === "gigue" ? [88, 112] : [74, 104])), master: HALLS.chamber,
       // (Both hands have all the strings there are, once.)
-      plan: greatest(plan, ({ right, left }, k) => ({ right: doubled(right, k, 4, 1, REACH), left: doubled(left, k, 3, -1, REACH) })),
+      plan: greatest(plan, ({ right, left }, k) => ({ right: doubled(right, k, 4, 1, REACH), left: sunk(plan, "left", 3)(left, k) })),
       players: { right: harpsichord({ octave: 4, pan: 0.12, stop }), left: rand.chance(0.75) ? harpsichord({ octave: 3, pan: -0.12, stop }) : lute({ octave: 3, pan: -0.12, level: -3 }) },
     };
   },
@@ -758,7 +765,7 @@ const KINDS = {
     const [upper, inner] = rand.chance(0.6) ? [strings("violin", { players: 5, level: -10, octave: 4, pan: 0.3 }), strings("viola", { players: 5, level: -10, octave: 3, pan: -0.3 })] : [organ("flute", { level: -12, octave: 4, pan: 0.2 }), organ("flute", { level: -12, octave: 3, pan: -0.2 })];
     const second = rand.pick(() => viola({ level: -5 }), () => cello({ level: -4 }), () => recorder({ level: -6 }))();
     const low = rand.pick(() => cello({ level: -3, octave: 3 }), () => strings("contrabass", { level: -3, octave: 3, players: 3 }), () => lute({ level: -2, octave: 3 }))();
-    return { title: `air for ${name} in ${key}`, meter, bpm: rand.int(...(meter === 3 ? [58, 76] : [50, 66])), master: HALLS.hall, players: { solo: who(), second: { ...second, octave: 4, pan: -0.25 }, upper, inner, low, floor: strings("contrabass", { level: -3, octave: 3, players: 3 }) }, plan: greatest(plan, ({ low }, k) => ({ low: null, floor: doubled(low, k, 3, -1, REACH) })) };
+    return { title: `air for ${name} in ${key}`, meter, bpm: rand.int(...(meter === 3 ? [58, 76] : [50, 66])), master: HALLS.hall, players: { solo: who(), second: { ...second, octave: 4, pan: -0.25 }, upper, inner, low, floor: strings("contrabass", { level: -3, octave: 3, players: 3 }) }, plan: greatest(plan, ({ low }, k) => ({ low: null, floor: sunk(plan, "low", 3)(low, k) })) };
   },
 };
 
