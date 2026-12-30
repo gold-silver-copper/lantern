@@ -109,7 +109,11 @@ test("chords stand in their mode, a sub walks down, and what would fall under th
   // (A second held over the root is mud; bitten it is none.)
   const bad = notes("^2:3/2 ^2:1/2 ^5:2");
   assert.equal(muddy(bad, notes("^1:4"), { key: "a phrygian", way: chords`i` }).length, 1);
-  assert.deepEqual(clear(bad, notes("^1:4"), { key: "a phrygian", way: chords`i` }).events.map((e) => e.degree), [1, 2, 5]);
+  assert.deepEqual(clear(bad, notes("^1:4"), 0, { key: "a phrygian", way: chords`i` }).events.map((e) => e.degree), [1, 2, 5]);
+  // (What stays on its root because there is no room under it may be mud only then.)
+  const major = { key: "a major", way: chords`I` }, falls = notes("^7,:2"), sub = notes("^7:2");
+  assert.equal(muddy(notUnder(falls, 33, major), sub, major).length, 1);
+  assert.equal(muddy(clear(falls, sub, 33, major), sub, major).length, 0);
 });
 
 test("every character is somebody's, and has a groove: the kick on the one, the snare on three, and hats", (t) => {

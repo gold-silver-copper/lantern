@@ -221,23 +221,27 @@ export const beneath = (own, mouth, flat) => own.map(({ at, dur, src }) => {
 
 /** How high (midi) a note of a bass in octave 1 is. Over a chord on six or seven a bass goes down to it: so it is performed. */
 const heardAt = (e, { key, way }) => { const root = e.over ? chordAt(way, e.at)[0] : 1; return pitch(readKey(key), e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0), soundsAt(way, mod(e.at, way.len))?.turns); };
-/**
- * A bass line with nothing in it under `lowest` (midi), not where a note bends to either: what is goes up an octave, but for what
- * falls under its root: that stays on it, for up there it would leap. (A buzz under some 70 Hz is heard as puffs and not as a
- * note, and a mouth is all buzz.) What is over `highest` goes down. Nor is
- * anything under what sounds of a line `above` which it is to stay.
- */
-export const notUnder = (line, lowest, { highest = Infinity, above = null, ...where }) => line.map((given) => {
+/** A note in its place, as `notUnder` says. */
+function put(given, lowest, { highest = Infinity, above = null, ...where }) {
   const sounds = above?.events.filter((s) => s.at < given.at.plus(given.dur) && given.at < s.at.plus(s.dur)).map((s) => heardAt(s, where)) ?? [];
   const under = (e) => Math.max(lowest - Math.min(0, e.bend ?? 0), ...sounds) - heardAt(e, where), e = under(given) > 0 && given.degree + 7 * (given.oct ?? 0) < 1 ? { ...given, degree: 1, oct: 0 } : given;
   const up = under(e) > 0 ? Math.ceil(under(e) / 12) : -Math.max(0, Math.ceil((heardAt(e, where) - highest) / 12));
   return up ? { ...e, oct: (e.oct ?? 0) + up } : e;
-});
+}
+/**
+ * A bass line with nothing in it under `lowest` (midi), not where a note bends to either: what is goes up an octave, but for what
+ * falls under its root: that stays on it, for up there it would leap. (A buzz under some 70 Hz is heard as puffs and not as a
+ * note, and a mouth is all buzz.) What is over `highest` goes down. Nor is anything under what sounds of a line it is to stay `above`.
+ */
+export const notUnder = (line, lowest, about) => line.map((e) => put(e, lowest, about));
 /** Whether a note of a mouth that lasts a beat and more is a semitone or a tritone from a sub under it, in whatever octave: down there that is mud. */
 const mud = (e, low, where) => e.dur >= 1 && low.events.some((s) => s.at < e.at.plus(e.dur) && e.at < s.at.plus(s.dur) && [1, 6, 11].includes(mod(heardAt(e, where) - heardAt(s, where), 12)));
 export const muddy = (line, low, where) => line.events.filter((e) => mud(e, low, where));
-/** A line of a mouth where each such note is the nearest that is none. */
-export const clear = (line, low, where) => line.map((e) => [0, -1, 1, -2, 2].map((by) => ({ ...e, degree: e.degree + by })).find((x) => !mud(x, low, where)) ?? { ...e, degree: 1, over: true });
+/** `notUnder` for a mouth over a sub: and each such note is the nearest that is none where it comes to lie. */
+export const clear = (line, low, lowest, about) => line.map((e) => {
+  for (const by of [0, -1, 1, -2, 2, -3, 3]) { const x = put({ ...e, degree: e.degree + by }, lowest, about); if (!mud(x, low, about)) return x; }
+  return put(e, lowest, about);
+});
 
 // ---- A life ----
 
