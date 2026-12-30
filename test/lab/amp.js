@@ -24,6 +24,19 @@ export function through(amp, x, box) {
   return out;
 }
 
+/** What folds back when an amp is given 2.5 kHz as hard as a string can swing, dB against the tone and its own partials, all of it up to 8 kHz: `[of it, the loudest one, its Hz]`. (Twice the rate folds at 48 and 96 kHz: whatever it brings lies on a multiple of 500 Hz, and what belongs there on one of 2500.) */
+export function folded(amp, box, f = 2500) {
+  const y = through(amp, Float64Array.from({ length: 1.5 * RATE }, (_, i) => Math.sin((2 * Math.PI * f * i) / RATE)), box), from = RATE, n = RATE / 2;
+  let [own, strange, worst, at] = [0, 0, 0, 0];
+  for (let k = 500; k <= 8000; k += 500) {
+    let [a, b] = [0, 0];
+    for (let i = 0; i < n; i++) { const w = (2 * Math.PI * k * i) / RATE; a += y[from + i] * Math.cos(w); b += y[from + i] * Math.sin(w); }
+    const e = a * a + b * b;
+    if (k % f === 0) own += e; else { strange += e; if (e > worst) [worst, at] = [e, k]; }
+  }
+  return [10 * Math.log10(strange / own + 1e-20), 10 * Math.log10(worst / own + 1e-20), at];
+}
+
 function parts(kinds) {
   for (const kind of kinds.length ? kinds : [...AMPS.old, ...AMPS.now, "lead"]) for (const how of Object.keys(STROKES)) {
     const x = direct(kind, STROKES[how], 1), amp = new Amp(RATE, RIGS[kind]), sizes = amp.parts.map(() => ({ peak: 0, sum: 0, n: 0 }));
