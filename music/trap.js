@@ -17,7 +17,7 @@ import { holes } from "./club.js";
 import { LEADS, MOVES, joined, made, rewritten, size, undone, unlike } from "./grow.js";
 import { Phrase, noted, notes, onto, rest } from "./phrase.js";
 import { lived, ownRules } from "./rules.js";
-import { mod, q } from "./time.js";
+import { least, mod, q } from "./time.js";
 
 // ---- Moves ----
 
@@ -52,6 +52,8 @@ export const TRAP = {
     const six = Array.from({ length: 6 }, (_, i) => ({ ...bare(own[i % own.length]), at: q(from).plus(q(i).over(3)), dur: q(1).over(3), ...(i === 0 && own[0].hard && { hard: true }) }));
     return [...six, ...own.filter((e) => e.at >= from + 2)];
   }) },
+  // It begins so many beats later, or before the one; no note of it is cut.
+  starts: { terms: 1, make: (_, x, by) => x.map((e) => { const at = q(mod(Number(e.at.plus(by)), Number(x.len))); return { ...e, at, dur: least(e.dur, x.len.minus(at)) }; }).and([]) },
   drops: { terms: 1, make: (_, x, which, nth) => each(x, which, (own) => (own.length > 1 ? own.filter((_, i) => i !== nth % own.length) : own)) },
   // A leap of an octave at the end of a bar; of a hat, that it opens.
   pops: { terms: 1, make: (_, x, which) => each(x, which, (own) => last(own, (e) => (e.hit === "hat" ? { ...e, hit: "open" } : e.hit ? { ...e, rate: 1.5 * (e.rate ?? 1) } : { ...e, degree: e.degree + 7 }))) },
@@ -350,6 +352,11 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
 }
 
 // ---- As it is played ----
+
+/** A line that keeps its `face`: every other bar is as it was born; and between them it is what it has become, if it `may`. */
+export const faced = (x, face, may = () => true) => join(face.bars().map((own, b) => { const now = x.slice(4 * b, 4 * b + 4); return b % 2 && may(now) ? now : own; }));
+/** Whether an 808 strikes the one of a bar. */
+export const onTheOne = (bar) => bar.events.some((e) => e.at.is(0) && e.hard);
 
 /** An 808 in its own octave: a bar that it has from the tune goes down whole, or, where that would be too deep, by its high notes. (The leaps of its own lines, which count from the chord, are its to make.) */
 export const deep = (x) => each(x, 1234, (own) => {

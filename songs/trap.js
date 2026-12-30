@@ -7,7 +7,7 @@
 // never gone for more than eight bars.
 import { best, chords, hits, join, kicked, made, notes, readKey, rest, song, stack, tape } from "../music/index.js";
 import { ROLL, back, closing, into, leave, staged, swell, under808 } from "../music/club.js";
-import { JUDGES, TRAP, band, beaten, deep, handed, hummed, quoting, rubs, struck, together } from "../music/trap.js";
+import { JUDGES, TRAP, band, beaten, deep, faced, handed, hummed, onTheOne, quoting, rubs, struck, together } from "../music/trap.js";
 import { saysFirst } from "../music/words.js";
 import { growing, ownSeed } from "../music/rules.js";
 import { mod, q } from "../music/time.js";
@@ -39,52 +39,136 @@ const KINDS = {
   // Cold: a bell, a flat second, much air.
   atlanta: {
     borrows: true, bpm: [134, 146], keys: ["phrygian", "harmonic", "minor"], swing: [0.5, 0.53, 0.56], drive: 2.2, ring: [0.9, 1.7], words: ["yeah", "ay", "what"],
-    middle: 5, much: 0.8, air: 0.35, ticks: 2.6, counts: 0.7, knock: "rim", tick: ["x-x-x-x-", "x-x-x-xo"], shape: [0, 2, 4],
+    middle: 5, much: 0.8, air: 0.35, ticks: 2.6, counts: 0.7, knock: "rim", shape: [0, 2, 4],
     hum: { longs: [1 / 2, 3 / 4, 1, 3 / 2], strokes: [3, 4, 4], off: 1 }, ways: ["1 1 6 5", "1 2 1 7", "1 4 6 5", "6 6 1 1"], low: { busy: 0.4, slide: 0.12, leaves: 0.7 },
     leans: { rolls: 1.8, "holds its breath before the clap": 1.8, "leaves a word out": 1.5 },
-    hook: [bell("dark", { level: -2, echo: -12 }), epiano({ level: -2 }), clean({ level: -3 }), flute({ level: -4, octave: 4, echo: -12 }), harp({ level: -3, octave: 4, echo: -14 }), piano({ level: -3 })],
-    bed: [voice("oh", { choir: true, octave: 3, level: -13 }), haze("dark", { level: -12 }), haze("air", { level: -12 })],
   },
   // Bright and torn: a chant over a wall, everything in the red.
   rage: {
     bpm: [150, 160], keys: ["minor", "major", "lydian"], swing: [0.5], drive: 4.6, ring: [0.8, 1.2], grit: 1.7, words: ["what", "go", "yeah"], other: 0.75, box: { chance: 0.4, grit: [-0.3, 0, 0.4, 1] },
-    middle: 5, much: 1.25, air: 0.12, ticks: 4, counts: 0.8, knock: "perc", tick: ["xoxoxoxo", "xoxxxoxo"], shape: [0, 2, 4],
+    middle: 5, much: 1.25, air: 0.12, ticks: 4, counts: 0.8, knock: "perc", shape: [0, 2, 4],
     hum: { longs: [1 / 2, 1 / 2, 3 / 4, 1], strokes: [4, 5, 5], off: 2 }, ways: ["6 7 1 1", "1 6 3 7", "4 5 6 1", "1 1 6 7", "6 1 7 1"], low: { busy: 0.75, slide: 0.05, leaves: 0.2 },
     form: { says: ["verse4 all", "all verse4", "verse4 hook"], rises: ["climb rush all", "climb rush climb all", "climb false rush all"], breaks: ["float4 climb", "alone4 climb", "alone4"] },
     leans: { "says it from elsewhere": 2, leaps: 2, runs: 1.8 },
-    hook: [supersaw({ level: -6, open: 8000, detune: 0.42 }), supersaw({ level: -6, open: 6500, detune: 0.6, env: 0.4 }), lead({ level: -5, shape: "square", drive: 1.6, open: 5200, echo: -18 })],
-    bed: [haze("strings", { level: -12, attack: 0.05 })],
   },
   // The 808 is the singer: it slides, the hats go in threes, the second clap is late.
   drill: {
     borrows: true, bpm: [140, 145], keys: ["minor", "harmonic", "phrygian"], swing: [0.5], drive: 2.6, ring: [1.3, 2], words: ["ay", "uh", "bow"], limp: true,
-    middle: 5, much: 0.7, air: 0.35, ticks: 2, counts: 0.3, knock: "perc", tick: ["x--x--x-", "x--x--xo"], shape: [0, 2, 4],
+    middle: 5, much: 0.7, air: 0.35, ticks: 2, counts: 0.3, knock: "perc", shape: [0, 2, 4],
     hum: { longs: [1 / 2, 1, 1, 3 / 2], strokes: [3, 3, 4], off: 1 }, ways: ["1 1 6 5", "1 6 4 5", "1 5 6 4", "6 5 1 1", "1 2 1 5"], low: { busy: 0.6, slide: 0.45, leaves: 0.2 },
     form: { says: ["verse hook", "verse verse4 all", "alone4 verse hook"], rises: ["rush all", "climb rush all", "rush verse4 all"], breaks: ["alone", "float4", "alone4"] },
     leans: { slides: 2.5, "sings the tune": 2.2, "goes in threes": 2.2, falls: 1.5 },
-    hook: [pluck({ level: -4, octave: 4, bright: 0.5 }), clean({ level: -4 }), voice("oo", { level: -5, echo: -12 }), piano({ level: -3 }), strings("violin", { level: -5, octave: 4 }), harp({ level: -3, octave: 4 })],
-    bed: [haze("dark", { level: -12 }), strings("cello", { level: -14, octave: 3 })],
   },
   // A cowbell off a worn cassette, and the cassette.
   phonk: {
     bpm: [126, 136], keys: ["minor", "phrygian"], swing: [0.56, 0.6], drive: 6, ring: [0.8, 1.2], grit: 1.7, words: ["hey", "yo"], tape: true, other: 1.12,
-    middle: 4, much: 1.35, air: 0.08, ticks: 2.6, counts: 0.7, knock: "rim", tick: ["x-o-x-o-", "x-x-x-x-"], shape: [0, 2, 4],
+    middle: 4, much: 1.35, air: 0.08, ticks: 2.6, counts: 0.7, knock: "rim", shape: [0, 2, 4],
     hum: { longs: [1 / 2, 1 / 2, 3 / 4, 1], strokes: [4, 5, 5], off: 2 }, ways: ["1 1 6 7", "1 1 4 5", "1 2 1 1", "1 1 1 1"], low: { busy: 0.6, slide: 0.1, leaves: 0.3 },
     form: { says: ["verse hook", "verse all", "hook verse4"], rises: ["rush all", "all rush", "rush all4"], breaks: ["float", "float4", "alone4"], returns: ["both all", "all both", "float4 both all"] },
     leans: { "changes its end": 2.4, "changes places": 1.6, leaps: 1.5 },
-    hook: [bell("cow", { level: -4, octave: 4, echo: -22, wide: 0.15 })],
-    bed: [voice("ah", { choir: true, octave: 3, level: -14 }), monks({ octave: 2, level: -13 }), tonewheels({ level: -15, octave: 3 })],
   },
   // A lullaby in a big room; the 808 is held, and takes its time to fall.
   plugg: {
     borrows: true, bpm: [128, 140], keys: ["minor", "dorian", "major"], swing: [0.54, 0.57], drive: 1.7, ring: [1.8, 2.6], other: 0.84, box: { chance: 1 / 3, grit: [-0.6, -0.3] },
-    middle: 5, much: 0.65, air: 0.4, ticks: 2, counts: 0.7, knock: "snap", tick: ["x-x-x-x-", "x-x-x---"], shape: [0, 2, 4, 6],
+    middle: 5, much: 0.65, air: 0.4, ticks: 2, counts: 0.7, knock: "snap", shape: [0, 2, 4, 6],
     hum: { longs: [1 / 2, 3 / 4, 1, 1], strokes: [3, 3, 4], off: 1 }, ways: ["6 5 1 1", "4 5 1 6", "1 4 6 5", "6 7 1 3", "4 3 6 1"], low: { busy: 0.15, slide: 0.25, leaves: 0.4 },
     form: { says: ["verse hook", "float4 verse hook", "hook verse"], rises: ["rush all", "rush float4 all"], breaks: ["float", "float4", "alone"], returns: ["both all", "all both", "float4 both all"] },
     leans: { "is dressed": 1.8, "runs up to it": 1.5, "holds its breath": 1.6, falls: 1.8 },
-    hook: [epiano({ level: -2, tremolo: 0.7 }), flute({ level: -4, octave: 4, echo: -11 }), vibraphone({ level: -2, echo: -14 }), bell("glass", { level: -4, echo: -12 }), pluck({ level: -4, octave: 4, echo: -12 })],
-    bed: [epiano({ level: -10, octave: 3, room: -8 })],
   },
+};
+// ---- Who a song is ----
+/** The chords of a song, played: struck in a rhythm, for so many beats each; a riff of roots and fifths; broken; or one line that goes with them. */
+const stabs = (rhythm, long) => (way) => way.struck(rhythm).map((e) => ({ ...e, dur: q(long) }));
+const parallel = (rhythm, long) => (way) => { const low = stabs(rhythm, long)(way).roots(); return stack(low, low.up(4)); };
+const broken = (step, order) => (way) => way.arp(step, order);
+const line = (up) => (way) => way.roots().up(up);
+/** How a hook is made of its bar: that one alone; over two bars, twice as slow; it asks, and says its beginning again out of place; or four, the last of them one long word. */
+const SAYS = {
+  one: (bar) => bar.loop(16),
+  long: (bar) => bar.fast(1 / 2).loop(16),
+  asks: (bar) => join(bar, rest(3 / 2), bar.take(2), rest(1 / 2)).loop(16),
+  four: (bar) => join(bar, rest(3 / 2), bar.take(2), rest(1 / 2), bar, rest(4).and([{ ...bar.events.at(-1), at: q(0), dur: q(3) }])),
+};
+/**
+ * Whole characters, each one thing that works: `low` the 808, its kick wherever it is hard; `back` the backbeat and
+ * what stands beside it; `hats`; the `kit`; how the chords are `played` (held, if it does not say); how the hook `says`
+ * its three notes, and how many beats after the one it `starts`; and who has the hook and the bed.
+ */
+const CHARACTERS = {
+  atlanta: [
+    // The slow ones: every line of the beat is drawn for the song, and so are its sounds.
+    { name: "half asleep", slow: true, kit: "machine", says: "one",
+      hook: [bell("dark", { level: -2, echo: -12 }), epiano({ level: -2 }), clean({ level: -3 }), flute({ level: -4, octave: 4, echo: -12 }), harp({ level: -3, octave: 4, echo: -14 }), piano({ level: -3 })],
+      bed: [voice("oh", { choir: true, octave: 3, level: -13 }), haze("dark", { level: -12 }), haze("air", { level: -12 })] },
+    { name: "cold bells", kit: "machine", says: "one",
+      low: "^1:7/4! ^1:3/4! ^1:3/2 | ^1:5/2! ^5:1/2! ^8:1",
+      back: hits({ clap: "--------X-------", rim: "---------------- ---x------x-----" }), hats: hits({ hat: "x-x-x-x-x-x-x-x- x-x-x-3-x-x-x-6-" }),
+      hook: bell("dark", { level: -3, octave: 5, echo: -12 }), bed: haze("dark", { level: -12 }) },
+    { name: "back stairs", kit: "tight", says: "four", played: broken(1 / 2, [0, 2, 1, 2]),
+      low: "^1:3/4! ^1:7/4! ^3:1/2 ^5:1 | ^1:3/2! ^1:1! ^8:1/2 ^5:1",
+      back: hits({ clap: "--------X-------", snare: "--------X------- --------X-----o-" }), hats: hits({ hat: "x-xxx-x-x-xxx-x- x-xxx-x-x-x-x-33" }),
+      hook: flute({ level: -4, octave: 5, echo: -14 }), bed: piano({ level: -8, octave: 3 }) },
+    { name: "the vault", kit: "wide", says: "asks", starts: 1 / 2, played: parallel("x-----x---x-----", 1),
+      low: "^1:3! ^1:1! | ^1:1/2! ^1:5/2! ^8:1",
+      back: hits({ clap: "--------X-------", perc: "x-----x--------- ------------x-x-" }), hats: hits({ hat: "x-xx-xx-xx-x x-xx-xxxxxxx" }, 1 / 3),
+      hook: clean({ level: -2, octave: 3 }), bed: strings("cello", { level: -11, octave: 3 }) },
+  ],
+  rage: [
+    { name: "the wall", kit: "machine", says: "one",
+      low: "^1:1! ^1:1/2! ^1:3/2! ^8:1 | ^1:1! ^1:1/2! ^1:3/2! ^5:1/2 ^8:1/2",
+      back: hits({ clap: "--------X-------", snare: "--------X-------" }), hats: hits({ hat: "xoxoxoxoxoxoxoxo xoxoxoxoxoxo3-3-" }),
+      hook: supersaw({ level: -6, open: 8000, detune: 0.42 }), bed: haze("strings", { level: -12, attack: 0.05 }) },
+    { name: "double time", kit: "tight", says: "long", played: broken(1 / 4, [0, 1, 2, 1]),
+      low: "^1:3/2! ^1:5/2! | ^1:3/2! ^1:1! ^8:3/2",
+      back: hits({ clap: "----X-------X---" }), hats: hits({ hat: "xx-xxx-xxx-xxx-x", open: "--x---x---x---x-" }),
+      hook: lead({ level: -4, octave: 3, shape: "square", drive: 1.6, open: 5200, echo: -18 }), bed: pluck({ level: -9, octave: 4 }) },
+    { name: "strobe", kit: "wide", says: "one", starts: -1, played: stabs("x--x--x---x--x--", 1 / 2),
+      low: "^1:3/4! ^1:3/4! ^1:5/2! | ^1:3/4! ^1:3/4! ^1:3/2! ^8:1",
+      back: hits({ snare: "--------X-------", perc: "---x------x-----" }), hats: hits({ hat: "x-x-x-x-x-x-x-44 x-x-x-xxx-x-x-x-" }),
+      hook: bell("glass", { level: -3, octave: 5, echo: -14 }), bed: supersaw({ level: -12, octave: 3, open: 4500, detune: 0.5 }) },
+  ],
+  drill: [
+    { name: "corner", kit: "machine", says: "one",
+      low: "^1:3/2! ^1:3/2!~ ^3:1 | ^1:5/2! ^8:1/2~ ^5:1",
+      back: hits({ clap: "--------X------- ------------X---", rim: "---x--x--------- ---x--x---x-----" }), hats: hits({ hat: "x--x--x-x--x--x- x--x--x-x--x-33-" }),
+      hook: pluck({ level: -4, octave: 4, bright: 0.5 }), bed: haze("dark", { level: -12 }) },
+    { name: "church hall", kit: "tight", says: "long", starts: -1, played: stabs("x-----x-----x---", 1),
+      low: "^1:3/4! ^1:7/4!~ ^5:3/2 | ^1:5/2! ^1:1/2!~ ^8:1",
+      back: hits({ snare: "--------X------- -----------X----", perc: "----------x---x- x-----x---------" }), hats: hits({ hat: "x-xx--x-xx--x-x- x-xx--x-xx--3-x-" }),
+      hook: voice("oo", { level: -5, echo: -12 }), bed: piano({ level: -9, octave: 3 }) },
+    { name: "night bus", kit: "wide", says: "four", played: broken(1 / 2, [0, 1, 2, 3, 2, 1]),
+      low: "^1:7/4!~ ^5:9/4 | ^1:3/2! ^1:3/2!~ ^3:1 | ^1:7/4!~ ^8:9/4 | ^1:3/2! ^5:3/2 ^1:1!",
+      back: hits({ clap: "--------X------- ----------X-----" }), hats: hits({ hat: "xxx---xxx--- xxx---xxxxxx" }, 1 / 3),
+      hook: strings("violin", { level: -5, octave: 4 }), bed: harp({ level: -7, octave: 3 }) },
+  ],
+  phonk: [
+    { name: "cassette", kit: "dusty", says: "one",
+      low: "^1:3/2! ^1:1! ^3:1/2 ^1:1! | ^1:3/2! ^1:3/2! ^5:1",
+      back: hits({ clap: "--------X-------" }), hats: hits({ hat: "x-o-x-o-x-o-x-o-" }),
+      hook: bell("cow", { level: -4, octave: 4, echo: -22, wide: 0.15 }), bed: voice("ah", { choir: true, octave: 3, level: -14 }) },
+    { name: "back seat", kit: "tight", says: "asks", played: parallel("x--x--x---x-----", 1 / 2),
+      low: "^1:5/2! ^1:3/2! | ^1:1/2! ^1:2! ^5:3/2",
+      back: hits({ snare: "----X-------X---", rim: "---------------- -------x-x------" }), hats: hits({ hat: "xoxxxoxoxoxxxoxo" }),
+      hook: bell("cow", { level: -3, octave: 3, echo: -22, wide: 0.15 }), bed: tonewheels({ level: -13, octave: 3 }) },
+    { name: "sideways", kit: "wide", says: "long", played: line(0),
+      low: "^1:1! ^1:1! ^1:1! ^3:1! | ^1:1! ^1:1! ^5:1! ^1:1/2! ^1:1/2",
+      back: hits({ clap: "----X-------X---" }), hats: hits({ hat: "x---x---x---x---", open: "--x---x---x---x-" }),
+      hook: bell("cow", { level: -6, octave: 5, echo: -18, wide: 0.3 }), bed: monks({ octave: 2, level: -11 }) },
+  ],
+  plugg: [
+    { name: "music box", kit: "machine", says: "one",
+      low: "^1:5/2! ^1:3/2! | ^1:4!",
+      back: hits({ snap: "--------X-------", clap: "---------------- --------X-------" }), hats: hits({ hat: "x-x-x-x-x-x-x-3-" }),
+      hook: bell("glass", { level: -4, octave: 5, echo: -12 }), bed: epiano({ level: -10, octave: 3, room: -8 }) },
+    { name: "late lunch", kit: "tight", says: "asks", starts: 1 / 2, played: stabs("x--x--x---------", 3 / 4),
+      low: "^1:3/4! ^1:7/4! ^5:3/2 | ^1:5/2! ^8:3/2",
+      back: hits({ clap: "--------X-------", perc: "------x----x---- ---x------x-----" }), hats: hits({ hat: "x-x-xx--x-x-xx-3" }),
+      hook: vibraphone({ level: -2, echo: -14 }), bed: epiano({ level: -8, octave: 3, room: -10 }) },
+    { name: "rain", kit: "dusty", says: "long", played: broken(1 / 2, [0, 1, 2, 3, 2, 1]),
+      low: "^1:7/2! ^1:1/2! | ^1:3! ^5:1",
+      back: hits({ rim: "--------X-------", snare: "---------------- --------------o-" }), hats: hits({ hat: "x---x-x-x---x-x-" }),
+      hook: clean({ level: -2, octave: 3 }), bed: harp({ level: -8, octave: 4 }) },
+  ],
 };
 /** Somewhere else for the other half of a song. */
 const AWAY = { "c#": "e", d: "c", e: "c#", f: "d", "f#": "d#", g: "e" };
@@ -103,16 +187,22 @@ export function life(rand) {
   const orders = Array.from({ length: 30 }, () => said(rand, { ...FORM, ...k.form }, "song"));
   const order = orders.find((x) => seconds(x, bpm, k.other) < 205) ?? orders.reduce((a, b) => (seconds(b, bpm, k.other) < seconds(a, bpm, k.other) ? b : a));
 
+  // (What is slow has a beat of its own.)
+  const slow = CHARACTERS[kind].filter((x) => x.slow && bpm < 130), c = rand.fork("character").pick(slow.length ? slow : CHARACTERS[kind].filter((x) => !x.slow));
+
   const roots = notes(rand.pick(k.ways).split(" ").map((r) => `${r}:4`).join(" | "));
   const bar = hummed(rand, roots, scale, { ...k.hum, middle: k.middle }), hum = bar.loop(16);
   const under = () => under808(rand, bar, { ...k.low, slide: 0, answers: k.low.leaves > 0.25, leaps: ["^8", "^5", "^3", "^0"], ends: [""] });
   const begins = (who, draw) => ownSeed(rand, [who], draw);
-  const env = { hum, roots, bass: begins("low", () => notes(`${under()} | ${under()}`).loop(16)), tick: begins("hats", () => hits({ hat: rand.pick(k.tick) }).loop(16)), knock: begins("talk", () => beaten(hum, k.knock)) };
+  const tune = SAYS[c.says](bar), bass = begins("low", () => notes(c.low ?? `${under()} | ${under()}`).loop(16)), tick = begins("hats", () => (c.hats ?? hits({ hat: rand.pick("x-x-x-x-", "x-x-x-xo") })).loop(16));
+  const env = { hum: tune, roots, bass, tick, knock: begins("talk", () => beaten(tune, k.knock)) }, written = begins("back", () => c.back ?? null);
+  // (It is judged as what it is.)
+  const as = written ? { ...k, much: Math.min(k.much, tune.events.length / 16), ticks: tick.events.length / 16, counts: Math.min(k.counts, tick.events.filter((e) => e.at % (1 / 2) === 0).length / 32) } : k;
   // How it asks and how it comes home: whatever suits it.
   const asks = [2, 4, 5, 7].flatMap((x) => [1, 5].map((home) => ["ends", ["ends", "hum", 24, x], 4, home])), sour = rubs(roots, scale);
-  const term = best(asks.length, (i) => asks[i], (x) => JUDGES.tune(made(x, { env, moves: TRAP }), { hum, sour, kind: k }) + rand());
+  const asked = best(asks.length, (i) => asks[i], (x) => JUDGES.tune(made(x, { env, moves: TRAP }), { hum, sour, kind: as }) + rand()), term = c.starts ? ["starts", asked, c.starts] : asked;
   const five = band(growing(rand), {
-    env, about: { hum, scale, kind: k }, leans: k.leans,
+    env, about: { hum, scale, kind: as }, leans: k.leans,
     voices: {
       way: { leaf: "roots", term: "roots", turns: [["swap", "roots"], ["goes", "roots", 1, -2], ["goes", "roots", 3, 2]] },
       tune: { leaf: "hum", term, turns: [["turn", "hum"], ["back", "hum"], ["sung", "hum", "low"], ["sung", ["turn", "hum"], "low"]] },
@@ -134,7 +224,7 @@ export function life(rand) {
       return five.now();
     });
   });
-  return { kind, k, mode, scale, bpm, order, hum, ages, habits: five.habits };
+  return { kind, k, c, back: written, mode, scale, bpm, order, hum, ages, habits: five.habits };
 }
 
 /** A life as it is told, `{ name, bars, ages }`: the three notes, at once the whole beat, and only then a verse; what stands between two whole ones is eight bars at most. */
@@ -148,16 +238,18 @@ function told({ order, ages }) {
 }
 
 export default function trap(rand) {
-  const own = life(rand.fork("life")), { kind, k, mode, scale, bpm } = own, tale = told(own), tonic = rand.pick(Object.keys(AWAY)), seed = tale[0].ages[0].tune.line;
+  const own = life(rand.fork("life")), { kind, k, c, mode, scale, bpm } = own, tale = told(own), tonic = rand.pick(Object.keys(AWAY)), seed = tale[0].ages[0].tune.line;
   const chorded = (roots) => roots.map(({ degree, ...e }) => ({ ...e, vel: 0.7, chord: k.shape.map((d) => degree + d) }));
   // (A hand leans on the beat; a roll goes its own way.)
   const leant = (line) => line.map((e) => (e.dur < 1 / 4 ? e : { ...e, vel: Math.min(1, e.vel * (e.at % 1 === 0 ? 1.08 : 0.9)) }));
   // (The tune may do as the 808 had learnt, but it is not one: it does not fall.)
   const plain = (line) => line.map(({ slide, bend, hard, ...e }) => e);
-  const played = ({ way, tune, low, hats, talk }) => ({ way: chorded(way.line), tune: plain(tune.line), low: struck(deep(low.line)), hats: leant(hats.line), talk: talk.line });
-  const home = played(tale[0].ages[0]), wild = plain(tale.findLast((x) => x.name === "other").ages.at(-1).tune.line);
+  // (A groove that somebody wrote keeps its face, its one and its backbeat, whatever becomes of it.)
+  const born = tale[0].ages[0], [feet, hands] = own.back ? [(x) => faced(x, born.low.line, onTheOne), (x) => faced(x, born.hats.line)] : [(x) => x, (x) => x];
+  const played = ({ way, tune, low, hats, talk }) => { const chords = chorded(way.line); return { way: chords, bed: c.played ? c.played(chords) : chords, tune: plain(tune.line), low: struck(deep(feet(low.line))), hats: leant(hands(hats.line)), talk: talk.line }; };
+  const home = played(born), wild = plain(tale.findLast((x) => x.name === "other").ages.at(-1).tune.line);
 
-  const clap = hits({ clap: k.limp ? rand.pick("--------X------- ------------X---", "--------X------- -----------X----", "--------X------- ----------X-----") : "--------X-------" });
+  const clap = own.back ?? hits({ clap: "--------X-------" });
   /** Eight bars of a beat, the feet where the 808 strikes. A few soft strokes say that four are over; at the end the snare says what the tune has just said, twice as fast. */
   const beat = ({ tune }, feet, ...tops) => join(stack(kicked(feet).loop(32), clap.loop(32), ...tops.map((x) => x.loop(32)), join(rest(15), hits({ snare: "o-x-" }))).take(28), stack(hits({ kick: "X---------------" }), beaten(tune.skip(12).fast(2).loop(4), "snare")));
   const sings = ({ low, tune }) => struck(deep(TRAP.quotes.make(null, low, tune, 1234)));
@@ -175,7 +267,7 @@ export default function trap(rand) {
     return chords(`II${k.shape.length > 3 ? 7 : ""}${turns && `(${turns})`}:2`);
   };
 
-  const loud = ({ tune, low, way }) => ({ hook: tune.means("sings"), low, bed: way, air: hits({ boom: "x" }, 32) });
+  const loud = ({ tune, low, bed }) => ({ hook: tune.means("sings"), low, bed, air: hits({ boom: "x" }, 32) });
   /** Each scene of an age: `now`, the tune as it was before (`past`), how often it has been, and all the ages of a rush. */
   const SCENES = {
     // The three notes, and nobody else.
@@ -196,19 +288,19 @@ export default function trap(rand) {
       return { ...loud(all), over: all.way, heat: 0.94, drums: beat({ tune: now.tune }, all.low, all.hats, all.talk), word: shouts(all.tune, seed) };
     },
     // Nobody hits anything.
-    float: (now, past) => ({ heat: 0.4, hook: now.tune.means("aches"), bed: now.way, other: recalls(now.tune, past), far: join(rest(16), now.way.roots().octave(1)), drums: join(rest(28), back), sweep: { bed: [0.6, 1] } }),
+    float: (now, past) => ({ heat: 0.4, hook: now.tune.means("aches"), bed: now.bed, other: recalls(now.tune, past), far: join(rest(16), now.way.roots().octave(1)), drums: join(rest(28), back), sweep: { bed: [0.6, 1] } }),
     climb: ({ tune, way }) => {
       const over = k.borrows ? join(way.take(14), leaning()) : way;
-      return { heat: 0.56, over, hook: (rand.chance(0.5) ? closing(tune) : tune).take(14).lasting(16).means("sings"), bed: over, drums: stack(swell(ROLL, 0.57, 40, rand.pick(0.8, 1)), join(rest(12), back)), air: hits({ rise: "x" }, 16), sweep: { drums: [0.45, 1], hook: [0.9, 0.5] } };
+      return { heat: 0.56, over, hook: (rand.chance(0.5) ? closing(tune) : tune).take(14).lasting(16).means("sings"), bed: c.played ? c.played(over) : over, drums: stack(swell(ROLL, 0.57, 40, rand.pick(0.8, 1)), join(rest(12), back)), air: hits({ rise: "x" }, 16), sweep: { drums: [0.45, 1], hook: [0.9, 0.5] } };
     },
     // The 808 has the tune, and slides from each note of it to the next.
-    alone: (now, past) => ({ heat: 0.62, low: sings(now), drums: join(hits({ snap: "--------x-------", hat: "x---------------" }).loop(16), stack(clap.loop(12), now.talk.take(12)), rest(4)), bed: join(rest(16), now.way), other: join(rest(16), recalls(now.tune, past)) }),
+    alone: (now, past) => ({ heat: 0.62, low: sings(now), drums: join(hits({ snap: "--------x-------", hat: "x---------------" }).loop(16), stack(clap.loop(12), now.talk.take(12)), rest(4)), bed: join(rest(16), now.bed), other: join(rest(16), recalls(now.tune, past)) }),
     // One bar, and a word.
     stop: () => ({ name: "nothing", heat: 0.6, word: join(rest(3), cry) }),
     // The same programs about another thing, somewhere else, at another pace.
     other: (now, past, times) => ({ ...loud(now), name: "other side", heat: 0.94, pace: k.other ?? 1, drums: beat(now, now.low, now.hats, now.talk), ...(times("other") && { other: recalls(now.tune, past), word: shouts(now.tune, past) }) }),
     // The tune as it was, over the chords it had; then as it came home, and with it what it was on the other side.
-    both: (now) => ({ ...loud(now), name: "both", over: join(home.way, now.way), bed: join(home.way, now.way), heat: 1, hook: join(seed, now.tune).means("sings"), other: join(rest(16), within(together(now.tune, wild, scale)).loud(1.2)).means("sings"), drums: beat(now, now.low, now.hats, now.talk).and(hits({ crash: "x" })) }),
+    both: (now) => ({ ...loud(now), name: "both", over: join(home.way, now.way), bed: join(home.bed, now.bed), heat: 1, hook: join(seed, now.tune).means("sings"), other: join(rest(16), within(together(now.tune, wild, scale)).loud(1.2)).means("sings"), drums: beat(now, now.low, now.hats, now.talk).and(hits({ crash: "x" })) }),
     // From hand to hand, and the 808 has its last note.
     gone: () => {
       const [hook, other, end] = handed(seed);
@@ -254,13 +346,13 @@ export default function trap(rand) {
     title: rand.pick("cold", "glass", "seven", "no", "black", "pale", "late", "velvet", "chrome", "empty", "quiet", "nine", "wrong", "foreign", "marble", "double", "stolen", "neon") + " " + rand.pick("phones", "exits", "winters", "halos", "receipts", "lobby", "saints", "teeth", "pagers", "balcony", "motel", "alibi", "diamonds", "elevator", "curtains", "witness", "passports", "swimming pool", "sirens"),
     kind, bpm, swing: rand.pick(k.swing), key: `${tonic} ${mode}`,
     players: {
-      drums: drums("machine", { level: -3.5, press: 0.45 }),
+      drums: drums(c.kit, { level: -3.5, press: 0.45 }),
       ...(k.tape && { tape: drums("break", { level: -13, cut: 240, press: 0.2 }) }),
       low: sub808({ level: -4.5, drive: k.drive, ring: Math.round(100 * rand.between(...k.ring)) / 100, grit: k.grit ?? 1.15 }),
-      hook: rand.pick(k.hook),
+      hook: rand.pick([c.hook].flat()),
       ...(box && { box: talkbox({ level: -1, octave: 4, echo: -16 }) }),
       other: rand.pick([voice("oo", { level: -9, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 }), clean({ level: -9, echo: -10 }), vibraphone({ level: -8, echo: -12 })]),
-      bed: rand.pick(k.bed),
+      bed: rand.pick([c.bed].flat()),
       far: guitar("lead", { level: -14, room: -8, echo: -10 }),
       word: k.words ? shout(k.words, { level: -9, echo: -9 }) : voice(rand.pick("ah", "oh"), { level: -9, echo: -9 }),
       air: sweeps({ level: -7 }),

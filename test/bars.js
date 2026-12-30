@@ -2,6 +2,8 @@
 // together, in another checkout and here; and of the songs SHOWN each bar: who begins what in it.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { random } from "../music/random.js";
+import { life } from "../songs/trap.js";
 
 /** Of each bar of a song who is in it: `d` drums, `8` the 808, `t` the tune (or it has been within two bars: it breathes), `c` chords. */
 export function bars({ sections, players, events, at }) {
@@ -14,7 +16,7 @@ export function bars({ sections, players, events, at }) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [other, from, to, ...shown] = process.argv.slice(2), NAMES = "c c# d d# e f f# g g# a a# b".split(" "), mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
-  const called = (midi) => `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`, STROKES = { kick: "K", clap: "C", snap: "S", snare: "s", hat: "h", open: "o", crash: "X" };
+  const called = (midi) => `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`, STROKES = { kick: "K", clap: "C", snap: "S", snare: "s", hat: "h", open: "o", rim: "r", perc: "p", crash: "X" };
   const sides = await Promise.all([["before", other], ["now", "."]].map(async ([name, root]) => {
     const load = (path) => import(pathToFileURL(`${resolve(root)}/${path}`)), [{ write, perform }, { default: song }] = await Promise.all([load("music/song.js"), load("songs/trap.js")]);
     return { name, score: (n) => perform(write(song, `trap/${n}`)) };
@@ -37,6 +39,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (n <= 12) console.log(`${name} ${n}: ${whole} of ${all.length} bars, first at ${1 + all.findIndex((x) => x.is === "d8tc")}; ${s.sections.map((x) => `${x.name.slice(0, 12)} ${x.bars}: ${all.slice(x.bar, x.bar + x.bars).filter((y) => y.is === "d8tc").length}`).join(", ")}`);
     }
     console.log(`${name}, ${from} to ${to}: ${mean(shares).toFixed(3)} in the mean, least ${Math.min(...shares).toFixed(3)}\n`);
+  }
+  // Side by side: who each is, and its bars 5 to 8.
+  for (let n = Number(from); n <= Math.min(12, to); n++) {
+    const s = sides[1].score(n), { c } = life(random(`trap/${n}`).fork("life"));
+    console.log(`\n== trap ${n}: ${s.kind}, "${c.name}", ${s.key}, ${s.bpm} bpm; hook ${c.says}${c.starts ? `, ${c.starts} after the one` : ""}; kit ${c.kit}`);
+    for (let b = 4; b < 8; b++) console.log(`${b + 1}  ${told(s, b)}`);
   }
   for (const n of shown) for (const { name, score } of sides) {
     const s = score(n);
