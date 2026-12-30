@@ -90,6 +90,8 @@ const seconds = (order, bpm, other = 1) => order.reduce((s, x) => s + (Number(/\
 
 /** What a song is before anybody plays it: its kind and form, its three notes, and for each scene how all had become by then (a rush is four such ages). */
 export function life(rand) {
+  // (Nothing is made of these two: but every song there is was written after them, and would be another without.)
+  rand(); rand();
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], mode = rand.pick(k.keys), { scale } = readKey(`c ${mode}`);
   const bpm = Math.round(rand.int(...k.bpm) * (kind !== "rage" && kind !== "plugg" && rand.chance(0.3) ? 0.88 : 1));
   const orders = Array.from({ length: 30 }, () => said(rand, { ...FORM, ...k.form }, "song"));
