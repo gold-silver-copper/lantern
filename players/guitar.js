@@ -334,8 +334,8 @@ const RIGS = {
   chug: { gain: 15, tight: 240, boost: 7, mids: 5, bite: 3, body: 0.45, box: 98, thump: 1, honk: 5, cone: 1, top: 4600, palm: 0.95, bright: 0.85, ring: 8, shut: 0.005, key: 0.06, thud: 0.8, place: 0.05, trim: -11.5, cut: 90 },
   // Down the valley: thin, its edge at 1500 Hz and not where it hurts, and more air than amp.
   cold: { gain: 9, tight: 260, boost: 4, mids: -4, bite: 4, body: 0.12, box: 170, thump: -6, honk: -4, cone: -3, top: 6000, palm: 0.35, bright: 0.92, ring: 7, shut: 0.06, thud: 0.05, place: 0.05, trim: -3.5, cut: 130, room: -9 },
-  // Hardly torn, so that a chord's notes stay apart (the three valves give eleven times their gain: only the last bends, and the power amp is not leant on); dark wood under them, a pick over them, and long to die.
-  ember: { gain: 0.5, tight: 90, mids: 3, bite: 0, body: 0.8, box: 72, thump: 2, honk: 3, cone: 2, top: 5600, master: 0.8, palm: 0.45, bright: 0.7, ring: 15, shut: 0.09, thud: 0.2, touch: 1.2, place: 0.1, trim: -3, cut: 55, room: -22 },
+  // Hardly torn, so that a chord's notes stay apart: little goes into the valves, least of all the lows (what lies between two notes is low), and the warmth is laid on after them. The pick is over it all.
+  ember: { gain: 0.15, tight: 140, boost: 6, mids: 3, bite: 2, body: 0.55, box: 72, thump: -1, honk: 3, cone: 4, top: 6200, master: 0.6, palm: 0.45, bright: 0.8, ring: 15, shut: 0.09, thud: 0.15, touch: 1.2, place: 0.08, trim: -2, cut: 55, room: -22 },
   // One that sings over them.
   lead: { gain: 18, tight: 170, mids: 3, honk: -1, cone: 2.5, top: 5200, palm: 0.4, bright: 0.65, ring: 14, shut: 0.05, takes: 1, sways: 0.0075, sings: 1, place: 0.085, from: 5, thud: 0, trim: -7.5, cut: 180, octave: 3, room: -10, echo: -14 },
 };

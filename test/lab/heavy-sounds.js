@@ -2,7 +2,7 @@
 // node test/lab/heavy-sounds.js sounds   how loud each is, where it lies and how long it lasts
 // node test/lab/heavy-sounds.js same     whether those there were before are, sample by sample, what they were
 // node test/lab/heavy-sounds.js cost     milliseconds of work: to make a kit's strokes, and for a second of playing
-// node test/lab/heavy-sounds.js tried AMP NUMBER VALUE...   an amp with one number of its rig changed, each as `sounds` has it
+// node test/lab/heavy-sounds.js tried    other settings of ember beside its own, each held against every amp
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -90,15 +90,27 @@ function sounds() {
   for (const kind of [...AMPS.old, ...AMPS.now]) { const of = guitar(kind), is = level(of); console.log(`${kind.padEnd(9)}${is.toFixed(1).padStart(7)}   trim ${of.trim} -> ${(of.trim - 17 - is).toFixed(1)}   ${between(kind).toFixed(1)} dB`); }
 }
 
-function tried(kind, name, ...values) {
-  for (const value of values) {
-    const strip = { rig: { [name]: Number(value) } }, of = guitar(kind, strip), is = level(of);
-    console.log(`\n${kind}, ${name} ${value}: ${is.toFixed(1)} dB, trim ${of.trim} -> ${(of.trim - 17 - is).toFixed(1)}, between two notes ${between(kind, strip).toFixed(1)} dB\n${HEAD}`);
-    for (const how of Object.keys(STROKES)) {
-      const it = strummed(kind, how, strip);
-      row(how.slice(0, 8), it);
-      console.log(`  ${[...AMPS.old, ...AMPS.now].filter((o) => o !== kind).map((o) => `${o} ${apart(it, strummed(o, how)).spectrum.toFixed(1)}`).join("  ")}`);
-    }
+/** What of ember's numbers is another in each. */
+const TRIED = {
+  "as it is": {},
+  "half the gain": { gain: 0.075 },
+  "twice the gain": { gain: 0.3 },
+  "twice, power amp at rest": { gain: 0.3, master: 0.35 },
+  "no pick before the valves": { gain: 0.3, boost: 0, bright: 0.7, place: 0.1 },
+  "more pick before them": { gain: 0.1, boost: 9 },
+  "warmer after them": { gain: 0.12, mids: 5, honk: 5, cone: 3 },
+  "fewer lows": { tight: 190, body: 0.4, box: 90 },
+  "less air": { cone: 2, bite: 1, top: 5400 },
+};
+function tried() {
+  const others = [...AMPS.old, ...AMPS.now].filter((kind) => kind !== "ember"), all = (kind, strip) => Object.keys(STROKES).map((how) => strummed(kind, how, strip)), known = others.map((kind) => all(kind));
+  console.log(`between two notes, wall ${between("wall").toFixed(1)} dB`);
+  for (const [name, rig] of Object.entries(TRIED)) {
+    const of = guitar("ember", { rig }), is = level(of), each = all("ember", { rig });
+    // (As the law has it: the mean of the three strokes.)
+    const far = known.map((other) => each.reduce((s, it, j) => s + apart(it, other[j]).spectrum, 0) / each.length);
+    console.log(`\n${name} ${JSON.stringify(rig)}\n  ${is.toFixed(1)} dB, trim ${of.trim} -> ${(of.trim - 17 - is).toFixed(1)}; between two notes ${between("ember", { rig }).toFixed(1)} dB\n  ${others.map((kind, k) => `${kind} ${far[k].toFixed(1)}`).join("  ")}\n${HEAD}`);
+    Object.keys(STROKES).forEach((how, k) => row(how.slice(0, 8), each[k]));
   }
 }
 
@@ -145,5 +157,5 @@ function cost() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const work = { sounds, same, cost, tried }[process.argv[2] ?? "sounds"];
   if (!work) throw new Error("sounds, same, cost or tried");
-  await work(...process.argv.slice(3));
+  await work();
 }
