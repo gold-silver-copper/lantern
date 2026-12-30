@@ -607,7 +607,9 @@ function invention(rand, key) {
       const upside = turned(first);
       scene("turned over", near[0], 2, { [follow]: put(near[0], follow, upside) }, [], { heat: 0.4 });
       scene("turned over, and answered", near[0], 2, { [lead]: put(near[0], lead, upside) }, both, { heat: 0.56, busy: 0.7 });
-      between(near[0], far, upside, 0.62);
+      between(near[0], near[1], upside, 0.62);
+      pair(`in ${near[1].key}`, near[1], follow, turned(now(1)), 0.64);
+      between(near[1], far, upside, 0.62);
       scene(`far off, in ${far.key}, one hand`, far, 2, { [follow]: put(far, follow, upside) }, [], { heat: 0.4, closes: "asks", to: home });
       const met = (name, hand, heat) => { const line = put(home, hand, first); scene(name, home, 2, { [hand]: line, [other(hand)]: meeting([line], [upside], { beats: 8, lates: [0, 1], put: (l) => parts.put(other(hand), home, l) }).line }, both, { heat, busy: 0.7, loose: [other(hand)] }); };
       met("it, and its mirror", "left", 0.92);
