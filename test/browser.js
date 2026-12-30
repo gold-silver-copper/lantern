@@ -25,6 +25,22 @@ const stall = (ms, every, seconds) => f.run(async (ms, every, seconds) => {
 }, ms, every, seconds);
 
 try {
+  // Play is pressed the moment it can be, which is before there is a score or a text.
+  const over = await f.first(() => {
+    new MutationObserver((_, watch) => {
+      const by = (id) => document.getElementById(id), play = by("play");
+      if (!play || play.disabled || !globalThis.lantern) return;
+      watch.disconnect();
+      const early = { score: !!lantern.score, text: by("code").value.length, locked: by("code").readOnly };
+      play.click();
+      globalThis.early = { ...early, say: by("say").textContent, again: !play.disabled };
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["disabled"] });
+  });
+  await f.go(site);
+  const soon = await until((s) => s.now && s.frame > 0 && s.code > 0), early = await f.run(() => globalThis.early ?? null);
+  check("Play can be pressed before the text is there, and is heard", soon && !soon.wrong && soon.say !== early?.say && early && !early.score && !early.text && early.locked && !early.again && early.say === "It begins in a moment.", JSON.stringify({ early, say: soon?.say }));
+  await over();
+
   await f.go(site);
   await until((s) => s.code > 0);
   await wait(300);

@@ -16,7 +16,7 @@ const WHICH = {
   rules: "What may become of a line, and how it went. Change a rule and this song is written anew.",
   genre: "The program that writes them all. A change here changes every song of the genre.",
 };
-const SETTING = "Setting up the players.";
+const SETTING = "It begins in a moment.";
 
 /** The texts as they were, and what a visitor made of them, kept while they look at another: a genre by its name, a song by `name/number`, its rules by `name/number/rules`. */
 const originals = new Map(), drafts = new Map();
@@ -228,6 +228,8 @@ async function go(name, number = 1, tab = at.tab) {
   if (host.out) say(drafts.has(shows()) ? "Your version plays." : HINT);
   lay();
   open(shows());
+  // (One can press Play before the score is there: it is heard as soon as it is. Once that was done the button is not ours.)
+  if (!host.context) ready();
   // (The address cannot say what somebody has made of a parent's rules.)
   const changed = many(number).length > 1 ? many(number).filter((n) => drafts.has(`${name}/${n}/rules`)) : [];
   if (changed.length) say(`What you made of the rules of ${changed.join(" and ")} is not in their child: an address says only the numbers.`);
@@ -436,9 +438,7 @@ function tick() {
 globalThis.lantern = { host, go, get score() { return score; }, stage };
 
 try {
-  by("play").disabled = true;
   await host.start();
-  await go(...addressed());
-  ready();
   tick();
+  await go(...addressed());
 } catch (e) { say(`It could not start: ${e.message}`, true); }

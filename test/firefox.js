@@ -48,6 +48,11 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
       if (r.type === "exception") throw new Error(r.exceptionDetails.text);
       return r.result.type === "string" ? JSON.parse(r.result.value) : undefined;
     },
+    /** Has a function run in each page before anything of its own, until what this gives is called. */
+    async first(f) {
+      const { script } = await send("script.addPreloadScript", { functionDeclaration: String(f) });
+      return () => send("script.removePreloadScript", { script });
+    },
     /** The page as large as this, and so many dots to each of its pixels. */
     viewport: (width, height, dots = 1) => send("browsingContext.setViewport", { context, viewport: { width, height }, devicePixelRatio: dots }),
     async picture(file, width = 1280, height = 800) {
