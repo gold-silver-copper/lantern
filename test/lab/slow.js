@@ -1,5 +1,6 @@
 // A song on a slow machine, by the rules of engine/worker.js.
 //   node test/lab/slow.js trace FILE GENRE FROM TO     what every step of it costs here: each piece of what is made ahead, each chunk of sound
+//   node test/lab/slow.js rules FILE,FILE ...        when a song may be heard, by other rules: gaps and waiting beside each other
 //   node test/lab/slow.js say OLD,OLD NEW,NEW          both told as if a machine were so many times slower: when it can be heard, and where nothing is left to hear
 import { readFileSync, writeFileSync } from "node:fs";
 import { Renderer } from "../../engine/render.js";
@@ -21,9 +22,11 @@ function traced(exported, seed) {
 }
 
 /** The same steps on a machine `slower` times as slow: seconds until it is heard, seconds of nothing in the first ten and after them, and the least that was in hand after them. */
-function played({ before, jobs, chunks }, slower) {
+function played({ before, jobs, chunks }, slower, { share = 0, most = AHEAD, front = 0 } = {}) {
   const waiting = [true, false].map((first) => jobs.filter((j) => j.first === first).map((j) => ({ at: j.at, steps: [...j.steps] }))), [firsts, laters] = waiting;
   let [t, hand, heard, ready, early, late, least] = [0, 0, 0, null, 0, 0, AHEAD];
+  // (`share`: so much of the time it has worked for its sound has to be in hand, up to `most` seconds. `front`: what is needed so soon is made before anybody hears a thing.)
+  const began = (before * slower) / 1000, enough = () => hand >= Math.min(most, Math.max(READY, share * (t - began))) && (!front || !firsts.concat(laters).some((j) => j.at < front * RATE));
   const goes = (seconds, given = 0) => {
     t += seconds;
     if (ready !== null) {
@@ -33,11 +36,12 @@ function played({ before, jobs, chunks }, slower) {
       if (heard >= START) least = Math.min(least, hand);
     }
     hand += given;
-    if (ready === null && hand >= READY) ready = t;
+    if (ready === null && enough()) ready = t;
   };
   const step = (all) => { const ms = all[0].steps.shift(); if (!all[0].steps.length) all.shift(); return (ms * slower) / 1000; };
   goes((before * slower) / 1000);
   for (let k = 0; k < chunks.length;) {
+    if (front && ready === null && hand >= READY && !enough()) { goes(step(firsts[0]?.at < front * RATE ? firsts : laters)); continue; }
     if (hand >= AHEAD) {
       const [a, b] = [firsts[0], laters[0]];
       if (a || b) goes(step(a && (!b || a.at <= b.at) ? firsts : laters)); else goes(CHUNK / RATE);
@@ -65,6 +69,11 @@ if (what === "trace") {
 } else {
   // (Of two times the same step was done the quicker: the other had company.)
   const best = (names) => { const [a, b] = names.split(",").map((f) => JSON.parse(readFileSync(f, "utf8"))), least = (x, y) => x.map((v, i) => Math.min(v, y[i])); return Object.fromEntries(Object.entries(a).map(([song, x]) => { const y = b[song]; if (x.chunks.length !== y.chunks.length || x.jobs.length !== y.jobs.length) throw new Error(`${song}: two traces of it are not alike`); return [song, { before: Math.min(x.before, y.before), chunks: least(x.chunks, y.chunks), jobs: x.jobs.map((j, i) => ({ ...j, steps: j.steps.length === y.jobs[i].steps.length ? least(j.steps, y.jobs[i].steps) : j.steps })) }]; })); };
+  if (what === "rules") {
+    const songs = more.flatMap((names) => Object.entries(best(names))), rules = { "as it is": {}, "share 1/4": { share: 0.25 }, "share 1/2": { share: 0.5 }, "share 1": { share: 1 }, "share 1/2, most 2": { share: 0.5, most: 2 }, "share 1, most 2": { share: 1, most: 2 }, "share 1, most 3": { share: 1, most: 3 }, "front 2": { front: 2 }, "front 4": { front: 4 } };
+    for (const [name, rule] of Object.entries(rules)) console.log(`   ${name.padEnd(18)} ${[1, 2, 4, 5, 6, 8].map((slower) => { const them = songs.map(([, x]) => played(x, slower, rule)), waits = them.map((x) => x.ready); return `${slower}x: ${them.filter((x) => x.early > 0.001).length} gaps, heard ${median(waits).toFixed(1)}/${Math.max(...waits).toFixed(1)}`; }).join(" | ")}`);
+    process.exit(0);
+  }
   const sides = more.map(best), names = ["old", "new"];
   for (const [i, side] of sides.entries()) {
     const all = Object.entries(side), tell = (f, digits = 1) => { const x = all.map(([, trace]) => f(trace)); return `${median(x).toFixed(digits)} (${Math.min(...x).toFixed(digits)} to ${Math.max(...x).toFixed(digits)})`; };
