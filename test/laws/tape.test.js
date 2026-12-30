@@ -10,6 +10,7 @@ import { q } from "../../music/time.js";
 import { written } from "../../music/written.js";
 import { Clock } from "../../players/dsp.js";
 import { cello, choir, deck, drums, lead, organ, piano, player } from "../../players/index.js";
+import { Front } from "../../players/tape.js";
 import { differ, read } from "../written.js";
 
 const RATE = 48000, THEME = notes`5:3/2 6:1/2 8:2 | 7:1/2 6:1/2 5:1 3:2`, BEAT = hits({ kick: "X-----x-X-x-----", snare: "----X--o-o--X--o" });
@@ -98,6 +99,19 @@ test("a cut on a stroke has the whole of its attack and no step; in a held tone 
   for (const from of [1, 9 / 8, 5 / 4, 11 / 8]) for (const semis of [0, 5]) {
     const [x] = heard(of(join(rest(1), tones.slice(from, from + 1).pitch(semis), rest(2))));
     assert.ok(step(x) < most * 2 ** (semis / 12), `from beat ${from}, ${semis} semitones up: a step of ${step(x)}`);
+  }
+});
+
+test("what stands on the left stays there, narrower the lower it is, and what both sides share is left alone", () => {
+  const n = RATE / 2, power = (x) => x.subarray(n / 2).reduce((sum, v) => sum + v * v, 0);
+  let before = 2;
+  for (const hz of [40, 80, 150, 250, 350, 500, 800, 1500, 4000]) {
+    const x = Float32Array.from({ length: n }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / RATE)), [L, R] = [x.slice(), new Float32Array(n)];
+    new Front(RATE, 1).run(L, R, n);
+    const right = power(R) / power(L);
+    assert.ok(right < 1 && right < before, `${hz} Hz: on the right ${right} of what is on the left, and ${before} lower down`);
+    before = right;
+    assert.equal(apart(L.map((v, i) => v + R[i]), x, 1e-6), 0, `${hz} Hz: the middle is another`);
   }
 });
 
