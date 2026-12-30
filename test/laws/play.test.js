@@ -116,3 +116,10 @@ test("there is no gesture that no song asks for, and no meaning that nobody mean
   assert.deepEqual(Object.fromEntries(never), {}, never.map(([name, all]) => `${name}: ${all.join(", ")}`).join("; "));
   assert.deepEqual([...meant].sort(), Object.keys({ ...MEANS, ...BEATS }).sort());
 });
+
+test("a note that a rule has pressed to nothing is not played, and hurts nobody", () => {
+  const line = notes`5:1 6:1 1:2`.means("sings"), pressed = line.map((e) => (e.degree === 6 ? { ...e, dur: e.dur.times(0) } : e));
+  const { events } = perform({ ...song({ players: { x: violin() } }, function* () { yield { bars: 1, x: pressed }; }), seed: "x/1" });
+  assert.equal(events.length, 2);
+  for (const e of events) for (const { from, to } of Object.values(e.how)) assert.ok(from >= 0 && to <= 1);
+});
