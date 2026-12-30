@@ -30,7 +30,7 @@ const DIES = 6.907755;
 
 // `(rate, e, f, id, made)`, where `made` is what was asked of its maker, gives what a note's push is: `tones`, its partials when it is steady ([Hz, how much]), and `hiss(f)`,
 // how much noise it has at a pitch, by which its loudness is known before it sounds; `fill(x, n, t, pitch)`, its next `n`
-// samples added to `x`, `t` frames in and `pitch` times as high as its note; and `on`, whether it still pushes.
+// samples added to `x`, `t` frames in and `pitch` times as high as its note; `few`, how many partials of strings are worth their cost under it; and `on`, whether it still pushes.
 const PUSHES = {
   /** A bow, drawn evenly: nothing it holds could follow a hand that rocks. A light one leaves the string's corner round: these strings are long, and take a heavy one. */
   bow(rate, e, f, id, { others }) {
@@ -42,7 +42,7 @@ const PUSHES = {
       return { string, times, share: k ? BESIDE : 1 };
     });
     return {
-      on: true, hiss: () => 0,
+      on: true, few: 20, hiss: () => 0,
       tones: strings.flatMap(({ times, share }) => Array.from({ length: MOST }, (_, k) => [f * times * (k + 1), share / (Math.PI * (k + 1)) / (1 + (f * times * (k + 1) / corner) ** 2)])),
       fill(x, n, t, pitch) {
         const often = rate / n, force = asks(e.how?.force, t / e.n), edge = asks(e.how?.bright, t / e.n), goal = t < e.n ? weighs * 2 ** (1.3 * force) : 0;
@@ -79,7 +79,7 @@ const PUSHES = {
     const noise = new Noise(id), found = 0.009 * clamp(f / 250, 1, 2.4), usual = 1100 * wind * 2 ** (2.4 * (e.vel - 0.7));
     let [level, low, turn, gust] = [0, 0, 0, 0];
     return {
-      on: true, tones: [[f, found]], hiss: (at) => 1 / Math.hypot(1, at / usual),
+      on: true, few: 16, tones: [[f, found]], hiss: (at) => 1 / Math.hypot(1, at / usual),
       fill(x, n, t, pitch) {
         const force = asks(e.how?.force, t / e.n), open = 1 - Math.exp((-TAU * usual * 2 ** (1.8 * force)) / rate), step = (f * pitch) / rate;
         gust += (noise.next() - gust) * 0.08;
@@ -103,11 +103,13 @@ function turned(bank, by) {
 }
 /**
  * Modes that stay as they are but for a bend; once let go of, `damped` (as `Bank.damp` has it), they sound until they are still.
- * Only the `few` are there that this push wakes most, and none 50 dB under the first: the others nobody would hear, but pay for.
+ * Only the `few` are there that this push wakes most, and none 50 dB under the first: the others nobody would hear, but pay for. (But the lowest is, however faint: it is the note.)
  */
 function stays(rate, modes, e, id, damped, hand, few) {
+  const [lowest] = modes;
   const all = modes.filter(([at]) => at < rate * 0.46).map((mode) => [mode, wakes([mode], hand, 1, rate)]).sort((a, b) => b[1] - a[1]);
   modes = all.slice(0, few).filter(([, much]) => much > 1e-5 * all[0][1]).map(([mode]) => mode);
+  if (!modes.includes(lowest)) modes[modes.length - 1] = lowest;
   const bank = new Bank(rate, modes);
   let [is, over, still] = [1, false, false];
   // (Nobody meets them twice alike.)
@@ -143,7 +145,7 @@ const THROUGH = {
       const m = clamp(e.midi + 12 * Math.log2(times), 21, 108);
       return wire(rate, it, m, { f: f * times, place: stands, side: clamp((m - 64) / 44, -1, 1) * 0.3 + 0.3 * k, most: k ? MOST / 2 : MOST, top: 9000, beside: k ? 1 : 3, astray: (h) => 0.6 * own(m, (h % 3) + 300) }).modes;
     });
-    return stays(rate, modes.map(([at, t60, ...more]) => [at, Math.min(t60, 5) * ring, ...more]), e, id, [1.3 * ring, 2500], hand, 20);
+    return stays(rate, modes.map(([at, t60, ...more]) => [at, Math.min(t60, 5) * ring, ...more]), e, id, [1.3 * ring, 2500], hand, hand.few);
   },
   /** A man's throat: five hollows one behind the other, which is these five side by side, and as narrow as those of who sings overtones: of a string only
    * what lies in them is heard. It is a third of its note on its way to the second vowel, and as long again and more to the last. */
@@ -182,7 +184,7 @@ const THROUGH = {
       const apart = k ? beats : Math.min(beats, 0.002), t60 = Math.min(secs, 3.6) * ring, side = k ? 0.5 * own(id, k) : 0;
       return apart > 0 ? [[f * ratio * (1 - 0.3 * apart), t60, 1, 0.7 * loud, side], [f * ratio * (1 + 0.7 * apart), t60, 1, 0.5 * loud, -side]] : [[f * ratio, t60, 1, loud, side]];
     });
-    return stays(rate, modes, e, id, [2.4 * ring, 4000], hand, 16);
+    return stays(rate, modes, e, id, [2.4 * ring, 4000], hand, 12);
   },
 };
 

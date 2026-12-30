@@ -72,6 +72,8 @@ test("a song's own instrument is the same for its seed, another for others, and 
     const { name, player } = one(i), x = mono(heard(player, [{ midi: midis[i % 3], n: 2 * RATE }], 8.5)), c = off(x, hz(midis[i % 3]), 0.5, 1.9), l = 20 * Math.log10(rms(x, 0.2, 1.9)) + player.trim;
     names.add(name);
     assert.ok(Math.abs(c) <= 5, `${name} is ${c} cents off`);
+    const low = off(mono(heard(player, [{ midi: 48, n: 2 * RATE }], 2)), hz(48), 0.5, 1.9);
+    assert.ok(Math.abs(low) <= 5, `${name} is ${low} cents off at 48`);
     assert.ok(l > -24 && l < -8, `${name}: ${l} dB`);
     assert.ok(rms(x, 7.5, 8.5) < 1e-4, `${name} still sounds`);
     if (i < 3) { const again = one(i); assert.equal(again.name, name); assert.deepEqual(mono(heard(again.player, [{ midi: 57 }], 1)), mono(heard(player, [{ midi: 57 }], 1))); }
