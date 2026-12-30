@@ -5,6 +5,7 @@ import { chords, notes, random, unlike } from "../../music/index.js";
 import { CHARACTERS, FOLLOWED, GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, missed, moves, pounding, spelt } from "../../music/black-metal.js";
 import { hits, inBars } from "../../music/phrase.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
+import { KITS } from "../../players/drums-kits.js";
 import blackMetal from "../../songs/black-metal.js";
 
 const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
@@ -74,6 +75,44 @@ test("while one guitar finds something new the other finds the old again", () =>
 /** The songs of these lives as they are performed. */
 const SONGS = LIVES.map((it, i) => ({ it, n: i + 1, s: perform(write(blackMetal, `black-metal/${i + 1}`)) }));
 const none = (bad, what) => assert.ok(!bad.length, `${what}, ${bad.length} times:\n${bad.slice(0, 40).join("\n")}`);
+
+test("every stroke, including the fills and last crash, belongs to the kit", () => {
+  for (const { it: { character: { kit } }, s, n } of SONGS) {
+    const drums = s.players.indexOf("drums");
+    for (const e of s.events) if (e.p === drums) assert.ok(KITS[kit].hits[e.hit], `song ${n}: ${kit} has no ${e.hit}`);
+  }
+});
+
+/** Two voices a semitone apart for half a beat, allowing one frame for rounding. */
+function clashes(s, one, other) {
+  const bad = [], voice = (who) => s.events.filter((e) => s.players[e.p] === who), right = voice(other);
+  let i = 0;
+  for (const a of voice(one)) {
+    while (right[i] && right[i].f + right[i].n <= a.f) i++;
+    for (let j = i; j < right.length && right[j].f < a.f + a.n; j++) {
+      const b = right[j], together = Math.min(a.f + a.n, b.f + b.n) - Math.max(a.f, b.f);
+      if (together + 1 >= s.perBeat / 2 && [1, 11].includes(Math.abs(a.midi - b.midi) % 12)) bad.push(`${one} ${a.midi} and ${other} ${b.midi} at ${Math.max(a.f, b.f)}`);
+    }
+  }
+  return bad;
+}
+
+test("the bass never holds a semitone against a sounding string of the wall", () => {
+  none(SONGS.flatMap(({ n, s }) => clashes(s, "bass", "chords").map((what) => `song ${n}: ${what}`)), "low strings rub");
+});
+
+test("in slow songs the second guitar holds chord tones clear of the tune", () => {
+  for (const { it, n, s } of SONGS) if (["glass", "wake", "vault", "mill"].includes(it.character.name)) {
+    none(clashes(s, "left", "right"), `song ${n}: the guitars rub`);
+    const k = readKey(it.key), right = s.players.indexOf("right");
+    for (const e of s.events) if (e.p === right && e.n + 1 >= s.perBeat / 2) {
+      const bar = s.at.findLastIndex((f) => f <= e.f), i = s.sections.findLastIndex((x) => x.bar <= bar), scene = it.scenes[i];
+      if (scene.act === "LEAVE") continue;
+      const at = bar - s.sections[i].bar, chord = scene.passes[Math.floor(at / 8)].way.events[at % 8].chord;
+      assert.ok(chord.some((d) => (pitch(k, d, 3) - e.midi) % 12 === 0), `song ${n}, bar ${bar + 1}: ${e.midi} outside ${chord}`);
+    }
+  }
+});
 
 test("somebody has the first tune, always", () => {
   const shares = [], bad = [];

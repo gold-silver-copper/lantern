@@ -4,6 +4,8 @@
 import { song, hits, inBars, join, notes, rest, stack } from "../music/index.js";
 import { drummed, life, skins, spelt, unheard } from "../music/black-metal.js";
 import { cries, walks } from "../music/heavy.js";
+import { chordAt } from "../music/phrase.js";
+import { pitch, readKey } from "../music/song.js";
 import {
   accordion, bass, cello, choir, churchbell, clean, drums, gaida, guitar, monks, nylon, organ, piano, scream, steel, strings, violin,
 } from "../players/index.js";
@@ -24,11 +26,39 @@ const power = (way, rhythm, mute, open) => {
   return stack(line, line.up(4), open && line.up(9));
 };
 
+// A step towards the next root only under a ringing chord, and never a semitone from a string.
+const rub = (key, a, b) => [1, 11].includes(Math.abs(pitch(key, a, 3) - pitch(key, b, 3)) % 12);
+const approaching = (way, how, key) => walks(way, how).map((e) => {
+  const chord = chordAt(way, e.at);
+  return chord.some((d) => rub(key, d, e.degree)) ? { ...e, degree: chord[0] + 4 } : e;
+});
+const steps = (way, rhythm, ...above) => struck(way, rhythm).map((e, i) => ({ ...e, degree: e.degree + above[i % above.length] - (e.degree > 5 ? 7 : 0) }));
+const follows = (way, tune) => lowRiff(tune.map((e) => {
+  const [root] = chordAt(way, e.at), high = e.degree - root;
+  return { ...e, degree: root + (high >= 6 ? 7 : high >= 3 ? 4 : 0) };
+}));
+
+// On slow ground let the other hand hold only a chord tone clear of the tune.
+function held({ tune, second, way }, key) {
+  return second.map((e) => {
+    if (e.dur < 1 / 2) return e;
+    const chord = chordAt(way, e.at), together = tune.events.filter((n) => Math.min(e.at + e.dur, n.at + n.dur) - Math.max(e.at, n.at) >= 1 / 2);
+    for (const step of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]) {
+      const degree = e.degree + step;
+      if (degree < -6 || degree > 16 || !chord.some((d) => (degree - d) % 7 === 0)) continue;
+      if (together.every((n) => !rub(key, degree, n.degree))) return { ...e, degree };
+    }
+    return null;
+  });
+}
+
+const MARCH = { kick: "bass", snare: "snare", tom: "snare", floor: "timpani", ride: "suspended", hat: "tambourine", open: "suspended", bell: "triangle", crash: "cymbal", china: "tamtam" };
+
 /** The two hands on the tune, the hand behind them and the bass under it. */
 const HANDS = {
   splinters: {
     left: "fuzz", right: "fuzz", wall: "crunch", pan: 0.18, voice: "shriek", grit: 0.89,
-    chords: (w) => power(w, "X-----x-X-x-----"), low: (w, tune) => lowRiff(tune),
+    chords: (w) => power(w, "X-----x-X-x-----"), low: follows,
   },
   vault: {
     left: "organ", right: "cold", wall: "doom", pan: 0.48, voice: "growl", grit: 0.26, seldom: true,
@@ -40,19 +70,19 @@ const HANDS = {
   },
   glass: {
     left: "cold", right: "ember", wall: "hollow", pan: 0.93, voice: "howl", grit: 0.13, seldom: true,
-    chords: (w) => power(w, null, false, true), low: (w) => walks(w, "held"),
+    chords: (w) => power(w, null, false, true), low: (w, _, key) => approaching(w, "held", key),
   },
   razor: {
     left: "black", right: "black", wall: "wall", pan: 0.75, voice: "shriek", grit: 0.5, pick: 4, answer: 4,
-    chords: (w) => power(w), low: (w) => picked(walks(w, "drive"), 2),
+    chords: (w) => power(w), low: (w, _, key) => picked(approaching(w, "drive", key), 2),
   },
   rowan: {
     left: "ember", right: "lead", wall: "crunch", pan: 0.56, voice: "howl", grit: 0.32, seldom: true,
-    chords: (w) => power(w, "X---x---x---"), low: (w) => walks(w, "lilt", { meter: 3 }),
+    chords: (w) => power(w, "X---x---x---"), low: (w) => steps(w, "X---x-x-x---", 0, 4, 7, 4),
   },
   drift: {
     left: "cold", right: "hollow", wall: "black", pan: 0.96, voice: "shriek", grit: 0.43, pick: 4, answer: 2,
-    chords: (w) => w.arp(1 / 2, [0, 2, 3, 4, 3, 2, 1, 2]), low: (w) => walks(w, "walk"),
+    chords: (w) => w.arp(1 / 2, [0, 2, 3, 4, 3, 2, 1, 2]), low: (w) => steps(w, "X---x---x---x---", 0, 4, 7, 4),
   },
   mill: {
     left: "hollow", right: "cold", wall: "chug", pan: 0.81, voice: "growl", grit: 0.76, pick: 4,
@@ -60,25 +90,26 @@ const HANDS = {
   },
   flint: {
     left: "crunch", right: "wall", wall: "fuzz", pan: 0.4, voice: "growl", grit: 0.8, pick: 2,
-    chords: (w) => power(w, "X-x---x-X-x---x-", true), low: (w) => walks(w, "lilt"),
+    chords: (w) => power(w, "X-x---x-X-x---x-", true), low: (w) => steps(w, "X-----x-x---x---", 0, 4, 7, 0),
   },
   wake: {
     left: "fuzz", right: "doom", wall: "ember", pan: 0.37, voice: "howl", grit: 0.58, answer: 2,
-    chords: (w) => power(w, "X-------x---"), low: (w) => walks(w, "walk", { meter: 3 }),
+    chords: (w) => power(w, "X-------x---"), low: (w) => steps(w, "X---x---x---", 0, 4, 0),
   },
   muster: {
     left: "wall", right: "ember", wall: "doom", pan: 0.64, voice: "shriek", grit: 0.45, pick: 2,
-    chords: (w) => power(w, "X-------X---x---"), low: (w) => walks(w, "drive"),
+    chords: (w) => power(w, "X-------X---x---"), low: (w) => steps(w, "X-------x---x---", 0, 7, 4),
   },
   aurora: {
     left: "lead", right: "cold", wall: "hollow", pan: 0.87, voice: "howl", grit: 0.22, answer: 4, seldom: true,
-    chords: (w) => w.arp(1 / 2, [0, 2, 4, 3, 2, 1]), low: (w) => picked(walks(w, "held", { meter: 3 }), 2),
+    chords: (w) => w.arp(1 / 2, [0, 2, 4, 3, 2, 1]), low: (w) => picked(steps(w, "X-------x---", 0, 4), 2),
   },
 };
 
 export default function blackMetal(rand) {
   const { character: { name, kit }, kind, meter, bpm, key, scenes } = life(rand), raw = kind === "raw", pagan = kind === "pagan";
   const h = HANDS[name], bar = inBars(meter), half = 4 * meter, whole = 8 * meter, toll = notes`1:1`;
+  const slow = ["glass", "wake", "vault", "mill"].includes(name), scale = readKey(key);
   const read = (line) => spelt(line, meter), arp = (w) => w.arp(1 / 2), ghosts = (p) => read(p.lost);
   const later = (line) => join(rest(half), line.loop(whole).skip(half)), lead = (p) => picked(read(p.tune), h.pick);
   const softly = (p) => pagan ? { hand: read(p.tune).means("speaks") } : raw || name === "vault" ? { left: read(p.tune) } : { solo: read(p.tune).means("aches") };
@@ -96,8 +127,8 @@ export default function blackMetal(rand) {
     const all = (f) => join(passes.map(f)), home = word === "home" || word === "floor", storm = word === "storm" || word === "hack" || home;
     const folk = pagan && (home || word === "dance" || word === "soar"), bare = raw && !home && word === "hack";
     return {
-      over: all((p) => p.way), left: all(lead), right: !bare && (storm || word === "soar" || word === "sworn") && all((p) => picked(read(p.second), h.answer)),
-      chords: all((p) => h.chords(p.way)), bass: all((p) => h.low(p.way, read(p.tune))), drums: all((p) => drummed(p.beat, p.tune, meter, storm ? 2 : 1)),
+      over: all((p) => p.way), left: all(lead), right: !bare && (storm || word === "soar" || word === "sworn") && all((p) => picked(read(slow ? held(p, scale) : p.second), h.answer)),
+      chords: all((p) => h.chords(p.way)), bass: all((p) => h.low(p.way, read(p.tune), scale)), drums: all((p) => drummed(p.beat, p.tune, meter, storm ? 2 : 1)),
       bed: bed && all((p) => name === "muster" ? read(p.tune).octave(-1) : p.way),
       clean: !raw && !home && passes.some((p) => p.lost.events.length) && all(ghosts),
       voice: storm && all((_, i) => cries(rand, { meter, sparse: h.seldom || i > 0 })),
@@ -131,6 +162,7 @@ export default function blackMetal(rand) {
     const [p] = passes, [title, heat] = full[word] ?? [];
     const scene = title ? { name: title, heat, ...band(passes, word) } : { over: p.way, ...SCENES[word](p) };
     if (word === "floor") scene.pace = 1 / 2;
+    if (kit === "march" && scene.drums) scene.drums = scene.drums.map((e) => ({ ...e, hit: MARCH[e.hit] }));
     // Where too little of the first tune is heard the clean guitar takes what nobody else has.
     const least = act === "RUIN" ? 0.7 : 0.4, others = [scene.left, scene.right, scene.solo, scene.hand, scene.bass].filter(Boolean);
     const missing = (lines) => unheard(p.first, lines, bars * meter, meter, least);
