@@ -102,7 +102,8 @@ test("in about one song of three somebody brings one, once, and one hears first 
       assert.equal(where.length, 1, `${file} ${n}: ${where.map((x) => x.name)}`);
       const [x] = where, first = s.events.filter((e) => e.f >= x.f && e.f < x.f + (3 * x.n) / x.bars);
       assert.ok(own.every((e) => e.f >= x.f && e.f < x.f + x.n && e.midi >= 33 && e.midi <= 90), `${file} ${n}: ${own.map((e) => e.midi)}`);
-      assert.ok(first.some((e) => e.p === guest) && first.every((e) => e.p === guest), `${file} ${n}: he is not alone at first`);
+      // (A drone may go on under him, a bar and longer to each note: that hides nobody.)
+      assert.ok(first.some((e) => e.p === guest) && first.every((e) => e.p === guest || e.n > (0.8 * x.n) / x.bars), `${file} ${n}: he is not alone at first`);
       assert.ok(s.events.some((e) => e.p !== guest && e.f > x.f + x.n / 2 && e.f < x.f + x.n), `${file} ${n}: nobody joins him`);
     }
     assert.ok(came >= 10 && came <= 32, `${file}: in ${came} of 60`);
