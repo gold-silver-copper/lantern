@@ -100,7 +100,11 @@ if (job === "numbers") for (const { root, guitar } of trees) {
     const db = (f, ms, width) => 10 * Math.log10(energy(L, f + ms * 48, width * 48) + 1e-15);
     const dip = median((f) => db(f, -25, 10) - Math.min(...[-5, -4, -3, -2, -1, 0].map((k) => db(f, k, 3))));
     const attack = median((f) => db(f, 0, 10) - db(f, 50, 10));
-    console.log(`${root} ${kind} ${pitches} ${mute ? "palm" : "open"}: dip ${dip} dB, attack vs +50 ms ${attack} dB, ${cost.toFixed(2)} ms/s/take`);
+    const band = (...filters) => L.map((v) => { for (const b of filters) v = b.run(v); return v; });
+    const pick = band(new Biquad(rate, "high", 2000), new Biquad(rate, "low", 6000));
+    const low = band(new Biquad(rate, "low", 500));
+    const contrast = (x, at, ms) => median((f) => 10 * Math.log10((energy(x, f + at * 48, ms * 48) + 1e-15) / (energy(x, f + 35 * 48, ms * 48) + 1e-15)));
+    console.log(`${root} ${kind} ${pitches} ${mute ? "palm" : "open"}: dip ${dip} dB, attack vs +50 ms ${attack} dB, 2-6 kHz 0:10 vs 35:45 ms ${contrast(pick, 0, 10)} dB, <500 Hz -5:5 vs 35:45 ms ${contrast(low, -5, 10)} dB, ${cost.toFixed(2)} ms/s/take`);
   }
 }
 
