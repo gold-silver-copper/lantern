@@ -345,8 +345,10 @@ class Take {
     this.heard *= Math.exp(-n / rate / 0.012);
     for (let i = 0; i < n; i++) this.heard = Math.max(this.heard, Math.abs(x[i]));
     const turns = ((rig.key ? Math.min(1, (this.heard / rig.key) ** 2) : 1) - this.key) / n;
-    this.amp.run(x, n); this.box.run(x, n);
+    this.amp.run(x, n);
     for (let i = 0; i < n; i++) { this.key += turns; x[i] *= gate.next(held > i) * this.key; }
+    // (Shut before the speaker, not after it: a chug ends with what the box still has in it.)
+    this.box.run(x, n);
     if (gate.at === 0) for (const s of strings) s.on = false;
   }
   /** The amp is loud and near: an overtone of a long note is kept going by it, until it swings a third as wide as the string. */

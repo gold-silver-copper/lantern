@@ -1,7 +1,7 @@
 // What has to be true of guitars and all that is plucked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { String_, bass, clean, guitar } from "../../players/guitar.js";
+import { RIGS, String_, bass, clean, guitar } from "../../players/guitar.js";
 import * as plucked from "../../players/plucked.js";
 import { level } from "../level.js";
 import { AMPS, STROKES, apart, between, strummed } from "../lab/heavy-sounds.js";
@@ -67,11 +67,11 @@ test("every instrument is in tune, sound, and silent when it is done", () => {
   }
 });
 
-test("a riff that stops is silent in 15 ms", () => {
+test("a riff that stops leaves the box what rings in it, and no more", () => {
   for (const kind of ["thall", "wall", "hollow", "chug"]) for (const mute of [false, true]) {
     const x = mono(play(guitar(kind), [{ midi: 28, long: 0.4, mute }], 1));
-    const fall = db(rms(x, 0.415, 0.43)) - db(rms(x, 0.02, mute ? 0.08 : 0.4));
-    assert.ok(fall < -60, `${kind}${mute ? ", muted" : ""}: ${fall.toFixed(0)} dB after 15 ms`);
+    const loud = db(rms(x, 0.02, mute ? 0.08 : 0.4)), [soon, later] = [[0.415, 0.43], [0.465, 0.48]].map(([a, b]) => db(rms(x, a, b)) - loud);
+    assert.ok(soon < -20 && later < -60, `${kind}${mute ? ", muted" : ""}: ${soon.toFixed(0)} dB after 15 ms, ${later.toFixed(0)} after 65`);
   }
 });
 
@@ -203,7 +203,7 @@ test("a hand does what it is asked: darker over the neck, dead under the palm, r
 });
 
 test("the amps are as loud as each other, and no two are one", () => {
-  const not = AMPS.now.flatMap((kind) => { const is = level(guitar(kind)); return Math.abs(is + 17) < 1.5 ? [] : [`${kind} is at ${is.toFixed(1)} dB, not -17`]; });
+  const not = Object.keys(RIGS).flatMap((kind) => { const is = level(guitar(kind)); return Math.abs(is + 17) < 1.5 ? [] : [`${kind} is at ${is.toFixed(1)} dB, not -17`]; });
   const all = [...AMPS.old, ...AMPS.now], each = all.map((kind) => Object.keys(STROKES).map((how) => strummed(kind, how)));
   for (let i = AMPS.old.length; i < all.length; i++) for (let k = 0; k < i; k++) {
     const far = each[i].map((it, j) => apart(it, each[k][j]).spectrum), mean = far.reduce((a, b) => a + b) / far.length;
