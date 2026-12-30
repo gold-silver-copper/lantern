@@ -5,8 +5,9 @@ import { hits, notes } from "../../music/phrase.js";
 import { made, spelled, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 import { perform, readKey, write } from "../../music/song.js";
-import { JUDGES, RULES, TRAP, deep, handed, quoting, rubs, struck, together } from "../../music/trap.js";
+import { JUDGES, RULES, TRAP, deep, faced, handed, onTheOne, quoting, rubs, standing, struck, together } from "../../music/trap.js";
 import trap, { life } from "../../songs/trap.js";
+import { asked } from "../../players/dsp.js";
 import { bars } from "../bars.js";
 
 const LIVES = Array.from({ length: 100 }, (_, i) => life(random(`trap/${i + 1}`).fork("life")));
@@ -66,7 +67,9 @@ test("it goes far, comes home with what it has learnt, and a hundred songs end i
 
 test("a song grows and does not wear away, and no bar of it is left as it was", () => {
   const bar = (line, b) => line.slice(4 * b, 4 * b + 4).events.map((e) => `${e.at}:${e.degree}`).join(), ends = LIVES.map((x) => became(x, "tune"));
-  const bare = ends.map((all) => [0, 1, 2, 3].filter((b) => all.at(-1).line.events.filter((e) => e.at >= 4 * b && e.at < 4 * b + 4).length < 2).length);
+  const few = (x, b) => x.line.events.filter((e) => e.at >= 4 * b && e.at < 4 * b + 4).length < 2;
+  // (A hook of long words may have one in a bar from its birth.)
+  const bare = ends.map((all) => [0, 1, 2, 3].filter((b) => few(all.at(-1), b) && !few(all[0], b)).length);
   assert.ok(mean(bare) < 0.4, `${mean(bare)} bars of four with nothing left in them`);
   for (const b of [0, 1, 2, 3]) {
     // (Before the switch, which changes them all.)
@@ -160,4 +163,63 @@ test("from hand to hand a line loses no note, and no two hands have the same", (
   const line = notes`1:1 2:1 3:2 | 4:2 5:2 | -:4 | 6:4`, [one, other, end] = handed(line);
   assert.deepEqual([one, other].map((x) => x.events.map((e) => e.degree)), [[1, 2, 5], [3, 4]]);
   assert.equal(end.degree, 6);
+});
+
+test("a song is somebody: every character is somebody's, and a written groove keeps its face, the one and the backbeat", () => {
+  const who = new Set(LIVES.map((x) => x.c.name));
+  assert.equal(who.size, 17, [...who].join(", "));
+  const faults = [];
+  // Of those that a song could have been, no two in a row are the same, and all come about equally often.
+  const sort = (x) => `${x.kind}${x.c.slow ? ", slow" : ""}`;
+  for (const one of new Set(LIVES.map(sort))) {
+    const own = LIVES.map((x, i) => [i + 1, x]).filter(([, x]) => sort(x) === one), often = [...new Set(own.map(([, x]) => x.c.name))].map((name) => own.filter(([, x]) => x.c.name === name).length);
+    own.slice(1).forEach(([n, x], i) => { if (x.c === own[i][1].c && !(own[i][0] <= 60 && n > 60)) faults.push(`songs ${own[i][0]} and ${n} are both ${x.c.name}`); });
+    if (Math.max(...often) - Math.min(...often) > 2) faults.push(`${one}: ${often}`);
+  }
+  // Those two are not one song in two keys; the second is as it was.
+  assert.deepEqual([2, 7].map((n) => LIVES[n - 1].c.name), ["after hours", "half asleep"]);
+  // A child has the first one's hook and chords, and the second one's kit.
+  for (const [child, first, second] of [["3x10", 3, 10], ["4x8", 4, 8], ["11x6", 11, 6]]) {
+    const [it, a, b] = [child, first, second].map((n) => { const { players } = write(trap, `trap/${n}`); return (who) => JSON.stringify(asked.get(players[who].make)); });
+    for (const [who, of] of [["hook", a], ["bed", a], ["drums", b]]) assert.equal(it(who), of(who), `${child}: ${who}`);
+    assert.notEqual(a("drums"), b("drums"));
+  }
+  for (const [i, song] of LIVES.entries()) {
+    const [born] = became(song, "low"), [hats] = became(song, "hats");
+    if (!song.back) continue;
+    for (const bar of born.line.bars()) if (!onTheOne(bar)) faults.push(`${song.c.name}: a bar without its one`);
+    for (const { line } of became(song, "low")) if (!faced(line, born.line, onTheOne).bars().every(onTheOne)) faults.push(`song ${i + 1}: the one is gone`);
+    for (const { line } of became(song, "hats")) for (const b of [0, 2]) if (JSON.stringify(faced(line, hats.line).bars()[b].events.map((e) => [e.at, e.hit])) !== JSON.stringify(hats.line.bars()[b].events.map((e) => [e.at, e.hit]))) faults.push(`song ${i + 1}: other hats in bar ${b + 1}`);
+  }
+  assert.equal(faults.length, 0, faults.slice(0, 20).join("; "));
+});
+
+test("a hook that starts before the one or after it is cut nowhere", () => {
+  const line = notes`1:3/2 2:1/2 3:1 -:1`.loop(16), said = (by) => TRAP.starts.make(null, line, by).events.map((e) => `${e.at}=${e.degree}`).join(" ");
+  assert.equal(said(-1), "1/2=2 1=3 3=1 9/2=2 5=3 7=1 17/2=2 9=3 11=1 25/2=2 13=3 15=1");
+  assert.ok(said(1 / 2).startsWith("1/2=1 2=2 5/2=3 9/2=1"));
+});
+
+test("every chord of a written character stands, and its riff has no tritone in it", () => {
+  assert.deepEqual(standing(notes`2:4 | 7:4 | 1:4 | 3:4`, readKey("c harmonic").scale).events.map((e) => e.degree), [4, 5, 1, 1]);
+  assert.deepEqual(standing(notes`7:4 | 2:4`, readKey("c major").scale).events.map((e) => e.degree), [5, 2]);
+  for (const song of LIVES.filter((x) => x.c.low)) for (const { way } of song.ages.flat()) {
+    const { scale } = readKey(`c ${song.mode}`), semis = (d) => scale[(((d - 1) % 7) + 7) % 7] + 12 * Math.floor((d - 1) / 7), line = standing(way.line, scale);
+    for (const { degree } of line.events) assert.equal(semis(degree + 4) - semis(degree), 7, `${song.c.name}: ${degree} in ${song.mode}`);
+    if (!/vault|back seat/.test(song.c.name)) continue;
+    const { events } = song.c.played(line.map(({ degree, ...e }) => ({ ...e, chord: [degree, degree + 2, degree + 4] })), scale);
+    for (const e of events) for (const o of events) if (e !== o && e.at.is(o.at)) assert.equal(Math.abs(semis(e.degree) - semis(o.degree)), 7, `${song.c.name}: ${e.degree} and ${o.degree}`);
+  }
+});
+
+test("a written character's hook closes on a note of its last chord, somebody else answers it, and its 808 holds nothing under 35 Hz", () => {
+  for (const [i, song] of LIVES.entries()) {
+    if (!song.c.low) continue;
+    // (Who begins before the one has the first note of the next round at the end.)
+    const [first] = became(song, "tune"), root = standing(became(song, "way")[0].line, readKey(`c ${song.mode}`).scale).events.at(-1).degree, end = first.line.events.filter((e) => e.at < 16 + Math.min(0, song.c.starts ?? 0)).at(-1);
+    assert.ok([0, 2, 4].some((x) => (((end.degree - root - x) % 7) + 7) % 7 === 0), `song ${i + 1}, ${song.c.name}: ${end.degree} over ${root}`);
+    const made = write(trap, `trap/${i + 1}`), { events, players, perBeat } = perform(made), [hook, other] = ["hook", "other"].map((who) => asked.get(made.players[who].make).name);
+    assert.notEqual(hook, other, `song ${i + 1}: he answers himself`);
+    for (const e of events) if (players[e.p] === "low" && e.n > 2.6 * perBeat) assert.ok(e.midi >= 26, `song ${i + 1}: ${e.midi} at ${(e.f / 48000).toFixed(1)} s`);
+  }
 });
