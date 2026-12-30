@@ -6,7 +6,7 @@ import { rows } from "../music/counterpoint.js";
 import { pitch } from "../music/song.js";
 import { air, every, ground, journey, long, omen } from "../music/old.js";
 import { seated } from "../music/living.js";
-import { apartFrom, backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, roomFor, spell, words } from "../music/witch-house.js";
+import { apartFrom, backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, remembered, roomFor, spell, words } from "../music/witch-house.js";
 import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";
 import { bell, cello, choir, churchbell, clean, drums, epiano, flute, guitar, haze, horn, lead, musicbox, organ, piano, pluck, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, tubular, viola, voice, witch } from "../players/index.js";
@@ -38,29 +38,28 @@ const SIGNS = (rand, tune) => rand.pick(
 
 // Two bars: the hands remember what the tape went through; the feet don't.
 const beat = (feet, top, step = 1 / 4, stride = step) => ({ feet: hits(feet, stride), top: hits(top, step) });
-const square = (drive, open) => lead({ shape: "square", voices: 1, drive, open, octave: 1, level: -9, duck: 0.8, room: -60, echo: -60, cut: 34 });
 const gate = (when) => (way) => way.struck(when).short(0.8);
 const CHARACTERS = [
-  { name: "ice rink", kind: "rave", kit: "tight-heavy", bpm: [100, 106], route: "seed copy doors copy born turn both sign",
-    ...beat({ kick: "X---x---X---x--- X---x---X---x---", clap: "----X-------X--- ----X-------X--o" }, { hat: "x---x---x---x---", open: "--x---x---x---x- --x---x---x---o-" }),
-    bass: square(1.1, 780), pulse: notes("-:1/2 ^1:1/2 -:1/2 ^1:1/2 -:1/2 ^1:1/2 -:1/2 ^5:1/2"),
+  { name: "ice rink", kind: "rave", kit: "tight-heavy", drumLevel: -1, softly: { start: 0.62, hum: 0.5 }, bpm: [70, 74], route: "seed copy doors copy born turn both sign",
+    ...beat({ kick: "X---x---X---x--- X---x---X---x---", clap: "--------X------- --------X-----o-" }, { hat: "x-oXoox--x-o x-oXoox--x33", open: "--------x---" }, 1 / 3, 1 / 4),
+    bass: reese({ open: 620, drive: 2.8, level: -6, duck: 0.85 }), pulse: notes("^1:7/2~ ^5:1/2~ | ^1:5/2 -:1/2 ^1:1"),
     bed: pluck({ level: -8, octave: 3, echo: -13 }), play: (x) => x.arp(1 / 2, [2, 0, 1, 0, 3, 2, 1, 2]),
-    hook: voice("eh", { level: -5, octave: 4 }), born: bell("glass", { level: -5, octave: 5 }), doors: lead({ voices: 3, open: 5000 }) },
-  { name: "vespers", kind: "chapel", kit: "wide", bpm: [58, 62], route: "seed copy copy ground turn born both sign", wait: { drums: 4 },
-    ...beat({ kick: "X--------------- X-----------x---", snare: "--------X------- --------X--oo---" }, { ride: "x-------x------- x-------x---o---" }),
+    hook: voice("eh", { level: -5, octave: 4 }), born: bell("glass", { level: -5, octave: 5 }), doors: lead({ voices: 3, open: 6200, level: -3 }) },
+  { name: "vespers", kind: "chapel", kit: "wide", softly: { start: 0.68, hum: 0.68 }, bpm: [58, 62], route: "seed copy copy ground turn born both sign", wait: { drums: 4 },
+    ...beat({ kick: "X--------------- X-----------x---", snare: "--------X------- --------X--oo---" }, { hat: "------oo-------- --------------3-", ride: "x-------x------- x-------x---o---" }),
     bass: organ("pedal", { octave: 1, level: -7, duck: 0.8, room: -18 }), pulse: notes("^1:4"),
     bed: choir({ singers: 1, level: -10, octave: 4 }), hook: horn({ level: -3, octave: 4 }), born: organ("principal", { level: -6 }), bell: churchbell({ level: -4, octave: 3 }) },
-  { name: "cigarette burns", kind: "drag", kit: "dusty", bpm: [66, 70], swing: 0.59, route: "seed copy stop copy rush born turn both sign", wait: { drums: 8, low: 4 },
-    ...beat({ kick: "X-----x------x-- --x-----X--x----", snare: "---------X------ -----o---X------" }, { hat: "x--o-x--x---o--x x----o--x--x-o--" }),
+  { name: "cigarette burns", kind: "drag", kit: "dusty", bpm: [66, 70], swing: 0.55, route: "seed copy stop copy rush born turn both sign", wait: { drums: 4, low: 4 },
+    ...beat({ kick: "X-----x------x-- X----x------x---", snare: "--------X-------", ghost: "-----------o---- ------o-------oo" }, { hat: "x--o-x--x---o--x x----o--x--x-o-3" }),
     bass: reese({ open: 370, drive: 1.7, duck: 0.75 }), pulse: notes("^1:3 -:1 | -:1/2 ^1:7/2"),
     bed: clean({ octave: 3, level: -8, room: -5, echo: -7 }), hook: guitar("doom", { octave: 3, rig: { takes: 1 }, level: -7, room: -6 }), born: flute({ octave: 5, level: -5 }) },
-  { name: "crushing plant", kind: "static", kit: "gabber", bpm: [82, 87], press: 0.8, route: "seed copy copy eaten turn born eaten both sign",
-    ...beat({ kick: "X--x--X-----X--- X--x--X---X--x--", snare: "------X-------X- ------X-------X-", clap: "--------------x-" }, { hat: "xox-xox-xox-xox- xox-xox-xox-xx3-", china: "X--------------- ----------------" }),
-    bass: square(3.4, 1050), bed: stab("rave", { level: -10 }), play: gate("---X-----x---x-- ---X----x---x--x"),
+  { name: "crushing plant", kind: "static", kit: "gabber", bpm: [67, 71], press: 0.8, route: "seed copy copy eaten turn born eaten both sign",
+    ...beat({ kick: "X--x--------X--- X-----x---X-----", snare: "--------X------- --------X--o----", clap: "--------x-------" }, { hat: "xo3---x-x--x--o- x--x--3-x---xx3-", china: "X--------------- ----------------" }),
+    bass: lead({ shape: "square", voices: 1, octave: 1, drive: 3.4, open: 850, level: -9, duck: 0.85, room: -60, echo: -60, cut: 34 }), bed: stab("rave", { level: -10 }), play: gate("---X-----x---x-- ---X----x---x--x"),
     hook: piano({ level: -3, octave: 4, worn: 1 }), born: theremin({ level: -6, octave: 4 }) },
-  { name: "lip reading", kind: "hex", kit: "tight", bpm: [61, 66], route: "one word word heard turn born both sign", wait: { low: 8 }, room: 1.1,
-    ...beat({ kick: "X--------------- ----x-------o---", clap: "----------x----- ----------x-----", rim: "------o--------- ---------------o" }, { hat: "----o-------o--- x-------------o-" }),
-    bass: sub808({ drive: 1.2, ring: 1.4, grit: 0.35, duck: 0.8 }), pulse: notes("-:1 ^1:2 -:1 | -:3/2 ^1:1 -:3/2"),
+  { name: "lip reading", kind: "hex", kit: "tight", bpm: [61, 66], route: "one word word heard turn born both sign", room: 4.5,
+    ...beat({ kick: "X-----------o--- X-----x---------", clap: "--------X-------", rim: "------o--------- ---------------o" }, { hat: "----o-------o--- x-------------2-" }),
+    bass: sub808({ drive: 1.2, ring: 1.4, grit: 0.35, duck: 0.8 }), pulse: notes("^1:5/2 -:3/2 | -:3/2 ^1:2 -:1/2"),
     bed: epiano({ octave: 4, level: -10, room: -22 }), play: gate("--x------------- --------x-----o-"),
     hook: witch({ level: -2, octave: 4, room: -24, echo: -28 }), born: musicbox({ level: -6, octave: 5, room: -18 }) },
   { name: "red balloons", kind: "rave", kit: "heavy", bpm: [60, 64], route: "seed copy copy turn doors born both sign", wait: { low: 4 }, air: true,
@@ -68,13 +67,13 @@ const CHARACTERS = [
     bass: reese({ open: 720, drive: 3.2, duck: 0.9 }), pulse: notes("^1:4 | ^1:3~ ^5:1"),
     bed: supersaw({ level: -12, octave: 4, detune: 0.65, open: 2700, duck: 0.65 }),
     hook: voice("oh", { level: -6, octave: 4, room: -6 }), born: piano({ level: -4, octave: 5 }), doors: stab("hoover", { level: -7 }) },
-  { name: "back of the bus", kind: "drag", kit: "break", bpm: [88, 94], swing: 0.54, route: "sign seed copy rush copy stop turn born both stop sign",
-    ...beat({ kick: "X-----x---x----- X--x------X---x-", snare: "----X-------X--- ----X-----o-X---", ghost: "-------o--o----- ------oo-------o" }, { hat: "X-x-x-x-X-x---x- X-x-x-x-X-x-x-oo", open: "------------x--- ----------------" }),
+  { name: "back of the bus", kind: "drag", kit: "break", bpm: [63, 68], route: "seed copy rush copy stop turn born both seed stop sign",
+    ...beat({ kick: "X-----x---x----- X--x------X---x-", snare: "--------X------- --------X----x--", ghost: "----o--o---o---- -----oo--------o" }, { hat: "X-x-x-xoX-x---3- X-x-x-3-X-x-x-oo", open: "------------x--- ----------------" }),
     bass: sub808({ drive: 3.4, ring: 2.1, glide: 0.13, duck: 0.8 }), pulse: notes("^1:3/2! ^5:1/2~ ^1:2 | ^1:3/4! -:3/4 ^1:2~ ^5:1/2"),
     bed: organ("flute", { octave: 4, level: -10 }), play: gate("------x-------X- --x------x----X-"),
     hook: epiano({ bark: 1.4, level: -4, octave: 4 }), born: singer("soprano", { level: -4 }) },
-  { name: "black pennants", kind: "chapel", kit: "steel", bpm: [77, 82], route: "sign seed copy kept ground copy turn born both sign", air: true,
-    ...beat({ kick: "X-------x--x---- X-----x-X-------", snare: "----X-------X-oo ----X-------X-3-", tom: "----------o----- ---------xx-----" }, { hat: "x---x---x---x--- x---x---x-x-x---" }),
+  { name: "black pennants", kind: "chapel", kit: "steel", bpm: [71, 76], route: "seed copy kept ground copy turn born both sign", air: true,
+    ...beat({ kick: "X-----------x--- X-----x---------", snare: "--------X-----oo -------oX------3", tom: "----x-----o----- ----x-------x---" }, { hat: "x---x--3x---x--- x---x---x-x-x-3-" }),
     bass: sub808({ drive: 3.5, ring: 2.6, duck: 0.8 }), pulse: notes("^1:2! ^1:2~ | ^1:3/2 ^5:1/2 ^1:2"),
     bed: organ("full", { level: -10, octave: 4 }), play: (x) => x.short(0.65),
     hook: cello({ level: -2, octave: 3 }), born: viola({ octave: 4, level: -4 }), bell: tubular({ level: -8, octave: 4 }) },
@@ -82,17 +81,17 @@ const CHARACTERS = [
     ...beat({ kick: "X---------X----- X----x-------X--", clap: "--------X------- --------X---o---", cow: "---o------------ ---o-----o------" }, { hat: "X-xo--x-X--x--3- x--x--x-xo--x-x-" }),
     bass: sub808({ drive: 5, ring: 1.5, grit: 1.6, duck: 0.85 }), bed: haze("glass", { level: -10, octave: 4 }),
     hook: lead({ shape: "square", voices: 3, open: 2400, room: -8 }), born: clean({ level: -5 }) },
-  { name: "three knots", kind: "hex", kit: "dub", bpm: [79, 84], route: "one word dark word turn heard born both unsaid sign", wait: { drums: 4, low: 4 },
-    ...beat({ kick: "X----x---x-- X----x--x---", snare: "---X-----X-- ---X-------x" }, { hat: "x-ox-ox-ox-o x-ox-oxxox-o" }, 1 / 3),
+  { name: "three knots", kind: "hex", kit: "dub", bpm: [78, 82], route: "one word dark word turn heard born both unsaid sign", wait: { drums: 4, low: 4 },
+    ...beat({ kick: "X----x---x-- X----x--x---", snare: "---o--X----- ------X----x" }, { hat: "x-ox-ox-ox-o x-ox-oxxox-o" }, 1 / 3),
     bass: reese({ open: 460, duck: 0.8 }), pulse: notes("-:2/3 ^1:2 ^5:4/3 | ^1:5/3 -:1 ^1:4/3"),
     bed: strings("violin", { octave: 4, players: 3, level: -13 }), play: (x) => x.with({ tone: "trem" }),
     hook: tubular({ level: -4, octave: 4, echo: -8 }), born: choir({ level: -6, octave: 4 }) },
-  { name: "floodlit", kind: "rave", kit: "machine", bpm: [90, 96], route: "seed copy copy doors born turn doors both sign", wait: { drums: 8 }, air: true,
-    ...beat({ kick: "X--x-----x--x--- X--x----X-----x-", clap: "----X------X---- ----X-------X---", perc: "-------o-------o" }, { hat: "x--x--x--x--x-x- x--x--x--x--xo3-" }),
+  { name: "floodlit", kind: "rave", kit: "machine", bpm: [76, 80], route: "seed copy copy doors born turn doors both sign", wait: { drums: 4 }, air: true,
+    ...beat({ kick: "X--x-------x---- X-----x-------x-", clap: "--------X------- -------oX-------", perc: "-------o-------o" }, { hat: "X--xoox--xoo Xoox--Xoox-o" }, 1 / 3, 1 / 4),
     bass: sub808({ drive: 3.6, glide: 0.09, duck: 0.85 }), pulse: notes("^1:3/4! ^5:3/4~ ^1:3/2! -:1 | ^1:2~ ^5:1/2 ^1:3/2"),
     bed: stab("brass", { level: -11, octave: 4 }), play: gate("X--x--x--x--x-x- x--x--x-X--x--x-"),
     hook: stab("hoover", { level: -7, octave: 4 }), born: saw({ level: -5, octave: 4 }), doors: voice("ah", { level: -5 }) },
-  { name: "last ferry", kind: "drag", kit: "studio", bpm: [70, 74], route: "sign seed copy copy turn rush born both stop sign", wait: { low: 8 }, room: 3,
+  { name: "last ferry", kind: "drag", kit: "studio", bpm: [70, 74], route: "seed copy copy turn rush born both stop sign", wait: { low: 4 }, room: 3,
     ...beat({ kick: "X-------x--- X------x--x-", snare: "------x----- -----oX-----", rim: "---o-----o--" }, { ride: "x--x--x--x-- x--x-ox--x-o" }, 1 / 3),
     bass: organ("pedal", { octave: 1, level: -8, duck: 0.75, room: -15 }), pulse: notes("^1:8/3 -:4/3 | ^1:4"),
     bed: piano({ octave: 3, worn: 0.8, level: -8 }), play: (x) => x.arp(2 / 3, [0, 2, 1, 0, 1, 2]),
@@ -216,30 +215,40 @@ function spellScenes(rand, c, { rules, letters, tune: seed }, under) {
 
 const REACH = { hook: [46, 84], other: [46, 78], born: [60, 84], hum: [48, 81], she: [60, 84], all: [45, 84], doors: [48, 84] };
 /** Seat the tune first, then its companion; bells and bass take their notes from the chord left to the bed. */
-function arranged(scene, c, key, players) {
+function arranged(scene, c, key, players, home) {
   if (scene.sign) return scene.name === "a child" ? { ...scene, sign: seated(scene.sign, key, players.sign, [57, 84]) } : scene;
   const out = { ...scene }, beats = 4 * scene.bars, over = scene.over.loop(beats), own = readKey(key);
   for (const [name, range] of Object.entries(REACH)) {
     if (out[name]) out[name] = seated(out[name], key, players[name], range);
   }
   const lead = ["hook", "doors", "guest"].find((name) => out[name]);
+  const tune = lead && out[lead].loop(beats).events.map((e) => ({ ...e, midi: pitch(own, e.degree, players[lead].octave + (e.oct ?? 0)) }));
   if (lead) {
-    const tune = out[lead].loop(beats).events.map((e) => ({ ...e, midi: pitch(own, e.degree, players[lead].octave + (e.oct ?? 0)) }));
     for (const name of ["other", "born", "hum", "she"]) {
       if (out[name]) out[name] = apartFrom(out[name].loop(beats), tune, over, own, players[name].octave, REACH[name], name === "other");
     }
   }
   const lines = [...Object.keys(REACH), "guest"].map((name) => out[name]).filter(Boolean);
-  const way = roomFor(over, lines, own.scale), chord = (e) => soundsAt(way, e.at).chord;
+  const way = home ?? roomFor(over, lines, own.scale), chord = (e) => soundsAt(way, e.at).chord;
+  out.over = way;
+  if (tune && out.other) out.other = remembered(out.other, tune, way, own, players.other.octave, REACH.other[0]);
+  const across = (line) => {
+    const all = line.loop(beats);
+    return way.events.length === scene.bars ? all : join(way.events.map((e) => all.slice(e.at, e.at.plus(e.dur))));
+  };
   out.bed = c.play ? c.play(way) : way;
   if (scene.guest) out.bed = join(rest(16), out.bed.skip(16));
-  if (scene.bell) out.bell = scene.bell.loop(beats).map((e) => ({ ...e, degree: chord(e)[0] }));
+  if (scene.bell) out.bell = across(scene.bell).map((e) => ({ ...e, degree: chord(e)[0] }));
   if (scene.low) {
-    const bass = scene.low.loop(beats).map(({ over, ...e }) => {
+    const bass = across(scene.low).map(({ over, ...e }) => {
       const notes = chord(e), degree = notes[0] + e.degree - 1;
       return { ...e, degree: notes.includes(degree) ? degree : notes[0] };
     });
     out.low = seated(bass, key, players.low, [29, 40]);
+  }
+  if (c.softly && (scene.name === c.name || scene.hum)) {
+    const touch = scene.hum ? c.softly.hum : c.softly.start;
+    for (const who of Object.keys(players)) if (out[who]) out[who] = out[who].loud(touch);
   }
   return out;
 }
@@ -252,7 +261,7 @@ export default function witchHouse(rand) {
   const scenes = (kind === "hex" ? spellScenes : tapeScenes)(rand, c, seed, under);
   scenes.sign = (n) => ({ name: sign.is, bars: 2, heat: 0.38, bare: true, sign: sign.says(n), pace: sign.pace ?? 1 });
   const players = {
-    drums: drums(c.kit, { level: -3, room: kind === "hex" ? -16 : -11, press: c.press ?? 0 }), low: c.bass, bed: c.bed, hook: c.hook, born: c.born,
+    drums: drums(c.kit, { level: c.drumLevel ?? -3, room: kind === "hex" ? -16 : -11, press: c.press ?? 0 }), low: c.bass, bed: c.bed, hook: c.hook, born: c.born,
     ...(kind !== "static" && { other: kind === "hex" ? cello({ level: -6, octave: 3 }) : strings("viola", { level: -8, octave: 4 }) }),
     ...(c.bell && { bell: c.bell, all: choir({ level: -5, octave: 4, room: -7 }) }),
     ...(kind === "drag" && { she: singer("soprano", { level: -1, octave: 4, room: -14 }), tape: drums(c.kit, { level: -8 }) }),
@@ -265,7 +274,10 @@ export default function witchHouse(rand) {
     for (const [who, beats] of Object.entries(c.wait ?? {})) intro[who] = join(rest(beats), intro[who].skip(beats));
     return guest.comes(all.map((x, i) => (i <= first + 1 || x.bars !== 8 ? { ...x, bare: true } : x)), { key });
   });
-  const told = sections.map((x) => arranged(x, c, key, players));
+  // The opening and the homecoming must stand on the same chords, even when a second tune joins in.
+  const last = sections.findLast((x) => x.heat === 1), both = arranged(last, c, key, players);
+  const home = both.all ? join(both.over.take(8), both.over.skip(24)) : both.over.skip(16);
+  const told = sections.map((x) => (x === last ? both : arranged(x, c, key, players, x.name === c.name ? home : undefined)));
   return song({
     title: DRESSED(rand, SPELLS.map((all) => rand.pick(all)).join(" ")), kind, key, bpm: rand.int(...c.bpm), swing: c.swing, players,
     master: { loud: 0.5, room: c.room ?? 5, dark: 0.5, size: 1.8, echo: 1, again: 0.5, top: -3 },

@@ -38,10 +38,12 @@ export async function measured(genre, { pairs = 40, more = () => {} } = {}) {
   const all = Array.from({ length: pairs }, (_, i) => {
     const [a, b] = [songs[i], songs[(i * 7 + 3) % pairs + pairs]], seed = `${genre}/${a.number}x${b.number}`, t = performance.now(), song = bred(exported, seed, [a.song, b.song]), sections = [...song.form()], ms = performance.now() - t;
     const score = perform(song), it = { song, tune: begins(song, tune, whole), beat: begins(song, beat, hot), end: became(song, breeds) }, others = songs.filter((x) => x !== a && x !== b).slice(0, 40);
+    // (Who begins with the very bass or word that the second does is of his character, and no stranger to his beat.)
+    const twin = (x) => x.beat.some((s) => b.beat.some((t) => unlike(s.at(-1), t.at(-1)) === 0));
     const sibling = bred(exported, `${genre}/${b.number}x${a.number}`, [b.song, a.song]);
     const one = {
       seed, ms, scenes: sections.length, gives: song.book.parents.gives.length > 0,
-      tune: apart(it, a, "tune"), tuneOthers: Math.min(...others.map((x) => apart(it, x, "tune"))), beat: apart(it, b, "beat"), beatFirst: apart(it, a, "beat"), beatOthers: Math.min(...others.map((x) => apart(it, x, "beat"))),
+      tune: apart(it, a, "tune"), tuneOthers: Math.min(...others.map((x) => apart(it, x, "tune"))), beat: apart(it, b, "beat"), beatFirst: apart(it, a, "beat"), beatOthers: Math.min(...others.filter((x) => !twin(x)).map((x) => apart(it, x, "beat"))),
       far: furthest(it, [a, b]),
       used: song.book.lives.filter(({ rule }) => within(rule).some((r) => r.kin === "own")).length,
       same: [a, b].some((x) => !differ({ ...score, title: x.score.title }, x.score)), siblings: !differ(score, perform(sibling)),
