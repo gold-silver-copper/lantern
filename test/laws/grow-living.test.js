@@ -128,14 +128,16 @@ test("in every song something is asked, something refused, the rules are turned 
 
 test("nobody leaves his range, and a song is told in its time", () => {
   assert.deepEqual(seated(notes`1:1 30:1 -20:1`, "c minor", { octave: 4 }, [55, 98]).events.map((e) => e.oct), [0, -1, 3]);
+  const faults = new Set();
   for (let n = 1; n <= 100; n++) {
     const s = perform(write(living, `living/${n}`)), seconds = s.sounding / s.rate;
-    assert.ok(seconds >= 80 && seconds <= 240, `song ${n} lasts ${seconds}`);
-    const at = (who, low, high) => s.events.filter((e) => e.p === s.players.indexOf(who)).forEach((e) => assert.ok(e.midi >= low && e.midi <= high, `song ${n}: ${who} is asked for ${e.midi}`));
+    if (!(seconds >= 80 && seconds <= 240)) faults.add(`song ${n} lasts ${seconds}`);
+    const at = (who, low, high) => s.events.filter((e) => e.p === s.players.indexOf(who)).forEach((e) => (e.midi >= low && e.midi <= high) || faults.add(`song ${n}: ${who} is asked for ${e.midi}`));
     const hums = s.events.filter((e) => e.p === s.players.indexOf("jury") && e.how.open.points.length === 5);
-    assert.ok(hums.length, `song ${n}: the jury has nothing to say`);
+    if (!hums.length) faults.add(`song ${n}: the jury has nothing to say`);
     at("tune", 36, 100); at("other", 36, 100); at("second", 50, 98);
   }
+  assert.deepEqual([...faults], []);
 });
 
 test("the seed is sung without its last note, and nobody before home says how it ends or plays the chord that leads there", () => {
