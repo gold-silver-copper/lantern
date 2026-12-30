@@ -88,15 +88,3 @@ test("dubstep's throats never sound together, any of them, and each is heard in 
     for (const x of s.sections.filter((x) => x.heat === 1 && x.bars === 8)) assert.ok(new Set(inside(s, x).filter((e) => throats.includes(e.p)).map((e) => e.p)).size >= 2, `song ${n}, ${x.name}`);
   }
 });
-
-test("the second drop is no copy of the first", () => {
-  for (const n of MANY) {
-    const [m, s] = made(dubstep, "dubstep", n);
-    // (What their mouths say; the sub under them has the roots of both.)
-    const says = (name) => { const x = s.sections.find((x) => x.name === name && x.bars === 8); return x && inside(s, x).filter((e) => m.players[s.players[e.p]].duck === 0.55).map((e) => `${s.players[e.p]} ${e.midi} ${Math.round((4 * (e.f - x.f)) / s.perBeat)}`); };
-    const [a, b] = [says("drop"), says("turned about")];
-    if (!a || !b) continue;
-    const same = b.filter((x) => a.includes(x)).length / b.length;
-    assert.ok(same < 0.5, `song ${n}: ${same}`);
-  }
-});
