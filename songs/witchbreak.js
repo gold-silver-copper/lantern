@@ -23,73 +23,73 @@ const take = (knife, pulse, route, bed, strikes) => ({ knife, pulse, route, bed,
 
 // Each row is a night: how the tape and the sub go, the procession, the chords.
 const bands = [
-  { name: "ice flowers", kit: "wood", bpm: [84, 88], room: 5, mode: "minor", low: deep(2.6),
+  { name: "ice flowers", kit: "wood", bpm: [84, 88], room: 5, hum: -6, hiss: -11, mode: "minor", low: deep(2.6),
     tune: musicbox({ level: 1, octave: 5, echo: -9 }), rhythm: "1 1 2 | 3 1 | 2 1 1", takes: [
       take("a_ c. ef g2. i_ k_ m. o<.", "X-------x-------", "chime home copy flight ash still tear new return", pipes("flute"), "x-------x-------"),
       take("ab c2d e_ .h< i. k_ ef g_", "X-----x-----x---", "fog home slip copy ash still flight new return", mouths("oo"), "--x-------x-----"),
       take("a_ .d< e. g_ ij k3. m_ .p", "X---------x-----", "heel home flight copy alone ash still tear new return", cloud("glass"), "x-----x-------x-"),
     ] },
-  { name: "tar mouth", kit: "cellar", bpm: [78, 81], room: 3, mode: "phrygian", low: smoke(330),
+  { name: "tar mouth", kit: "cellar", bpm: [78, 81], room: 3, hum: -3, hiss: -10, mode: "phrygian", low: smoke(330),
     tune: voice("oh", { level: 3, octave: 3, echo: -11 }), takes: [
       take("a_ c_ .f g<. a2. c_ m~. o_", "X-----x---x-----", "heel home slip copy ash still new flight return", veil(1550), "x---------x-----"),
       take("a~. cd .f g2. i_ k. m_ p<.", "--X-----x-------", "back home copy flight ash still tear new return", blow("organ"), "---x---x-----x--"),
       take("ab .d e2. gh i~_ k_ n<. g.", "X-----------x---", "chime home slip copy ash still alone flight return new", pipes("full"), "----x-------x---"),
     ] },
-  { name: "drowned bronze", kit: "hall", bpm: [81, 85], room: 7, mode: "harmonic", low: deep(3),
+  { name: "drowned bronze", kit: "hall", bpm: [81, 85], room: 7, hum: -6, hiss: -12, mode: "harmonic", low: deep(3),
     tune: tubular({ level: 2.5, octave: 4, ring: 1.4 }), rhythm: "3 1 | 2 2 | 1 1 2", takes: [
       take("a_ c_ e. g. i_ k2. .n o_<", "X-------------x-", "fog home slip copy ash still new return flight", mouths("ah"), "x---------------"),
       take("a. c2. e_ g<. i_ .l mn o_", "X-------x-x-----", "heel home flight copy ash still tear new return", cloud("air", -16), "x-----------x---"),
       take("ab c. .f gh< i. k_ a2. o_", "X---x-------x---", "back home slip copy alone ash still flight new return", veil(2300), "--x-----x-----x-"),
     ] },
-  { name: "salt wire", kit: "steel", bpm: [86, 88], room: 3.5, mode: "minor", low: smoke(610),
+  { name: "salt wire", kit: "steel", bpm: [86, 88], room: 3.5, hum: -6, hiss: -11, mode: "minor", low: smoke(610),
     tune: pluck({ level: 2, octave: 5, echo: -8 }), takes: [
       take("ab c3. ef g. i. k_ m2. op<", "X--x------x-----", "back home chase copy ash still tear new return", blow("brass"), "--x--x----x---x-"),
       take("a2b c_ .f gh ij .l m_ g<.", "X-----x-x-----x-", "chime home slip copy ash flight still new return", veil(3400), "x--x----x--x----"),
       take("a. cd e<. g_ ab k3l m. o_", "X----x-----x----", "fog home copy chase ash still tear return alone new", pipes("principal"), "---x-----x-----x"),
     ] },
-  { name: "widow's walk", kit: "march", bpm: [82, 85], room: 6, mode: "phrygian", low: deep(1.6),
+  { name: "widow's walk", kit: "march", bpm: [82, 85], room: 6, hum: -6, hiss: -12, mode: "phrygian", low: deep(1.6),
     tune: organ("principal", { octave: 4, level: 0 }), rhythm: "2 2 | 1 1 2 | 3 1", takes: [
       take("a_ cd e_ g2. i_ k. m_ o<.", "X---x---x---x---", "heel home copy flight ash still tear return new", mouths("eh"), "x---x-------x---"),
       take("a. c_ e. gh< i_ c2. m. op", "X---x-----x-x---", "fog home slip copy ash still new flight return", frost(), "----x--x----x--x"),
       take("ab c. a_ g<. ij k_ .n o3.", "X-------x---x---", "chime home alone flight copy ash still tear new return", cloud("strings"), "x-------x---x---"),
     ] },
-  { name: "black glass", kit: "break", bpm: [84, 87], room: 4, mode: "hijaz", low: smoke(420),
+  { name: "black glass", kit: "break", bpm: [84, 87], room: 4, hum: -8, hiss: -13, mode: "hijaz", low: smoke(420),
     tune: bell("glass", { level: 1, octave: 5, echo: -12 }), takes: [
       take("a_ c2d .f g_ i<. k_ m. g2.", "X-----x------x--", "chime home slip copy ash still flight new return", veil(1850), "--x----x-----x--"),
       take("ab c. e<. g3. ij k. .n op", "X--x----x-----x-", "back home chase copy ash still tear return new", blow("rave"), "x----x-----x--x-"),
       take("a2. cd e_ .h i. k<. m~_ o.", "--X---x-----x---", "heel home copy chase ash alone still tear new return", pipes("flute"), "----x-----x-----"),
     ] },
-  { name: "under breath", kit: "dusty", bpm: [79, 83], room: 2.8, mode: "minor", low: deep(2.2),
+  { name: "under breath", kit: "dusty", bpm: [79, 83], room: 2.8, hum: -6, hiss: -10, mode: "minor", low: deep(2.2),
     tune: witch({ voiced: 0.6, level: 2, octave: 4, room: -16 }), takes: [
       take("a. c_ e~. g. i_ .l< m. o2.", "X---------x---x-", "fog home copy flight ash still tear new return", frost(), "x-----x----x----"),
       take("a_ c2. e_ h<. .j k. mn o.", "X---x---------x-", "chime home slip copy ash still return flight new", cloud("dark"), "--x-------------"),
       take("a~_ .d e2. g. i. k_ .n o_<", "----X-------x---", "back home slip copy ash flight still new alone return", pipes("flute"), "x--------x------"),
     ] },
-  { name: "moth light", kit: "room", bpm: [82, 86], room: 5.5, mode: "harmonic", low: smoke(370),
+  { name: "moth light", kit: "room", bpm: [82, 86], room: 5.5, hum: -7, hiss: -12, mode: "harmonic", low: smoke(370),
     tune: epiano({ level: 2, octave: 5, echo: -10 }), rhythm: "3/2 1/2 2 | 3 1 | 2 1 1", takes: [
       take("a. cd ef g<. a_ k2l .n o.", "X-----x-----x-x-", "back home slip copy ash still flight new return", mouths("oh"), "x------x----x---"),
       take("a_ c. f<. g_ i2. k. m_ op", "X----x----x-----", "heel home copy flight ash still tear new return", cloud("warm"), "-----x-----x----"),
       take("ab c2. .f g. i_ k<. m. o_", "--X-------x-x---", "fog home chase copy alone ash still tear return new", blow("organ"), "--x---x----x----"),
     ] },
-  { name: "flood mark", kit: "heavy", bpm: [83, 85], room: 4, mode: "phrygian", low: deep(3.2),
+  { name: "flood mark", kit: "heavy", bpm: [83, 85], room: 4, hum: -3, hiss: -11, mode: "phrygian", low: deep(3.2),
     tune: supersaw({ level: 4, open: 5400, detune: 0.5, duck: 0.2 }), rhythm: "2 1 1 | 4 | 1 1 2", takes: [
       take("a_ c. e_ g<. i2. k_ a. g_", "X-------x-----x-", "heel home slip copy ash flight still new return", pipes("full"), "x---x---------x-"),
       take("a2. c. ef .h< i_ kl m. o_", "X-----x--x------", "back home copy chase ash still tear return new", mouths("oo"), "---x--------x---"),
       take("ab c_ .f g2. i. k_ m<. o.", "X--x--------x---", "chime home slip copy ash still new alone return chase", frost(), "x--x---x---x----"),
     ] },
-  { name: "rail sparks", kit: "press", bpm: [85, 88], room: 3.2, mode: "minor", low: smoke(520),
+  { name: "rail sparks", kit: "press", bpm: [85, 88], room: 3.2, hum: -5, hiss: -11, mode: "minor", low: smoke(520),
     tune: voice("eh", { level: 3, octave: 4, echo: -8 }), takes: [
       take("ab cd e2. g. i_ k<. mn o2.", "X--x--x---x--x--", "chime home chase copy ash still tear new return", blow("organ"), "--x---x---x---x-"),
       take("a_ c3. ef g<. i. kl a2. op", "X---x--x--x-----", "fog home slip copy ash still new flight return", veil(2500), "x----x----x-----"),
       take("a. c_ a. gh< i2j k_ m. o_", "X-----x----x--x-", "heel home copy alone chase ash still tear return new", cloud("glass"), "---x--x-----x---"),
     ] },
-  { name: "stone tongue", kit: "dub", bpm: [80, 84], room: 7, mode: "hijaz", low: deep(2.9),
-    tune: churchbell({ level: 0, octave: 4 }), rhythm: "5/2 3/2 | 1 3 | 2 2", takes: [
+  { name: "stone tongue", kit: "dub", bpm: [80, 84], room: 7, hum: -4, hiss: -10, mode: "hijaz", low: deep(2.9),
+    tune: churchbell({ level: 5, octave: 4 }), rhythm: "5/2 3/2 | 1 3 | 2 2", takes: [
       take("a_ .d< e_ g. i~. k. m_ o2.", "X---------x-x---", "back home slip copy ash still new return flight", pipes("principal"), "x------------x--"),
       take("a. c2. .f g_ ij k_ .n o<.", "X-------x----x--", "chime home copy flight ash still tear new return", mouths("ah"), "-----x--------x-"),
       take("a_ c<. e. g2. i. kl m~. o_", "--X---------x---", "fog home flight copy ash still tear alone return new", veil(1450), "--x---------x---"),
     ] },
-  { name: "paper boats", kit: "studio", bpm: [80, 84], room: 4.6, mode: "minor", low: smoke(460),
+  { name: "paper boats", kit: "studio", bpm: [80, 84], room: 4.6, hum: -7, hiss: -11, mode: "minor", low: smoke(460),
     tune: piano({ level: 1, worn: 0.7, octave: 4, echo: -11 }), rhythm: "1 1/2 1/2 2 | 3/2 1/2 2 | 1 2 1", takes: [
       take("ab c. e2f .h< i_ k. m. op", "X----x------x---", "fog home slip copy ash flight still new return", cloud("strings"), "x-----x--x------"),
       take("a. c_ .f g2. i_ k. m<. gh", "X------x--x-----", "heel home slip copy ash still new flight return", mouths("eh"), "---x------x-----"),
@@ -126,8 +126,8 @@ export default function witchbreak(rand) {
   const title = `${rand.pick("pale", "split", "sunken", "grey", "salt", "hollow", "faint", "silent")} ${rand.pick("tracks", "footsteps", "letters", "windows", "mirrors", "wings", "sisters", "gardens")}`;
   const bpm = rand.int(...c.bpm), players = {
     drums: drums(c.kit, { level: -3, press: 0.38, room: -9 }), low: c.low, tune: c.tune, bed: c.bed,
-    hum: drone({ octave: 3, open: 390, cut: 105, duck: 0.66, level: -14 }),
-    hiss: haze("air", { octave: 3, attack: 0.08, release: 0.42, open: 0.53, cut: 160, duck: 0.55, level: -16 }),
+    hum: drone({ octave: 3, open: 320, cut: 90, duck: 1, level: c.hum }),
+    hiss: haze("air", { octave: 3, attack: 0.08, release: 0.42, open: 0.53, cut: 160, duck: 1, level: c.hiss }),
   };
   const beat = breakbeat(rand.fork("hands"), c.kit), snares = handsOf(beat);
   const loop = tape(beat, c.kit, { bpm: 2 * bpm, worn: 0.99, room: 0.73 });
@@ -193,8 +193,10 @@ export default function witchbreak(rand) {
   const form = c.route.split(" ").map((name) => {
     const scene = scenes[name](), way = scene.over ?? roomFor(under(scene.tune), [scene.tune], scale);
     // The drone has a half-frequency saw. Even that one stays above the sub.
-    const hum = seated(way.roots(), key, players.hum, [53, 64]).loud(scene.low ? 1 : 0.35);
-    return { ...scene, hum, hiss: hum.octave(1) };
+    const roots = seated(way.roots(), key, players.hum, [53, 64]);
+    const running = scene.drums?.events.some((e) => e.rate >= 2);
+    const room = (line, torn) => running ? join(line.take(line.len - 4).loud(torn), line.skip(line.len - 4)) : line.loud(scene.low ? 1 : 0.18);
+    return { ...scene, hum: room(roots, 0.3), hiss: room(roots.octave(1), 0.5) };
   });
   return song({
     title, kind: c.name, key, bpm, players,
