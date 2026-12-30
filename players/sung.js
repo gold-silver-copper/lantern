@@ -260,7 +260,7 @@ function person(rate, joins, how) {
   let under = 0, unrest = 0, wander = 0, f0 = 0, pick = 0;
   const drift = [own(id, 24), own(id, 25)];
   // The folds: two tables, how much of the second, the part of a period they are open; where in it they are, how loud, the low of their noise, where the false ones are, and what of them is under the throat's top.
-  const folds = { one: null, two: null, part: 0, open: 0, phase: 0, level: 0, dull: 0, rumble: 0, flap: 0, low: 0, mid: 0 };
+  const folds = { one: null, two: null, part: 0, open: 0, phase: 0, level: 0, dull: 0, rumble: 0, cut: 0, top: 0, flap: 0, low: 0, mid: 0 };
   // This pulse: how strong, how long, and how far the false folds shut in it.
   let pulse = 1, stray = 1, shuts = 0, macroLeft = 0, macroGain = 1;
   // What he is asked for at this moment (0: his own way), and how far his false folds close for it.
@@ -321,7 +321,7 @@ function person(rate, joins, how) {
     if (fresh) {
       glide.going = 0; folds.phase = own(count, 9); folds.flap = folds.phase / 2; now.hiss = now.burst = 0; folds.low = folds.mid = 0;
       [strength, gain, peak, look] = [note.force, life ? 0.5 : 1, 0, 0];
-      if (throat) { macroLeft = 0; macroGain = 1; folds.rumble = 0; hp2.x = hp2.y = 0; jetBp.a = jetBp.b = 0; }
+      if (throat) { macroLeft = 0; macroGain = 1; folds.rumble = folds.cut = folds.top = 0; hp2.x = hp2.y = 0; jetBp.a = jetBp.b = 0; }
     }
     plan = plans(e.n / rate, said, then, { begun: joined && begun, fresh });
     speaks();
@@ -473,7 +473,8 @@ function person(rate, joins, how) {
       const angus = throat.angus * (1 - whisper) * (1 + 0.5 * up(ask.grit)), hpMix = throat.hpMix, slope = throat.slope, bypass = throat.air * air;
       const base = now.voice * press * (0.1 + 0.9 * Math.min(1, strength) ** 1.8) * evened * push * (1 + 0.7 * up(ask.grit) + 0.4 * spent) * (1 - whisper);
       const jetLevel = throat.jet[2] * base, rumLevel = (throat.rumble ?? 0) * base, rumStep = 1 - Math.exp((-TAU * 220) / rate);
-      let { flap, rumble } = folds, mg = macroGain;
+      const cutStep = throat.cut ? 1 - Math.exp((-TAU * throat.cut) / rate) : 0, topStep = 1 - Math.exp((-TAU * 6000) / rate);
+      let { flap, rumble, cut, top } = folds, mg = macroGain;
       for (let i = 0; i < n; i++) {
         phase += step * long;
         if (phase >= 1) { phase -= 1; if (!machine) { begins(); strong = pulse; long = stray; shut = shuts; mg = macroGain; } }
@@ -492,7 +493,8 @@ function person(rate, joins, how) {
         const ySub = hp2.run(raw * (am - 1));
         jetBp.run(w);
         const jet = jetBp.band * jetLevel * (0.35 + 0.65 * am);
-        const y = soft((raw * (1 - hpMix + hpMix * am) + angus * ySub + br * am + jet + rumble * rumLevel * am) * drive) * scale;
+        let y = soft((raw * (1 - hpMix + hpMix * am) + angus * ySub + br * am + jet + rumble * rumLevel * am) * drive) * scale;
+        if (cutStep) { cut += (y - cut) * cutStep; y -= cut; }
         let z = g0 * y + b0 * p0 + c0 * q0; q0 = p0; p0 = z;
         z = g1 * z + b1 * p1 + c1 * q1; q1 = p1; p1 = z;
         z = g2 * z + b2 * p2 + c2 * q2; q2 = p2; p2 = z;
@@ -501,9 +503,10 @@ function person(rate, joins, how) {
         low += (y - low) * over;
         const high = y - low;
         mid += (high - mid) * over;
-        sung[i] = collar.run(z) + (high - mid) * bypass;
+        top += ((high - mid) - top) * topStep;
+        sung[i] = collar.run(z) + top * bypass;
       }
-      folds.flap = flap; folds.rumble = rumble;
+      folds.flap = flap; folds.rumble = rumble; folds.cut = cut; folds.top = top;
     } else {
       for (let i = 0; i < n; i++) {
         phase += step * long;
@@ -655,24 +658,24 @@ export const witch = ({ voiced = 0.25, ...rest } = {}) => cast(
  * off the note, by the part of it that is over.
  */
 const SCREAMS = {
-  shriek: { octave: 5, trim: -11.3, vowel: "a", who: {
+  shriek: { octave: 5, trim: -7.7, vowel: "a", who: {
     size: 0.96, effort: [0.8, 1.1], vibrato: 0.45, scoop: 5, rough: 7.5, closes: 0.92, flaps: 67, breath: 14, tune: 0.47, ring: 1, catches: 0.55,
-    throat: { macro: [2, 3], slope: 2.6, angus: 0.85, hpMix: 0.5, drive: 2, wide: 2.2, rumble: 1.5, jet: [3200, 0.7, 1.3], epi: [3100, 1.5, 4.5, 8.5], air: 0.9 },
+    throat: { macro: [2, 3], slope: 2.6, angus: 0.85, hpMix: 0.5, drive: 2, wide: 1.7, rumble: 2.1, cut: 0, jet: [2450, 0.7, 0.9], epi: [3100, 1.5, 4.5, 6.5], air: 0.9 },
     life: { cracks: 1.1, up: 5, way: [[0, -2], [0.12, 1], [0.6, 0], [1, -4]] },
   } },
-  fry: { octave: 4, trim: -14.6, vowel: "a", who: {
+  fry: { octave: 4, trim: -9.0, vowel: "a", who: {
     kind: "man", size: 0.93, effort: [0.75, 1.05], vibrato: 0.2, scoop: 3, rough: 9.5, closes: 0.88, flaps: 46, breath: 8, tune: 0.35, ring: 1, catches: 0.45,
-    throat: { macro: [2, 5], slope: 3.8, angus: 0.95, hpMix: 0.3, drive: 2.4, wide: 2.6, rumble: 0.35, jet: [5200, 0.55, 1.4], epi: [1800, 1, 4, 7.5], air: 1.4 },
+    throat: { macro: [2, 5], slope: 3.8, angus: 0.95, hpMix: 0.3, drive: 2.4, wide: 2.48, rumble: 0, cut: 300, jet: [3975, 0.55, 1], epi: [1800, 1, 4, 7.5], air: 0.45 },
     life: { cracks: 0.65, up: 4, way: [[0, -1], [0.15, 0.5], [0.7, 0], [1, -3]] },
   } },
-  howl: { trim: -7.3, vowel: "aou", who: {
-    kind: "man", size: 0.98, effort: [0.6, 1], vibrato: 1.1, scoop: 6, rough: 2, closes: 0.14, flaps: 127, breath: 3.1, ring: 1,
-    throat: { macro: [1, 1], slope: 1.3, angus: 0.18, hpMix: 0.18, drive: 1.2, wide: 1.3, rumble: 0, jet: [2000, 0.8, 0.14], epi: [2350, 1.2, 5.5, 10.5], air: 0.9 },
+  howl: { trim: -6.3, vowel: "aou", who: {
+    kind: "man", size: 0.98, effort: [0.6, 1], vibrato: 1.1, scoop: 6, rough: 1.5, closes: 0.1, flaps: 127, breath: 3.1, ring: 1,
+    throat: { macro: [1, 1], slope: 1.2, angus: 0.12, hpMix: 0.12, drive: 1.15, wide: 1, rumble: 0, cut: 0, jet: [2000, 0.8, 0.08], epi: [2350, 1.2, 5.5, 10.5], air: 0.9 },
     life: { cracks: 0.35, up: 7, way: [[0, -5], [0.25, 0], [0.7, 0], [1, -9]] },
   } },
-  growl: { octave: 3, trim: -8.3, vowel: "o", who: {
-    kind: "man", size: 1.22, effort: [0.8, 1.1], vibrato: 0, scoop: 2, rough: 11.5, closes: 0.72, flaps: 56, breath: 10, tune: 0.25, ring: 0.85,
-    throat: { macro: [3, 4], slope: 2.1, angus: 0.45, hpMix: 0.82, drive: 1.8, wide: 2.2, rumble: 0, jet: [1450, 0.75, 1.1], epi: [1500, 1.1, 3.5, 7], air: 0.45 },
+  growl: { octave: 3, trim: -5.0, vowel: "o", who: {
+    kind: "man", size: 1.28, effort: [0.8, 1.1], vibrato: 0, scoop: 2, rough: 11.5, closes: 0.72, flaps: 56, breath: 10, tune: 0.25, ring: 0.85,
+    throat: { macro: [3, 4], slope: 2.1, angus: 0.45, hpMix: 0.82, drive: 1.8, wide: 2.0, rumble: 0, cut: 240, jet: [1150, 0.75, 1.1], epi: [1125, 1.1, 3.5, 9], air: 0.45 },
     life: { cracks: 0.15, up: 3, way: [[0, 1], [0.2, 0], [0.8, -1], [1, -5]] },
   } },
 };
