@@ -370,6 +370,9 @@ function pickup(rate, { bright, cable = 470 }) {
 // The Lab reamps a direct recording through this same rig.
 export { Amp, pickup };
 
+/** Seconds in which what an amp's capacitors hold is gone. */
+const RESTS = 0.06;
+
 /** One guitarist: strings under two hands, the pick, a pickup, and all that follows. */
 class Take {
   constructor(rate, rig, k, seed, side = k) {
@@ -385,6 +388,8 @@ class Take {
     this.coil = [pickup(rate, rig)]; this.howl = new Svf(rate);
     this.amp = new Amp(rate, { ...rig, load: impedance({ cab: rig.cab }) }, 1 + 0.12 * k); this.box = new Box(rate, { cab: rig.cab }, side);
     this.gate = new Gate(rate, 0.0006, rig.shut); this.heard = 0; this.key = 1;
+    // Frames since the gate has shut.
+    this.idle = 0;
   }
   /** A stroke sets out and meets the string after crossing `strings` others. */
   meets(wire, midi, after, strings, v, up, place) {
@@ -441,10 +446,14 @@ class Take {
     this.heard *= Math.exp(-n / rate / 0.012);
     for (let i = 0; i < n; i++) this.heard = Math.max(this.heard, Math.abs(x[i]));
     const turns = ((rig.key ? Math.min(1, (this.heard / rig.key) ** 2) : 1) - this.key) / n;
-    this.amp.run(x, n);
+    // (Behind a shut gate nobody hears an amp: it is left to come to rest, and then left alone; so is the box when it has rung out.)
+    const shut = (held <= 0 && gate.at === 0) || (this.key < 1e-4 && this.key + turns * n < 1e-4);
+    this.idle = shut ? this.idle + n : 0;
+    if (this.idle < RESTS * rate) this.amp.run(x, n);
     for (let i = 0; i < n; i++) { this.key += turns; x[i] *= gate.next(held > i) * this.key; }
+    if (shut) x.fill(0, 0, n);
     // (Shut before the speaker, not after it: a chug ends with what the box still has in it.)
-    this.box.run(x, n);
+    if (this.idle < (RESTS + this.box.time) * rate) this.box.run(x, n);
     if (gate.at === 0) for (const s of strings) s.on = false;
   }
   /** The amp is loud and near: an overtone of a long note is kept going by it, until it swings a third as wide as the string. */
@@ -591,7 +600,7 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
   const amp = grit > 0 ? new Amp(rate, { pedal: ["screamer", { drive: 0.4, tone: 0.6 }], head: ["marshall", { gain: 0.15, treble: 0.5, middle: 0.9, low: 0.15 }], load: impedance({ cab: "thall" }) }) : null, box = amp && new Box(rate, { cab: "thall" });
   const [low, floor] = filters(rate, ["low", 240, 0.7], ["high", 28, 0.8]), coil = filters(rate, ["low", 3600, 1.1]), air = new Svf(rate);
   const [x, torn] = [new Float64Array(PIECE), new Float64Array(PIECE)], quick = keep(0.004, rate), seen = { pitch: 0 };
-  let scrape = 0;
+  let scrape = 0, idle = 0;
   const strike = (v, up) => {
     const { e, n } = hold, { midi, how } = e, x = n / e.n, f = hz(midi), hard = 0.5 + 0.5 * v, edge = asks(how?.bright, x);
     // A fingertip is broad and lets go slowly, further from the bridge; a pick is neither.
@@ -620,7 +629,8 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
       for (let i = 0; i < m; i++) { air.run(hand.next()); x[i] += air.band * scrape; scrape *= quick; }
       pass(coil, x, m);
       for (let i = 0; i < m; i++) torn[i] = x[i] * 0.6;
-      if (amp) { amp.run(torn, m); box.run(torn, m); }
+      idle = held <= 0 && gate.at === 0 ? idle + m : 0;
+      if (amp && idle < (RESTS + box.time) * rate) { amp.run(torn, m); box.run(torn, m); }
       for (let i = 0; i < m; i++) {
         const under = low.run(x[i]);
         // (Beside the torn string the clean one gives only its floor; with no grit, all of itself.)

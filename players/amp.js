@@ -157,6 +157,12 @@ class Beside {
   constructor(...ways) { this.ways = ways; this.dry = new Float64Array(2 * PIECE); this.wet = new Float64Array(2 * PIECE); }
   run(x, n) {
     const { ways, dry, wet } = this;
+    if (ways.length === 1) {
+      for (let i = 0; i < n; i++) wet[i] = x[i];
+      for (const part of ways[0]) part.run(wet, n);
+      for (let i = 0; i < n; i++) x[i] += wet[i];
+      return;
+    }
     for (let i = 0; i < n; i++) dry[i] = x[i];
     for (const way of ways) {
       for (let i = 0; i < n; i++) wet[i] = dry[i];
@@ -325,7 +331,7 @@ class Power {
     this.drive = (master * (1 + loop)) / (1 + low);
     this.fill = 1000 / (fills * rate); this.drain = 1000 / (drains * rate); this.sag = sag; this.slow = pole(rate, 1000 / (TAU * 15));
     // How much too low each stands, where each was; the voltage's own past, and what the supply is asked for.
-    this.up = this.down = this.one = this.two = this.was = this.draw = 0; this.root = 1;
+    this.up = this.down = this.one = this.two = this.was = this.draw = 0; this.root = this.room = 1;
   }
   run(x, n) {
     pass(this.even, x, n);
@@ -339,9 +345,14 @@ class Power {
       one = a; two = b;
     }
     pass(this.load, x, n);
+    // (The supply gives way in 15 ms: over a piece of half a one that is a straight line, and so is what it leaves.)
+    const now = 1 + sag * draw, wider = (now - this.room) / n, rising = (1 / now - 1 / this.room) / n;
+    let room = this.room, back = 1 / room;
+    this.room = now;
     for (let i = 0; i < n; i++) {
-      const room = 1 + sag * draw, q = x[i] * room, r = Math.sqrt(1 + q * q), y = (q + was) / (r + root);
-      was = q; root = r; draw += (Math.abs(y) - draw) * slow; x[i] = y / room;
+      room += wider; back += rising;
+      const q = x[i] * room, r = Math.sqrt(1 + q * q), y = (q + was) / (r + root);
+      was = q; root = r; draw += (Math.abs(y) - draw) * slow; x[i] = y * back;
     }
     this.up = up; this.down = down; this.one = one; this.two = two; this.was = was; this.root = root; this.draw = draw;
   }
