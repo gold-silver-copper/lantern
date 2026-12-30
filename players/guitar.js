@@ -335,7 +335,7 @@ const RIGS = {
   // Down the valley: thin, its edge at 1500 Hz and not where it hurts, and more air than amp.
   cold: { gain: 9, tight: 260, boost: 4, mids: -4, bite: 4, body: 0.12, box: 170, thump: -6, honk: -4, cone: -3, top: 6000, palm: 0.35, bright: 0.92, ring: 7, shut: 0.06, thud: 0.05, place: 0.05, trim: -3.5, cut: 130, room: -9 },
   // Hardly torn, so that a chord's notes stay apart: little goes into the valves, least of all the lows (what lies between two notes is low), and the warmth is laid on after them. The pick is over it all.
-  ember: { gain: 0.15, tight: 140, boost: 6, mids: 3, bite: 2, body: 0.55, box: 72, thump: -1, honk: 3, cone: 4, top: 6200, master: 0.6, palm: 0.45, bright: 0.8, ring: 15, shut: 0.09, thud: 0.15, touch: 1.2, place: 0.08, trim: -2, cut: 55, room: -22 },
+  ember: { gain: 0.1, tight: 140, boost: 9, mids: 3, bite: 2, body: 0.55, box: 72, thump: -1, honk: 3, cone: 4, top: 6200, master: 0.6, palm: 0.45, bright: 0.8, ring: 15, shut: 0.09, thud: 0.15, touch: 1.2, place: 0.08, trim: 2.8, cut: 55, room: -22 },
   // One that sings over them.
   lead: { gain: 18, tight: 170, mids: 3, honk: -1, cone: 2.5, top: 5200, palm: 0.4, bright: 0.65, ring: 14, shut: 0.05, takes: 1, sways: 0.0075, sings: 1, place: 0.085, from: 5, thud: 0, trim: -7.5, cut: 180, octave: 3, room: -10, echo: -14 },
 };
