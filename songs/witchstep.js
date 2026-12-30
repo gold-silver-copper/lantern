@@ -34,7 +34,7 @@ const BANDS = [
     take("X-----x----x---- X-----------x-x-", "xooX--xooX-- x--Xoox--Xoo", [0.5, 1], "x--x---- x-----x-", "low", "wear rise thaw wear hush"),
     take("X---x-----x----- X-----x------x--", "x--xoox--x-- x-oX--xoox-o", [1.5, 0.75], "--x---x- x---x---", "hook", "reply wear hush thaw"),
   ] },
-  { name: "blue static", kit: "machine", dark: { hum: -11, open: 390, detune: 0.012, hiss: 47 }, bpm: [136, 140], mouth: "bark", hand: { cow: "--o-----o---" }, bed: [haze("glass", { level: -7, octave: 4 }), wall(3200), pipes("flute")], reach: THROAT, hook: witch({ level: 5, octave: 4, echo: -8 }), takes: [
+  { name: "blue static", kit: "machine", dark: { hum: -11, open: 390, detune: 0.012, hiss: 47 }, bpm: [136, 140], mouth: "bark", hand: { cow: "--o-----o---" }, bed: [haze("glass", { level: -7, octave: 4 }), wall(3200), pipes("flute")], reach: THROAT, murmurs: true, hook: witch({ effort: [0.3, 0.6], level: 5, octave: 4, echo: -8 }), takes: [
     take("X----x-------x-- X------o--x-----", "x-oX--xoo--- x--3--x--xoo", [1.5, 0.5], "---x--x- x--x--x-", "hook", "wear wear hush thaw"),
     take("X-x--------x---- X-----x-----x---", "Xoox--x-ox-- x--xooX-o--o", [0.5, 0.75], "x-x---x- --x--x--", "bed", "hush rise wear thaw"),
     take("X---------x--x-- X----x--------x-", "x--x-ox-oxoo X--x--xoo3--", [1, 1.5], "x-----x- ---x----", "drums", "rise thaw reply wear hush"),
@@ -153,8 +153,10 @@ export default function witchstep(rand) {
   const say = notes(word(rand, { teeth: 0.1, threes: 0.8, air: 0.2, wobs: [0.5, 1, 1.5], flat: true }));
   const ask = SPEECH.ask.make({}, say, 0), back = SPEECH.back.make({}, ask), tell = SPEECH.tell.make({}, back, 0);
   const feet = hits({ kick: c.kick, snare: "--------S-------" }, 1 / 4, { S: "100 78,5 - -" }), hands = hits({ hat: c.hat, ...c.hand }, 1 / 3);
+  // (Who whispers does not cry out at the top of a line: that is another voice, and a shriek.)
+  const sung = (line) => { const it = seated(line, key, c.hook, c.reach ?? [53, 86]); return c.murmurs ? it.means("speaks") : it; };
   const band = (name, line, word, k, heat) => {
-    const bars = Number(line.len) / 4, hook = seated(line, key, c.hook, c.reach ?? [53, 86]), over = roomFor(under(hook), [hook], readKey(key).scale);
+    const bars = Number(line.len) / 4, hook = sung(line), over = roomFor(under(hook), [hook], readKey(key).scale);
     const top = follows(worn, k, hands.loop(16)).loud(0.78);
     return { name, bars, heat, hook, over, bed: held(over, c.keys), low: answer(c, key, over, hook, word), drums: stack(feet.loop(16), top) };
   };
@@ -166,7 +168,7 @@ export default function witchstep(rand) {
   drop.hook = drop.hook.loud(1.15);
   const quiet = (name, line) => {
     const over = roomFor(under(line), [line], readKey(key).scale);
-    return { name, bars: Number(line.len) / 4, heat: 0.32, over, bed: over.loud(0.4), hook: seated(line, key, c.hook, c.reach ?? [53, 86]).loud(0.46) };
+    return { name, bars: Number(line.len) / 4, heat: 0.32, over, bed: over.loud(0.4), hook: sung(line).loud(0.46) };
   };
   let copy = 0;
   const scenes = {
@@ -190,7 +192,7 @@ export default function witchstep(rand) {
   const middle = c.route.split(" ").map((name) => scenes[name]());
   const home = band("the name under the water", join(fresh.at(-1).line, seed), tell, 0, 1);
   home.drums = stack(home.drums.loop(32), hits({ crash: "X" }, 16).loop(32));
-  home.hook = home.hook.means("sings").loud(1.2);
+  home.hook = (c.murmurs ? home.hook : home.hook.means("sings")).loud(1.2);
   const ash = quiet("what the bell kept", rand.fork("how much is left").pick(seed.skip(8), seed, join(seed, last.line.skip(8))));
   const sections = [start, drop, ...middle, home, ash].map((s, i, all) => nave(s, key, all[i + 1]?.heat === 1, c));
   return song({
