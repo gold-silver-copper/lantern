@@ -77,8 +77,8 @@ const telling = (seed, under) => {
   };
   return {
     rounds,
-    /** The ruin breaks off, and its notes are held by many with their mouths shut, that open until it is a word. */
-    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "hum", hook: last.take(8).lasting(16), hum: clean[0].line.how({ open: [-1, -1, -0.6, 0.1, 0.5], force: [-0.8, -0.5, -0.1, 0.3, 0.5], air: [0.4, 0, -0.3] }), over: under(last) }),
+    /** The ruin breaks off, and its notes are held by many with their mouths shut, each lost by himself, that open until it is one word. */
+    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "hum", hook: last.take(8).lasting(16), hum: clean[0].line.how({ open: [-1, -1, -0.6, 0.1, 0.5], force: [-0.8, -0.5, -0.1, 0.3, 0.5], air: [0.4, 0, -0.3], apart: [0, 1, 1, -0.5] }), over: under(last) }),
     /** Two rounds that are the last: the second time the seed is there too. */
     together: (clean) => { const { line, over } = rounds(clean, clean.length - 2); return { name: "both of them", bars: 8, heat: 1, sings: "born", born: line, hook: join(rest(16), seed), over }; },
   };

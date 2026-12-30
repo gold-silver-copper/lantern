@@ -6,8 +6,9 @@
 import { best, hits, join, kicked, made, notes, readKey, rest, song, stack, tape } from "../music/index.js";
 import { ROLL, back, closing, into, leave, staged, swell, under808, wait } from "../music/club.js";
 import { JUDGES, TRAP, band, beaten, hummed, quoting, rubs, together } from "../music/trap.js";
+import { growing, ownSeed } from "../music/rules.js";
 import { mod } from "../music/time.js";
-import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, tonewheels, vibraphone, voice } from "../players/index.js";
+import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, talkbox, tonewheels, vibraphone, voice } from "../players/index.js";
 
 /** How a song may go: a word that is written here is what it may be, any other is a scene; a number is its bars. */
 const FORM = {
@@ -27,7 +28,8 @@ const MUCH = { hook: 0.12, verse: 0.16, all: 0.2, climb: 0.1, rush: [0.2, 0.24, 
 /**
  * `hum`: what its three notes may be like. `much` and `air`: how many notes a beat has and how
  * much is silence; `ticks` and `counts`: strokes of the hats a beat, and how many of the eighths
- * are always there. `leans`: which rules are its own.
+ * are always there. `leans`: which rules are its own. `box`: how many of its songs have a talkbox, and
+ * how it is torn.
  */
 const KINDS = {
   // Cold: a bell, a flat second, much air.
@@ -41,7 +43,7 @@ const KINDS = {
   },
   // Bright and torn: a chant over a wall, everything in the red.
   rage: {
-    bpm: [150, 160], keys: ["minor", "major", "lydian"], swing: [0.5], drive: 4.6, ring: [0.8, 1.2], grit: 1.7, words: ["what", "go", "yeah"], other: 0.75,
+    bpm: [150, 160], keys: ["minor", "major", "lydian"], swing: [0.5], drive: 4.6, ring: [0.8, 1.2], grit: 1.7, words: ["what", "go", "yeah"], other: 0.75, box: { chance: 0.4, grit: [-0.3, 0, 0.4, 1] },
     middle: 5, much: 1.25, air: 0.12, ticks: 4, counts: 0.8, knock: "perc", tick: ["xoxoxoxo", "xoxxxoxo"], shape: [0, 2, 4],
     hum: { longs: [1 / 2, 1 / 2, 3 / 4, 1], strokes: [4, 5, 5], off: 2 }, ways: ["6 7 1 1", "1 6 3 7", "4 5 6 1", "1 1 6 7", "6 1 7 1"], low: { busy: 0.75, slide: 0.05, leaves: 0.2 },
     form: { says: ["verse4 all", "all verse4", "verse4 hook"], rises: ["climb rush all", "climb rush climb all", "climb false rush all"], breaks: ["float4 climb", "alone4 climb", "alone4"] },
@@ -71,7 +73,7 @@ const KINDS = {
   },
   // A lullaby in a big room; the 808 is held, and takes its time to fall.
   plugg: {
-    bpm: [128, 140], keys: ["minor", "dorian", "major"], swing: [0.54, 0.57], drive: 1.7, ring: [1.8, 2.6], other: 0.84,
+    bpm: [128, 140], keys: ["minor", "dorian", "major"], swing: [0.54, 0.57], drive: 1.7, ring: [1.8, 2.6], other: 0.84, box: { chance: 1 / 3, grit: [-0.6, -0.3] },
     middle: 5, much: 0.65, air: 0.4, ticks: 2, counts: 0.7, knock: "snap", tick: ["x-x-x-x-", "x-x-x---"], shape: [0, 2, 4, 6],
     hum: { longs: [1 / 2, 3 / 4, 1, 1], strokes: [3, 3, 4], off: 1 }, ways: ["6 5 1 1", "4 5 1 6", "1 4 6 5", "6 7 1 3", "4 3 6 1"], low: { busy: 0.15, slide: 0.25, leaves: 0.4 },
     form: { says: ["verse hook", "float4 verse hook", "hook verse"], rises: ["rush all", "rush float4 all"], breaks: ["float", "float4", "alone"], returns: ["both all", "all both", "float4 both all"] },
@@ -100,11 +102,12 @@ export function life(rand) {
   const roots = notes(rand.pick(k.ways).split(" ").map((r) => `${r}:4`).join(" | "));
   const bar = hummed(rand, roots, scale, { ...k.hum, middle: k.middle }), hum = bar.loop(16);
   const under = () => under808(rand, bar, { ...k.low, slide: 0, answers: k.low.leaves > 0.25, leaps: ["^8", "^5", "^3", "^0"], ends: [""] });
-  const env = { hum, roots, bass: notes(`${under()} | ${under()}`).loop(16), tick: hits({ hat: rand.pick(k.tick) }).loop(16), knock: beaten(hum, k.knock) };
+  const begins = (who, draw) => ownSeed(rand, [who], draw);
+  const env = { hum, roots, bass: begins("low", () => notes(`${under()} | ${under()}`).loop(16)), tick: begins("hats", () => hits({ hat: rand.pick(k.tick) }).loop(16)), knock: begins("talk", () => beaten(hum, k.knock)) };
   // How it asks and how it comes home: whatever suits it.
   const asks = [2, 4, 5, 7].flatMap((x) => [1, 5].map((home) => ["ends", ["ends", "hum", 24, x], 4, home])), sour = rubs(roots, scale);
   const term = best(asks.length, (i) => asks[i], (x) => JUDGES.tune(made(x, { env, moves: TRAP }), { hum, sour, kind: k }) + rand());
-  const five = band(rand, {
+  const five = band(growing(rand), {
     env, about: { hum, scale, kind: k }, leans: k.leans,
     voices: {
       way: { leaf: "roots", term: "roots", turns: [["swap", "roots"], ["goes", "roots", 1, -2], ["goes", "roots", 3, 2]] },
@@ -242,6 +245,9 @@ export default function trap(rand) {
   // Some stay in the key of the other side.
   const switched = scenes.findIndex((s) => s.name === "other side"), stays = rand.chance(0.25), away = `${AWAY[tonic]} ${mode}`;
   const placed = scenes.map((s, i) => (s.name === "other side" || (stays && i > switched) ? { ...s, key: away } : s));
+  // (In some, a synth with a mouth has the tune when the beat switches, and gives it back.)
+  const box = k.box && rand.fork("talkbox").chance(k.box.chance);
+  if (box) placed[switched] = { ...placed[switched], hook: undefined, box: placed[switched].hook.how({ grit: k.box.grit }) };
   // Once, where it is wanted most, the beat comes in two bars after the tune.
   const late = rand.chance(0.3) ? placed.findLastIndex((s) => s.name === "all of it") : -1;
   if (late >= 0) placed[late] = wait({ ...placed[late], air: join(rest(8), hits({ boom: "x" }, 24)) }, 8, "hook", "bed", "far", "over");
@@ -257,6 +263,7 @@ export default function trap(rand) {
       ...(k.tape && { tape: drums("break", { level: -13, cut: 240, press: 0.2 }) }),
       low: sub808({ level: -4.5, drive: k.drive, ring: Math.round(100 * rand.between(...k.ring)) / 100, grit: k.grit ?? 1.15 }),
       hook: rand.pick(k.hook),
+      ...(box && { box: talkbox({ level: -1, octave: 4, echo: -16 }) }),
       other: rand.pick([voice("oo", { level: -9, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 }), clean({ level: -9, echo: -10 }), vibraphone({ level: -8, echo: -12 })]),
       bed: rand.pick(k.bed),
       far: guitar("lead", { level: -14, room: -8, echo: -10 }),

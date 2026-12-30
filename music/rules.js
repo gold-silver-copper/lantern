@@ -9,6 +9,7 @@
 // what is in quotes is the song's own material; `1|2|4` is drawn each time; `any(x)` is any
 // move of one line; and `×` says how much it is liked.
 
+import { random } from "./random.js";
 import { q } from "./time.js";
 
 // ---- One rule as text, and back ----
@@ -65,8 +66,19 @@ export function readRule(name, text) {
 
 // ---- What a song keeps of them ----
 
-/** What is written down while a song is thought of: `given` rules in the place of its own, those it goes by (`rules`, by voice), and all that became of its lines (`lives`). */
-export const notebook = (given = null) => ({ given, rules: new Map(), gone: new Set(), lives: [] });
+/** What is written down while a song is thought of: `given` rules in the place of its own, those it goes by (`rules`, by voice), what its voices begin with (`seeds`), and all that became of its lines (`lives`). A child has `parents`, what it inherits (`inherited` in children.js), and chance of its own for how it grows (`grows`, a seed). */
+export const notebook = (given = null, { parents = null, grows = null } = {}) => ({ given, parents, grows, rules: new Map(), gone: new Set(), seeds: new Map(), lives: [] });
+
+/** What a voice begins with, a line or whatever a genre makes it of: that which `draw` gives, or a parent's. It is drawn all the same. `voices` are those whose rules go with it, the first by whose name it is known. */
+export function ownSeed(rand, voices, draw) {
+  const { book } = rand, value = draw();
+  if (!book) return value;
+  const seed = book.parents?.seeds.get(voices[0]) ?? { voices, value };
+  book.seeds.set(voices[0], seed);
+  return seed.value;
+}
+/** The chance by which a song's lines are rewritten. A child's is its own: with a parent's it would go that one's way. */
+export const growing = (rand) => (rand.book?.grows ? random(rand.book.grows, rand.book) : rand);
 
 /**
  * The rules a voice goes by in this song: those that `draw` gives, or what somebody made of
@@ -74,10 +86,11 @@ export const notebook = (given = null) => ({ given, rules: new Map(), gone: new 
  * stand where they stood, one that is new comes last. The same voice a second time is another.
  */
 export function ownRules(rand, voice, draw) {
-  const { book } = rand, drawn = draw();
-  if (!book) return drawn;
+  const { book } = rand, own = draw();
+  if (!book) return own;
   let who = voice;
   for (let n = 2; book.rules.has(who); n++) who = `${voice} ${n}`;
+  const drawn = book.parents?.rules.get(who) ?? own;
   const given = book.given?.[who], texts = new Map(drawn.map((r) => [r.name, spelledRule(r)]));
   if (given !== undefined && (given === null || typeof given !== "object")) throw new TypeError(`${JSON.stringify(who)}: its rules are { name: "x → turn(x)" }`);
   const kept = !given ? drawn : drawn.flatMap((r) => (!Object.hasOwn(given, r.name) ? [] : given[r.name] === texts.get(r.name) ? [r] : [readRule(r.name, given[r.name])]));
@@ -90,37 +103,44 @@ export function ownRules(rand, voice, draw) {
 /** Of the rules that everybody has, those that nobody has taken from a voice of this song. */
 export const stillThere = (rand, who, rules) => rules.filter((r) => !rand.book?.gone.has(`${who}/${r.name}`));
 
+/** What was written down so far is of a life that was given up. */
+export const forget = (rand) => { if (rand.book) rand.book.lives.length = 0; };
 /** Writes down what became of a line by a rule. */
 export const lived = (rand, { rule, term, line }) => { rand.book?.lives.push({ rule, term, line }); };
 
 // ---- The file ----
 
 const plain = (name) => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name));
+/** A text between quotes, in the kind that it does not hold itself. */
+const quoted = (text) => (text.includes("\"") && !text.includes("'") ? `'${text.replaceAll("\\", "\\\\")}'` : JSON.stringify(text));
+/** A long remark in lines that a telephone has room for. */
+export const remark = (text) => text.split(" ").reduce((rows, word) => { if (rows.at(-1).length + word.length > 41) rows.push("//  "); rows.push(`${rows.pop()} ${word}`); return rows; }, ["//"]);
 /** The rules in a rule, for one can be made of two. */
-const within = (rule) => [rule, ...(rule.both ?? []).flatMap(within)];
+export const within = (rule) => [rule, ...(rule.both ?? []).flatMap(within)];
 /** The rules a song went by as the text of a file, or nothing where its genre does not say them. (They are known once it has been told.) */
 export function ruled(song) {
-  const { rules, lives } = song.book ?? {};
+  const { rules, lives, parents } = song.book ?? {};
   if (!rules?.size) return "";
   const used = lives.flatMap(({ rule }) => within(rule)), did = (r) => used.some((u) => u.name === r.name && u.voice === r.voice);
   const parts = [["As everybody has them.", (r) => !r.kin], ["Bent: only this song has them so.", (r) => r.kin === "bent"], ["Born here, out of two.", (r) => r.kin === "born"], ["Given.", (r) => r.kin === "given"]];
+  const families = parents && [...parents.of.map((who) => [`From ${who}.`, (r) => r.of === who]), ["Its own: no other song has it.", (r) => r.of === "own"], ["Given.", (r) => !r.of]];
   const blocks = [...rules].map(([who, all]) => {
     const once = all.filter((r, i) => all.findIndex((o) => o.name === r.name) === i);
-    const said = parts.flatMap(([title, is]) => {
+    const said = (families ?? parts).flatMap(([title, is]) => {
       const own = once.filter(is).sort((a, b) => did(b) - did(a));
-      return own.length ? [`    // ${title}`, ...own.flatMap((r) => [...(r.was ? [`    // (It was: ${tree(r.from)} → ${tree(r.was)})`] : []), `    ${plain(r.name)}: ${JSON.stringify(spelledRule(r))},${did(r) ? "" : " // not used"}`])] : [];
+      return own.length ? [`    // ${title}`, ...own.flatMap((r) => [...(r.was ? [`    // (It was: ${tree(r.from)} → ${tree(r.was)})`] : []), `    ${plain(r.name)}: ${quoted(spelledRule(r))},${did(r) ? "" : " // not used"}`])] : [];
     });
     // (What it made of these by itself is told; to change it is to change what it was made of.)
     const made = lives.map(({ rule }) => rule).filter((r, i, them) => r.voice === who && !once.some((o) => o.name === r.name) && them.findIndex((o) => o.name === r.name) === i);
-    if (made.length) said.push("    // Come to it while it went, of what it had done or from elsewhere:", ...made.map((r) => `    //   ${r.name}: ${spelledRule(r)}`));
+    if (made.length) said.push("    // Come to it while it went:", ...made.map((r) => `    //   ${r.name}: ${spelledRule(r)}`));
     return `  ${plain(who)}: {\n${said.join("\n")}\n  },`;
   });
   const told = [...rules.keys()].map((who) => [who, lives.filter(({ rule }) => within(rule).some((u) => u.voice === who)).map(({ rule }) => rule.name)]).filter(([, names]) => names.length);
   return [
-    `// ${song.title.replace(/\s+/g, " ")}: the rules it was written by. Change one, or take its line away: the song is written anew.`,
-    "// On the left what may become what is on the right. A bare word is any line or number, what is in quotes the",
-    "// song's own; 1|2|4 is drawn each time; ×2 is liked twice as well.",
-    "//", ...told.map(([who, names]) => `// ${who}: ${names.join("; ")}`), "",
+    ...remark(`${song.title.replace(/\s+/g, " ")}: the rules it was written by. Change one, or take its line away: the song is written anew.`),
+    ...remark("On the left what may become what is on the right. A bare word is any line or number, what is in quotes the song's own; 1|2|4 is drawn each time; ×2 is liked twice as well."),
+    ...(parents ? remark(parents.told) : []),
+    "//", ...told.flatMap(([who, names]) => remark(`${who}: ${names.join("; ")}`)), "",
     "export default {", ...blocks, "};", "",
   ].join("\n");
 }

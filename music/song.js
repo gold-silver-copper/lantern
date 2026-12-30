@@ -4,6 +4,7 @@
 import { q } from "./time.js";
 import { Phrase, part, rest } from "./phrase.js";
 import { random } from "./random.js";
+import { inherited, lineage, namedAfter, parentsOf } from "./children.js";
 import { notebook } from "./rules.js";
 import { BEATS, grooved } from "./groove.js";
 import { MEANS, performed, temper } from "./play.js";
@@ -181,17 +182,30 @@ export function perform(made, rate = 48000, { flat = false, still = false } = {}
 
 /** What a song's file exports, made a song: a function of chance, or a song. `rules`, by voice, stand in the place of those a genre would go by; what it went by is in its `book`. */
 export function write(exported, seed, { rules = null } = {}) {
-  const book = notebook(rules), made = typeof exported === "function" ? exported(random(seed, book)) : exported;
+  const parents = typeof exported === "function" && parentsOf(seed);
+  if (parents) return bred(exported, seed, parents.map((one) => write(exported, one)), rules);
+  return told(exported, seed, notebook(rules));
+}
+/** The child of two songs of one genre: the first's body, with what both leave it. */
+export function bred(exported, seed, [first, second], rules = null) {
+  // (What a song has gone by is known once it has been told.)
+  for (const song of [first, second]) for (const section of song.form()) void section;
+  const all = inherited(first, second, random(`${seed}/heritage`));
+  return told(exported, seed, notebook(rules, { parents: { ...all, told: lineage(all) }, grows: `${seed}/grows` }), { body: first.body, title: namedAfter(first, second) });
+}
+/** A genre's song from a seed, all that is thought of written in a book. `body` is the seed that its chance is of, if not its own. */
+function told(exported, seed, book, { body = seed, ...other } = {}) {
+  const made = typeof exported === "function" ? exported(random(body, book)) : exported;
   if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
   if (typeof exported !== "function") return made;
   // (A form may draw from the chance its song was written with, and may take long to think of: it is told once, and remembered.)
-  const told = [];
+  const sections = [];
   let telling = null;
-  return Object.freeze({ ...made, seed, book, *form() {
-    telling ??= made.form({ rand: random(`${seed}/form`, book) })[Symbol.iterator]();
+  return Object.freeze({ ...made, ...other, seed, body, book, *form() {
+    telling ??= made.form({ rand: random(`${body}/form`, book) })[Symbol.iterator]();
     for (let i = 0; ; i++) {
-      if (i === told.length) { const { done, value } = telling.next(); if (done) return; told.push(value); }
-      yield told[i];
+      if (i === sections.length) { const { done, value } = telling.next(); if (done) return; sections.push(value); }
+      yield sections[i];
     }
   } });
 }

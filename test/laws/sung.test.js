@@ -112,7 +112,7 @@ test("words go round note by note, a slide keeps its syllable, a chord says one"
   const inst = singer("alto", { words: ["ma", "ri", "a"] }).make({ rate: RATE, bpm: 120 });
   const e = [0, 1, 2, 3].map((k) => ({ f: k * 4800, n: 4800, midi: 60 + k, vel: 0.7, slide: k === 0 }));
   inst.ready([...e, { ...e[3], midi: 67 }]);
-  assert.deepEqual(e.map((x) => inst.score.get(x.f).said[0].vowels[0]), ["a", "a", "i", "a"]);
+  assert.deepEqual(e.map((x) => inst.score.get(`${x.f + x.n} ${x.midi}`).said[0].vowels[0]), ["a", "a", "i", "a"]);
 });
 
 test("over notes slid into one another a syllable begins once and ends once, and each syllable is sung", () => {
@@ -130,6 +130,16 @@ test("over notes slid into one another a syllable begins once and ends once, and
   assert.ok(two.s(0.4, 0.5) > 2, "the second syllable is not begun");
   assert.ok(rms(two.x, 0.65, 0.95) > 0.6 * rms(two.plain, 0.65, 0.95), "the second syllable stays on its consonant");
 });
+
+test("who jumps into a held chord hears the word it was on, and all of it on the same", () => {
+  const inst = choir({ words: ["mo", "ri", "sa"] }).make({ rate: RATE, bpm: 120 }), at = 2 * RATE, said = [];
+  const chord = (f, n, ...midis) => midis.map((midi) => ({ f, n, midi, vel: 0.7 })), held = chord(RATE, 2 * RATE, 62, 69);
+  inst.ready([...chord(0, RATE, 60, 67), ...held, ...chord(3 * RATE, RATE, 60)]);
+  for (const who of inst.people) who.sing = (_, syllables) => said.push(syllables.map(({ on, vowels }) => [...on, ...vowels].join("")).join());
+  for (const e of held) inst.note({ ...e, f: at, n: e.f + e.n - at });
+  assert.deepEqual(said, new Array(6).fill("i"));
+});
+
 
 test("a whisper has no pitch, whoever whispers", () => {
   for (const of of [singer("alto"), choir(), scream("howl")]) {
@@ -158,14 +168,55 @@ test("a gesture leaves a voice in tune, but for the one that is there to take it
 });
 
 test("a jaw that shuts hums, breath takes the tone's place, and one who is not to rock does not", () => {
-  const sung = (how, more = {}) => plays(singer("soprano"), [[0, 2.4, 67, { how: Object.fromEntries(Object.entries(how).map(([name, v]) => [name, { points: [v], from: 0, to: 1 }])), ...more }]], 2.4)[0];
+  const sung = (how, own = {}) => plays(singer("soprano", own), [[0, 2.4, 67, { how: Object.fromEntries(Object.entries(how).map(([name, v]) => [name, { points: [v], from: 0, to: 1 }])) }]], 2.4)[0];
   const over = (x, f) => { const s = new Svf(RATE, f); return rms(Float32Array.from(x, (v) => { s.run(v); return s.high; }), 1, 2.2) / rms(x, 1, 2.2); };
   const plain = sung({});
   assert.ok(over(sung({ open: -1 }), 1500) < 0.5 * over(plain, 1500));
-  assert.ok(over(sung({ air: 1 }), 6000) > 2 * over(plain, 6000));
+  // (Breath does not repeat itself: how much of what lies over 2.5 kHz is not there again a period later, twentieth by twentieth of a second.)
+  const breath = (how) => {
+    const s = new Svf(RATE, 2500), x = Float32Array.from(sung(how, { vibrato: 0 }), (v) => { s.run(v); return s.high; }), n = RATE / 20, period = RATE / (440 * 2 ** (-2 / 12));
+    const again = (from, lag) => { let [ab, aa, bb] = [0, 0, 0]; for (let i = from; i < from + n; i++) { ab += x[i] * x[i + lag]; aa += x[i] ** 2; bb += x[i + lag] ** 2; } return ab / Math.sqrt(aa * bb); };
+    const all = Array.from({ length: 20 }, (_, k) => 1 - Math.max(...[-2, -1, 0, 1, 2, 3].map((d) => again(RATE + k * n, Math.floor(period) + d))));
+    return all.reduce((a, b) => a + b, 0) / all.length;
+  };
+  const [pressed, usual, airy] = [-1, 0, 1].map((air) => breath({ air }));
+  assert.ok(airy > 3 * usual && pressed < airy / 5, `of the top is breath: ${pressed}, ${usual}, ${airy}`);
   // (A voice that swings is seldom on its note: the strongest sine at one pitch is much less than all of it.)
   const still = (x) => { let [p, q] = [0, 0]; const w = (2 * Math.PI * 440 * 2 ** (-2 / 12)) / RATE; for (let i = RATE; i < 2 * RATE; i++) { p += x[i] * Math.cos(w * i); q += x[i] * Math.sin(w * i); } return Math.hypot(p, q) / RATE / rms(x, 1, 2); };
   assert.ok(still(sung({ rock: -1 })) > 1.3 * still(plain));
+});
+
+/** How strong it is at each Hz from `low` to `high`, over a second from `at`. */
+const lines = (x, low, high, at) => Array.from({ length: Math.ceil(high - low) }, (_, k) => { let [p, q] = [0, 0]; const w = (2 * Math.PI * (low + k)) / RATE; for (let i = 0; i < RATE; i++) { const h = x[Math.round(at * RATE) + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / RATE)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); } return p * p + q * q; });
+const sum = (all) => all.reduce((a, b) => a + b, 0);
+const asked = (name, v) => ({ how: { [name]: { points: [v], from: 0, to: 1 } } });
+
+test("those who sing together come closer than people do, or go apart into a cloud", () => {
+  // (How much of what lies within four semitones of the note lies within a third of one.)
+  const f = 440 * 2 ** (-5 / 12), close = (v) => { const [x] = plays(choir({ parts: ["alto"], singers: 6 }), [[0, 3, 64, asked("apart", v)]], 3); return sum(lines(x, f / 1.02, f * 1.02, 1.6)) / sum(lines(x, f / 1.26, f * 1.26, 1.6)); };
+  const [cloud, people, one] = [close(1), close(0), close(-1)];
+  assert.ok(cloud < 0.5 * people && people < one, `${cloud}, ${people}, ${one}`);
+});
+
+test("a voice asked to breaks upward once, and is back", () => {
+  // (Ten semitones up is where a held note has nothing: between its first partial and its second.)
+  const f = 440 * 2 ** (-5 / 12), up = f * 2 ** (10 / 12);
+  const there = (v, at) => { const [x] = plays(singer("alto", { vibrato: 0 }), [[0, 2.6, 64, asked("cracks", v)]], 2.6); return sum(lines(x, up - 25, up + 25, at)) / sum(lines(x, f - 25, f + 25, at)); };
+  assert.ok(there(1, 0) > 10 * there(-1, 0), "it does not break");
+  assert.ok(there(1, 1.2) < 3 * there(-1, 1.2), "it does not come back");
+});
+
+test("whoever sings softly is still heard when asked for less, of one thing or of all at once", () => {
+  const loud = (of, midi, how) => 20 * Math.log10(rms(plays(of, [[0, 1.4, midi, { vel: 0.4, how: Object.fromEntries(Object.entries(how).map(([name, v]) => [name, { points: [v], from: 0, to: 1 }])) }]], 1.5)[0], 0.4, 1.3));
+  // (All that a calm note may be asked for by one who aches.)
+  const calm = { force: -0.5, rock: -1, bright: -0.6, air: 0.6, open: -0.7 }, told = [];
+  for (const [name, [of, midi]] of Object.entries(ALL)) {
+    const plain = loud(of, midi, {}), can = Object.keys(of.can);
+    for (const g of can) { const less = plain - loud(of, midi, { [g]: -0.5 }); if (less > 8) told.push(`${name}, ${g}: ${less.toFixed(1)} dB`); }
+    const less = plain - loud(of, midi, Object.fromEntries(Object.entries(calm).filter(([g]) => can.includes(g))));
+    if (less > 14) told.push(`${name}, all at once: ${less.toFixed(1)} dB`);
+  }
+  assert.deepEqual(told, []);
 });
 
 test("the folds' pulse has the slope it is said to have", () => {

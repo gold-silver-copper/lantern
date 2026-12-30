@@ -14,7 +14,7 @@
 
 import { best } from "./compose.js";
 import { holes } from "./club.js";
-import { MOVES, joined, made, rewritten, size, undone, unlike } from "./grow.js";
+import { LEADS, MOVES, joined, made, rewritten, size, undone, unlike } from "./grow.js";
 import { Phrase, noted, notes, onto, rest } from "./phrase.js";
 import { lived, ownRules } from "./rules.js";
 import { mod, q } from "./time.js";
@@ -268,7 +268,8 @@ const HANDED = { tune: "low", low: "tune" };
  * name. `now()` is each as it is, `{ term, line, by, step, far }`, `by` the name of the rule.
  */
 export function band(rand, { env: seeds, voices, about, leans = {} }) {
-  const env = { ...seeds }, ctx = { env, moves: TRAP }, known = new Map(), habits = new Map(), lives = {}, rules = {}, most = {}, who = Object.keys(voices);
+  const env = { ...seeds }, ctx = { env, moves: TRAP }, known = new Map(), habits = new Map(), lives = {}, rules = {}, most = {}, who = Object.keys(voices), led = new Set();
+  let turned = false;
   const says = (term) => made(term, ctx, known), age = (x) => lives[x].at(-1);
   const hears = (x, one) => { (lives[x] ??= []).push(one); env[`${x}${lives[x].length - 1}`] = one.line; };
   for (const x of who) {
@@ -298,21 +299,24 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
     // (To stay as it is, is a choice too, if all else is worse.)
     const was = good(line);
     let kept = { score: was - 5 * much };
-    for (let i = 0; i < TRIES && rules[x].length; i++) {
-      const by = rand.pick(rules[x]), next = rewritten(rand, term, meant(by), TRAP), luck = 0.5 * rand();
+    // (What is this song's alone, a child's, is tried first once it is another song, or half way, until it has been done.)
+    const mine = (turned || lives[x].length > 6) && !led.has(x) && rules[x].find((r) => r.kin === "own"), ahead = mine ? TRIES : 0;
+    for (let i = 0; i < TRIES + ahead && rules[x].length; i++) {
+      const by = i < ahead ? mine : rand.pick(rules[x]), leads = mine && by === mine, next = rewritten(rand, term, meant(by), TRAP), luck = 0.5 * rand();
       if (!next || size(next) > most[x]) continue;
       const said = says(next), does = good(said), liked = 0.4 * ((by.weight ?? 1) * (leans[by.name] ?? 1) - 1) + 0.25 * Math.log(1 + (habits.get(by.name) ?? 0));
       const near = does + liked + luck - 0.03 * size(next);
       // (What cannot win any more is not measured: `far` is worth 1.2 at the most.)
-      if (does < was - FALLS || near + 1.2 <= kept.score) continue;
+      if (does < was - (leads ? 2 : 1) * FALLS || (!leads && near + 1.2 <= kept.score)) continue;
       const goes = apart(said, line);
-      if (goes < NEAR || goes > FAR) continue;
-      const far = unlike(said, first), score = near - 5 * Math.abs(goes - much) + 1.2 * far;
+      if (goes < NEAR || goes > (leads ? 1.5 : 1) * FAR) continue;
+      const far = unlike(said, first), score = near - 5 * Math.abs(goes - much) + 1.2 * far + (leads ? LEADS : 0);
       if (score > kept.score && !been.some((o) => apart(o.line, said) < NEAR)) kept = { score, by, one: { term: next, line: said, by: by.name, step: unlike(said, line), far } };
     }
     const { one, by } = kept;
     if (!one) { hears(x, { ...age(x), by: null, step: 0 }); return; }
     hears(x, one);
+    if (mine && by === mine) led.add(x);
     lived(rand, { ...one, rule: by });
     if (x === "way") sour = rubs(one.line, about.scale);
     habits.set(by.name, (habits.get(by.name) ?? 0) + 1);
@@ -323,6 +327,7 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
 
   /** Each program about another thing, or somebody else's about its own; what was done the most is over, and all that the other did till now is a rule. */
   function turn() {
+    turned = true;
     const programs = Object.fromEntries(who.map((x) => [x, age(x).term])), tired = [...habits].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name]) => name);
     for (const x of who) {
       const { leaf, turns } = voices[x], other = HANDED[x], theirs = other && ((by) => put(programs[other], voices[other].leaf, by));

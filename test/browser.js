@@ -177,8 +177,8 @@ try {
   const first = await showing((x) => x.includes('seed: "breakcore/3"'));
   check("one that has shows it", await there());
   await turn("rules");
-  const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): ".*",$/m.exec(rules ?? "");
-  check("how it went is told, and by which rules", rules && used && rules.includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
+  const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): (?:".*"|'.*'),$/m.exec(rules ?? "");
+  check("how it went is told, and by which rules", rules && used && rules.replace(/\n\/\/ +/g, " ").includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
   if (quick) await f.picture("out/rules.png", 1600, 900);
   let was = await state();
   await type(used[0], `${used[0].split(": ")[0]}: "x → nothing(x",`);
@@ -202,10 +202,64 @@ try {
   check("another song in the address is gone to", await showing((x) => x.includes('seed: "thall/7"')));
   if (quick) { await f.run(() => { document.getElementById("editor").scrollTop = 0; }); await f.picture("out/song.png", 1600, 900); }
 
+  // ---- A child of two songs ----
+  await f.run(() => { localStorage.clear(); location.hash = "#trap/7"; });
+  await showing((x) => x.includes('seed: "trap/7"'));
+  const keep = () => f.run(() => { const b = document.getElementById("keep"); return b.hidden ? null : b.textContent; });
+  await f.run(() => document.getElementById("keep").click());
+  check("a song is kept", (await keep()) === "Kept", await keep());
+  await f.run(() => { location.hash = "#trap/31"; });
+  await showing((x) => x.includes('seed: "trap/31"'));
+  check("and another can be bred with it", (await keep()) === "Breed with 7", await keep());
+  was = await state(); began = Date.now();
+  await f.run(() => document.getElementById("keep").click());
+  const born = await until((s) => s.now > was.now, 20000), bornAfter = Date.now() - began, its = await showing((x) => x.includes('seed: "trap/7x31"'));
+  check("their child is heard, and has an address", born && its?.includes("// Child of 7 and 31") && (await f.run(() => location.hash)) === "#trap/7x31", `heard after ${bornAfter} ms, its text after ${Date.now() - began}`);
+  await turn("rules");
+  const family = await showing((x) => x.includes("export default {"));
+  check("its rules say whose they are", ["// From 7.", "// From 31.", "// Its own"].every((x) => family?.includes(x)));
+  if (quick) await f.picture("out/child.png", 1600, 900);
+  check("a child can be kept too", (await keep()) === "Keep");
+  await f.run(() => document.getElementById("keep").click());
+  await f.run(() => { location.hash = "#trap/12"; });
+  await turn("song"); await showing((x) => x.includes('seed: "trap/12"'));
+  await f.run(() => document.getElementById("keep").click());
+  check("and bred again", await showing((x) => x.includes('seed: "trap/7x31x12"')), await f.run(() => location.hash));
+  await f.run(() => { location.hash = "#trap/1x2x3x4x5"; });
+  check("five parents are too many, and it is said", await until((s) => /at most 4 parents/.test(s.say), 9000), (await state()).say);
+
+  // ---- On a telephone ----
+  if (quick) {
+    await f.run(() => { lantern.go("trap", "7x31", "song"); });
+    await showing((x) => x.includes('seed: "trap/7x31"'));
+    check("another song is not told what was said of the one before", !/own text/.test((await state()).say), (await state()).say);
+    for (const tab of ["song", "rules", "genre"]) {
+      await f.picture(`out/phone-${tab}.png`, 375, 740);
+      await turn(tab); await wait(400);
+      await f.picture(`out/phone-${tab}.png`, 375, 740);
+      const seen = await f.run(() => {
+        const box = (x) => x.getBoundingClientRect(), tabs = [...document.getElementById("tabs").children].filter((b) => !b.hidden).map(box), editor = document.getElementById("editor"), code = document.getElementById("code"), shown = document.getElementById("shown");
+        return { tabs: tabs.map((b) => [Math.round(b.left), Math.round(b.right), Math.round(b.height)]), page: document.documentElement.scrollWidth, over: editor.scrollWidth - editor.clientWidth, high: Math.round(box(editor).height), apart: code.scrollHeight - shown.offsetHeight, buttons: [...document.querySelectorAll("button")].map(box).filter((b) => b.width && b.height < 43).length, low: Math.round(box(document.querySelector("main")).bottom) };
+      });
+      check(`${tab}: on a telephone all of it is there`, seen.tabs.length === 3 && seen.tabs.every(([a, b, high]) => a >= 0 && b <= 375 && high >= 43) && seen.page <= 375 && seen.over <= 1 && seen.high >= 180 && Math.abs(seen.apart) <= 2 && !seen.buttons && seen.low <= 740, JSON.stringify(seen));
+    }
+    await f.run(() => document.getElementById("view").click()); await wait(300);
+    await f.picture("out/phone-bare.png", 375, 740);
+    await f.run(() => document.getElementById("view").click());
+    // (A song of many sections, at every width somebody may have.)
+    await f.run(() => { lantern.go("breakcore", 3, "song"); });
+    await showing((x) => x.includes('seed: "breakcore/3"'));
+    for (const wide of [320, 768, 1024, 1280, 1600]) {
+      await f.picture(`out/wide-${wide}.png`, wide, 800);
+      const seen = await f.run(() => ({ page: document.documentElement.scrollWidth, out: [...document.querySelectorAll(".deck button, #tabs button, #say")].map((b) => b.getBoundingClientRect()).filter((b) => b.width && (b.left < 0 || b.right > innerWidth + 1)).length }));
+      check(`nothing hangs over the edge at ${wide}`, seen.page <= wide && !seen.out, JSON.stringify(seen));
+    }
+  }
+
   const wavs = await f.run(async () => { const t = performance.now(); const { chunks, score } = await lantern.host.whole("trap", await (await fetch("songs/trap.js")).text(), "trap/2"); return { frames: chunks.reduce((n, [l]) => n + l.length, 0), want: score.frames, ms: performance.now() - t }; });
   check("a song is saved whole", wavs.frames === wavs.want, `${(wavs.want / 48000).toFixed(0)} s of music in ${(wavs.ms / 1000).toFixed(1)} s, another playing`);
   check("the page has nothing to complain of", !f.log.some((l) => l.startsWith("error") && !/Content-Security|NetworkError|WebSocket|can’t establish/.test(l)), f.log.filter((l) => l.startsWith("error")).slice(0, 3).join(" | "));
-  if (!quick) { await f.picture("out/wide.png"); await f.picture("out/phone.png", 390, 844); }
+  if (!quick) await f.picture("out/wide.png");
 } catch (e) { failed++; console.log(`FAILS  ${e.stack}`); console.log(f.log.slice(-5).join("\n")); }
 await f.close();
 server.close();
