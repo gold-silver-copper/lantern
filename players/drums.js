@@ -151,13 +151,13 @@ const PART = 512;
 /** A kit with somebody at it, in its room. */
 class Band {
   constructor(name, rate) {
-    const { room: { seconds, dark, size } } = this.kit = chosen(KITS, name, "kit");
+    const { room: { seconds, dark, size, wide = 0.4 } } = this.kit = chosen(KITS, name, "kit");
     this.name = name; this.rate = rate;
     this.die = dice(7);
     this.playing = []; this.rolls = [];
     // The take each drum had last.
     this.last = new Map();
-    this.room = new Room(rate, seconds, dark, size); this.front = new Front(rate, 0.4);
+    this.room = new Room(rate, seconds, dark, size); this.front = new Front(rate, wide);
     // The room's: samples it may still be heard, how loud it is, how far its gate stands open, and samples until that shuts.
     this.tail = this.level = this.gate = this.open = 0;
     // What is played, what the room hears of it, and what it answers.
