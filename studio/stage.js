@@ -16,6 +16,8 @@ const LOOKS = {
   witchstep: { ground: ["#070b15", "#161328"], inks: ["#f0e4fc", "#66cddd", "#b8a0ff", "#ff89a3", "#83adff", "#b5ebd6", "#cf9bc5", "#efbd90"] },
   witchbreak: { ground: ["#090e11", "#172126"], inks: ["#dce6db", "#a778af", "#81e5df", "#ffc98c", "#9da9df", "#d68da9", "#99c6a3", "#e2a690"] },
   thall: { ground: ["#100e0d", "#1d1816"], inks: ["#ece2d6", "#ff7c4c", "#ffbd70", "#e06a58", "#d59a80", "#a6d9e8", "#f3e4b8", "#8fb3c4"] },
+  // No music: what sounds stands over it, as large as it can.
+  sounds: { named: true, ground: ["#0a0c10", "#161a21"], inks: ["#ffffff", "#ffd23f", "#6fd3ff", "#ff8f6b", "#9be08a", "#d0b0ff", "#ffb3cf", "#a9b8c8"] },
   breakstep: { ground: ["#0c0d0a", "#191b14"], inks: ["#f2ead0", "#ffb000", "#6fd0c0", "#e8743b", "#c9d86a", "#8fa8b8", "#f0c9a0", "#a89f8c"] },
 };
 export const look = (name) => LOOKS[name] ?? LOOKS.breakcore;
@@ -30,6 +32,8 @@ const FONT = 'ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace';
 const PAD = (w) => (w < 600 ? 10 : 20);
 /** How large its letters can be on so much room, each `wide` of its height. */
 const fit = (page, w, h, wide = 0.6) => Math.min(21, (w - 2 * PAD(w)) / (page.wide + 1) / wide, (h - 2 * PAD(w)) / page.lines.length / 1.5);
+/** How much of the stage a name has that stands over it. */
+const OVER = 0.36;
 /** Frames since something sounded its time: under nothing while it does. */
 export const gone = (s, frame) => frame - s.f - Math.max(s.n * 0.94, LEAST);
 
@@ -50,8 +54,8 @@ export class Stage {
 
   /** A section's page, its long lines broken where the letters come out largest: a telephone is narrow. */
   page(i) {
-    const { clientWidth: w, clientHeight: h } = this.canvas, key = `${i} ${w} ${h}`;
-    if (!this.pages.has(key)) this.pages.set(key, [66, 50, 38].map((wide) => page(this.score, i, wide)).reduce((a, b) => (fit(b, w, h) > fit(a, w, h) ? b : a)));
+    const { clientWidth: w, clientHeight: h } = this.canvas, room = h * (1 - (this.look.named ? OVER : 0)), key = `${i} ${w} ${h}`;
+    if (!this.pages.has(key)) this.pages.set(key, [66, 50, 38].map((wide) => page(this.score, i, wide)).reduce((a, b) => (fit(b, w, room) > fit(a, w, room) ? b : a)));
     return this.pages.get(key);
   }
 
@@ -87,19 +91,33 @@ export class Stage {
     if (t < 1 && !calm) this.paint(this.page(this.before.i), w, h, k, { light: (1 - t) ** 2, up: -t * 26 * k });
     else this.before = null;
     this.kick *= 0.8 ** quick;
+    if (this.look.named) this.name(score.sections[i].name, w, h * OVER, k, t);
     const at = this.paint(this.page(i), w, h, k, { light: t, up: (calm ? 0 : (1 - t) ** 2 * 26 + this.kick * 1.6) * k, head: score.sections[i], bar });
     this.effects(this.page(i), at, frame, trace, k, playing && !calm, quick);
     this.cost += (performance.now() - began - this.cost) * 0.05;
   }
 
+  /** What one hears, by its name, in the room over the page: in as many rows as make it largest. */
+  name(text, w, h, k, light) {
+    const { pen } = this, pad = PAD(w / k) * k, words = text.split(" ");
+    const size = (rows) => Math.min((w - 2 * pad) / Math.max(...rows.map((r) => r.length)) / 0.62, (h - pad) / rows.length / 1.2);
+    const rows = [40, 26, 18, 12].map((most) => words.reduce((all, x) => { const more = all.length ? `${all.at(-1)} ${x}` : x; return all.length && more.length > most ? [...all, x] : [...all.slice(0, -1), more]; }, [])).reduce((a, b) => (size(b) > size(a) ? b : a));
+    pen.font = `700 ${size(rows)}px ${FONT}`;
+    pen.textBaseline = "middle";
+    pen.globalAlpha = light;
+    pen.fillStyle = this.look.inks[1];
+    rows.forEach((row, i) => pen.fillText(row, pad, pad + (i + 0.5) * size(rows) * 1.2));
+    pen.globalAlpha = 1;
+  }
+
   /** The letters of a page as they are when nothing sounds. */
   paint(page, w, h, k, { light, up, head, bar }) {
-    const { pen, look: { inks } } = this;
+    const { pen, look: { inks, named } } = this, over = named ? h * OVER : 0;
     const pad = PAD(w / k) * k;
     pen.font = `100px ${FONT}`;
     // As large as the whole of it fits.
-    const size = Math.max(8, fit(page, w / k, h / k, pen.measureText("0").width / 100)) * k;
-    const at = { size, row: size * 1.5, letter: 0, x: pad, y: Math.max(pad, (h - page.lines.length * size * 1.5) / 2) + up };
+    const size = Math.max(8, fit(page, w / k, (h - over) / k, pen.measureText("0").width / 100)) * k;
+    const at = { size, row: size * 1.5, letter: 0, x: pad, y: over + Math.max(pad, (h - over - page.lines.length * size * 1.5) / 2) + up };
     pen.font = `${size}px ${FONT}`;
     at.letter = pen.measureText("0000000000").width / 10;
     pen.textBaseline = "middle";

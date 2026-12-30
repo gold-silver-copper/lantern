@@ -10,6 +10,7 @@ from the next bar. There is nothing to install and nothing is built.
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
 Every file in `songs/` is a genre: it writes a song for every number, in one of four or five kinds.
+`sounds`, the last in the menu, is no music: it has every sound there is, one at a time and by its name. Press a name to hear it again.
 
 ## The players
 

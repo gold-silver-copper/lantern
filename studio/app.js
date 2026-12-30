@@ -1,6 +1,6 @@
 // The studio: the song's text, what of it sounds, and the buttons.
 
-import { SONGS } from "../songs/index.js";
+import { MENU } from "../songs/index.js";
 import { Host } from "./host.js";
 import { wav } from "../engine/wav.js";
 import { RATE, barOf } from "../engine/bars.js";
@@ -29,7 +29,7 @@ try {
   if (!/^\d+(x\d+)*$/.test(kept?.number)) kept = null;
 } catch { /* (Who lets nothing be stored keeps it for as long as the page is there.) */ }
 /** What is looked at; and which of the texts it is that is heard. */
-let at = { name: SONGS[0].file, number: 1, tab: "song" }, heard = "";
+let at = { name: MENU[0].file, number: 1, tab: "song" }, heard = "";
 let score = null;
 let places = [];
 
@@ -151,7 +151,7 @@ async function fetched(which) {
   if (origin(song).from === now.from) originals.set(song, text);
 }
 
-const breeds = (name) => SONGS.find((s) => s.file === name).breeds;
+const breeds = (name) => MENU.find((s) => s.file === name).breeds;
 const many = (number) => String(number).split("x");
 /**
  * The number of the child of what is kept and what is looked at, if they can have one: the first gives the body, so
@@ -259,7 +259,7 @@ for (const b of by("tabs").children) b.onclick = () => turn(b.dataset.tab);
 /** The song that the address asks for, or the first there is. */
 const addressed = () => {
   const [, name, number] = /^#([\w-]+)(?:\/(\d{1,6}(?:x\d{1,6})*))?$/.exec(location.hash) ?? [];
-  return SONGS.some((s) => s.file === name) ? [name, number?.includes("x") ? number : Number(number) || 1] : [SONGS[0].file, 1];
+  return MENU.some((s) => s.file === name) ? [name, number?.includes("x") ? number : Number(number) || 1] : [MENU[0].file, 1];
 };
 addEventListener("hashchange", () => go(...addressed()));
 const next = () => go(at.name, Number(many(at.number)[0]) + 1);
@@ -357,7 +357,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyN") { e.preventDefault(); next(); }
 });
 
-for (const { file } of SONGS) {
+for (const { file } of MENU) {
   const b = Object.assign(document.createElement("button"), { type: "button", textContent: file.replaceAll("-", " ") });
   b.dataset.name = file;
   b.onclick = () => go(file, file === at.name ? at.number : 1);
@@ -387,10 +387,13 @@ function show(s) {
   const all = many(at.number), parents = all.length > 1 ? [all.slice(0, -1).join("x"), all.at(-1)] : [];
   by("about").replaceChildren(...parents.flatMap((n, i) => [Object.assign(document.createElement("a"), { href: `#${at.name}/${n}`, textContent: n, title: "one of its parents" }), i ? ", " : " × "]),
     `${s.kind || at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.at.at(-1) / RATE)}`);
+  // (A page of sounds has many: they stand in rows, each with its whole name.)
+  const { named } = look(at.name);
+  by("form").classList.toggle("named", !!named);
   by("form").replaceChildren(...s.sections.map((x) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: x.name || `${x.bar + 1}`, title: `${x.name} (bar ${x.bar + 1})` });
     b.style.setProperty("--heat", x.heat);
-    b.style.flexGrow = x.bars;
+    b.style.flexGrow = named ? 0 : x.bars;
     b.onclick = () => { if (host.out) open(heard, { bar: x.bar }); };
     return b;
   }));
