@@ -226,9 +226,11 @@ export function life(rand) {
   const env = { hum: tune, roots, bass, tick, knock: begins("talk", () => beaten(tune, k.knock)) }, written = begins("back", () => c.back ?? null), kit = begins("kit", () => c.kit);
   // (It is judged as what it is.)
   const as = written ? { ...k, much: Math.min(k.much, tune.events.length / 16), ticks: tick.events.length / 16, counts: Math.min(k.counts, tick.events.filter((e) => e.at % (1 / 2) === 0).length / 32) } : k;
-  // How it asks and how it comes home: whatever suits it where it sounds. A written character closes on the nearest note of its last chord.
-  const last = roots.events.at(-1).degree, homes = c.low ? [mod(onto(tune.events.at(-1).degree, [last, last + 2, last + 4]) - 1, 7) + 1] : [1, 5], starts = (x) => (c.starts ? ["starts", x, c.starts] : x);
-  const asks = [2, 4, 5, 7].flatMap((x) => homes.map((home) => starts(["ends", ["ends", "hum", 24, x], 4, home]))), sour = rubs(roots, scale);
+  // How it asks and how it comes home: whatever suits it where it sounds. A written character closes on the nearest note of the chord that its last word is mostly over;
+  // that may begin in the third bar, if the words are long, and then the question ends in the first.
+  const word = tune.events.at(-1), ends = Math.floor(word.at / 4) + 1, last = roots.events[Math.min(3, Math.floor((word.at + word.dur / 2 + (c.starts ?? 0)) / 4))].degree;
+  const homes = c.low ? [mod(onto(word.degree, [last, last + 2, last + 4]) - 1, 7) + 1] : [1, 5], starts = (x) => (c.starts ? ["starts", x, c.starts] : x);
+  const asks = [2, 4, 5, 7].flatMap((x) => homes.map((home) => starts(["ends", ["ends", "hum", ends === 4 ? 24 : 13, x], ends, home]))), sour = rubs(roots, scale);
   const term = best(asks.length, (i) => asks[i], (x) => JUDGES.tune(made(x, { env, moves: TRAP }), { hum, sour, kind: as }) + rand());
   const five = band(growing(rand), {
     env, about: { hum, scale, kind: as }, leans: k.leans,

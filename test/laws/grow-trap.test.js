@@ -212,14 +212,18 @@ test("every chord of a written character stands, and its riff has no tritone in 
   }
 });
 
-test("a written character's hook closes on a note of its last chord, somebody else answers it, and its 808 holds nothing under 35 Hz", () => {
+test("a written character's hook closes on a note of the chord it is over, somebody else answers it, and its 808 holds nothing under 35 Hz", () => {
+  const faults = [];
   for (const [i, song] of LIVES.entries()) {
     if (!song.c.low) continue;
     // (Who begins before the one has the first note of the next round at the end.)
-    const [first] = became(song, "tune"), root = standing(became(song, "way")[0].line, readKey(`c ${song.mode}`).scale).events.at(-1).degree, end = first.line.events.filter((e) => e.at < 16 + Math.min(0, song.c.starts ?? 0)).at(-1);
-    assert.ok([0, 2, 4].some((x) => (((end.degree - root - x) % 7) + 7) % 7 === 0), `song ${i + 1}, ${song.c.name}: ${end.degree} over ${root}`);
+    const what = `${i + 1}, ${song.c.name}`, [first] = became(song, "tune"), end = first.line.events.filter((e) => e.at < 16 + Math.min(0, song.c.starts ?? 0)).at(-1);
+    const root = standing(became(song, "way")[0].line, readKey(`c ${song.mode}`).scale).events[Math.min(3, Math.floor((end.at + end.dur / 2) / 4))].degree;
+    if (![0, 2, 4].some((x) => (((end.degree - root - x) % 7) + 7) % 7 === 0)) faults.push(`${what}: ${end.degree} at ${end.at} over ${root}`);
     const made = write(trap, `trap/${i + 1}`), { events, players, perBeat } = perform(made), [hook, other] = ["hook", "other"].map((who) => asked.get(made.players[who].make).name);
-    assert.notEqual(hook, other, `song ${i + 1}: he answers himself`);
-    for (const e of events) if (players[e.p] === "low" && e.n > 2.6 * perBeat) assert.ok(e.midi >= 26, `song ${i + 1}: ${e.midi} at ${(e.f / 48000).toFixed(1)} s`);
+    if (hook === other) faults.push(`${what}: he answers himself`);
+    const low = events.find((e) => players[e.p] === "low" && e.n > 2.6 * perBeat && e.midi < 26);
+    if (low) faults.push(`${what}: ${low.midi} held at ${(low.f / 48000).toFixed(1)} s`);
   }
+  assert.equal(faults.length, 0, `${faults.length}: ${faults.join("; ")}`);
 });
