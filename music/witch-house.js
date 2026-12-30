@@ -289,6 +289,16 @@ export const spell = (rand) => best(60, () => {
 /** A passing clash can hide behind a drum; one that lasts half a beat cannot. */
 const heldWith = (e, line) => line.filter((x) => Math.min(e.at + e.dur, x.at + x.dur) - Math.max(e.at, x.at) >= 1 / 2);
 
+/** A remembered note can go down to the next chord tone below the tune, or keep quiet. */
+function belowTune(e, against, chord, key, octave, low, clear) {
+  const below = Math.min(...against) - 3;
+  for (let degree = e.degree + 7 * (e.oct ?? 0); pitch(key, degree, octave) >= low; degree--) {
+    const p = pitch(key, degree, octave);
+    if (p <= below && chord.some((d) => (d - degree) % 7 === 0) && clear(p)) return { ...e, degree, oct: 0 };
+  }
+  return null;
+}
+
 /** A second tune may change octave or keep quiet. The viola remembering the seed can take a lower chord note. */
 export function apartFrom(line, tune, way, key, octave, [low, high], remembers) {
   return line.map((e) => {
@@ -303,12 +313,7 @@ export function apartFrom(line, tune, way, key, octave, [low, high], remembers) 
       }
       return null;
     }
-    const { chord } = soundsAt(way, e.at), below = Math.min(...against) - 3;
-    for (let degree = e.degree + 7 * (e.oct ?? 0); pitch(key, degree, octave) >= low; degree--) {
-      const p = pitch(key, degree, octave);
-      if (p <= below && chord.some((d) => (d - degree) % 7 === 0) && clear(p)) return { ...e, degree, oct: 0 };
-    }
-    return null;
+    return belowTune(e, against, soundsAt(way, e.at).chord, key, octave, low, clear);
   });
 }
 
@@ -344,4 +349,19 @@ export function roomFor(way, lines, scale) {
     return { ...e, chord: [root, root + 7] };
   };
   return phrase(way.events.flatMap(choose), way.len);
+}
+
+/** Only the chord actually played can carry a tritone between the two strings. */
+export function remembered(line, tune, way, key, octave, low) {
+  return line.map((e) => {
+    const notes = heldWith(e, tune), chords = heldWith(e, way.events);
+    const has = (c, p) => c.chord.some((d) => (pitch(key, d, octave) - p) % 12 === 0);
+    const clear = (p) => notes.every((x) => {
+      const distance = Math.abs(p - x.midi);
+      if (distance % 12 !== 6 || Math.min(e.at + e.dur, x.at + x.dur) - Math.max(e.at, x.at) < 1) return ![1, 2, 13].includes(distance);
+      return way.events.every((c) => Math.min(e.at + e.dur, x.at + x.dur, c.at + c.dur) <= Math.max(e.at, x.at, c.at) || (has(c, p) && has(c, x.midi)));
+    });
+    if (clear(pitch(key, e.degree, octave + (e.oct ?? 0)))) return e;
+    return belowTune(e, notes.map((x) => x.midi), soundsAt(way, e.at).chord, key, octave, low, (p) => clear(p) && chords.every((c) => has(c, p)));
+  });
 }

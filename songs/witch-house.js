@@ -6,7 +6,7 @@ import { rows } from "../music/counterpoint.js";
 import { pitch } from "../music/song.js";
 import { air, every, ground, journey, long, omen } from "../music/old.js";
 import { seated } from "../music/living.js";
-import { apartFrom, backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, roomFor, spell, words } from "../music/witch-house.js";
+import { apartFrom, backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, remembered, roomFor, spell, words } from "../music/witch-house.js";
 import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";
 import { bell, cello, choir, churchbell, clean, drums, epiano, flute, guitar, haze, horn, lead, musicbox, organ, piano, pluck, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, tubular, viola, voice, witch } from "../players/index.js";
@@ -222,8 +222,8 @@ function arranged(scene, c, key, players, home) {
     if (out[name]) out[name] = seated(out[name], key, players[name], range);
   }
   const lead = ["hook", "doors", "guest"].find((name) => out[name]);
+  const tune = lead && out[lead].loop(beats).events.map((e) => ({ ...e, midi: pitch(own, e.degree, players[lead].octave + (e.oct ?? 0)) }));
   if (lead) {
-    const tune = out[lead].loop(beats).events.map((e) => ({ ...e, midi: pitch(own, e.degree, players[lead].octave + (e.oct ?? 0)) }));
     for (const name of ["other", "born", "hum", "she"]) {
       if (out[name]) out[name] = apartFrom(out[name].loop(beats), tune, over, own, players[name].octave, REACH[name], name === "other");
     }
@@ -231,6 +231,7 @@ function arranged(scene, c, key, players, home) {
   const lines = [...Object.keys(REACH), "guest"].map((name) => out[name]).filter(Boolean);
   const way = home ?? roomFor(over, lines, own.scale), chord = (e) => soundsAt(way, e.at).chord;
   out.over = way;
+  if (tune && out.other) out.other = remembered(out.other, tune, way, own, players.other.octave, REACH.other[0]);
   const across = (line) => {
     const all = line.loop(beats);
     return way.events.length === scene.bars ? all : join(way.events.map((e) => all.slice(e.at, e.at.plus(e.dur))));

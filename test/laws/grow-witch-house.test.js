@@ -205,7 +205,22 @@ test("a hundred songs end in a hundred places, and none is too long or too short
 
 test("no two players hold a semitone or minor ninth, and the viola keeps clear of the tune", () => {
   const wrong = [];
-  for (const { n, score: { sections, players, events, at } } of SONGS) {
+  const pennants = write(witchHouse, "witch-house/212");
+  for (const { n, sections: parts, score: { sections, players, events, at, key } } of [...SONGS, { n: 212, sections: [...pennants.form()], score: perform(pennants) }]) {
+    const { scale } = readKey(key);
+    for (const s of parts) {
+      const tune = s.hook ?? s.doors ?? s.guest;
+      if (!tune || !s.other) continue;
+      const step = (d) => scale[((d - 1) % 7 + 7) % 7];
+      for (const a of tune.loop(4 * s.bars).events) for (const b of s.other.events) {
+        const from = Math.max(a.at, b.at), to = Math.min(a.at + a.dur, b.at + b.dur);
+        if (to - from < 1 || Math.abs(step(a.degree) - step(b.degree)) !== 6) continue;
+        for (const c of s.over.events) {
+          if (Math.min(to, c.at + c.dur) <= Math.max(from, c.at)) continue;
+          if (![a, b].every((e) => c.chord.some((d) => step(d) === step(e.degree)))) wrong.push(`song ${n}, ${key}, ${s.name}, beat ${from + 1}: ${a.degree} against other ${b.degree} over ${c.chord.join("+")}`);
+        }
+      }
+    }
     const held = events.filter((e) => e.midi !== undefined);
     for (const [i, a] of held.entries()) {
       for (let j = i + 1; j < held.length && held[j].f < a.f + a.n; j++) {
