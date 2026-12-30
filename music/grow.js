@@ -186,6 +186,9 @@ export function singable(x) {
   return -0.4 * Math.max(0, wide - 10) - 3 * leaps - 3 * Math.max(0, 0.3 - much) - 2 * Math.max(0, much - 2.2) + 0.15 * Math.min(6, new Set(d).size) - 0.1 * Math.max(0, Math.abs(d.reduce((a, b) => a + b, 0) / d.length - 5) - 3);
 }
 
+/** By how much a song likes the rule better that is its alone, when that leads. */
+export const LEADS = 2;
+
 /**
  * A line and what becomes of it in `many` steps: `[{ term, line, by, rule, step, far }]`, `by` the
  * name of the rule that did it, `step` how unlike it is to the one before, `far` to the first.
@@ -196,16 +199,18 @@ export function singable(x) {
  * used, may be one for several voices: what one has done the others are the likelier to do.
  * So may `learnt`, the rules that were born: hand it to another life, or to the same voice's
  * after the turning point, and that begins with what this one found out. What is `quiet` is only tried, and not
- * written in the song's book.
+ * written in the song's book. A rule that is this song's alone (a child's, `kin: "own"`) is thought of
+ * first at step `leads`, and done unless it is bad.
  */
-export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, falls = Infinity, most = 18, tries = 28, habits = new Map(), learnt = [], quiet = false }) {
+export function grown(rand, start, { env, way = null, moves = MOVES, rules = RULES, many = 6, near = [0.08, 0.45], reach = 0.75, good = singable, apart = unlike, falls = Infinity, most = 18, tries = 28, habits = new Map(), learnt = [], quiet = false, leads = 1 }) {
   const ctx = { env, way, moves }, known = new Map(), first = made(start, ctx, known), life = [{ term: start, line: first, by: null, step: 0, far: 0 }];
   for (let k = 1; k < many; k++) {
     const last = life.at(-1), wants = (reach * k) / (many - 1), was = good(last.line, ctx);
     const all = [...rules, ...learnt];
+    const mine = k === leads && rules.find((r) => r.kin === "own");
     let best = null;
     for (let i = 0; i < tries && all.length; i++) {
-      const rule = rand.pick(all), term = rewritten(rand, last.term, rule, moves);
+      const rule = mine && 2 * i < tries ? mine : rand.pick(all), term = rewritten(rand, last.term, rule, moves);
       if (!term || size(term) > most) continue;
       const line = made(term, ctx, known), step = apart(line, last.line);
       if (step < near[0] || step > near[1]) continue;
@@ -213,7 +218,7 @@ export function grown(rand, start, { env, way = null, moves = MOVES, rules = RUL
       const does = good(line, ctx);
       if (does < was - falls) continue;
       const far = apart(line, first), been = life.slice(0, -1).some((x) => apart(x.line, line) < 0.05);
-      const score = does - 3 * Math.abs(far - wants) - 0.03 * size(term) - (been ? 1.5 : 0) + 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)) + 0.4 * ((rule.weight ?? 1) - 1) + 0.3 * rand();
+      const score = does - 3 * Math.abs(far - wants) - 0.03 * size(term) - (been ? 1.5 : 0) + 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)) + 0.4 * ((rule.weight ?? 1) - 1) + 0.3 * rand() + (mine && rule === mine ? LEADS : 0);
       if (!best || score > best.score) best = { score, term, line, by: rule, step, far };
     }
     // (Nothing near enough was found: it stays as it is, and tries again from there.)

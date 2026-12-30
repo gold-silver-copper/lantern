@@ -54,10 +54,10 @@ export function inherited(first, second, rand) {
     for (const r of own.listed) if (mine.length < FEWEST) take([r], own);
     rules.set(voice, mine);
   }
-  // The one that nobody else has. It is the tune's if it can be: that is what one knows a song by.
+  // The one that nobody else has. It is the tune's if it can be, for that is what one knows a song by; and if that goes by others after a turn, it is one of those.
   const whole = (song, voice) => { const { used, listed } = left(song, voice), can = (all) => all.filter((r) => r.from === "?x" && Array.isArray(r.to)); return can(used).length ? can(used) : can(listed); };
-  const voices = [...rules.keys()], kept = voices.filter((v) => !theirs.has(v)), pairs = (all) => rand.shuffle(all.flatMap((voice) => whole(first, voice).flatMap((a) => whole(second, voice).filter((b) => b.name !== a.name).map((b) => ({ voice, a, b })))));
-  const pair = pairs(kept)[0] ?? pairs(voices)[0];
+  const voices = [...rules.keys()], tune = voices.findLast((v) => /\btune\b/.test(v)), pairs = (all) => rand.shuffle(all.flatMap((voice) => whole(first, voice).flatMap((a) => whole(second, voice).filter((b) => b.name !== a.name).map((b) => ({ voice, a, b })))));
+  const pair = pairs(tune ? [tune] : [])[0] ?? pairs(voices)[0];
   if (pair) {
     const { voice, a, b } = pair, to = bent(rand, within(b.to, a.to));
     rules.get(voice).push({ name: `${a.name} and ${b.name}`, from: "?x", to, weight: 3, kin: "own", of: "own" });
