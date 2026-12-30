@@ -48,7 +48,7 @@ const MUCH = { hook: 0.12, verse: 0.16, all: 0.2, climb: 0.1, rush: [0.2, 0.24, 
 const KINDS = {
   // Cold: a bell, a flat second, much air.
   atlanta: {
-    keeps: "sub", borrows: true, arc: { song: ["first hook verse hook falls eases turned gathers ends", "first hook verse falls again eases turned gathers ends", "first hook verse4 hook verse turned trade falls again eases ends"] },
+    keeps: "sub", borrows: true, arc: { song: ["first hook verse hook falls eases turned gathers ends", "first hook falls eases turned gathers eases ends", "first hook verse turned trade falls eases gathers ends"] },
     bpm: [134, 146], keys: ["phrygian", "harmonic", "minor"], swing: [0.5, 0.53, 0.56], drive: 2.2, ring: [0.9, 1.7], words: ["yeah", "ay", "what"],
     middle: 5, much: 0.8, air: 0.35, ticks: 2.6, counts: 0.7, knock: "rim", tick: ["x-x-x-x-", "x-x-x-xo"], shape: [0, 2, 4],
     hum: { longs: [1 / 2, 3 / 4, 1, 3 / 2], strokes: [3, 4, 4], off: 1 }, ways: ["1 1 6 5", "1 2 1 7", "1 4 6 5", "6 6 1 1"], low: { busy: 0.4, slide: 0.12, leaves: 0.7 },
@@ -58,7 +58,7 @@ const KINDS = {
   },
   // Bright and torn: a chant over a wall, everything in the red.
   rage: {
-    keeps: "clap", arc: { song: ["first hook verse4 hook falls again eases turned gathers eases again ends", "first hook verse4 falls eases trade again turned gathers eases again ends", "first hook verse4 hook verse4 turned trade falls again eases gathers ends"] },
+    keeps: "clap", arc: { song: ["first hook verse4 hook falls eases turned gathers eases again ends", "first hook verse falls eases trade turned gather again eases again ends", "first hook verse4 hook verse turned trade falls eases gathers ends"] },
     bpm: [150, 160], keys: ["minor", "major", "lydian"], swing: [0.5], drive: 4.6, ring: [0.8, 1.2], grit: 1.7, words: ["what", "go", "yeah"], other: 0.75, box: { chance: 0.4, grit: [-0.3, 0, 0.4, 1] },
     middle: 5, much: 1.25, air: 0.12, ticks: 4, counts: 0.8, knock: "perc", tick: ["xoxoxoxo", "xoxxxoxo"], shape: [0, 2, 4],
     hum: { longs: [1 / 2, 1 / 2, 3 / 4, 1], strokes: [4, 5, 5], off: 2 }, ways: ["6 7 1 1", "1 6 3 7", "4 5 6 1", "1 1 6 7", "6 1 7 1"], low: { busy: 0.75, slide: 0.05, leaves: 0.2 },
@@ -69,7 +69,7 @@ const KINDS = {
   },
   // The 808 is the singer: it slides, the hats go in threes, the second clap is late.
   drill: {
-    keeps: "hats", borrows: true, arc: { song: ["first verse hook verse hook falls eases turned gathers ends", "first hook verse falls again eases turned gathers ends", "first verse hook feet4 trade falls again eases turned gathers ends"], eases: ["verse", "float", "float4 verse"] },
+    keeps: "hats", borrows: true, arc: { song: ["first verse hook verse hook falls eases turned gathers ends", "first hook verse falls eases turned gathers eases ends", "first verse hook trade falls eases turned gathers ends", "first hook falls eases turned gathers ends"], eases: ["verse", "float", "float4 verse"], ends: ["handed", "float4 handed", "verse4 handed"] },
     bpm: [140, 145], keys: ["minor", "harmonic", "phrygian"], swing: [0.5], drive: 2.6, ring: [1.3, 2], words: ["ay", "uh", "bow"], limp: true,
     middle: 5, much: 0.7, air: 0.35, ticks: 2, counts: 0.3, knock: "perc", tick: ["x--x--x-", "x--x--xo"], shape: [0, 2, 4],
     hum: { longs: [1 / 2, 1, 1, 3 / 2], strokes: [3, 3, 4], off: 1 }, ways: ["1 1 6 5", "1 6 4 5", "1 5 6 4", "6 5 1 1", "1 2 1 5"], low: { busy: 0.6, slide: 0.45, leaves: 0.2 },
@@ -80,7 +80,7 @@ const KINDS = {
   },
   // A cowbell off a worn cassette, and the cassette.
   phonk: {
-    keeps: "sub", arc: { song: ["first8 hook verse4 hook falls eases half gathers ends", "first hook falls again eases half trade again handed", "first8 hook feet half trade falls again float4 handed"] },
+    keeps: "sub", arc: { song: ["first hook verse4 hook falls eases half gathers ends", "first hook falls eases half gathers ends", "first hook feet half trade falls eases gather again handed", "first hook verse half falls eases gathers ends"] },
     bpm: [126, 136], keys: ["minor", "phrygian"], swing: [0.56, 0.6], drive: 6, ring: [0.8, 1.2], grit: 1.7, words: ["hey", "yo"], tape: true, other: 1.12,
     middle: 4, much: 1.35, air: 0.08, ticks: 2.6, counts: 0.7, knock: "rim", tick: ["x-o-x-o-", "x-x-x-x-"], shape: [0, 2, 4],
     hum: { longs: [1 / 2, 1 / 2, 3 / 4, 1], strokes: [4, 5, 5], off: 2 }, ways: ["1 1 6 7", "1 1 4 5", "1 2 1 1", "1 1 1 1"], low: { busy: 0.6, slide: 0.1, leaves: 0.3 },
@@ -91,7 +91,7 @@ const KINDS = {
   },
   // A lullaby in a big room; the 808 is held, and takes its time to fall.
   plugg: {
-    keeps: "last", borrows: true, arc: { song: ["first8 hook verse hook half falls again eases ends", "first8 hook verse4 half trade falls eases gathers ends", "first hook float4 hook verse falls half gathers ends"] },
+    keeps: "last", borrows: true, arc: { song: ["first hook verse hook half falls eases gathers ends", "first hook verse4 half trade falls eases gathers ends", "first hook feet4 hook falls half gathers ends"] },
     bpm: [128, 140], keys: ["minor", "dorian", "major"], swing: [0.54, 0.57], drive: 1.7, ring: [1.8, 2.6], other: 0.84, box: { chance: 1 / 3, grit: [-0.6, -0.3] },
     middle: 5, much: 0.65, air: 0.4, ticks: 2, counts: 0.7, knock: "snap", tick: ["x-x-x-x-", "x-x-x---"], shape: [0, 2, 4, 6],
     hum: { longs: [1 / 2, 3 / 4, 1, 1], strokes: [3, 3, 4], off: 1 }, ways: ["6 5 1 1", "4 5 1 6", "1 4 6 5", "6 7 1 3", "4 3 6 1"], low: { busy: 0.15, slide: 0.25, leaves: 0.4 },
@@ -155,7 +155,9 @@ export function life(rand) {
 /** What a song will not have until its greatest place, and its scenes with their bars: somewhat over two minutes. */
 export function arc(rand, k, bpm) {
   const keeps = [k.keeps, ...(k.keeps !== "last" && rand.chance(0.4) ? ["last"] : [])], long = (order) => order.reduce((s, x) => s + (Number(/\d+$/.exec(x)[0]) * 240) / bpm / (PACE[sceneOf(x)] ?? 1), 0);
-  const ways = Array.from({ length: 40 }, () => said(rand, { ...ARC, ...k.arc }, "song"));
+  // (Nothing that is told after the greatest place is told there twice, and nobody asks and answers twice in a song.)
+  const fresh = (order) => { const all = order.map(sceneOf), after = all.slice(all.indexOf("great")), once = (x, some) => some.indexOf(x) === some.lastIndexOf(x); return ["verse", "feet", "float", "gather"].every((x) => once(x, after)) && once("trade", all); };
+  const ways = Array.from({ length: 80 }, () => said(rand, { ...ARC, ...k.arc }, "song")).filter(fresh);
   return { keeps, order: ways.find((x) => long(x) > 132 && long(x) < 172) ?? best(ways.length, (i) => ways[i], (x) => -Math.abs(long(x) - 152)) };
 }
 
@@ -187,6 +189,8 @@ export default function trap(rand) {
     return join(line(now).filter((e) => e.at < 15 || e.hit === "kick").and(join(rest(15), hits({ snare: "o-x-" }))), line(then).take(12), stack(hits({ kick: "X---------------" }), beaten(then.tune.skip(12).fast(2).loop(4), "snare")));
   };
   const crossing = ({ hats, talk }) => [crossed(hats), talk];
+  // (Till the greatest place a hat only counts: whatever it can say more is kept for that.)
+  const counting = ({ hats }) => [hats.filter((e) => e.at % (1 / 2) === 0 && e.dur >= 1 / 4)];
   /** The 808 has the tune, and slides from each note of it to the next. */
   const sings = ({ tune }) => TRAP.quotes.make(null, notes`1:4 | 1:4 | 1:4 | 1:4`, tune, 1234);
   const cry = k.words ? notes(`1:1@${chance.pick(k.words)}`) : notes`8:1>-5`;
@@ -202,11 +206,12 @@ export default function trap(rand) {
 
   /** Each scene: how many bars it has, how often it has been, and whether it comes after the greatest. */
   const SCENES = {
-    // The three notes, and nobody else; if they are said twice, chords come under them.
-    first: (bars) => ({ name: "three notes", heat: 0.4, over: seed.way, hook: seed.tune.means("aches"), ...(bars > 4 && { bed: join(rest(16), seed.way) }) }),
+    // The three notes, and nobody else.
+    first: () => ({ name: "three notes", heat: 0.4, over: seed.way, hook: seed.tune.means("aches") }),
+    // Small: feet, hands, a hat that counts, and no chord under it. The second time somebody knocks.
     hook: (bars, times) => {
-      const [past, now] = times ? grown : [seed, grown[0]], [line, way] = bars > 4 ? [join(past.tune, now.tune), join(past.way, now.way)] : [now.tune, now.way];
-      return { heat: 0.86, over: way, hook: line.means("sings"), low: now.low, bed: times || bars < 8 ? way : join(rest(16), now.way), drums: beat(now), ...(times && { other: recalls(now.tune, past.tune) }), air: hits({ boom: "x" }, 4 * bars) };
+      const [past, now] = times ? grown : [seed, grown[0]];
+      return { heat: 0.78, over: join(past.way, now.way), hook: join(past.tune, now.tune).means("sings"), low: now.low, drums: beat(now, now, (x) => [...counting(x), ...(times ? [x.talk] : [])]) };
     },
     // An 808 that says only what it must, one hat, and a dry voice. In drill the 808 has the tune.
     verse: (bars, times, late) => {
@@ -233,15 +238,15 @@ export default function trap(rand) {
       const now = late ? home : grown[1];
       return { name: "word by word", heat: 0.78, over: now.way, hook: gathered(now.tune, 4 * bars).means("speaks"), low: join(rest(16), now.low), drums: join(rest(8), now.hats.take(8), stack(kicked(now.low), clap.loop(16), now.hats)), air: join(rest(24), hits({ rise: "x" }, 8)) };
     },
-    // It forgets itself; the hands stop first, then the feet, and the last chord leans.
+    // It forgets itself; the hands stop first, then the feet. In the last two bars there are chords, as if it all came now, and the last of them leans.
     apart: (bars) => {
       const now = grown[1], long = 4 * bars, way = k.borrows ? join(now.way.loop(long - 4), now.way.slice(12, 14), leaning()) : now.way.loop(long);
-      return { name: "taken apart", heat: 0.72, over: way, hook: dissolved(now.tune, long).means("aches"), bed: way.take(long - 1).lasting(long), low: join(now.low.loop(long / 2), rest(long / 2)), drums: join(beat(now, now, ({ hats }) => [hats]).take(long / 2), clap.loop(long / 4), rest(long / 4)), air: join(rest(long - 16), hits({ rise: "x" }, 14), rest(2)), sweep: { bed: [1, 0.4], hook: [1, 0.7] } };
+      return { name: "taken apart", heat: 0.72, over: way, hook: dissolved(now.tune, long).means("aches"), bed: join(rest(long - 8), way.slice(long - 8, long - 1), rest(1)), low: join(now.low.loop(long / 2), rest(long / 2)), drums: join(beat(now, now, counting).take(long / 2), clap.loop(long / 4), rest(long / 4)), air: join(rest(long - 16), hits({ rise: "x" }, 14), rest(2)), sweep: { bed: [1, 0.4], hook: [1, 0.7] } };
     },
     // (Rooms ring for a while. What hurts begins after that.)
     nothing: () => ({ heat: 0.6, over: home.way, word: join(rest(7), cry) }),
-    // First on the beat the song was born with, then on what became of it.
-    great: () => ({ name: "all of it", heat: 1, over: home.way, hook: join(whole, highest).means("sings"), low: join(seed.low, home.low), bed: home.way, drums: beat(seed, home, crossing).and(hits({ crash: "x" })), air: hits({ boom: "x", fall: "x" }, 32) }),
+    // First on the beat the song was born with, then on what became of it. There are chords, somebody sings over the tune, and the second time another breaks them.
+    great: () => ({ name: "all of it", heat: 1, over: home.way, hook: join(whole, highest).means("sings"), low: join(seed.low, home.low), bed: home.way, far: under(home.way.map(({ chord, ...e }) => ({ ...e, degree: chord.at(-1) })), 8).octave(2).means("sings"), other: join(rest(16), home.way.arp(k.much > 1 ? 1 / 4 : 1 / 2, [0, 1, 2, 1]).loud(0.8).means("speaks")), drums: beat(seed, home, crossing).and(hits({ crash: "x" })), air: hits({ boom: "x", fall: "x" }, 32) }),
     // And with it what it was on the other side; the next time that has the tune's place, and the tune is with it; and a third time it is told from its beginning to its height.
     again: (bars, times) => {
       const there = under(together(whole, wild.tune, scale), Math.min(cap, 12));
@@ -266,12 +271,13 @@ export default function trap(rand) {
   /** What a scene is without what the song keeps back. */
   const WITHOUT = {
     // An 808 as one hears it from the street: nothing under some 60 Hz, neither of it nor of the feet.
+    // (A line that is shorter than the chords goes round first: the second time it is over others.)
     sub: ({ low, drums, air, over, ...s }) => {
       const lifted = ({ bend, ...e }) => {
         const root = e.over ? chordAt(over, e.at)[0] : 1, midi = pitch(readKey(s.key ?? key), e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0));
-        return { ...e, oct: (e.oct ?? 0) + Math.max(0, Math.ceil((37 - midi) / 12)) };
+        return { ...e, vel: e.vel * 0.7, oct: (e.oct ?? 0) + Math.max(0, Math.ceil((37 - midi) / 12)) };
       };
-      return { ...s, over, ...(low && { low: low.map(lifted) }), ...(drums && { drums: drums.map((e) => (e.hit === "kick" ? { ...e, vel: e.vel * 0.7, rate: 1.7 } : e)) }), ...(air && { air: air.without("boom") }) };
+      return { ...s, over, ...(low && { low: low.loop(4 * s.bars).map(lifted) }), ...(drums && { drums: drums.map((e) => (e.hit === "kick" ? { ...e, vel: e.vel * 0.7, rate: 1.7 } : e)) }), ...(air && { air: air.without("boom") }) };
     },
     hats: (s) => (s.drums ? { ...s, drums: s.drums.without("hat", "open") } : s),
     clap: (s) => (s.drums ? { ...s, name: s.name === "hook" ? "hook, no clap" : s.name, drums: s.drums.map((e) => (e.hit === "clap" || e.hit === "snare" ? { ...e, hit: "snap" } : e)) } : s),

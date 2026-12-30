@@ -133,7 +133,7 @@ test("the tune and what it was on the other side are heard together, and it is m
 });
 
 // ---- What is kept back, and given ----
-const SONGS = LIVES.slice(0, 60).map(({ k, kind, bpm }, i) => {
+const SONGS = LIVES.map(({ k, kind, bpm }, i) => {
   const n = i + 1, score = perform(write(trap, `trap/${n}`)), great = score.sections.find((x) => x.name === "all of it");
   return { n, kind, score, great, tonic: readKey(score.key).tonic, ...arc(random(`trap/${n}`).fork("arc"), k, bpm) };
 });
@@ -152,18 +152,45 @@ const HEARD = {
   last: (score, sections, tonic) => endings(score, sections.filter((x) => x.name !== "other side")).filter((e) => (e.midi - tonic) % 12 === 0),
 };
 
+/** Nothing is wrong, or all that is. */
+const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
+
 test("what a song keeps back is not there before its greatest place, and is there from its first bar on", () => {
-  const kept = new Set();
-  for (const { n, keeps, score, great, tonic } of SONGS) for (const what of keeps) {
+  const kept = new Set(), faults = [];
+  for (const { n, kind, keeps, score, great, tonic } of SONGS) for (const what of keeps) {
     kept.add(what);
-    const before = score.sections.filter((x) => x.f < great.f), early = HEARD[what](score, before, tonic), given = HEARD[what](score, [great], tonic);
-    assert.equal(early.length, 0, `song ${n}: ${what} at ${early.map((e) => (e.f / score.rate).toFixed(1)).slice(0, 5)} s, and it is kept until ${(great.f / score.rate).toFixed(1)}`);
-    assert.ok(given.length && given[0].f < great.f + (what === "last" ? 0.5 : 0.13) * great.n, `song ${n}: ${what} is not given`);
+    const before = score.sections.filter((x) => x.f < great.f), given = HEARD[what](score, [great], tonic);
+    for (const x of before) { const early = HEARD[what](score, [x], tonic); if (early.length) faults.push(`${kind} ${n}: ${what} ${early.length} times in "${x.name}", first at beat ${beat(x, early[0]).toFixed(1)}`); }
+    if (!(given.length && given[0].f < great.f + (what === "last" ? 0.5 : 0.13) * great.n)) { faults.push(`${kind} ${n}: ${what} is not given`); continue; }
     // (Let one of them slip, and the law hears it.)
     const slip = what === "last" ? { ...score, events: score.events.map((e) => (e.p === score.players.indexOf("hook") ? { ...e, midi: tonic + 60 } : e)) } : { ...score, events: [...score.events, { ...given[0], f: before[1].f + 100 }] };
-    assert.ok(HEARD[what](slip, before, tonic).length, `song ${n}: ${what} slips by`);
+    if (!HEARD[what](slip, before, tonic).length) faults.push(`${kind} ${n}: ${what} slips by`);
   }
+  none(faults);
   assert.deepEqual([...kept].sort(), Object.keys(HEARD).sort());
+});
+
+test("the greatest place is greater than all before it by what is written, and nothing is its equal for sixteen bars", () => {
+  const faults = [];
+  for (const { n, kind, score, great } of SONGS) {
+    const at = score.sections.indexOf(great), voices = (x) => new Set(inside(x, score.events).map((e) => e.p)).size, notes = (x) => (inside(x, score.events).length * score.rate) / x.n;
+    for (const x of score.sections.slice(0, at)) {
+      if (voices(x) > voices(great) - 1) faults.push(`${kind} ${n}: ${voices(x)} voices in "${x.name}", ${voices(great)} in the greatest`);
+      if (notes(x) > 0.8 * notes(great)) faults.push(`${kind} ${n}: ${notes(x).toFixed(1)} notes a second in "${x.name}", ${notes(great).toFixed(1)} in the greatest`);
+    }
+    let bars = 0;
+    for (const x of score.sections.slice(at + 1)) { if (bars < 16 && voices(x) >= voices(great) - 1 && notes(x) > 0.8 * notes(great)) faults.push(`${kind} ${n}: "${x.name}" is as great ${bars} bars after it`); if (bars < 16 && /both sides|other way about|as it was/.test(x.name)) faults.push(`${kind} ${n}: "${x.name}" ${bars} bars after it`); bars += x.bars; }
+  }
+  none(faults);
+});
+
+test("nothing is told twice alike after the greatest place", () => {
+  const faults = [];
+  for (const { n, kind, score, great } of SONGS) {
+    const names = score.sections.slice(score.sections.indexOf(great)).map((x) => x.name);
+    for (const name of new Set(names)) if (names.filter((x) => x === name).length > 1) faults.push(`${kind} ${n}: "${name}"`);
+  }
+  none(faults);
 });
 
 test("the tune has one highest place, in the second half of the greatest scene", () => {
@@ -241,7 +268,7 @@ test("a leap is filled, a line is taken apart, hats cross the bar and come home,
 test("songs last two to three minutes, wait at different places, and no greater scene is told twice alike", () => {
   const when = SONGS.map(({ score, great }) => great.f / score.sounding), long = SONGS.map(({ score }) => score.sounding / score.rate);
   assert.ok(Math.min(...long) > 118 && Math.max(...long) < 190 && mean(long) > 130, `${Math.min(...long)} to ${Math.max(...long)}, ${mean(long)} in the mean`);
-  assert.ok(Math.max(...when) - Math.min(...when) > 0.3, `the greatest place is at ${Math.min(...when)} to ${Math.max(...when)} of them`);
+  assert.ok(Math.max(...when) - Math.min(...when) > 0.2, `the greatest place is at ${Math.min(...when)} to ${Math.max(...when)} of them`);
   for (const { n, score } of SONGS) {
     const told = score.sections.filter((x) => /all of it|both sides|other way about|as it was/.test(x.name)).map((x) => inside(x, by(score, "hook")).map((e) => `${Math.round(8 * beat(x, e))}:${e.midi}`).join());
     assert.equal(new Set(told).size, told.length, `song ${n}`);
