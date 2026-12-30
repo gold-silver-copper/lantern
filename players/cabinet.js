@@ -1,12 +1,15 @@
 // Loudspeakers, cabinets, microphones and small rooms computed from physics
 // and a seed: Thiele-Small closed or open box, internal cavity standing waves,
-// causal mixed-phase cone breakup modes, steep high-frequency cliff, near-field
-// cone-ring integration with piston beaming, microphone curve and finite-source
-// proximity, neighbour speakers, floor bounce and early room reflections.
+// causal mixed-phase cone breakup modes, near-field cone-ring integration with
+// piston beaming, microphone curve and proximity, neighbour speakers, floor
+// bounce and early room reflections.
 //
-// Each rig has its own recipe, and left and right are always two cabinets or
-// two microphone places. `Box` matches the interface expected behind `Amp`'s
-// terminals in `players/amp.js`.
+// Broad third-octave tone and fine physical texture are separated causally:
+// the physical chain produces the mixed-phase modal forest and reflections,
+// its broad third-octave tilt is divided out and replaced via a minimum-phase
+// cepstrum by each rig's smooth target curve and calibrated >5 kHz cliff.
+//
+// `Box` matches the interface behind `Amp`'s terminals in `players/amp.js`.
 
 import { Noise, TAU, clamp, db } from "./dsp.js";
 import { Convolver, realFft } from "./convolve.js";
@@ -19,11 +22,8 @@ const RING_WEIGHT = [0.1, 0.19, 0.24, 0.24, 0.23];
 const RING_CUT = [9500, 5200, 3300, 2200, 1600];
 const AZIMUTH = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
 
-/** Butterworth second-order Q values for 4th- and 6th-order cliffs. */
-const CLIFF_Q = { 4: [0.5412, 1.3066], 6: [0.5176, 0.7071, 1.9319] };
-
 /**
- * Microphone transfer-function presets (HP Hz/Q, optional dip, presence peak, LP Hz/Q, cardioid weight).
+ * Microphone transfer-function presets (HP Hz/Q, peaks, LP Hz/Q, cardioid factor).
  * Numbers from Shure SM57 datasheet, Herbst (2017) and Millot (2007/2024).
  */
 const MICS = {
@@ -35,136 +35,172 @@ const MICS = {
 
 /**
  * Eleven cabinet faces matching `RIGS` in `players/guitar.js`.
- * Dimensions are internal metres (W, H, D); `fc` and `qtc` are box-loaded
- * Thiele-Small resonance and Q (Zollner Ch. 11.3, Celestion V30/G12M/G12T-75);
- * `load` gives the electrical impedance peak/rise for `Power` in `players/amp.js`;
+ * `tone` holds the smooth third-octave broad curve (starting from each rig's
+ * seven-filter voicing with a calibrated 4th-order >5 kHz cliff of 18-24 dB,
+ * deeper for dark doom/fuzz and never over 30 dB). `dims`, `modes`, `mic`,
+ * `mic2`, `floor` and `room` generate the causal mixed-phase physical forest.
+ * `load` gives electrical impedance numbers for `Power` in `players/amp.js`.
  * `right` overrides side 1 so left and right are always two cabinets or places.
  */
 export const CABINETS = {
   // Tight modern 8-string: closed Mesa-style 4x12 V30, SM57 cap edge + Fredman 55 deg.
   thall: {
-    layout: "4x12", dims: [0.75, 0.75, 0.34], fc: 103, qtc: 0.88, open: 0, cavQ: 6,
-    bands: [[850, 0.9, -3.2], [2750, 1.1, 4.0], [4100, 1.3, 2.0]], cliff: 5200, order: 6,
-    modes: 34, qMin: 5, qMax: 11, drive: 0,
+    layout: "4x12", dims: [0.75, 0.75, 0.34], fc: 103, qtc: 0.88, open: 0, cavQ: 6.5,
+    tone: { hp: [86, 1.0], peaks: [[125, 0.9, 0.2], [430, 1.0, -2.5], [2600, 1.2, 4.2], [4300, 2.4, -2.2]], cliff: 4450 },
+    modes: 40, qMin: 6, qMax: 13, drive: 0,
     mic: { type: "sm57", r: 0.22, d: 0.025, deg: 10 },
     mic2: { type: "sm57", r: 0.25, d: 0.028, deg: 55, mix: 0.35, dt: 0.00008 },
-    floor: { h: 0.58, rho: 0.45 }, room: { mix: 0.12, t60: 0.055, tone: 4200 }, time: 0.075,
+    floor: { h: 0.58, rho: 0.48 }, room: { mix: 0.14, t60: 0.055, tone: 4400 }, time: 0.075,
     load: { note: 103, q: 1.6, peak: 11.5, edge: 2100, rise: 7 },
-    right: { mic: { type: "sm57", r: 0.31, d: 0.028, deg: 16 }, floor: { h: 0.55, rho: 0.4 } },
+    right: {
+      tone: { hp: [88, 1.0], peaks: [[125, 0.9, 0.0], [450, 1.0, -2.8], [2700, 1.2, 3.8], [4200, 2.4, -2.0]], cliff: 4300 },
+      mic: { type: "sm57", r: 0.31, d: 0.028, deg: 16 }, floor: { h: 0.55, rho: 0.42 },
+    },
   },
   // Bigger scooped wall: closed Marshall 1960BV 4x12 V30/G12T-75 X-pattern, SM57 + MD421.
   wall: {
-    layout: "4x12", dims: [0.76, 0.76, 0.36], fc: 96, qtc: 0.92, open: 0, cavQ: 6.5,
-    bands: [[650, 0.85, -4.2], [2900, 1.1, 3.4], [150, 0.8, 1.5]], cliff: 4900, order: 6,
-    modes: 34, qMin: 5, qMax: 11, drive: 0,
+    layout: "4x12", dims: [0.76, 0.76, 0.36], fc: 96, qtc: 0.92, open: 0, cavQ: 7,
+    tone: { hp: [84, 1.0], peaks: [[125, 0.9, 0.6], [430, 1.0, -3.0], [2500, 1.2, 3.5], [4150, 2.4, -2.4]], cliff: 4300 },
+    modes: 40, qMin: 6, qMax: 13, drive: 0,
     mic: { type: "sm57", r: 0.3, d: 0.03, deg: 12 },
     mic2: { type: "md421", r: 0.4, d: 0.04, deg: 18, mix: 0.38, dt: 0.0001 },
-    floor: { h: 0.56, rho: 0.5 }, room: { mix: 0.15, t60: 0.065, tone: 3900 }, time: 0.085,
+    floor: { h: 0.56, rho: 0.52 }, room: { mix: 0.16, t60: 0.065, tone: 4100 }, time: 0.085,
     load: { note: 96, q: 1.6, peak: 11.5, edge: 2050, rise: 7 },
-    right: { fc: 100, bands: [[700, 0.9, -4.5], [3100, 1.1, 3.8], [150, 0.8, 1.2]], mic: { type: "sm57", r: 0.22, d: 0.032, deg: 18 } },
+    right: {
+      fc: 100,
+      tone: { hp: [88, 1.0], peaks: [[125, 0.9, 0.3], [460, 1.0, -3.4], [2650, 1.2, 3.8], [4300, 2.4, -2.2]], cliff: 4450 },
+      mic: { type: "sm57", r: 0.22, d: 0.032, deg: 18 },
+    },
   },
   // Raw thin cold black metal: small stiff 4x12 G12T-75, single SM57 on dust cap, live room.
   black: {
-    layout: "4x12", dims: [0.72, 0.72, 0.29], fc: 124, qtc: 1.0, open: 0, cavQ: 7,
-    bands: [[450, 0.85, -4.5], [3600, 1.1, 4.4], [160, 0.8, -2.5]], cliff: 6000, order: 4,
-    modes: 36, qMin: 5.5, qMax: 12, drive: 0,
+    layout: "4x12", dims: [0.72, 0.72, 0.29], fc: 124, qtc: 1.0, open: 0, cavQ: 7.5,
+    tone: { hp: [122, 1.05], peaks: [[125, 0.9, -2.5], [430, 1.0, -3.8], [2650, 1.2, 3.8], [4800, 2.4, -1.8]], cliff: 4750 },
+    modes: 42, qMin: 6.5, qMax: 13.5, drive: 0,
     mic: { type: "sm57", r: 0.06, d: 0.045, deg: 0 },
     mic2: null,
-    floor: { h: 0.55, rho: 0.7 }, room: { mix: 0.28, t60: 0.105, tone: 5400 }, time: 0.14,
+    floor: { h: 0.55, rho: 0.7 }, room: { mix: 0.26, t60: 0.105, tone: 5400 }, time: 0.14,
     load: { note: 124, q: 1.8, peak: 10.5, edge: 2400, rise: 8 },
-    right: { mic: { type: "sm57", r: 0.15, d: 0.068, deg: 9 }, floor: { h: 0.52, rho: 0.65 } },
+    right: {
+      tone: { hp: [126, 1.05], peaks: [[125, 0.9, -2.8], [450, 1.0, -4.0], [2750, 1.2, 3.5], [4600, 2.4, -2.0]], cliff: 4600 },
+      mic: { type: "sm57", r: 0.15, d: 0.068, deg: 9 }, floor: { h: 0.52, rho: 0.65 },
+    },
   },
   // Huge dark doom: oversized 4x12 Greenback+V30, SM57 off-cap + R-121 ribbon, bottom speaker near floor.
   doom: {
-    layout: "4x12", dims: [0.8, 0.84, 0.4], fc: 84, qtc: 0.8, open: 0, cavQ: 7,
-    bands: [[260, 0.85, 2.8], [1750, 1.0, 2.4], [3600, 1.1, -3.0]], cliff: 4100, order: 6,
-    modes: 34, qMin: 5, qMax: 11, drive: 0.35,
+    layout: "4x12", dims: [0.8, 0.84, 0.4], fc: 84, qtc: 0.8, open: 0, cavQ: 7.5,
+    tone: { hp: [66, 1.0], peaks: [[125, 0.9, 3.6], [420, 1.0, -1.0], [2250, 1.2, 2.4], [3500, 2.2, -2.2]], cliff: 3600 },
+    modes: 40, qMin: 6, qMax: 13, drive: 0.35,
     mic: { type: "sm57", r: 0.46, d: 0.035, deg: 20 },
     mic2: { type: "r121", r: 0.52, d: 0.06, deg: 14, mix: 0.55, dt: 0.00015 },
-    floor: { h: 0.28, rho: 0.68 }, room: { mix: 0.26, t60: 0.115, tone: 3100 }, time: 0.15,
+    floor: { h: 0.28, rho: 0.68 }, room: { mix: 0.24, t60: 0.115, tone: 3200 }, time: 0.15,
     load: { note: 84, q: 1.4, peak: 12.5, edge: 1800, rise: 6.5 },
-    right: { dims: [0.78, 0.82, 0.38], fc: 80, cliff: 3900, mic: { type: "sm57", r: 0.54, d: 0.04, deg: 24 } },
+    right: {
+      dims: [0.78, 0.82, 0.38], fc: 80,
+      tone: { hp: [64, 1.0], peaks: [[125, 0.9, 3.8], [400, 1.0, -0.8], [2150, 1.2, 2.2], [3400, 2.2, -2.0]], cliff: 3500 },
+      mic: { type: "sm57", r: 0.54, d: 0.04, deg: 24 },
+    },
   },
   // Edge-of-breakup classic rock: semi-open 2x12 Greenback, SM57 + U87 condenser.
   crunch: {
-    layout: "2x12", dims: [0.7, 0.52, 0.28], fc: 92, qtc: 0.76, open: 0.42, cavQ: 5.5,
-    bands: [[520, 0.9, -2.5], [2500, 1.05, 3.2], [4300, 1.2, 1.2]], cliff: 5600, order: 6,
-    modes: 32, qMin: 4.5, qMax: 10.5, drive: 0.22,
+    layout: "2x12", dims: [0.7, 0.52, 0.28], fc: 92, qtc: 0.76, open: 0.42, cavQ: 6,
+    tone: { hp: [84, 1.0], peaks: [[125, 0.9, 2.6], [430, 1.0, -4.5], [2500, 1.2, 3.4], [4600, 2.4, -2.0]], cliff: 4650 },
+    modes: 38, qMin: 5.5, qMax: 12.5, drive: 0.22,
     mic: { type: "sm57", r: 0.26, d: 0.035, deg: 12 },
     mic2: { type: "u87", r: 0.36, d: 0.12, deg: 8, mix: 0.3, dt: 0.00025 },
-    floor: { h: 0.46, rho: 0.45 }, room: { mix: 0.18, t60: 0.072, tone: 4400 }, time: 0.095,
+    floor: { h: 0.46, rho: 0.48 }, room: { mix: 0.18, t60: 0.072, tone: 4600 }, time: 0.095,
     load: { note: 92, q: 1.35, peak: 10.5, edge: 2150, rise: 7 },
-    right: { mic: { type: "sm57", r: 0.36, d: 0.042, deg: 18 }, floor: { h: 0.44, rho: 0.4 } },
+    right: {
+      tone: { hp: [88, 1.0], peaks: [[125, 0.9, 2.2], [450, 1.0, -4.2], [2600, 1.2, 3.2], [4500, 2.4, -2.0]], cliff: 4550 },
+      mic: { type: "sm57", r: 0.36, d: 0.042, deg: 18 }, floor: { h: 0.44, rho: 0.42 },
+    },
   },
   // Two great cabinets with the middle gone: left V30 4x12 + R-121, right G12T-75 4x12 + MD421.
   hollow: {
-    layout: "4x12", dims: [0.78, 0.78, 0.38], fc: 88, qtc: 0.86, open: 0, cavQ: 6.5,
-    bands: [[600, 0.8, -5.8], [3200, 1.1, 4.2], [130, 0.85, 2.5]], cliff: 5400, order: 6,
-    modes: 34, qMin: 5, qMax: 11, drive: 0.15,
+    layout: "4x12", dims: [0.78, 0.78, 0.38], fc: 88, qtc: 0.86, open: 0, cavQ: 7,
+    tone: { hp: [70, 1.0], peaks: [[125, 0.9, 3.5], [460, 0.9, -6.5], [2700, 1.2, 4.2], [4400, 2.4, -2.0]], cliff: 4450 },
+    modes: 40, qMin: 6, qMax: 13, drive: 0.15,
     mic: { type: "sm57", r: 0.24, d: 0.028, deg: 10 },
     mic2: { type: "r121", r: 0.38, d: 0.055, deg: 12, mix: 0.4, dt: 0.00012 },
-    floor: { h: 0.32, rho: 0.58 }, room: { mix: 0.22, t60: 0.095, tone: 4000 }, time: 0.13,
+    floor: { h: 0.32, rho: 0.58 }, room: { mix: 0.22, t60: 0.095, tone: 4100 }, time: 0.13,
     load: { note: 88, q: 1.5, peak: 12, edge: 2000, rise: 7 },
     right: {
-      dims: [0.74, 0.74, 0.34], fc: 95, bands: [[700, 0.8, -6.0], [3500, 1.1, 4.0], [135, 0.85, 2.0]], cliff: 5600,
+      dims: [0.74, 0.74, 0.34], fc: 95,
+      tone: { hp: [74, 1.0], peaks: [[125, 0.9, 3.0], [500, 0.9, -6.8], [2850, 1.2, 4.0], [4550, 2.4, -2.0]], cliff: 4550 },
       mic: { type: "sm57", r: 0.2, d: 0.032, deg: 15 },
       mic2: { type: "md421", r: 0.34, d: 0.045, deg: 14, mix: 0.42, dt: 0.00011 },
     },
   },
-  // Wool: dark vintage 4x12 Greenback/15"-voiced cab, ribbon R-121 + dark MD421, cliff at 3.1 kHz.
+  // Wool: dark vintage 4x12 Greenback/15"-voiced cab, ribbon R-121 + dark MD421, wooly dark cliff.
   fuzz: {
-    layout: "4x12", dims: [0.76, 0.76, 0.36], fc: 90, qtc: 0.82, open: 0, cavQ: 6.5,
-    bands: [[550, 0.9, 3.2], [2800, 1.0, -3.8], [160, 0.8, 1.2]], cliff: 3100, order: 6,
-    modes: 30, qMin: 4.5, qMax: 10, drive: 0.4,
+    layout: "4x12", dims: [0.76, 0.76, 0.36], fc: 90, qtc: 0.82, open: 0, cavQ: 7,
+    tone: { hp: [84, 1.0], peaks: [[125, 0.9, 0.4], [440, 1.0, 2.0], [2200, 1.1, -2.4], [3000, 2.0, -2.0]], cliff: 3250 },
+    modes: 38, qMin: 5.5, qMax: 12.5, drive: 0.4,
     mic: { type: "r121", r: 0.58, d: 0.05, deg: 15 },
     mic2: { type: "md421", r: 0.62, d: 0.045, deg: 22, mix: 0.35, dt: 0.00012 },
-    floor: { h: 0.3, rho: 0.6 }, room: { mix: 0.2, t60: 0.08, tone: 2800 }, time: 0.11,
+    floor: { h: 0.3, rho: 0.6 }, room: { mix: 0.2, t60: 0.08, tone: 2900 }, time: 0.11,
     load: { note: 90, q: 1.45, peak: 12, edge: 1750, rise: 6 },
-    right: { fc: 86, mic: { type: "r121", r: 0.68, d: 0.055, deg: 25 } },
+    right: {
+      fc: 86,
+      tone: { hp: [80, 1.0], peaks: [[125, 0.9, 0.8], [420, 1.0, 1.8], [2100, 1.1, -2.6], [2950, 2.0, -2.0]], cliff: 3200 },
+      mic: { type: "r121", r: 0.68, d: 0.055, deg: 25 },
+    },
   },
   // Tight fist: compact closed slanted 4x12 V30, mid-forward, ultra-close SM57 + Fredman, dead room.
   chug: {
-    layout: "4x12", dims: [0.74, 0.74, 0.32], fc: 108, qtc: 0.9, open: 0, cavQ: 5.5,
-    bands: [[950, 0.95, 3.4], [2200, 1.1, 2.0], [140, 0.9, 0.8]], cliff: 4700, order: 6,
-    modes: 32, qMin: 5, qMax: 10.5, drive: 0,
+    layout: "4x12", dims: [0.74, 0.74, 0.32], fc: 108, qtc: 0.9, open: 0, cavQ: 6,
+    tone: { hp: [96, 1.05], peaks: [[125, 0.9, 1.0], [460, 1.0, 2.2], [2400, 1.2, 1.5], [3900, 2.4, -2.0]], cliff: 4150 },
+    modes: 40, qMin: 6, qMax: 13, drive: 0,
     mic: { type: "sm57", r: 0.28, d: 0.018, deg: 15 },
     mic2: { type: "sm57", r: 0.3, d: 0.022, deg: 55, mix: 0.3, dt: 0.00006 },
-    floor: { h: 0.6, rho: 0.35 }, room: { mix: 0.08, t60: 0.045, tone: 3800 }, time: 0.065,
+    floor: { h: 0.6, rho: 0.38 }, room: { mix: 0.1, t60: 0.045, tone: 4000 }, time: 0.065,
     load: { note: 108, q: 1.65, peak: 11.5, edge: 2100, rise: 7 },
-    right: { mic: { type: "sm57", r: 0.37, d: 0.022, deg: 22 } },
+    right: {
+      tone: { hp: [100, 1.05], peaks: [[125, 0.9, 0.8], [480, 1.0, 1.8], [2500, 1.2, 1.8], [4000, 2.4, -2.0]], cliff: 4250 },
+      mic: { type: "sm57", r: 0.37, d: 0.022, deg: 22 },
+    },
   },
   // Down the valley: thin open-back 1x12 combo, edge at 1500 Hz, distant mic, more air than amp.
   cold: {
-    layout: "1x12", dims: [0.5, 0.46, 0.24], fc: 138, qtc: 0.95, open: 0.62, cavQ: 6,
-    bands: [[450, 0.9, -4.0], [1500, 1.1, 3.5], [3200, 1.1, -3.0]], cliff: 5800, order: 4,
-    modes: 30, qMin: 4.5, qMax: 10.5, drive: 0,
+    layout: "1x12", dims: [0.5, 0.46, 0.24], fc: 138, qtc: 0.95, open: 0.62, cavQ: 6.5,
+    tone: { hp: [152, 1.0], peaks: [[135, 0.9, -4.8], [430, 1.0, -4.5], [1600, 1.1, 2.4], [2800, 1.2, -2.2]], cliff: 4650 },
+    modes: 38, qMin: 5.5, qMax: 12.5, drive: 0,
     mic: { type: "sm57", r: 0.15, d: 0.18, deg: 5 },
     mic2: null,
-    floor: { h: 0.5, rho: 0.72 }, room: { mix: 0.36, t60: 0.12, tone: 5000 }, time: 0.16,
+    floor: { h: 0.5, rho: 0.72 }, room: { mix: 0.34, t60: 0.12, tone: 5000 }, time: 0.16,
     load: { note: 138, q: 1.3, peak: 9.5, edge: 2400, rise: 7.5 },
-    right: { mic: { type: "sm57", r: 0.28, d: 0.25, deg: 15 }, floor: { h: 0.46, rho: 0.68 } },
+    right: {
+      tone: { hp: [158, 1.0], peaks: [[135, 0.9, -5.0], [450, 1.0, -4.2], [1500, 1.1, 2.2], [2900, 1.2, -2.4]], cliff: 4550 },
+      mic: { type: "sm57", r: 0.28, d: 0.25, deg: 15 }, floor: { h: 0.46, rho: 0.68 },
+    },
   },
   // Clear chord-separating chime: open-back 2x12 Alnico Blue-voiced, U87 condenser + SM57.
   ember: {
-    layout: "2x12", dims: [0.68, 0.5, 0.26], fc: 88, qtc: 0.72, open: 0.52, cavQ: 5.5,
-    bands: [[900, 0.9, 1.5], [3200, 1.1, 3.4], [220, 0.85, -1.2]], cliff: 6100, order: 4,
-    modes: 32, qMin: 4.5, qMax: 10, drive: 0.18,
+    layout: "2x12", dims: [0.68, 0.5, 0.26], fc: 88, qtc: 0.72, open: 0.52, cavQ: 6,
+    tone: { hp: [76, 1.0], peaks: [[125, 0.9, -0.8], [430, 1.0, 0.8], [2600, 1.2, 3.6], [4700, 2.4, -1.8]], cliff: 4750 },
+    modes: 38, qMin: 5.5, qMax: 12.5, drive: 0.18,
     mic: { type: "u87", r: 0.24, d: 0.05, deg: 8 },
     mic2: { type: "sm57", r: 0.3, d: 0.04, deg: 14, mix: 0.4, dt: 0.0001 },
-    floor: { h: 0.48, rho: 0.42 }, room: { mix: 0.16, t60: 0.075, tone: 5200 }, time: 0.1,
+    floor: { h: 0.48, rho: 0.45 }, room: { mix: 0.16, t60: 0.075, tone: 5200 }, time: 0.1,
     load: { note: 88, q: 1.3, peak: 10, edge: 2250, rise: 7 },
-    right: { mic: { type: "u87", r: 0.35, d: 0.062, deg: 16 } },
+    right: {
+      tone: { hp: [80, 1.0], peaks: [[125, 0.9, -1.0], [450, 1.0, 0.6], [2750, 1.2, 3.4], [4600, 2.4, -2.0]], cliff: 4650 },
+      mic: { type: "u87", r: 0.35, d: 0.062, deg: 16 },
+    },
   },
-  // Singing solo: vertical closed 2x12 V30, focused 1.4 kHz midrange, SM57 + R-121.
+  // Singing solo: vertical closed 2x12 V30, focused midrange, SM57 + R-121.
   lead: {
-    layout: "2x12", dims: [0.52, 0.74, 0.32], fc: 100, qtc: 0.84, open: 0, cavQ: 6,
-    bands: [[1400, 1.0, 3.4], [2800, 1.1, 2.0], [420, 0.9, -1.5]], cliff: 5000, order: 6,
-    modes: 32, qMin: 5, qMax: 10.5, drive: 0.15,
+    layout: "2x12", dims: [0.52, 0.74, 0.32], fc: 100, qtc: 0.84, open: 0, cavQ: 6.5,
+    tone: { hp: [86, 1.0], peaks: [[125, 0.9, 2.4], [430, 1.0, -2.6], [2400, 1.15, 2.8], [4150, 2.4, -2.2]], cliff: 4300 },
+    modes: 40, qMin: 6, qMax: 13, drive: 0.15,
     mic: { type: "sm57", r: 0.34, d: 0.035, deg: 15 },
     mic2: { type: "r121", r: 0.4, d: 0.05, deg: 12, mix: 0.45, dt: 0.00012 },
-    floor: { h: 0.62, rho: 0.4 }, room: { mix: 0.2, t60: 0.075, tone: 4100 }, time: 0.1,
+    floor: { h: 0.62, rho: 0.42 }, room: { mix: 0.2, t60: 0.075, tone: 4200 }, time: 0.1,
     load: { note: 100, q: 1.55, peak: 11.5, edge: 2100, rise: 7 },
-    right: { mic: { type: "sm57", r: 0.44, d: 0.042, deg: 22 } },
+    right: {
+      tone: { hp: [90, 1.0], peaks: [[125, 0.9, 2.0], [450, 1.0, -2.4], [2500, 1.15, 2.5], [4050, 2.4, -2.2]], cliff: 4200 },
+      mic: { type: "sm57", r: 0.44, d: 0.042, deg: 22 },
+    },
   },
 };
 
@@ -189,19 +225,20 @@ function resolveSpec(how, side) {
   const name = typeof how === "string" ? how : (how?.cab ?? how?.name ?? how?.rig);
   let base;
   if (name && Object.hasOwn(CABINETS, name)) base = CABINETS[name];
-  else if (how && typeof how === "object" && how.layout && how.mic) base = how;
+  else if (how && typeof how === "object" && how.layout && how.mic && how.tone) base = how;
   else {
-    // Map legacy guitar.js / bass Amp knobs cleanly into physical cabinet parameters.
-    const fc = clamp(how?.box ?? 98, 55, 175), cliff = clamp(how?.top ?? 4800, 2600, 6800);
+    // Map legacy guitar.js / bass Amp knobs cleanly into a physical cabinet + broad tone curve.
+    const hp = clamp(how?.box ?? 86, 55, 175), top = clamp(how?.top ?? 4400, 2800, 6500);
     const thump = clamp(how?.thump ?? 2, -6, 6), honk = clamp(how?.honk ?? 0, -7, 6), cone = clamp(how?.cone ?? 2, -4, 6);
+    const cliff = clamp(top * 0.82, 3200, 4800);
     base = {
-      layout: fc > 130 ? "1x12" : "4x12", dims: [0.75, 0.75, 0.34], fc, qtc: clamp(0.82 + 0.04 * thump, 0.65, 1.1),
-      open: fc > 135 ? 0.5 : 0, cavQ: 6,
-      bands: [[450, 0.9, clamp(-2 + honk * 0.6, -5.5, 4)], [2600, 1.1, clamp(cone * 0.85, -3.5, 4.5)], [130, 0.85, clamp(thump * 0.5, -3, 3)]],
-      cliff, order: cliff > 5600 ? 4 : 6, modes: 32, qMin: 5, qMax: 10.5, drive: 0,
+      layout: hp > 130 ? "1x12" : "4x12", dims: [0.75, 0.75, 0.34], fc: hp, qtc: clamp(0.84 + 0.03 * thump, 0.7, 1.05),
+      open: hp > 135 ? 0.5 : 0, cavQ: 6.5,
+      tone: { hp: [hp, 1.0], peaks: [[125, 0.9, thump], [430, 1.0, -2 + honk], [2500, 1.2, cone], [cliff * 0.95, 2.4, -2.0]], cliff },
+      modes: 38, qMin: 6, qMax: 12.5, drive: 0,
       mic: { type: "sm57", r: 0.25, d: 0.03, deg: 12 }, mic2: null,
       floor: { h: 0.55, rho: 0.45 }, room: { mix: 0.14, t60: 0.065, tone: 4200 }, time: 0.085,
-      load: { note: fc, q: 1.5, peak: 11, edge: 2100, rise: 7 },
+      load: { note: hp, q: 1.5, peak: 11, edge: 2100, rise: 7 },
       right: { mic: { type: "sm57", r: 0.34, d: 0.036, deg: 18 } },
     };
   }
@@ -211,7 +248,7 @@ function resolveSpec(how, side) {
       if (v === undefined) continue;
       if (k === "box") { if (Array.isArray(v)) merged.dims = v; continue; }
       if (k === "room") { if (v && typeof v === "object") merged.room = { ...base.room, ...v }; continue; }
-      if (k === "mic" || k === "floor") { if (v && typeof v === "object") merged[k] = { ...base[k], ...v }; continue; }
+      if (k === "mic" || k === "floor" || k === "tone") { if (v && typeof v === "object") merged[k] = { ...base[k], ...v }; continue; }
       merged[k] = v;
     }
   }
@@ -220,6 +257,7 @@ function resolveSpec(how, side) {
     if (r) {
       return {
         ...merged, ...r,
+        tone: r.tone ? { ...merged.tone, ...r.tone } : merged.tone,
         mic: r.mic ? { ...merged.mic, ...r.mic } : { ...merged.mic, r: clamp(merged.mic.r + 0.09, 0.04, 0.85), deg: merged.mic.deg + 6 },
         mic2: r.mic2 !== undefined ? r.mic2 : merged.mic2,
         floor: r.floor ? { ...merged.floor, ...r.floor } : merged.floor,
@@ -260,11 +298,35 @@ function mulBiquad(re, im, bins, df, f0, q, high) {
   }
 }
 
+/** Smooth target broad magnitude curve `T[m]` (second-order HP, peaking bands, 4th-order Butterworth cliff). */
+function evalBroadTarget(tone, bins, df) {
+  const mag = new Float64Array(bins);
+  const [hpF, hpQ] = tone.hp, cliff = tone.cliff;
+  const peaks = tone.peaks.map(([f0, q, gDb]) => {
+    const g = 10 ** (gDb / 20);
+    return { f0, aNum: gDb >= 0 ? g / q : 1 / q, aDen: gDb >= 0 ? 1 / q : 1 / (g * q) };
+  });
+  for (let m = 1; m < bins; m++) {
+    const f = m * df;
+    const uh = f / hpF, uh2 = uh * uh;
+    let p2 = (uh2 * uh2) / ((1 - uh2) * (1 - uh2) + uh2 / (hpQ * hpQ));
+    for (let k = 0; k < peaks.length; k++) {
+      const pk = peaks[k], u = f / pk.f0, d = 1 - u * u;
+      p2 *= (d * d + (u * pk.aNum) ** 2) / (d * d + (u * pk.aDen) ** 2);
+    }
+    // 4th-order Butterworth cliff (24 dB/oct): gives 18-24 dB drop over 5 kHz (25-28 dB for dark fuzz/doom).
+    const uc = f / cliff, uc2 = uc * uc, uc4 = uc2 * uc2;
+    p2 /= 1 + uc4 * uc4;
+    mag[m] = Math.sqrt(Math.max(1e-12, p2));
+  }
+  mag[0] = mag[1] * 0.25;
+  return mag;
+}
+
 /** Evaluate near-field 5-ring Huygens sum + beaming + microphone + proximity onto `(outRe, outIm)`. */
 function evalMicPath(outRe, outIm, bins, df, mic) {
   const { type, r, d, deg } = mic, prof = MICS[type] ?? MICS.sm57;
   const xm = clamp(r, 0, 1) * CONE_RADIUS, theta = (deg * Math.PI) / 180, sinT = Math.sin(theta);
-  // Precompute 17 source points on the cone (1 center + 4 rings x 4 azimuths) relative to shortest path.
   const pts = [];
   let rMin = Infinity, wSum = 0;
   for (let j = 0; j < RING_RHO.length; j++) {
@@ -283,7 +345,6 @@ function evalMicPath(outRe, outIm, bins, df, mic) {
     p.cs = Math.cos(dw * tau); p.sn = -Math.sin(dw * tau);
     p.cr = 1; p.ci = 0;
   }
-  // Finite-source proximity shelf (Millot 2007/2024; Herbst 2017 Tab. 9): effective distance d + a.
   const fp = (SOUND * prof.cardioid) / (4 * Math.PI * (d + CONE_RADIUS));
   const proxActive = fp > 75;
   const proxRef = proxActive ? Math.hypot(1000, fp) / Math.hypot(1000, 75) : 1;
@@ -303,7 +364,6 @@ function evalMicPath(outRe, outIm, bins, df, mic) {
     const beam = Math.max(0.22, Math.abs(jinc((TAU * f * CONE_RADIUS * sinT) / SOUND)));
     sr *= beam; si *= beam;
     if (proxActive) {
-      // Causal shelf (j*f + fp) / (j*f + 75), normalized at 1 kHz.
       const den = (75 * 75 + f * f) * proxRef;
       const pr = (75 * fp + f * f) / den, pi = (f * (75 - fp)) / den;
       const nr = sr * pr - si * pi, ni = sr * pi + si * pr;
@@ -322,22 +382,20 @@ function buildOne(spec, rate, side, seed) {
   const dryBins = (DRY_FFT >> 1) + 1, df = rate / DRY_FFT, dw = TAU * df;
   const re = new Float64Array(dryBins), im = new Float64Array(dryBins);
 
-  // 1. Causal mixed-phase cone breakup modes (stratified log spacing prevents modal collisions).
-  const count = spec.modes, fLow = 330, fHigh = spec.cliff * 1.04;
+  // 1. Causal mixed-phase cone breakup modes spanning 300-6800 Hz (keeps texture alive right up to the cliff).
+  const count = spec.modes, fLow = 300, fHigh = 6800;
   const modes = [];
   for (let i = 0; i < count; i++) {
     const t = (i + 0.5 + 0.28 * noise.next()) / count;
     const f = fLow * (fHigh / fLow) ** t;
     const qRaw = spec.qMin + (spec.qMax - spec.qMin) * (0.5 + 0.5 * noise.next());
-    // Cap Q so every mode decays well before `spec.time`.
-    const q = clamp(Math.min(qRaw, (0.38 * spec.time * f) / 2.2), 3.0, 12.5);
+    const q = clamp(Math.min(qRaw, (0.4 * spec.time * f) / 2.2), 3.5, 13.5);
     const phi = Math.PI * noise.next();
-    const amp = db(2.4 * noise.next());
+    const amp = db(2.7 * noise.next());
     modes.push({ f, q, c: Math.cos(phi), s: Math.sin(phi), amp });
   }
 
-  // Evaluate fixed acoustic envelope (box + cavity + cliff + mic + reflections) separate from cone modes
-  // so the causal peak guard can damp any colliding breakup mode without recomputing geometry.
+  // 2. Physical acoustic path: near-field cone rings, beaming, mic 1 + mic 2, box, cavity, neighbours, floor.
   const envRe = new Float64Array(dryBins), envIm = new Float64Array(dryBins);
   evalMicPath(envRe, envIm, dryBins, df, spec.mic);
   if (spec.mic2 && spec.mic2.mix > 0) {
@@ -356,7 +414,7 @@ function buildOne(spec, rate, side, seed) {
     }
   }
 
-  // 2. Thiele-Small box high-pass + optional open-back rear diffraction.
+  // Box high-pass + open-back rear diffraction.
   mulBiquad(envRe, envIm, dryBins, df, spec.fc, spec.qtc, true);
   if (spec.open > 0) {
     const tau = (spec.dims[0] * 0.7) / SOUND, cs = Math.cos(dw * tau), sn = -Math.sin(dw * tau);
@@ -372,17 +430,17 @@ function buildOne(spec, rate, side, seed) {
     }
   }
 
-  // 3. Internal cavity standing waves (un-damped box modes, Zollner Ch. 11.3 & 11.8).
+  // Internal cavity standing waves (un-damped box modes, Zollner Ch. 11.3 & 11.8).
   const [W, H, D] = spec.dims, cavModes = [];
   for (let nx = 0; nx <= 2; nx++) for (let ny = 0; ny <= 2; ny++) for (let nz = 0; nz <= 2; nz++) {
     if (nx + ny + nz === 0) continue;
     const f = (SOUND / 2) * Math.hypot(nx / W, ny / H, nz / D);
-    if (f >= 180 && f <= 1100 && !cavModes.some((c) => Math.abs(c - f) / f < 0.05)) cavModes.push(f);
+    if (f >= 180 && f <= 1150 && !cavModes.some((c) => Math.abs(c - f) / f < 0.05)) cavModes.push(f);
   }
   cavModes.sort((a, b) => a - b);
   for (let k = 0; k < Math.min(6, cavModes.length); k++) {
-    const fm = cavModes[k], qc = clamp(Math.min(spec.cavQ, (0.34 * spec.time * fm) / 2.2), 2.5, 8);
-    const dm = 0.032 + 0.012 * noise.next();
+    const fm = cavModes[k], qc = clamp(Math.min(spec.cavQ, (0.35 * spec.time * fm) / 2.2), 2.5, 8.5);
+    const dm = 0.036 + 0.012 * noise.next();
     for (let m = 0; m < dryBins; m++) {
       const u = (m * df) / fm, u2 = u * u, nr = (1 - dm) - u2, dr = (1 + dm) - u2, qi = u / qc;
       const den = dr * dr + qi * qi;
@@ -392,11 +450,7 @@ function buildOne(spec, rate, side, seed) {
     }
   }
 
-  // 4. Macro speaker voicing bands + steep Butterworth cone cliff (24 or 36 dB/oct).
-  for (const [bf, bq, bg] of spec.bands) mulPeak(envRe, envIm, dryBins, df, bf, bq, bg);
-  for (const q of CLIFF_Q[spec.order] ?? CLIFF_Q[6]) mulBiquad(envRe, envIm, dryBins, df, spec.cliff, q, false);
-
-  // 5. Neighbour speakers in 4x12 / 2x12 + floor bounce reflection.
+  // Neighbour speakers in 4x12 / 2x12 + floor bounce reflection.
   const d = spec.mic.d, offs = spec.layout === "4x12" ? [[0.35, 0], [0, 0.35], [0.35, 0.35]] : spec.layout === "2x12" ? [[0.35, 0]] : [];
   const refls = offs.map(([dx, dy]) => {
     const dist = Math.hypot(d, dx, dy), tau = (dist - d) / SOUND;
@@ -429,7 +483,7 @@ function buildOne(spec, rate, side, seed) {
     }
   }
 
-  // 6. Sum causal breakup modes with piston base and guard against any peak > 6.5 dB over its 1/3-octave neighbours.
+  // 3. Sum causal breakup modes with piston base and guard any modal spike > 6.5 dB over third-octave neighbours.
   const evalAll = () => {
     for (let m = 0; m < dryBins; m++) {
       const f = m * df, up = f / 850, invP = 1 / (1 + up * up);
@@ -453,7 +507,6 @@ function buildOne(spec, rate, side, seed) {
     let damped = false;
     for (let k = 0; k < modes.length; k++) {
       const md = modes[k];
-      if (md.f > spec.cliff * 1.1) continue;
       const bLo = Math.max(1, Math.floor((md.f * 2 ** (-1 / 2)) / df));
       const bHi = Math.min(dryBins - 2, Math.ceil((md.f * 2 ** (1 / 2)) / df));
       const cLo = Math.max(1, Math.floor((md.f * 2 ** (-1 / 6)) / df));
@@ -466,14 +519,45 @@ function buildOne(spec, rate, side, seed) {
       const peakDb = 10 * Math.log10(peak + 1e-24);
       const linDb = 10 * Math.log10(0.5 * (lMean + rMean) + 1e-24);
       const geoDb = 5 * Math.log10(lMean + 1e-24) + 5 * Math.log10(rMean + 1e-24);
-      if (peakDb - Math.min(linDb, geoDb) > 6.5) { md.amp *= 0.65; md.q = Math.max(3.0, md.q * 0.78); damped = true; }
+      if (peakDb - Math.min(linDb, geoDb) > 6.5) { md.amp *= 0.65; md.q = Math.max(3.5, md.q * 0.8); damped = true; }
     }
     if (!damped) break;
   }
 
-  // 7. Dry IFFT + optional colored early studio room convolution.
+  // 4. Separate broad tone from fine forest: divide out physical third-octave envelope and apply target
+  // broad curve causally via minimum-phase cepstrum so the fine forest stays intact with zero pre-ringing.
+  const pre = new Float64Array(dryBins + 1);
+  for (let m = 0; m < dryBins; m++) pre[m + 1] = pre[m] + re[m] * re[m] + im[m] * im[m];
+  const target = evalBroadTarget(spec.tone, dryBins, df);
+  const rawLog = new Float64Array(dryBins);
+  for (let m = 1; m < dryBins; m++) {
+    const lo = Math.max(1, Math.min(m - 2, Math.floor(m * 0.8908987)));
+    const hi = Math.min(dryBins - 1, Math.max(m + 2, Math.ceil(m * 1.122462)));
+    const physRms = Math.sqrt((pre[hi + 1] - pre[lo]) / (hi - lo + 1) + 1e-24);
+    rawLog[m] = Math.log(clamp(target[m] / physRms, 1e-4, 1e3));
+  }
+  rawLog[0] = rawLog[1];
+  // Lightly smooth the log ratio across adjacent bins so its minimum-phase cepstrum stays short (< 5 ms).
+  const logRe = new Float64Array(dryBins), logIm = new Float64Array(dryBins);
+  logRe[0] = rawLog[0]; logRe[dryBins - 1] = rawLog[dryBins - 1];
+  for (let m = 1; m < dryBins - 1; m++) logRe[m] = 0.25 * rawLog[m - 1] + 0.5 * rawLog[m] + 0.25 * rawLog[m + 1];
+  const dryFft = realFft(DRY_FFT);
+  const cep = new Float64Array(DRY_FFT);
+  dryFft.inverse(logRe, logIm, cep);
+  for (let i = 1; i < DRY_FFT >> 1; i++) cep[i] *= 2;
+  for (let i = (DRY_FFT >> 1) + 1; i < DRY_FFT; i++) cep[i] = 0;
+  dryFft.forward(cep, logRe, logIm);
+  for (let m = 1; m < dryBins; m++) {
+    const mag = Math.exp(logRe[m]), ph = logIm[m];
+    const hr = mag * Math.cos(ph), hi = mag * Math.sin(ph);
+    const r = re[m], i = im[m];
+    re[m] = r * hr - i * hi; im[m] = r * hi + i * hr;
+  }
+  re[0] = im[0] = im[dryBins - 1] = 0;
+
+  // 5. Dry IFFT + optional colored early studio room convolution.
   const dry = new Float64Array(DRY_FFT);
-  realFft(DRY_FFT).inverse(re, im, dry);
+  dryFft.inverse(re, im, dry);
 
   const namedSamples = Math.max(256, Math.round(spec.time * rate));
   const length = clamp(nextPow2(namedSamples), 2048, 8192);
@@ -484,7 +568,6 @@ function buildOne(spec, rate, side, seed) {
     const padDry = new Float64Array(rFftSize), padRoom = new Float64Array(rFftSize);
     const dryKeep = Math.min(length, DRY_FFT >> 1);
     for (let i = 0; i < dryKeep; i++) padDry[i] = dry[i];
-    // Direct sound + 12 seeded early studio reflections + exponentially decaying filtered diffuse tail.
     padRoom[0] = 1;
     const earlyEnd = Math.min(Math.round(0.032 * rate), Math.round(0.55 * namedSamples));
     const earlyStart = Math.round(0.0045 * rate);
@@ -522,7 +605,7 @@ function buildOne(spec, rate, side, seed) {
     for (let i = 0; i < Math.min(length, DRY_FFT); i++) out[i] = dry[i];
   }
 
-  // 8. Smooth raised-cosine fade to zero at `namedSamples` so nothing rings past `spec.time`.
+  // 6. Smooth raised-cosine fade to zero at `namedSamples` so nothing rings past `spec.time`.
   const fadeEnd = Math.min(length, namedSamples), fadeStart = Math.round(0.8 * fadeEnd), fadeLen = Math.max(1, fadeEnd - fadeStart);
   for (let i = fadeStart; i < fadeEnd; i++) {
     const t = (i - fadeStart) / fadeLen;
@@ -530,7 +613,7 @@ function buildOne(spec, rate, side, seed) {
   }
   for (let i = fadeEnd; i < length; i++) out[i] = 0;
 
-  // 9. Normalize RMS gain across 150-4000 Hz to unity so all cabinets match in loudness.
+  // 7. Normalize RMS gain across 150-4000 Hz to unity so all cabinets match in loudness.
   const normFft = realFft(length), nBins = (length >> 1) + 1, nDf = rate / length;
   const fRe = new Float64Array(nBins), fIm = new Float64Array(nBins);
   normFft.forward(out, fRe, fIm);
