@@ -31,11 +31,13 @@ test("a slow cut break, sub, tune and chords within ten seconds, then eight whol
   }
 });
 
-test("one bar in double time and back; the break wears with the copies", () => {
+test("double time and back, the tune alone, and the break wearing with the copies", () => {
   for (const { seed, scenes } of songs) {
-    const flight = scenes.find((s) => s.name === "one bar running").drums;
+    const flight = scenes.find((s) => s.name.endsWith("running")).drums;
     assert.ok(flight.slice(8, 12).events.some((e) => e.rate === 2), seed);
     assert.ok(flight.skip(12).events.some((e) => e.rate === 1), seed);
+    const solo = scenes.find((s) => s.name === "no footsteps") ?? scenes.find((s) => s.name === "only the scar");
+    assert.ok(solo.tune.events.some((e) => !solo.drums || !solo.drums.events.some((d) => Math.floor(d.at / 8) === Math.floor(e.at / 8))), seed);
     const copies = scenes.filter((s) => s.bars === 8 && s.drums.events.some((e) => e.crush));
     assert.ok(copies.length >= 2, seed);
     for (const s of copies.slice(0, 2)) assert.ok(s.drums.events[0].crush < s.drums.events.at(-1).crush, seed);
@@ -43,18 +45,20 @@ test("one bar in double time and back; the break wears with the copies", () => {
 });
 
 test("nothing under 41 Hz, no two lows, no two players a semitone apart for a beat", () => {
+  const faults = [];
   for (const { seed, score: { events, players, perBeat } } of songs) {
     const notes = events.filter((e) => e.midi !== undefined);
     for (const [i, a] of notes.entries()) {
-      assert.ok(a.midi >= 28, `${seed}: ${players[a.p]} at ${a.midi}`);
+      if (a.midi < 28) faults.push(`${seed}: ${players[a.p]} ${a.midi} at ${a.f}`);
       for (let j = i + 1; j < notes.length && notes[j].f < a.f + a.n; j++) {
         const b = notes[j], span = Math.min(a.f + a.n, b.f + b.n) - b.f;
-        assert.ok(a.midi >= 44 || b.midi >= 44, `${seed}: ${a.midi} and ${b.midi} at ${b.f}`);
-        if (a.p === b.p || span < perBeat) continue;
-        assert.ok(![1, 11].includes(Math.abs(a.midi - b.midi) % 12), `${seed}: ${players[a.p]} ${a.midi} and ${players[b.p]} ${b.midi} at ${b.f}`);
+        const low = a.midi < 44 && b.midi < 44;
+        const rub = a.p !== b.p && span >= perBeat && [1, 11].includes(Math.abs(a.midi - b.midi) % 12);
+        if (low || rub) faults.push(`${seed}: ${players[a.p]} ${a.midi} and ${players[b.p]} ${b.midi} at ${b.f} for ${span} frames`);
       }
     }
   }
+  assert.equal(faults.length, 0, faults.join("\n"));
 });
 
 test("the three takes never repeat a break and chord rhythm, and the parts turn separately", () => {
