@@ -24,8 +24,6 @@ const FILLS = new Set(["snare", "tom", "floor"]), BACKBEAT = new Set(["snare", "
  */
 const PLAIN = { back: 0.003, top: 0, leans: 0.25, opens: 0, own: 1 };
 export const BEATS = {
-  // Forward: the hats pull, and the snare does not wait.
-  drives: { back: -0.004, top: -0.007, leans: 0.35, opens: 0.1, own: 0.8 },
   // Heavy: everything falls as late as it can.
   drags: { back: 0.016, top: 0.005, leans: 0.2, opens: 0.2, own: 1 },
   // One body with whoever plays the riff.
