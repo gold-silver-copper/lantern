@@ -6,6 +6,7 @@
 import { best, hits, join, kicked, made, notes, readKey, rest, song, stack, tape } from "../music/index.js";
 import { ROLL, back, closing, into, leave, staged, swell, under808, wait } from "../music/club.js";
 import { JUDGES, TRAP, band, beaten, hummed, quoting, rubs, together } from "../music/trap.js";
+import { saysFirst } from "../music/words.js";
 import { growing, ownSeed } from "../music/rules.js";
 import { mod } from "../music/time.js";
 import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, talkbox, tonewheels, vibraphone, voice } from "../players/index.js";
@@ -247,7 +248,10 @@ export default function trap(rand) {
   const placed = scenes.map((s, i) => (s.name === "other side" || (stays && i > switched) ? { ...s, key: away } : s));
   // (In some, a synth with a mouth has the tune when the beat switches, and gives it back.)
   const box = k.box && rand.fork("talkbox").chance(k.box.chance);
-  if (box) placed[switched] = { ...placed[switched], hook: undefined, box: placed[switched].hook.how({ grit: k.box.grit }) };
+  if (box) placed[switched] = { ...placed[switched], hook: undefined, box: saysFirst(placed[switched].hook, "who").how({ grit: k.box.grit }) };
+  // (It asks who; and when the tune is home somebody answers.)
+  const answer = box ? placed.findIndex((s) => s.name === "both") : -1;
+  if (answer >= 0) placed[answer] = { ...placed[answer], word: join(notes`1:2@me`, (placed[answer].word ?? rest(32)).skip(2)) };
   // Once, where it is wanted most, the beat comes in two bars after the tune.
   const late = rand.chance(0.3) ? placed.findLastIndex((s) => s.name === "all of it") : -1;
   if (late >= 0) placed[late] = wait({ ...placed[late], air: join(rest(8), hits({ boom: "x" }, 24)) }, 8, "hook", "bed", "far", "over");

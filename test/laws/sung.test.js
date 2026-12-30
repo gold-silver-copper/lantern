@@ -101,6 +101,7 @@ test("a word is read, or refused", () => {
   assert.deepEqual(says("ma"), [{ on: ["m"], vowels: ["a"], off: [] }]);
   assert.equal(says("rewind").length, 2);
   assert.equal(says("sha")[0].on[0], "S");
+  assert.deepEqual(["who", "two", "low", "stay", "down"].map((word) => says(word)[0].vowels.join("")), ["u", "u", "ou", "ei", "au"]);
   assert.equal(says("q"), null);
   assert.throws(() => singer("tenor", { words: ["q"] }).make({ rate: RATE, bpm: 120 }), /sing "q"/);
   assert.throws(() => singer("baritone"), /no singer "baritone"/);
@@ -140,6 +141,13 @@ test("who jumps into a held chord hears the word it was on, and all of it on the
   assert.deepEqual(said, new Array(6).fill("i"));
 });
 
+
+test("a double vowel is held on its first half and turns at the end, however long the note", () => {
+  // (From o to u a mouth shuts: what lies over 600 Hz goes.)
+  const x = plays(singer("tenor", { words: ["go"], vibrato: 0 }), [[0, 3, 50]], 3)[0], s = new Svf(RATE, 600), y = Float32Array.from(x, (v) => { s.run(v); return s.high; });
+  const [early, late, end] = [[0.6, 0.9], [2, 2.4], [2.93, 2.99]].map(([a, b]) => rms(y, a, b) / rms(x, a, b));
+  assert.ok(Math.abs(late / early - 1) < 0.25 && end < 0.8 * late, `${early}, ${late}, ${end}`);
+});
 
 test("a whisper has no pitch, whoever whispers", () => {
   for (const of of [singer("alto"), choir(), scream("howl")]) {

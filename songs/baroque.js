@@ -7,6 +7,7 @@ import { song, best, chords, inBars, notes, phrase, parallels, subject, against,
 import { DIMINUTIONS, TRANSFORMATIONS, aged, lineage } from "../music/baroque.js";
 import { around, ends, free, friction, heels, later, lined, loom, meeting, numbered, ornate, rows, spelt, suspended, until } from "../music/counterpoint.js";
 import { air, routed, transposed } from "../music/old.js";
+import { saysLast } from "../music/words.js";
 import { mod } from "../music/time.js";
 import { bassoon, cello, contrabass, flute, harpsichord, horn, lute, oboe, organ, recorder, singer, strings, trombone, trumpet, viola, violin } from "../players/index.js";
 
@@ -589,6 +590,9 @@ const KINDS = {
   fugue(rand, key) {
     const { all, plan, sort } = fugue(rand, key), { who = Object.keys(CONSORTS), title = (name) => name, bpm = [70, 94] } = SORTS[sort] ?? {};
     const name = rand.pick(who), four = CONSORTS[name](), voices = Object.keys(VOICES);
+    // (Who has sung on one vowel all along says amen on the last note, from the lowest up, one after another.)
+    const end = name === "voices" && plan.pop();
+    if (end) plan.push({ ...end, ...Object.fromEntries(all.filter((v) => end[v]?.events.length).map((v) => [v, saysLast(end[v], "amen", (3 - voices.indexOf(v)) / 8)])) });
     return {
       title: `${title(`fugue a ${all.length} in ${key}`)}${name === "voices" ? ", sung" : ""}`, bpm: rand.int(...bpm), master: HALLS[CHURCHLY.includes(name) ? "church" : "hall"], plan,
       players: Object.fromEntries(all.map((v) => [v, { ...four[voices.indexOf(v)], octave: VOICES[v].octave }])),

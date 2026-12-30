@@ -163,7 +163,9 @@ export default function breakcore(rand) {
     const late = (line) => join(rest(long / 2), line.loop(long).skip(long / 2)), stomp = hits({ kick: "X---" });
     const at = (sound, many) => hits(Object.fromEntries(sound.split(" ").map((s) => [s, "x"])), many * M);
     const still = (scene, from, beats, left = []) => hush({ bars: U, ...scene }, from, beats, { left, meter: M });
-    const did = (i) => (knives[i].by ? `it ${knives[i].by.replaceAll(", its own way", "")}` : "once more"), cry = (tune) => tune.filter((e) => e.dur >= 1).short(0.5);
+    // In some songs a word is in pieces from the start, and is heard whole once, at the end.
+    const spoken = r.fork("word").chance(0.4), pieces = (line) => (spoken ? line.map((e, i) => ({ ...e, tone: ["re", "mem", "ber"][i % 3] })) : line);
+    const did = (i) => (knives[i].by ? `it ${knives[i].by.replaceAll(", its own way", "")}` : "once more"), cry = (tune) => pieces(tune.filter((e) => e.dur >= 1).short(0.5));
     const up = keyUp(key, r.pick(0, 0, 0, 2, 3)), light = `${tonic} ${/major|lydian/.test(key) ? "minor" : "major"}`;
     const short = M === 7 ? theme : join(theme.take(8), theme.skip(24)), guest = (tune, over) => one.play(tune, over, r);
     /** A part of a scene that is as long as all of them: nobody loses his place in the tune. */
@@ -176,7 +178,7 @@ export default function breakcore(rand) {
       window: () => ({ heat: 0.32, tune: theme, drums: join(rest(long - 4), hits({ crash: "x" }, 4).reverse()), sweep: { bed: [0.5, 0.8], drums: [0.35, 0.5] }, ...r.pick([{ bed: way }, { other: beside(way).loud(0.7) }, { bed: way, drums: cuts[0].loud(0.5) }]) }),
       // Four bars of how it will end, and nobody knows it.
       caught: () => still({ ...band(0), name: "caught", bars: 4, heat: 0.95, bed: null, tune: null, drums: cuts[last], air: at("fall", 4) }, 4 * M - 2, 2),
-      door: () => ({ ...band(0), name: "next door", heat: 0.52, low: null, drums: ends(cuts[0]), sweep: { drums: [0.25, 0.9] }, air: late(at("rise", U / 2)), gap: r.pick(1 / 2, 1) }),
+      door: () => ({ ...band(0), name: "next door", heat: 0.52, low: null, drums: ends(cuts[0]), sweep: { drums: [0.25, 0.9] }, ...(spoken && { word: join(rest(long / 2), pieces(notes`5:1/2 5:1/2 5:1`)).lasting(long) }), air: late(at("rise", U / 2)), gap: r.pick(1 / 2, 1) }),
       straight: () => shorter({ ...band(0), name: "as it was taped", heat: r.between(0.58, 0.78), bed: null, drums: ends(cuts[0]) }),
       toy: () => ({ name: r.pick("a small one", "somebody left the lid open", "very quietly"), bars: 4, heat: 0.36, toy: short, key: r.chance(0.4) ? light : key, pace: [0.95, 0.62] }),
       grow: () => {
@@ -225,10 +227,12 @@ export default function breakcore(rand) {
       },
     };
     const times = {};
-    for (const name of plan) {
+    for (const [i, name] of plan.entries()) {
       times[name] = (times[name] ?? 0) + 1;
-      for (const said of [scenes[name](times[name])].flat()) {
+      const all = [scenes[name](times[name])].flat();
+      for (const [k, said] of all.entries()) {
         const scene = { name, bars: U, over: way, ...said };
+        if (spoken && i === plan.length - 1 && k === all.length - 1) scene.word = join(rest(M), notes`5:3@remember`).lasting(scene.bars * M);
         // (What is quiet is played softly too, not only turned down.)
         yield scene.heat < 0.42 ? lines(scene, (line) => line.loud(0.6)) : scene;
       }
