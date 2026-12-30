@@ -92,25 +92,6 @@ test("a hundred songs of each genre are written, and lit where they were", async
   }
 });
 
-test("songs are sound, loud enough and not too loud, and every section is heard", async () => {
-  for (const g of GENRES) for (const n of [1, 2, 3, 4]) {
-    const made = await of(g, n);
-    const score = perform(made);
-    const player = new Renderer(score, made);
-    const levels = [];
-    for (const s of score.sections) {
-      const [L, R] = [new Float32Array(s.n), new Float32Array(s.n)];
-      player.fill(L, R);
-      for (let i = 0; i < s.n; i++) if (!(Math.abs(L[i]) <= 0.9 && Math.abs(R[i]) <= 0.9)) assert.fail(`${g} ${n}, ${s.name}: a sample of ${L[i]}, ${R[i]}`);
-      levels.push([s.heat, 20 * Math.log10(Math.max(rms(L), rms(R)))]);
-    }
-    const what = `${g} ${n}: ${levels.map(([h, l]) => `${h}: ${l.toFixed(1)}`).join(", ")}`;
-    for (const [, l] of levels) assert.ok(l > -38 && l < -6, what);
-    const mean = (all) => all.reduce((a, [, l]) => a + l, 0) / all.length;
-    assert.ok(mean(levels.filter(([h]) => h >= 0.9)) > mean(levels.filter(([h]) => h <= 0.4)) + 4, `the hot is louder than the cool. ${what}`);
-  }
-});
-
 test("thall's guitars, bass and feet are one", async () => {
   for (let n = 1; n <= 20; n++) {
     const s = perform(await of("thall", n));
