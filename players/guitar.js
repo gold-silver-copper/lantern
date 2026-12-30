@@ -139,8 +139,8 @@ export class String_ {
     this.ring = this.length ? 60 / (60 / ring + loss) : Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
     this.pressure = palm;
     this.palm = this.length || !palm ? 1 : 1 - Math.exp((-TAU * 5200 * 0.12 ** palm) / this.rate / lies ** 2);
-    this.heel = this.length ? palm * 0.24 : 0;
-    this.edge = this.length ? palm * 0.14 : 0;
+    this.heel = this.length ? palm * 0.72 : 0;
+    this.edge = this.length ? palm * 0.07 : 0;
     const w = (TAU * 1000) / this.rate, c = Math.max(1e-9, this.loses / (this.f * 4.343 * w * w));
     this.wear = clamp((Math.sqrt(1 + 4 * c) - 1) / (2 * c), 0.03, 1);
     this.tune();
@@ -333,7 +333,7 @@ class Hold {
  * `sways`: how wide a finger's vibrato is. The rest is its strip.
  */
 // Pick contact fitted to the dip in Tremolo_picking-BM (CC0), 3 dB at 16.7 strokes per second.
-const PLAIN = { takes: 2, still: 0.25, contact: 0.004, keeps: 0.45, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
+const PLAIN = { takes: 2, still: 0.05, contact: 0.006, keeps: 0.45, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 export const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
   thall: { pedal: ["screamer", { drive: 0, tone: 0.65 }], head: ["peavey", { gain: 0.15, treble: 0.6, middle: 0.4, low: 0.5, presence: 0.5, deep: 0.5 }], times: 4, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, place: 0.065, trim: -4.7 },

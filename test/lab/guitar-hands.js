@@ -135,7 +135,7 @@ if (job === "references" || job === "palm") {
   if (job === "palm") {
     const target = [1.53, 6.85, 6.30, 17.33], rows = [];
     const { hand, add } = String_.prototype;
-    for (const palm of [0.6, 0.75, 0.95]) for (const heel of palm === 0.6 ? [0.12, 0.24, 0.36, 0.48, 0.6, 0.72] : [0.24]) for (const edge of palm === 0.6 ? [0, 0.035, 0.07, 0.105, 0.14] : [0.14]) {
+    for (const palm of [0.6, 0.75, 0.95]) for (const heel of palm === 0.6 ? [0.12, 0.24, 0.36, 0.48, 0.6, 0.72] : [0.72]) for (const edge of palm === 0.6 ? [0, 0.035, 0.07, 0.105, 0.14] : [0.07]) {
       String_.prototype.hand = function (pressure, ring) {
         hand.call(this, pressure, ring);
         this.heel = heel * pressure; this.edge = edge * pressure; this.tune();
@@ -247,8 +247,8 @@ if (job === "touch") {
   console.log("dB: dip, 2–6k attack vs +35 ms, 2–6k attack vs trough, <500 Hz continuity");
   const track = async (name) => real(resolve(`refs/techs/${name}`));
   if (roots.includes("rise")) for (const step of [2880, 3600]) for (const keeps of [0, 0.45, 0.65]) {
-    console.log(trial(step, 0.25, 4, keeps, 0.35, 40, true));
-    console.log(trial(step, 0.25, 4, keeps, 0.35, 40, true, "thall", 28, true));
+    console.log(trial(step, 0.05, 6, keeps, 0.35, 40, true));
+    console.log(trial(step, 0.05, 6, keeps, 0.35, 40, true, "thall", 28, true));
   }
   if (roots.includes("speed")) for (const step of [2880, 3600, 4500, 4800, 5333]) for (const still of [0.01, 0.05, 0.15, 0.25]) for (const ms of [4, 6, 8]) console.log(`${step} frames ${still} ${ms}`, trial(step, still, ms, 0.45, 0.35));
   if (roots.includes("fixed")) for (const step of [3600, 24000]) for (const still of [0.08, 0.15, 0.25, 0.35]) for (const ms of [2, 4, 6]) for (const keeps of [0.25, 0.45, 0.65]) console.log(`${step / 48} ms ${still} ${ms} ${keeps}`, trial(step, still, ms, keeps, 0.35, step > 3600 ? 16 : 40));
