@@ -251,7 +251,7 @@ export default function dubstep(chance) {
     }[kind] }),
     stop: () => ({ bars: 2, heat: 0.9, ...throats(talk[0].line.take(1 / 2).lasting(8)), low: low[0].take(1 / 2).lasting(8), drums: hits({ kick: "X", snare: "X" }, 8) }),
   };
-  /** The sub is not under 30 Hz, and one that walks not over 80; no mouth goes under the first note of the key, or stays where the sub makes mud of it. */
+  /** The sub is not under the lowest string of a bass, 41 Hz, and one that walks not over 80; no mouth goes under the first note of the key, or stays where the sub makes mud of it. */
   const placed = (scene) => {
     const where = { key, way: scene.over }, line = (who) => scene[who].loop(4 * scene.bars), sub = scene.low && notUnder(line("low"), 28, { ...where, ...(c.low === "walks" && { highest: 39 }) });
     const mouths = [one, two, three].filter((who) => scene[who]).map((who) => [who, notUnder(sub ? clear(line(who), sub, where) : line(who), 24 + readKey(key).tonic, where)]);
