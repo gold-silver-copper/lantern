@@ -4,7 +4,7 @@ import { player } from "./dsp.js";
 import { Band } from "./drums.js";
 import { Tapes } from "./tape.js";
 
-/** A tape machine: it plays the cuts of any `tape(line, player)`, and of a kit's. */
+/** A tape machine: it plays the cuts of any `tape(line, player)`, and of a kit's; and of a copy, `tape(cut(print, "ab cd"), deck())`, which it makes over a wire: its strip has no part in that. */
 export const deck = (strip = {}) => player((time) => {
   const tapes = new Tapes(time, (kit) => new Band(kit, time.rate));
   return {

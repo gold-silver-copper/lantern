@@ -40,6 +40,7 @@ in the player's file says what its numbers rest on.
     const chug  = riff("0--.xx.0-.x.3---");  // frets of the lowest string; x is muted
     const loop  = tape(beat, "break");             // the beat as a recording, to be cut
     const sung  = tape(theme, choir(), { over: way }); // so can any player's line be; `deck()` plays it
+    const copy  = tape(cut(sung, "ab c<_"), deck(), { worn: 0.8 }); // and what it plays can be taped again
     const cuts  = cut(loop, "ab cd a2b g8/_");     // an eighth a letter
 
     theme.mirror(3).late(1 / 2)                    // edits give new phrases

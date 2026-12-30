@@ -12,6 +12,15 @@ export function view(score) {
     if (!known.has(key)) { known.set(key, texts.length); texts.push(src.text); by.push(src.by); }
     return known.get(key);
   };
+  /** The strokes and notes on a tape, in its beats; on a copy those on what it was cut from (as many as one can follow). */
+  const laid = new Map(), strokes = ({ beat }) => {
+    if (!laid.has(beat)) laid.set(beat, beat.events.flatMap((e) => {
+      if (!e.tape) return [e];
+      const speed = e.rate / (e.slow ?? 1), long = e.dur * speed;
+      return strokes(e.tape).filter((s) => s.at >= e.from && s.at < e.from + long).map((s) => ({ ...s, at: Number(e.at) + (e.rev ? e.from + long - s.at : s.at - e.from) / speed, dur: s.dur / speed }));
+    }).slice(0, 4000));
+    return laid.get(beat);
+  };
   const { perBeat } = score, clock = new Clock(score), beatAt = (f) => clock.at(f).beat;
   /** The frame of a beat that is over within so many frames from one. */
   const frameOf = (beat, from, n) => { let [a, b] = [from, from + n]; while (b - a > 1) { const mid = (a + b) >> 1; if (beatAt(mid) <= beat) a = mid; else b = mid; } return a; };
@@ -24,7 +33,7 @@ export function view(score) {
     // (Where the song slows down its tapes do.)
     const speed = e.rate / (e.slow ?? 1), begins = beatAt(e.f), paced = clock.at(e.f + 1).pace !== 1 || clock.at(e.f + e.n - 1).pace !== 1;
     const long = (paced ? beatAt(e.f + e.n) - begins : e.n / perBeat) * speed;
-    for (const s of e.tape.beat.events) {
+    for (const s of strokes(e.tape)) {
       const at = Number(s.at) - e.from;
       if (at < 0 || at >= long) continue;
       const gone = (e.rev ? long - at : at) / speed, f = paced ? frameOf(begins + gone, e.f, e.n) : e.f + gone * perBeat;
