@@ -1,11 +1,12 @@
 // Chords that leave the key and come back, and what plays over them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chords, notes } from "../../music/phrase.js";
+import { chords, join, notes, rest } from "../../music/phrase.js";
 import { ENDS, TASTES, chordOn, standing, travelled } from "../../music/harmony.js";
 import { air } from "../../music/old.js";
 import { random } from "../../music/random.js";
 import { SCALES, perform, pitch, readKey, song } from "../../music/song.js";
+import { written } from "../../music/written.js";
 import { cello } from "../../players/index.js";
 
 const mod = (x, n) => ((x % n) + n) % n, midi = (score, who) => score.events.filter((e) => score.players[e.p] === who).map((e) => e.midi);
@@ -23,6 +24,13 @@ test("a turned chord is read as it is written, and who names his own sharp is le
   assert.throws(() => notes`5(#7):1`);
   const score = perform(song({ key: "a minor", players: { tune: cello() } }, function* () { yield { bars: 1, over: chords`V7(#7)`, tune: notes`7#:4` }; }));
   assert.deepEqual(midi(score, "tune"), [68]);
+});
+
+test("what is turned, and what is drawn after a silence, is the same when it is written down", async () => {
+  const made = song({ key: "a minor", seed: "x", players: { bed: cello(), low: cello({ octave: 2 }) } }, function* () { yield { bars: 4, over: chords`V7(#7) | vi(#1#6) | II(b2) | i`, low: notes`1:3/2 -:5/2 | 1:3/2 -:5/2 | 1:4 | -:4`, bed: join(rest(8), chords`i | V`.how({ open: [-1, 1] })) }; });
+  const text = written(made).replaceAll('from "../', `from "${new URL("../../", import.meta.url).href}`), again = (await import(`data:text/javascript,${encodeURIComponent(text)}`)).default;
+  const heard = (x) => perform(x).events.map(({ f, n, p, midi, how }) => JSON.stringify([f, n, p, midi, how]));
+  assert.deepEqual(heard(again), heard(made), text);
 });
 
 test("what leads home is a great chord with its seventh, in every mode", () => {
