@@ -1,8 +1,7 @@
 // What a guitar is played through: an amp as far as the speaker's terminals, and
 // a gate. What makes that sound is in cabinet.js.
 
-import { TAU, chosen, clamp } from "./dsp.js";
-import { PIECE, filters, pass } from "./guitar.js";
+import { PIECE, TAU, chosen, clamp, filters, pass } from "./dsp.js";
 
 /** What of the way to it a one-pole at `f` goes in one sample. */
 const pole = (rate, f) => 1 - Math.exp((-TAU * f) / rate);

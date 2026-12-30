@@ -186,6 +186,17 @@ test("the page has every file a song imports", async () => {
   for (const { file } of SONGS) for (const [, path] of (await read(`songs/${file}.js`)).matchAll(/\bfrom\s*["']\.\.\/([^"']+)["']/g)) assert.ok(path in files, `${file} imports ${path}`);
 });
 
+test("no file needs itself by way of others: the page makes each from those it needs, and would never begin", async () => {
+  const files = await sources((path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8")), done = new Set();
+  const made = (path, way = []) => {
+    assert.ok(!way.includes(path), [...way, path].join(" needs "));
+    if (done.has(path)) return;
+    for (const [, to] of files[path].matchAll(/^\s*(?:import|export)\b[^"';]*?\bfrom\s*["'](\.[^"']+)["']/gm)) made(new URL(to, `http://x/${path}`).pathname.slice(1), [...way, path]);
+    done.add(path);
+  };
+  for (const path of Object.keys(files)) made(path);
+});
+
 test("a place gone to sounds as when it is played to", () => Promise.all(GENRES.map(async (g) => {
   const made = await of(g, 3), score = perform(made), through = new Renderer(score, made), off = [];
   let at = 0;

@@ -5,7 +5,7 @@
 import { random } from "../music/random.js";
 import { Amp, Gate } from "./amp.js";
 import { Box, impedance } from "./cabinet.js";
-import { Biquad, Noise, Svf, TAU, asks, bent, chosen, clamp, hz, keep, player, sine, soft } from "./dsp.js";
+import { Biquad, Noise, PIECE, Svf, TAU, asks, bent, chosen, clamp, filters, hz, keep, pass, pieces, player, sine, soft } from "./dsp.js";
 
 /** A string's wave is kept in this many places, less one. */
 const MASK = 4095;
@@ -33,21 +33,6 @@ export const slid = (e, n) => 2 ** (asks(e.how?.pitch, n / e.n) / 6);
 /** How much of a hand lies on a string struck `x` of the way through its note, and how many times longer it rings when that is over. */
 export const muted = ({ mute, how }, x) => (mute ? 1 : Math.max(0, -asks(how?.rings, x)));
 export const rings = ({ how }) => 2 ** (4 * Math.max(0, asks(how?.rings, 1)));
-
-/** A stretch is worked in pieces of this many frames: as often as a hand moves. */
-export const PIECE = 32;
-export const pieces = (from, to, play) => { for (let a = from; a < to; a += PIECE) play(a, Math.min(PIECE, to - a)); };
-
-/** Filters in a row, each as `Biquad` has it, and the first `n` of `x` through them. */
-export const filters = (rate, ...all) => all.filter(Boolean).map((how) => new Biquad(rate, ...how));
-export function pass(all, x, n) {
-  for (const q of all) {
-    const { b0, b1, b2, a1, a2 } = q;
-    let { x: u, y: v } = q;
-    for (let i = 0; i < n; i++) { const s = x[i], y = b0 * s + u; u = b1 * s - a1 * y + v + 1e-20; v = b2 * s - a2 * y; x[i] = y; }
-    q.x = u; q.y = v;
-  }
-}
 
 /** Frames from one stroke to the next of a note that is picked over and over; 0 for any other. */
 export const every = (e, beat) => (e.tone === "tremolo" ? beat / (e.wob || 4) : 0);
