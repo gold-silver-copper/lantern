@@ -182,3 +182,38 @@ export const KITS = {
     shaker: { make: shaken, d: F.shaker, gain: 0.075, takes: 6, side: 0.2 },
   } },
 };
+
+// ---- The same, otherwise ----
+
+/** A machine's drums with some of their numbers changed: `{ clap: { decay: 0.2 } }` is of its first circuit; `gain` and `send` are the drum's own. */
+const turned = (hits, more) => ({ ...hits, ...Object.fromEntries(Object.entries(more).map(([hit, { gain, send, wide, ...numbers }]) => {
+  const { d, ...played } = hits[hit], [[much, circuit_, own], ...others] = d.parts;
+  return [hit, { ...played, ...(gain && { gain: played.gain * gain }), d: { ...d, ...(send !== undefined && { send }), ...(wide !== undefined && { wide }), parts: [[much, circuit_, { ...own, ...numbers }], ...others] } }];
+})) });
+const { hits: MACHINE } = KITS.machine;
+Object.assign(KITS, {
+  // Short and close: a blow, a crack, and nothing after them.
+  tight: { room: { seconds: 0.28, size: 0.3, dark: 0.35, much: 0.25 }, hits: turned(MACHINE, {
+    kick: { hz: 56, decay: 0.34, drive: 0.7 }, snare: { hz: 212, decay: 0.15, snappy: 0.8, send: 0.12 }, clap: { tone: 1450, decay: 0.16, gap: 0.007, send: 0.2 },
+    hat: { decay: 0.042 }, open: { decay: 0.26 }, rim: { send: 0.12 }, perc: { hz: 330, decay: 0.12 },
+  }) },
+  // Off a tape somebody has had in his car: low, dull and pushed.
+  dusty: { room: { seconds: 0.4, size: 0.4, dark: 0.65, much: 0.5, squash: 0.45 }, hits: turned(MACHINE, {
+    kick: { hz: 46, decay: 0.55, drive: 1 }, snare: { hz: 168, decay: 0.2, tone: 0.7, snappy: 0.55 }, clap: { tone: 820, decay: 0.2, drive: 1.8 },
+    hat: { tone: 5200, decay: 0.06, gain: 1.15 }, open: { tone: 5200, decay: 0.4 }, perc: { hz: 190, decay: 0.3 },
+  }) },
+  // In a hall with nobody in it.
+  wide: { room: { seconds: 1.3, size: 0.8, dark: 0.3, much: 0.8 }, hits: turned(MACHINE, {
+    kick: { hz: 49, decay: 0.95 }, snare: { hz: 190, decay: 0.32, send: 0.5, wide: 0.2 }, clap: { tone: 1050, decay: 0.42, bursts: 5, gap: 0.011, send: 0.7, wide: 0.5 },
+    hat: { decay: 0.09, send: 0.2 }, open: { decay: 0.7, send: 0.3 }, snap: { send: 0.7, decay: 0.12 }, rim: { send: 0.6 }, perc: { hz: 270, decay: 0.34, send: 0.5 },
+  }) },
+});
+const { hits: HEAVY } = KITS.heavy, heavy = (more) => ({ ...HEAVY, ...Object.fromEntries(Object.entries(rock({ ...HUGE, ...more })).filter(([hit]) => hit in more || (hit === "ghost" && more.snare))) });
+Object.assign(KITS, {
+  // The same two blows in a small dead room.
+  "tight-heavy": { room: { seconds: 0.5, size: 0.4, dark: 0.25, much: 1.5, squash: 0.4, gate: 0.14 }, hits: heavy({ kick: { ...HUGE.kick, hz: 56, ring: HUGE.kick.ring * 0.75 }, snare: { ...HUGE.snare, hz: HUGE.snare.hz * 1.13, ring: HUGE.snare.ring * 0.75 } }) },
+  // A cellar, and smoke: nobody hits hard, and the room does not shut.
+  dub: { room: { seconds: 1.7, size: 0.7, dark: 0.55, much: 1.3 }, hits: heavy({ kick: { ...HUGE.kick, hz: 47, drive: 1.3 }, snare: { ...HUGE.snare, hz: HUGE.snare.hz * 0.9, drive: 1.2, send: 0.7 }, ...thinned({ hat: [900, 0.12], open: [900, 0.16] }) }) },
+  // A snare like a door of iron.
+  steel: { room: { seconds: 1.2, size: 0.6, dark: 0.12, much: 2, squash: 0.7, gate: 0.34 }, hits: heavy({ snare: { ...HUGE.snare, hz: HUGE.snare.hz * 1.3, ring: HUGE.snare.ring * 1.2, drive: 3.2 }, ...thinned({ china: [260, 0.3], crash: [260, 0.3] }) }) },
+});
