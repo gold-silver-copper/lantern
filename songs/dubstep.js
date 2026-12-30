@@ -14,7 +14,7 @@
 import { song, chords, hits, join, stack, rest, notes, q, readKey } from "../music/index.js";
 import { ROLL, back, closing, echoes, hook, inHoles, into, leave, swell } from "../music/club.js";
 import { told } from "../music/cut.js";
-import { SPEECH, argued, behind, fill, lived, notUnder, saying, sunk, torn, tread, word } from "../music/dubstep.js";
+import { SPEECH, argued, behind, fill, lived, notUnder, rootless, saying, shared, sunk, torn, tread, word } from "../music/dubstep.js";
 import { TASTES, standing, travelled } from "../music/harmony.js";
 import { growing, ownSeed } from "../music/rules.js";
 import { bell, clean, drums, epiano, flute, haze, musicbox, piano, shout, strings, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
@@ -45,7 +45,7 @@ const KINDS = {
   deep: {
     goes: [
       "under steps gathers without back calm? nothing all runs back ash",
-      "under gathers without steps back? calm nothing all runs turned ash",
+      "under gathers without steps back calm nothing all runs turned ash",
       "under steps gathers4 without calm4? back stare nothing all runs calm4? turned ash",
     ],
     bpm: [138, 141], swing: 0.56, one: ["deep", "water"], two: ["wub", "hollow", "pluck"], third: ["yoi", "talk"], lips: "round", sparse: true,
@@ -100,7 +100,7 @@ export default function dubstep(chance) {
   // (Whoever has it is never sent where he has no voice.)
   const inReach = (line) => line.map((e) => ({ ...e, degree: e.degree > 11 ? e.degree - 7 : e.degree < -2 ? e.degree + 7 : e.degree }));
   const sung = SPEECH.fits.make({ way }, inReach(tunes.at(-1).line)), ends = [fill(rand), fill(rand)], crash = hits({ crash: "X" }, 32), high = theme.octave(k.sparse ? 0 : 1);
-  const order = [...told(rand.pick(k.goes), chance.fork("arc"))], stabs = way.struck(rand.pick("x-----x---x-----", "x---------x-----", "------x---x---x-"));
+  const order = [...told(rand.pick(k.goes), chance.fork("arc"))], pad = k.sparse ? rootless(way) : way, stabs = pad.struck(rand.pick("x-----x---x-----", "x---------x-----", "------x---x---x-"));
   const roll = swell(rand.pick(
     ROLL,
     hits({ kick: "X---X---X---X--- X---X---X---X--- X-X-X-X-X-X-X-X- ----------------", snare: "---------------- ----x-------x--- --x---x---x---x- xxxxxxxxxxxx3366" }),
@@ -110,6 +110,11 @@ export default function dubstep(chance) {
   // ---- What scenes are made of ----
   const said = (i) => join(talk[i].line, talk[i + 1].line), under = (i) => join(low[i], low[i + 1]), walked = (i) => join(feet[i].line, feet[i + 1].line.take(14), ends[i % 2]);
   const lands = hits({ boom: "x", fall: "x" }, 32), rises = (beats, from = 0) => join(rest(from), hits({ rise: "x" }, beats - from));
+  /** The next pair of sentences after one that says something else, by what is heard of it (`part`); or whichever says the least of it again. */
+  const after = (i, part = (line) => line) => {
+    const again = (j) => shared(part(said(i)), part(said(j))), others = Array.from({ length: home - 1 }, (_, k) => 1 + ((i + k) % (home - 1))).filter((j) => j !== i);
+    return others.find((j) => again(j) < 0.5) ?? others.reduce((a, b) => (again(b) < again(a) ? b : a));
+  };
   /** Eight bars of a drop: a sentence as one knows it, and the same as it has just been rewritten. */
   const drop = (i) => ({ heat: 0.86, ...throats(said(i)), low: under(i), drums: walked(i).and(crash), air: lands });
   /** All who are there, and the tune over them with what became of it. */
@@ -117,7 +122,7 @@ export default function dubstep(chance) {
   /** Everybody is silent, and somebody counts. */
   const count = k.sparse ? { drums: hits({ rim: "X---X---" }) } : { word: COUNT }, counted = (scene) => { const s = { bars: 8, ...scene }; return into(leave(s, 2), 2, count); };
   /** A quarrel, and what of it the one says who begins, and what the other. */
-  const quarrel = (i) => argued(said(i)), side = (i, is) => { const all = quarrel(i), line = all.filter((e) => (e.m === all.events[0].m) === is); return { ...drop(i), ...throats(line), low: under(i).filter((e) => line.events.some((x) => x.at < e.at.plus(e.dur) && e.at < x.at.plus(x.dur))) }; };
+  const quarrel = (i) => argued(said(i)), half = (all, is) => all.filter((e) => (e.m === all.events[0].m) === is), side = (n, is) => { const i = n ? after(0, (x) => half(argued(x), is)) : 0, line = half(quarrel(i), is); return { ...drop(i), ...throats(line), low: under(i).filter((e) => line.events.some((x) => x.at < e.at.plus(e.dur) && e.at < x.at.plus(x.dur))) }; };
   /** The sub has the tune, and a mouth has a word for each hole in it. */
   const deep = sunk(theme), aside = throats(inHoles(theme, (at, long, i) => talk[0].line.take(2).with({ m: i % 2 }))), halved = (line) => line.filter((e) => e.hit !== "snare" || e.at % 4 === 2);
   const colours = (name, ends) => travelled(chance.fork(name), theme, { mode, taste: TASTES.legend, half: "evaded", ends });
@@ -129,24 +134,24 @@ export default function dubstep(chance) {
   const SCENES = {
     // ---- What everybody has ----
     // Somebody talks in his sleep in the next room: it is the only word he has.
-    sleep: () => counted({ name: "in its sleep", heat: 0.36, bed: way, tune: theme, ...throats(join(rest(8), talk[0].line.take(2), rest(14), talk[0].line.take(2), rest(6))), sweep: { bed: [0.42, 0.8], tune: [0.6, 1], [one]: [0.35, 0.5] } }),
+    sleep: () => counted({ name: "in its sleep", heat: 0.36, bed: pad, tune: theme, ...throats(join(rest(8), talk[0].line.take(2), rest(14), talk[0].line.take(2), rest(6))), sweep: { bed: [0.42, 0.8], tune: [0.6, 1], [one]: [0.35, 0.5] } }),
     climb: (n, bars) => {
       // (Each closes in on another line of it.)
       const tune = goesOn(), line = answered(tune), close = closing(tune.skip(8 * (n % 4)));
-      if (bars === 4) return counted({ bars, heat: 0.66, bed: way, tune: close, line, drums: stack(roll, join(rest(12), back)), air: rises(16), sweep: { bed: [0.5, 1], drums: [0.6, 1] } });
-      const all = { bars: 8, heat: 0.62, bed: way, tune: join(tune.take(16), close), line: line.take(16).lasting(32), drums: join(rest(16), roll), air: rises(32, 16), sweep: { bed: [0.65, 1], drums: [0.5, 1] } };
+      if (bars === 4) return counted({ bars, heat: 0.66, bed: pad, tune: close, line, drums: stack(roll, join(rest(12), back)), air: rises(16), sweep: { bed: [0.5, 1], drums: [0.6, 1] } });
+      const all = { bars: 8, heat: 0.62, bed: pad, tune: join(tune.take(16), close), line: line.take(16).lasting(32), drums: join(rest(16), roll), air: rises(32, 16), sweep: { bed: [0.65, 1], drums: [0.5, 1] } };
       // (Of seven bars it is over before anybody is ready: he has only said three.)
       return bars === 7 ? into(leave({ ...all, bars }, 1), 1, { word: COUNT.take(1) }) : counted(all);
     },
-    calm: () => { const tune = goesOn(); return { heat: 0.4, bed: way.loud(0.65), tune: tune.loud(0.9), line: answered(tune).fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }; },
+    calm: () => { const tune = goesOn(); return { heat: 0.4, bed: pad.loud(0.65), tune: tune.loud(0.9), line: answered(tune).fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }; },
     // It asks, higher each time, and there is only a clock.
     stare: () => ({ name: "nobody answers", bars: 4, heat: 0.55, ...throats(join([0, 1, 2, 4].map((up) => join(SPEECH.ask.make({}, talk[1].line.take(2), 5).up(up), rest(2))))), drums: join(hits({ rim: "--------x-------" }).loop(12), rest(4)) }),
     nothing: () => counted({ heat: 0.6, bars: 2 }),
-    turned: (n) => ({ ...drop(turn + 2 * n), name: ["turned about", "further than that"][n], heat: 0.92, ...(n ? { bed: stabs } : { line: answered(tunes[t].line).octave(-1) }) }),
+    turned: (n) => ({ ...drop(n ? after(turn) : turn), name: ["turned about", "further than that"][n], heat: 0.92, ...(n ? { bed: stabs } : { line: answered(tunes[t].line).octave(-1) }) }),
 
     // ---- A quarrel ----
-    asks: (n) => ({ ...side(2 * n, true), name: ["one side of it", "it goes on"][n], ...(n && { line: answered(tunes[t].line).octave(-1) }) }),
-    answers: (n) => ({ ...side(2 * n, false), name: ["the other side", "and what it said to that"][n], bed: stabs }),
+    asks: (n) => ({ ...side(n, true), name: ["one side of it", "it goes on"][n], ...(n && { line: answered(tunes[t].line).octave(-1) }) }),
+    answers: (n) => ({ ...side(n, false), name: ["the other side", "and what it said to that"][n], bed: stabs }),
     // What they had been at all along.
     says: () => ({ name: "it was the tune", heat: 0.7, ...throats(saying(theme)), low: way.roots().map((e) => ({ ...e, dur: q(2) })), drums: hits({ kick: "X---------------", rim: "--------x-------" }), line: answered(theme) }),
 
@@ -157,22 +162,22 @@ export default function dubstep(chance) {
     // ---- Under the floor ----
     under: () => ({ name: "under the floor", heat: 0.55, low: deep, drums: join(rest(16), hits({ rim: "--------x-------" }).loop(16)) }),
     steps: () => ({ name: "it walks", heat: 0.66, low: deep, ...aside, drums: halved(walked(0)) }),
-    gathers: (n, bars) => counted({ name: "it gathers", bars: bars || 8, heat: 0.45, bed: way, tune: goesOn(), sweep: { bed: [0.4, 0.9] }, air: rises(4 * (bars || 8)) }),
+    gathers: (n, bars) => counted({ name: "it gathers", bars: bars || 8, heat: 0.45, bed: pad, tune: goesOn(), sweep: { bed: [0.4, 0.9] }, air: rises(4 * (bars || 8)) }),
     without: () => ({ name: "no bass", heat: 0.76, tune: theme, line: answered(theme), bed: stabs, drums: halved(walked(1)).and(crash) }),
-    back: (n) => ({ ...drop(n ? turn : 1), name: n ? "it walks again" : "there it is", drums: halved(walked(n ? turn : 1)) }),
-    runs: () => ({ ...drop(home - 1), name: "it runs", heat: 0.94, bed: way, drums: SPEECH.plate.make({}, halved(feet[1].line).fast(2).loop(32), "ride") }),
+    back: (n) => ({ ...drop(n ? turn : 0), name: n ? "it walks again" : "there it is", drums: halved(walked(n ? turn : 0)) }),
+    runs: () => ({ ...drop(home - 1), name: "it runs", heat: 0.94, bed: pad, drums: SPEECH.plate.make({}, halved(feet[1].line).fast(2).loop(32), "ride") }),
 
     // ---- Too soon ----
     sudden: () => leave({ ...drop(0), name: "nobody asked", bars: 4, drums: feet[0].line.and(crash), low: undefined }, 2),
-    torn: (n) => ({ ...torn(drop(n + 1), [1, 3, 5][n]), air: hits({ boom: "x" }, 32), name: ["a hole in it", "more hole than it", "hardly there"][n] }),
+    torn: (n) => ({ ...torn(drop([1, after(1, (x) => torn({ x }, 3).x), 3][n]), [1, 3, 5][n]), air: hits({ boom: "x" }, 32), name: ["a hole in it", "more hole than it", "hardly there"][n] }),
     // It was counted in, and here it is.
     small: () => ({ name: "this is it", bars: 7, heat: 0.3, line: join(theme.take(19), rest(9)) }),
     stop: () => ({ name: "stop", bars: 2, heat: 0.9, ...throats(talk[0].line.take(1 / 2).lasting(8)), low: low[0].take(1 / 2).lasting(8), drums: hits({ kick: "X", snare: "X" }, 8) }),
 
     // ---- Not here ----
-    opens: () => counted({ name: "the tune", heat: 0.45, bed: way, tune: theme, sweep: { bed: [0.5, 0.9] } }),
+    opens: () => counted({ name: "the tune", heat: 0.45, bed: pad, tune: theme, sweep: { bed: [0.5, 0.9] } }),
     elsewhere: (n) => ({ ...drop(2 * n), name: ["in the wrong key", "in another wrong key"][n], key: `${AWAY[tonic][n]} ${mode}`, tune: n ? sung : theme }),
-    nearly: (n) => ({ ...drop(n + 2), name: ["without its tune", "and still without it"][n] }),
+    nearly: (n) => ({ ...drop(n ? after(2) : 2), name: ["without its tune", "and still without it"][n] }),
     stands: () => { const { way: over, tune, root } = standing(theme, { mode }); return { name: "it wants to go home", bars: 4, heat: 0.6, over, bed: over, tune, low: root, air: rises(16) }; },
     again: () => { const over = colours("again", "light"); return { ...great(home - 1), name: "in other colours", heat: 0.94, over, bed: over, tune: theme, line: undefined, ...throats(saying(theme)) }; },
 
@@ -182,16 +187,16 @@ export default function dubstep(chance) {
       // The word as it was at first, and the sentence it has learnt to make of it.
       riddim: () => ({ ...great(0), ...throats(join(talk[0].line, talk[home].line)), low: join(low[0], low[home]) }),
       // The sub goes on as slowly as ever, and over it all goes twice as fast.
-      deep: () => ({ ...great(0), ...aside, low: deep, bed: way, tune: theme, line: answered(theme), drums: SPEECH.plate.make({}, halved(feet[0].line).fast(2).loop(32), "open").and(crash) }),
+      deep: () => ({ ...great(0), ...aside, low: deep, bed: pad, tune: theme, line: answered(theme), drums: SPEECH.plate.make({}, halved(feet[0].line).fast(2).loop(32), "open").and(crash) }),
       tearout: () => ({ ...great(home - 1), drums: SPEECH.plate.make({}, join(walked(home - 1).take(16), feet[home].line.take(8), feet[home].line.fast(2).take(6), ends[0]), "ride").and(crash) }),
       colour: () => { const over = colours("home", "home"); return { ...great(home - 1), over, bed: over, line: over.arp(1 / 2, [0, 1, 2, 1]) }; },
     })[kind](),
     ash: () => ({ heat: 0.3, bars: 4, ...{
       // Three, two.
-      brostep: { bed: way.take(8).lasting(16), tune: theme.take(8).lasting(16), word: join(rest(12), COUNT, rest(2)) },
+      brostep: { bed: pad.take(8).lasting(16), tune: theme.take(8).lasting(16), word: join(rest(12), COUNT, rest(2)) },
       riddim: { ...throats(join(talk[0].line.take(4), rest(4), talk[0].line.take(2), rest(6))), word: join(rest(12), COUNT, rest(2)), sweep: { [one]: [0.6, 0.35], [two]: [0.6, 0.35] } },
       deep: { heat: 0.5, low: join(deep.take(8), deep.skip(24)), pace: [1, 0.6] },
-      colour: { bed: way, tune: join(theme.take(4), theme.skip(24).take(8), rest(4)), pace: [1, 0.55], sweep: { bed: [0.8, 0.3] } },
+      colour: { bed: pad, tune: join(theme.take(4), theme.skip(24).take(8), rest(4)), pace: [1, 0.55], sweep: { bed: [0.8, 0.3] } },
     }[kind] }),
   };
   /** No mouth goes under the first note of the key, and the sub not under the lowest string of a bass, 41 Hz. */

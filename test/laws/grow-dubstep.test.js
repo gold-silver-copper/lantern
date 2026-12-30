@@ -1,11 +1,11 @@
 // A growl that learns to talk: each sentence comes from the one before, the last is far from the first, and the critic hears nonsense.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hits, join, notes, rest } from "../../music/phrase.js";
-import { spelled } from "../../music/grow.js";
+import { chords, hits, join, notes, rest } from "../../music/phrase.js";
+import { spelled, unlike } from "../../music/grow.js";
 import { perform, readKey, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { SENTENCE, SPEECH, TALK, TREAD, argued, behind, misheard, nods, saying, sunk, telling, torn, tread, turnedAbout, word } from "../../music/dubstep.js";
+import { SENTENCE, SPEECH, TALK, TREAD, argued, behind, misheard, nods, rootless, saying, shared, sunk, telling, torn, tread, turnedAbout, word } from "../../music/dubstep.js";
 import dubstep, { material } from "../../songs/dubstep.js";
 
 const MANY = Array.from({ length: 100 }, (_, i) => i + 1), LIVES = MANY.map((n) => material(random(`dubstep/${n}`)));
@@ -91,10 +91,18 @@ test("what a scene does with a sentence", () => {
   const said = (x) => x.events.map((e) => `${e.at}=${e.degree}`).join(" "), four = notes("1:1 2:1 3:1 4:1").with({ m: 0 }).loop(16);
   assert.equal(said(behind(four, 1).take(8)), "1=1 2=2 3=3 5=1 6=2 7=3");
   assert.equal(said(torn({ a: four }, 5).a), "0=1 1=2 2=3 8=1 9=2 10=3");
+  assert.deepEqual(rootless(chords`i9 | VI7 | iv7 | II`).events.map((e) => e.chord), [[5, 7, 9], [8, 10, 12], [6, 8, 10], [2, 4, 6]]);
+  assert.deepEqual([shared(four, four), shared(four, SPEECH.mouth.make({}, four)), shared(four, SPEECH.swap.make({}, notes("1:1 2:1 5:1 4:1").with({ m: 0 }).loop(16)))], [1, 0, 0.75]);
   assert.equal(new Set(argued(four).events.map((e) => e.m)).size, 2);
   assert.equal(said(sunk(notes("-1:1 5:3"))), "0=6 1=12");
   assert.deepEqual(saying(notes("1:1/4 3:3/4 5:3").loop(16)).events.map((e) => e.m), [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]);
   assert.ok(tread(random("tread"), {}).len.is(SENTENCE) && SPEECH.threes.make({}, four).len.is(16));
+});
+
+test("no two songs have one tune", () => {
+  const same = LIVES.flatMap(({ tune }, i) => LIVES.slice(0, i).flatMap((other, j) => { const apart = unlike(tune, other.tune); return apart < 0.1 ? [`${j + 1} and ${i + 1}: ${apart.toFixed(2)}`] : []; }));
+  assert.equal(same.length, 0, `${same.length}: ${same.join("; ")}`);
+  assert.equal(unlike(LIVES[0].tune, LIVES[0].tune), 0);
 });
 
 // ---- A promise, and how it is kept ----
@@ -104,6 +112,8 @@ const SONGS = MANY.map((n) => {
   const at = scenes.findIndex((x) => x.name === "all of it");
   return { n, kind: score.kind, score, scenes, mouths, at, great: scenes[at], before: scenes.slice(0, at) };
 });
+/** How much of the time notes are held against others a semitone away, or that and an octave, among some players. */
+const rubs = (all) => { let [bad, sum] = [0, 0]; all.forEach((a, i) => { sum += a.n; for (let k = i + 1; k < all.length && all[k].f < a.f + a.n; k++) if ([1, 11, 13].includes(Math.abs(a.midi - all[k].midi))) bad += Math.min(a.f + a.n, all[k].f + all[k].n) - all[k].f; }); return sum ? bad / sum : 0; };
 /** Nothing is wrong, or all that is. */
 const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
 const by = (x, ...who) => x.events.filter((e) => who.includes(e.who)), named = (all, name) => all.filter((x) => name.test(x.name));
@@ -198,6 +208,13 @@ test("the tune is heard whole in the first half minute, and songs last two to th
   for (const { n, kind, scenes, score } of SONGS) { const x = scenes.find((x) => new Set(by(x, "tune", "low").map((e) => e.midi)).size > 2 && x.bars === 8); if ((x.f + x.n) / score.rate > 30) faults.push(`${kind} ${n}: at ${((x.f + x.n) / score.rate).toFixed(0)} s`); }
   long.forEach((s, i) => { if (s < 110 || s > 190) faults.push(`${SONGS[i].kind} ${i + 1}: ${s.toFixed(0)} s`); });
   none(faults);
+});
+
+test("the pad under a deep song is sweet", () => {
+  const faults = [];
+  for (const { n, kind, scenes } of SONGS.filter((x) => x.kind === "deep")) for (const x of scenes) { const bad = rubs(by(x, "bed")); if (bad > 0) faults.push(`${kind} ${n}, "${x.name}": ${bad.toFixed(2)}`); }
+  none(faults);
+  assert.ok(rubs([60, 61].map((midi) => ({ f: 0, n: 100, midi }))) > 0);
 });
 
 test("nobody leaves his range", () => {

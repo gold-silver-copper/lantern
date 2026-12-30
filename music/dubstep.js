@@ -311,6 +311,10 @@ export function argued(line) {
   const share = lasts(line.events.filter((e) => e.m === 1)) / lasts(line.events);
   return share > 0.3 && share < 0.7 ? line : SPEECH.trade.make({}, line, SPEECH.mouth.make({}, line), 4);
 }
+/** How much of what one line says another says too, at the same moment and with the same mouth. */
+export const shared = (a, b) => { const [x, y] = [a, b].map(({ events }) => events.map((e) => `${e.m} ${e.degree} ${e.at}`)); return x.filter((e) => y.includes(e)).length / Math.max(x.length, y.length, 1); };
+/** Chords of four notes without their root, which is for the sub: three thirds are left, and nothing in them rubs. (Of a ninth it is the third that goes, a semitone from the ninth.) */
+export const rootless = (way) => way.map((e) => { const [root, ...left] = e.chord; return left.length < 3 ? e : { ...e, chord: left[2] - root === 8 ? [4, 6, 8].map((up) => root + up) : left }; });
 /** A line so much too late, and what of it would still be there when a bar begins is not. */
 export const behind = (line, by) => join(join(rest(by), line.take(line.len.minus(by))).bars().map((bar) => bar.filter((e) => e.at >= by)));
 /** A scene in which everybody falls silent for so many of every eight beats. */
