@@ -76,3 +76,13 @@ wire cutoff are voicing choices. A shell resonance in the middle of the
 fitted chest band answers after 1 ms; the lower head's first diameter uses
 the circular membrane ratio 3.832/2.405 and a linear shape across the wires.
 The delay of the wires is still fitted, the shell delay and coupling are not.
+
+## When the plate settles
+
+The strong-drive chaos described above now subsides with the vibration.
+The fraction of power scattered is proportional to modal amplitude, so
+its gain follows the fourth root of group energy. This is a model choice,
+not a scaling law from the plate papers. Follow the energy over about 15 ms
+(near the fitted crash rise at 1 kHz), in 1 ms steps with gains interpolated.
+The same plate rings through a hard hat stroke instead of staying noise-like
+all the way down. The fitted `chaos` is the maximum, not a constant.

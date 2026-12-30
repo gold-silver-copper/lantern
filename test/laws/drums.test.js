@@ -178,6 +178,18 @@ test("the point of a hard stroke is bright and brief; the wires come after it", 
   }
 });
 
+test("the high modes of the plate emerge as the crash or hat dies", () => {
+  for (const hit of ["crash", "hat"]) {
+    const { make, d } = KITS.metal.hits[hit];
+    // Listen only to the plate above the low modes. Hold the blow and phases fixed.
+    const plate = (wild) => make(RATE, { ...d, low: 1000, stick: [0, 150, 9000, 0.01], touching: null, chaos: [wild, d.chaos[1]] }, 1, 303)[0];
+    const still = plate(0), struck = plate(d.chaos[0]);
+    const lines = (from, to) => alike(...[still, struck].map((x) => x.subarray(Math.round(from * RATE), Math.round(to * RATE))));
+    const early = lines(0.012, 0.045), late = hit === "hat" ? lines(0.16, 0.25) : lines(1.5, 2.5);
+    assert.ok(late > 0.8 && late > early + 0.15, `${hit}: ${early} to ${late}`);
+  }
+});
+
 test("the pedal shuts what is open, and without a click", () => {
   for (const kit of ["studio", "machine"]) {
     const [open] = played(drums(kit), [{ hit: "open" }], 1), [shut] = played(drums(kit), [{ hit: "open" }, { hit: "foot", f: 0.3, vel: 0.1 }], 1);
