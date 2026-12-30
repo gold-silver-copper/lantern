@@ -83,7 +83,7 @@ test("the pitch lift goes with the energy left in the wire", () => {
   const lift = (palm) => {
     const s = new String_(RATE, 3), x = new Float64Array(12000);
     s.pluck({ f: hz(28), length: 0.7, vel: 1, sharp: 0.004, palm, ring: 6 });
-    for (let i = 0; i < x.length; i += 32) { s.move(32, 0.03); s.add(x, i, i + 32); }
+    for (let i = 0; i < x.length; i += 32) { s.press(palm); s.move(32, 0.03); s.add(x, i, i + 32); }
     return s.stretch;
   };
   assert.ok(lift(0.9) < lift(0) * 0.1);
@@ -94,9 +94,10 @@ test("a humbucker cancels both the reflection at its centre and the wave between
   for (const period of [10, 16, 23]) {
     const s = new String_(RATE, 3), x = new Float64Array(240);
     s.pluck({ f: 100, vel: 1, ring: 6, pickup: 50 / 480, coils: 8 / 480 });
-    s.struck = () => Math.sin(2 * Math.PI * s.at / period);
+    let at = 0;
+    s.struck = () => Math.sin(2 * Math.PI * at++ / period);
     s.add(x, 0, x.length);
-    const peak = Math.max(...x.slice(60));
+    const peak = Math.max(...x.slice(60).map(Math.abs));
     assert.ok(period === 23 ? peak > 0.1 : peak < 1e-6, `${period} samples: ${peak}`);
   }
   const riff = [{ midi: 40, long: 0.5 }];
@@ -131,6 +132,14 @@ test("a hand can come down on a ringing note without picking again", () => {
   const [open, stopped] = [0, -1].map((v) => mono(play(guitar("thall"), [{ midi: 28, long: 1, how: { rings: { points: [0, 0, v, v, v], from: 0, to: 1 } } }], 1)));
   assert.deepEqual(open.slice(0, RATE / 4), stopped.slice(0, RATE / 4));
   assert.ok(db(rms(stopped, 0.75, 0.9)) < db(rms(open, 0.75, 0.9)) - 15);
+});
+
+test("a muted low chug carries to the last beat of the pick before the gate shuts", () => {
+  for (const kind of ["chug", "thall"]) for (const long of [0.075, 0.15]) {
+    const x = mono(play(guitar(kind), [{ midi: 28, long, mute: true }], long + 0.05));
+    const tail = db(rms(x, long - 0.03, long)) - db(rms(x, 0.01, 0.04));
+    assert.ok(tail > -12, `${kind} lost ${-tail} dB before ${long} seconds`);
+  }
 });
 
 test("a riff that stops leaves the box what rings in it, and no more", () => {
@@ -182,7 +191,7 @@ test("a tremolo rings through a change on a fractional beat and ends on its last
   const bpm = 197, step = RATE * 60 / bpm / 4, frames = [], pluck = String_.prototype.pluck;
   t.mock.method(String_.prototype, "pluck", function (how) {
     frames.push(this.at);
-    if (frames.length > 1) assert.ok(this.hush >= 0.44, "the pick has not silenced the string");
+    if (frames.length > 1) assert.ok(this.hush >= 0.25, "the pick has not silenced the string");
     pluck.call(this, how);
     if (frames.length > 1) assert.ok(this.keeps >= 0.4, "the new stroke meets the old one");
   });

@@ -130,13 +130,14 @@ export class String_ {
   /** A hand on it: how heavy (0 to 1), and the seconds it rings with none. */
   hand(palm, ring) {
     this.free = ring;
-    // The low modes die in a fraction of a second (Guitar-TECHS DI). Other plucked instruments use a soft finger at the end.
+    // Guitar-TECHS P1 loses 6.85 dB in 200 ms under the palm, including the upper partials.
+    // Take .6 as that pressure. The steeper rise for a heavier palm is a guess.
     const lies = Math.min(1, palm / 0.3);
-    this.ring = Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
+    this.ring = this.length ? 60 / (60 / ring + 18 * (palm / 0.6) ** 3) : Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
     this.pressure = palm;
     this.palm = this.length || !palm ? 1 : 1 - Math.exp((-TAU * 5200 * 0.12 ** palm) / this.rate / lies ** 2);
-    this.heel = this.length ? palm * (0.3 - 0.2 * palm) : 0;
-    this.edge = this.length ? palm * (0.1 + 0.2 * palm) : 0;
+    this.heel = this.length ? palm * 0.12 : 0;
+    this.edge = this.length ? palm * 0.07 : 0;
     const w = (TAU * 1000) / this.rate, c = Math.max(1e-9, this.loses / (this.f * 4.343 * w * w));
     this.wear = clamp((Math.sqrt(1 + 4 * c) - 1) / (2 * c), 0.03, 1);
     this.tune();
@@ -176,7 +177,7 @@ export class String_ {
     if (Math.abs(now / this.tuned - 1) > 1e-6) { this.tune(now); this.tuned = this.f; }
   }
   /** The pick briefly muffles the sound. How much keeps swinging is a separate matter. */
-  rest() { this.still = 0.45; }
+  rest(still) { this.still = still; }
   /** Adds what is heard of it to `out`. */
   add(out, from, to) {
     if (this.f !== this.tuned) this.tune();
@@ -327,7 +328,8 @@ class Hold {
  * hand cleans it; `sings`: how much of the amp gets back into a long note;
  * `sways`: how wide a finger's vibrato is. The rest is its strip.
  */
-const PLAIN = { takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
+// Pick contact fitted to the dip in Tremolo_picking-BM (CC0), 3 dB at 16.7 strokes per second.
+const PLAIN = { takes: 2, still: 0.25, contact: 0.004, keeps: 0.45, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 export const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
   thall: { pedal: ["screamer", { drive: 0, tone: 0.65 }], head: ["peavey", { gain: 0.15, treble: 0.6, middle: 0.4, low: 0.5, presence: 0.5, deep: 0.5 }], times: 4, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, place: 0.065, trim: -6.5 },
@@ -344,7 +346,7 @@ export const RIGS = {
   // Wool: the neck's pickup into far more than an amp can take, and a speaker that gives nothing over 3 kHz.
   fuzz: { pedal: ["rat", { drive: 0.7, tone: 0.6 }], head: ["marshall", { gain: 0.3, treble: 0.1, middle: 1, low: 0.6, presence: 0, master: 1.5 }], palm: 0.7, bright: 0.35, ring: 15, shut: 0.05, key: 0.03, sings: 0.8, place: 0.14, trim: -9.6, cut: 55 },
   // A fist: little under it, all middle, and a palm that lets nothing ring.
-  chug: { pedal: ["screamer", { drive: 0.1, tone: 0.6 }], head: ["peavey", { gain: 0.12, treble: 0.5, middle: 1, low: 0.2, presence: 0.4, deep: 0.1 }], times: 4, palm: 0.95, bright: 0.85, ring: 8, shut: 0.005, key: 0.06, place: 0.05, trim: -9.7, cut: 90 },
+  chug: { pedal: ["screamer", { drive: 0.1, tone: 0.6 }], head: ["peavey", { gain: 0.12, treble: 0.5, middle: 1, low: 0.2, presence: 0.4, deep: 0.1 }], times: 4, palm: 0.95, bright: 0.85, ring: 10, shut: 0.005, key: 0.06, place: 0.05, trim: -9.7, cut: 90 },
   // Down the valley: a rat into the same amp, thin, its edge at 1500 Hz and not where it hurts, and more air than amp.
   cold: { pedal: ["rat", { drive: 0.4, tone: 0.25, level: 0.5 }], head: ["solid", { gain: 0.01, treble: 0.55, middle: 0.5, low: 0 }], palm: 0.35, bright: 0.92, ring: 7, shut: 0.06, place: 0.05, trim: 5.5, cut: 130, room: -9 },
   // Hardly torn, so that a chord's notes stay apart: little goes into the valves, and what warmth there is comes from the power amp.
@@ -375,6 +377,9 @@ function pickup(rate, { bright, cable = 470 }) {
   low.b0 /= a; low.b1 /= a; low.b2 /= a;
   return low;
 }
+
+// The Lab reamps a direct recording through this same rig.
+export { Amp, pickup };
 
 /** One guitarist: strings under two hands, the pick, a pickup, and all that follows. */
 class Take {
@@ -421,7 +426,7 @@ class Take {
     string.pluck({
       f, pick, pickup: clamp(rig.place * along, 0.05, 0.4), coils: 0.009 / length, up,
       vel: force, bright: clamp(rig.bright * (1 - 0.15 * lies) + (up ? 0.06 : 0) + 0.3 * edge + 0.04 * hand.next(), 0, 1),
-      palm, length, travel, axial, scrape: 0.35 * force, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? 0.45 : 0.12,
+      palm, length, travel, axial, scrape: 0.35 * force, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? rig.keeps : 0.12,
       ring: (squeal ? 9 : rig.ring) * clamp((110 / f) ** 0.35, 0.3, 1.3), wear: rig.wear,
     });
     string.midi = midi; string.stopped = false;
@@ -547,13 +552,13 @@ export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) =
         const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 2.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
         const along = slid(e, n), pressure = rig.palm * muted(e, x);
         const sings = squeal ? 1 : rig.sings * clamp((s - 1) / 3, 0, 1);
-        hold.strokes(0.004 * rate + PIECE, again);
+        hold.strokes(Math.round(rig.contact * rate) + PIECE, again);
         // Stop this piece at the next pick, even halfway through a block.
-        const touch = Math.min(Math.round(0.004 * rate), Math.round(every * 0.06));
+        const touch = Math.min(Math.round(rig.contact * rate), Math.round(every * 0.12));
         for (const t of takes) for (const l of t.late) {
           l.at = Math.min(l.at, Math.max(0, left - 1));
           if (l.at > touch) m = Math.min(m, l.at - touch);
-          else if (l.at > 0) { l.string.rest(); m = Math.min(m, l.at); }
+          else if (l.at > 0) { l.string.rest(rig.still); m = Math.min(m, l.at); }
         }
         for (const t of takes) {
           let pending = 0;
