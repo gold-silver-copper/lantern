@@ -141,7 +141,8 @@ const goesOn = ({ n, s, heard }) => heard.flatMap(({ word }, i) => {
 });
 /** Who is by a pagan fire, or alone, that cannot be soft: only strings that are plucked, a bed, a bell and a guitar far off are. */
 const loudBy = ({ it, n, s }) => (it.kind !== "pagan" ? [] : s.sections.filter((x) => x.heat <= 0.4 && x.name !== "wind").flatMap((x) => {
-  const who = new Set(s.events.filter((e) => e.f >= x.f && e.f < x.f + x.n).map((e) => s.players[e.p]));
+  // (Nobody is quite on the beat: who is a little early or late belongs to the scene beside it.)
+  const who = new Set(s.events.filter((e) => e.f > x.f + 0.1 * s.rate && e.f < x.f + x.n - 0.1 * s.rate).map((e) => s.players[e.p]));
   return [...who].filter((w) => !["hand", "clean", "strum", "bed", "bell"].includes(w)).map((w) => `song ${n}, ${x.name}: ${w}`);
 }));
 /** Where two scenes of a raw song are the same one after the other, or it is hacked too often. */
@@ -162,7 +163,7 @@ test("what is planted in a good song is found", () => {
     ["somebody sings at the gate", early, plays(pagan, "folk")], ["nobody sings", early, without(pagan, "folk")], ["they sing another tune", early, { ...pagan, it: { ...pagan.it, first: pagan.it.first.up(1).take(4) } }],
     ["the hidden tune is told before", early, plays(sunk, "solo")], ["it was not in the storm", early, passes(sunk, "storm", (p) => ({ ...p, second: sunk.it.first }))], ["another is alone", early, passes(sunk, "alone", (p) => ({ ...p, tune: sunk.it.first }))],
     ["the storm goes away", strays, sections(night, (o) => (o.sweep.left ? { ...o, sweep: { ...o.sweep, left: [...o.sweep.left].reverse() } } : o))], ["the wall never comes", strays, without(night, "chords")], ["each time another beat", strays, passes(night, "storm", (p) => ({ ...p, beat: p.beat.map((e) => e) }))],
-    ["a piper by the fire", loudBy, plays(pagan, "solo", pagan.s.sections.find((o) => o.heat <= 0.4 && o.name !== "wind").f)],
+    ["a piper by the fire", loudBy, plays(pagan, "solo", pagan.s.sections.find((o) => o.heat <= 0.4 && o.name !== "wind").f + pagan.s.rate)],
     ["somebody plays on", goesOn, plays(raw, "left", raw.s.sections[raw.heard.findIndex((o) => o.word === "stop")].f + raw.s.rate)], ["hacked and hacked", again, { ...raw, heard: raw.heard.flatMap((o) => [o, o]) }],
   ]) assert.ok(law(x).length, `${what} is not found in song ${x.n}`);
 });
