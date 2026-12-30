@@ -6,6 +6,7 @@
 import { best, hits, join, kicked, made, notes, readKey, rest, song, stack, tape } from "../music/index.js";
 import { ROLL, back, closing, into, leave, staged, swell, under808, wait } from "../music/club.js";
 import { JUDGES, TRAP, band, beaten, hummed, quoting, rubs, together } from "../music/trap.js";
+import { growing, ownSeed } from "../music/rules.js";
 import { mod } from "../music/time.js";
 import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, talkbox, tonewheels, vibraphone, voice } from "../players/index.js";
 
@@ -101,11 +102,12 @@ export function life(rand) {
   const roots = notes(rand.pick(k.ways).split(" ").map((r) => `${r}:4`).join(" | "));
   const bar = hummed(rand, roots, scale, { ...k.hum, middle: k.middle }), hum = bar.loop(16);
   const under = () => under808(rand, bar, { ...k.low, slide: 0, answers: k.low.leaves > 0.25, leaps: ["^8", "^5", "^3", "^0"], ends: [""] });
-  const env = { hum, roots, bass: notes(`${under()} | ${under()}`).loop(16), tick: hits({ hat: rand.pick(k.tick) }).loop(16), knock: beaten(hum, k.knock) };
+  const begins = (who, draw) => ownSeed(rand, [who], draw);
+  const env = { hum, roots, bass: begins("low", () => notes(`${under()} | ${under()}`).loop(16)), tick: begins("hats", () => hits({ hat: rand.pick(k.tick) }).loop(16)), knock: begins("talk", () => beaten(hum, k.knock)) };
   // How it asks and how it comes home: whatever suits it.
   const asks = [2, 4, 5, 7].flatMap((x) => [1, 5].map((home) => ["ends", ["ends", "hum", 24, x], 4, home])), sour = rubs(roots, scale);
   const term = best(asks.length, (i) => asks[i], (x) => JUDGES.tune(made(x, { env, moves: TRAP }), { hum, sour, kind: k }) + rand());
-  const five = band(rand, {
+  const five = band(growing(rand), {
     env, about: { hum, scale, kind: k }, leans: k.leans,
     voices: {
       way: { leaf: "roots", term: "roots", turns: [["swap", "roots"], ["goes", "roots", 1, -2], ["goes", "roots", 3, 2]] },

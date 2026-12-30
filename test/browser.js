@@ -178,7 +178,7 @@ try {
   check("one that has shows it", await there());
   await turn("rules");
   const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): (?:".*"|'.*'),$/m.exec(rules ?? "");
-  check("how it went is told, and by which rules", rules && used && rules.includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
+  check("how it went is told, and by which rules", rules && used && rules.replace(/\n\/\/ +/g, " ").includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
   if (quick) await f.picture("out/rules.png", 1600, 900);
   let was = await state();
   await type(used[0], `${used[0].split(": ")[0]}: "x → nothing(x",`);
@@ -202,10 +202,36 @@ try {
   check("another song in the address is gone to", await showing((x) => x.includes('seed: "thall/7"')));
   if (quick) { await f.run(() => { document.getElementById("editor").scrollTop = 0; }); await f.picture("out/song.png", 1600, 900); }
 
+  // ---- A child of two songs ----
+  await f.run(() => { localStorage.clear(); location.hash = "#trap/7"; });
+  await showing((x) => x.includes('seed: "trap/7"'));
+  const keep = () => f.run(() => { const b = document.getElementById("keep"); return b.hidden ? null : b.textContent; });
+  await f.run(() => document.getElementById("keep").click());
+  check("a song is kept", (await keep()) === "Kept", await keep());
+  await f.run(() => { location.hash = "#trap/31"; });
+  await showing((x) => x.includes('seed: "trap/31"'));
+  check("and another can be bred with it", (await keep()) === "Breed with 7", await keep());
+  was = await state(); began = Date.now();
+  await f.run(() => document.getElementById("keep").click());
+  const born = await until((s) => s.now > was.now, 20000), bornAfter = Date.now() - began, its = await showing((x) => x.includes('seed: "trap/7x31"'));
+  check("their child is heard, and has an address", born && its?.includes("// Child of 7 and 31") && (await f.run(() => location.hash)) === "#trap/7x31", `heard after ${bornAfter} ms, its text after ${Date.now() - began}`);
+  await turn("rules");
+  const family = await showing((x) => x.includes("export default {"));
+  check("its rules say whose they are", ["// From 7.", "// From 31.", "// Its own"].every((x) => family?.includes(x)));
+  if (quick) await f.picture("out/child.png", 1600, 900);
+  check("a child can be kept too", (await keep()) === "Keep");
+  await f.run(() => document.getElementById("keep").click());
+  await f.run(() => { location.hash = "#trap/12"; });
+  await turn("song"); await showing((x) => x.includes('seed: "trap/12"'));
+  await f.run(() => document.getElementById("keep").click());
+  check("and bred again", await showing((x) => x.includes('seed: "trap/7x31x12"')), await f.run(() => location.hash));
+  await f.run(() => { location.hash = "#trap/1x2x3x4x5"; });
+  check("five parents are too many, and it is said", await until((s) => /at most 4 parents/.test(s.say), 9000), (await state()).say);
+
   // ---- On a telephone ----
   if (quick) {
-    await f.run(() => { lantern.go("black-metal", 3, "song"); });
-    await showing((x) => x.includes('seed: "black-metal/3"'));
+    await f.run(() => { lantern.go("trap", "7x31", "song"); });
+    await showing((x) => x.includes('seed: "trap/7x31"'));
     check("another song is not told what was said of the one before", !/own text/.test((await state()).say), (await state()).say);
     for (const tab of ["song", "rules", "genre"]) {
       await f.picture(`out/phone-${tab}.png`, 375, 740);
