@@ -16,6 +16,7 @@ button:disabled { opacity: .5; cursor: default; }
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.6rem; padding: .7rem 1.2rem; }
 .who { min-width: 17rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; } .who div { min-width: 0; }
+#about a { color: var(--ink); padding: .8rem .5rem; margin: -.8rem -.2rem; }
 #keep { flex: none; } #keep[aria-pressed="true"] { border-color: var(--hot); }
 h1 { font-size: 1.5rem; line-height: 1.15; font-weight: 700; letter-spacing: -.015em; }
 #about { color: var(--soft); font-variant-numeric: tabular-nums; }

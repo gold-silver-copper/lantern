@@ -215,6 +215,8 @@ try {
   await f.run(() => document.getElementById("keep").click());
   const born = await until((s) => s.now > was.now, 20000), bornAfter = Date.now() - began, its = await showing((x) => x.includes('seed: "trap/7x31"'));
   check("their child is heard, and has an address", born && its?.includes("// Child of 7 and 31") && (await f.run(() => location.hash)) === "#trap/7x31", `heard after ${bornAfter} ms, its text after ${Date.now() - began}`);
+  const links = await f.run(() => [...document.querySelectorAll("#about a")].map((a) => [a.getAttribute("href"), Math.round(a.getBoundingClientRect().height)]));
+  check("its parents can be gone to", links.map(([to]) => to).join() === "#trap/7,#trap/31" && links.every(([, high]) => high >= 40), JSON.stringify(links));
   await turn("rules");
   const family = await showing((x) => x.includes("export default {"));
   check("its rules say whose they are", ["// From 7.", "// From 31.", "// Its own"].every((x) => family?.includes(x)));

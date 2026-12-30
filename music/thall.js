@@ -394,8 +394,8 @@ export function lives(rand, { longs, busy, fond, before, after, ways, every }) {
   const tells = Math.round(12 * busy);
   // (While it goes slowly every step is a scene. To come home is not enough for one, so there it does so only with something else; and no step leads back to the seed.)
   const [home, ...onwards] = ["comes home", "waits one longer", "pushes an accent"].map((name) => rules.find((r) => r.name === name)), homewards = home ? onwards.filter(Boolean).map((r) => ({ ...joined(home, r), weight: 0.8 })) : [];
-  const slow = riffs("slow", "seed", { many: before + 1, near: [0.1, 0.34], reach: 0.45, rules: [...rules.filter((r) => r !== home), ...homewards], good: (x) => nods(x.text, { busy }) - (x !== seed && strange(x, seed) < 0.05 ? 2 : 0) });
-  const rush = riffs("rush", slow.at(-1).term, { many: 4, near: [0.12, 0.5], reach: 0.55, good: (x) => nods(x.text, { busy, tells: tells + 2 }) });
+  const slow = riffs("slow", "seed", { voice: "riff", takes: Math.max(1, before - 1), leads: 0, many: before + 1, near: [0.1, 0.34], reach: 0.45, rules: [...rules.filter((r) => r !== home), ...homewards], good: (x) => nods(x.text, { busy }) - (x !== seed && strange(x, seed) < 0.05 ? 2 : 0) });
+  const rush = riffs("rush", slow.at(-1).term, { leads: 0, many: 4, near: [0.12, 0.5], reach: 0.55, good: (x) => nods(x.text, { busy, tells: tells + 2 }) });
   /**
    * After the break: a step at a time, by `given` rules without the kind ones, and by what the song has
    * made itself of all it has done so far, which comes to mind twice as often. Nothing is done that was done in either of the last two steps.

@@ -197,7 +197,7 @@ export function copied(rand, seed, way, { many = 7, liked = [], learnt } = {}) {
   const copies = ownRules(rand, "the tape", () => COPIES);
   return told(grown(rand, "tune", {
     env: { tune: seed }, way, moves: WEAR, rules: [...copies, ...copies.filter((r) => liked.includes(r.name)).map((r) => ({ ...r, weight: r.weight + 0.8 }))],
-    many, near: [0.03, 0.4], reach: 0.8, good: haunts(seed), falls: 2, most: 24, tries: 60, learnt,
+    many, near: [0.03, 0.4], reach: 0.8, good: haunts(seed), falls: 2, most: 24, tries: 60, learnt, voice: "the tape", takes: 4,
   }), "aches");
 }
 /**

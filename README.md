@@ -75,7 +75,9 @@ of whoever holds it. On the right are its texts, to be changed. `This song` is t
 song of that number, written out as a file of its own: who plays, every line,
 every section. `The genre` is the program that writes them all. Between them, where a
 genre has them, stand `Its rules`: what may become of a line, `x → then(x, turn(x))`,
-and how it went; a rule changed or taken away writes the song anew. What plays is
+and how it went; a rule changed or taken away writes the song anew. In some genres two
+songs can have a child: keep one, go to another and breed them. `#trap/7x31` begins with
+the tune of 7 and the beat of 31, goes by the rules of both, and has one of its own. What plays is
 the text that is shown, and `music/written.js` writes it: each piece of notation
 is read again as it is written, and has to give back the very events.
 

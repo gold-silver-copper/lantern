@@ -1,6 +1,7 @@
 // Songs that have parents. `trap/7x31` is the child of 7 and 31: its body is 7's (kind, key, pace,
 // form, band, chords and the tune it begins with), what its beat and its bass begin with is 31's,
-// its rules are those the two went by, and one is grown out of one of each: no other song has that.
+// or, where nothing is a beat, what was done first to 31's tape or riff is done to this one's; its
+// rules are those the two went by, and one is grown out of one of each: no other song has that.
 // 31x7 is another, its sibling; 7x31x12 the child of 7x31 with 12.
 //
 //   parentsOf("trap/7x31x12")     ["trap/7x31", "trap/12"], or null for who has none
@@ -42,13 +43,15 @@ function left({ book }, voice) {
 }
 
 /**
- * What a child has of two songs that have been told: `{ of, beat, rules, seeds }`. `of` are the
- * parents' names; `beat` whether the second gives what the beat begins with, for which its bars
- * have to be as long; `rules` each voice's, `of` a parent or its "own"; `seeds` what voices begin with.
+ * What a child has of two songs that have been told: `{ of, gives, rules, seeds, paths }`. `of` are the
+ * parents' names; `gives` says what it has from the second beside rules (what a beat begins with only if
+ * its bars are as long); `paths` are the steps a voice begins with; `rules` each voice's, `of` a parent or its "own"; `seeds` what voices begin with.
  */
 export function inherited(first, second, rand) {
-  const of = [first, second].map(called), beat = first.meter === second.meter, seeds = new Map(first.book.seeds), theirs = new Set();
-  if (beat) for (const [voice, seed] of second.book.seeds) if (seeds.has(voice)) { seeds.set(voice, seed); for (const v of seed.voices) theirs.add(v); }
+  const of = [first, second].map(called), seeds = new Map(first.book.seeds), paths = new Map(), theirs = new Set(), gives = [];
+  if (first.meter === second.meter) for (const [voice, seed] of second.book.seeds) if (seeds.has(voice)) { seeds.set(voice, seed); for (const v of seed.voices) theirs.add(v); }
+  if (theirs.size) gives.push("what beat and bass begin with");
+  for (const [voice, path] of second.book.paths) if (first.book.paths.has(voice) && path.steps.length) { paths.set(voice, path); theirs.add(voice); gives.push(`what is done first to the ${voice.replace(/^the /, "")}`); }
   const rules = new Map();
   for (const voice of first.book.rules.keys()) {
     const all = [first, second].map((song, i) => ({ ...left(song, voice), of: of[i] })), [own, other] = theirs.has(voice) && all[1].listed.length ? all.reverse() : all;
@@ -66,7 +69,7 @@ export function inherited(first, second, rand) {
     const { voice, a, b } = pair, to = bent(rand, within(b.to, a.to));
     rules.get(voice).push({ name: [a, b].map(plainly).join(" and "), from: "?x", to, weight: 3, kin: "own", of: "own" });
   }
-  return { of, beat, rules, seeds };
+  return { of, gives, rules, seeds, paths };
 }
 
 /** A name of both: how the first's begins and the second's ends. */
@@ -75,4 +78,4 @@ export const namedAfter = (first, second) => {
   return [...a.slice(0, Math.max(1, a.length >> 1)), ...b.slice(Math.max(1, b.length >> 1))].join(" ");
 };
 /** What a child is to be told of, in a line. */
-export const lineage = ({ of: [first, second], beat }) => `Child of ${first} and ${second}: tune, chords, key, pace and form from ${first}, ${beat ? `what beat and bass begin with from ${second}` : `and the beat too, for the bars of ${second} are of another length`}.`;
+export const lineage = ({ of: [first, second], gives }) => `Child of ${first} and ${second}: tune, chords, key, pace and form from ${first}, ${gives.length ? gives.join(" and ") : "nothing but rules"} from ${second}.`;
