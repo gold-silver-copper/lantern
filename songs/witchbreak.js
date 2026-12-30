@@ -20,7 +20,7 @@ const blow = (kind) => stab(kind, { level: -13, echo: -11 });
 const frost = () => pluck({ octave: 4, level: -11, echo: -10 });
 const deep = (ring) => sub808({ level: -6, glide: 0.14, ring, drive: 3.6 });
 const smoke = (open) => reese({ level: -7, drive: 3.8, open, detune: 0.011 });
-const take = (knife, pulse, route, bed, strikes) => ({ knife, pulse, route, bed, strikes });
+const take = (knife, pulse, route, bed, strikes, chops = -1) => ({ knife, pulse, route, bed, strikes, chops });
 
 // Each row is a night: how the tape and the sub go, the procession, the chords.
 const bands = [
@@ -28,7 +28,7 @@ const bands = [
     tune: musicbox({ level: 1, octave: 5, echo: -9 }), rhythm: "1 1 2 | 3 1 | 2 1 1", takes: [
       take("a_ c. ef g2. i_ k_ m. o<.", "X-------x-------", "chime home copy flight ash still tear new return", pipes("flute"), "x-------x-------"),
       take("ab c2d e_ .h< i. k_ ef g_", "X-----x-----x---", "fog home slip copy ash still flight new return", mouths("oo"), "--x-------x-----"),
-      take("a_ .d< e. g_ ij k3. m_ .p", "X---------x-----", "heel home flight copy alone ash still tear new return", cloud("glass"), "x-----x-------x-"),
+      take("a_ .d< e. g_ ij k3. m_ .p", "X---------x-----", "heel home flight copy alone ash still tear new return", cloud("glass"), "x-----x-------x-", 0),
     ] },
   { name: "tar mouth", torn: "tune", grain: 85, kit: "cellar", bpm: [78, 81], room: 3, hum: -3, hiss: -10, mode: "phrygian", low: smoke(330),
     tune: voice("oh", { level: 3, octave: 3, echo: -11 }), takes: [
@@ -75,7 +75,7 @@ const bands = [
   { name: "flood mark", torn: "bed", grain: 75, kit: "heavy", bpm: [83, 85], room: 4, hum: -3, hiss: -11, mode: "phrygian", low: deep(3.2),
     tune: supersaw({ level: 4, open: 5400, detune: 0.5, duck: 0.2 }), rhythm: "2 1 1 | 4 | 1 1 2", takes: [
       take("a_ c. e_ g<. i2. k_ a. g_", "X-------x-----x-", "heel home slip copy ash flight still new return", pipes("full"), "x---x---------x-"),
-      take("a2. c. ef .h< i_ kl m. o_", "X-----x--x------", "back home copy chase ash still tear return new", mouths("oo"), "---x--------x---"),
+      take("a2. c. ef .h< i_ kl m. o_", "X-----x--x------", "back home copy chase ash still tear return new", mouths("oo"), "---x--------x---", 3),
       take("ab c_ .f g2. i. k_ m<. o.", "X--x--------x---", "chime home slip copy ash still new alone return chase", frost(), "x--x---x---x----"),
     ] },
   { name: "rail sparks", torn: "tune", fitBreak: 0.84, grain: 24, kit: "press", bpm: [85, 88], room: 3.2, hum: -5, hiss: -11, mode: "minor", low: smoke(520),
@@ -93,7 +93,7 @@ const bands = [
   { name: "paper boats", torn: "bed", grain: 45, kit: "studio", bpm: [80, 84], room: 4.6, hum: -7, hiss: -11, mode: "minor", low: smoke(460),
     tune: piano({ level: 1, worn: 0.7, octave: 4, echo: -11 }), rhythm: "1 1/2 1/2 2 | 3/2 1/2 2 | 1 2 1", takes: [
       take("ab c. e2f .h< i_ k. m. op", "X----x------x---", "fog home slip copy ash flight still new return", cloud("strings"), "x-----x--x------"),
-      take("a. c_ .f g2. i_ k. m<. gh", "X------x--x-----", "heel home slip copy ash still new flight return", mouths("eh"), "---x------x-----"),
+      take("a. c_ .f g2. i_ k. m<. gh", "X------x--x-----", "heel home slip copy ash still new flight return", mouths("eh"), "---x------x-----", 5),
       take("a2. cd e. g_ i. .l< mn o.", "X---x---x-----x-", "back home copy flight ash still tear return alone new", blow("brass"), "--x-----x--x---x"),
     ] },
 ];
@@ -101,8 +101,8 @@ const bands = [
 export function character(rand) {
   const n = Number(/(?:^|\/)(\d+)$/.exec(rand.seed)?.[1]) || rand.fork("band").int(1, bands.length);
   const band = bands[(n - 1) % bands.length], { takes } = band, { beat, way, voice } = turns(n);
-  const { knife, pulse } = takes[beat], { route } = takes[way], { bed, strikes } = takes[voice];
-  return { ...band, knife, pulse, route, bed, strikes };
+  const { knife, pulse } = takes[beat], { route } = takes[way], { bed, strikes, chops } = takes[voice];
+  return { ...band, knife, pulse, route, bed, strikes, chops };
 }
 
 // Let a blow ring to the next one, but never over a change of chord.
@@ -136,7 +136,7 @@ export default function witchbreak(rand) {
   const sings = c.torn === "tune", head = sings ? "hook" : "chops";
   const bpm = rand.int(...c.bpm), players = {
     drums: drums(c.kit, { level: -3, press: 0.38, room: -9 }), low: c.low, tune: c.tune, bed: c.bed,
-    [head]: deck({ level: sings ? c.tune.level + 1 : -1, cut: 110, duck: sings ? 0.1 : 0, room: -18 }),
+    [head]: deck({ level: sings ? c.tune.level + 1 : c.chops, cut: 110, duck: sings ? 0.1 : 0, room: -18 }),
     hum: drone({ octave: 3, open: 320, cut: 90, duck: 1, level: c.hum }),
     hiss: haze("air", { octave: 3, attack: 0.08, release: 0.42, open: 0.53, cut: 160, duck: 1, level: c.hiss }),
   };
