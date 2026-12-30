@@ -32,7 +32,11 @@ test("a hard left tone narrows towards the bass without crossing the middle", ()
     const L = new Float32Array(rate / 2), R = new Float32Array(L.length);
     d.fill(L, R);
     assert.ok(energy(L) > energy(R), `${hz} Hz`);
-    if (hz === 40) assert.ok(energy(R) > 0.9 * energy(L));
+    if (hz === 40) assert.ok(energy(R) > 0.8 * energy(L));
+    if (hz === 110) {
+      const side = energy(L.map((x, i) => x - R[i])), mid = energy(L.map((x, i) => x + R[i]));
+      assert.ok(Math.abs(side / mid - 0.5) < 0.01, `side power at 110 Hz: ${side / mid}`);
+    }
     if (hz === 1000) assert.ok(energy(R) < 0.001 * energy(L));
   }
 });

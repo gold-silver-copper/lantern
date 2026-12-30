@@ -119,12 +119,14 @@ export class Biquad {
   }
 }
 
-/** A Linkwitz-Riley fourth-order high pass on the difference and its matching allpass on the sum.
- * Both turn through -180 degrees at hz, with the same group delay there: 2√2 / sin(2π hz / rate) samples. */
+/** The difference is 3 dB down at hz. A matching allpass keeps the sum in phase with it.
+ * At the Linkwitz-Riley corner both turn through -180 degrees and have a group delay of 2√2 / sin(2π corner / rate) samples. */
 export class Floor {
   constructor(rate, hz) {
-    const a = new Biquad(rate, "high", hz, Math.SQRT1_2), b = new Biquad(rate, "high", hz, Math.SQRT1_2);
-    this.mid = new Biquad(rate, "all", hz, Math.SQRT1_2);
+    // In the warped frequency scale the side gain is x⁴ / (1 + x⁴), x = frequency / corner.
+    const corner = rate / Math.PI * Math.atan(Math.tan(Math.PI * hz / rate) * (Math.SQRT2 - 1) ** 0.25);
+    const a = new Biquad(rate, "high", corner, Math.SQRT1_2), b = new Biquad(rate, "high", corner, Math.SQRT1_2);
+    this.mid = new Biquad(rate, "all", corner, Math.SQRT1_2);
     this.side = { run: (x) => b.run(a.run(x)) };
   }
 }
