@@ -1,19 +1,20 @@
-// node test/lab/guitar-hands.js pairs|strokes|numbers|sweep|references OLD [NEW ...]. Each argument is a checkout.
+// node test/lab/guitar-hands.js pairs|strokes|numbers|sweep|bass|references OLD [NEW ...]. Each argument is a checkout.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { laid } from "../pairs.js";
 import { Biquad } from "../../players/dsp.js";
 import { onset, real } from "../like.js";
+import { played } from "./heavy-sounds.js";
 
 const rate = 48000, [job, ...roots] = process.argv.slice(2), stereo = (n) => [new Float32Array(n), new Float32Array(n)];
 const trees = await Promise.all(roots.map(async (root) => {
   const load = (path) => import(pathToFileURL(resolve(root, path)));
-  const [{ perform, write }, { Renderer }, { String_, guitar }, { asked }] = await Promise.all([load("music/song.js"), load("engine/render.js"), load("players/guitar.js"), load("players/dsp.js")]);
+  const [{ perform, write }, { Renderer }, { String_, guitar, bass }, { asked }] = await Promise.all([load("music/song.js"), load("engine/render.js"), load("players/guitar.js"), load("players/dsp.js")]);
   const song = async (genre, n) => {
     const made = write((await load(`songs/${genre}.js`)).default, `${genre}/${n}`), score = perform(made);
     return { score, made, render: (start) => new Renderer(score, made, start) };
   };
-  return { root, song, String_, guitar, asked };
+  return { root, song, String_, guitar, bass, asked };
 }));
 const energy = (x, at = 0, n = x.length) => {
   let sum = 0;
@@ -150,4 +151,15 @@ if (job === "references") {
       report(`${root} ${label} string before electronics`, dry);
     }
   }
+}
+
+// Below 120 Hz, where the guitar leaves space for the bass. Check the attack and the tail separately.
+if (job === "bass") for (const grit of [0, 0.6, 1]) for (const midi of [23, 26, 28, 33]) {
+  const levels = trees.map(({ bass }) => {
+    const [x] = played(bass({ grit }), [{ midi, f: 0, n: 1.6 }], 1.6), low = new Biquad(rate, "low", 120);
+    const floor = x.map((v) => low.run(v));
+    return [0.05, 0.6, 1.1].map((s) => 10 * Math.log10(energy(floor, Math.round(rate * s), rate * 0.4)) + bass({ grit }).trim);
+  });
+  console.log(`bass ${midi} grit ${grit}, <120 Hz at 50/600/1100 ms: ${levels.map((row) => row.map((v) => v.toFixed(2)).join(" ")).join(" -> ")} dB`);
+  if (levels.some((row) => row.some((v, i) => !Number.isFinite(v) || v < levels[0][i] - 1.5))) process.exitCode = 1;
 }
