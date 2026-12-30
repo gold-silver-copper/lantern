@@ -55,6 +55,8 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
     },
     /** The page as large as this, and so many dots to each of its pixels. */
     viewport: (width, height, dots = 1) => send("browsingContext.setViewport", { context, viewport: { width, height }, devicePixelRatio: dots }),
+    /** What is seen of the page, as a PNG in letters. */
+    shot: async () => (await send("browsingContext.captureScreenshot", { context })).data,
     async picture(file, width = 1280, height = 800) {
       await send("browsingContext.setViewport", { context, viewport: { width, height } });
       await new Promise((r) => setTimeout(r, 300));
