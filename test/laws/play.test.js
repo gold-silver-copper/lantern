@@ -122,4 +122,5 @@ test("a note that a rule has pressed to nothing is not played, and hurts nobody"
   const { events } = perform({ ...song({ players: { x: violin() } }, function* () { yield { bars: 1, x: pressed }; }), seed: "x/1" });
   assert.equal(events.length, 2);
   for (const e of events) for (const { from, to } of Object.values(e.how)) assert.ok(from >= 0 && to <= 1);
+  assert.equal(notes`5:4`.slice(2, 2).events.length, 0);
 });
