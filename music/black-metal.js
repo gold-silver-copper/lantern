@@ -12,6 +12,7 @@ import { beneath, harmonise, numbered } from "./counterpoint.js";
 import { grown, unlike } from "./grow.js";
 import { plaint, sour } from "./heavy.js";
 import { Phrase, chordAt, hits, noted, onto } from "./phrase.js";
+import { turns } from "./random.js";
 import { forget, lived as wroteDown, ownRules } from "./rules.js";
 import { mod, q } from "./time.js";
 
@@ -267,66 +268,137 @@ export const NATURES = {
 export const CHARACTERS = [
   {
     name: "splinters", kind: "raw", meter: 4, bpm: [182, 196], kit: "cellar",
-    beat: { kick: "X-----x-X-x-----", snare: "----X-------X---", open: "x---x---x---x---" },
-    form: "hack/hack storm,storm hack/ruin/hack storm hack,storm.16 hack/bones.4/home.16/cut.2",
+    takes: [
+      { beat: { kick: "X-----x-X-x-----", snare: "----X-------X---", open: "x---x---x---x---" },
+        form: "hack/hack storm,storm hack/ruin/hack storm hack,storm.16 hack/bones.4/home.16/cut.2" },
+      { beat: { kick: "X-----x-X-----x-", snare: "----X-------X---", hat: "x-x-X-x-x-x-X-x-" },
+        form: "bones.4 storm/hack.16 storm/ruin/storm hack.16/cold.4/home.16/cut.2", hand: { rhythm: "X-----x-X---x-x-", throat: "growl" } },
+      { beat: { kick: "X-x---x-X-------", snare: "----X-----o-X---", ride: "X---x---X---x---" },
+        form: "cold.4 hack/storm.16 hack/ruin/hack storm.16/bones.4/home.16/bones.4 cut.2", hand: { rhythm: "X-x-----X-----x-", throat: "howl" } },
+    ],
   },
   {
     name: "vault", kind: "atmospheric", meter: 4, bpm: [112, 126], kit: "hall",
-    beat: { kick: "X-------x-----x-", snare: "--------X-------", bell: "x---o---x---o---" },
-    form: "pipes.4 walk/walk storm.16,storm.16 walk/ruin/climb storm.16,walk climb storm/pipes.4/home.16/ring.2,far.4",
+    takes: [
+      { beat: { kick: "X-------x-----x-", snare: "--------X-------", bell: "x---o---x---o---" },
+        form: "pipes.4 walk/walk storm.16,storm.16 walk/ruin/climb storm.16,walk climb storm/pipes.4/home.16/ring.2,far.4" },
+      { beat: { kick: "X-----x-----x---", snare: "--------X-----o-", ride: "X-------x---o---" },
+        form: "soar/storm walk storm/ruin/walk storm.16/alone.4/home.16/pipes.4 ring.2", low: ["X-----x-----x---", 0, 4, 0], hand: { rhythm: "X-------x-------", beside: "cello" } },
+      { beat: { kick: "X---x-----x-----", snare: "--------X-------", open: "x-----o-x-----o-" },
+        form: "gate.4 storm/climb storm.16/ruin/soar climb storm/pipes.4/home.16/alone.4", hand: { rhythm: "X---------x---x-", beside: "monks" } },
+    ],
   },
   {
     name: "bridle", kind: "pagan", meter: 4, bpm: [147, 161], kit: "metal",
-    beat: { kick: "X-xxX-xxX-xxX-xx", snare: "----X-------X---", ride: "X---x---X---x---" },
-    form: "dance/storm.16 sworn,sworn storm.16/fire/dance storm.16,sworn dance storm/climb/home.16/ring.2,gate cut.2",
+    takes: [
+      { beat: { kick: "X-xxX-xxX-xxX-xx", snare: "----X-------X---", ride: "X---x---X---x---" },
+        form: "dance/storm.16 sworn,sworn storm.16/fire/dance storm.16,sworn dance storm/climb/home.16/ring.2,gate cut.2" },
+      { beat: { kick: "X-xxX---X-xxX-x-", snare: "----X-------X---", hat: "X-x-x-x-X-x-x-x-" },
+        form: "fire.4 sworn/dance storm sworn/ruin/soar storm.16/gate.4/home.16/dance cut.2", hand: { rhythm: "X-xxX---X-xxX---", beside: "pipes" } },
+      { beat: { kick: "Xxx-Xxx-X---Xxx-", snare: "----X-------X---", open: "X---x---x---x---" },
+        form: "gate.4 soar/storm dance storm/fire/climb dance storm/fire.4/home.16/ring.2", hand: { rhythm: "Xxx-X---X---Xxx-", beside: "accordion" } },
+    ],
   },
   {
     name: "glass", kind: "depressive", meter: 4, bpm: [80, 89], kit: "room",
-    beat: { kick: "X---------x-----", snare: "--------x-------", ride: "x-----o-x-----o-" },
-    form: "rain.4 walk/walk storm,storm walk/ruin/walk storm,storm.16/alone.4/home.16/far.4",
+    takes: [
+      { beat: { kick: "X---------x-----", snare: "--------x-------", ride: "x-----o-x-----o-" },
+        form: "rain.4 walk/walk storm,storm walk/ruin/walk storm,storm.16/alone.4/home.16/far.4" },
+      { beat: { kick: "X-----o-----x---", snare: "--------x-------", hat: "x---o---x---o---" },
+        form: "alone.4 storm/storm.16/ruin/climb storm/rain.4/home.16/ring.2", low: ["X-----------x---", 0, 7], hand: { rhythm: "X---------x-----", beside: "violin" } },
+      { beat: { kick: "X-------o-----x-", snare: "--------X-----o-", bell: "x-------o-------" },
+        form: "walk/climb storm/ruin/storm walk/alone.4/home.16/rain.4", low: ["X-------x-----x-", 0, 4, 7], hand: { rhythm: "X-----x-X-------", beside: "cello" } },
+    ],
   },
   {
     name: "razor", kind: "raw", meter: 4, bpm: [194, 207], kit: "blast",
-    beat: { kick: "x-x-x-x-x-x-x-x-", snare: "-x-x-x-x-x-x-x-x", ride: "x-x-x-x-x-x-x-x-" },
-    form: "cold.4 storm.16/hack storm.16,storm.16 hack/ruin/hack storm.16,storm.16 hack/cold.4/floor.16/bones.4 cut.2,cut.2",
+    takes: [
+      { beat: { kick: "x-x-x-x-x-x-x-x-", snare: "-x-x-x-x-x-x-x-x", ride: "x-x-x-x-x-x-x-x-" },
+        form: "cold.4 storm.16/hack storm.16,storm.16 hack/ruin/hack storm.16,storm.16 hack/cold.4/floor.16/bones.4 cut.2,cut.2" },
+      { beat: { kick: "X-x-x-x-X-x-x-x-", snare: "X-x-x-x-X-x-x-x-", open: "x---x---x---x---" },
+        form: "storm/hack storm hack/ruin/storm.16 hack/bones.4/floor.16/cut.2", hand: { rhythm: "X---x---X---x---", throat: "howl" } },
+      { beat: { kick: "X-x-x-x-X-x-xxxx", snare: "-x-x-x-x-x-x-x-x", china: "X-------x-------" },
+        form: "bones.4 hack/storm.16 hack/ruin/hack.16 storm/cold.4/home.16/ring.2", hand: { rhythm: "X-----x---x-----", throat: "growl" } },
+    ],
   },
   {
     name: "rowan", kind: "pagan", keys: ["minor", "harmonic", "phrygian"], meter: 3, bpm: [129, 143], kit: "wood",
-    beat: { kick: "X-------X-x-", snare: "----x---X---", hat: "X-x-x-x-X-x-" },
-    form: "fire.4 dance/dance storm.16,storm dance storm/ruin/sworn dance storm,dance storm.16/fire.4/home.16/dance ring.2,fire",
+    takes: [
+      { beat: { kick: "X-------X-x-", snare: "----x---X---", hat: "X-x-x-x-X-x-" },
+        form: "fire.4 dance/dance storm.16,storm dance storm/ruin/sworn dance storm,dance storm.16/fire.4/home.16/dance ring.2,fire" },
+      { beat: { kick: "X-----x-X---", snare: "----x---X-o-", ride: "X---x---X---" },
+        form: "dance/storm sworn storm/fire/soar dance storm/gate.4/home.16/fire", low: ["X-----x-X---", 0, 7, 4], hand: { rhythm: "X-----x-X---", beside: "violin" } },
+      { beat: { kick: "X-x-----X---", snare: "----o-o-X---", open: "X-------X---" },
+        form: "gate.4 sworn/dance sworn storm/ruin/dance climb storm/fire.4/home.16/ring.2", low: ["X-x-----X---", 0, 4, 0], hand: { rhythm: "X---x-x-X-x-", beside: "accordion" } },
+    ],
   },
   {
     name: "drift", kind: "atmospheric", meter: 4, bpm: [164, 177], kit: "studio",
-    beat: { kick: "X---x---X---x---", snare: "--x---x---x---x-", open: "x---x---x---x---" },
-    form: "wind.4 walk/storm.16 walk storm,walk storm.16/ruin/climb storm.16,walk storm.16/climb/home.16/rain,far.4",
+    takes: [
+      { beat: { kick: "X---x---X---x---", snare: "--x---x---x---x-", open: "x---x---x---x---" },
+        form: "wind.4 walk/storm.16 walk storm,walk storm.16/ruin/climb storm.16,walk storm.16/climb/home.16/rain,far.4" },
+      { beat: { kick: "X---x---X-x-x---", snare: "--x---x---x---x-", ride: "X-x-x-x-X-x-x-x-" },
+        form: "rain.4 soar/walk storm climb/ruin/soar storm.16/wind.4/home.16/alone", low: ["X---x---X-x-x---", 0, 7, 4, 7, 0], hand: { rhythm: "X---x-x-X-----x-", beside: "piano" } },
+      { beat: { kick: "X--xx---X---x--x", snare: "--x---x---x---x-", hat: "x---x---x---x---" },
+        form: "storm/climb storm.16 walk/ruin/walk storm climb storm/rain.4/home.16/ring.2", low: ["X---x---X-----x-", 0, 4, 0, 7], hand: { rhythm: "X-----x-----x---", beside: "violin" } },
+    ],
   },
   {
     name: "mill", kind: "depressive", keys: ["phrygian", "harmonic"], meter: 4, bpm: [92, 101], kit: "press",
-    beat: { kick: "XxxxXxxxXxxxXxxx", snare: "--------X-------", china: "X-------x-------" },
-    form: "storm/walk storm,storm.16/storm/climb storm,storm walk/alone/home.16/cut.2,alone.4",
+    takes: [
+      { beat: { kick: "XxxxXxxxXxxxXxxx", snare: "--------X-------", china: "X-------x-------" },
+        form: "storm/walk storm,storm.16/storm/climb storm,storm walk/alone/home.16/cut.2,alone.4" },
+      { beat: { kick: "XxxxXxxxX---Xxxx", snare: "--------X-----o-", ride: "X---x---X---x---" },
+        form: "cold.4 soar/storm walk/ruin/storm.16/alone.4/home.16/ring.2", low: ["X-x-X-x-X---X-x-", 0, 0, 0, 0, 7, 0, 0], hand: { rhythm: "X---x---X-------", beside: "cello" } },
+      { beat: { kick: "XxxxX---XxxxX-xx", snare: "--------X-------", bell: "x-x-x-x-X-x-x-x-" },
+        form: "walk/climb storm/storm/walk storm/alone.4/home.16/cut.2", low: ["X-x-X---X-x-X---", 0, 0, 4, 0, 0, 4], hand: { rhythm: "X-----x---x-----", beside: "organ" } },
+    ],
   },
   {
     name: "flint", kind: "raw", meter: 4, bpm: [158, 171], kit: "room",
-    beat: { kick: "X-x-----x-x---x-", snare: "----X-------X---", hat: "X-x-X-x-X-x-X-x-" },
-    form: "bones.4 hack/storm hack storm,hack storm.16/ruin/hack storm.16,storm hack storm/bones.4/home.16/cut.2,bones.4 cut.2",
+    takes: [
+      { beat: { kick: "X-x-----x-x---x-", snare: "----X-------X---", hat: "X-x-X-x-X-x-X-x-" },
+        form: "bones.4 hack/storm hack storm,hack storm.16/ruin/hack storm.16,storm hack storm/bones.4/home.16/cut.2,bones.4 cut.2" },
+      { beat: { kick: "X---x-x-X-----x-", snare: "----X----o--X---", open: "X---x---X---x---" },
+        form: "hack/storm.16 hack/ruin/hack storm hack/cold.4/home.16/bones.4 cut.2", hand: { rhythm: "X---x-x-X---x---", throat: "shriek" } },
+      { beat: { kick: "X-x---x---x-x---", snare: "----X-------X-o-", ride: "X---x-x-X---x-x-" },
+        form: "cold.4 storm/hack.16 storm/ruin/storm.16 hack/bones.4/home.16/ring.2", low: ["X-x---x---x-x---", 0, 0, 7, 4, 0], hand: { rhythm: "X-x---x---x---x-", throat: "howl" } },
+    ],
   },
   {
     name: "wake", kind: "depressive", meter: 3, bpm: [86, 97], kit: "march",
-    beat: { kick: "X-------x---", snare: "----x-----oo", ride: "x---o---o---" },
-    form: "alone.4 walk/storm walk,walk storm/ruin/climb storm.16,storm.16/alone/home.16/far.4,alone.4",
+    takes: [
+      { beat: { kick: "X-------x---", snare: "----x-----oo", ride: "x---o---o---" },
+        form: "alone.4 walk/storm walk,walk storm/ruin/climb storm.16,storm.16/alone/home.16/far.4,alone.4" },
+      { beat: { kick: "X-----x-----", snare: "----X---o-oo", hat: "x---o---o---" },
+        form: "gate.4 storm/walk climb storm/ruin/storm walk/alone.4/home.16/ring.2", low: ["X-----x-----", 0, 4], hand: { rhythm: "X-----x---x-", beside: "monks" } },
+      { beat: { kick: "X---o---X---", snare: "--ooX-------", bell: "x-------o---" },
+        form: "soar/climb storm/ruin/storm.16 walk/gate.4/home.16/alone.4", low: ["X---o---X---", 0, 7, 4], hand: { rhythm: "X---x---x-x-", beside: "piano" } },
+    ],
   },
   {
     name: "muster", kind: "pagan", meter: 4, bpm: [120, 135], kit: "march",
-    beat: { kick: "X-------X---x---", snare: "----X-oo----X-oo", open: "x-------x-------" },
-    form: "sworn/soar storm sworn,storm.16 sworn/fire/dance climb storm,sworn storm.16/gate/home.16/fire,ring.2",
+    takes: [
+      { beat: { kick: "X-------X---x---", snare: "----X-oo----X-oo", open: "x-------x-------" },
+        form: "sworn/soar storm sworn,storm.16 sworn/fire/dance climb storm,sworn storm.16/gate/home.16/fire,ring.2" },
+      { beat: { kick: "X---x---X-------", snare: "--ooX-------X-oo", hat: "X---o---x---o---" },
+        form: "gate.4 dance/sworn dance storm/ruin/storm.16 sworn/fire.4/home.16/ring.2", hand: { rhythm: "X---x---X-----x-", beside: "violin" } },
+      { beat: { kick: "X-----x-X-----x-", snare: "----X---oo--X---", ride: "X-------x-------" },
+        form: "fire.4 soar/storm sworn storm/fire/sworn climb storm/gate.4/home.16/dance cut.2", low: ["X-----x-X-----x-", 0, 4, 7, 4], hand: { rhythm: "X-----x-X-------", beside: "pipes" } },
+    ],
   },
   {
     name: "aurora", kind: "atmospheric", meter: 3, bpm: [150, 165], kit: "hall",
-    beat: { kick: "X-x---X-x---", snare: "------X-----", ride: "X-x-x-X-x-x-" },
-    form: "soar/soar storm.16,storm.16 walk/ruin/walk climb storm.16,soar storm.16/wind.4/home.16/alone,ring.2 far.4",
+    takes: [
+      { beat: { kick: "X-x---X-x---", snare: "------X-----", ride: "X-x-x-X-x-x-" },
+        form: "soar/soar storm.16,storm.16 walk/ruin/walk climb storm.16,soar storm.16/wind.4/home.16/alone,ring.2 far.4" },
+      { beat: { kick: "X---x-X---x-", snare: "------X---o-", open: "X-----x-----" },
+        form: "wind.4 storm/climb walk storm/ruin/soar climb storm/rain.4/home.16/ring.2", low: ["X---x-X---x-", 0, 4, 7, 4], hand: { rhythm: "X---x-X-----", beside: "organ" } },
+      { beat: { kick: "X-x---X---xx", snare: "------X-----", bell: "x-x-x-X-x-x-" },
+        form: "rain.4 walk/storm.16 climb/ruin/storm walk storm/wind.4/home.16/far.4", low: ["X-x---X-----", 0, 7, 4], hand: { rhythm: "X-----X-x-x-", beside: "cello" } },
+    ],
   },
 ];
-
 const ACTS = ["OPEN", "WEAR", "RUIN", "GROW", "BACK", "HOME", "LEAVE"];
 const formed = (rand, form) => form.split("/").flatMap((choices, i) => rand.pick(choices.split(",")).split(" ").map((said) => {
   const [word, bars = 8] = said.split(".");
@@ -497,7 +569,9 @@ export function life(rand) {
   const asks = { "tune, while it wears": ["wears", WEARS], "tune, once it is broken": ["grows", GROWS], "second guitar": ["second", [...WEARS, ...GROWS]], "second guitar, when it remembers": ["remembers", [REMEMBERS]], ground: ["ground", GROUND], drums: ["beats", BEATS] };
   const by = Object.fromEntries(Object.entries(asks).map(([who, [name, rules]]) => [name, ownRules(rand, who, () => rules)]));
   const n = /\/(\d+)$/.exec(rand.seed)?.[1];
-  const character = n ? CHARACTERS[mod(Number(n) - 1, CHARACTERS.length)] : rand.fork("character").pick(CHARACTERS);
+  const base = n ? CHARACTERS[mod(Number(n) - 1, CHARACTERS.length)] : rand.fork("character").pick(CHARACTERS);
+  const { beat, way, voice } = turns(Number(n) || 1), takes = base.takes;
+  const character = { ...base, beat: takes[beat].beat, feet: beat && (takes[beat].low ?? [takes[beat].beat.kick, 0]), form: takes[way].form, hand: takes[voice].hand };
   let it = lived(rand, by, character);
   for (let again = 1; again < 6 && !arrived(it); again++) { forget(rand); it = lived(rand.fork(`again ${again}`), by, character); }
   return it;

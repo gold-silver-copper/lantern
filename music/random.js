@@ -39,3 +39,5 @@ export function random(seed, book = null) {
   rand.seed = name;
   return rand;
 }
+
+export const turns = (n) => { const r = Math.floor((n - 1) / 12), q = Math.floor(r / 3); return { beat: r % 3, way: (r + q) % 3, voice: (r + 2 * q) % 3 }; };

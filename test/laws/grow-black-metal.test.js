@@ -76,6 +76,34 @@ test("while one guitar finds something new the other finds the old again", () =>
 const SONGS = LIVES.map((it, i) => ({ it, n: i + 1, s: perform(write(blackMetal, `black-metal/${i + 1}`)) }));
 const none = (bad, what) => assert.ok(!bad.length, `${what}, ${bad.length} times:\n${bad.slice(0, 40).join("\n")}`);
 
+test("three takes keep turning: a beat, an opening and form, a hand", () => {
+  const all = LIVES.slice(0, 108).map(({ character: { name, beat, form, hand } }) => [name, JSON.stringify(beat), form, JSON.stringify(hand)]);
+  assert.equal(new Set(all.map((parts) => parts.join())).size, all.length);
+  all.slice(36).forEach((parts, i) => {
+    assert.equal(parts[0], all[i][0]);
+    assert.ok(parts.filter((part, j) => j && part === all[i][j]).length <= 1, `songs ${i + 1} and ${i + 37} turn together`);
+  });
+  for (const { name } of CHARACTERS) {
+    const takes = all.slice(0, 36).filter(([who]) => who === name);
+    for (const part of [1, 2, 3]) assert.equal(new Set(takes.map((t) => t[part])).size, 3, `${name}: part ${part}`);
+    assert.equal(new Set(takes.map((t) => t[2].split("/")[0])).size, 3, `${name}: opening`);
+  }
+});
+
+test("no two in thirty-six play the same drums and chord rhythm when the band enters", () => {
+  const seen = new Map();
+  for (const { s, n } of SONGS.slice(0, 108)) {
+    const start = s.sections.find((x) => x.heat > 0.5).f, strokes = new Set();
+    for (const e of s.events) {
+      const who = s.players[e.p], step = Math.round(4 * (e.f - start) / s.perBeat);
+      if (step >= 0 && step < 8 * s.meter && (who === "drums" || who === "chords")) strokes.add(`${step}:${e.hit ?? who}`);
+    }
+    const both = [...strokes].sort().join(), before = seen.get(both);
+    assert.ok(!before || n - before >= 36, `songs ${before} and ${n}`);
+    seen.set(both, n);
+  }
+});
+
 test("every stroke, including the fills and last crash, belongs to the kit", () => {
   for (const { it: { character: { kit } }, s, n } of SONGS) {
     const drums = s.players.indexOf("drums");
