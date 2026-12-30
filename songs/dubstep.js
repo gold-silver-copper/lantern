@@ -4,7 +4,7 @@
 // feet take up its habits. The second half is the first one's program turned about. In the
 // greatest drop the sentence it began with is answered by the one it has learnt to make, with
 // the tune over them; and then the growls have the tune's own notes.
-import { song, chords, hits, join, stack, rest, notes, q, readKey } from "../music/index.js";
+import { best, song, chords, hits, join, stack, rest, notes, q, readKey } from "../music/index.js";
 import { ROLL, back, closing, echoes, hook, into, leave, swell } from "../music/club.js";
 import { told } from "../music/cut.js";
 import { SPEECH, fill, lived, notUnder, rootless, shared, sunk, tread, word } from "../music/dubstep.js";
@@ -42,7 +42,7 @@ const KINDS = {
       "under4 climb4 drop drop calm4 climb4 drop turned turned all says ash",
     ],
     bpm: [138, 141], swing: 0.56, one: ["deep", "water"], two: ["wub", "hollow", "pluck"], third: ["yoi", "talk"], lips: "round", sparse: true,
-    says: { teeth: 0.1, threes: 0.1, air: 0.25, wobs: [1, 2, 3] }, busy: 0.12, ways: [chords`i7 | iv7 | i7 | v7`, chords`i9 | VI7 | iv7 | i9`, chords`i7 | i7 | II | i7`],
+    says: { teeth: 0.1, threes: 0.1, air: 0.25, wobs: [1, 3 / 2, 2, 3] }, busy: 0.12, ways: [chords`i7 | iv7 | i7 | v7`, chords`i9 | VI7 | iv7 | i9`, chords`i7 | i7 | II | i7`],
   },
   // Torn metal, and then nothing.
   tearout: {
@@ -95,7 +95,6 @@ export default function dubstep(chance) {
     hits({ clap: "----x-------x--- ----x-------x--- --x---x---x---x- x-x-x-x-xxxx4466", tom: "x-----x-----x--- x-----x-----x--- x--x--x--x--x-x- ----------------" }),
   ), 0.65, 34);
 
-  // ---- What scenes are made of ----
   const said = (i) => join(talk[i].line, talk[i + 1].line), under = (i) => join(low[i], low[i + 1]), walked = (i) => join(feet[i].line, feet[i + 1].line.take(14), ends[i % 2]);
   let last = null, unsaid = Array.from({ length: home - 1 }, (_, i) => i);
   /** The next sentence of a half that says something else than the one before; or whichever says the least of it again. */
@@ -107,15 +106,13 @@ export default function dubstep(chance) {
   };
   /** Eight bars of all that a drop is: a sentence as one knows it, and the same as it has just been rewritten. */
   const drop = (i) => ({ heat: 1, ...throats(said(i)), low: under(i), drums: walked(i).and(crash), air: hits({ boom: "x", fall: "x" }, 32) });
-  /** And over it the tune, with what became of it. */
   const topped = (i) => ({ ...drop(i), bed: stabs, tune: high, line: sung });
   let t = 0;
   /** The tune, one step further than it was; and what answers it as it is. */
   const goesOn = () => inReach(tunes[(t = Math.min(t + 1, tunes.length - 1))].line), answers = () => answered(tunes[t].line).octave(-1);
-  // How a climb lets go, a beat or two before it all comes down: a hole, the tune's own end, a stutter. In some songs the first is counted in.
-  const lets = rand.fork("lets").shuffle([(s) => leave(s, 1), (s) => leave(s, 2, "tune", "line"), (s) => into(leave(s, 2), 2, { drums: feet[0].line.take(1 / 2).loop(1).fast(2).loop(2) })]);
-  if (rand.fork("word").chance(0.35)) lets.unshift((s) => into(leave(s, 2), 2, { word: notes`1:1@three 1:1@two` }));
-
+  // How a climb goes over: all of it runs into the drop, or all but the roll and the riser hold their breath for a beat. In some songs the first is counted in.
+  const lets = rand.fork("lets").shuffle([(s) => s, (s) => leave(s, 1, "drums")]);
+  if (rand.fork("word").chance(0.35)) lets.unshift((s) => into(leave(s, 2, "drums"), 2, { word: notes`1:1@three 1:1@two` }));
   /** Each scene, by how often it has been and how many bars it is given. */
   const SCENES = {
     // Somebody talks in his sleep in the next room: it is the only word he has.
@@ -139,8 +136,12 @@ export default function dubstep(chance) {
     all: () => ({ ...topped(home - 1), name: "all of it", ...throats(join(talk[0].line, talk[home].line)), low: join(low[0], low[home]), drums: SPEECH.plate.make({}, walked(home - 1), "ride").and(crash) }),
     // What it had been saying all along.
     says: () => ({ ...topped(home - 1), name: "it was the tune", ...throats(SPEECH.hears.make({}, talk[home].line.loop(32), theme)), low: low[home].map((e) => ({ ...e, over: true, degree: 1 })) }),
-    // And that over chords it has not had yet, none of which turns a note of it.
-    again: () => { const over = travelled(chance.fork("again"), theme, { mode, taste: TASTES.legend, half: "evaded" }); return { ...SCENES.says(), name: "in other colours", over, bed: over, line: answered(theme) }; },
+    // And that over chords it has not had yet, none of which turns a note of it. (Where there are hardly any, it is over its own.)
+    again: () => {
+      const luck = chance.fork("again"), usual = way.loop(32).bars(), other = (x) => x.bars().filter((b, i) => b.events[0].turns || b.events[0].chord.join() !== usual[i].events[0].chord.join()).length;
+      const over = best(6, () => travelled(luck, theme, { mode, taste: TASTES.legend, half: "evaded" }), other);
+      return { ...SCENES.says(), ...(other(over) >= 4 && { name: "in other colours", over, bed: over, line: answered(theme) }) };
+    },
     ash: () => ({ bars: 4, heat: 0.3, bed: pad, tune: theme.take(8).lasting(16), sweep: { bed: [0.8, 0.3], [one]: [0.5, 0.3] }, ...{
       riddim: throats(join(rest(12), talk[0].line.take(2), rest(2))),
       deep: { pace: [1, 0.55] },

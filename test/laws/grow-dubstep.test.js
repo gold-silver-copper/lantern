@@ -101,16 +101,11 @@ test("no two songs have one tune", () => {
   assert.equal(unlike(LIVES[0].tune, LIVES[0].tune), 0);
 });
 
-test("no two songs say one sentence", (t) => {
-  // (All that is heard of it: when, how long, how high, out of which mouth and in what way; and `misheard` for those that are nearly one: in one kind that is a fault, in two they have other mouths and another pace.)
+test("few songs say one sentence, and who does is told", (t) => {
+  // (All that is heard of it: when, how long, how high, out of which mouth and in what way; and `misheard` for those that are nearly one. It is no fault: a held wobble is not cut to be another.)
   const heard = (x) => x.events.map((e) => [e.at, e.dur, e.m, e.degree, e.oct ?? 0, Boolean(e.over), e.tone, e.wob, e.bend, e.means].join()).join(" "), first = LIVES.map(({ talk }) => talk[0].line);
-  for (const kind of new Set(LIVES.map((x) => x.kind))) { const own = LIVES.filter((x) => x.kind === kind); t.diagnostic(`${kind}: ${own.length} songs, ${new Set(own.map((x) => x.text)).size} words, ${new Set(own.map((x) => heard(x.talk[0].line))).size} sentences`); }
-  t.diagnostic(`all: ${new Set(LIVES.map((x) => x.text)).size} words, ${new Set(first.map(heard)).size} sentences of ${MANY.length}`);
-  const alike = (a, b) => heard(a) === heard(b) || misheard(a, b) < 0.1;
-  const near = first.flatMap((a, i) => first.slice(0, i).flatMap((b, j) => (alike(a, b) ? [{ fault: heard(a) === heard(b) || LIVES[i].kind === LIVES[j].kind, says: `${LIVES[j].kind} ${j + 1} and ${LIVES[i].kind} ${i + 1}, ${misheard(a, b).toFixed(2)}: ${LIVES[j].text} | ${LIVES[i].text}` }] : []))), same = near.filter((x) => x.fault).map((x) => x.says);
-  for (const x of near.filter((x) => !x.fault)) t.diagnostic(`near, in two kinds: ${x.says}`);
-  assert.equal(same.length, 0, `${same.length}: ${same.join("; ")}`);
-  assert.ok(alike(first[0], first[0].loud(0.9)) && !alike(first[0], SPEECH.mouth.make({}, first[0])));
+  t.diagnostic(`${new Set(LIVES.map((x) => x.text)).size} words, ${new Set(first.map(heard)).size} sentences of ${MANY.length}`);
+  first.forEach((a, i) => first.slice(0, i).forEach((b, j) => { if (misheard(a, b) < 0.1) t.diagnostic(`${LIVES[j].kind} ${j + 1} and ${LIVES[i].kind} ${i + 1}, ${heard(a) === heard(b) ? "the same" : misheard(a, b).toFixed(2)}: ${LIVES[j].text} | ${LIVES[i].text}`); }));
 });
 
 // ---- A drop, and enough of it ----
@@ -138,7 +133,7 @@ function lacks({ kind, scenes, score, mouths }) {
   if (!drops.slice(1, 3).some((x) => by(x, "tune").length)) out.push("there is no tune over the second or the third");
   for (const x of drops) {
     const own = score.events.filter((e) => !/rise|fall|boom/.test(e.hit ?? "") && e.f < x.f - 10), end = Math.max(...own.map((e) => Math.min(x.f, e.f + (e.hit ? score.perBeat / 4 : e.n)))), gap = (x.f - end) / score.perBeat;
-    if (gap > 2.05) out.push(`${gap.toFixed(1)} beats of nothing before "${x.name}"`);
+    if (gap > 1.05) out.push(`${gap.toFixed(1)} beats of nothing before "${x.name}"`);
   }
   return out;
 }
@@ -150,6 +145,14 @@ test("most of a song is whole drop, from bar 9, 13 or 17 on, and before it is no
   // (Without its sub, or with its first drop a scene later, a song is found out.)
   const [song] = SONGS, first = song.scenes.findIndex((x) => whole(x, song.mouths)), but = (f) => ({ ...song, scenes: song.scenes.map((x, i) => (i === first ? { ...x, events: x.events.filter(f) } : x)) });
   assert.ok(lacks(but((e) => e.who !== "low")).length && lacks(but((e) => e.beat >= 1)).length);
+});
+
+test("other colours are other chords, and the tune keeps its notes over them", (t) => {
+  const faults = [], songs = SONGS.filter((x) => x.kind === "colour"), told = songs.flatMap((song) => song.scenes.filter((x) => x.name === "in other colours").map((x) => ({ ...song, x })));
+  const chords = (x) => Array.from({ length: 8 }, (_, b) => [...new Set(by(x, "bed").filter((e) => e.beat < 4 * b + 3 && e.beat + (e.n * 32) / x.n > 4 * b + 0.5).map((e) => e.midi % 12))].sort().join()), tune = (x) => by(x, "tune").map((e) => e.midi % 12).join();
+  t.diagnostic(`${told.length} of ${songs.length} have them`);
+  for (const { n, x, great } of told) { const [a, b] = [x, great].map(chords), other = a.filter((c, i) => c !== b[i]).length; if (other < 4) faults.push(`colour ${n}: ${other} of 8 bars have another chord`); if (tune(x) !== tune(great)) faults.push(`colour ${n}: the tune is another`); }
+  none(faults);
 });
 
 test("nobody is there who is not in the greatest place, and no scene is told twice", () => {

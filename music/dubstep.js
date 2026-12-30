@@ -28,18 +28,7 @@ function spans(rand, beats, { teeth, threes }, deep = 0) {
   const parts = rand.chance(threes) && THIRDS[beats] ? THIRDS[beats] : PARTS[beats];
   return parts && rand.chance(deep ? teeth / deep : 0.9) ? rand.pick(parts).flatMap((x) => spans(rand, x, { teeth, threes }, deep + 1)) : [beats];
 }
-/** What the end of a held note may fall into. */
-const TAILS = [[1 / 4], [1 / 2], [1 / 4, 1 / 4], [3 / 4], [1 / 2, 1 / 4], [1 / 4, 1 / 2]];
-/** A word that says next to nothing, two notes or one of them twice running, has a turn more: its longest note lets go early, and goes somewhere. */
-function fuller(rand, word) {
-  const said = word.filter((x) => x.degree), held = said.reduce((a, b) => (b.long > a.long ? b : a));
-  if (said.length > 2 && !said.some((x, i) => i && ["degree", "long", "mark"].every((k) => x[k] === said[i - 1][k]))) return word;
-  const beats = (tail) => tail.reduce((a, b) => a + b, 0), tails = TAILS.filter((tail) => held.long - beats(tail) >= 1 / 2);
-  if (!tails.length) return word;
-  const tail = rand.pick(tails), goes = rand.shuffle(["3", "4", "5", "7,", "1'"]), long = held.long - beats(tail), once = (beats) => `*${q(1 / beats)}@fall`;
-  return word.flatMap((x) => (x !== held ? [x] : [{ ...x, long, mark: long < 1 && x.mark !== "@bite" ? once(long) : x.mark }, ...tail.map((beats, i) => ({ degree: goes[i], long: beats, mark: beats > 1 / 4 ? once(beats) : "@bite" }))]));
-}
-/** A word of two beats as text. What is long wobbles, what is short bites; one note of it leaps. Who has few teeth has few notes, and has to say more with them. `flat`: it counts from the key and not from the chord. */
+/** A word of two beats as text. What is long wobbles, what is short bites; one note of it leaps. `flat`: it counts from the key and not from the chord. */
 export function word(rand, { teeth = 0.4, threes = 0, air = 0.1, wobs = [2, 3, 4], flat = false }) {
   // (How many notes it is to have is chance too, or every word would be the same good one. And said from its end it has to be another.)
   const many = 2 + rand.int(0, 1) + Math.round(3 * teeth * rand());
@@ -48,12 +37,11 @@ export function word(rand, { teeth = 0.4, threes = 0, air = 0.1, wobs = [2, 3, 4
     return -Math.abs(heard.length - many) - (lengths.join() === [...lengths].reverse().join() ? 1.5 : 0) + 1.5 * Math.min(2, new Set(heard).size) - 2 * silent.filter(Boolean).length + (heard[0] >= 1 / 2 ? 0.3 : 0);
   });
   const sung = lengths.map((_, i) => i).filter((i) => i && !silent[i]), leaps = rand.pick(sung.length ? sung : [-1]), home = flat ? "" : "^";
-  const word = lengths.map((long, i) => {
-    if (silent[i]) return { long };
-    const mark = long >= 1 ? `*${rand.pick(wobs)}` : long >= 1 / 2 && rand.chance(0.35) ? `*${q(1 / long)}@fall` : "@bite";
-    return { degree: i === leaps ? rand.pick("3", "5", "1'", "5", "2", "4", "7,") : "1", long, mark };
-  });
-  return (teeth < 0.3 ? fuller(rand.fork("a turn more"), word) : word).map(({ degree, long, mark }) => (degree ? `${home}${degree}:${q(long)}${mark}` : `-:${q(long)}`)).join(" ");
+  return lengths.map((long, i) => {
+    if (silent[i]) return `-:${q(long)}`;
+    const mark = long >= 1 ? `*${q(rand.pick(wobs))}` : long >= 1 / 2 && rand.chance(0.35) ? `*${q(1 / long)}@fall` : "@bite";
+    return `${home}${i === leaps ? rand.pick("3", "5", "1'", "5", "2", "4", "7,") : 1}:${q(long)}${mark}`;
+  }).join(" ");
 }
 
 // ---- What can be done to a sentence ----
