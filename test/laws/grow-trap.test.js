@@ -168,6 +168,15 @@ test("a song is somebody: every character is somebody's, and a written groove ke
   const who = new Set(LIVES.map((x) => x.c.name));
   assert.equal(who.size, 16, [...who].join(", "));
   const faults = [];
+  // Of one kind no two in a row are the same, and all come about equally often.
+  for (const kind of new Set(LIVES.map((x) => x.kind))) {
+    const own = LIVES.map((x, i) => [i + 1, x]).filter(([, x]) => x.kind === kind && !x.c.slow), often = [...new Set(own.map(([, x]) => x.c.name))].map((name) => own.filter(([, x]) => x.c.name === name).length);
+    own.slice(1).forEach(([n, x], i) => { if (x.c === own[i][1].c && !(own[i][0] <= 60 && n > 60)) faults.push(`songs ${own[i][0]} and ${n} are both ${x.c.name}`); });
+    if (Math.max(...often) - Math.min(...often) > 2) faults.push(`${kind}: ${often}`);
+  }
+  // A child is who its first parent is, whatever its number says.
+  assert.equal(life(random("trap/7").fork("life")).c.name, "half asleep");
+  assert.equal(life(random("trap/2").fork("life")).c.name, "half asleep");
   for (const [i, song] of LIVES.entries()) {
     const [born] = became(song, "low"), [hats] = became(song, "hats");
     if (!song.back) continue;

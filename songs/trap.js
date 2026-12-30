@@ -5,7 +5,7 @@
 // as it was and half as it came to be, and once the two sides are heard together.
 // First one hears the three notes alone; at bar 5 the whole beat is there, and it is
 // never gone for more than eight bars.
-import { best, chords, hits, join, kicked, made, notes, readKey, rest, song, stack, tape } from "../music/index.js";
+import { best, chords, hits, join, kicked, made, notes, random, readKey, rest, song, stack, tape } from "../music/index.js";
 import { ROLL, back, closing, into, leave, staged, swell, under808 } from "../music/club.js";
 import { JUDGES, TRAP, band, beaten, deep, faced, handed, hummed, onTheOne, quoting, rubs, struck, together } from "../music/trap.js";
 import { saysFirst } from "../music/words.js";
@@ -178,17 +178,28 @@ const said = (rand, grammar, word) => (grammar[word] ? rand.pick(grammar[word]).
 const sceneOf = (x) => /^\D+/.exec(x)[0];
 const seconds = (order, bpm, other = 1) => order.reduce((s, x) => s + (Number(/\d+$/.exec(x)[0]) * 240) / bpm / (sceneOf(x) === "other" ? other : 1), 0);
 
-/** What a song is before anybody plays it: its kind and form, its three notes, and for each scene how all had become by then (a rush is four such ages). */
-export function life(rand) {
+/** What is drawn of a song before all else: its kind, mode and pace, and the characters it `may` be. (What is slow has a beat of its own.) */
+function begun(rand) {
   // (Nothing is made of these two: but every song there is was written after them, and would be another without.)
   rand(); rand();
-  const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], mode = rand.pick(k.keys), { scale } = readKey(`c ${mode}`);
+  const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], mode = rand.pick(k.keys);
   const bpm = Math.round(rand.int(...k.bpm) * (kind !== "rage" && kind !== "plugg" && rand.chance(0.3) ? 0.88 : 1));
+  const all = CHARACTERS[kind], slow = all.filter((x) => x.slow && bpm < 130);
+  return { kind, k, mode, bpm, may: slow.length ? slow : all.filter((x) => !x.slow) };
+}
+/** Who a song is: by its number, after the last of its kind the next in the table (they are counted anew every sixty); by chance, if it has none. */
+function whose(rand, may) {
+  const [, genre, n] = /^(.*\/)(\d+)\/life$/.exec(rand.seed) ?? [];
+  if (!n) return rand.fork("character").pick(may);
+  const since = (n - 1) % 60, before = Array.from({ length: since }, (_, i) => begun(random(`${genre}${n - since + i}/life`))).filter((x) => x.may[0] === may[0]);
+  return may[before.length % may.length];
+}
+
+/** What a song is before anybody plays it: its kind and form, its three notes, and for each scene how all had become by then (a rush is four such ages). */
+export function life(rand) {
+  const { kind, k, mode, bpm, may } = begun(rand), c = whose(rand, may), { scale } = readKey(`c ${mode}`);
   const orders = Array.from({ length: 30 }, () => said(rand, { ...FORM, ...k.form }, "song"));
   const order = orders.find((x) => seconds(x, bpm, k.other) < 205) ?? orders.reduce((a, b) => (seconds(b, bpm, k.other) < seconds(a, bpm, k.other) ? b : a));
-
-  // (What is slow has a beat of its own.)
-  const slow = CHARACTERS[kind].filter((x) => x.slow && bpm < 130), c = rand.fork("character").pick(slow.length ? slow : CHARACTERS[kind].filter((x) => !x.slow));
 
   const roots = notes(rand.pick(k.ways).split(" ").map((r) => `${r}:4`).join(" | "));
   const bar = hummed(rand, roots, scale, { ...k.hum, middle: k.middle }), hum = bar.loop(16);
