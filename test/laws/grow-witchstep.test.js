@@ -4,11 +4,19 @@ import assert from "node:assert/strict";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
+import { KITS } from "../../players/drums-kits.js";
 import witchstep, { character } from "../../songs/witchstep.js";
 
 const SONGS = Array.from({ length: 108 }, (_, i) => {
   const seed = `witchstep/${i + 1}`, made = write(witchstep, seed);
   return { seed, made, c: character(random(seed)), score: perform(made) };
+});
+
+test("every stroke belongs to the kit", () => {
+  for (const { seed, made, score } of SONGS) {
+    const [kit] = asked.get(made.players.drums.make).given;
+    for (const e of score.events) if (e.hit) assert.ok(KITS[kit].hits[e.hit], `${seed}: ${kit} has no ${e.hit}`);
+  }
 });
 
 test("three takes, then the beat, way and voice turn separately", () => {
