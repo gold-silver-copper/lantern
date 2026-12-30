@@ -1,0 +1,31 @@
+// node test/lab/balance.js GENRE FROM TO: who is heard in a full scene and who is covered. Every player is rendered alone; `out` is how far he
+// stands out of all the others in the third of an octave where he does so most (dB, the median over the times he sounds). Who has the tune is marked.
+import { Renderer } from "../../engine/render.js";
+import { perform, write } from "../../music/song.js";
+import { spectrum } from "../like.js";
+
+const RATE = 48000, SECONDS = 8, [genre, from, to] = process.argv.slice(2), { default: exported } = await import(`../../songs/${genre}.js`);
+const TUNES = ["hook", "tune", "first", "lead", "solo", "left", "born", "second", "riff"], power = (x) => 10 ** (x / 10), median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1], every = [];
+for (let n = Number(from); n <= to; n++) {
+  const made = write(exported, `${genre}/${n}`), score = perform(made), who = (s) => [...new Set(score.events.filter((e) => e.f >= s.f - 200 && e.f < s.f + Math.min(s.n, SECONDS * RATE)).map((e) => e.p))];
+  const full = score.sections.filter((s) => s.heat >= 0.8 && s.n >= 6 * RATE), s = full.toSorted((a, b) => who(b).length - who(a).length)[0];
+  if (!s) { console.log(`${genre} ${n}: no full scene`); continue; }
+  const long = Math.min(s.n, SECONDS * RATE), times = Array.from({ length: 24 }, (_, i) => 0.4 + (i * (long / RATE - 0.8)) / 24);
+  const alone = who(s).map((p) => {
+    const L = new Float32Array(long), R = new Float32Array(long);
+    new Renderer({ ...score, events: score.events.filter((e) => e.p === p) }, made, s.f).fill(L, R);
+    const x = L.map((v, i) => (v + R[i]) / 2);
+    return { name: score.players[p], bands: times.map((at) => [...spectrum(x, at)].map(power)) };
+  });
+  const loud = (b) => b.reduce((a, v) => a + v, 0), names = alone.map((x) => x.name), tune = TUNES.find((t) => names.includes(t));
+  const told = alone.map(({ name, bands }) => {
+    const most = Math.max(...bands.map(loud)), own = bands.map((b, i) => [b, i]).filter(([b]) => loud(b) > most / 300);
+    const out = median(own.map(([b, i]) => Math.max(...b.map((v, k) => (v > loud(b) / 1000 ? 10 * Math.log10((v + 1e-12) / (alone.reduce((sum, o) => sum + (o.name === name ? 0 : o.bands[i][k]), 0) + 1e-12)) : -99)))));
+    return { name, out, level: 10 * Math.log10(median(own.map(([b]) => loud(b))) / median(times.map((_, i) => alone.reduce((sum, o) => sum + loud(o.bands[i]), 0)))) };
+  });
+  every.push(...told.map((x) => ({ ...x, n, kind: made.kind, tune: x.name === tune })));
+  console.log(`${genre} ${n} (${made.kind}), "${s.name.slice(0, 24)}": ${told.sort((a, b) => b.out - a.out).map((x) => `${x.name === tune ? "*" : ""}${x.name} ${x.out.toFixed(0)}/${x.level.toFixed(0)}`).join(", ")}`);
+}
+const tunes = every.filter((x) => x.tune), share = (all, f) => `${Math.round((100 * all.filter(f).length) / all.length)}%`;
+console.log(`\n== ${genre}: tune out by ${median(tunes.map((x) => x.out)).toFixed(1)} dB, under 0 in ${share(tunes, (x) => x.out < 0)}, under -6 in ${share(tunes, (x) => x.out < -6)}; of all players under -6: ${share(every, (x) => x.out < -6)}`);
+for (const x of every.filter((x) => x.out < (x.tune ? 0 : -9)).sort((a, b) => a.out - b.out).slice(0, 24)) console.log(`   ${x.n}: ${x.tune ? "the tune, " : ""}${x.name} ${x.out.toFixed(1)}`);

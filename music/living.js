@@ -14,7 +14,7 @@ import { lived, ownRules, stillThere } from "./rules.js";
 import { MOVES as PLAIN, RULES as USUAL, BEATEN, joined, made, rewritten, rulebook, singable, size, unlike } from "./grow.js";
 import { chordAt, join } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
-import { mod } from "./time.js";
+import { mod, q } from "./time.js";
 
 const degrees = (line) => line.events.map((e) => e.degree).filter((d) => d !== undefined);
 const mean = (all) => all.reduce((a, b) => a + b, 0) / (all.length || 1);
@@ -198,6 +198,16 @@ export const beside = (line, other, way) => line.map((e) => {
   const cost = (d) => 2 * rubs(d) + 0.3 * Math.abs(d - e.degree) + (chordAt(way, e.at).some((c) => mod(c - d, 7) === 0) ? 0 : 0.2);
   return { ...e, degree: rubs(e.degree) ? [0, -1, 1, -2, 2].map((by) => e.degree + by).reduce((a, d) => (cost(d) < cost(a) ? d : a)) : e.degree };
 });
+/** Whether two steps of a scale are a semitone apart, in whatever octaves. */
+export const grates = (scale, a, b) => [1, 11].includes(mod(scale[mod(a - 1, 7)] - scale[mod(b - 1, 7)], 12));
+/** Chords that leave out what would grate under a note that is held in one of these `lines`: it is never the tune that gives way. */
+export const yielding = (way, lines, scale) => way.map((e) => {
+  const end = e.at.plus(e.dur), held = lines.flatMap((line) => line.loop(way.len).events.filter((o) => o.dur >= 1 && o.at < end && o.at.plus(o.dur) > e.at));
+  const free = (d) => !held.some((o) => grates(scale, d, o.degree)), left = e.chord.filter(free);
+  if (left.length === e.chord.length) return e;
+  const one = left[0] ?? [1, 5, 4, 2, 6, 3, 7].find(free) ?? e.chord[0];
+  return { ...e, chord: left.length > 1 ? left : [one, one + 7] };
+});
 /** A line where somebody can play it, `[low, high]` in MIDI: by octaves, all of it if that will do. */
 export function seated(line, key, { octave }, [low, high]) {
   const own = readKey(key), at = (e, by) => pitch(own, e.degree, octave + (e.oct ?? 0) + by), out = (by) => line.events.filter((e) => at(e, by) < low || at(e, by) > high).length;
@@ -208,6 +218,20 @@ export function seated(line, key, { octave }, [low, high]) {
 const within = (line) => {
   const middle = mean(degrees(line)), up = middle < 1.5 ? 7 : middle > 9.5 ? -7 : 0;
   return line.map((e) => { const d = e.degree + up; return { ...e, degree: d > 12 ? d - 7 * Math.ceil((d - 12) / 7) : d < -2 ? d + 7 * Math.ceil((-2 - d) / 7) : d }; });
+};
+
+// ---- Another metre ----
+
+/** A line whose bars are cut into the beats of `from`, told in bars cut into those of `to`: each piece lasts as long as the one that stands in its place. */
+export function retimed(line, from, to) {
+  const ends = (cuts) => cuts.reduce((all, x) => [...all, all.at(-1).plus(x)], [q(0)]), [a, b] = [ends(from), ends(to)];
+  const goes = (t) => { const bar = Math.floor(t / a.at(-1)), left = t.minus(a.at(-1).times(bar)), k = from.length - 1 - a.slice(0, -1).reverse().findIndex((x) => x <= left); return b.at(-1).times(bar).plus(b[k]).plus(left.minus(a[k]).times(q(to[k]).over(from[k]))); };
+  return line.map((e) => { const at = goes(e.at); return { ...e, at, dur: goes(e.at.plus(e.dur)).minus(at) }; }).lasting(goes(line.len));
+}
+/** Strokes on the sixteenths there are, each of them once: hands that walk do not limp. */
+export const onGrid = (line) => {
+  const seen = new Set(), step = q(1 / 4);
+  return line.map((e) => { const at = step.times(Math.round(4 * e.at)), key = `${at} ${e.hit}`; if (at >= line.len || seen.has(key)) return null; seen.add(key); return { ...e, at, dur: step }; });
 };
 
 // ---- Thinking ----
@@ -234,10 +258,10 @@ const ALTERNATE = 0b10101010;
  * What becomes of a tune, `theme` over the chords `home`, and of the lines in `seeds` that go
  * with it, while a story is told: `[{ word, was, now, may, two }]`, a step for each word. `now` is a
  * generation: `{ name, term, line, way, up, by, step, n, voices }`, `up` how many semitones from home.
- * `may` is an idea with its `votes`, `two` a tune's two lives.
+ * `may` is an idea with its `votes`, `two` a tune's two lives. `sour` are the roots no chord is to be built on, if it can be helped.
  */
-export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, does = "does it all at once" }) {
-  const habits = new Map(), often = (rule) => 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)), taste = Object.fromEntries([1, 3, 4, 6].map((root) => [root, root === 1 ? rand.between(0, 0.8) : rand.between(-0.4, 0.4)]));
+export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, sour = [], does = "does it all at once" }) {
+  const habits = new Map(), often = (rule) => 0.25 * Math.log(1 + (habits.get(rule.name) ?? 0)), taste = Object.fromEntries([...[1, 3, 4, 6].map((root) => [root, root === 1 ? rand.between(0, 0.8) : rand.between(-0.4, 0.4)]), ...sour.map((root) => [root, 4])]);
   const makes = words.filter((w) => ["kept", "turned", "born", "met"].includes(w)).length, chordsUnder = (line) => under(line, { each: 4, taste });
   const own = Object.fromEntries(Object.entries({ tune: theme, ...seeds }).map(([who, seed]) => [who, { ctx: { env: { seed }, way: who === "tune" ? home : null, moves: MOVES }, lines: new Map() }]));
   // (No two begin with the same rules; what is done in a way of its own is still called what it is.)

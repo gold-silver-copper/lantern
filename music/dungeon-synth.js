@@ -8,22 +8,26 @@
 //   const plan = planned(rand, forms, { meter, bpm });          the scenes, and which telling each has
 //   const life = story(rand, { tune, plan, rules, ages, ... }); the tellings
 //   met(tune, life.at(-1).tune, mode, meter)                    the oldest and the newest, sung together
+//   housed(scene, { key, meter, players })                      a scene in which nobody is in anybody's way
 
 import { best, steps } from "./compose.js";
 import { rows } from "./counterpoint.js";
 import { grown, joined, made, rulebook, unlike } from "./grow.js";
+import { seated } from "./living.js";
 import { ownRules, stillThere } from "./rules.js";
 import { ground, journey, transposed } from "./old.js";
-import { Phrase, chordAt, inBars, join, soundsAt } from "./phrase.js";
-import { readKey } from "./song.js";
+import { Phrase, chordAt, hits, inBars, join, part, soundsAt } from "./phrase.js";
+import { pitch, readKey } from "./song.js";
 import { ZERO, mod, q } from "./time.js";
 
 // ---- What can become of a line ----
 
 /** Which bars something happens to. The last is home, and is left alone. */
 const WHERE = { all: () => true, answers: (i) => i % 2 === 1, turns: (i) => i % 4 > 1, climb: (i) => i === 4 || i === 5, later: (i) => i > 3, ends: (i) => i % 4 === 3 };
-/** A note's weight in its bar: 3 on the first beat, 2 on the third, 0 between beats. */
-const weight = ({ at }) => (at % 1 ? 0 : Number(at) === 0 ? 3 : Number(at) === 2 ? 2 : 1);
+/** Where a bar of so many beats begins for the second time: five are three and two, six twice three, seven four and three. */
+const AGAIN = { 3: 2, 4: 2, 5: 3, 6: 3, 7: 4 };
+/** A note's weight in its bar: 3 on the first beat, 2 where it begins again, 0 between beats. */
+const weight = ({ at }, meter) => (at % 1 ? 0 : Number(at) === 0 ? 3 : Number(at) === AGAIN[meter] ? 2 : 1);
 
 /** What a hand puts in the place of a note so many beats long, from which it goes on by `to` steps: `[step, beats]`, or nothing. */
 const GRACES = {
@@ -37,6 +41,9 @@ const CLOSES = { landini: [[1, 1], [0, 1 / 2], [-1, 1 / 2]], falls: [[4, 1 / 2],
 const CELLS = {
   4: { lilt: rows("2/3 1/3 2/3 1/3 2/3 1/3 1")[0], reel: rows("1/2 1/2 1/2 1/2 1/2 1/2 1")[0], strut: rows("3/4 1/4 3/4 1/4 1 1")[0] },
   3: { lilt: rows("1 1/2 1 1/2")[0], reel: rows("1/2 1/2 1/2 1/2 1")[0], strut: rows("3/4 1/4 1/2 1 1/2")[0] },
+  5: { lilt: rows("1 1/2 1 1/2 1 1")[0], reel: rows("1/2 1/2 1/2 1/2 1 1 1")[0], strut: rows("3/4 1/4 1 1 3/4 1/4 1")[0] },
+  6: { lilt: rows("2 1 2 1")[0], reel: rows("1 1 1 1 1 1")[0], strut: rows("3/2 1/2 1 2 1")[0] },
+  7: { lilt: rows("2 1 1 2 1")[0], reel: rows("1 1 1 1 1 1 1")[0], strut: rows("3/2 1/2 2 3/2 1/2 1")[0] },
 };
 
 /** A bar without the notes that go: who sang before each holds on. */
@@ -91,7 +98,7 @@ function moves(meter) {
   /** Some bars changed: `f(bar, the next, i, all)`. */
   const some = (x, where, f) => join(x.bars(meter).map((b, i, all) => (i < all.length - 1 && WHERE[where](i) ? f(b, all[i + 1], i, all) : b)));
   return {
-    worn: move((x, where, least) => some(x, where, (b) => lost(b, (e) => weight(e) < least))),
+    worn: move((x, where, least) => some(x, where, (b) => lost(b, (e) => weight(e, meter) < least))),
     // What is leapt to is reached for a step less far.
     eased: move((x, where) => some(x, where, (b, then, i, all) => b.map((e, k, own) => {
       const far = e.degree - (own[k - 1] ?? all[i - 1]?.events.at(-1))?.degree;
@@ -149,7 +156,7 @@ function moves(meter) {
     trades: move((x) => join(x.bars(meter).map((b, i, all) => { const half = all.length / 2; return i % half < Math.min(2, half - 1) ? all[(i + half) % all.length] : b; }))),
   };
 }
-export const MOVES = { 3: moves(3), 4: moves(4) };
+export const MOVES = Object.fromEntries(Object.keys(CELLS).map((meter) => [meter, moves(Number(meter))]));
 /** A tune as a dance, all of it or some bars. */
 export const dancing = (x, meter, cell, where = "all") => MOVES[meter].danced.make(null, x, where, cell);
 
@@ -257,17 +264,38 @@ export function walked(seed, meter) {
 
 // ---- Harmony that grows old ----
 
-const open = ([root]) => [root, root + 4];
+const open = ([root]) => [root, root + 4], bare = (e) => ({ ...e, chord: open(e.chord) }), triad = (root) => [root, root + 2, root + 4];
+/** From how many beats on a note is held, and has to be of its chord. */
+export const HELD = (meter) => (meter > 5 ? 3 : 2);
+/**
+ * Chords that bear what a tune holds: where a long note is not of the chord under it that is another, the nearest that has it; and
+ * where two are held that no chord has together, one for each. A chord that is changed so still has the note it begins under. The tune is as it was.
+ */
+export function bearing(way, tune, mode, meter) {
+  const { scale } = readKey(`c ${mode}`), long = HELD(meter);
+  const over = (e, n) => Math.min(e.at.plus(e.dur), n.at.plus(n.dur)) - Math.max(e.at, n.at), has = (root, n) => [0, 2, 4].includes(mod(n.degree - root, 7));
+  const borne = (e, changed = false) => {
+    const sung = tune.events.filter((n) => over(e, n) > 0), leans = (n) => n.at <= e.at, held = (n) => n.dur >= long, bears = (some) => (root) => some.every((n) => has(root, n));
+    const notes = sung.filter((n) => over(e, n) >= 1 && (held(n) || leans(n)));
+    if (bears(changed ? notes : notes.filter(held))(e.chord[0])) return [e];
+    const roots = [1, 2, 3, 4, 5, 6, 7].filter(bears(notes));
+    if (!roots.length) { const { at } = notes[1], end = e.at.plus(e.dur); return [{ ...e, dur: at.minus(e.at) }, { ...e, at, dur: end.minus(at) }].flatMap((half) => borne(half, true)); }
+    const cost = (root) => sung.reduce((x, n) => x + (has(root, n) ? 0 : over(e, n)), 0) + (mod(scale[(root + 3) % 7] - scale[root - 1], 12) === 7 ? 0 : 3) + (root === 5 ? 0.4 : 0);
+    return [{ ...e, chord: triad(roots.reduce((a, b) => (cost(b) < cost(a) ? b : a))) }];
+  };
+  return new Phrase(way.events.flatMap((e) => borne(e)), way.len);
+}
+const grounded = (tune, mode, meter, how) => bearing(ground(tune, mode, meter, how), tune, mode, meter);
 /** What was held under a tune, by its age. */
 const AGES = {
-  // One pipe that never stops, and its fifth.
-  drone: (tune, mode, meter) => inBars(meter).chords(Array(tune.len / meter).fill("i").join(" | ")).map((e) => ({ ...e, chord: open(e.chord) })),
-  fifths: (tune, mode, meter) => ground(tune, mode, meter).map((e) => ({ ...e, chord: open(e.chord) })),
+  // One pipe that never stops, and its fifth, but where the tune stays on what they cannot bear.
+  drone: (tune, mode, meter) => bearing(inBars(meter).chords(Array(tune.len / meter).fill("i").join(" | ")), tune, mode, meter).map(bare),
+  fifths: (tune, mode, meter) => grounded(tune, mode, meter).map(bare),
   // As the English sang in the fifteenth century: sixths over a low third, and open where it begins and ends.
   // The one that leads home, on the second step with the seventh on top, is nobody's any more.
-  sixths: (tune, mode, meter) => ground(tune, mode, meter, { more: { 7: -0.6, 5: 0.6 } }).map((e) => ({ ...e, chord: e.chord[0] === 1 ? open(e.chord) : [2, 4, 7].map((n) => e.chord[0] + n) })),
-  plain: (tune, mode, meter) => ground(tune, mode, meter),
-  full: (tune, mode, meter) => ground(tune, mode, meter, { each: meter === 4 ? 2 : 3, more: { 1: 0.8 } }),
+  sixths: (tune, mode, meter) => grounded(tune, mode, meter, { more: { 7: -0.6, 5: 0.6 } }).map((e) => (e.chord[0] === 1 ? bare(e) : { ...e, chord: [2, 4, 7].map((n) => e.chord[0] + n) })),
+  plain: grounded,
+  full: (tune, mode, meter) => grounded(tune, mode, meter, { each: { 4: 2, 6: 3 }[meter] ?? meter, more: { 1: 0.8 } }),
 };
 /** From the darkest to the brightest: from one to the next, one note of the scale turns. */
 const LIGHT = ["hijaz", "phrygian", "minor", "dorian", "mixolydian", "major"];
@@ -282,10 +310,12 @@ const lowered = (root) => (root > 6 ? root - 7 : root);
 export const roots = (way) => way.roots().map((e) => ({ ...e, degree: lowered(e.degree) }));
 /**
  * A figure on chords: its first degree is their lowest note (never higher than the sixth step), the second the next, and so on.
- * A `low` player's last short note before another chord is the step under that.
+ * A `low` player's last short note before another chord is the step under that, and what he holds goes along when the chord changes.
  */
 export function placed(figure, way, { low = false } = {}) {
-  return figure.loop(way.len).map((e, i, all) => {
+  const line = figure.loop(way.len), turns = (e) => way.events.find((c) => c.at > e.at && c.at < e.at.plus(e.dur) && c.chord[0] !== chordAt(way, e.at)[0]);
+  const along = (e) => { const c = turns(e); return c ? [{ ...e, dur: c.at.minus(e.at) }, ...along({ ...e, at: c.at, dur: e.at.plus(e.dur).minus(c.at), degree: 1 })] : [e]; };
+  return (low ? new Phrase(line.events.flatMap(along), line.len) : line).map((e, i, all) => {
     const chord = chordAt(way, e.at), n = e.degree - 1, next = all[i + 1], to = next && lowered(chordAt(way, next.at)[0]), root = lowered(chord[0]);
     if (low && n > 0 && e.dur <= 1 && next && to !== root) return { ...e, degree: to - 1 };
     return { ...e, degree: chord[mod(n, chord.length)] + 7 * Math.floor(n / chord.length) + root - chord[0] };
@@ -293,6 +323,17 @@ export function placed(figure, way, { low = false } = {}) {
 }
 /** Chords struck where somebody strikes. */
 export const along = (way, strokes) => strokes.loop(way.len).map(({ hit, ...e }) => ({ ...e, chord: chordAt(way, e.at) }));
+
+/** Chords struck in a rhythm and where they change, each held until the next, or so much of that. */
+export function struck(way, rhythm, holds = 1) {
+  const strokes = along(way, hits({ x: rhythm })), line = strokes.and(way.events.filter((c) => !strokes.events.some((e) => e.at.is(c.at))));
+  return line.map((e, i, all) => ({ ...e, dur: (all[i + 1]?.at ?? line.len).minus(e.at).times(holds) }));
+}
+/** Chords held, and in the middle of each one finger moves: what lies in it goes up a step (in a bare fifth something comes in there), and leans on what follows. */
+export const leaning = (way) => new Phrase(way.events.flatMap((e) => {
+  const half = e.dur.over(2), [low, middle, top = middle] = e.chord;
+  return [{ ...e, dur: half }, { ...e, at: e.at.plus(half), dur: half, chord: [low, e.chord.length > 2 ? middle + 1 : low + 3, top] }];
+}), way.len);
 
 /**
  * A line that is to be sung over others: it rubs against none of them on a beat (where they are more than one, as seldom as
@@ -324,9 +365,14 @@ export function wed(x, ...olds) {
   return new Phrase(events.map((e, i) => ({ ...e, degree: degrees[i] })), x.len);
 }
 /** The oldest telling over the chords it was learnt with, and a young one that gives way to it. */
-export const met = (old, young, mode, meter) => ({ old, young: wed(young, old), way: ground(old, mode, meter) });
+export const met = (old, young, mode, meter) => ({ old, young: wed(young, old), way: grounded(old, mode, meter) });
 
 // ---- A life, and the places it is told in ----
+
+/** Whether a telling, sung with the first of them, is that one again. */
+const same = (line, first) => unlike(wed(line, first), first) < 0.1;
+/** The newest telling that has become something else. */
+export const newest = (tellings) => tellings.findLast(({ tune }) => !same(tune, tellings[0].tune)) ?? tellings.at(-1);
 
 /**
  * A tune's tellings, `many` of them from `start`: `{ line, term, by }`. No two villages have the same rules to begin
@@ -350,12 +396,13 @@ export function centuries(rand, { start = "tune", tune, meter, mode, rules, many
     // (What was born here is drawn twice as often as what was given.)
     const recent = did.slice(-2).map((rule) => rule.name), pool = [...ways, ...learnt, ...learnt].filter((rule) => !recent.includes(rule.name));
     const last = life.at(-1), wants = 0.2 + (0.55 * k) / (many - 1), born = [];
-    const likes = (x) => good(x) - 3 * Math.abs(unlike(x, first) - wants) - (life.slice(0, -1).some((o) => unlike(o.line, x) < 0.05) ? 1.5 : 0) + (k >= half ? 2 * agrees(x, tune) : 0);
+    // (Whoever sings it last has not gone back to where it began.)
+    const back = (x) => k === many - 1 && same(x, first), likes = (x) => (back(x) ? -8 : 0) + good(x) - 3 * Math.abs(unlike(x, first) - wants) - (life.slice(0, -1).some((o) => unlike(o.line, x) < 0.05) ? 1.5 : 0) + (k >= half ? 2 * agrees(x, tune) : 0);
     const tries = (name, more) => grown(rand.fork(`${name} ${k}`), last.term, { ...usual, rules: pool, learnt: born, good: likes, ...more })[1];
     // (Who has no good idea sleeps on it, and is not so particular in the morning; and then asks a stranger.)
     let next = tries("telling", { near: [0.14, 0.4], falls: 1 });
-    if (!next.by) next = tries("morning", { near: [0.1, 0.45], falls: 3 });
-    if (!next.by) next = tries("stranger", { rules: strangers.filter((rule) => !recent.includes(rule.name)), near: [0.1, 0.45], falls: 3 });
+    if (!next.by || back(next.line)) next = tries("morning", { near: [0.1, 0.45], falls: 3 });
+    if (!next.by || back(next.line)) next = tries("stranger", { rules: strangers.filter((rule) => !recent.includes(rule.name)), near: [0.1, 0.45], falls: 3 });
     const { term, line, by } = next, rule = [...pool, ...strangers].find((r) => r.name === by), before = did.at(-1);
     life.push({ term, line, by });
     if (!rule) continue;
@@ -411,15 +458,109 @@ export function planned(rand, forms, { meter, bpm }) {
   return best(12, one, (plan) => -Math.max(0, seconds(plan) - 200, 110 - seconds(plan)) - 100 * again(plan));
 }
 
-/** The sections of a plan: `scenes[name](telling, how often it has been)`, one leading to the next by one of `ways`. */
+/** The sections of a plan: `scenes[name](telling, how often it has been)`, one leading to the next by one of `ways`; `tells` is who has the tune (see `housed`). */
 export function chronicle(rand, { plan, life, scenes, ways, meter, comes }) {
   const been = {};
   const all = plan.map(({ name, bars, k, steps }) => {
     const n = been[name] ?? 0, t = steps > 1 ? passing(life.slice(k - steps, k + 1), meter) : life[k], scene = scenes[name](t, n);
     been[name] = n + 1;
-    return { bars, over: t.way, key: t.key, ...scene, name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
+    return { bars, over: t.way, key: t.key, ...scene, tells: scene.sings, name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
   });
   // (Where all are there for the first time it goes on for eight bars as it is: nobody comes in, and nobody stops.)
-  all.find((scene) => scene.bars > 4 && Object.values(scene).filter((x) => x instanceof Phrase).length > 4).bare = true;
+  all.find((scene) => scene.bars >= 8 && scene.first && scene.low && (scene.bed || scene.hand)).bare = true;
   return journey(rand, all.map((_, i) => i).join(" "), Object.fromEntries(all.map((scene, i) => [i, () => scene])), ways, {}, comes);
+}
+
+// ---- Who sits where ----
+
+/** What nobody wants held beside a note: a semitone, or an octave and one. */
+const RUBS = new Set([1, 13]), rubs = (a, b) => RUBS.has(Math.abs(a - b));
+/** Where each may be heard (MIDI), if a song does not say. Only one is under C3. */
+export const REACH = { guest: [48, 72], first: [53, 88], second: [65, 100], low: [31, 50], bed: [48, 69], hand: [48, 84], bell: [55, 79], wind: [60, 79] };
+/** Those who can have a tune, and those who make room, in the order they sit down. */
+const TUNES = ["guest", "first", "second"], ROOM = ["low", "bed", "hand", "bell", "wind"];
+
+/** Each note of a chord somewhere in `lists`, its places: near to where the hand was, about the middle, no two on one key, and rather not over the tune (`covers`). */
+function gripped(lists, before, middle, covers) {
+  let best = null;
+  const go = (i, got) => {
+    if (i < lists.length) { for (const m of lists[i]) go(i + 1, [...got, m]); return; }
+    let cost = 1.5 * Math.abs(got.reduce((a, b) => a + b, 0) / got.length - middle);
+    got.forEach((m, k) => {
+      if (covers(m)) cost += 5;
+      if (before) cost += Math.min(...before.map((b) => Math.abs(b - m)));
+      for (const o of got.slice(0, k)) cost += m === o ? 8 : rubs(m, o) ? 100 : Math.abs(m - o) < 3 ? 2 : 0;
+    });
+    if (!best || cost < best.cost) best = { cost, got };
+  };
+  go(0, []);
+  return best.got;
+}
+
+/**
+ * A scene with everybody in his seat. The tune stays as it is, but for the octave it is in, and is on top, or alone there: another line goes
+ * an octave or two away from it (and one that only goes along is silent where it still lies on it). A second one is silent where it
+ * would rub against it for longer than in passing. Then whoever is low sits down, and the chords are laid where there is room for them:
+ * each of their notes where no note that is held lies a semitone from it, or it is left out. What is over in half a beat troubles nobody.
+ * A hand that `yields` never plays within an octave over a tune: it goes under it, by an octave or to the next note of the chord.
+ */
+export function housed({ tells, ...scene }, { key, meter, players, reach = {}, yields = false }) {
+  const own = readKey(scene.key ?? key), beats = meter * scene.bars, out = { ...scene }, heard = [], seats = { ...REACH, ...reach };
+  /** The notes held against one from a beat to another, for so long or longer. */
+  const against = (midi, from, to, least) => heard.filter((n) => rubs(n.midi, midi) && Math.min(to, n.to) - Math.max(from, n.from) >= least);
+  const sit = (midi, e) => { heard.push({ midi, from: Number(e.at), to: Number(e.at.plus(e.dur)) }); };
+  const at = (who, e) => pitch(own, e.degree, players[who].octave + (e.oct ?? 0));
+  // (Where a beat is half as long, half of one is nothing.)
+  const passing = meter > 5 ? 0.4 : 0.6;
+  const tune = [], sung = [], over = (e, n) => Math.min(Number(e.at.plus(e.dur)), n.to) - Math.max(Number(e.at), n.from);
+  /** Whether a note lies on the tune: over it, and less than a fifth. */
+  const covers = (midi, e) => tune.some((n) => midi > n.midi && midi < n.midi + 7 && over(e, n) >= 1 / 2);
+  const apart = (who, line) => {
+    const [low, high] = seats[who], cost = (by) => line.events.reduce((x, e) => { const midi = at(who, e) + 12 * by; return x + (midi < low || midi > high ? 3 : 0) + (covers(midi, e) ? 1 : 0); }, 0);
+    const by = [0, -1, 1, -2, 2].reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    return line.map((e) => { const midi = at(who, e) + 12 * by; return { ...e, oct: (e.oct ?? 0) + by + (midi > high ? -Math.ceil((midi - high) / 12) : midi < low ? Math.ceil((low - midi) / 12) : 0) }; });
+  };
+  for (const who of new Set(["guest", tells, ...TUNES].filter((name) => out[name]))) {
+    const line = out[who].loop(beats), leads = !tune.length;
+    out[who] = (leads ? seated(line, scene.key ?? key, players[who], seats[who]) : apart(who, line)).map((e) => {
+      const midi = at(who, e), from = Number(e.at), stops = against(midi, from, Number(e.at.plus(e.dur)), passing).map((n) => n.from), left = Math.min(...stops) - from;
+      if ((stops.length && left < 1 / 2) || (!leads && e.means === "speaks" && covers(midi, e))) return null;
+      return stops.length ? { ...part(e, 0, left / e.dur), dur: q(left) } : e;
+    });
+    // (Who sings two at once is not in his own way.)
+    for (const e of out[who].events) { sit(at(who, e), e); if (e.means !== "speaks") sung.push(heard.at(-1)); }
+    if (leads) tune.push(...heard);
+  }
+  for (const who of ROOM.filter((name) => out[name])) {
+    const [low, high] = seats[who], { octave } = players[who], line = out[who].loop(beats), way = scene.over.loop(beats);
+    /** Every place of a step of the key in his reach. */
+    const places = (degree) => { const home = pitch(own, degree, octave), all = []; for (let oct = Math.ceil((low - home) / 12); home + 12 * oct <= high; oct++) all.push({ degree, oct, midi: home + 12 * oct }); return all; };
+    const free = (e) => (x) => !against(x.midi, Number(e.at), Number(e.at.plus(e.dur)), 1 / 4).length;
+    let before = null;
+    const laid = (e) => {
+      const { chord, ...as } = e, lists = chord.map((d) => places(d).filter(free(e))).filter((all) => all.length);
+      if (!lists.length) return [];
+      const got = gripped(lists.map((all) => all.map((x) => x.midi)), before, (low + high) / 2, (m) => covers(m, e)), kept = got.filter((m, i) => !got.slice(0, i).some((o) => m === o || rubs(m, o)));
+      before = kept;
+      return got.map((m, i) => ({ m, ...lists[i].find((x) => x.midi === m) })).filter(({ m }, i) => kept.includes(m) && got.indexOf(m) === i)
+        .map(({ degree, oct }) => ({ ...as, degree, oct, ...(e.dur >= 1 && !as.means && { means: "breathes" }) }));
+    };
+    const inReach = line.events.every((e) => e.degree !== undefined) ? seated(line, scene.key ?? key, players[who], [low, high]) : line;
+    const under = (midi, e) => sung.every((n) => midi <= n.midi || midi >= n.midi + 12 || over(e, n) <= 0);
+    const noted = who !== "hand" || !yields ? inReach : inReach.map((e) => {
+      const midi = at(who, e), lower = { degree: e.degree, oct: (e.oct ?? 0) - 1, midi: midi - 12 };
+      if (under(midi, e)) return e;
+      const to = lower.midi >= low && under(lower.midi, e) ? lower : chordAt(way, e.at).flatMap(places).filter((x) => under(x.midi, e)).sort((a, b) => Math.abs(a.midi - midi) - Math.abs(b.midi - midi))[0];
+      return to ? { ...e, degree: to.degree, oct: to.oct } : null;
+    });
+    out[who] = new Phrase(noted.events.flatMap((e) => {
+      if (e.chord) return laid(e);
+      const midi = at(who, e);
+      if (e.dur < 3 / 4 || free(e)({ midi })) return [e];
+      const near = chordAt(way, e.at).flatMap(places).filter((x) => free(e)(x) && (!yields || who !== "hand" || under(x.midi, e))).sort((a, b) => Math.abs(a.midi - midi) - Math.abs(b.midi - midi))[0];
+      return near ? [{ ...e, degree: near.degree, oct: near.oct }] : [];
+    }), beats);
+    for (const e of out[who].events) if (e.dur >= 3 / 4) sit(at(who, e), e);
+  }
+  return out;
 }

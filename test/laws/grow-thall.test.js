@@ -2,12 +2,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
+import { asked } from "../../players/dsp.js";
 import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
-import { random } from "../../music/random.js";
-import { perform, write } from "../../music/song.js";
-import thall, { material } from "../../songs/thall.js";
+import { random, turns } from "../../music/random.js";
+import { perform, pitch, readKey, write } from "../../music/song.js";
+import thall, { CHARACTERS, material, taken } from "../../songs/thall.js";
 
-const MANY = 100, numbers = Array.from({ length: MANY }, (_, i) => i + 1);
+// (As many as there are until a character has the same night again.)
+const MANY = 108, numbers = Array.from({ length: MANY }, (_, i) => i + 1);
 const lived = numbers.map((n) => material(random(`thall/${n}`))), scenes = numbers.map((n) => [...write(thall, `thall/${n}`).form()]);
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
 const at = (line, test = () => true) => [...new Set(line.events.filter(test).map((e) => Math.round(4 * e.at)))].sort((a, b) => a - b);
@@ -37,7 +39,8 @@ test("each step can be followed, and the last is far from the first", () => {
     life.slice(1).forEach((step, k) => assert.ok(strange(step.line, life[k].line) <= most + 1e-9, `song ${i + 1}: ${step.by}`));
   }
   for (const [i, x] of lived.entries()) for (const step of x.slow.slice(1)) if (step.by) assert.ok(step.by !== "comes home" && strange(step.line, x.seed) >= 0.05, `song ${i + 1}: a scene for nothing, ${step.by}`);
-  assert.ok(mean(lived.map((x) => strange(x.seed, x.late.at(-1).line))) > 0.5);
+  // (Of one character it never breaks, and goes less far.)
+  assert.ok(mean(lived.map((x) => strange(x.seed, x.late.at(-1).line))) > 0.45);
   const still = lived.flatMap((x) => [x.slow, x.rush, x.late, x.left].flatMap((life) => life.slice(1)));
   assert.ok(mean(still.map((x) => (x.by ? 0 : 1))) < 0.08, "it seldom stands still");
 });
@@ -61,29 +64,33 @@ test("what is left is the riff itself with most of it gone", () => {
 });
 
 test("who judges throws out what is random, what is a machine and what is a wall", () => {
-  const rand = random("planted"), busy = { void: 0.38, doom: 0.22, swarm: 0.5, ruin: 0.42 };
+  const rand = random("planted");
   let better = 0;
   for (const x of lived) {
-    const want = { busy: busy[x.kind] }, own = nods(x.late.at(-1).line.text, want);
+    const want = { busy: x.c.busy }, own = nods(x.late.at(-1).line.text, want);
     // As many strokes of the same kinds, anywhere.
     const said = heard(x.seed.text.slice(0, 48)).map((e) => e.said), chance = () => { const all = [...said, ...Array(48 - said.join("").length).fill(".")]; return rand.shuffle(all).join("") + rand.shuffle(all).join("").padEnd(80, "."); };
     for (let k = 0; k < 10; k++) if (own > nods(chance(), want)) better++;
     for (const dull of ["0---", "0-", "x", "0-------", "."]) assert.ok(own > nods(dull.repeat(128 / dull.length), want), `${x.late.at(-1).line.cell} is worse than ${dull}`);
   }
-  assert.ok(nods("0--x6".repeat(26).slice(0, 128), { busy: 0.5 }) < mean(lived.map((x) => nods(x.seed.text, { busy: busy[x.kind] }))) - 0.4, "three strokes round and round are no riff");
+  assert.ok(nods("0--x6".repeat(26).slice(0, 128), { busy: 0.5 }) < mean(lived.map((x) => nods(x.seed.text, { busy: x.c.busy }))) - 0.4, "three strokes round and round are no riff");
   assert.ok(better / (10 * MANY) > 0.95, `better than ${better} of ${10 * MANY} random riffs`);
 });
 
 test("guitars, bass and feet are one body, all song long", () => {
   for (const [i, all] of scenes.entries()) for (const x of all) if (x.riff && x.bass) {
     const where = `song ${i + 1}, ${x.name}`, struck = at(x.bass);
-    // (Where the riff goes with the chords the other guitar may hold them.)
-    const holds = x.wall.events.length > 0 && x.wall.events.every((e) => e.dur >= 4 && e.at % 4 === 0), guitars = new Set([...at(x.riff), ...(holds ? [] : at(x.wall))]);
-    assert.deepEqual(at(x.sub), struck, where);
+    // (Where the riff goes with the chords the other guitar may hold them; and one band has no other.)
+    const holds = x.wall?.events.length > 0 && x.wall.events.every((e) => e.dur >= 4 && e.at % 4 === 0), guitars = new Set([...at(x.riff), ...(holds || !x.wall ? [] : at(x.wall))]);
+    if (x.sub) assert.deepEqual(at(x.sub), struck, where);
     assert.deepEqual([...guitars].filter((k) => !struck.includes(k)), [], where);
     for (const k of struck) assert.ok(guitars.has(k), `${where}: the bass is alone at ${k}`);
-    const neck = new Set([x.riff, x.wall].flatMap((line) => at(line, (e) => e.semis > 15)));
-    assert.deepEqual(at(x.drums, (e) => e.hit === "kick"), struck.filter((k) => !neck.has(k)), where);
+    const neck = new Set([x.riff, x.wall].filter(Boolean).flatMap((line) => at(line, (e) => e.semis > 15)));
+    const { c } = lived[i], kicks = x.drums.events.filter((e) => e.hit === "kick"), own = struck.filter((k) => !neck.has(k)), more = kicks.filter((e) => !own.includes(Math.round(4 * e.at)));
+    assert.deepEqual(own.filter((k) => !kicks.some((e) => Math.round(4 * e.at) === k)), [], where);
+    // (Feet that run do so under a tune, and softer than any stroke of the riff.)
+    if (more.length) assert.ok(c.runs && x.lead && more.every((e) => kicks.every((o) => more.includes(o) || o.vel > e.vel)), `${where}: feet of nobody's`);
+    if (c.low === "dry") assert.ok(!x.sub, `${where}: a sine under a bass that is to stand alone`);
   }
 });
 
@@ -95,37 +102,75 @@ test("one guitar is down there, and it does not stay under its lowest string", (
   }
 });
 
-/** Whether all are there: both guitars, bass, sub, feet, snare and a plate. (A bar of nothing after it is not of it.) */
-const whole = (x) => x.heat >= 0.9 && ["riff", "wall", "bass", "sub", "drums"].every((who) => x[who]) && [["kick"], ["snare"], ["ride", "hat", "china", "crash"]].every((some) => x.drums.events.some((e) => some.includes(e.hit)));
-/** Of a hundred bars, those with the whole band in each of a hundred songs as they were in 2ec0c75, which people liked. */
-const HAD = "76 76 74 78 72 71 76 73 70 76 74 76 75 80 71 76 74 74 79 70 81 79 70 74 77 71 81 80 78 74 76 80 81 78 73 82 75 73 76 71 71 76 76 74 72 70 74 76 71 76 71 75 74 77 75 72 71 78 73 74 76 73 77 79 75 74 76 73 75 76 76 75 78 76 73 73 76 73 76 76 76 73 71 71 75 77 79 75 73 72 74 77 78 73 76 73 74 73 75 76".split(" ").map(Number);
-/** Where that comes too late, or in more than ten bars of a hundred fewer than it did, or not for eight bars on end with a stroke of the riff in each. */
-function missing(all, n) {
-  const bars = (list) => list.reduce((s, x) => s + x.bars, 0), first = all.findIndex((x) => whole(x) && x.bars >= 8 && x.riff.loop(32).bars().every((bar) => bar.events.length)), share = (bars(all.filter(whole)) - all.filter((x) => whole(x) && x.gap >= 4).length) / bars(all);
-  return [...(first < 0 || bars(all.slice(0, first)) > 8 ? [`song ${n}: the whole band ${first < 0 ? "never" : `from bar ${bars(all.slice(0, first)) + 1}`}`] : []), ...(100 * share < HAD[n - 1] - 10 ? [`song ${n}: ${(100 * share).toFixed(0)} of 100 bars, and it had ${HAD[n - 1]}`] : [])];
+test("a song's character goes by its number: neighbours never share one, all are reached, and none is another's band", () => {
+  const names = Object.keys(CHARACTERS), kinds = lived.map((x) => x.kind);
+  assert.deepEqual(kinds.flatMap((kind, i) => (i && kind === kinds[i - 1] ? [i + 1] : [])), [], "a song with the character of the one before");
+  assert.deepEqual([...new Set(kinds.slice(0, names.length))].sort(), [...names].sort());
+  assert.ok(names.includes(material(random("somebody")).kind), "who has no number is somebody too");
+  // Who plays, on what and through which amp, as one hears it before any riff.
+  const bands = names.map((name, i) => { const { players } = write(thall, `thall/${i + 1}`); return ["drums", "riff", "wall"].map((who) => players[who] && JSON.stringify(asked.get(players[who].make).given[0])).join(); });
+  assert.equal(new Set(bands).size, names.length, bands.join(" | "));
+});
+
+/** All the nights a character can have: each take of each part with each of the others. */
+const NIGHTS = [0, 1, 2].flatMap((beat) => [0, 1, 2].flatMap((way) => [0, 1, 2].map((voice) => ({ beat, way, voice }))));
+const PARTS = ["beat", "way", "voice"];
+
+test("every take of a part fits every take of the others: the riff by the second scene, somewhere quiet, and nobody sent for who is not there", () => {
+  for (const name of Object.keys(CHARACTERS)) for (const night of NIGHTS) {
+    const c = taken(name, night), where = `${name}, ${JSON.stringify(night)}`;
+    for (const form of c.forms.map((x) => x.split(" "))) {
+      assert.ok(form.indexOf("seed") >= 0 && form.indexOf("seed") <= 1, `${where}: ${form}`);
+      assert.ok(form.some((x) => ["fog", "choir", "remembers", "hush", "alone", "off"].includes(x)), `${where}: ${form}`);
+      if (c.second === "silent") assert.ok(!form.includes("twin") && !form.includes("sings"), `${where}: there is one guitar`);
+      if (c.second === "drones") assert.ok(!form.includes("twin"), `${where}: who holds chords finishes nobody's bars`);
+    }
+    if (c.second === "drones" || c.over?.includes("lead")) assert.ok(c.go, `${where}: what is held or sung over a riff that does not go with the chords is sour`);
+    if (c.runs) assert.ok(c.over?.includes("lead"), `${where}: feet run only under a tune`);
+  }
+});
+
+test("a character's three nights are three songs, and no two songs of a hundred and eight have all in common", () => {
+  const beat = (c) => JSON.stringify([c.snare.split(" "), c.hand.loop(32).events.map((e) => [`${e.at}`, e.hit])]), seen = new Map();
+  for (const name of Object.keys(CHARACTERS)) {
+    const all = [0, 1, 2].map((k) => taken(name, { beat: k, way: k, voice: k }));
+    for (const [what, of] of Object.entries({ beat, opening: (c) => c.forms[0].split(" ")[0], form: (c) => c.forms[0] })) assert.equal(new Set(all.map(of)).size, 3, `${name}: two nights with one ${what}`);
+    for (const c of all) { const both = `${beat(c)} ${c.turns ?? 4}`; assert.ok(!seen.has(both), `${name} has the drums and the chords' pace of ${seen.get(both)}`); seen.set(both, name); }
+  }
+  for (let n = 1; n <= 12; n++) assert.deepEqual(turns(n), { beat: 0, way: 0, voice: 0 });
+  for (let a = 1; a <= 108; a++) for (let b = a + 12; b <= 108; b += 12) {
+    const shared = PARTS.filter((part) => turns(a)[part] === turns(b)[part]).length;
+    assert.ok(shared < 3 && (b - a !== 36 || shared <= 1), `${a} and ${b} share ${shared}`);
+  }
+});
+
+/** Whether all are there that a character has: guitars, bass, feet, snare and a hand that keeps time. */
+const whole = (x, c) => x.heat >= 0.9 && ["riff", "bass", "drums", ...(c.second === "silent" ? [] : ["wall"]), ...(c.low === "dry" ? [] : ["sub"])].every((who) => x[who]) && [["kick"], ["snare"], ["ride", "hat", "china", "crash", "tom", "floor", "foot"]].every((some) => x.drums.events.some((e) => some.includes(e.hit)));
+/** Where that comes too late, or in fewer than sixty bars of a hundred, or not for eight bars on end with a stroke of the riff in each. */
+function missing(all, n, c) {
+  const bars = (list) => list.reduce((s, x) => s + x.bars, 0), first = all.findIndex((x) => whole(x, c) && x.bars >= 8 && x.riff.loop(32).bars().every((bar) => bar.events.length)), share = (bars(all.filter((x) => whole(x, c))) - all.filter((x) => whole(x, c) && x.gap >= 4).length) / bars(all);
+  return [...(first < 0 || bars(all.slice(0, first)) > 8 ? [`song ${n}, ${lived[n - 1].kind}: the whole band ${first < 0 ? "never" : `from bar ${bars(all.slice(0, first)) + 1}`}`] : []), ...(share < 0.6 ? [`song ${n}, ${lived[n - 1].kind}: ${(100 * share).toFixed(0)} of 100 bars`] : [])];
 }
-test("the whole band is there by the ninth bar, for eight bars on end, and hardly less than it was", () => {
-  const bad = scenes.flatMap((all, i) => missing(all, i + 1));
-  assert.deepEqual(bad, []);
-  for (const who of ["bass", "sub", "wall"]) assert.ok(missing(scenes[0].map((x) => ({ ...x, [who]: null })), 1).length, `nobody misses the ${who}`);
+test("the whole band is there by the ninth bar, for eight bars on end, and for most of a song", () => {
+  assert.deepEqual(scenes.flatMap((all, i) => missing(all, i + 1, lived[i].c)), []);
+  for (const who of ["bass", "sub", "wall"]) assert.ok(missing(scenes[0].map((x) => ({ ...x, [who]: null })), 1, lived[0].c).length, `nobody misses the ${who}`);
 });
 
 test("the snare stays where one nods", () => {
   for (const [i, all] of scenes.entries()) {
-    const nodded = (x) => x.drums.bars().map((bar) => at(bar, (e) => e.hit === "snare" && e.vel === 1).join()), seen = new Set();
+    const { c, kind } = lived[i], places = (text) => text.split(" ").map((bar) => [...bar].flatMap((x, k) => (x === "X" ? [k] : [])).join()), usual = places(c.snare), broken = places(c.broken?.snare ?? "--------X-------");
     for (const x of all) if (x.heat >= 0.95 && x.name !== "one blow") {
-      const bars = nodded(x);
-      for (const bar of bars) assert.ok(bar === bars[0] && ["8", "4,12"].includes(bar), `song ${i + 1}, ${x.name}: ${bars.join(" | ")}`);
-      if (!["it breaks", "what is left", "where the tune goes"].includes(x.name)) seen.add(bars[0]);
+      const wants = ["it breaks", "what is left", "where the tune goes"].includes(x.name) ? broken : usual;
+      x.drums.bars().forEach((bar, b) => assert.equal(at(bar, (e) => e.hit === "snare" && e.vel === 1).join(), wants[b % wants.length], `song ${i + 1}, ${kind}, ${x.name}, bar ${b + 1}`));
     }
-    assert.equal(seen.size, 1, `song ${i + 1}`);
   }
 });
 
 test("nobody leaves his range, and a song is as long as one", () => {
+  for (const [i, x] of lived.entries()) for (const { line } of x.echoes.flat()) for (const e of line.events) assert.ok(e.degree >= REACH.far[0] && e.degree <= REACH.far[1], `song ${i + 1}: an echo at ${e.degree}`);
   for (const [i, all] of scenes.entries()) {
     for (const x of all) for (const who of ["far", "lead"]) for (const e of x[who]?.events ?? []) assert.ok(e.degree >= REACH[who][0] && e.degree <= REACH[who][1], `song ${i + 1}, ${x.name}: ${who} at ${e.degree}`);
-    const made = write(thall, `thall/${i + 1}`), s = perform(made), tops = { far: 88, lead: made.players.lead.octave > 3 ? 90 : 77, mouth: 60 };
+    const made = write(thall, `thall/${i + 1}`), s = perform(made), tops = { far: 88, lead: made.players.lead?.octave > 3 ? 90 : 77, mouth: 60 };
     for (const e of s.events) { const who = s.players[e.p]; if (who in tops) assert.ok(e.midi <= tops[who] && e.midi >= 40, `song ${i + 1}: ${who} at ${e.midi}`); }
     const seconds = s.sounding / s.rate;
     assert.ok(seconds >= 80 && seconds <= 240, `song ${i + 1} lasts ${seconds} s`);
@@ -151,4 +196,25 @@ test("rules are born, and what the riff has learnt the other hands do too", () =
   // After it breaks what the song has made itself leads. (What was only taken back is not counted.)
   const after = lived.map((x) => [...x.late.slice(1), ...x.left.slice(1)]), mine = after.map((all) => all.filter(({ by }) => by && !own.has(by) && by !== "sinks" && !by.endsWith("undone")).length);
   assert.ok(mean(mine) >= 2.5, `${mean(mine)} steps a song by rules of its own`);
+});
+
+test("a string bends, falls, slides or squeals in the first bars of every riff, and not in every stroke", () => {
+  for (const [i, x] of lived.entries()) {
+    const all = heard(x.seed.cell), own = all.filter((e) => e.bend || e.said.endsWith("~") || e.said[0] === "s").length;
+    assert.ok(own >= 1 && own <= 2, `song ${i + 1}, ${x.kind}: ${own} in ${x.seed.cell}`);
+  }
+});
+
+test("the floor does not leap: no root of a bass is more than a fifth over home where there is a string for it an octave lower", () => {
+  /** The roots that are too high, in semitones over home. */
+  const leaps = (line, key, octave) => { const k = readKey(key), home = pitch(k, 1, octave); return line.events.map((e) => pitch(k, e.degree, octave + (e.oct ?? 0))).filter((root) => root - home > 7 && root - 12 >= 28).map((root) => root - home); };
+  for (const [i, all] of scenes.entries()) {
+    const { key, players } = write(thall, `thall/${i + 1}`), k = readKey(key);
+    for (const x of all) for (const who of ["bass", "sub"]) if (x[who]) {
+      const { octave } = players[who], where = `song ${i + 1}, ${key}, ${x.name}: ${who}`;
+      assert.deepEqual(leaps(x[who], key, octave), [], where);
+      for (const e of x[who].events) assert.ok(!(e.oct < 0) || pitch(k, e.degree, octave + e.oct) >= 28, `${where} under its lowest string`);
+    }
+  }
+  assert.deepEqual(leaps(played("0---").map((e) => ({ ...e, degree: 7 })), "a minor", 1), [10], "a seventh is heard as one");
 });

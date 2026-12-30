@@ -99,13 +99,70 @@ const HUGE = {
 };
 const huge = rock(HUGE);
 
+/** How far each plate's lows are cut, against what is asked of all of them. */
+const PLATES = { hat: 1, open: 1, foot: 0.5, ride: 1, bell: 1, crash: 0.8, china: 0.7 };
+/** All of a kit's plates: nothing under `cut` Hz, `send` to the room, ringing `ring` times as long, so many dB on at each pitch they are given at (`tilt`: 250 Hz to 13 kHz), struck by a stick `stick` times as bright; `dull` is what more of its top a soft stroke lacks (dB an octave), `rub` how much is left of two plates' touching. */
+const plates = (cut, send, { ring = 1, tilt = [0, 0, 0, 0, 0, 0], stick = 1, dull = 0, rub = 1, ...more } = {}) => Object.fromEntries(Object.entries(PLATES).map(([hit, part]) => {
+  const d = F[hit], tilted = (all) => all.map((by, i) => by + tilt[i]), [gain, from, to, t60] = d.stick;
+  return [hit, {
+    ...more, ...d, cut: cut * part, send, direct: tilted(d.direct), fed: tilted(d.fed), ring: d.ring.map((t) => t * ring), stick: [gain, from, to * stick, t60], soft: d.soft + dull,
+    ...(d.touching && { touching: { ...d.touching, gain: d.touching.gain * rub, t60: d.touching.t60 * ring } }),
+  }];
+}));
+/** A microphone an inch from small, damped, tightly tuned drums: all box and knock. */
+const CLOSE = {
+  kick: tuned(F.kick, 1.2, 0.5, 45, [0, 6, 4, -2], { send: 0.3 }),
+  snare: tuned(F.breakSnare, 1.15, 0.5, 110, [-1, 2, 6, 1], { send: 0.35 }),
+  rim: tuned(F.rim, 1.1, 0.7, 120, [0, 0, 2, 2], { send: 0.35 }),
+  tom: tuned(F.tom, 1.25, 0.35, 90, [0, 3, 2, 0], { send: 0.3 }),
+  floor: tuned(F.floor, 1.2, 0.35, 65, [0, 3, 2, 0], { send: 0.3 }),
+  ...plates(350, 0.2, { ring: 0.5, tilt: [0, 0, 0, 0, -1, -2] }),
+};
+/** Drums for a great cold room: deep and hard, and over soon, for the stone rings on for them. (The feet are nearly kept out of it.) */
+const STONE = {
+  kick: tuned(F.metalKick, 1.15, 1.2, 34, [1, 4, 3, 3], { send: 0.12 }),
+  snare: tuned(F.metalSnare, 0.92, 1, 110, [0, -3, 3, 4], { send: 0.36 }),
+  rim: tuned(F.rim, 1, 1, 90, [0, 0, 1, 2], { send: 0.4 }),
+  tom: tuned(F.tom, 0.95, 1.1, 60, [0, 0, 1, 2], { send: 0.35 }),
+  floor: tuned(F.floor, 0.95, 1.1, 48, [0, 0, 1, 2], { send: 0.3 }),
+  ...plates(300, 0.25, { tilt: [-3, -2, 0, 1, 1, 1] }),
+};
+/** All into one cheap microphone that is far too near: no top, no floor, and torn. */
+const DULL = {
+  kick: tuned(F.kick, 0.95, 0.8, 50, [3, 6, 0, -12], { stick: [0.3, 900, 3000, 0.02], drive: 3.5, send: 0.4 }),
+  snare: tuned(F.breakSnare, 0.92, 0.9, 130, [0, 5, 6, -9], { wires: { ...F.breakSnare.wires, high: 3500 }, drive: 4, send: 0.45 }),
+  rim: tuned(F.rim, 0.9, 1, 150, [0, 4, 4, -8], { drive: 3, send: 0.4 }),
+  tom: tuned(F.tom, 0.95, 0.7, 70, [0, 6, 3, -10], { drive: 3, send: 0.4 }),
+  floor: tuned(F.floor, 0.95, 0.6, 60, [0, 5, 3, -10], { drive: 3, send: 0.4 }),
+  ...plates(450, 0.4, { ring: 0.8, tilt: [0, 3, 4, 0, -9, -16], stick: 0.4, dull: 2, rub: 0.15, trash: 2 }),
+};
+/** Nothing damped: heads that sing, wires that hang and rattle on, dark thin plates. */
+const LOOSE = {
+  kick: tuned(F.kick, 0.92, 2, 30, [1, 5, 0, -5], { damp: 0.7, stick: [0.3, 1200, 4500, 0.02], send: 0.25 }),
+  snare: tuned(F.snare, 0.72, 3.2, 60, [9, 2, 0, -5], { damp: 0.1, wires: { ...F.snare.wires, slack: 0.00025, spring: 90, keeps: 0.64, high: 4500 }, send: 0.35 }),
+  rim: tuned(F.rim, 0.85, 1.6, 60, [0, 2, 0, -2], { send: 0.35 }),
+  tom: tuned(F.tom, 0.78, 1.2, 50, [2, 3, 0, -2], { send: 0.3 }),
+  floor: tuned(F.floor, 0.8, 1.15, 40, [1, 3, 0, -2], { send: 0.3 }),
+  ...plates(180, 0.3, { tilt: [2, 2, 0, -3, -6, -9], stick: 0.55 }),
+};
+/** Struck by a machine: a click with a thump under it, a small steel shell choked at once, plates held shut. */
+const CLICKED = {
+  kick: tuned(F.metalKick, 1.4, 0.45, 42, [2, -2, 6, 8], { bend: 0.35, settle: 0.018, stick: [1.1, 2600, 8500, 0.009], send: 0.03 }),
+  snare: tuned(F.metalSnare, 1.6, 0.45, 170, [-4, 0, 5, 3], { chest: [0.1, 900, 3500, 0.06], wires: { ...F.metalSnare.wires, slack: 0.005, keeps: 0.22 }, send: 0.5 }),
+  rim: tuned(F.rim, 1.3, 0.5, 200, [0, 0, 4, 4], { send: 0.2 }),
+  tom: tuned(F.tom, 1.1, 0.25, 80, [1, -3, 4, 6], { send: 0.08 }),
+  floor: tuned(F.floor, 1.1, 0.2, 60, [1, -3, 4, 6], { send: 0.08 }),
+  ...plates(700, 0.06, { ring: 0.35, tilt: [-10, -8, -3, 1, 2, 1], dull: 1, rub: 0.2 }),
+};
+const clicked = rock(CLICKED);
+
 // ---- The machines' ----
 const circuit = (played, d, ...parts) => ({ make: boxed, ...played, d: { ...d, parts } });
 const SHUT = { group: "hat", stops: 0.02 };
 /** (A circuit that has no noise in it is the same each time.) */
 const SAME = { steady: true, takes: 1 };
 
-/** Each kit's drums and the room it stands in: seconds, size, how dark, how `much` is heard, pressed how flat (`squash`), and after how long a `gate` shuts it. */
+/** Each kit's drums and the room it stands in: seconds, size, how dark, how `much` is heard, pressed how flat (`squash`), after how long a `gate` shuts it, and how `wide` the kit stands in it (0.4; at 0 there is one microphone). */
 export const KITS = {
   studio: { room: { seconds: 0.55, size: 0.36, dark: 0.35, much: 1 }, hits: rock(F) },
   metal: { room: { seconds: 0.7, size: 0.5, dark: 0.3, much: 1 }, hits: rock({ ...F, kick: F.metalKick, snare: F.metalSnare }) },
@@ -132,6 +189,16 @@ export const KITS = {
     open: { ...huge.open, gain: 1.25 * huge.open.gain },
     clap: circuit({ gain: 0.25, gated: true }, { send: 0.5, wide: 0.5 }, [1, claps808, { tone: 1250, decay: 0.24, bursts: 5, gap: 0.008, q: 1.6 }]),
   } },
+  // Nothing but the drums, and walls near enough to touch.
+  room: { room: { seconds: 0.2, size: 0.28, dark: 0.5, much: 1.1, squash: 0.3 }, hits: rock(CLOSE) },
+  // Stone. What it answers is long but well under the stroke, and pressed, so that many strokes do not pile up in it.
+  hall: { room: { seconds: 2.6, size: 1.15, dark: 0.15, much: 1.3, squash: 0.9, wide: 0.8 }, hits: rock(STONE) },
+  // Under a house: one microphone, turned up too far, that ducks at each stroke and comes back.
+  cellar: { room: { seconds: 0.55, size: 0.42, dark: 0.65, much: 1.5, squash: 1.6, wide: 0 }, hits: rock(DULL) },
+  // A room of boards.
+  wood: { room: { seconds: 0.95, size: 0.62, dark: 0.45, much: 1.1 }, hits: rock(LOOSE) },
+  // No air: a snare's room is let in for a moment and shut. (The foot is a machine's: no stroke of it strays.)
+  press: { room: { seconds: 0.32, size: 0.34, dark: 0.08, much: 1.8, squash: 0.8, gate: 0.07 }, hits: { ...clicked, kick: { ...clicked.kick, steady: true } } },
   // An 808, with a 909's ride and china: nothing here was ever struck.
   machine: { room: { seconds: 0.5, size: 0.5, dark: 0.4, much: 0.4 }, hits: {
     kick: circuit({ ...SAME, gain: 0.5, group: "kick", stops: 0.012 }, { send: 0.05 }, [1, bridged, { hz: 50, decay: 0.75, tone: 0.75, sigh: 1.1, drive: 0.55 }]),

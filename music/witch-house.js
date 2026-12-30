@@ -12,8 +12,9 @@
 import { best, steps } from "./compose.js";
 import { MOVES, RULES, grown, made, unlike } from "./grow.js";
 import { lived, ownRules } from "./rules.js";
-import { hits, join, notes, rest, soundsAt, stack } from "./phrase.js";
+import { join, notes, phrase, rest, soundsAt, stack } from "./phrase.js";
 import { least, mod, q } from "./time.js";
+import { pitch } from "./song.js";
 
 const sum = (all) => all.reduce((a, b) => a + b, 0);
 
@@ -227,10 +228,11 @@ export function follows(life, k, line) {
   return line;
 }
 
-/** A blow wherever something was lost in any of these copies, for a scar stays; and in every bar on the first beat and before the last; and a bass under each until the next. */
-export function blows(seed, copies) {
-  const wounds = seed.filter((e) => ![0, 2.5].includes(e.at % 4) && copies.some((x) => lost(seed, x).events.some((o) => o.at.is(e.at)))).map(({ at, src }) => ({ at, src, dur: q(1 / 4), hit: "kick", vel: 1 }));
-  const struck = stack(hits({ kick: "X---------X-----" }).loop(seed.len), wounds);
+/** A blow wherever something was lost in any of these copies, for a scar stays; the two written bars go on, a bass under each until the next. */
+export function blows(seed, copies, kicks) {
+  const gone = new Set(copies.flatMap((x) => lost(seed, x).events.map((e) => Number(e.at))));
+  const wounds = seed.filter((e) => gone.has(Number(e.at)) && !kicks.events.some((x) => x.at.is(e.at))).map(({ at, src }) => ({ at, src, dur: q(1 / 4), hit: "kick", vel: 1 }));
+  const struck = stack(kicks, wounds);
   const low = WEAR.rings.make(null, struck).map(({ at, dur, src }) => ({ at, dur, src, degree: 1, over: true, hard: true, vel: 1 }));
   return { struck, low };
 }
@@ -283,3 +285,83 @@ export const spell = (rand) => best(60, () => {
   x -= (3 * (said[6].match(/(.)\1/g) ?? []).length) / long[6] + 2 * (3 - new Set(said[4]).size);
   return x - 0.5 * Math.max(0, 4 - new Set(d).size) - 0.8 * steps(d).filter((s) => Math.abs(s) > 5).length + rand();
 });
+
+/** A passing clash can hide behind a drum; one that lasts half a beat cannot. */
+const heldWith = (e, line) => line.filter((x) => Math.min(e.at + e.dur, x.at + x.dur) - Math.max(e.at, x.at) >= 1 / 2);
+
+/** A remembered note can go down to the next chord tone below the tune, or keep quiet. */
+function belowTune(e, against, chord, key, octave, low, clear) {
+  const below = Math.min(...against) - 3;
+  for (let degree = e.degree + 7 * (e.oct ?? 0); pitch(key, degree, octave) >= low; degree--) {
+    const p = pitch(key, degree, octave);
+    if (p <= below && chord.some((d) => (d - degree) % 7 === 0) && clear(p)) return { ...e, degree, oct: 0 };
+  }
+  return null;
+}
+
+/** A second tune may change octave or keep quiet. The viola remembering the seed can take a lower chord note. */
+export function apartFrom(line, tune, way, key, octave, [low, high], remembers) {
+  return line.map((e) => {
+    const against = heldWith(e, tune).map((x) => x.midi);
+    const clear = (p) => against.every((n) => ![1, 2, 13].includes(Math.abs(n - p)));
+    const own = pitch(key, e.degree, octave + (e.oct ?? 0));
+    if (clear(own)) return e;
+    if (!remembers) {
+      for (const by of [-1, 1, -2, 2]) {
+        const p = own + by * 12;
+        if (p >= low && p <= high && clear(p)) return { ...e, oct: (e.oct ?? 0) + by };
+      }
+      return null;
+    }
+    return belowTune(e, against, soundsAt(way, e.at).chord, key, octave, low, clear);
+  });
+}
+
+/** Keep the old root where it can carry the long notes. Otherwise try the other triads of the key. */
+export function roomFor(way, lines, scale) {
+  const held = lines.flatMap((line) => line.loop(way.len).events.filter((e) => e.dur >= 1 / 2));
+  const step = (d) => scale[mod(d - 1, 7)], span = (root, d) => mod(step(d) - step(root), 12);
+  const choose = (e) => {
+    const against = heldWith(e, held), long = against.filter((x) => Math.min(e.at + e.dur, x.at + x.dur) - Math.max(e.at, x.at) >= 2);
+    const clear = (d) => !against.some((x) => [1, 11].includes(span(d, x.degree)));
+    const safe = (d) => clear(d) && long.every((x) => span(d, x.degree) !== 6);
+    const roots = [e.chord[0], 1, 5, 4, 6, 3, 7, 2].filter(clear);
+    // A ninth, sixth or seventh can lie over it too. A naked tritone cannot.
+    for (const root of roots) {
+      if (!safe(root)) continue;
+      const triad = root === e.chord[0] ? e.chord : [root, root + 2, root + 4];
+      const chord = triad.filter((d) => safe(d) && ![6, 8].includes(span(root, d)));
+      if (long.every((x) => chord.some((d) => span(d, x.degree) === 0) || [2, 8, 9, 10, 11].includes(span(root, x.degree)))) {
+        return { ...e, chord: chord.length > 1 ? chord : [root, root + 7] };
+      }
+    }
+    // Two long notes in succession sometimes need two chords instead of one.
+    if (e.dur > 2) {
+      const dur = e.dur.over(2);
+      return [choose({ ...e, dur }), choose({ ...e, dur, at: e.at.plus(dur) })];
+    }
+    // For a suspension let the sung fourth take the place of the third.
+    for (const root of roots.filter(safe)) {
+      const needed = long.filter((x) => [3, 4, 5, 7].includes(span(root, x.degree))).map((x) => root + mod(x.degree - root, 7));
+      if (needed.every(clear)) return { ...e, chord: [...new Set([root, ...needed, root + 7])].sort((a, b) => a - b) };
+    }
+    const root = roots.find(safe) ?? roots[0];
+    return { ...e, chord: [root, root + 7] };
+  };
+  return phrase(way.events.flatMap(choose), way.len);
+}
+
+/** Only the chord actually played can carry a tritone between the two strings. */
+export function remembered(line, tune, way, key, octave, low) {
+  return line.map((e) => {
+    const notes = heldWith(e, tune), chords = heldWith(e, way.events);
+    const has = (c, p) => c.chord.some((d) => (pitch(key, d, octave) - p) % 12 === 0);
+    const clear = (p) => notes.every((x) => {
+      const distance = Math.abs(p - x.midi);
+      if (distance % 12 !== 6 || Math.min(e.at + e.dur, x.at + x.dur) - Math.max(e.at, x.at) < 1) return ![1, 2, 13].includes(distance);
+      return way.events.every((c) => Math.min(e.at + e.dur, x.at + x.dur, c.at + c.dur) <= Math.max(e.at, x.at, c.at) || (has(c, p) && has(c, x.midi)));
+    });
+    if (clear(pitch(key, e.degree, octave + (e.oct ?? 0)))) return e;
+    return belowTune(e, notes.map((x) => x.midi), soundsAt(way, e.at).chord, key, octave, low, (p) => clear(p) && chords.every((c) => has(c, p)));
+  });
+}

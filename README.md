@@ -19,11 +19,11 @@ is a genre: it writes a song for every number, in one of four or five kinds.
 | Bowed | violin, viola, cello, contrabass, erhu; `strings` is a section |
 | Blown | flute, clarinet, oboe, bassoon, recorder, shakuhachi, ney, bansuri, gaida; horn, trumpet, trombone, tuba |
 | Plucked | harp, nylon and steel guitar, lute, oud, koto, kora, kanun, tambura, sitar, tanpura |
-| Electric | `guitar` (thall, wall, black, doom, crunch, lead), bass, clean |
+| Electric | `guitar` (thall, wall, black, doom, crunch, hollow, fuzz, chug, cold, ember, lead), bass, clean |
 | Keys | piano, harpsichord, clavinet, epiano, organ, tonewheels, accordion, bandoneon |
 | Struck | marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, bowl, gong, tamtam, saron, bonang, kempul |
 | Sung | singer, choir, monks, witch, scream, shout, voice, talkbox, theremin, saw |
-| Drums | nine kits: break, studio, metal, blast, heavy, machine, gabber, march, hand |
+| Drums | twenty kits: break, studio, metal, blast, heavy, tight-heavy, dub, steel, room, hall, cellar, wood, press, machine, tight, dusty, wide, gabber, march, hand |
 | Built by nobody | `strange`: a bow or breath on a piano's strings, breath on a bell, a plucked string in a throat |
 | Synths | sub808, wobble, reese, acid, supersaw, haze, stab, siren, drone, lead, pad, bell, pluck, sweeps |
 
