@@ -74,7 +74,7 @@ if (isMainThread) {
         return { L, R, title: made.title, scene: score.sections[crown(score)].name };
       };
       const [then, now] = [await heard(other, less), await heard(".")];
-      pairs.push({ ask: `${genre.replace("-", " ")}: “${now.title}”`, what: `${genre} ${n}, into "${now.scene}"${less ? `, against it without its ${less}` : ""}`, sought: now, other: then });
+      pairs.push({ ask: genre.replace("-", " "), what: `${genre} ${n}, into "${now.scene}"${less ? `, against it without its ${less}` : ""}`, sought: now, other: then });
     }
     laid(less ? `arc-without-${less}` : "arc", pairs, { title: "Which one gets to you?", says: "Each pair is the way into the greatest place of one song, twice, written in two ways. Equally loud. Which one would you rather go on listening to?", choice: "gets to me" });
   } else {
