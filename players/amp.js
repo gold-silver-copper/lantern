@@ -66,6 +66,52 @@ class Clip {
   }
 }
 
+/** Two diodes in the way, back to back: what is under their `volts` hardly gets by. */
+class Gap {
+  constructor(volts) { this.volts = volts; this.was = 0; this.area = -Math.sqrt(1.1) * volts * volts; }
+  run(x, n) {
+    const { volts } = this, low = 1.1 * volts * volts;
+    let { was, area } = this;
+    for (let i = 0; i < n; i++) {
+      const h = x[i], r = Math.sqrt(low + h * h), F = (h * h) / 2 - volts * r, d = h - was;
+      x[i] = d > 1e-4 || d < -1e-4 ? (F - area) / d : h - (volts * h) / r;
+      was = h; area = F;
+    }
+    this.was = was; this.area = area;
+  }
+}
+
+/** Two silicon diodes across a resistor of so many ohms, by their own law (their current grows e-fold every 45 mV: Yeh 2009): a table of what stands across them, and of the area under that, for 0 to 32 volts. */
+const VOLTS = 32, STEPS = 64;
+class Diodes {
+  constructor(ohms) {
+    const n = VOLTS * STEPS + 2, k = 2 * 2.52e-9 * ohms, e = 0.0453;
+    this.volts = new Float64Array(n); this.areas = new Float64Array(n); this.was = this.area = 0;
+    for (let i = 1; i < n; i++) {
+      const asked = i / STEPS;
+      let w = Math.min(asked, e * Math.asinh(asked / k));
+      for (let j = 0; j < 10; j++) w -= (w + k * Math.sinh(w / e) - asked) / (1 + (k / e) * Math.cosh(w / e));
+      this.volts[i] = w; this.areas[i] = this.areas[i - 1] + (w + this.volts[i - 1]) / (2 * STEPS);
+    }
+  }
+  run(x, n) {
+    const { volts, areas } = this;
+    let { was, area } = this;
+    for (let i = 0; i < n; i++) {
+      const h = clamp(x[i], -VOLTS, VOLTS), at = Math.abs(h) * STEPS, k = at | 0, t = at - k, rise = volts[k + 1] - volts[k], F = areas[k] + (t * (volts[k] + 0.5 * t * rise)) / STEPS, d = h - was, w = volts[k] + t * rise;
+      x[i] = d > 1e-4 || d < -1e-4 ? (F - area) / d : h < 0 ? -w : w;
+      was = h; area = F;
+    }
+    this.was = was; this.area = area;
+  }
+}
+
+/** An op-amp too slow for what is asked of it: so many volts a second and no more. */
+class Slow {
+  constructor(rate, volts) { this.most = volts / rate; this.y = 0; }
+  run(x, n) { const { most } = this; let { y } = this; for (let i = 0; i < n; i++) x[i] = y += clamp(x[i] - y, -most, most); this.y = y; }
+}
+
 /** A drawing's two or three knobs between a treble, a middle and a bass: a filter of the third order, all three at once. (Yeh and Smith 2006; `parts`: ohms R1 to R4 and farads C1 to C3, as they number them.) */
 class Stack {
   constructor(rate, [R1, R2, R3, R4, C1, C2, C3], { treble: t, middle: m, low }) {
@@ -90,6 +136,36 @@ class Stack {
     this.u = u; this.v = v; this.w = w;
   }
 }
+/** What lets by only what is under `f`. */
+class Low {
+  constructor(rate, f) { this.a = pole(rate, f); this.y = 0; }
+  run(x, n) { const { a } = this; let { y } = this; for (let i = 0; i < n; i++) x[i] = y += (x[i] - y) * a + 1e-20; this.y = y; }
+}
+/** Filters of the second order in a row. */
+class Tones {
+  constructor(...all) { this.all = all; }
+  run(x, n) { pass(this.all, x, n); }
+}
+/** One from its drawing: what is over and under the line, each as [1, s, s squared]. */
+function drawn(rate, [B0, B1, B2], [A0, A1, A2]) {
+  const c = 2 * rate, d = c * c, a0 = A0 + A1 * c + A2 * d;
+  return { b0: (B0 + B1 * c + B2 * d) / a0, b1: (2 * (B0 - B2 * d)) / a0, b2: (B0 - B1 * c + B2 * d) / a0, a1: (2 * (A0 - A2 * d)) / a0, a2: (A0 - A1 * c + A2 * d) / a0, x: 0, y: 0 };
+}
+/** A coil made of an op-amp, beside a capacitor: it lets its own note by. */
+const coil = (rate, f, q) => { const w = TAU * f; return new Tones(drawn(rate, [0, w / q, 0], [w * w, w / q, 1])); };
+/** What comes goes by untouched, and through each of these ways as well. */
+class Beside {
+  constructor(...ways) { this.ways = ways; this.dry = new Float64Array(2 * PIECE); this.wet = new Float64Array(2 * PIECE); }
+  run(x, n) {
+    const { ways, dry, wet } = this;
+    for (let i = 0; i < n; i++) dry[i] = x[i];
+    for (const way of ways) {
+      for (let i = 0; i < n; i++) wet[i] = dry[i];
+      for (const part of way) part.run(wet, n);
+      for (let i = 0; i < n; i++) x[i] += wet[i];
+    }
+  }
+}
 /** What makes it so many times louder. */
 class Gain {
   constructor(by) { this.by = by; }
@@ -101,6 +177,36 @@ function knob(rate, k, bright, beside = Infinity) {
   const over = 1 / (1 / Math.max(1e-6, 1 - k) + 1 / beside);
   return bright ? new Bridge(rate, [k / (over + k), 159 * (1 / over + 1 / k)]) : new Gain(k / (over + k));
 }
+
+/** Pedals, from their drawings: what comes from the guitar, in volts, through these. Their knobs go from 0 to 1. */
+const PEDALS = {
+  // Ibanez' Tube Screamer: the string goes by it whole, and beside it what is over 720 Hz, torn. Its drive down and its level up, it is what makes a loose amp tight.
+  screamer(rate, { drive = 0, tone = 0.6, level = 1 }) {
+    const ohms = 51e3 + drive * 500e3, Rl = Math.max(1, tone * 20e3), Rr = Math.max(1, (1 - tone) * 20e3), both = Rl + Rr, z = 220 + (Rl * Rr) / both, Y = both * z, wz = 1 / (0.22e-6 * z), wp = 1.1 / 0.22e-3, G = (Rl * 1000 + Y) / (Y * 0.22e-3);
+    return [
+      new Beside([new Bridge(rate, [0, 720]), new Gain(ohms / 4700), new Low(rate, 1 / (TAU * ohms * 51e-12)), new Diodes(ohms)]),
+      new Tones(drawn(rate, [(G * Y * wz) / (Rl * 1000 + Y), G, 0], [wp * wz, wp + wz + Rr / both / (z * 0.22e-6), 1])), new Gain(level),
+    ];
+  },
+  // Boss' HM-2, the chainsaw: two transistors at their end, a pair of diodes, a pair that lets nothing small by, and one more; then coils that lift 87 Hz (`low`), and 960 with 1280 (`high`), ten times over.
+  chainsaw(rate, { drive = 1, low = 1, high = 1, level = 0.1 }) {
+    const ohms = 47e3 + (1 - drive) * 250e3;
+    return [
+      new Bridge(rate, [0, 120]), new Clip(3.5, 16), new Bridge(rate, [0, 120]), new Clip(3.5, 14.5),
+      new Beside([new Bridge(rate, [0, 1 / (TAU * ohms * 47e-9)]), new Clip(0.6, 220e3 / ohms)]),
+      new Bridge(rate, [0, 8]), new Gap(0.25), new Low(rate, 8000), new Clip(0.6),
+      new Beside([coil(rate, 86.7, 3.71), new Gain(10 * low)], [coil(rate, 958, 3.36), new Gain(10 * high)], [coil(rate, 1278, 3.77), new Gain(10 * high)]), new Gain(level),
+    ];
+  },
+  // ProCo's Rat: up to two thousand times, from an op-amp that cannot follow, into two diodes. `tone` up is darker, as on the pedal.
+  rat(rate, { drive = 0.5, tone = 0.3, level = 0.5 }) {
+    const ohms = Math.max(100, drive * 100e3);
+    return [
+      new Beside([new Bridge(rate, [0, 1539]), new Gain(ohms / 47)], [new Bridge(rate, [0, 60]), new Gain(ohms / 560)]),
+      new Low(rate, 0.6e6 / (1 + ohms / 47 + ohms / 560)), new Clip(4.5, 1, true), new Slow(rate, 0.3e6), new Clip(0.6), new Low(rate, 1 / (TAU * (1500 + tone * 100e3) * 3.3e-9)), new Gain(level),
+    ];
+  },
+};
 
 /**
  * Heads, read from their drawings valve by valve and reckoned with a 12AX7 that
@@ -150,6 +256,14 @@ const HEADS = {
       new Valve(rate, { leaks: 32, fills: 20, up: 20, down: 3.3, gain: 7.6 }),
       new Bridge(rate, [0.5, 1441]),
       new Valve(rate, { leaks: 23, fills: 12, up: 2.5, down: 3.6, gain: 41 }),
+    ],
+  },
+  // Marshall's 5010, no valve in it: two op-amps that stop at their supply as at a wall, and a power amp that does not know what a speaker is.
+  solid: {
+    stack: [220e3, 1e6, 22e3, 68e3, 220e-12, 47e-9, 47e-9], send: 0.2,
+    valves: (rate, { gain }) => [
+      new Beside([new Bridge(rate, [0, 723]), new Low(rate, 3300), new Gain(220 * gain)]), new Low(rate, 4500), new Clip(14, 1, true),
+      new Bridge(rate, [0.69, 493]), new Beside([new Bridge(rate, [0, 154]), new Gain(21)]), new Clip(14, 1, true),
     ],
   },
 };
@@ -210,15 +324,15 @@ class Power {
 const PICKED = 0.3;
 /**
  * A head: a string's swing goes in, and what stands at the speaker's terminals
- * comes out. `head` is which one and how its knobs stand; `more`, how much
- * further than that the gain is turned. All of it goes at twice the rate.
+ * comes out. `head` is which one and how its knobs stand, `pedal` the same of
+ * what is before it; `more`, how much further than that the gain is turned. All of it goes at twice the rate.
  */
 export class Amp {
-  constructor(rate, [name, knobs], more = 1) {
+  constructor(rate, { pedal, head: [name, knobs] }, more = 1) {
     const twice = 2 * rate, { valves, stack, after, send, power } = chosen(HEADS, name, "head"), { gain = 0.2, treble = 0.5, middle = 0.5, low = 0.5 } = knobs;
     this.parts = [
-      ...valves(twice, { ...knobs, gain: Math.min(1, gain * more) }), new Stack(twice, stack, { treble, middle, low }),
-      after?.(twice, knobs), new Gain(send), new Power(twice, power, knobs),
+      ...(pedal ? chosen(PEDALS, pedal[0], "pedal")(twice, pedal[1]) : []), ...valves(twice, { ...knobs, gain: Math.min(1, gain * more) }), new Stack(twice, stack, { treble, middle, low }),
+      after?.(twice, knobs), new Gain(send), power ? new Power(twice, power, knobs) : new Clip(1, knobs.master, true),
     ].filter(Boolean);
     this.y = new Float64Array(2 * PIECE); this.half = new Half(); this.a = this.b = this.c = 0;
   }
