@@ -96,13 +96,15 @@ test("one guitar is down there, and it does not stay under its lowest string", (
 });
 
 /** Whether all are there: both guitars, bass, sub, feet, snare and a plate. (A bar of nothing after it is not of it.) */
-const whole = (x) => x.heat >= 0.9 && ["riff", "wall", "bass", "sub", "drums"].every((who) => x[who]) && [["kick"], ["snare"], ["ride", "hat", "china"]].every((some) => x.drums.events.some((e) => some.includes(e.hit)));
-/** Where that comes too late, or too seldom, or not for eight bars on end with a stroke of the riff in each. */
+const whole = (x) => x.heat >= 0.9 && ["riff", "wall", "bass", "sub", "drums"].every((who) => x[who]) && [["kick"], ["snare"], ["ride", "hat", "china", "crash"]].every((some) => x.drums.events.some((e) => some.includes(e.hit)));
+/** Of a hundred bars, those with the whole band in each of a hundred songs as they were in 2ec0c75, which people liked. */
+const HAD = "76 76 74 78 72 71 76 73 70 76 74 76 75 80 71 76 74 74 79 70 81 79 70 74 77 71 81 80 78 74 76 80 81 78 73 82 75 73 76 71 71 76 76 74 72 70 74 76 71 76 71 75 74 77 75 72 71 78 73 74 76 73 77 79 75 74 76 73 75 76 76 75 78 76 73 73 76 73 76 76 76 73 71 71 75 77 79 75 73 72 74 77 78 73 76 73 74 73 75 76".split(" ").map(Number);
+/** Where that comes too late, or in more than ten bars of a hundred fewer than it did, or not for eight bars on end with a stroke of the riff in each. */
 function missing(all, n) {
   const bars = (list) => list.reduce((s, x) => s + x.bars, 0), first = all.findIndex((x) => whole(x) && x.bars >= 8 && x.riff.loop(32).bars().every((bar) => bar.events.length)), share = (bars(all.filter(whole)) - all.filter((x) => whole(x) && x.gap >= 4).length) / bars(all);
-  return [...(first < 0 || bars(all.slice(0, first)) > 8 ? [`song ${n}: the whole band ${first < 0 ? "never" : `from bar ${bars(all.slice(0, first)) + 1}`}`] : []), ...(share < 0.6 ? [`song ${n}: ${(100 * share).toFixed(0)} of 100 bars`] : [])];
+  return [...(first < 0 || bars(all.slice(0, first)) > 8 ? [`song ${n}: the whole band ${first < 0 ? "never" : `from bar ${bars(all.slice(0, first)) + 1}`}`] : []), ...(100 * share < HAD[n - 1] - 10 ? [`song ${n}: ${(100 * share).toFixed(0)} of 100 bars, and it had ${HAD[n - 1]}`] : [])];
 }
-test("the whole band is there by the ninth bar, for eight bars on end, and in six bars of ten", () => {
+test("the whole band is there by the ninth bar, for eight bars on end, and hardly less than it was", () => {
   const bad = scenes.flatMap((all, i) => missing(all, i + 1));
   assert.deepEqual(bad, []);
   for (const who of ["bass", "sub", "wall"]) assert.ok(missing(scenes[0].map((x) => ({ ...x, [who]: null })), 1).length, `nobody misses the ${who}`);
