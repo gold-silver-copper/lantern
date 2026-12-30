@@ -224,6 +224,12 @@ export const JUDGES = { tune: hummable, low: heavy, hats: ticking, talk: knockin
 
 // ---- Seeds ----
 
+/** Roots whose chords stand: where a step has no true fifth in this key, the one a third under it, that shares two of its notes; for the second the one over it. */
+export const standing = (roots, scale) => roots.map((e) => {
+  const stands = (d) => mod(scale[mod(d + 3, 7)] - scale[mod(d - 1, 7)], 12) === 7, d = e.degree, step = (x) => mod(x - 1, 7) + 1;
+  return stands(d) ? e : { ...e, degree: (d === 2 ? [4, 7] : [step(d - 2), step(d + 2)]).find(stands) ?? 1 };
+});
+
 const FIGURES = { 3: ["abc"], 4: ["aabc", "abcb", "abbc", "abca", "abac"], 5: ["aabcb", "abcab", "ababc", "abcbc", "aabbc"] };
 /** A bar of three notes, said in one of `strokes` strokes of some of these lengths (`longs`), about `off` of them off the beat, that sits on all of the chords `way`. */
 export function hummed(rand, way, scale, { longs, strokes, middle, off }) {
