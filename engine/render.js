@@ -94,9 +94,14 @@ class Strip {
   *seek(at, L, R) {
     const held = [], strokes = [];
     for (let e; (e = this.events[this.next])?.f < at; this.next++) {
-      if (e.f + e.n > at) (e.hit ? strokes : held).push(e);
+      // Players do not report how long a stroke rings past its gate. Only the usual preroll catches those tails.
+      if (e.f + e.n <= at) continue;
+      // A pitched drum can choke another stroke. Replay them in order or skip them, never strike late.
+      if (e.hit || (this.of.drums && !e.tape)) {
+        if (e.f >= at - REPLAY * this.rate) strokes.push(e);
+      } else held.push(e);
     }
-    let frame = Math.max(strokes[0]?.f ?? at, at - REPLAY * this.rate), blocks = 0, next = 0;
+    let frame = strokes[0]?.f ?? at, blocks = 0, next = 0;
     while (frame < at) {
       while (strokes[next]?.f <= frame) this.strike(strokes[next++]);
       const n = Math.min(BLOCK, (strokes[next]?.f ?? at) - frame);

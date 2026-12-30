@@ -127,3 +127,11 @@ test("silence during a held note does not swallow its release", () => {
   d.fill(L, new Float32Array(L.length));
   assert.ok(peak(L.subarray(2 * rate)) > 0.01);
 });
+
+test("a jump keeps pitched drums in stroke order and never strikes a rise late", () => {
+  const heard = [], x = player(() => ({ note(e) { heard.push(e.hit ?? "pitched"); }, run() {} }), { drums: true });
+  const line = stack(hits({ rise: "x" }, 80), notes`1:8`.late(66), hits({ timpani: "x" }, 4).late(68));
+  const made = one(x, line, { bars: 20 });
+  new Renderer(perform(made), made, 35 * rate, null, 0).block();
+  assert.deepEqual(heard, ["pitched", "timpani"]);
+});
