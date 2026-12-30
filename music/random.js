@@ -35,6 +35,7 @@ export function random(seed, book = null) {
   };
   /** Chance of its own: what is drawn there moves nothing here. */
   rand.fork = (what) => random(`${name}/${what}`, book);
+  rand.seed = name;
   rand.book = book;
   return rand;
 }

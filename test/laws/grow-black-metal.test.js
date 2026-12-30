@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, notes, random, unlike } from "../../music/index.js";
-import { FOLLOWED, GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, missed, moves, pounding, spelt } from "../../music/black-metal.js";
+import { CHARACTERS, FOLLOWED, GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, missed, moves, pounding, spelt } from "../../music/black-metal.js";
 import { hits, inBars } from "../../music/phrase.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import blackMetal from "../../songs/black-metal.js";
@@ -11,6 +11,12 @@ const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
 const LIVES = Array.from({ length: 200 }, (_, i) => life(random(`black-metal/${i + 1}`)));
 const of = (it, ...acts) => it.scenes.filter((s) => acts.includes(s.act)).flatMap((s) => s.passes);
 const text = (line) => line.events.map((e) => `${e.at}:${e.degree}/${e.dur}`).join(" ");
+
+test("every character is heard, and never twice in a row", () => {
+  const names = LIVES.map((it) => it.character.name);
+  assert.deepEqual(new Set(names), new Set(CHARACTERS.map((c) => c.name)));
+  names.slice(1).forEach((name, i) => assert.notEqual(name, names[i], `songs ${i + 1} and ${i + 2}`));
+});
 
 test("a tune is eight whole bars whatever is done to it, and no note lies over a bar line", () => {
   for (const meter of [3, 4]) {
@@ -99,11 +105,11 @@ function whole({ s }) {
   }
   return bars.map((x) => x.size === 4);
 }
-/** Where the whole band does not play eight bars unbroken by bar 17, is not there for half of the song, or has holes where it comes home. */
+/** Where the whole band does not play eight bars unbroken by bar 9, is not there for half of the song, or has holes where it comes home. */
 function broken(x) {
   const all = whole(x), from = all.findIndex((_, i) => i + 8 <= all.length && all.slice(i, i + 8).every(Boolean)), share = all.filter(Boolean).length / all.length, home = x.s.sections[x.it.scenes.findIndex((o) => o.act === "HOME")];
   const holes = all.slice(home.bar, home.bar + home.bars).flatMap((is, i) => (is ? [] : [home.bar + i + 1])), says = (what) => `song ${x.n}, ${x.it.kind}: ${what}`;
-  return [...(from < 0 || from > 16 ? [says(`eight whole bars from bar ${from + 1}`)] : []), ...(share < 0.5 ? [says(`whole in ${Math.round(100 * share)} of 100 bars`)] : []), ...(holes.length ? [says(`at home somebody is missing in bars ${holes}`)] : [])];
+  return [...(from < 0 || from > 8 ? [says(`eight whole bars from bar ${from + 1}`)] : []), ...(share < 0.5 ? [says(`whole in ${Math.round(100 * share)} of 100 bars`)] : []), ...(holes.length ? [says(`at home somebody is missing in bars ${holes}`)] : [])];
 }
 /** Who is by a pagan fire, or alone, that cannot be soft: only strings that are plucked, a bed, a bell and a guitar far off are. */
 const loudBy = ({ it, n, s }) => (it.kind !== "pagan" ? [] : s.sections.filter((x) => x.heat <= 0.4 && x.name !== "wind").flatMap((x) => {
@@ -155,6 +161,10 @@ test("the critic throws out what is planted", () => {
 
 test("nobody leaves his range, no hand lies on a sour chord, and the drummer has two hands", () => {
   const bad = [];
+  for (const { n, s } of SONGS) for (const e of s.events) {
+    const who = s.players[e.p];
+    if (who === "bass" && !(e.midi >= 28 && e.midi <= 65)) bad.push(`song ${n}: bass at ${e.midi}`);
+  }
   LIVES.forEach((it, i) => it.scenes.forEach(({ act, word, passes }) => passes.forEach((p) => {
     const says = (what) => bad.push(`song ${i + 1}, ${it.kind}, ${act} ${word}: ${what}`), past = (line, low) => line.events.filter((e) => e.degree < low || e.degree > 16).map((e) => e.degree);
     for (const [who, line, low] of [["the tune", p.tune, 0], ["the second", p.second, -6]]) if (past(line, low).length) says(`${who} goes to ${past(line, low)}`);
