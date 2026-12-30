@@ -451,8 +451,8 @@ export function chronicle(rand, { plan, life, scenes, ways, meter, comes, waits 
     return { bars, over: t.way, key: t.key, ...scene, name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
   });
   const crown = waits ? all.findIndex((scene) => scene.heat === 1) : -1;
-  // (Till then nobody has all the room there is: the hand on the fader gives it back a little with every scene.)
-  if (crown > 0) for (let i = 0; i < crown; i++) all[i] = { ...all[i], ride: Math.round(10 * (-6 + (3 * i) / crown)) / 10 };
+  // (Till then nobody has all the room there is: the hand on the fader gives it back a little with every scene. Who is soft already is let be.)
+  if (crown > 0) for (let i = 0; i < crown; i++) all[i] = { ...all[i], ride: Math.round(10 * Math.min(1, Math.max(0, 2.5 * (all[i].heat - 0.4))) * (-5 + (2.5 * i) / crown)) / 10 };
   if (crown > 0) all.splice(crown, 0, waiting(all[crown], life[0].tune, meter, waits));
   return journey(rand, all.map((_, i) => i).join(" "), Object.fromEntries(all.map((scene, i) => [i, () => scene])), ways, {}, comes);
 }
