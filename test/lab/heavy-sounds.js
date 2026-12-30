@@ -2,6 +2,7 @@
 // node test/lab/heavy-sounds.js sounds   how loud each is, where it lies and how long it lasts
 // node test/lab/heavy-sounds.js same     whether those there were before are, sample by sample, what they were
 // node test/lab/heavy-sounds.js cost     milliseconds of work: to make a kit's strokes, and for a second of playing
+// node test/lab/heavy-sounds.js tried    other settings of ember beside its own, each held against every amp
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,7 +57,7 @@ export function numbers([L, R]) {
 /** How far two of those are apart: dB between their bands, in the mean, and how many times as long one lasts. */
 export const apart = (a, b) => ({ spectrum: Math.sqrt(a.bands.reduce((s, x, k) => s + (x - b.bands[k]) ** 2, 0) / a.bands.length), decay: Math.max(a.long / b.long, b.long / a.long) });
 export const stroke = (kit, hit, vel = 0.8) => numbers(played(drums(kit), [{ hit, vel }], 4));
-export const strummed = (kind, how) => numbers(played(guitar(kind), STROKES[how], 2));
+export const strummed = (kind, how, strip) => numbers(played(guitar(kind, strip), STROKES[how], 2));
 /** How much a snare stands out of its own blast: its first 25 ms against the 15 before the next, dB, at so many strokes a second. */
 export function standsOut(kit, often = 14) {
   const [L, R] = played(drums(kit), Array.from({ length: 28 }, (_, i) => ({ hit: "snare", f: AFTER + i / often })), AFTER + 28 / often);
@@ -66,8 +67,8 @@ export function standsOut(kit, often = 14) {
   return 10 * Math.log10(stroke_ / gap);
 }
 /** What an amp adds between the notes of a third (E and G sharp) against those two, dB: how little of a chord can be read. */
-export function between(kind) {
-  const [x] = played(guitar(kind), [40, 44].map((midi) => ({ midi, n: 1.5 })), 1.5), [e, g] = [40, 44].map((midi) => 440 * 2 ** ((midi - 69) / 12)), from = Math.round(0.4 * RATE), n = RATE;
+export function between(kind, strip) {
+  const [x] = played(guitar(kind, strip), [40, 44].map((midi) => ({ midi, n: 1.5 })), 1.5), [e, g] = [40, 44].map((midi) => 440 * 2 ** ((midi - 69) / 12)), from = Math.round(0.4 * RATE), n = RATE;
   const at = (f) => { let [a, b] = [0, 0]; for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n), w = (2 * Math.PI * f * i) / RATE; a += x[from + i] * h * Math.cos(w); b += x[from + i] * h * Math.sin(w); } return a * a + b * b; };
   return 10 * Math.log10((at(2 * e - g) + at(2 * g - e)) / (at(e) + at(g)));
 }
@@ -87,6 +88,30 @@ function sounds() {
   for (const how of Object.keys(STROKES)) table(how, AMPS, (kind) => strummed(kind, how));
   console.log("\nlevel as test/level.js has it (-17 within 1.5), the trim that would make it so, and what is torn between the notes of a third");
   for (const kind of [...AMPS.old, ...AMPS.now]) { const of = guitar(kind), is = level(of); console.log(`${kind.padEnd(9)}${is.toFixed(1).padStart(7)}   trim ${of.trim} -> ${(of.trim - 17 - is).toFixed(1)}   ${between(kind).toFixed(1)} dB`); }
+}
+
+/** What of ember's numbers is another in each. */
+const TRIED = {
+  "as it is": {},
+  "half the gain": { gain: 0.075 },
+  "twice the gain": { gain: 0.3 },
+  "twice, power amp at rest": { gain: 0.3, master: 0.35 },
+  "no pick before the valves": { gain: 0.3, boost: 0, bright: 0.7, place: 0.1 },
+  "more pick before them": { gain: 0.1, boost: 9 },
+  "warmer after them": { gain: 0.12, mids: 5, honk: 5, cone: 3 },
+  "fewer lows": { tight: 190, body: 0.4, box: 90 },
+  "less air": { cone: 2, bite: 1, top: 5400 },
+};
+function tried() {
+  const others = [...AMPS.old, ...AMPS.now].filter((kind) => kind !== "ember"), all = (kind, strip) => Object.keys(STROKES).map((how) => strummed(kind, how, strip)), known = others.map((kind) => all(kind));
+  console.log(`between two notes, wall ${between("wall").toFixed(1)} dB`);
+  for (const [name, rig] of Object.entries(TRIED)) {
+    const of = guitar("ember", { rig }), is = level(of), each = all("ember", { rig });
+    // (As the law has it: the mean of the three strokes.)
+    const far = known.map((other) => each.reduce((s, it, j) => s + apart(it, other[j]).spectrum, 0) / each.length);
+    console.log(`\n${name} ${JSON.stringify(rig)}\n  ${is.toFixed(1)} dB, trim ${of.trim} -> ${(of.trim - 17 - is).toFixed(1)}; between two notes ${between("ember", { rig }).toFixed(1)} dB\n  ${others.map((kind, k) => `${kind} ${far[k].toFixed(1)}`).join("  ")}\n${HEAD}`);
+    Object.keys(STROKES).forEach((how, k) => row(how.slice(0, 8), each[k]));
+  }
 }
 
 /** The commit these were added to. */
@@ -130,7 +155,7 @@ function cost() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const work = { sounds, same, cost }[process.argv[2] ?? "sounds"];
-  if (!work) throw new Error("sounds, same or cost");
+  const work = { sounds, same, cost, tried }[process.argv[2] ?? "sounds"];
+  if (!work) throw new Error("sounds, same, cost or tried");
   await work();
 }
