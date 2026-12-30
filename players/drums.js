@@ -155,8 +155,9 @@ export class Band {
     const { rate, die, kit, playing, last } = this, which = this.spoken(hit, e), drum = kit.hits[which];
     const { takes = 4, steady, side, group, stops, most = 9 } = drum, choked = e.tone === "choke";
     const foot = hit === "hat" ? asks(e.how?.open, 0) : 0;
-    const draw = die(), stray = die() - 0.5, colour = die() - 0.5;
-    let take = Math.floor(draw * takes), force = e.vel * (1 + 0.07 * stray), tint = steady ? 0 : 0.22 * colour, damp = stops;
+    // A steady circuit takes no colour draw. The next drum on this beat needs that draw.
+    const draw = die(), stray = die() - 0.5, colour = steady ? 0 : die() - 0.5;
+    let take = Math.floor(draw * takes), force = e.vel * (1 + 0.07 * stray), tint = 0.22 * colour, damp = stops;
     if (!(this.name in LESS) && !steady && !drum.d.parts && hit !== "foot" && takes > 1) {
       const hands = hit === "kick" ? this.feet : drum.d.direct ? this.plates : this.skins;
       hands.strike((this.frame + wait) / rate, e.vel, hit === "kick", e.hard || e.rev || rolling, 2 * colour);
