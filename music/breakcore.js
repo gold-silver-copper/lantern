@@ -269,7 +269,7 @@ function grounded(x, meter, plain) {
   return phrase([...x.events, ...under].sort((a, b) => a.at - b.at), x.len);
 }
 /** Who is struck in some tape, on which sixteenth, and whether he is higher, lower or worn: what an ear goes by. */
-function struck(line) {
+export function struck(line) {
   const out = [];
   for (const { at, dur, tape: { beat }, from, rate, slow = 1, rev, crush } of line.events) {
     const speed = rate / slow, span = dur * speed, how = [rate > 1.2 && "^", rate < 0.85 && "v", crush && "#"].filter(Boolean);
