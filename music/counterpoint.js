@@ -224,6 +224,49 @@ export function mended(line, others, { scale, rests, low, high, from = 0 }) {
 }
 
 /**
+ * All of a piece, heard once more from end to end: where two voices go in parallel one note gives way. `lines` are its voices by
+ * name, each `{ at, long, midi, may }`: a note that `may` nothing stays what it is (a tune, a subject, a ground); of the others
+ * `may` is `{ rank, chord, lead }`: the lowest rank is asked first, `chord` are the pitch classes it may go to, the root and the third
+ * first, and `lead` one that nobody doubles. It goes to another of them, or holds what was before it; and only if that makes no
+ * new parallel, no new clash as it begins or on a beat, no crossing, and no leap over an octave. If nothing does, it stays. A note that is
+ * held till it is bitter, and the one it falls to, are left alone.
+ */
+export function unlocked(lines) {
+  const names = Object.keys(lines), out = Object.fromEntries(names.map((name) => [name, [...lines[name]]]));
+  const reach = Object.fromEntries(names.map((name) => { const all = lines[name].map((n) => n.midi); return [name, [Math.min(...all), Math.max(...all)]]; }));
+  const about = (line, n) => line.filter((m) => m.at < n.at + n.long + 4 && m.at + m.long > n.at - 4), meets = (a, b) => a && b && Math.abs(a.at + a.long - b.at) < 1e-6;
+  /** Whom it rubs against, and when. */
+  const bites = (name, n) => heardOn(n).flatMap((at) => names.filter((o) => { const m = o !== name && sounding(out[o], at); return m && CLASHES.has(mod(n.midi - m.midi, 12)); }).map((o) => `${o} ${at}`));
+  const falls = (name, a, b) => meets(a, b) && [1, 2].includes(a.midi - b.midi) && bites(name, a).some((x) => Number(x.split(" ")[1]) > a.at + 1e-6);
+  /** The best that a voice can do about a note of its own, for a parallel at `t` with `other`. */
+  const way = (name, i, other, t) => {
+    const line = out[name], n = line[i], [before, after] = [line[i - 1], line[i + 1]], { chord, lead } = n.may, [low, high] = reach[name];
+    if (falls(name, before, n) || falls(name, n, after)) return null;
+    const others = names.filter((o) => o !== name), own = about(line, n), near = Object.fromEntries(others.map((o) => [o, about(out[o], n)]));
+    const locks = (m) => others.flatMap((o) => parallels(own.map((x) => (x === n ? { ...n, midi: m } : x)), near[o]).map((at) => `${o} ${at}`));
+    const [were, bit] = [new Set(locks(n.midi)), new Set(bites(name, n))], with_ = others.map((o) => near[o].filter((m) => m.at < n.at + n.long - 1e-6 && m.at + m.long > n.at + 1e-6));
+    const beside = others.map((o) => sounding(out[o], n.at)).filter(Boolean).map((m) => mod(m.midi, 12)), third = mod(n.midi, 12) === chord[1] && !beside.includes(chord[1]);
+    const ways = Array.from({ length: high - low + 1 }, (_, k) => low + k).filter((m) => m !== n.midi && (chord.includes(mod(m, 12)) || (meets(before, n) && m === before.midi)))
+      .filter((m) => [before, after].every((x) => !x || Math.abs(x.midi - m) <= 12) && !(mod(m, 12) === lead && beside.includes(lead)))
+      .filter((m) => with_.every((all) => all.every((x) => Math.sign(m - x.midi) === Math.sign(n.midi - x.midi))) && bites(name, { ...n, midi: m }).every((x) => bit.has(x)))
+      .filter((m) => { const now = locks(m); return !now.includes(`${other} ${t}`) && now.every((x) => were.has(x)); });
+    const cost = (m) => [before, after].reduce((x, o) => x + (!o ? 0 : o.midi === m ? 0.4 : 0.15 * Math.max(0, Math.abs(o.midi - m) - 4)), 0) + 0.05 * Math.abs(m - n.midi) + (chord.includes(mod(m, 12)) ? 0 : 0.5) + (third ? 1 : 0);
+    return ways.map((midi) => ({ name, i, midi, cost: cost(midi) + 10 * n.may.rank })).reduce((a, b) => (a && a.cost <= b.cost ? a : b), null);
+  };
+  // (Twice: one that could not give way may be able to when another has.)
+  for (let round = 0; round < 2; round++) names.forEach((a, k) => names.slice(k + 1).forEach((b) => {
+    for (const t of parallels(out[a], out[b])) {
+      if (![a, b].every((name) => sounding(out[name], t)) || !parallels(...[a, b].map((name) => about(out[name], sounding(out[name], t)))).includes(t)) continue;
+      const tried = [[a, b], [b, a]].flatMap(([name, other]) => { const i = out[name].indexOf(sounding(out[name], t)); return [i, i - 1].filter((j) => out[name][j]?.may).map((j) => way(name, j, other, t)); }).filter(Boolean);
+      if (!tried.length) continue;
+      const { name, i, midi } = tried.reduce((x, y) => (y.cost < x.cost ? y : x));
+      out[name][i] = { ...out[name][i], midi };
+    }
+  }));
+  return out;
+}
+
+/**
  * A line as a player of the time has it: a shake on the note before the last,
  * from the one over it; a mordent on what is held; a lean on the step above
  * before a note comes to rest.
@@ -351,6 +394,14 @@ export const lined = (phrase) => phrase.events.map((e) => ({ at: Number(e.at), l
 const LETTERS = { [-1]: "b", 0: "", 1: "#" };
 const spell = (x) => { for (const d of [1, 2, 3, 4, 6, 8, 12, 16]) if (Math.abs(x * d - Math.round(x * d)) < 1e-6) return d === 1 ? `${Math.round(x)}` : `${Math.round(x * d)}/${d}`; return String(x); };
 
+/** A pitch as a degree over `home`, the pitch of the key's first. (Not in the key: the step under it raised, as a leading note is.) */
+export function stepped(midi, scale, home) {
+  const up = midi - home, oct = Math.floor(up / 12), is = up - 12 * oct;
+  let [k, sharp] = [scale.indexOf(is), 0];
+  if (k < 0) { k = scale.indexOf(is - 1); sharp = 1; }
+  if (k < 0) { k = scale.indexOf(is + 1); sharp = -1; }
+  return { degree: 7 * oct + k + 1, sharp };
+}
 /** A line as notation, from the pitch of the key's first degree up: `5:1 6:1/2 ...`, bars where they fall. */
 export function written(line, { tonic, scale }, octave, { meter = 4, beats = 0 } = {}) {
   const home = 12 * (octave + 1) + tonic;
@@ -361,16 +412,7 @@ export function written(line, { tonic, scale }, octave, { meter = 4, beats = 0 }
   for (const n of line) {
     rest(n.at);
     bar();
-    let degree = n.degree, sharp = n.sharp ?? 0;
-    if (n.midi !== undefined) {
-      const up = n.midi - home, oct = Math.floor(up / 12), is = up - 12 * oct;
-      // (Not in the key: the step under it raised, as a leading note is.)
-      let k = scale.indexOf(is);
-      sharp = 0;
-      if (k < 0) { k = scale.indexOf(is - 1); sharp = 1; }
-      if (k < 0) { k = scale.indexOf(is + 1); sharp = -1; }
-      degree = 7 * oct + k + 1;
-    }
+    const { degree, sharp = 0 } = n.midi === undefined ? n : stepped(n.midi, scale, home);
     out.push(`${degree}${LETTERS[sharp]}:${spell(n.long)}`);
     at = n.at + n.long;
   }
@@ -415,6 +457,9 @@ function led(line, k, root) {
   const up = line.map((n, i) => is(n) === 10 && (root(n.at) === 5 ? onBeat(n.at) || goes(i) !== -2 : goes(i) === 2 && ![3, 7].includes(root(n.at))));
   return line.map((n, i) => (up[i] || (is(n) === 8 && up[i + 1] && goes(i) === 2) ? { ...n, midi: n.midi + 1 } : n));
 }
+
+/** What is at rest over a root: its chord, and that of the fifth with the note that leads home. */
+export const atRest = (k, root) => (k.minor && root === 5 ? k.chord(5).map((p) => (p === (k.tonic + 10) % 12 ? (k.tonic + 11) % 12 : p)) : k.chord(root));
 
 /** What of a line lies before a beat. */
 export const until = (line, beats) => line.filter((n) => n.at < beats - 1e-6).map((n) => ({ ...n, long: Math.min(n.long, beats - n.at) }));
@@ -491,7 +536,7 @@ export function loom(rand, seats, meter = 4) {
         lines[name] = [...own, ...(name === floor ? line : suspended(rand, line, others, held))];
       }
       for (const name of names) if (lines[name]) lines[name] = led(lines[name], k, root);
-      const leads = (k.tonic + 11) % 12, scale = k.minor ? pitches({ tonic: k.tonic, scale: [...k.scale, 11] }) : k.all, rests = (at) => (k.minor && root(at) === 5 ? [...k.chord(5).filter((p) => p !== (k.tonic + 10) % 12), leads] : chord(at));
+      const scale = k.minor ? pitches({ tonic: k.tonic, scale: [...k.scale, 11] }) : k.all, rests = (at) => atRest(k, root(at));
       // (Twice: who comes later may have put right what the one before had to bear.)
       const own = [...names].reverse().filter((n) => free.includes(n) || loose.includes(n));
       for (const name of [...own, ...own]) {
