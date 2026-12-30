@@ -138,9 +138,9 @@ export function undone(rule) {
 }
 
 /** Every number that is drawn when a rule is used, drawn now: this one's own. */
-const bent = (rand, to) => (!Array.isArray(to) ? to : to[0] === "one of" ? rand.pick(to.slice(1)) : to.map((x) => bent(rand, x)));
+export const bent = (rand, to) => (!Array.isArray(to) ? to : to[0] === "one of" ? rand.pick(to.slice(1)) : to.map((x) => bent(rand, x)));
 /** One rule's words put in the place of another's: `?x` becomes what the first makes of it. */
-const within = (outer, inner) => (outer === "?x" ? inner : Array.isArray(outer) ? outer.map((x) => within(x, inner)) : outer);
+export const within = (outer, inner) => (outer === "?x" ? inner : Array.isArray(outer) ? outer.map((x) => within(x, inner)) : outer);
 
 /**
  * The rules one song is born with, out of its genre's: no two songs have the same. Some it

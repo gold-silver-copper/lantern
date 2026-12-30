@@ -14,6 +14,7 @@ import { follows, strokes } from "./heavy.js";
 import { Phrase, hits, inBars, join, rest, riff, soundsAt, stack, tape } from "./phrase.js";
 import { random } from "./random.js";
 import { spelled } from "./grow.js";
+import { remark } from "./rules.js";
 import { q } from "./time.js";
 
 const hundredths = (x) => Math.round(x * 100), whole = (x) => Number.isInteger(x) || Math.abs(x - Math.round(x)) < 1e-9;
@@ -676,5 +677,5 @@ export function written(song) {
   ].join("\n");
   const calls = (name) => new RegExp(`(?<![.\\w"])${name}[(\`]`).test(body), bars = meter === 4 ? [] : ["notes", "chords"].filter(calls);
   const imports = [...Object.entries(FROM).map(([path, all]) => [path, all.filter((name) => (name === "inBars" ? bars.length : !bars.includes(name) && calls(name)))]), ["../players/index.js", called.sort()]];
-  return `// ${title.replace(/\s+/g, " ")}, written out. Change a character: it is heard from the next bar.\n${imports.filter(([, all]) => all.length).map(([path, all]) => `import { ${all.join(", ")} } from "${path}";\n`).join("")}\n${bars.length ? `const { ${bars.join(", ")} } = inBars(${meter});\n` : ""}${body}`;
+  return `${[`${title}, written out.`, "Change a character: it is heard from the next bar.", song.book?.parents?.told].filter(Boolean).flatMap((x) => remark(x.replace(/\s+/g, " "))).join("\n")}\n${imports.filter(([, all]) => all.length).map(([path, all]) => `import { ${all.join(", ")} } from "${path}";\n`).join("")}\n${bars.length ? `const { ${bars.join(", ")} } = inBars(${meter});\n` : ""}${body}`;
 }

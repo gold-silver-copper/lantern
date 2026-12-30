@@ -131,18 +131,18 @@ export class Host {
   }
 
   /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard; `rules` are those its genre is to go by. */
-  open(name, code, seed, { keep = false, bar = 0, rules = "" } = {}) {
+  open(name, code, seed, { keep = false, bar = 0, rules = "", patience = 1 } = {}) {
     if (this.coming) this.close(this.coming);
     const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, timer: 0 };
     v.song = this.run(name, code, seed, (m) => this.heard(v, m), { rules });
     this.coming = v;
-    this.watch(v, "it never finished writing: is there a loop without an end?");
+    this.watch(v, "it never finished writing: is there a loop without an end?", patience);
     return v;
   }
 
-  watch(v, why) {
+  watch(v, why, patience = 1) {
     clearTimeout(v.timer);
-    v.timer = setTimeout(() => this.failed(v, why), PATIENCE * 1000);
+    v.timer = setTimeout(() => this.failed(v, why), patience * PATIENCE * 1000);
   }
 
   /** Ends a version that is no use. If it was the one being heard, there is silence. */
