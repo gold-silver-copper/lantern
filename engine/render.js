@@ -2,7 +2,7 @@
 // to a file and what the tests measure are the same samples.
 
 import { part } from "../music/phrase.js";
-import { Biquad, Echo, Floor, Room, Svf, clamp, db, keep, soft } from "../players/dsp.js";
+import { Biquad, Echo, Room, Svf, clamp, db, keep, soft } from "../players/dsp.js";
 
 /** Frames worked on at a time. */
 export const BLOCK = 128;
@@ -17,8 +17,8 @@ const CEILING = db(-2.2);
 class Master {
   constructor(rate, { loud = 0, top = -1 } = {}) {
     this.gain = db(loud);
-    // (Under 110 Hz both sides are one: a floor has no left and right.)
-    this.floor = new Floor(rate, 110);
+    // One Butterworth section narrows the lows without delaying the attack in the middle.
+    this.floor = new Biquad(rate, "high", 110, Math.SQRT1_2);
     this.tops = [new Biquad(rate, "shelf", 6000, 0.6, top), new Biquad(rate, "shelf", 6000, 0.6, top)];
     this.lows = [new Svf(rate, 24), new Svf(rate, 24)];
     this.level = 0; this.limit = 1; this.held = 0;
@@ -39,7 +39,7 @@ class Master {
   run(L, R, n) {
     const { gain, lows: [hl, hr], rise, fall, back, ahead, l, r, ease } = this;
     for (let i = 0; i < n; i++) {
-      const mid = this.floor.mid.run((L[i] + R[i]) * 0.5 * gain), side = this.floor.side.run((L[i] - R[i]) * 0.5 * gain);
+      const mid = (L[i] + R[i]) * 0.5 * gain, side = this.floor.run((L[i] - R[i]) * 0.5 * gain);
       hl.run(mid + side); hr.run(mid - side);
       let [a, b] = [this.tops[0].run(hl.high), this.tops[1].run(hr.high)];
       const x = Math.max(Math.abs(a), Math.abs(b));

@@ -25,20 +25,37 @@ test("only the repeats of an echo send reach the room", () => {
   assert.ok(peak(d.rl) > 0.01);
 });
 
-test("a hard left tone narrows towards the bass without crossing the middle", () => {
-  const energy = (x) => x.subarray(rate / 4).reduce((s, y) => s + y * y, 0);
-  for (const hz of [40, 60, 80, 100, 110, 120, 150, 170, 220, 350, 500, 1000]) {
-    const d = desk(one(plays((t) => 0.05 * Math.sin(2 * Math.PI * hz * t / rate)), notes`1:4`));
-    const L = new Float32Array(rate / 2), R = new Float32Array(L.length);
-    d.fill(L, R);
-    assert.ok(energy(L) > energy(R), `${hz} Hz`);
-    if (hz === 40) assert.ok(energy(R) > 0.8 * energy(L));
+test("a hard left tone never comes out over 4 dB louder on the right", () => {
+  const made = one(plays(() => 0), notes`1:4`), settle = rate / 10;
+  const energy = (x) => x.subarray(settle).reduce((s, y) => s + y * y, 0);
+  for (let hz = 30; hz <= 1000; hz++) {
+    const { master } = desk(made), n = settle + Math.round(5 * rate / hz);
+    const L = new Float32Array(n), R = new Float32Array(n);
+    for (let i = 0; i < n; i++) L[i] = 0.05 * Math.sin(2 * Math.PI * hz * i / rate);
+    master.run(L, R, n);
+    const reversal = 10 * Math.log10(energy(R) / energy(L));
+    assert.ok(reversal <= 4, `${hz} Hz: ${reversal} dB`);
     if (hz === 110) {
       const side = energy(L.map((x, i) => x - R[i])), mid = energy(L.map((x, i) => x + R[i]));
       assert.ok(Math.abs(side / mid - 0.5) < 0.01, `side power at 110 Hz: ${side / mid}`);
     }
-    if (hz === 1000) assert.ok(energy(R) < 0.001 * energy(L));
   }
+});
+
+test("narrowing the side does not move a centred attack", () => {
+  const play = (bypass) => {
+    const { master } = desk(one(plays(() => 0), notes`1:4`));
+    if (bypass) master.floor = { run: (x) => x };
+    const L = Float32Array.from({ length: 4096 }, (_, i) => i === 0 ? 0.6 : 0.25 * Math.sin(2 * Math.PI * 80 * i / rate));
+    const R = L.slice();
+    master.run(L, R, L.length);
+    return [L, R];
+  };
+  const plain = play(true);
+  play(false).forEach((side, k) => {
+    assert.ok(peak(side) > 0.1);
+    assert.ok(peak(side.map((y, i) => y - plain[k][i])) < 1e-7);
+  });
 });
 
 test("three turns per beat stay three under a change of pace", () => {

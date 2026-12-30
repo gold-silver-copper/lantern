@@ -102,7 +102,6 @@ export class Biquad {
     let b0, b1, b2, a0, a1, a2;
     if (this.kind === "low") { b1 = 1 - c; b0 = b2 = b1 / 2; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a; }
     else if (this.kind === "high") { b1 = -(1 + c); b0 = b2 = -b1 / 2; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a; }
-    else if (this.kind === "all") { b0 = a2 = 1 - a; b1 = a1 = -2 * c; b2 = a0 = 1 + a; }
     else if (this.kind === "peak") { b0 = 1 + a * g; b1 = a1 = -2 * c; b2 = 1 - a * g; a0 = 1 + a / g; a2 = 1 - a / g; }
     else {
       const r = 2 * Math.sqrt(g) * a;
@@ -116,18 +115,6 @@ export class Biquad {
     this.x = this.b1 * x - this.a1 * y + this.y + 1e-20;
     this.y = this.b2 * x - this.a2 * y;
     return y;
-  }
-}
-
-/** The difference is 3 dB down at hz. A matching allpass keeps the sum in phase with it.
- * At the Linkwitz-Riley corner both turn through -180 degrees and have a group delay of 2√2 / sin(2π corner / rate) samples. */
-export class Floor {
-  constructor(rate, hz) {
-    // In the warped frequency scale the side gain is x⁴ / (1 + x⁴), x = frequency / corner.
-    const corner = rate / Math.PI * Math.atan(Math.tan(Math.PI * hz / rate) * (Math.SQRT2 - 1) ** 0.25);
-    const a = new Biquad(rate, "high", corner, Math.SQRT1_2), b = new Biquad(rate, "high", corner, Math.SQRT1_2);
-    this.mid = new Biquad(rate, "all", corner, Math.SQRT1_2);
-    this.side = { run: (x) => b.run(a.run(x)) };
   }
 }
 
