@@ -3,9 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, hits, join, notes, rest } from "../../music/phrase.js";
 import { spelled, unlike } from "../../music/grow.js";
-import { perform, readKey, write } from "../../music/song.js";
+import { SCALES, perform, readKey, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { SENTENCE, SPEECH, TALK, TREAD, misheard, nods, rootless, stamped, sunk, telling, turnedAbout, word } from "../../music/dubstep.js";
+import { SENTENCE, SPEECH, TALK, TREAD, clear, misheard, muddy, nods, notUnder, rootless, stamped, sunk, telling, turnedAbout, upright, walking, word } from "../../music/dubstep.js";
 import dubstep, { CHARACTERS, material } from "../../songs/dubstep.js";
 
 const MANY = Array.from({ length: 100 }, (_, i) => i + 1), LIVES = MANY.map((n) => material(random(`dubstep/${n}`)));
@@ -89,10 +89,25 @@ test("the critics throw out what is planted", () => {
 
 test("what a scene does with a sentence", () => {
   const said = (x) => x.events.map((e) => `${e.at}=${e.degree}`).join(" "), four = notes("1:1 2:1 3:1 4:1").with({ m: 0 }).loop(16);
-  assert.deepEqual(rootless(chords`i9 | VI7 | iv7 | II`).events.map((e) => e.chord), [[5, 7, 9], [8, 10, 12], [6, 8, 10], [2, 4, 6]]);
+  assert.deepEqual(rootless(chords`i9 | VI7 | iv7 | II`, SCALES.minor).events.map((e) => e.chord), [[5, 7, 9], [8, 10, 12], [6, 8, 10], [2, 4, 6]]);
   assert.equal(said(sunk(notes("-1:1 5:3"))), "0=6 1=12");
   assert.ok(SPEECH.threes.make({}, four).len.is(16));
   assert.deepEqual(stamped(hits({ kick: "X-----x---------" }), true).events.map((e) => [Number(e.at), Number(e.dur), e.over]), [[0, 1.5, undefined], [1.5, 2, undefined]]);
+});
+
+test("chords stand in their mode, a sub walks down, and what would fall under the floor stays on its root", () => {
+  const roots = (way, mode, tune = "1:4 5:4 1:4 5:4") => upright(way, notes(tune), SCALES[mode]).events.map((e) => e.chord[0]);
+  assert.deepEqual(roots(chords`i | VI | III | VII`, "harmonic"), [1, 6, 1, 5]);
+  assert.deepEqual(roots(chords`i | VI | III | VII`, "minor"), [1, 6, 3, 7]);
+  assert.deepEqual(upright(chords`i9`, notes("1:4"), SCALES.phrygian).events[0].chord, [1, 3, 5, 7]);
+  for (const { way, mode } of LIVES) for (const { chord } of way.events) { const semis = (d) => SCALES[mode][(d - 1) % 7] + 12 * Math.floor((d - 1) / 7); assert.equal(semis(chord[0] + 4) - semis(chord[0]), 7, `${mode} ${chord}`); }
+  const where = { key: "a minor", way: chords`i` }, low = walking(where.way, where.key);
+  assert.deepEqual(low.events.map((e) => [Number(e.dur), e.degree]), [[3, 1], [1, 0]]);
+  assert.deepEqual(notUnder(notes("^1:1 ^7,:1 ^5:1 ^1:1"), 33, where).events.map((e) => [e.degree, e.oct ?? 0]), [[1, 0], [1, 0], [5, 0], [1, 0]]);
+  // (A second held over the root is mud; bitten it is none.)
+  const bad = notes("^2:3/2 ^2:1/2 ^5:2");
+  assert.equal(muddy(bad, notes("^1:4"), { key: "a phrygian", way: chords`i` }).length, 1);
+  assert.deepEqual(clear(bad, notes("^1:4"), { key: "a phrygian", way: chords`i` }).events.map((e) => e.degree), [1, 2, 5]);
 });
 
 test("every character is somebody's, and has a groove: the kick on the one, the snare on three, and hats", (t) => {
@@ -183,8 +198,18 @@ test("the pad under a deep song is sweet", () => {
 test("nobody leaves his range", () => {
   const faults = [];
   for (const { n, kind, score, scenes, mouths } of SONGS) for (const x of scenes) for (const e of x.events) {
-    const lowest = mouths.includes(e.who) ? 24 + readKey(score.key).tonic : e.who === "low" ? 28 : 16;
+    const lowest = mouths.includes(e.who) ? 24 + readKey(score.key).tonic : e.who === "low" ? 23 : 16;
     if (e.midi !== undefined && !(e.midi + Math.min(0, e.bend ?? 0) >= lowest && e.midi <= 108)) faults.push(`${kind} ${n}, "${x.name}", ${e.who}: ${e.midi} bent by ${e.bend}, not under ${lowest}`);
   }
+  none(faults);
+});
+
+test("no mouth stays a beat where the sub makes mud of it, and a sub that walks is low and never over a mouth", () => {
+  const faults = [];
+  MANY.forEach((n, i) => {
+    const song = write(dubstep, `dubstep/${n}`), mouths = Object.keys(song.players).filter((x) => song.players[x].duck === 0.55);
+    for (const x of song.form()) if (x.low) for (const who of mouths) if (x[who]) for (const e of muddy(x[who], x.low, { key: song.key, way: x.over })) faults.push(`${LIVES[i].kind} ${n}, "${x.name}", ${who} at beat ${e.at}`);
+    if (LIVES[i].c.low === "walks") for (const x of SONGS[i].scenes.filter((x) => x.heat === 1)) for (const e of by(x, "low")) if (e.midi > 39 || by(x, ...mouths).some((m) => m.f < e.f + e.n && e.f < m.f + m.n && m.midi < e.midi - 0.5)) faults.push(`${LIVES[i].kind} ${n}, "${x.name}": the sub is at ${e.midi} at beat ${e.beat.toFixed(1)}`);
+  });
   none(faults);
 });
