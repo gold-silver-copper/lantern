@@ -180,7 +180,7 @@ test("a jaw that shuts hums, breath takes the tone's place, and one who is not t
     return all.reduce((a, b) => a + b, 0) / all.length;
   };
   const [pressed, usual, airy] = [-1, 0, 1].map((air) => breath({ air }));
-  assert.ok(airy > 3 * usual && pressed < 1.2 * usual, `of the top is breath: ${pressed}, ${usual}, ${airy}`);
+  assert.ok(airy > 3 * usual && pressed < airy / 5, `of the top is breath: ${pressed}, ${usual}, ${airy}`);
   // (A voice that swings is seldom on its note: the strongest sine at one pitch is much less than all of it.)
   const still = (x) => { let [p, q] = [0, 0]; const w = (2 * Math.PI * 440 * 2 ** (-2 / 12)) / RATE; for (let i = RATE; i < 2 * RATE; i++) { p += x[i] * Math.cos(w * i); q += x[i] * Math.sin(w * i); } return Math.hypot(p, q) / RATE / rms(x, 1, 2); };
   assert.ok(still(sung({ rock: -1 })) > 1.3 * still(plain));

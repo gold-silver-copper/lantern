@@ -24,7 +24,7 @@ for (let n = from; n <= to; n++) {
   const same = { ...score, events: score.events.filter((e) => e.p === box).map(({ how, ...e }) => ({ ...e, p: hook })) };
   const [it, was, would] = [level(only(box), made, here), level(only(hook), made, before), level(same, made, here)];
   off.push([it - was, it - would]);
-  console.log(`trap ${n}, ${made.bpm} bpm: the talkbox ${it.toFixed(1)}; the hook in "${before.name}" ${was.toFixed(1)} (${(it - was).toFixed(1)}), on the same notes ${would.toFixed(1)} (${(it - would).toFixed(1)})`);
+  console.log(`trap ${n}, ${made.kind}: the talkbox ${it.toFixed(1)}; the hook in "${before.name}" ${was.toFixed(1)} (${(it - was).toFixed(1)}), on the same notes ${would.toFixed(1)} (${(it - would).toFixed(1)})`);
 }
 const middle = (k) => off.map((x) => x[k]).sort((a, b) => a - b)[off.length >> 1];
 console.log(`${off.length} songs: the middle ${middle(0).toFixed(1)} dB against the scene before, ${middle(1).toFixed(1)} on the same notes`);
