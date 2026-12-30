@@ -43,6 +43,65 @@ function off(x, f, from, to, stiff = 0) {
 /** How bright: the mean speed of the wave against its size, Hz. */
 const bright = (x, a, b) => { let [d, s] = [0, 0]; for (let i = Math.round(a * RATE) + 1; i < b * RATE; i++) { d += (x[i] - x[i - 1]) ** 2; s += x[i] ** 2; } return (Math.sqrt(d / s) * RATE) / (2 * Math.PI); };
 
+test("the wire speaks along its length on the stroke, not throughout the note", () => {
+  const heard = (axial) => {
+    const s = new String_(RATE, 9), x = new Float64Array(720);
+    s.pluck({ f: 50, length: 0.7, axial, winding: 0.0004, vel: 1, ring: 6 });
+    s.add(x, 0, x.length);
+    return x;
+  };
+  const a = heard(2800), b = heard(3600);
+  assert.notDeepEqual(a.slice(0, 96), b.slice(0, 96));
+  assert.deepEqual(a.slice(480), b.slice(480));
+});
+
+test("only a low string that reaches the fret clanks, and the fret cannot give it energy", () => {
+  const pluck = (travel) => {
+    const s = new String_(RATE, 3), x = new Float64Array(960);
+    s.pluck({ f: 50, vel: 1, pick: 0.1, pickup: 0, length: 0.7, winding: 0.0006, ring: 6, travel });
+    s.add(x, 0, x.length);
+    return x;
+  };
+  const clear = pluck(0), grazes = pluck(0.002);
+  assert.deepEqual(pluck(0.0005), clear);
+  assert.deepEqual(grazes.slice(0, 32), clear.slice(0, 32));
+  assert.ok(rms(grazes, 0, 0.02) < rms(clear, 0, 0.02));
+});
+
+test("a close chord uses two different wires and a stopped string stiffens with the square of shortening", (t) => {
+  const heard = [], pluck = String_.prototype.pluck;
+  t.mock.method(String_.prototype, "pluck", function (how) { heard.push([this, how]); pluck.call(this, how); });
+  play(guitar("black", { pan: -0.7 }), [{ midi: 33 }, { midi: 40, at: 0.2 }, { midi: 43, at: 0.2 }], 0.5);
+  const [[a, open], [b, stopped], [c]] = heard;
+  assert.equal(a, b); assert.notEqual(b, c);
+  assert.ok(open.winding > 0 && stopped.length < open.length);
+  assert.ok(Math.abs(stopped.stiff / open.stiff - (open.length / stopped.length) ** 2) < 1e-6);
+});
+
+test("the pitch lift goes with the energy left in the wire", () => {
+  const lift = (palm) => {
+    const s = new String_(RATE, 3), x = new Float64Array(12000);
+    s.pluck({ f: hz(28), length: 0.7, vel: 1, sharp: 0.004, palm, ring: 6 });
+    for (let i = 0; i < x.length; i += 32) { s.move(32, 0.03); s.add(x, i, i + 32); }
+    return s.stretch;
+  };
+  assert.ok(lift(0.9) < lift(0) * 0.1);
+});
+
+test("a humbucker cancels both the reflection at its centre and the wave between its coils", () => {
+  // A ten-sample wave cancels at the centre (50 samples round trip); a sixteen-sample one across the coils (eight samples).
+  for (const period of [10, 16, 23]) {
+    const s = new String_(RATE, 3), x = new Float64Array(240);
+    s.pluck({ f: 100, vel: 1, ring: 6, pickup: 50 / 480, coils: 8 / 480 });
+    s.struck = () => Math.sin(2 * Math.PI * s.at / period);
+    s.add(x, 0, x.length);
+    const peak = Math.max(...x.slice(60));
+    assert.ok(period === 23 ? peak > 0.1 : peak < 1e-6, `${period} samples: ${peak}`);
+  }
+  const riff = [{ midi: 40, long: 0.5 }];
+  assert.notDeepEqual(...[300, 1000].map((cable) => play(guitar("crunch", { rig: { cable } }), riff, 0.5)[0]));
+});
+
 test("a string is in tune down to the lowest a riff has", () => {
   for (const midi of [26, 30, 35, 40, 52, 64, 76]) for (const palm of [0, 0.75]) for (const stiff of [0, 1e-4]) {
     const s = new String_(RATE, 3), x = new Float64Array(palm ? 24000 : 96000);
@@ -65,6 +124,12 @@ test("every instrument is in tune, sound, and silent when it is done", () => {
     const x = mono(play(make(), [{ midi: 45, long: 0.5 }], 14));
     assert.ok(db(rms(x, 13.5, 14)) < -80, `${name}: ${db(rms(x, 13.5, 14)).toFixed(0)} dB long after`);
   }
+});
+
+test("a hand can come down on a ringing note without picking again", () => {
+  const [open, stopped] = [0, -1].map((v) => mono(play(guitar("thall"), [{ midi: 28, long: 1, how: { rings: { points: [0, 0, v, v, v], from: 0, to: 1 } } }], 1)));
+  assert.deepEqual(open.slice(0, RATE / 4), stopped.slice(0, RATE / 4));
+  assert.ok(db(rms(stopped, 0.75, 0.9)) < db(rms(open, 0.75, 0.9)) - 15);
 });
 
 test("a riff that stops leaves the box what rings in it, and no more", () => {
@@ -122,7 +187,7 @@ test("a tremolo rings through a change on a fractional beat and ends on its last
   });
   const events = Array.from({ length: 8 }, (_, k) => {
     const f = Math.round(3 * k * step);
-    return { at: f / RATE, long: (Math.round(3 * (k + 1) * step) - f) / RATE, midi: 50 + k, tone: "tremolo", wob: 4 };
+    return { at: f / RATE, long: (Math.round(3 * (k + 1) * step) - f) / RATE, midi: 50 + k % 5, tone: "tremolo", wob: 4 };
   });
   play(guitar("black", { pan: -0.7 }), events, 2, bpm);
   assert.deepEqual(frames, Array.from({ length: 24 }, (_, i) => Math.round(i * step) % 4096));

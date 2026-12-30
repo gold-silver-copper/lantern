@@ -8,6 +8,7 @@ import { Biquad, Noise, Svf, TAU, asks, bent, chosen, clamp, hz, keep, player, s
 
 /** A string's wave is kept in this many places, less one. */
 const MASK = 4095;
+const tap = (line, i, d) => { const v = line[i & MASK]; return v + (line[(i - 1) & MASK] - v) * d; };
 /** What a one-pole of `a` holds back a partial at `w` (samples), and what it leaves of it; and what an allpass of `c` holds back. */
 const poleLate = (a, w) => (a >= 1 ? 0 : Math.atan2((1 - a) * Math.sin(w), 1 - (1 - a) * Math.cos(w)) / w);
 const poleLeaves = (a, w) => a / Math.sqrt(1 + (1 - a) * (1 - a) - 2 * (1 - a) * Math.cos(w));
@@ -73,25 +74,41 @@ export class String_ {
     this.f = this.to = this.tuned = 100; this.glide = 0.003; this.sharp = 0;
     // What its losses, its stiffness and a flat bridge remember.
     this.worn = this.under = 0; this.stages = new Float64Array(5); this.lift = this.lean = 0;
+    this.fret = this.travel = this.height = 0;
+    this.axial = new Svf(rate); this.contact = this.pulse = 0;
     // Samples of a stroke gone by, from 1 (0: none), and how much of the string the pick lets be heard, now and soon.
     this.stroke = 0; this.hush = this.still = 1;
   }
   /**
    * `pick` and `pickup` are places, parts of the string from the bridge (no
-   * pickup: the bridge is heard); `slip` the seconds the string takes to leave
+   * pickup: the bridge is heard); `coils` half the coil spacing as a fraction too; `slip` the seconds the string takes to leave
    * what plucks it; `wear` what steel or nylon loses at 1 kHz, dB a second,
    * four times that at 2; `stiff` its inharmonicity B; `lies` how far it rolls
    * onto a flat bridge as it swings; `keeps` what a stroke leaves of the last;
+   * `length` and `winding` are metres of speaking length and wrap pitch on electric guitar.
    * `sharp` how much higher it is while it is stretched.
    */
-  pluck({ f, vel, ring, palm = 0, bright = 0.6, pick = 0.12, pickup = 0.17, coils = 0, wear = 5, slip = 6e-5 * 2 ** ((1 - bright * (0.55 + 0.45 * vel)) / 0.4), scrape = 0.08 * vel, stiff = 0, lies = 0, keeps = 0.2, up = false, sharp = 0, glide = 0.003 }) {
-    Object.assign(this, { f, to: f, pickup, coils, lies, scrape, sharp, glide, loses: wear });
+  pluck({ f, vel, ring, length = 0, winding = 0, travel = 0, axial = 0, palm = 0, bright = 0.6, pick = 0.12, pickup = 0.17, coils = 0, wear = 5, slip = 6e-5 * 2 ** ((1 - bright * (0.55 + 0.45 * vel)) / 0.4), scrape = 0.08 * vel, stiff = 0, lies = 0, keeps = 0.2, up = false, sharp = 0, glide = 0.003 }) {
+    if (length && !this.on && this.t) { this.line.fill(0); this.stages.fill(0); this.worn = 0; }
+    Object.assign(this, { f, to: f, length, pickup, coils, lies, scrape, sharp, glide, loses: wear });
     this.stiff = stiff > 0 ? this.stiffened(stiff) : 0;
-    this.hand(palm, ring);
+    this.hand(length ? 0.5 * palm : palm, ring);
     this.n = Math.max(4, Math.round(this.rate / f));
     this.width = Math.max(1, pick * this.n); this.back = -pick / (1 - pick);
     this.force = up ? -vel : vel; this.keeps = this.on ? keeps : 1;
     this.slip = 1 - Math.exp(-1 / Math.max(0.2, slip * this.rate)); this.s1 = this.s2 = 0;
+    if (length) {
+      // The pick slides over the wound wire as it flexes. Speed falls as the force comes off (Zollner 1.5.2).
+      this.speed = winding ? Math.min(0.4, 0.35 * (0.4 + vel) / (winding * this.rate)) : 0;
+      this.ridge = this.noise.next() * 0.5 + 0.5; this.catch = this.pulse = 0;
+      this.contact = axial ? 0.0035 * this.rate : 0;
+      if (axial) this.axial.set(axial, 3.5);
+      // At fret 24. A triangular pluck gives travelling velocity f × displacement / pick fraction.
+      this.fret = winding && travel ? Math.min(1, SCALE / (4 * length)) : 0;
+      this.travel = vel ? travel * f / (pick * vel * this.rate) : 0;
+      this.height = (up ? 1 : -1) * travel * this.fret / (1 - pick);
+      this.energy = this.begin = Math.max(1e-20, -this.back * vel * vel * this.n); this.sum = this.samples = 0; this.stretch = 1;
+    }
     this.on = true; this.level = Math.max(this.level, vel); this.t = 0;
     this.stroke = this.still = 1;
   }
@@ -111,14 +128,23 @@ export class String_ {
   }
   /** A hand on it: how heavy (0 to 1), and the seconds it rings with none. */
   hand(palm, ring) {
-    // (Under a light palm the low partials ring some 0.75 s, players' mutes measured on the direct signal, Guitar-TECHS; a heavy one chokes them. The top goes at once.)
-    // (Under 0.3 it lies there less and less.)
+    this.free = ring;
+    // The low modes die in a fraction of a second (Guitar-TECHS DI). Other plucked instruments use a soft finger at the end.
     const lies = Math.min(1, palm / 0.3);
     this.ring = Math.min(ring, 0.9 * 0.13 ** palm) ** lies * ring ** (1 - lies);
-    this.palm = 1 - Math.exp((-TAU * 5200 * 0.12 ** palm) / this.rate / lies ** 2);
+    this.pressure = palm;
+    this.palm = this.length || !palm ? 1 : 1 - Math.exp((-TAU * 5200 * 0.12 ** palm) / this.rate / lies ** 2);
+    this.heel = this.length ? palm * (0.3 - 0.2 * palm) : 0;
+    this.edge = this.length ? palm * (0.1 + 0.2 * palm) : 0;
     const w = (TAU * 1000) / this.rate, c = Math.max(1e-9, this.loses / (this.f * 4.343 * w * w));
     this.wear = clamp((Math.sqrt(1 + 4 * c) - 1) / (2 * c), 0.03, 1);
     this.tune();
+  }
+  /** Pressure drops as the pick lets go (Biral et al., fig. 10). Allow the hand a 22 ms return. */
+  press(palm) {
+    if (!palm && !this.pressure) return;
+    const weight = palm * (1 - 0.5 * Math.exp(-this.t / (0.022 * this.rate)));
+    if (Math.abs(weight - this.pressure) > 0.001 || (!weight && this.pressure)) this.hand(weight, this.free);
   }
   tune(f = this.f) {
     const w = (TAU * f) / this.rate, { wear, palm, stiff, taps } = this;
@@ -131,12 +157,21 @@ export class String_ {
     // (Six places of the wave, not two: a bent string must not lose its top on the way.)
     for (let k = 0; k < 6; k++) { let h = 1; for (let j = 0; j < 6; j++) if (j !== k) h *= (d - j + 2) / (k - j); taps[k] = h; }
     this.whole = whole; this.tuned = f;
-    this.lose = Math.min(1, 10 ** (-3 / (f * this.ring)) / (poleLeaves(wear, w) * poleLeaves(palm, w)));
+    let leaves = poleLeaves(wear, w) * poleLeaves(palm, w);
+    if (this.heel) {
+      // Two patches at 10 and 25 mm from the saddle. Symmetric taps in the line give sin² modal loss with no pitch shift.
+      const samples = this.rate / (f * this.length), limit = Math.min(whole - 2, MASK - whole - 2);
+      this.near = Math.min(limit, Math.round(0.01 * samples)); this.far = Math.min(limit, Math.round(0.025 * samples)); this.frac = d;
+      leaves *= 1 - this.heel * (1 - Math.cos(w * this.near)) - this.edge * (1 - Math.cos(w * this.far));
+    }
+    this.lose = Math.min(1, 10 ** (-3 / (f * this.ring)) / leaves);
   }
   /** `m` samples nearer to where it goes, `pull` times as high and swayed so many times; struck, it is a little sharp until it settles. */
   move(m, settles, pull = 1, sway = 1) {
     this.f += (this.to * pull - this.f) * (1 - Math.exp(-m / this.rate / this.glide));
-    const now = this.f * sway * (1 + this.sharp * Math.exp(-this.t / this.rate / settles));
+    // Quasistatic tension follows mean wave energy (Avanzini, Marogna and Bank 2012).
+    if (this.length) this.stretch += (this.energy / this.begin - this.stretch) * (1 - Math.exp(-m * this.f / this.rate));
+    const now = this.f * sway * (1 + this.sharp * (this.length ? this.stretch : Math.exp(-this.t / this.rate / settles)));
     if (Math.abs(now / this.tuned - 1) > 1e-6) { this.tune(now); this.tuned = this.f; }
   }
   /** The pick briefly muffles the sound. How much keeps swinging is a separate matter. */
@@ -144,15 +179,23 @@ export class String_ {
   /** Adds what is heard of it to `out`. */
   add(out, from, to) {
     if (this.f !== this.tuned) this.tune();
-    const { line, taps, wear, palm, lose, stiff, whole, flat, still, stages } = this;
+    const { line, taps, heel, edge, near, far, frac, wear, palm, lose, stiff, whole, flat, still, stages } = this;
     // (The less it swings, the less of it rolls onto the bridge.)
     const [c0, c1, c2, c3, c4, c5] = taps, pressed = palm < 1, lying = flat * Math.min(1, (this.level / (Math.abs(this.force) + 1e-9)) ** 0.6);
-    const heard = this.pickup > 0, long = this.rate / this.f, near = Math.max(1, long * (this.pickup - this.coils)), far = Math.max(1, long * (this.pickup + this.coils));
-    const n1 = near | 0, d1 = near - n1, n2 = far | 0, d2 = far - n2, sets = 1 - keep(0.0008, this.rate);
-    let { at, worn, under, lift, lean, hush } = this, [p0, p1, p2, p3, p4] = stages, peak = 0;
+    // The bridge reflection travels twice the distance to the centre. Between coils it travels the spacing once (Zollner 2.8.3).
+    const period = this.rate / this.f, reflected = period * this.pickup, across = period * this.coils;
+    const n1 = reflected | 0, d1 = reflected - n1, n2 = across | 0, d2 = across - n2;
+    const n3 = (reflected + across) | 0, d3 = reflected + across - n3, sets = 1 - keep(0.0008, this.rate);
+    const distance = period * this.fret, stop = distance | 0, part = distance - stop, travel = this.travel;
+    let height = this.height;
+    let { at, worn, under, lift, lean, hush } = this, [p0, p1, p2, p3, p4] = stages, peak = 0, energy = 0;
     for (let i = from; i < to; i++) {
       const r = at - whole;
-      const v = c0 * line[(r + 2) & MASK] + c1 * line[(r + 1) & MASK] + c2 * line[r & MASK] + c3 * line[(r - 1) & MASK] + c4 * line[(r - 2) & MASK] + c5 * line[(r - 3) & MASK];
+      let v = c0 * line[(r + 2) & MASK] + c1 * line[(r + 1) & MASK] + c2 * line[r & MASK] + c3 * line[(r - 1) & MASK] + c4 * line[(r - 2) & MASK] + c5 * line[(r - 3) & MASK];
+      if (heel) {
+        const a = tap(line, r - near, frac) + tap(line, r + near, frac), b = tap(line, r - far, frac) + tap(line, r + far, frac);
+        v += heel * (0.5 * a - v) + edge * (0.5 * b - v);
+      }
       worn += (v - worn) * wear;
       let y = worn;
       if (pressed) { under += (y - under) * palm; y = under; }
@@ -168,19 +211,37 @@ export class String_ {
       }
       y *= lose;
       if (this.stroke > 0) y = this.struck(y);
-      line[at] = y + 1e-20;
-      let h = y;
-      if (heard) {
-        const a = line[(at - n1) & MASK], b = line[(at - n2) & MASK];
-        h -= 0.5 * (a + (line[(at - n1 - 1) & MASK] - a) * d1 + b + (line[(at - n2 - 1) & MASK] - b) * d2);
+      if (distance) {
+        // A low action: 1 mm to the last fret. Oppose only the approach, never add energy (Zollner 1.5.3).
+        const returning = tap(line, at - stop, part), velocity = y - returning;
+        height = 0.9999 * height + travel * velocity;
+        if (height > 0.001 && velocity > 0 && y > 0) {
+          const impact = Math.min(y, velocity, (height - 0.001) / travel);
+          y -= impact; height -= travel * impact;
+        }
       }
+      line[at] = y + 1e-20;
+      energy += y * y;
+      let h = y;
+      if (reflected > 0) {
+        h -= tap(line, at - n1, d1);
+        if (across) h = 0.5 * (h + tap(line, at - n2, d2) - tap(line, at - n3, d3));
+      }
+      h += this.pulse;
       if (y > peak) peak = y; else if (-y > peak) peak = -y;
       hush += (still - hush) * sets;
       out[i] += h * hush;
       at = (at + 1) & MASK;
     }
-    this.at = at; this.worn = worn; this.under = under; this.lift = lift; this.lean = lean; this.hush = hush;
+    this.at = at; this.height = height; this.worn = worn; this.under = under; this.lift = lift; this.lean = lean; this.hush = hush;
     stages[0] = p0; stages[1] = p1; stages[2] = p2; stages[3] = p3; stages[4] = p4;
+    if (this.length) {
+      this.sum += energy; this.samples += to - from;
+      if (this.samples >= this.n) {
+        this.energy = Math.min(this.begin, this.sum * this.n / this.samples);
+        this.sum = this.samples = 0;
+      }
+    }
     this.t += to - from;
     this.level = Math.max(peak, this.level * (1 - (to - from) / 4096));
     if (this.level < 1e-6 && this.stroke === 0) this.on = false;
@@ -198,10 +259,24 @@ export class String_ {
     if (i < n) {
       const edge = this.width - i;
       u = edge >= 1 ? 1 : edge > 0 ? edge + (1 - edge) * back : back;
-      if (edge > -n * 0.1) u += this.scrape * this.noise.next();
+      if (!this.length && edge > -n * 0.1) u += this.scrape * this.noise.next();
+    }
+    if (this.contact) {
+      const pressure = Math.max(0, 1 - i / this.contact);
+      this.ridge += this.speed * (0.5 + pressure);
+      let kick = 0;
+      if (this.ridge >= 1) { this.ridge--; kick = pressure * (1 + 0.3 * this.noise.next()); }
+      if (!i) kick += 1;
+      const slip = kick * this.scrape - this.catch * this.slip;
+      this.catch += slip; u += slip;
+      // The pickup also sees the acceleration along the string (Zollner 2.9), before the coil and cable.
+      const last = this.axial.band;
+      this.axial.run(kick);
+      this.pulse = this.scrape * this.force * (this.axial.band - last);
+      if (i > 2 * this.contact) { this.contact = this.pulse = 0; }
     }
     this.s1 += (u - this.s1) * this.slip; this.s2 += (this.s1 - this.s2) * this.slip;
-    if (i > n + 48 && i > n + Math.ceil(8 / this.slip)) this.stroke = 0;
+    if (!this.contact && i > n + 48 && i > n + Math.ceil(8 / this.slip)) this.stroke = 0;
     return y + this.s2 * this.force;
   }
 }
@@ -243,7 +318,7 @@ class Hold {
 /**
  * What a guitar and its amp are, where a rig does not say: `Amp` tells of
  * its `pedal` and `head`, `Box` of its own part. `takes`: how many times it is played, a take a side; `palm`: how
- * heavy a hand mutes it, `thud` what that adds; `place`: its pickup's, from the
+ * heavy a hand mutes it; `place`: its pickup's, from the
  * bridge; `from`: the fret the hand lies at; `shut`: seconds its gate takes, and
  * `key` how loud a string has to be to hold it open; `touch`: over 0, a soft
  * hand cleans it; `sings`: how much of the amp gets back into a long note;
@@ -252,27 +327,27 @@ class Hold {
 const PLAIN = { takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 export const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
-  thall: { pedal: ["screamer", { drive: 0, tone: 0.65 }], head: ["peavey", { gain: 0.15, treble: 0.6, middle: 0.6, low: 0.35, presence: 0.5, deep: 0.3 }], thump: 0, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065, trim: -10 },
+  thall: { pedal: ["screamer", { drive: 0, tone: 0.65 }], head: ["peavey", { gain: 0.15, treble: 0.6, middle: 0.6, low: 0.35, presence: 0.5, deep: 0.3 }], thump: 0, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, place: 0.065, trim: -10 },
   // The other guitarist, bigger and scooped.
-  wall: { pedal: ["screamer", { drive: 0, tone: 0.55 }], head: ["rectifier", { gain: 0.2, treble: 0.55, middle: 0.35, low: 0.45, presence: 0.4 }], thump: 0.5, honk: -1, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, thud: 0.6, place: 0.065, trim: -9 },
+  wall: { pedal: ["screamer", { drive: 0, tone: 0.55 }], head: ["rectifier", { gain: 0.2, treble: 0.55, middle: 0.35, low: 0.45, presence: 0.4 }], thump: 0.5, honk: -1, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, place: 0.065, trim: -9 },
   // Black metal: thin, cold, much top and no floor. A chainsaw into a small amp with no valve in it.
-  black: { pedal: ["chainsaw", { drive: 0.8, low: 0.1, high: 0.8, level: 0.1 }], head: ["solid", { gain: 0.02, treble: 0.9, middle: 0.2, low: 0.1 }], box: 130, thump: -3, honk: -2, cone: 4, top: 6200, palm: 0.4, bright: 0.95, ring: 7, shut: 0.04, thud: 0.1, place: 0.06, trim: -7, cut: 110 },
+  black: { pedal: ["chainsaw", { drive: 0.8, low: 0.1, high: 0.8, level: 0.1 }], head: ["solid", { gain: 0.02, treble: 0.9, middle: 0.2, low: 0.1 }], box: 130, thump: -3, honk: -2, cone: 4, top: 6200, palm: 0.4, bright: 0.95, ring: 7, shut: 0.04, place: 0.06, trim: -7, cut: 110 },
   // Sludge: a dark string into all the gain there is, slow to stop.
-  doom: { head: ["rectifier", { gain: 0.5, treble: 0.45, middle: 0.7, low: 0.7, presence: 0.2, master: 1.4 }], box: 62, thump: 4, honk: 1, cone: 2.5, top: 4200, palm: 0.6, bright: 0.55, ring: 12, shut: 0.07, thud: 0.6, sings: 0.5, trim: -11, cut: 45 },
+  doom: { head: ["rectifier", { gain: 0.5, treble: 0.45, middle: 0.7, low: 0.7, presence: 0.2, master: 1.4 }], box: 62, thump: 4, honk: 1, cone: 2.5, top: 4200, palm: 0.6, bright: 0.55, ring: 12, shut: 0.07, sings: 0.5, trim: -11, cut: 45 },
   // An amp just past clean, that a soft hand cleans again. (Fitted to two rigs on one real guitar, FreePats' FSBS, CC0.)
-  crunch: { head: ["marshall", { gain: 0.04, bright: false, treble: 0.65, middle: 0.5, low: 0.5, presence: 0.5 }], thump: 3, honk: -3.9, cone: 3.5, top: 6500, palm: 0.5, bright: 0.9, ring: 11, wear: 6, shut: 0.05, thud: 0.3, touch: 1.8, place: 0.062, trim: -8 },
+  crunch: { head: ["marshall", { gain: 0.04, bright: false, treble: 0.65, middle: 0.5, low: 0.5, presence: 0.5 }], thump: 3, honk: -3.9, cone: 3.5, top: 6500, palm: 0.5, bright: 0.9, ring: 11, wear: 6, shut: 0.05, touch: 1.8, place: 0.062, trim: -8 },
   // Two great cabinets with the middle gone: a floor, an edge, and a hole between them.
-  hollow: { head: ["rectifier", { gain: 0.15, treble: 0.6, middle: 0, low: 0.7, presence: 0.5 }], box: 68, thump: 4, honk: -7, cone: 4.5, top: 5700, palm: 0.6, bright: 0.85, ring: 10, shut: 0.0075, key: 0.05, thud: 0.6, place: 0.09, trim: -7.5, cut: 55, room: -20 },
+  hollow: { head: ["rectifier", { gain: 0.15, treble: 0.6, middle: 0, low: 0.7, presence: 0.5 }], box: 68, thump: 4, honk: -7, cone: 4.5, top: 5700, palm: 0.6, bright: 0.85, ring: 10, shut: 0.0075, key: 0.05, place: 0.09, trim: -7.5, cut: 55, room: -20 },
   // Wool: the neck's pickup into far more than an amp can take, and a speaker that gives nothing over 3 kHz.
-  fuzz: { pedal: ["rat", { drive: 0.7, tone: 0.6 }], head: ["marshall", { gain: 0.3, treble: 0.1, middle: 1, low: 0.6, presence: 0, master: 1.5 }], box: 85, thump: 0, honk: 4, cone: -3, top: 3000, palm: 0.7, bright: 0.35, ring: 15, shut: 0.05, key: 0.03, thud: 0.4, sings: 0.8, place: 0.14, trim: -11, cut: 55 },
+  fuzz: { pedal: ["rat", { drive: 0.7, tone: 0.6 }], head: ["marshall", { gain: 0.3, treble: 0.1, middle: 1, low: 0.6, presence: 0, master: 1.5 }], box: 85, thump: 0, honk: 4, cone: -3, top: 3000, palm: 0.7, bright: 0.35, ring: 15, shut: 0.05, key: 0.03, sings: 0.8, place: 0.14, trim: -11, cut: 55 },
   // A fist: little under it, all middle, and a palm that lets nothing ring.
-  chug: { pedal: ["screamer", { drive: 0.1, tone: 0.6 }], head: ["peavey", { gain: 0.12, treble: 0.5, middle: 1, low: 0.2, presence: 0.4, deep: 0.1 }], box: 98, thump: 1, honk: 5, cone: 1, top: 4600, palm: 0.95, bright: 0.85, ring: 8, shut: 0.005, key: 0.06, thud: 0.8, place: 0.05, trim: -11.5, cut: 90 },
+  chug: { pedal: ["screamer", { drive: 0.1, tone: 0.6 }], head: ["peavey", { gain: 0.12, treble: 0.5, middle: 1, low: 0.2, presence: 0.4, deep: 0.1 }], box: 98, thump: 1, honk: 5, cone: 1, top: 4600, palm: 0.95, bright: 0.85, ring: 8, shut: 0.005, key: 0.06, place: 0.05, trim: -11.5, cut: 90 },
   // Down the valley: a rat into the same amp, thin, its edge at 1500 Hz and not where it hurts, and more air than amp.
-  cold: { pedal: ["rat", { drive: 0.4, tone: 0.15, level: 0.5 }], head: ["solid", { gain: 0.01, treble: 0.8, middle: 0.5, low: 0 }], box: 170, thump: -6, honk: -4, cone: -3, top: 6000, palm: 0.35, bright: 0.92, ring: 7, shut: 0.06, thud: 0.05, place: 0.05, trim: -3.5, cut: 130, room: -9 },
+  cold: { pedal: ["rat", { drive: 0.4, tone: 0.15, level: 0.5 }], head: ["solid", { gain: 0.01, treble: 0.8, middle: 0.5, low: 0 }], box: 170, thump: -6, honk: -4, cone: -3, top: 6000, palm: 0.35, bright: 0.92, ring: 7, shut: 0.06, place: 0.05, trim: -3.5, cut: 130, room: -9 },
   // Hardly torn, so that a chord's notes stay apart: little goes into the valves, and what warmth there is comes from the power amp.
-  ember: { head: ["marshall", { gain: 0.006, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 3 }], box: 72, thump: -1, honk: 3, cone: 4, top: 6200, palm: 0.45, bright: 0.8, ring: 15, shut: 0.09, thud: 0.15, touch: 1.2, place: 0.08, trim: 2.8, cut: 55, room: -22 },
+  ember: { head: ["marshall", { gain: 0.006, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 3 }], box: 72, thump: -1, honk: 3, cone: 4, top: 6200, palm: 0.45, bright: 0.8, ring: 15, shut: 0.09, touch: 1.2, place: 0.08, trim: 2.8, cut: 55, room: -22 },
   // One that sings over them.
-  lead: { pedal: ["screamer", { drive: 0.3, tone: 0.5 }], head: ["marshall", { gain: 0.35, treble: 0.5, middle: 0.8, low: 0.3, presence: 0.4 }], honk: -1, cone: 2.5, top: 5200, palm: 0.4, bright: 0.65, ring: 14, shut: 0.05, takes: 1, sways: 0.0075, sings: 1, place: 0.085, from: 5, thud: 0, trim: -7.5, cut: 180, octave: 3, room: -10, echo: -14 },
+  lead: { pedal: ["screamer", { drive: 0.3, tone: 0.5 }], head: ["marshall", { gain: 0.35, treble: 0.5, middle: 0.8, low: 0.3, presence: 0.4 }], honk: -1, cone: 2.5, top: 5200, palm: 0.4, bright: 0.65, ring: 14, shut: 0.05, takes: 1, sways: 0.0075, sings: 1, place: 0.085, from: 5, trim: -7.5, cut: 180, octave: 3, room: -10, echo: -14 },
 };
 /** Steel: its stiffness, thick and wound below, thin above, and more the shorter it is stopped. (Measured on FSBS and Guitar-TECHS: 2.3e-4 at C2, 1e-4 at A2, 4e-5 at D3 to B3.) */
 function steel(midi) {
@@ -283,62 +358,86 @@ function steel(midi) {
 /** The open strings, eight of them, and how much shorter than its own a string is stopped for a note, by a hand that lies from fret `from` on. */
 const OPEN = [28, 33, 40, 45, 50, 55, 59, 64];
 const shorter = (midi, from = 0) => 2 ** (clamp(midi - (OPEN.findLast((open) => midi - open >= from) ?? OPEN[0]), 0, 20) / 12);
+// Nominal eight-string gauges (inches). Open B anchored to FSBS and Guitar-TECHS above, extrapolated below C2.
+const GAUGE = [0.080, 0.064, 0.046, 0.036, 0.026, 0.017, 0.013, 0.010];
+const SPREAD = [0.00022, 0.00016, 0.00012, 0.0001, 0.00004, 0.00004, 0.00004, 0.00003];
+const SCALE = 0.7;
+
+// Lemme’s loaded pickup: series R + sL driving the pots and amp in parallel with winding and cable capacitance.
+// H = 1 / (a + bs + cs²). Two 500k pots wide open and a 1M input. A brighter rig uses fewer turns.
+function pickup(rate, { bright, cable = 470 }) {
+  const l = 6 - 4 * bright, r = 8000 * Math.sqrt(l / 4), load = 200000, cap = (100 + cable) * 1e-12;
+  const a = 1 + r / load, b = r * cap + l / load, c = l * cap;
+  const low = new Biquad(rate, "low", Math.sqrt(a / c) / TAU, Math.sqrt(a * c) / b);
+  low.b0 /= a; low.b1 /= a; low.b2 /= a;
+  return low;
+}
 
 /** One guitarist: strings under two hands, the pick, a pickup, and all that follows. */
 class Take {
   constructor(rate, rig, k, seed) {
     this.rate = rate; this.rig = rig; this.k = k; this.x = new Float64Array(PIECE);
-    this.strings = [0, 1, 2, 3].map((i) => new String_(rate, seed + 17 * k + i)); this.hand = new Noise(seed * 7 + 31 * k + 5);
+    this.strings = OPEN.map((_, i) => new String_(rate, seed + 17 * k + i)); this.hand = new Noise(seed * 7 + 31 * k + 5);
+    this.pick = this.strings.map((string, wire) => ({ string, wire })); this.first = this.strings[0];
     this.dust = new Noise(seed + 271 + k);
     // (Of two, neither is quite in tune.)
     this.off = rig.takes > 1 ? [-0.0012, 0.0017][k] : 0;
     // Strokes on their way, how late he is, and where he picks.
     this.late = []; this.lag = this.where = 0;
-    // The pick on the windings, a finger along them, the palm on the bridge and samples since.
-    this.scrape = this.fret = this.thud = this.beat = 0; this.air = new Svf(rate); this.skin = new Svf(rate, 95, 1.2);
-    this.coil = filters(rate, ["low", 2600 + 2600 * rig.bright, 1.9]); this.howl = new Svf(rate);
+    this.fret = 0; this.air = new Svf(rate);
+    this.coil = [pickup(rate, rig)]; this.howl = new Svf(rate);
     this.amp = new Amp(rate, rig, 1 + 0.12 * k); this.box = new Box(rate, { ...rig, top: rig.top * (1 - 0.05 * k) });
     this.gate = new Gate(rate, 0.0006, rig.shut); this.heard = 0; this.key = 1;
   }
-  /** A stroke sets out for string `i`, and meets it after so many frames and as many strings. */
-  meets(i, midi, after, strings, how) {
-    this.late.push({ string: this.strings[i % 4], midi, at: Math.max(0, Math.round(after + strings * 0.0022 * (1 + 0.2 * this.hand.next()) * this.rate)), ...how });
+  /** A stroke sets out and meets the string after crossing `strings` others. */
+  meets(wire, midi, after, strings, v, up, place) {
+    const l = this.pick[wire];
+    l.midi = midi; l.v = v; l.up = up; l.place = place;
+    l.at = Math.max(0, Math.round(after + strings * 0.0022 * (1 + 0.2 * this.hand.next()) * this.rate));
+    this.late.push(l);
   }
   /** It lands, `v` hard, `x` of the way through its note. */
-  strike({ string, midi, v, up, place }, e, x) {
+  strike({ string, wire, midi, v, up, place }, e, x) {
     const { rig, hand } = this, { tone, how } = e, edge = asks(how?.bright, x), lies = muted(e, x), palm = rig.palm * lies, f = hz(midi) * (1 + this.off + 0.0006 * hand.next()), squeal = tone === "squeal";
     const vel = rig.touch ? 0.04 + 0.96 * v ** rig.touch : 0.5 + 0.5 * v;
     // Pick and pickup stay where they are on the body: higher up the neck each is further along what sounds.
-    const along = shorter(midi, rig.from);
+    const along = 2 ** (clamp(midi - OPEN[wire], 0, 24) / 12), length = SCALE / along;
+    const pick = clamp((0.1 + (squeal ? -0.05 : place - 0.06 * edge) + 0.018 * hand.next()) * along, 0.03, 0.42);
+    const force = vel * (up ? 0.86 : 1) * (1 + 0.05 * hand.next());
+    // B = π²EI/(TL²). Infer the bending core from B, not the outside diameter of the winding (Zollner 1.3).
+    const diameter = GAUGE[wire] * 0.0254, young = 2e11, density = 7900 * (wire < 5 ? 0.9 : 1);
+    const tension = density * Math.PI * (length * f * diameter) ** 2;
+    const stiff = SPREAD[wire] * along ** 2 * 2 ** (Math.max(0, OPEN[wire] - midi) / 6);
+    const core = Math.min(diameter, (64 * stiff * tension * length ** 2 / (Math.PI ** 3 * young)) ** 0.25);
+    // Longitudinal speed √(EA/μ). Take the second mode on wound strings and the first on plain steel.
+    const axial = Math.sqrt(young / density) * (core / diameter) / ((wire < 5 ? 1 : 2) * length);
+    // For a triangular release half the excess length remains on average. A hard stroke pulls about a millimetre aside.
+    const travel = 0.0014 * force * v / along, stretch = young * Math.PI * (core / 2) ** 2 / tension;
+    const sharp = stretch * travel ** 2 / (8 * length ** 2 * pick * (1 - pick));
     // (An upstroke has not the arm's weight, and only the pick's tip: softer, sharper, the other way about.)
     string.pluck({
-      f, pick: clamp((0.1 + (squeal ? -0.05 : place - 0.06 * edge) + 0.018 * hand.next()) * along, 0.03, 0.42), pickup: clamp(rig.place * along, 0.05, 0.4), coils: 0.012, up,
-      vel: vel * (up ? 0.86 : 1) * (1 + 0.05 * hand.next()), bright: clamp(rig.bright * (1 - 0.15 * lies) + (up ? 0.06 : 0) + 0.3 * edge + 0.04 * hand.next(), 0, 1),
-      palm, ring: (squeal ? 9 : rig.ring) * clamp((110 / f) ** 0.35, 0.3, 1.3), wear: rig.wear, stiff: steel(midi), keeps: tone === "tremolo" ? 0.45 : 0.12, sharp: (0.0035 + 0.0025 * lies) * v, glide: string.glide,
+      f, pick, pickup: clamp(rig.place * along, 0.05, 0.4), coils: 0.009 / length, up,
+      vel: force, bright: clamp(rig.bright * (1 - 0.15 * lies) + (up ? 0.06 : 0) + 0.3 * edge + 0.04 * hand.next(), 0, 1),
+      palm, length, travel, axial, scrape: 0.35 * force, winding: wire < 5 ? (diameter - core) / 2 : 0, stiff, sharp, glide: string.glide, keeps: tone === "tremolo" ? 0.45 : 0.12,
+      ring: (squeal ? 9 : rig.ring) * clamp((110 / f) ** 0.35, 0.3, 1.3), wear: rig.wear,
     });
-    string.midi = midi;
-    this.scrape = Math.max(this.scrape, 0.055 * vel * (midi < 55 ? 1 : 0.5)); this.air.set(1700 + 900 * vel + 300 * hand.next(), 1.1);
-    if (palm) { this.thud = rig.thud * vel * palm; this.beat = 0; }
+    string.midi = midi; string.stopped = false;
   }
   /** Nothing is picked: near, a finger comes down on the string; far, it slides there over the windings. */
   slide(string, { midi, vel }) {
     const far = Math.abs(12 * Math.log2(hz(midi) / string.to)), slides = far > 2.5;
-    string.to = hz(midi) * (string.to / hz(string.midi)); string.midi = midi;
+    string.to = hz(midi) * (string.to / hz(string.midi)); string.midi = midi; string.stopped = false;
     string.glide = slides ? 0.018 + 0.002 * far : 0.0025;
-    if (slides) { this.air.set(2300, 1.4); this.fret = 0.018 * Math.min(2, far / 5); } else this.scrape = 0.012 * vel;
+    this.air.set(2300, 1.4); this.fret = slides ? 0.018 * Math.min(2, far / 5) : 0.012 * vel;
   }
   /** `n` samples of the strings and hands, then what they are played through; `held` for so many yet. */
   play(n, held) {
-    const { x, rate, strings, air, skin, dust, gate, rig } = this;
+    const { x, rate, strings, air, dust, gate, rig } = this;
     x.fill(0);
     for (const s of strings) if (s.on) s.add(x, 0, n);
-    if (this.scrape > 1e-4 || this.fret > 1e-4) {
-      const [a, b] = [keep(0.0035, rate), keep(0.03, rate)];
-      for (let i = 0; i < n; i++) { air.run(dust.next()); x[i] += air.band * (this.scrape + this.fret); this.scrape *= a; this.fret *= b; }
-    }
-    if (this.thud > 1e-4) {
-      const a = keep(0.022, rate);
-      for (let i = 0; i < n; i++) { x[i] += this.thud * skin.run(this.beat < 90 ? 0.5 - 0.5 * Math.cos((TAU * this.beat) / 90) : 0); if (++this.beat > 90) this.thud *= a; }
+    if (this.fret > 1e-4) {
+      const b = keep(0.03, rate);
+      for (let i = 0; i < n; i++) { air.run(dust.next()); x[i] += air.band * this.fret; this.fret *= b; }
     }
     pass(this.coil, x, n);
     // (The gate listens to the string, not the amp: a palmed one is shut off as soon as it has died, however much gain there is.)
@@ -384,7 +483,8 @@ export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) =
     const apart = new Svf(rate, 150), still = new Svf(rate, 150);
     // A walk of the difference, not two delays: one of them is always there with the kick.
     const spread = kind === "thall" || kind === "chug" ? 1.5 : kind === "wall" ? 2.5 : 4;
-    let chord = [], behind = 0;
+    const chord = [], wires = new Uint8Array(OPEN.length);
+    let behind = 0, slide = false;
     const together = () => {
       if (!other) return;
       behind = clamp(0.8 * behind + 0.6 * spread * time.next(), -8, 8);
@@ -394,37 +494,55 @@ export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) =
     const again = (k, after) => {
       together();
       for (const t of takes) {
-        const { hand } = t, up = k % 2 === 1, v = leant(hold.e, k, 1.08, 0.84, 0.08, hand), place = 0.015 * hand.next();
-        const late = after + t.lag;
-        chord.forEach((midi, i) => t.meets(i, midi, late, up ? chord.length - 1 - i : i, { v, up, place }));
+        const { hand } = t, up = k % 2 === 1, v = leant(hold.e, k, 1.08, 0.84, 0.08, hand);
+        t.where = 0.75 * t.where + 0.25 * 0.015 * hand.next();
+        for (let i = 0; i < chord.length; i++) t.meets(wires[i], chord[i].midi, after + t.lag, up ? chord.length - 1 - i : i, v, up, t.where);
       }
     };
     return {
       seen,
       note(e) {
         // (Notes of one frame are a chord: a string each.)
-        const first = e.f !== hold.e.f, slid = first && hold.e.slide;
-        if (first) { hold.take(e); chord = []; if (!slid && !hold.every) together(); } else hold.long = Math.max(hold.long, e.n);
-        for (const t of takes) {
-          const [string, ...others] = t.strings, { hand } = t;
-          if (first) {
-            t.late.length = 0; for (const s of others) if (s.on) s.hand(0.9, 0.05);
-            t.depth = (e.bend || 0) * (1 + 0.03 * hand.next()); t.phase = hand.next();
-            t.start = 0.12 + 0.03 * hand.next(); t.over = 0.7 + 0.08 * hand.next();
+        if (e.f !== hold.e.f) {
+          slide = hold.e.slide; hold.take(e); chord.length = 0;
+          if (!slide && !hold.every) together();
+          for (const t of takes) {
+            const { hand } = t;
+            t.late.length = 0; t.offset = 0.03 * hand.next(); t.phase = hand.next();
+            t.start = 0.12 + 0.03 * hand.next(); t.over = Math.min(0.84 - t.start, 0.7 + 0.08 * hand.next());
+            if (!hold.every) t.where = 0.02 * hand.next();
           }
-          if (slid && string.on) t.slide(string, e);
-          else if (!hold.every) {
-            if (first) t.where = 0.02 * hand.next();
-            t.meets(chord.length, e.midi, t.lag, chord.length, { v: e.vel, up: false, place: t.where });
-          }
+        } else hold.long = Math.max(hold.long, e.n);
+        if (chord.length < OPEN.length) {
+          let i = chord.length;
+          while (i > 0 && chord[i - 1].midi > e.midi) { chord[i] = chord[i - 1]; i--; }
+          chord[i] = e;
         }
-        chord.push(e.midi); seen.pitch = e.midi;
+        seen.pitch = e.midi;
       },
       run: (L, R, from, to) => hold.run(from, to, (a, m) => {
         const { e, n, every, left, held } = hold, { how = {} } = e, x = n / e.n, s = n / rate, rocks = asks(how.rock, x), squeal = e.tone === "squeal";
+        if (!n) {
+          // Seat from the treble down, leaving a distinct string below for each lower voice.
+          let wire = OPEN.length, used = 0;
+          for (let i = chord.length - 1; i >= 0; i--) {
+            wire--;
+            while (wire > i && OPEN[wire] + rig.from > chord[i].midi) wire--;
+            wires[i] = wire; used |= 1 << wire;
+          }
+          for (const t of takes) {
+            if (slide && t.first.on && !every && chord.length === 1) { t.slide(t.first, e); continue; }
+            t.first = t.strings[wires[0]];
+            for (let i = 0; i < t.strings.length; i++) {
+              const string = t.strings[i];
+              if (string.on && !(used & (1 << i))) { string.stopped = true; string.hand(0.9, 0.05); }
+            }
+            if (!every) for (let i = 0; i < chord.length; i++) t.meets(wires[i], chord[i].midi, t.lag, i, chord[i].vel, false, t.where);
+          }
+        }
         // (Its vibrato is late.)
         const wide = squeal ? 0.018 * Math.min(1, s * 6) : every ? 0 : rig.sways * (1 + rocks * (rocks > 0 ? 2.6 : 1)) * clamp((s - 0.28) * 1.8, 0, 1);
-        const along = slid(e, n);
+        const along = slid(e, n), pressure = rig.palm * muted(e, x);
         const sings = squeal ? 1 : rig.sings * clamp((s - 1) / 3, 0, 1);
         hold.strokes(0.004 * rate + PIECE, again);
         // Stop this piece at the next pick, even halfway through a block.
@@ -442,10 +560,15 @@ export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) =
           }
           t.late.length = pending;
           const sway = wide ? rocked(s, wide, squeal ? 6.4 : 5.2, t.phase) : 1;
-          const pull = t.depth ? bent(t.depth, smooth(clamp((x - t.start) / t.over, 0, 1))) * along : along;
-          for (const string of t.strings) if (string.on) string.move(m, 0.03, pull, sway);
+          // The hand can overshoot, but it comes to rest on the note asked for.
+          const travel = smooth(clamp((x - t.start) / t.over, 0, 1));
+          const pull = bent(e.bend, travel * (1 + t.offset * Math.min(1, (1 - travel) * 8))) * along;
+          for (const string of t.strings) if (string.on) {
+            if (!string.stopped) string.press(pressure);
+            string.move(m, 0.03, pull, sway);
+          }
           t.play(m, held);
-          if (sings && left > 0 && t.strings[0].on) t.feed(t.strings[0], sings, m);
+          if (sings && left > 0 && t.first.on) t.feed(t.first, sings, m);
         }
         const g = 0.5 * (rig.touch ? 0.5 + 0.5 * e.vel : 0.85 + 0.15 * e.vel);
         for (let i = 0; i < m; i++) {
