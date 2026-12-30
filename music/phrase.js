@@ -52,7 +52,7 @@ export class Phrase {
     const events = [];
     for (const e of this.events) {
       const end = e.at.plus(e.dur);
-      if (e.at >= to || end <= from || (e.hit && e.at < from)) continue;
+      if (from >= to || e.at >= to || end <= from || (e.hit && e.at < from)) continue;
       const [a, b] = [most(e.at, from), least(end, to)];
       const cut = { ...(e.hit ? e : part(e, (a - e.at) / e.dur, (b - e.at) / e.dur)), at: a.minus(from), dur: e.hit ? e.dur : b.minus(a) };
       if (e.tape) cut.from = e.from + (e.rate / (e.slow ?? 1)) * (e.rev ? end - b : a - e.at);

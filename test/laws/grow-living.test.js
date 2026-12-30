@@ -10,11 +10,12 @@ import living, { begun } from "../../songs/living.js";
 
 const tune = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 4:1 5:1/2 6:1/2 9:2 | 8:3 -:1 | 5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 10:3/2 9:1/2 8:2 | 7:1 8:3`, way = chords`i | VI | iv | v`;
 const beat = hits({ kick: "X-----x-X-------", snare: "----X-------X--o", hat: "x-x-x-x-x-x-x-x-" }).loop(16);
+const low = notes`^1:4 | ^1:3 ^5:1 | ^1:4 | ^1:3/2 ^1:5/2`;
 const MANY = Array.from({ length: 60 }, (_, i) => begun(random(`living/${i + 1}`))).map((song) => ({ ...song, told: song.think() }));
 const mean = (all) => all.reduce((a, b) => a + b, 0) / all.length;
 
 test("every move gives a line as long as it got", () => {
-  for (const [line, rules] of [[tune, THOUGHTS], [beat, STROKES]]) {
+  for (const [line, rules] of [[tune, THOUGHTS], [beat, STROKES], [low, STROKES]]) {
     const ctx = { env: { seed: line }, way, moves: MOVES }, from = { term: "seed", line };
     let now = [from];
     for (let k = 0; k < 4; k++) {
@@ -25,6 +26,13 @@ test("every move gives a line as long as it got", () => {
         assert.ok(x.events.every((e) => e.at >= 0 && e.at < x.len && e.dur > 0), spelled(term));
       }
     }
+  }
+});
+
+test("beats that are neighbours trade places, and what is held over both is not pressed to nothing", () => {
+  for (const [a, b] of [[0, 2], [0, 3], [1, 2], [1, 3]]) {
+    const { len, events } = MOVES.trades.make(null, notes`1:4`, a, b);
+    assert.ok(len.is(4) && events.every((e) => e.dur > 0), `${a} and ${b}`);
   }
 });
 
