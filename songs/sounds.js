@@ -4,7 +4,7 @@
 //
 // Who there is, is asked of the players themselves: which kits and drums, which kinds. Who is
 // on no page here stands on the last one.
-import { hits, join, notes, random, rest, riff, song } from "../music/index.js";
+import { hits, join, notes, random, rest, riff, song, tape } from "../music/index.js";
 import { write } from "../music/song.js";
 import { asked } from "../players/dsp.js";
 import { KITS } from "../players/drums-kits.js";
@@ -43,7 +43,9 @@ const LINES = Object.fromEntries([
   [CHORDS, "clean pad haze supersaw choir monks strings piano harpsichord clavinet epiano organ tonewheels accordion bandoneon"], [HELD, "drone siren scream"], [LOW, "sub808 reese acid bass"], [MOUTH, "wobble"],
   [GLIDE, "theremin saw"], [SLOW, "tubular bowl templebell churchbell kempul gong tamtam"],
 ].flatMap(([line, all]) => all.split(" ").map((name) => [name, line])));
-const plays = (name, kind) => (name === "guitar" && kind !== "lead" ? CHUG : notes(LINES[name] ?? TUNE));
+/** (A deck has nothing of its own: it is given a beat.) */
+const TAPED = join(rest(1), tape(hits({ kick: "x---x---x-x-x---", snare: "----x-------x---" }).loop(6), "break"), rest(1));
+const plays = (name, kind) => (name === "deck" ? TAPED : name === "guitar" && kind !== "lead" ? CHUG : notes(LINES[name] ?? TUNE));
 
 /** Three bars for what rings long, two for the others; the first beat and the last are nobody's. */
 const RINGING = "----X-----------x-------------------------------", TICKING = "----x---x---x---x-x-x-xox-x-----", STRUCK = "----X---X---x---x--x--x---x-----", HARD = "----X---X---X---X--X--X---X-----";
@@ -154,7 +156,8 @@ PAGES.push(page("strange", () => [...["strange", ...left(Object.keys(ALL), "name
 
 export default function sounds(rand) {
   const n = Number(/\d+$/.exec(rand.seed)?.[0] ?? 1), { title, sounds: all, bpm = 100, pace } = PAGES[(n - 1) % PAGES.length], here = all();
-  return song({ title, kind: "sounds", bpm, key: "e minor", players: Object.fromEntries(here.map(({ who, player }) => [who, player])), master: { loud: 2, room: 1.4, size: 0.8 } }, function* () {
+  // (Nobody has his echo: it would be heard under the next.)
+  return song({ title, kind: "sounds", bpm, key: "e minor", players: Object.fromEntries(here.map(({ who, player }) => [who, { ...player, echo: -60 }])), master: { loud: 2, room: 1.4, size: 0.8 } }, function* () {
     let before = [];
     for (const { who, name, line } of here) {
       // (Whoever still rings is shut away, so that one hears nobody else.)
