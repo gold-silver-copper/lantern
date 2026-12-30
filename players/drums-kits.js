@@ -90,7 +90,7 @@ const COLD = {
 };
 /** Big: heads low and slack for their pitch, pressed hard into a desk. */
 const HUGE = {
-  kick: tuned({ ...F.metalKick, hz: 52 }, 1, 1.15, 28, [3, 0, 0, 1], { bend: 0.9, settle: 0.022, drive: 2.2, send: 0.02 }),
+  kick: tuned({ ...F.metalKick, hz: 52 }, 1, 1.15, 28, [3, 0, 0, 1], { bend: 0.9, settle: 0.022, punch: 1.17, drive: 2.2, send: 0.02 }),
   snare: tuned(F.metalSnare, 1, 1.25, 70, [0, 2, 0, 0], { drive: 2.4, send: 1 }),
   rim: F.rim,
   tom: { ...F.tom, hz: F.tom.hz * 0.86, drive: 1.6, send: 0.12 },
@@ -136,6 +136,9 @@ const DULL = {
   floor: tuned(F.floor, 0.95, 0.6, 60, [0, 5, 3, -10], { drive: 3, send: 0.4 }),
   ...plates(450, 0.4, { ring: 0.8, tilt: [0, 3, 4, 0, -9, -16], stick: 0.4, dull: 2, rub: 0.15, trash: 2 }),
 };
+const cellar = rock(DULL);
+// The cellar kick stood 4 dB above the metal one. Match the kick to the others (Lab, heavy-sounds).
+cellar.kick.gain = 0.26;
 /** Nothing damped: heads that sing, wires that hang and rattle on, dark thin plates. */
 const LOOSE = {
   kick: tuned(F.kick, 0.92, 2, 30, [1, 5, 0, -5], { damp: 0.7, stick: [0.3, 1200, 4500, 0.02], send: 0.25 }),
@@ -194,7 +197,7 @@ export const KITS = {
   // Stone. What it answers is long but well under the stroke, and pressed, so that many strokes do not pile up in it.
   hall: { room: { seconds: 2.6, size: 1.15, dark: 0.15, much: 1.3, squash: 0.9, wide: 0.8 }, hits: rock(STONE) },
   // Under a house: one microphone, turned up too far, that ducks at each stroke and comes back.
-  cellar: { room: { seconds: 0.55, size: 0.42, dark: 0.65, much: 1.5, squash: 1.6, wide: 0 }, hits: rock(DULL) },
+  cellar: { room: { seconds: 0.55, size: 0.42, dark: 0.65, much: 1.5, squash: 1.6, wide: 0 }, hits: cellar },
   // A room of boards.
   wood: { room: { seconds: 0.95, size: 0.62, dark: 0.45, much: 1.1 }, hits: rock(LOOSE) },
   // No air: a snare's room is let in for a moment and shut. (The foot is a machine's: no stroke of it strays.)

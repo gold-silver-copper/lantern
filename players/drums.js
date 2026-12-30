@@ -45,9 +45,12 @@ function made({ make, d, gain, down = 72 }, vel, take, rate, midi) {
   let top = 1e-9;
   for (const x of s) for (let i = 0; i < x.length; i++) top = Math.max(top, Math.abs(x[i]));
   // (What is all point would stand further out than a desk lets it: it is pressed there, not turned down.)
-  const w = gain / weight(s[0], s.at(-1), rate), over = clamp((w * top) / 0.95, 1, 1.9), k = Math.min(w, (0.95 * over) / top) / 0.95;
+  // The driven kick needs headroom for the beater: pressing its peak must not turn down the whole drum.
+  const punch = d.punch ?? 1, w = gain / weight(s[0], s.at(-1), rate), over = clamp((w * top * punch) / 0.95, 1, punch > 1 ? 3 : 1.9);
+  const k = Math.min(w, (0.95 * over) / (top * punch)) / 0.95;
   for (const x of s) for (let i = 0; i < x.length; i++) {
-    const y = x[i] * k * Math.min(1, i / 12);
+    const lift = punch > 1 ? 1 + (punch - 1) * clamp((0.012 - i / rate) / 0.007, 0, 1) : 1;
+    const y = x[i] * k * Math.min(1, i / 12) * lift;
     x[i] = 0.95 * (over > 1 ? soft(y) : y);
   }
   return s;
