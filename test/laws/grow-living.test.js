@@ -173,7 +173,8 @@ test("who is not for it does not play it, and till the rules are turned they are
   for (const song of SONGS) {
     const { n, sections } = song, { told } = MANY[n - 1], till = at(song, "the other way round");
     for (const { word, now } of told) if (word === "kept" && !now.round) {
-      const [x, more] = sections.filter((s) => s.name === now.name);
+      // (Later on, where they are all there or run, something may be called the same; and a scene may be a visitor's.)
+      const [x, more] = sections.slice(0, till).filter((s) => s.name === now.name);
       if (!x || more) continue;
       seen++;
       for (const name of ["low", "second"]) if (!!x[name]?.events.length !== now.won.includes(name)) faults.push(`${n}, "${x.name}": ${name}`);

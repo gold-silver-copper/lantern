@@ -159,7 +159,9 @@ export function begun(rand) {
   const theme = hook(rand.fork("tune"), home, { says: SAYS[rand.pick("sung", "sung", "broad", "holes")], middle: tonic > 5 ? 3 : 4, high: tonic > 5 ? 9 : 10 });
   // A story as long as it is to be, in which something is asked and something refused.
   const tale = rand.fork("story"), beats = (tale.between(125, 205) * bpm) / 60, long = (words) => words.reduce((n, w) => n + 4 * BARS[w][quick], 0);
-  const words = best(40, () => spoken(tale, { ...STORY, song: STORIES[name] }), (all) => -Math.abs(long(all) - beats) - (all.includes("yes") ? 0 : 500) - (all.includes("no") || all.includes("regret") ? 0 : 500));
+  const told = (many) => best(many, () => spoken(tale, { ...STORY, song: STORIES[name] }), (all) => -Math.abs(long(all) - beats) - (all.includes("yes") ? 0 : 500) - (all.includes("no") || all.includes("regret") ? 0 : 500)), once = told(40);
+  // (Where a bar is long it is told again till it is short enough.)
+  const words = (long(once) * 60) / bpm > 215 ? told(200) : once;
   const think = () => mind(rand.fork("mind"), words, { theme, home, seeds: kind.seeds, strokes: [...STROKES, ...kind.strokes, ...kind.strokes], mode: key.split(" ")[1], taste: kind.taste, does: `does as the ${thing} does` });
   return { name, kind, bpm, quick, title, key, home, theme, words, think };
 }
@@ -267,10 +269,11 @@ export default function living(rand) {
           ...Object.fromEntries(Object.entries(more).filter(([, line]) => line).map(([who, line]) => [who, from(24, line)])), [hummer === "tune" ? "other" : "tune"]: from(24, theme), [hummer]: theme, air: rise(24),
         };
       },
+      // (The bed has the sevenths of these chords, and they are meant; who sings has what is between.)
       // As it was, in the world it has made, and it has an end; and then what it became over it, and that has one too.
       crown: () => {
         const bars = BARS.crown[quick], there = beside(fits(last.line, ways), theme, ways, mode).means("sings"), then = (one, both) => (bars > 8 ? join(one, both) : both), all = together(last, { way: ways, tune: theme, all: true, n: 0 }), sung = kind.sings?.(theme, { low: all.low });
-        return { ...all, ...(sung && { iron: sung }), up: 0, name: "home, and what it became", bars, heat: 1, tune: then(theme, stack(theme, theme.octave(lead[0].octave > 4 ? -1 : 1).loud(0.55))), other: then(all.other, there), jury: ways.loop(32).how({ open: [-0.3, 0.2, 1], force: [-0.2, 0.6] }), air: hits({ boom: "x", fall: "x" }, 32) };
+        return { ...all, ...(sung && { iron: sung }), up: 0, name: "home, and what it became", bars, heat: 1, tune: then(theme, stack(theme, theme.octave(lead[0].octave > 4 ? -1 : 1).loud(0.55))), other: then(all.other, there), jury: ways.loop(32).map(({ chord: [, third, fifth], ...e }) => ({ ...e, chord: [third, fifth, third + 7] })).how({ open: [-0.3, 0.2, 1], force: [-0.2, 0.6] }), air: hits({ boom: "x", fall: "x" }, 32) };
       },
       // It is the seed again; but one bar of it has been somewhere.
       after: () => { const way = join(ways.take(12), ways.skip(28)); return quiet(way, { name: "a seed that has been somewhere", [rand.fork("last").pick("tune", "other")]: join(theme.take(8), fits(last.line, ways).slice(8, 12), theme.skip(28)), pace: [0.96, 0.6] }); },
