@@ -38,15 +38,15 @@ const SIGNS = (rand, tune) => rand.pick(
 
 // Two bars: the hands remember what the tape went through; the feet don't.
 const beat = (feet, top, step = 1 / 4, stride = step) => ({ feet: hits(feet, stride), top: hits(top, step) });
-const square = (drive, open) => lead({ shape: "square", voices: 1, drive, open, octave: 1, level: -9, duck: 0.8, room: -60, echo: -60, cut: 34 });
+const square = (drive, open, level = -9) => lead({ shape: "square", voices: 1, drive, open, octave: 1, level, duck: 0.8, room: -60, echo: -60, cut: 34 });
 const gate = (when) => (way) => way.struck(when).short(0.8);
 const CHARACTERS = [
-  { name: "ice rink", kind: "rave", kit: "tight-heavy", bpm: [100, 106], route: "seed copy doors copy born turn both sign",
+  { name: "ice rink", kind: "rave", kit: "tight-heavy", drumLevel: -1, softly: { start: 0.62, hum: 0.5 }, bpm: [100, 106], route: "seed copy doors copy born turn both sign",
     ...beat({ kick: "X---x---X---x--- X---x---X---x---", clap: "----X-------X--- ----X-------X--o" }, { hat: "x---x---x---x---", open: "--x---x---x---x- --x---x---x---o-" }),
-    bass: square(1.1, 780), pulse: notes("-:1/2 ^1:1/2 -:1/2 ^1:1/2 -:1/2 ^1:1/2 -:1/2 ^5:1/2"),
+    bass: square(1.1, 980, -5), pulse: notes("-:1/2 ^1:1/2 -:1/2 ^1:1/2 -:1/2 ^1:1/2 -:1/2 ^5:1/2"),
     bed: pluck({ level: -8, octave: 3, echo: -13 }), play: (x) => x.arp(1 / 2, [2, 0, 1, 0, 3, 2, 1, 2]),
-    hook: voice("eh", { level: -5, octave: 4 }), born: bell("glass", { level: -5, octave: 5 }), doors: lead({ voices: 3, open: 5000 }) },
-  { name: "vespers", kind: "chapel", kit: "wide", bpm: [58, 62], route: "seed copy copy ground turn born both sign", wait: { drums: 4 },
+    hook: voice("eh", { level: -5, octave: 4 }), born: bell("glass", { level: -5, octave: 5 }), doors: lead({ voices: 3, open: 6200, level: -3 }) },
+  { name: "vespers", kind: "chapel", kit: "wide", softly: { start: 0.68, hum: 0.68 }, bpm: [58, 62], route: "seed copy copy ground turn born both sign", wait: { drums: 4 },
     ...beat({ kick: "X--------------- X-----------x---", snare: "--------X------- --------X--oo---" }, { ride: "x-------x------- x-------x---o---" }),
     bass: organ("pedal", { octave: 1, level: -7, duck: 0.8, room: -18 }), pulse: notes("^1:4"),
     bed: choir({ singers: 1, level: -10, octave: 4 }), hook: horn({ level: -3, octave: 4 }), born: organ("principal", { level: -6 }), bell: churchbell({ level: -4, octave: 3 }) },
@@ -241,6 +241,10 @@ function arranged(scene, c, key, players) {
     });
     out.low = seated(bass, key, players.low, [29, 40]);
   }
+  if (c.softly && (scene.name === c.name || scene.hum)) {
+    const touch = scene.hum ? c.softly.hum : c.softly.start;
+    for (const who of Object.keys(players)) if (out[who]) out[who] = out[who].loud(touch);
+  }
   return out;
 }
 
@@ -252,7 +256,7 @@ export default function witchHouse(rand) {
   const scenes = (kind === "hex" ? spellScenes : tapeScenes)(rand, c, seed, under);
   scenes.sign = (n) => ({ name: sign.is, bars: 2, heat: 0.38, bare: true, sign: sign.says(n), pace: sign.pace ?? 1 });
   const players = {
-    drums: drums(c.kit, { level: -3, room: kind === "hex" ? -16 : -11, press: c.press ?? 0 }), low: c.bass, bed: c.bed, hook: c.hook, born: c.born,
+    drums: drums(c.kit, { level: c.drumLevel ?? -3, room: kind === "hex" ? -16 : -11, press: c.press ?? 0 }), low: c.bass, bed: c.bed, hook: c.hook, born: c.born,
     ...(kind !== "static" && { other: kind === "hex" ? cello({ level: -6, octave: 3 }) : strings("viola", { level: -8, octave: 4 }) }),
     ...(c.bell && { bell: c.bell, all: choir({ level: -5, octave: 4, room: -7 }) }),
     ...(kind === "drag" && { she: singer("soprano", { level: -1, octave: 4, room: -14 }), tape: drums(c.kit, { level: -8 }) }),
