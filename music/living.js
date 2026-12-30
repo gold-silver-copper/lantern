@@ -13,7 +13,7 @@ import { room } from "./cut.js";
 import { chordOn, travelled } from "./harmony.js";
 import { lived, ownRules, stillThere } from "./rules.js";
 import { MOVES as PLAIN, RULES as USUAL, BEATEN, joined, made, rewritten, rulebook, singable, size, unlike } from "./grow.js";
-import { chordAt, join, phrase, rest } from "./phrase.js";
+import { chordAt, join, phrase, rest, stack } from "./phrase.js";
 import { SCALES, pitch, readKey } from "./song.js";
 import { mod, q } from "./time.js";
 
@@ -191,10 +191,16 @@ const sampled = (line) => { const out = Array(2 * Number(line.len)).fill(null); 
 const SWEET = [0.1, -1, 1, 0.2, 0.7, 1, -1];
 /** How well two lines go together, -1 to 1: where one is silent the other has room. */
 export const agrees = (a, b) => { const y = sampled(b); return mean(sampled(a).map((d, i) => (d === null && y[i] === null ? 0 : d === null || y[i] === null ? 0.4 : SWEET[mod(d - y[i], 7)]))); };
-/** A line moved out of another's way, a step or two where they would rub, onto the chord if it can be. */
-export const beside = (line, other, way) => line.map((e) => {
-  const end = e.at.plus(e.dur), there = other.events.filter((o) => o.at < end && o.at.plus(o.dur) > e.at);
-  const rubs = (d) => there.reduce((s, o) => s + ([1, 6].includes(mod(d - o.degree, 7)) ? Math.min(end, o.at.plus(o.dur)) - Math.max(e.at, o.at) : 0), 0);
+/** How high a step is in a mode, in semitones over home, where a chord may have turned it. */
+const high = (d, mode, turns) => mod(SCALES[mode][mod(d - 1, 7)] + (turns?.[mod(d - 1, 7) + 1] ?? 0), 12);
+/** Whether a step lies a semitone beside a note of a chord, and is none of it. */
+const grates = (d, { chord, turns }, mode) => !chord.some((c) => mod(c - d, 7) === 0) && chord.some((c) => [1, 11].includes(mod(high(c, mode, turns) - high(d, mode, turns), 12)));
+/** What of a line lies while something lasts, and for how many beats. */
+const meets = (e, line) => { const end = e.at.plus(e.dur); return line.events.filter((o) => o.at < end && o.at.plus(o.dur) > e.at).map((o) => ({ o, long: Math.min(end, o.at.plus(o.dur)) - Math.max(e.at, o.at) })); };
+/** A line moved out of another's way, a step or two where they would rub, onto the chord if it can be; and with a `mode` out of the chords' way too. */
+export const beside = (line, other, way, mode = null) => line.map((e) => {
+  const there = meets(e, other), under = mode ? meets(e, way.loop(line.len)) : [];
+  const rubs = (d) => there.reduce((s, { o, long }) => s + ([1, 6].includes(mod(d - o.degree, 7)) ? long : 0), 0) + under.reduce((s, { o, long }) => s + (grates(d, o, mode) ? long : 0), 0);
   const cost = (d) => 2 * rubs(d) + 0.3 * Math.abs(d - e.degree) + (chordAt(way, e.at).some((c) => mod(c - d, 7) === 0) ? 0 : 0.2);
   return { ...e, degree: rubs(e.degree) ? [0, -1, 1, -2, 2].map((by) => e.degree + by).reduce((a, d) => (cost(d) < cost(a) ? d : a)) : e.degree };
 });
@@ -217,21 +223,23 @@ export function unsaid(line) {
   const last = line.events.at(-1);
   return last && last.at >= line.len.minus(4) && mod(last.degree - 1, 7) === 0 ? unsaid(line.filter((e) => e !== last)) : line;
 }
-/** How badly notes sit with a chord, in beats. */
-const rubs = (notes, chord) => notes.reduce((s, e) => s + (chord.some((c) => mod(c - e.degree, 7) === 0) ? 0 : Number(e.dur)), 0);
+/** How badly notes sit with a chord, in beats: what is a semitone beside it counts three times. */
+const rubs = (notes, chord, mode) => notes.reduce((s, e) => s + (grates(e.degree, chord, mode) ? 3 : chord.chord.some((c) => mod(c - e.degree, 7) === 0) ? 0 : 1) * e.dur, 0);
 /** The seed's own chords made whole: they are led home, for the first time, and are there with the last note of the `theme`. */
 export function whole(theme, home, mode) {
-  const lead = chordOn(7, "seventh", mode), { at: lands } = theme.events.at(-1), cost = (from) => rubs(theme.events.filter((e) => e.at >= from && e.at < lands), lead.chord) / (lands - from) - 0.1 * (lands - from);
-  const from = [24, 26, 27, 28].filter((at) => at < lands).reduce((a, at) => (cost(at) < cost(a) ? at : a)), ways = home.loop(32);
+  const lead = chordOn(7, "seventh", mode), { at: lands } = theme.events.at(-1), cost = (from) => rubs(theme.events.filter((e) => e.at >= from && e.at < lands), lead, mode) / (lands - from) - 0.1 * (lands - from);
+  const from = [24, 26, 27, 28, 57 / 2, 29].filter((at) => at < lands).reduce((a, at) => (cost(at) < cost(a) ? at : a)), ways = home.loop(32);
   return join(ways.take(from), phrase([{ at: q(0), dur: lands.minus(from), vel: 0.7, ...lead }], lands.minus(from)), phrase([{ at: q(0), dur: ways.len.minus(lands), vel: 0.7, chord: [1, 3, 5] }], ways.len.minus(lands)));
 }
-/** Whether a chord is that which leads home. */
-export const leadsHome = (e) => !!e?.chord && mod(e.chord[0], 7) === 5 && !!e.turns?.[7];
+/** Whether a chord is that which leads home: on the fifth as it stands, with the step under home raised. */
+export const leadsHome = (e) => !!e?.chord && mod(e.chord[0], 7) === 5 && !e.turns?.[5] && e.turns?.[7] === 1;
 /** A bar at somebody else's door: the chord that leads to any step but home, and nobody goes in. `bar` is what is sung there. */
 export function door(rand, bar, mode) {
-  const all = SCALES[mode].slice(1).map((root) => chordOn(root + 7, "seventh", mode)).map((it) => ({ it, cost: rubs(bar.events, it.chord) + rand() })), { it } = all.reduce((a, b) => (b.cost < a.cost ? b : a));
+  const all = SCALES[mode].slice(1).map((root) => chordOn(root + 7, "seventh", mode)).map((it) => ({ it, cost: rubs(bar.events, it, mode) + rand() })), { it } = all.reduce((a, b) => (b.cost < a.cost ? b : a));
   return phrase([{ at: q(0), dur: q(4), vel: 0.7, ...it }], 4);
 }
+/** A low line that goes with the chords: what it holds over a change it says again on the new one. */
+export const stepped = (low, way) => { const [line, ways] = [low, way].map((x) => x.loop(32)); return join(ways.events.map(({ at, dur }) => line.slice(at, at.plus(dur)))); };
 /** Something in a length of its own, round and round against everybody's bar, `till` it is where they are; then what comes `after`. */
 export const askew = (piece, till, after) => join(piece.loop(till), after.loop(32).skip(till));
 /** A drummer who only puts in a word: the first beat of a bar, and the end of it where the tune leaves him room. */
@@ -370,8 +378,8 @@ export function mind(rand, words, { theme, home, seeds = {}, strokes = STROKES, 
       };
       const [ones, others] = [lives(rules), lives(turnedRound(rules))];
       const pairs = ones.flatMap((a) => others.map((b) => ({ a, b, good: 2 * agrees(a.line, b.line) + 2 * Math.min(0.7, apart(a.line, b.line)) + 0.2 * (a.ayes + b.ayes) })));
-      const { a, b } = pairs.reduce((x, y) => (y.good > x.good ? y : x)), way = chordsUnder(a.line, "evaded");
-      two = [a, { ...b, line: beside(b.line, a.line, way) }].map((x) => ({ ...x, way }));
+      const { a, b } = pairs.reduce((x, y) => (y.good > x.good ? y : x)), way = chordsUnder(stack(a.line, b.line), "evaded");
+      two = [a, { ...b, line: beside(b.line, a.line, way, mode) }].map((x) => ({ ...x, way }));
       return { two };
     },
     // What they are together is a thing of its own from now on, whatever it was made of.

@@ -5,7 +5,7 @@ import { chords, hits, join, notes, rest } from "../../music/phrase.js";
 import { rewritten, spelled } from "../../music/grow.js";
 import { SCALES, perform, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { MOVES, STROKES, THOUGHTS, agrees, apart, askew, bears, beside, born, door, drives, ideas, judged, leadsHome, opposite, putsIn, seated, struck, turnedRound, unlearned, unsaid, whole } from "../../music/living.js";
+import { MOVES, STROKES, THOUGHTS, agrees, apart, askew, bears, beside, born, door, drives, ideas, judged, leadsHome, opposite, putsIn, seated, stepped, struck, turnedRound, unlearned, unsaid, whole } from "../../music/living.js";
 import living, { begun } from "../../songs/living.js";
 
 const tune = notes`5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 4:1 5:1/2 6:1/2 9:2 | 8:3 -:1 | 5:3/2 6:1/2 8:2 | 7:1 6:1 5:2 | 10:3/2 9:1/2 8:2 | 7:1 8:3`, way = chords`i | VI | iv | v`;
@@ -169,7 +169,7 @@ test("a refusal is left at somebody else's door, in every mode", () => {
 
 test("who is not for it does not play it, and till the rules are turned they are few", () => {
   let seen = 0;
-  const faults = [], who = (x, names) => names.filter((name) => x[name]?.events.length);
+  const faults = [], who = (x, names) => names.filter((name) => x[name]?.events?.length);
   for (const song of SONGS) {
     const { n, sections } = song, { told } = MANY[n - 1], till = at(song, "the other way round");
     for (const { word, now } of told) if (word === "kept" && !now.round) {
@@ -187,7 +187,7 @@ test("who is not for it does not play it, and till the rules are turned they are
 test("nobody says anything for a while, they come back one by one, and only at home are all of them there", () => {
   const faults = [];
   for (const song of SONGS) {
-    const { n, score } = song, { sections, events, perBeat } = score, voices = (x) => new Set(events.filter((e) => e.f >= x.f && e.f < x.f + x.n).map((e) => e.p)).size;
+    const { n, score } = song, { sections, events, perBeat } = score, voices = (x) => new Set(events.filter((e) => e.f >= x.f - 2 && e.f < x.f + x.n - 2).map((e) => e.p)).size;
     const crown = sections[at(song, "home, and")], still = sections[at(song, "nobody")], back = sections[at(song, "one by one")];
     if (events.some((e) => e.f >= still.f && e.f < still.f + still.n - 1.2 * perBeat)) faults.push(`${n}: somebody speaks`);
     if ((still.n - perBeat) / score.rate < 1.5) faults.push(`${n}: ${(still.n - perBeat) / score.rate} s are no silence`);
@@ -200,11 +200,12 @@ test("nobody says anything for a while, they come back one by one, and only at h
 
 test("each kind has a metre of its own once, against everybody's, and is where they are at the end", () => {
   // (What each is to be known by: in which scene, who, and how many beats his own bar has till when.)
-  const OWN = { tide: ["the other way", (x) => x.beat.only("frame"), 7 / 2, 28], iron: ["the other way", (x) => x.beat.only("kick"), 7 / 4, 28], night: ["the other way", (x) => x.beat.only("kick"), 3, 24], clock: ["the other way", (x) => x.twin, 15 / 4, 30], razor: ["it ", (x) => x.other, 3, 24] };
+  const OWN = { tide: ["the other way", (x) => x.beat.only("frame"), 7 / 2, 28], iron: ["the other way", (x) => x.beat.only("kick"), 7 / 4, 28], night: ["the other way", (x) => x.beat.only("kick"), 3, 24],  razor: ["it ", (x) => x.other, 3, 24] };
   /** Whether a line is the same so many beats later. */
   const round = (line, long, till) => { const all = new Set(line.events.map((e) => String(e.at))), from = line.events.filter((e) => e.at.plus(long) < till); return from.length > 2 && from.every((e) => all.has(String(e.at.plus(long)))); };
   const faults = [], seen = {};
   for (const song of SONGS) {
+    if (song.kind === "clock") { const { twin, mallets } = song.sections[at(song, "the other way")], off = (from) => twin.slice(from, from + 1).events.filter((e, i) => e.degree !== mallets.slice(from, from + 1).events[i].degree).length; seen.clock = 1; if (off(30) || off(31) || ![4, 9, 14, 19, 24].some(off)) faults.push(`${song.n}, clock`); continue; }
     const [name, who, long, till] = OWN[song.kind], x = song.sections.find((s) => (name === "it " ? /^it .*; it /.test(s.name) : s.name.startsWith(name)));
     seen[song.kind] = (seen[song.kind] ?? 0) + 1;
     if (!round(who(x), long, till)) faults.push(`${song.n}, ${song.kind}`);
@@ -222,4 +223,12 @@ test("a drummer puts in a word where the tune leaves him room, and a seed is mad
   assert.ok(all.len.is(32) && lead.at.plus(lead.dur).is(29) && all.events.at(-1).chord[0] === 1);
   assert.deepEqual(unsaid(tune).events.at(-1).degree, 7);
   assert.equal(unsaid(tune.up(1)).events.length, tune.events.length);
+});
+
+test("a second line keeps out of the way of the first and of the chords, and a low one goes with them", () => {
+  const over = chords`V7(#7) | i`, moved = beside(notes`8:4 | 4:4`, notes`5:4 | 1:4`, over, "minor").events.map((e) => e.degree);
+  // (The first step lies a semitone over what the chord has raised; the fourth beside nobody.)
+  assert.deepEqual(moved, [7, 4]);
+  assert.deepEqual(stepped(notes`^1:4`, chords`i VI`).take(4).events.map((e) => [Number(e.at), Number(e.dur)]), [[0, 2], [2, 2]]);
+  assert.ok(!leadsHome(chords`v(#5#7)`.events[0]) && leadsHome(chords`V7(#7)`.events[0]));
 });
