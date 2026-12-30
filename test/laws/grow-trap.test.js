@@ -5,8 +5,8 @@ import { hits, notes } from "../../music/phrase.js";
 import { made, spelled, unlike } from "../../music/grow.js";
 import { random } from "../../music/random.js";
 import { perform, readKey, write } from "../../music/song.js";
-import { JUDGES, RULES, TRAP, quoting, rubs, together } from "../../music/trap.js";
-import trap, { life } from "../../songs/trap.js";
+import { JUDGES, RULES, TRAP, carried, crossed, dissolved, filled, quoting, rubs, together } from "../../music/trap.js";
+import trap, { arc, life } from "../../songs/trap.js";
 
 const LIVES = Array.from({ length: 100 }, (_, i) => life(random(`trap/${i + 1}`).fork("life")));
 const WHO = ["tune", "low", "hats", "talk", "way"], { scale } = readKey("c minor");
@@ -130,5 +130,108 @@ test("the tune and what it was on the other side are heard together, and it is m
     return both ? bad / both : 0;
   });
   assert.ok(mean(clash) < 0.01, `${mean(clash)}`);
-  for (let n = 1; n <= 100; n++) assert.equal(perform(write(trap, `trap/${n}`)).sections.filter((x) => x.name === "both").length, 1);
+});
+
+// ---- What is kept back, and given ----
+const SONGS = LIVES.slice(0, 60).map(({ k, kind }, i) => {
+  const n = i + 1, score = perform(write(trap, `trap/${n}`)), great = score.sections.find((x) => x.name === "all of it");
+  return { n, kind, score, great, tonic: readKey(score.key).tonic, ...arc(random(`trap/${n}`).fork("arc"), k) };
+});
+const by = (score, who) => score.events.filter((e) => e.p === score.players.indexOf(who));
+const inside = (x, all) => all.filter((e) => e.f >= x.f && e.f < x.f + x.n);
+/** The beat of its section an event is at. */
+const beat = (x, e) => ((e.f - x.f) * 4 * x.bars) / x.n;
+/** How each line of four bars of the tune ends, if anything is said in its last bar. */
+const endings = (score, sections) => sections.flatMap((x) => Array.from({ length: Math.floor(x.bars / 4) }, (_, i) => inside(x, by(score, "hook")).filter((e) => beat(x, e) >= 16 * i + 11.9 && beat(x, e) < 16 * i + 15.9).at(-1)).filter(Boolean));
+/** Where one hears what a song keeps back, by what that is, in some of its sections. */
+const HEARD = {
+  sub: (score, sections) => sections.flatMap((x) => [...inside(x, by(score, "low")).filter((e) => e.midi + Math.min(0, e.bend ?? 0) < 36), ...inside(x, by(score, "drums")).filter((e) => e.hit === "kick" && (e.rate ?? 1) < 1.5), ...inside(x, by(score, "air")).filter((e) => e.hit === "boom")]),
+  hats: (score, sections) => sections.flatMap((x) => inside(x, by(score, "drums")).filter((e) => ["hat", "open"].includes(e.hit))),
+  clap: (score, sections) => sections.flatMap((x) => inside(x, by(score, "drums")).filter((e) => e.hit === "clap")),
+  last: (score, sections, tonic) => endings(score, sections).filter((e) => (e.midi - tonic) % 12 === 0),
+};
+
+test("what a song keeps back is not there before its greatest place, and is there from its first bar on", () => {
+  const kept = new Set();
+  for (const { n, keeps, score, great, tonic } of SONGS) for (const what of keeps) {
+    kept.add(what);
+    const before = score.sections.filter((x) => x.f < great.f), early = HEARD[what](score, before, tonic), given = HEARD[what](score, [great], tonic);
+    assert.equal(early.length, 0, `song ${n}: ${what} at ${early.map((e) => (e.f / score.rate).toFixed(1)).slice(0, 5)} s, and it is kept until ${(great.f / score.rate).toFixed(1)}`);
+    assert.ok(given.length && given[0].f < great.f + (what === "last" ? 0.5 : 0.13) * great.n, `song ${n}: ${what} is not given`);
+    // (Let one of them slip, and the law hears it.)
+    const slip = what === "last" ? { ...score, events: score.events.map((e) => (e.p === score.players.indexOf("hook") ? { ...e, midi: tonic + 60 } : e)) } : { ...score, events: [...score.events, { ...given[0], f: before[1].f + 100 }] };
+    assert.ok(HEARD[what](slip, before, tonic).length, `song ${n}: ${what} slips by`);
+  }
+  assert.deepEqual([...kept].sort(), Object.keys(HEARD).sort());
+});
+
+test("the tune has one highest place, in the second half of the greatest scene", () => {
+  for (const { n, score, great } of SONGS) {
+    const top = (x) => Math.max(0, ...inside(x, by(score, "hook")).map((e) => e.midi)), high = top(great), first = inside(great, by(score, "hook")).find((e) => e.midi === high);
+    for (const x of score.sections.filter((x) => x.f < great.f)) assert.ok(top(x) < high, `song ${n}: "${x.name}" is as high`);
+    assert.ok(beat(great, first) > 15.9, `song ${n}: at beat ${beat(great, first)}`);
+  }
+});
+
+test("before it there is a bar in which nobody begins anything for three beats", () => {
+  for (const { n, score, great } of SONGS) {
+    const still = score.sections[score.sections.indexOf(great) - 1];
+    assert.deepEqual(inside(still, score.events).filter((e) => beat(still, e) < 2.9).map((e) => score.players[e.p]), [], `song ${n}`);
+    assert.ok(still.n / score.rate > 1.4, `song ${n}`);
+  }
+});
+
+test("the three notes are heard whole in the first twenty seconds, alone or nearly", () => {
+  for (const { n, score } of SONGS) {
+    const [first] = score.sections, who = new Set(inside(first, score.events).map((e) => score.players[e.p]));
+    assert.ok((first.f + first.n) / score.rate < 20, `song ${n}`);
+    assert.ok(new Set(inside(first, by(score, "hook")).map((e) => e.midi)).size >= 3, `song ${n}`);
+    for (const x of who) assert.ok(["hook", "bed", "tape"].includes(x), `song ${n}: ${x}`);
+  }
+});
+
+test("all of them never play for more than sixteen bars, and a verse is bare", () => {
+  for (const { n, score, great } of SONGS) {
+    let bars = 0;
+    for (const x of score.sections) {
+      const all = ["hook", "low", "bed"].every((who) => inside(x, by(score, who)).length) && ["hat", "clap"].every((hit) => inside(x, by(score, "drums")).some((e) => e.hit === hit)) && inside(x, by(score, "low")).some((e) => e.midi < 36);
+      bars = all ? bars + x.bars : 0;
+      assert.ok(bars <= 16, `song ${n}: ${bars} bars by "${x.name}"`);
+      const many = (y) => inside(y, score.events).filter((e) => score.players[e.p] !== "tape").length / y.bars;
+      if (x.name === "verse") assert.ok(many(x) < 0.7 * many(great), `song ${n}: ${many(x)} a bar in a verse, ${many(great)} in the greatest scene`);
+    }
+  }
+});
+
+test("there is one place where the beat is another: the triplets become its sixteenths, or it is twice as long", () => {
+  for (const { n, score } of SONGS) {
+    const at = score.sections.findIndex((x) => x.name === "other side" || x.name === "half as fast"), x = score.sections[at], drums = by(score, "drums");
+    assert.ok(at > 0, `song ${n}`);
+    if (x.name === "half as fast") { assert.deepEqual(inside(x, drums).filter((e) => e.hit === "clap").map((e) => Math.round(beat(x, e))), [4, 12, 20, 28], `song ${n}`); continue; }
+    if (write(trap, `trap/${n}`).swing > 0.5) continue;
+    const hats = drums.filter((e) => e.hit === "hat"), i = hats.findIndex((e) => e.f >= x.f), gaps = hats.slice(i - 6, i + 7).map((e, k, all) => (k ? e.f - all[k - 1].f : 0)).slice(1);
+    for (const gap of gaps) assert.ok(Math.abs(gap - gaps[0]) < 4, `song ${n}: ${gaps}`);
+  }
+});
+
+test("at the end the tune goes from hand to hand, one note at a time, and the 808 has the last", () => {
+  for (const { n, score, tonic } of SONGS) {
+    const x = score.sections.at(-1), all = inside(x, score.events).filter((e) => ["hook", "other", "far", "low"].includes(score.players[e.p]));
+    assert.equal(new Set(all.map((e) => e.p)).size, 4, `song ${n}`);
+    assert.equal(score.players[all.at(-1).p], "low", `song ${n}`);
+    assert.equal((all.at(-1).midi - tonic) % 12, 0, `song ${n}`);
+    all.slice(1).forEach((e, i) => assert.ok(beat(x, e) - beat(x, all[i]) > 0.1, `song ${n}: two at beat ${beat(x, e)}`));
+  }
+});
+
+test("a leap is filled, a line is taken apart, hats cross the bar and come home, an 808 thinks in twos", () => {
+  const said = (x) => x.events.map((e) => `${e.at}=${e.degree ?? e.hit}`).join(" ");
+  assert.equal(said(filled(notes`1:1 5:1 4:2`, 3)), "0=1 1/2=2 2/3=3 5/6=4 1=5 2=4");
+  assert.equal(said(filled(notes`1:1 -:1 5:2`, 3)), "0=1 2=5");
+  assert.equal(said(dissolved(notes`1:1 2:1 3:2`.loop(16), 16)), "0=1 1=2 2=3 4=1 5=2 8=1");
+  const hats = crossed(hits({ hat: "x-x-x-x-" }).loop(16));
+  assert.deepEqual(hats.take(12).events.map((e) => Number(e.at)), Array.from({ length: 8 }, (_, i) => [1.5 * i, 1.5 * i + 0.5]).flat());
+  assert.deepEqual(hats.skip(12).events.map((e) => Number(e.at)), [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
+  const low = carried(notes`1:3! 1:1 | 1:2! 5:2 | 1:4! | 1:4!`);
+  assert.deepEqual(low.events.map((e) => [Number(e.at), Number(e.dur)]), [[0, 3], [3, 3], [6, 2], [8, 8]]);
 });

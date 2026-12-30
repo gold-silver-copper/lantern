@@ -15,7 +15,7 @@
 import { best } from "./compose.js";
 import { holes } from "./club.js";
 import { LEADS, MOVES, joined, made, rewritten, size, undone, unlike } from "./grow.js";
-import { Phrase, noted, notes, onto, rest } from "./phrase.js";
+import { Phrase, join, noted, notes, onto, rest } from "./phrase.js";
 import { lived, ownRules } from "./rules.js";
 import { mod, q } from "./time.js";
 
@@ -347,6 +347,49 @@ export function band(rand, { env: seeds, voices, about, leans = {} }) {
     }
   }
   return { now, habits, turn, home, grow(much, some = who) { for (const x of some) step(x, much); } };
+}
+
+// ---- What a song keeps back, and gives ----
+
+/** Every line of four bars through `f`. */
+const lines = (x, f) => join(x.bars(16).map(f));
+/** No note over `cap`: what would be is an octave lower. */
+export const under = (x, cap) => x.map((e) => (e.degree > cap ? { ...e, degree: e.degree - 7 * Math.ceil((e.degree - cap) / 7) } : e));
+/** A line whose last note does not come home: it hangs a step under it. */
+export const unsaid = (x) => lines(x, (line) => each(line, 4, (own) => last(own, (e) => (mod(e.degree - 1, 7) === 0 ? { ...e, degree: e.degree - 1 } : e))));
+/** It comes home, not over `cap`, and stays. */
+export const resolved = (x, cap) => lines(x, (line) => {
+  const home = (e) => { const degree = onto(e.degree, [1]); return { ...e, degree: degree > cap ? degree - 7 : degree, dur: q(16).minus(e.at) }; };
+  // (Who had fallen silent by then says that one word.)
+  return barred(line)[3].length ? each(line, 4, (own) => last(own, home)) : line.and([home({ ...line.events.at(-1), at: q(12) })]);
+});
+/** Where it leapt, `leap` steps or more, all that lies between is said at last; in the first and the third bar. */
+export const filled = (x, leap) => each(x, 13, (own) => own.flatMap((e, i) => {
+  const far = (own[i + 1]?.degree ?? e.degree) - e.degree, many = Math.abs(far) - 1, half = e.dur.over(2);
+  if (many + 1 < leap || !e.at.plus(e.dur).is(own[i + 1].at) || half / many < 1 / 12) return [e];
+  return [{ ...e, dur: half }, ...Array.from({ length: many }, (_, k) => ({ ...e, at: e.at.plus(half).plus(half.times(k).over(many)), dur: half.over(many), degree: e.degree + Math.sign(far) * (k + 1), vel: 0.6 }))];
+}));
+/** In its third bar the longest note goes where none has been, over `cap`, on the chord of that bar. */
+export const risen = (x, cap, way) => each(x, 3, (own) => {
+  const top = own.reduce((a, e) => (e.dur > a.dur ? e : a)), root = way.events[2].degree;
+  return own.map((e) => (e === top ? { ...e, degree: onto(cap + 2, [root, root + 2, root + 4], 1), vel: 1 } : e));
+});
+/** A line taken apart in `beats` (16 or 32): a half of it, its one bar, two beats of that, one note, and nothing. */
+export function dissolved(x, beats) {
+  const bar = x.take(4), word = x.take(2).lasting(4), note = new Phrase(bar.events.slice(0, 1), 4);
+  return beats > 16 ? join(x.take(8), bar, bar, word, word, note, rest(4)) : join(bar, word, note, rest(4));
+}
+/** Hats in three against four: a beat of a line and half a beat of nothing, on across the bar lines; the fourth bar is as it was, and at home. */
+export const crossed = (x) => join((x.bars(1).find((beat) => beat.events.length) ?? x.take(1)).lasting(3 / 2).loop(12).map((e) => ({ ...e, vel: Math.min(1, e.vel * (e.at % 1.5 === 0 ? 1.3 : 0.8)) })), x.skip(12));
+/** An 808 that thinks in two bars: every other bar is held into, not struck anew. */
+export function carried(x) {
+  const left = x.filter((e) => e.at % 8 !== 4);
+  return left.map((e, i, all) => { const next = all[i + 1]?.at ?? x.len, over = q(4 * Math.floor(e.at / 4) + 4); return Math.floor(e.at / 4) % 2 === 0 && e.at.plus(e.dur).is(over) && next > over ? { ...e, dur: next.minus(e.at) } : e; });
+}
+/** A line that goes from hand to hand, a new one in the middle of every bar: a line for each of `who`; its last note apart. */
+export function handed(x, who) {
+  const whose = new Map(barred(x).flatMap((own, b) => own.map((e, i) => [e, who[(b + (2 * i >= own.length ? 1 : 0)) % who.length]]))), end = x.events.at(-1);
+  return { lines: Object.fromEntries(who.map((name) => [name, x.filter((e) => e !== end && whose.get(e) === name)])), end };
 }
 
 // ---- What quotes ----
