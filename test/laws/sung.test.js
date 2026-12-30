@@ -267,3 +267,25 @@ test("the folds' pulse has the slope it is said to have", () => {
     if (SHAPES[k] <= 1.8) assert.ok(Math.abs(20 * Math.log10(at(1) / at(2)) - (11.1 * SHAPES[k] - 7.6)) < 1.2);
   });
 });
+
+test("whoever breathes or whispers keeps an even level over midi 48 to 76", () => {
+  const sweep = (of, more = {}) => {
+    const levels = [];
+    for (let midi = 48; midi <= 76; midi += 2) {
+      const [x] = plays(of, [[0, 1, midi, { vel: 0.75, ...more }]], 1.1);
+      levels.push(20 * Math.log10(rms(x, 0.3, 0.95) + 1e-12));
+    }
+    return levels;
+  };
+  for (const [name, of, more] of [
+    ["witch", witch(), {}],
+    ["witch i", witch({ vowel: "i" }), {}],
+    ["witch voiced", witch({ voiced: 0.6 }), {}],
+    ["alto air", singer("alto", { vibrato: 0 }), asked("air", 1)],
+    ["alto whisper", singer("alto", { vibrato: 0 }), { tone: "whisper" }],
+  ]) {
+    const dbs = sweep(of, more);
+    for (let i = 1; i < dbs.length; i++) assert.ok(Math.abs(dbs[i] - dbs[i - 1]) <= 6, `${name}: jump ${(dbs[i] - dbs[i - 1]).toFixed(1)} dB into midi ${48 + 2 * i}`);
+    assert.ok(Math.max(...dbs) - Math.min(...dbs) <= 8, `${name}: spread ${(Math.max(...dbs) - Math.min(...dbs)).toFixed(1)} dB`);
+  }
+});

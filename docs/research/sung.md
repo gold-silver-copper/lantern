@@ -18,6 +18,9 @@ zenodo.org/records/1193957, CC BY 4.0), the shriek and the growl to EMVD (CC BY
 - **D. Klatt (1980), Software for a cascade/parallel formant synthesizer**, JASA 67. [PDF](https://www.fon.hum.uva.nl/david/ma_ssp/doc/Klatt-1980-JAS000971.pdf).
   Tables of where formants aim for each English vowel and consonant, how wide they are, and how each burst and hiss is spread; a nasal is best made by its murmur and by the vowel beside it being nasal too; noise in v and z comes and goes with the folds.
   *Not used yet:* our consonants aim where we guessed; tried with his numbers, they came nearer to sung words by a first measure, but were never proved.
+- **D. H. Klatt, L. C. Klatt (1990), Analysis, synthesis, and perception of voice quality variations among female and male talkers**, JASA 87.
+  Open-glottis tracheal coupling in breathy and whispered voice widens B1 toward 400 Hz (and higher formant bandwidths), steepens spectral tilt by 15–20 dB at 3 kHz (open quotient ~75%), and suppresses upper-formant ringing.
+  *Used:* breathiness-scaled formant bandwidth widening (`WIDE_OPEN`), steeper LF `Rd`, collar suppression, disabled `R1:f0` tuning in whisper, and separate voiced/noise live RMS leveling.
 - **L. Bailly, N. Henrich, X. Pelorson (2010), Vocal fold and ventricular fold vibration in period-doubling phonation**, JASA 127. [hal-00481069](https://hal.science/hal-00481069).
   Filmed at 2000 frames a second: in a growl like Tuvan or Tibetan low voices the false folds meet once in two pulses, out of step with the true ones, and the pitch heard is theirs, an octave down.
   *Used:* see the next.

@@ -132,6 +132,8 @@ const CONSONANTS = {
 };
 /** Where a shut mouth rings that only hums: rounder than an m on its way to a vowel. */
 const HUM = [250, 1000, 2200];
+/** Extra formant bandwidth (Hz) when the glottis stays open in breathy or whispered voice (Klatt and Klatt 1990). */
+const WIDE_OPEN = [260, 110, 220, 260, 160];
 /** What a shut mouth does when it opens. */
 const lets = ({ shut, back, at, q, puff }) => ({ back, voice: puff ? 0 : 1, breath: puff ? 0.7 : 0, burst: shut, at, q, quick: 0.012 });
 
@@ -235,7 +237,7 @@ function person(rate, joins, how) {
   // golden cut of who he is: people who stand together never crowd on one side, as they do when it is drawn.)
   const place = 2.6 * (2 * ((id * 0.618034) % 1) - 1), lazy = drawn(32, 3, 14), other = mouth["aeiou"[Math.floor(5 * own(id, 31))]];
   const strays = (which) => 1 + 0.06 * how.spread * (own(id, which) - 0.5);
-  const rings = Array.from({ length: 5 }, (_, k) => ({ shift: strays(10 + k) / (how.size * strays(1)), wide: mouth.wide[k], aim: 0, f: 0, to: 0, g: 0, b: 0, c: 0, y1: 0, y2: 0 }));
+  const rings = Array.from({ length: 5 }, (_, k) => ({ shift: strays(10 + k) / (how.size * strays(1)), wide: mouth.wide[k], aim: 0, f: 0, to: 0, at: 0, w: 0, g: 0, b: 0, c: 0, y1: 0, y2: 0 }));
   const collar = new Biquad(rate, "peak", 3000, 1.4), nasal = new Biquad(rate, "peak", 900, 1.6), hiss = new Svf(rate);
   // (Each scream has its own false-fold rate, epilarynx collar and jet turbulence band.)
   const flapRate = throat ? how.flaps * drawn(41, 0.86, 0.28) : how.flaps;
@@ -250,7 +252,7 @@ function person(rate, joins, how) {
   // Frames: since it began, that it has left, until he begins, until the next look.
   let t = 0, left = 0, wait = 0, look = 0;
   // What the mouth will do, is asked to do, and does; how loud its vowel makes it.
-  let plan = [], want = SOUND, even = 1;
+  let plan = [], want = SOUND, even = 1, evenN = 1;
   const now = { voice: 0, breath: 0, nose: 0, hiss: 0, burst: 0 };
   // How strong he is, the breath under the folds, how far they have caught, how loud they are to be, and how many times as loud he was asked to be.
   let strength = 0, press = 0, caught = 0, loud = 0, push = 1;
@@ -268,6 +270,8 @@ function person(rate, joins, how) {
   let live = 1, spent = 0, crack = 0, jump = 0, gain = 1, peak = 0;
 
   const follows = (e) => busy && Math.abs(last.f + last.n - e.f) <= joins;
+  /** How much of the voice is breath or whisper right now, 0 to 1. */
+  const whispered = () => (ask.air > 0 ? near(note.whisper, 1, 0.4 * ask.air) : note.whisper * (1 + 0.6 * ask.air));
 
   /** What makes a vowel as loud as another on this pitch: singers even them, though not wholly. */
   function evens(vowel) {
@@ -321,7 +325,7 @@ function person(rate, joins, how) {
     }
     plan = plans(e.n / rate, said, then, { begun: joined && begun, fresh });
     speaks();
-    if (fresh) { even = want.even; for (const ring of rings) { ring.f = ring.to = ring.aim; ring.y1 = ring.y2 = 0; } }
+    if (fresh) { even = evenN = want.even; for (const ring of rings) { ring.f = ring.to = ring.aim; ring.y1 = ring.y2 = 0; } }
     last = e; begun = !!then?.[0].on.length; busy = true;
   }
 
@@ -358,7 +362,6 @@ function person(rate, joins, how) {
     press = near(press, singing ? near(first, 1, 1 - Math.exp(-(t / rate) / (slow - 0.12 * firm))) : 0, part(singing ? rise + softly * (1 - firm) : 0.055 * how.tail));
     caught = near(caught, singing ? 1 : 0, part(singing ? catches * (1.5 - 0.9 * firm) : 0.05 * how.tail));
     now.voice = near(now.voice, want.voice, soon); now.breath = near(now.breath, want.breath, soon); now.nose = near(now.nose, Math.max(want.nose, hum), want.nose < now.nose ? leaves : soon); now.hiss = near(now.hiss, singing ? want.hiss : 0, soon);
-    even = near(even, want.even, evenly);
     // Under the pitch lie a drift, an unrest, and once the note is held, the vibrato. (A breath that gives out lets it sag.)
     const heeds = 1 / (1 + cloud * lazy);
     glide.moves(seconds, stiff * heeds * heeds, 2 * moves * heeds);
@@ -375,18 +378,42 @@ function person(rate, joins, how) {
     if (!singing) semis -= 0.5 * (1 - caught);
     f0 = glide.hz * 2 ** (semis / 12);
     const strong = clamp(strength * press * live, 0, 1.15);
-    opens(strong);
+    const breathy = clamp(whispered() + 0.45 * up(ask.air), 0, 1), damp = breathy > 0 ? Math.sqrt(breathy) : 0;
+    opens(strong, breathy, damp);
     if (throat) { hp2.set(clamp(4 * f0, 600, 3200), 0.707); jetBp.set(clamp(jetAt * (1 + 0.12 * spent), 900, 7000), throat.jet[1]); }
     // Pressed harder, the folds shut faster and stay shut longer; before they catch and as they let go they only flutter.
-    const rd = clamp(mouth.folds[0] - mouth.folds[1] * strong - (how.overtone ? 0.6 : 0) + 1.6 * (1 - caught) + 0.5 * now.breath + 0.8 * ask.air - 0.4 * ask.bright - 0.5 * up(grit) + 0.8 * thin, 0.4, 2.7);
+    // In breathy or whispered voice an open glottis steepens the source tilt toward Rd 2.7 (Klatt and Klatt 1990).
+    const rd = clamp(mouth.folds[0] - mouth.folds[1] * strong - (how.overtone ? 0.6 : 0) + 1.6 * (1 - caught) + 0.5 * now.breath + 0.8 * ask.air - 0.4 * ask.bright - 0.5 * up(grit) + 0.8 * thin + (breathy > 0 ? 1.15 * damp : 0), 0.4, 2.7);
+    if (breathy > 0) {
+      // Level voiced harmonics and broadband breath separately on the live tract so leaps never jump into a formant.
+      const tilt = 1.8 + 1.8 * rd, snap = press < 0.01;
+      let allV = 0, allN = 0;
+      for (let k = 1; k <= 16 && k * f0 <= 5000; k++) {
+        let p = k ** -tilt;
+        for (let j = 0; j < 5; j++) { const { at, w } = rings[j], x = ((k * f0) / at) ** 2; p /= (1 - x) ** 2 + (x * w * w) / (at * at); }
+        allV += p;
+      }
+      for (let f = 250; f <= 4500; f *= 1.38) {
+        let p = 1;
+        for (let j = 0; j < 5; j++) { const { at, w } = rings[j], x = (f / at) ** 2; p /= (1 - x) ** 2 + (x * w * w) / (at * at); }
+        allN += p;
+      }
+      const goalV = clamp(1.6 / Math.sqrt(Math.max(allV, 1e-4)), 0.15, 2.5), goalN = clamp(4.8 / Math.sqrt(Math.max(allN, 1e-4)), 0.25, 2.5);
+      even = snap ? goalV : near(even, goalV, evenly);
+      evenN = snap ? goalN : near(evenN, goalN, evenly);
+    } else {
+      even = near(even, want.even, evenly);
+      evenN = even;
+    }
     const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
     folds.one = waves[q][reach]; folds.two = waves[q + 1][reach]; folds.part = clamp((rd - SHAPES[q]) / (SHAPES[q + 1] - SHAPES[q]), 0, 1); folds.open = 0.35 + 0.18 * rd;
     loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep)) * push * (1 - 0.35 * thin);
   }
 
   /** The mouth: it sets off gently and arrives gently. Sung high, it opens until it rings no lower than the note (Garnier and others 2010; Henrich and others 2011). */
-  function opens(strong) {
-    const goes = part(want.quick), tuned = how.tune * f0 * 0.98, slack = 1 + 0.5 * (1 - caught);
+  function opens(strong, breathy, damp) {
+    // Singers tune R1 to f0 only in loud modal singing above ~480 Hz, not when whispering or breathing (Garnier and others 2010; Henrich and others 2011).
+    const goes = part(want.quick), tuned = (breathy > 0 ? how.tune * (1 - damp) * clamp((f0 - 460) / 140, 0, 1) * clamp(strong / 0.5, 0, 1) : how.tune) * f0 * 0.98, slack = 1 + 0.5 * (1 - caught);
     const { open, bright } = ask, jaw = 1 + 0.41 * up(open), lips = 1 + 0.12 * bright;
     const astray = 0.9 * up(ask.apart) * (0.5 + 0.5 * sine(drift[1]));
     /** Where a ring lies: on the way to a vowel of his own, moved by jaw and lips, and by a jaw that shuts. */
@@ -398,19 +425,21 @@ function person(rate, joins, how) {
     for (let k = 0; k < rings.length; k++) {
       const ring = rings[k];
       let at = lies(ring, k), wide = ring.wide * slack;
-      if (k === 0) { at = Math.max(at, tuned); wide = ring.wide * (slack + 1.2 * now.nose) * (1 + lift / 700); }
+      if (k === 0) { at = Math.max(breathy > 0 ? at * (1 + 0.08 * breathy) : at, tuned); wide = ring.wide * (slack + 1.2 * now.nose) * (1 + lift / 700); }
       if (k === 1) at = Math.max(at + lift * 0.3, first + lift + 180);
+      if (breathy > 0) wide += WIDE_OPEN[k] * damp;
       if (how.overtone && k < 3) { at = k ? pick : 620; if (k) wide = 100; }
       at = Math.min(at * (1 + 0.03 * sine(drift[k & 1] + k * 0.21)), rate * 0.42);
+      ring.at = at; ring.w = wide;
       const r = Math.exp((-Math.PI * wide) / rate);
       ring.c = -r * r; ring.b = 2 * r * Math.cos((TAU * at) / rate); ring.g = 1 - ring.b - ring.c;
     }
     // (Over the folds is a narrow collar that rings by itself, the more the harder one sings: by that a voice carries.)
     if (throat) {
-      collar.set(epiAt, throat.epi[1], how.ring * near(throat.epi[2], throat.epi[3], strong) + 11 * bright);
+      collar.set(epiAt, throat.epi[1], (how.ring * near(throat.epi[2], throat.epi[3], strong) + 11 * bright) * (1 - 0.9 * damp));
     } else {
       const [at, q, softest, hardest] = mouth.collar;
-      collar.set(at * rings[3].shift, q, how.ring * near(softest, hardest, strong) + 11 * bright);
+      collar.set(at * rings[3].shift, q, (how.ring * near(softest, hardest, strong) + 11 * bright) * (1 - 0.9 * damp));
     }
   }
 
@@ -431,7 +460,7 @@ function person(rate, joins, how) {
 
   /** `n` frames of the folds and what the mouth makes of them, into `sung`. (One loop, its numbers all at hand: ring after ring took a third longer.) */
   function blows(n) {
-    const { one, two, part, open } = folds, { machine, flaps } = how, tears = how.closes || closes, whisper = ask.air > 0 ? near(note.whisper, 1, 0.4 * ask.air) : note.whisper * (1 + 0.6 * ask.air), step = f0 / rate, target = loud * now.voice, evened = even;
+    const { one, two, part, open } = folds, { machine, flaps } = how, tears = how.closes || closes, whisper = whispered(), step = f0 / rate, target = loud * now.voice, evened = evenN;
     // (It hisses less the less it is pressed, as the voice does; a whisper is all there is of it.)
     const airy = (0.03 * how.breath * (1.6 - strength) + 0.1 * now.breath + 0.035 * spent + 0.02 * (1 - caught) + 0.8 * up(ask.grit)) * (1 - whisper) + 0.12 * whisper;
     const breath = airy * press * (0.1 + 0.9 * Math.min(1, strength) ** (2.2 - 1.2 * whisper)) * push;
@@ -612,7 +641,7 @@ export const monks = ({ singers = 4, undertone = true, overtone = false, ...rest
 
 /** An old one who mostly whispers. */
 export const witch = ({ voiced = 0.25, ...rest } = {}) => cast(
-  few({ size: 0.97, whisper: 1 - voiced, old: 0.8, rough: 4, closes: 0.4, flaps: 0, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2 }), { level: -8, trim: 1.5, room: -9, echo: -14, cut: 150, ...rest });
+  few({ size: 0.97, whisper: 1 - voiced, old: 0.8, rough: 4, closes: 0.4, flaps: 0, vibrato: 0.7, scoop: 2, breath: 3, glide: 2.2, tune: 0 }), { level: -8, trim: 3.5, room: -9, echo: -14, cut: 150, ...rest });
 
 /**
  * Screams rasp before the mouth: clustered pulses (Nieto 2008), ventricular logistic gating
