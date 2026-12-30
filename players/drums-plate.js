@@ -37,6 +37,31 @@ function unrest(n, rate, hz, seed) {
   return x;
 }
 
+/** Strong vibration smears the lines. As it dies the plate's own pitches
+ * come through again. Follow the energy of each group over 15 ms; mix
+ * equal power, with the scattered share proportional to amplitude. */
+function settle(L, R, x, y, rate, g, wild, late) {
+  const step = Math.max(1, Math.round(rate * 0.001)), energy = new Float64Array(Math.ceil(x.length / step));
+  let e = 0, peak = 1e-20;
+  for (let i = 0, j = 0; i < x.length; i += step, j++) {
+    const end = Math.min(i + step, x.length);
+    let sum = 0;
+    for (let k = i; k < end; k++) sum += x[k] * x[k] + y[k] * y[k];
+    e += (sum - e) / 15;
+    energy[j] = e;
+    if (e > peak) peak = e;
+  }
+  let a = 1, b = 0;
+  for (let i = 0, j = 0; i < x.length; i += step, j++) {
+    const next = wild * Math.sqrt(Math.sqrt(energy[j] / peak)), end = Math.min(i + step, x.length);
+    const da = (Math.sqrt(1 - next * next) - a) / step, db = (next - b) / step;
+    for (let k = i; k < end; k++) {
+      a += da; b += db;
+      L[k] += x[k] * (a + b * g[k]); R[k] += y[k] * (a + b * g[k < late ? k : k - late]);
+    }
+  }
+}
+
 /** How many parts of a plate wander each by itself. */
 const PARTS = 7;
 /**
@@ -70,14 +95,13 @@ function plate(rate, d, vel, seed) {
   }
   const longest = (modes) => modes.reduce((t, m) => Math.max(t, m.t60), 0);
   const n = Math.round(Math.min(d.lasts ?? 6, longest([...lows, ...highs.flat()]) * 1.3 + 0.05) * rate), [L, R] = pair(n);
-  const b = wild * vel ** 0.4, a = Math.sqrt(1 - b * b), part = pair(n);
+  const b = wild * vel ** 0.4, part = pair(n);
   highs.forEach((some, k) => {
     if (!b) { ringing(L, R, rate, some); return; }
     const end = Math.min(n, Math.round(longest(some) * 1.35 * rate)), [x, y] = part.map((v) => v.subarray(0, end).fill(0)), g = unrest(end, rate, wide, seed + 41 + 7 * k);
     ringing(x, y, rate, some, 72);
     // (Each side hears it a moment apart.)
-    const late = 23 + 5 * k;
-    for (let i = 0; i < end; i++) { L[i] += x[i] * (a + b * g[i]); R[i] += y[i] * (a + b * g[i < late ? i : i - late]); }
+    settle(L, R, x, y, rate, g, b, 23 + 5 * k);
   });
   ringing(L, R, rate, lows);
   burst([L, R], rate, seed, { low: from, high: Math.max(from * 1.5, to * vel ** 1.2), t60, gain: gain * (0.35 + 0.65 * vel), side: 0.4 });
