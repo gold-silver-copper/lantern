@@ -178,12 +178,14 @@ async function go(name, number = 1, tab = at.tab) {
   history.replaceState(null, "", `#${name}/${number}`);
   by("number").value = number;
   by("number").disabled = by("next").disabled = !numbered(name);
-  for (const b of by("genres").children) b.setAttribute("aria-pressed", String(b.dataset.name === name));
+  for (const b of by("genres").children) { b.setAttribute("aria-pressed", String(b.dataset.name === name)); if (b.dataset.name === name) b.scrollIntoView({ block: "nearest", inline: "center" }); }
   const { inks: css, ground } = look(name);
   document.documentElement.style.setProperty("--hot", css[1]);
   document.documentElement.style.setProperty("--ground", ground[0]);
   document.documentElement.style.setProperty("--raised", ground[1]);
   score = null;
+  // (What was said was said of the song before.)
+  if (host.out) say(drafts.has(shows()) ? "Your version plays." : HINT);
   lay();
   open(shows());
   if (!numbered(name)) return;
@@ -286,7 +288,7 @@ by("number").onchange = () => {
   const n = Math.round(Number(by("number").value));
   if (n >= 1 && n <= 999999) go(at.name, n); else by("number").value = at.number;
 };
-const view = () => { const bare = document.body.classList.toggle("bare"); by("view").setAttribute("aria-pressed", String(bare)); by("view").textContent = bare ? "Show the editor" : "Hide the editor"; };
+const view = () => { const bare = document.body.classList.toggle("bare"); by("view").setAttribute("aria-pressed", String(bare)); by("view").textContent = bare ? "Show the text" : "Hide the text"; };
 by("view").onclick = view;
 by("volume").oninput = () => host.loud(Number(by("volume").value) ** 2);
 by("save").onclick = async () => {

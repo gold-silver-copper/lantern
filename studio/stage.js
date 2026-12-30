@@ -24,6 +24,10 @@ const LEAST = 3000, GOING = 15000;
 /** The most sparks there are at once. */
 const MOST = 140;
 const FONT = 'ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace';
+/** What is left free about a page, on a screen so wide. */
+const PAD = (w) => (w < 600 ? 10 : 20);
+/** How large its letters can be on so much room, each `wide` of its height. */
+const fit = (page, w, h, wide = 0.6) => Math.min(21, (w - 2 * PAD(w)) / (page.wide + 1) / wide, (h - 2 * PAD(w)) / page.lines.length / 1.5);
 /** Frames since something sounded its time: under nothing while it does. */
 export const gone = (s, frame) => frame - s.f - Math.max(s.n * 0.94, LEAST);
 
@@ -42,9 +46,11 @@ export class Stage {
   /** What sounds, and how much of the score has begun. */
   forget() { this.on = new Map(); this.begun = 0; this.heard = 0; this.sparks = []; }
 
+  /** A section's page, its long lines broken where the letters come out largest: a telephone is narrow. */
   page(i) {
-    if (!this.pages.has(i)) this.pages.set(i, page(this.score, i));
-    return this.pages.get(i);
+    const { clientWidth: w, clientHeight: h } = this.canvas, key = `${i} ${w} ${h}`;
+    if (!this.pages.has(key)) this.pages.set(key, [66, 50, 38].map((wide) => page(this.score, i, wide)).reduce((a, b) => (fit(b, w, h) > fit(a, w, h) ? b : a)));
+    return this.pages.get(key);
   }
 
   /** Keeps `on` what sounds at a frame, or has just: each by the characters that say it. */
@@ -87,11 +93,10 @@ export class Stage {
   /** The letters of a page as they are when nothing sounds. */
   paint(page, w, h, k, { light, up, head, bar }) {
     const { pen, look: { inks } } = this;
-    const pad = 20 * k;
+    const pad = PAD(w / k) * k;
     pen.font = `100px ${FONT}`;
-    const wide = pen.measureText("0").width / 100;
     // As large as the whole of it fits.
-    const size = Math.max(8 * k, Math.min(21 * k, (w - 2 * pad) / (page.wide + 1) / wide, (h - 2 * pad) / page.lines.length / 1.5));
+    const size = Math.max(8, fit(page, w / k, h / k, pen.measureText("0").width / 100)) * k;
     const at = { size, row: size * 1.5, letter: 0, x: pad, y: Math.max(pad, (h - page.lines.length * size * 1.5) / 2) + up };
     pen.font = `${size}px ${FONT}`;
     at.letter = pen.measureText("0000000000").width / 10;

@@ -177,7 +177,7 @@ try {
   const first = await showing((x) => x.includes('seed: "breakcore/3"'));
   check("one that has shows it", await there());
   await turn("rules");
-  const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): ".*",$/m.exec(rules ?? "");
+  const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): (?:".*"|'.*'),$/m.exec(rules ?? "");
   check("how it went is told, and by which rules", rules && used && rules.includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
   if (quick) await f.picture("out/rules.png", 1600, 900);
   let was = await state();
@@ -202,10 +202,38 @@ try {
   check("another song in the address is gone to", await showing((x) => x.includes('seed: "thall/7"')));
   if (quick) { await f.run(() => { document.getElementById("editor").scrollTop = 0; }); await f.picture("out/song.png", 1600, 900); }
 
+  // ---- On a telephone ----
+  if (quick) {
+    await f.run(() => { lantern.go("black-metal", 3, "song"); });
+    await showing((x) => x.includes('seed: "black-metal/3"'));
+    check("another song is not told what was said of the one before", !/own text/.test((await state()).say), (await state()).say);
+    for (const tab of ["song", "rules", "genre"]) {
+      await f.picture(`out/phone-${tab}.png`, 375, 740);
+      await turn(tab); await wait(400);
+      await f.picture(`out/phone-${tab}.png`, 375, 740);
+      const seen = await f.run(() => {
+        const box = (x) => x.getBoundingClientRect(), tabs = [...document.getElementById("tabs").children].filter((b) => !b.hidden).map(box), editor = document.getElementById("editor"), code = document.getElementById("code"), shown = document.getElementById("shown");
+        return { tabs: tabs.map((b) => [Math.round(b.left), Math.round(b.right), Math.round(b.height)]), page: document.documentElement.scrollWidth, over: editor.scrollWidth - editor.clientWidth, high: Math.round(box(editor).height), apart: code.scrollHeight - shown.offsetHeight, buttons: [...document.querySelectorAll("button")].map(box).filter((b) => b.width && b.height < 43).length, low: Math.round(box(document.querySelector("main")).bottom) };
+      });
+      check(`${tab}: on a telephone all of it is there`, seen.tabs.length === 3 && seen.tabs.every(([a, b, high]) => a >= 0 && b <= 375 && high >= 43) && seen.page <= 375 && seen.over <= 1 && seen.high >= 180 && Math.abs(seen.apart) <= 2 && !seen.buttons && seen.low <= 740, JSON.stringify(seen));
+    }
+    await f.run(() => document.getElementById("view").click()); await wait(300);
+    await f.picture("out/phone-bare.png", 375, 740);
+    await f.run(() => document.getElementById("view").click());
+    // (A song of many sections, at every width somebody may have.)
+    await f.run(() => { lantern.go("breakcore", 3, "song"); });
+    await showing((x) => x.includes('seed: "breakcore/3"'));
+    for (const wide of [320, 768, 1024, 1280, 1600]) {
+      await f.picture(`out/wide-${wide}.png`, wide, 800);
+      const seen = await f.run(() => ({ page: document.documentElement.scrollWidth, out: [...document.querySelectorAll(".deck button, #tabs button, #say")].map((b) => b.getBoundingClientRect()).filter((b) => b.width && (b.left < 0 || b.right > innerWidth + 1)).length }));
+      check(`nothing hangs over the edge at ${wide}`, seen.page <= wide && !seen.out, JSON.stringify(seen));
+    }
+  }
+
   const wavs = await f.run(async () => { const t = performance.now(); const { chunks, score } = await lantern.host.whole("trap", await (await fetch("songs/trap.js")).text(), "trap/2"); return { frames: chunks.reduce((n, [l]) => n + l.length, 0), want: score.frames, ms: performance.now() - t }; });
   check("a song is saved whole", wavs.frames === wavs.want, `${(wavs.want / 48000).toFixed(0)} s of music in ${(wavs.ms / 1000).toFixed(1)} s, another playing`);
   check("the page has nothing to complain of", !f.log.some((l) => l.startsWith("error") && !/Content-Security|NetworkError|WebSocket|can’t establish/.test(l)), f.log.filter((l) => l.startsWith("error")).slice(0, 3).join(" | "));
-  if (!quick) { await f.picture("out/wide.png"); await f.picture("out/phone.png", 390, 844); }
+  if (!quick) await f.picture("out/wide.png");
 } catch (e) { failed++; console.log(`FAILS  ${e.stack}`); console.log(f.log.slice(-5).join("\n")); }
 await f.close();
 server.close();
