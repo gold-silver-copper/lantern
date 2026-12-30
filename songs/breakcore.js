@@ -34,9 +34,19 @@ const torn = () => lead({ shape: "square", drive: 3, voices: 1, octave: 1, open:
 const chop = (rhythm, length = 0.8) => (way) => way.struck(rhythm).map((e) => ({ ...e, dur: q(length) }));
 const held = (way) => way;
 
+// The electric piano rings on into the next square note even after its damper falls.
+function offKeys(way, tune, key) {
+  return chop("x--x--x---x--x--", 0.4)(way.loop(tune.len)).map((e) => {
+    const next = tune.events.findLast((t) => t.dur >= 0.75 && t.at < e.at + 0.75 && t.at.plus(t.dur) > e.at);
+    if (!next) return e;
+    const note = pitch(key, next.degree, 4);
+    return { ...e, chord: e.chord.filter((d) => ![1, 11].includes(Math.abs(pitch(key, d, 4) - note) % 12)) };
+  });
+}
+
 /** `splice` marks eighths of the first four bars, `!` a snare from this very break. `likes` are habits the knife brings with it and keeps. */
 export const CHARACTERS = [
-  { name: "last tram", kind: "melodic", bpm: [148, 153], kits: ["wood", "room"], worn: 0.48, room: 0.36, route: "guest home grow duet | grow worse guest? all home",
+  { name: "last tram", kind: "melodic", bpm: [148, 153], kits: ["wood", "room"], worn: 0.48, room: 0.36, route: "sitIn home grow duet | grow worse guest? all home",
     keys: ["dorian", "minor"], says: "sung", guests: ["after hours"], ways: [chords`iv7 | VII | III7 VI | i`, chords`i7 | iv7 | VII III | VI`],
     tune: epiano({ level: -1 }), bed: vibraphone({ level: -7 }), play: chop("---x------x---x-", 0.5), low: contrabass({ level: -3 }), feet: pizz(notes`^1:1 ^3:1/2 ^5:1/2 ^1':1 ^5:1 | ^1:1 -:1/2 ^5:1/2 ^3:1 ^5,:1`),
     splice: { 7: "!3", 15: "h<" }, likes: ["comes late", "takes the other's rhythm"] },
@@ -44,7 +54,7 @@ export const CHARACTERS = [
     keys: ["phrygian", "hijaz"], says: "quick", guests: ["metal", "a rave next door"], ways: [chords`i | II i | i | VII II`, chords`i | VI | II | i v`],
     tune: bell("dark", { level: 0 }), bed: stab("hoover", { level: -5, release: 0.008, room: -21, echo: -26 }), play: chop("x-----x-x-----x-", 0.4), low: torn(), feet: notes`-:1/2 ^1:1/2 -:1/2 ^1':1/2 -:1/2 ^1:1/2 ^5,:1/2 ^1:1/2`, kick: "X---X---X---X-xx", fillKicks: true,
     splice: { 1: "a3", 4: "!6/", 7: "G#", 12: "A", 14: "!8" }, likes: ["rolls", "rolls uphill"] },
-  { name: "undertow", kind: "ragga", bpm: [89, 96], kits: ["dusty", "dub"], worn: 0.86, room: 0.29, route: "crawl home grow | double guest crawl? double worse all",
+  { name: "undertow", kind: "ragga", bpm: [89, 96], kits: ["dusty", "dub"], worn: 0.86, room: 0.29, route: "crawl undertow grow | double guest crawl? double worse all",
     keys: ["minor", "dorian"], says: "holes", guests: ["dub"], ways: [chords`i | i | iv | VII`, chords`i | VII | VI | VII`],
     tune: voice("eh", { level: -3, echo: -10 }), bed: stab("organ", { level: -6, echo: -9 }), play: chop("--x-------x---x-", 0.35), low: sub808({ level: -6, drive: 1.6, ring: 3 }), feet: notes`-:2 ^1:3/2~ ^5:1/2 | -:3/2 ^1:1/2 ^1:2`,
     splice: { 2: "!", 5: "f#", 6: "!4", 13: "!6/" }, likes: ["holds its breath", "hurries"] },
@@ -54,7 +64,7 @@ export const CHARACTERS = [
     low: contrabass({ level: -3 }), feet: long`^1:3 ^5,:2 ^1:2`, splice: { 5: "!3", 10: "!4", 12: "N", 13: "!6" }, likes: ["says it again", "learns its own mistake"] },
   { name: "extra life", kind: "sugar", bpm: [199, 207], kits: ["machine", "break"], worn: 0.1, room: 0.07, route: "blip home trade dial rush | all trade rush worse guest blip",
     keys: ["lydian", "major"], says: "quick", guests: ["a square", "a polka"], ways: [chords`I V | vi IV | iii | V`, chords`IV V | iii vi | ii | V`],
-    tune: square(-3), bed: epiano({ level: -6 }), play: chop("x--x--x---x--x--", 0.4), other: square(-10), beside: (w) => w.arp(1 / 4, [0, 2, 1, 3]).short(0.6), low: torn(), feet: notes`^1:1/2 ^1':1/2 ^5:1/2 ^1':1/2`,
+    tune: square(-3), bed: epiano({ level: -6 }), play: offKeys, other: square(-10), beside: (w) => w.arp(1 / 4, [0, 2, 1, 3]).short(0.6), low: torn(), feet: notes`^1:1/2 ^1':1/2 ^5:1/2 ^1':1/2`,
     splice: { 0: "A^", 3: "!4^", 5: "a", 7: "!4v", 11: "D" }, likes: ["stutters", "jumps"] },
   { name: "postcard", kind: "melodic", bpm: [166, 172], kits: ["break", "studio"], worn: 0.54, room: 0.24, route: "home verse chorus verse chorus | guest verse chorus? worse all chorus",
     keys: ["major", "minor"], says: "sung", guests: ["a waltz, suddenly", "evensong"], ways: [chords`VI | VII | v | i`, chords`IV | V | iii | vi`],
@@ -193,7 +203,7 @@ export default function breakcore(rand) {
     let n = 0;
     const band = (i, t = Math.ceil(i / 2)) => {
       const over = overs[t], tune = sung[t];
-      return { over, bed: k.play(over), tune, low: lows[Math.ceil(i / 3)].line, drums: cuts[i], ...(stomp && { stomp }), ...(k.other && { other: k.beside(over, tune) }) };
+      return { over, bed: k.play(over, tune, scale), tune, low: lows[Math.ceil(i / 3)].line, drums: cuts[i], ...(stomp && { stomp }), ...(k.other && { other: k.beside(over, tune) }) };
     };
     const part = (scene, i, of) => ({ ...lines(scene, (line) => line.loop(span).slice(i * span / of, (i + 1) * span / of)), bars: U / of });
     const grown = () => {
@@ -237,6 +247,8 @@ export default function breakcore(rand) {
         return { ...band(n, 0), name: "all of it", heat: 1, [one.stays]: stays, drums: byTurns(cuts[n].loop(span), cuts[0], M) };
       },
       // Places for one particular band.
+      sitIn: () => ({ ...visitor(), drums: join(rest(span / 2), cuts[0].loud(0.85)) }),
+      undertow: () => ({ ...scenes.home(), drums: cuts[0].fast(2).pitch(12) }),
       breath: () => ({ name: "out of breath", bars: 4, heat: 0.36, tune: theme.skip(16).short(0.6) }),
       idle: () => ({ name: "idling", bars: 4, heat: 0.34, drums: cut(loop, `av . .. .. ${snares[0]}v . av . .. .. ${snares[0]}3v .`).loud(0.75) }),
       duet: () => ({ heat: 0.54, tune: theme, low: lows[0].line, horn: swung(theme).late(2).take(span) }),
