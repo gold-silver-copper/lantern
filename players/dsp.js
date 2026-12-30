@@ -278,15 +278,26 @@ export function asks(gesture, x) {
   return last ? points[i] + (points[i + 1] - points[i]) * (at - i) : points[0];
 }
 
+/** What a strip that gives way under a corner asks for, `{ by, under, much }`; nothing, if its `duck` is a number. */
+export function yields(duck) {
+  if (typeof duck === "number") return null;
+  const { by, under, much } = duck ?? {};
+  if (typeof by !== "string" || !(under >= 20 && under <= 1000) || !(much >= 0 && much <= 1)) throw new RangeError(`a strip gives way by a number or by { by: "kick", under: 20 to 1000, much: 0 to 1 }, not by ${JSON.stringify(duck)}`);
+  return duck;
+}
+
 /**
  * A player: how its strip stands (`level` in dB, alike for all: `trim` is what
- * makes them so), and `make({ rate, bpm, clock })`, which gives
+ * makes them so; `duck` is how far all of it gives way to all the drums, or
+ * `{ by: "kick", under: 120, much: 0.6 }`: only what lies under so many Hz, and
+ * only to that stroke in the score), and `make({ rate, bpm, clock })`, which gives
  * `{ note(event), run(L, R, from, to) }`. A song may bring one of its own. `can` is
  * what it can be asked for, each with what that does: gestures by name, and `tone`,
  * the words a note may say. Nothing else may be asked of it.
  */
 export function player(make, strip = {}, can) {
   const { level = 0, pan = 0, room = -60, echo = -60, duck = 0, cut = 20, octave = 4, loose = 0, rings = false, drums = false, press = 0, trim = 0 } = strip;
+  yields(duck);
   return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums, press, trim, can });
 }
 
