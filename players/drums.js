@@ -4,7 +4,7 @@
 // costs next to nothing. The room they all stand in is played live. A tape is
 // a whole beat by a kit, through a tired compressor.
 
-import { Noise, Room, Svf, asks, chosen, clamp, keep, player, sine, soft } from "./dsp.js";
+import { Floor, Noise, Room, Svf, asks, chosen, clamp, keep, player, sine, soft } from "./dsp.js";
 import { KITS } from "./drums-kits.js";
 import { between, dice, pair, trimmed } from "./drums-ring.js";
 
@@ -127,19 +127,15 @@ class Playing {
   stop(rate, s) { this.leaves = Math.min(this.leaves, keep(s / 3, rate)); }
 }
 
-/** A record's kit stands in front of one, not around: the two sides brought to `wide` of what they do not share, and to less and less of it under 350 Hz. What both share is left as it was. */
+/** A record's kit stands in front of one, not around: the two sides brought to `wide` of what they do not share, and to less and less of it under 350 Hz. */
 class Front {
-  constructor(rate, wide) { this.wide = wide / 2; this.a = 1 - Math.exp((-2 * Math.PI * 350) / rate); this.u = this.v = 0; }
+  constructor(rate, wide) { this.wide = wide / 2; this.floor = new Floor(rate, 350); }
   run(l, r, n) {
-    const { a, wide } = this;
-    let { u, v } = this;
+    const { floor, wide } = this;
     for (let i = 0; i < n; i++) {
-      const mid = 0.5 * (l[i] + r[i]), side = wide * (l[i] - r[i]);
-      u += (side - u) * a; const once = side - u;
-      v += (once - v) * a;
-      l[i] = mid + once - v; r[i] = mid - once + v;
+      const mid = floor.mid.run(0.5 * (l[i] + r[i])), side = floor.side.run(wide * (l[i] - r[i]));
+      l[i] = mid + side; r[i] = mid - side;
     }
-    this.u = Math.abs(u) < 1e-12 ? 0 : u; this.v = Math.abs(v) < 1e-12 ? 0 : v;
   }
 }
 
