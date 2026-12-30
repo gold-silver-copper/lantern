@@ -1,0 +1,43 @@
+// The amps by themselves, fed with what the hands give them:
+// node test/lab/amp.js parts [KIND...]   how large the signal is after each part of an amp: where it clips, and what its power valves get
+import { Amp } from "../../players/amp.js";
+import { RIGS, guitar } from "../../players/guitar.js";
+import { AMPS, STROKES, played } from "./heavy-sounds.js";
+
+const RATE = 48000, PIECE = 32;
+/** What the strings of a rig's first take give its amp when `events` are played, and that amp's own setting. */
+export function direct(kind, events, seconds) {
+  const run = Amp.prototype.run, takes = new Map();
+  Amp.prototype.run = function (x, n) { if (!takes.has(this)) takes.set(this, []); takes.get(this).push(x.slice(0, n)); run.call(this, x, n); };
+  try { played(guitar(kind), events, seconds); } finally { Amp.prototype.run = run; }
+  return Float64Array.from([...takes.values()][0].flatMap((x) => [...x]));
+}
+/** What an amp makes of a signal: at the speaker's terminals, or `heard` of a box after them. */
+export function through(amp, x, box) {
+  const out = Float64Array.from(x), piece = new Float64Array(PIECE);
+  for (let i = 0; i < out.length; i += PIECE) {
+    const n = Math.min(PIECE, out.length - i);
+    for (let k = 0; k < n; k++) piece[k] = out[i + k];
+    amp.run(piece, n); box?.run(piece, n);
+    for (let k = 0; k < n; k++) out[i + k] = piece[k];
+  }
+  return out;
+}
+
+function parts(kinds) {
+  for (const kind of kinds.length ? kinds : [...AMPS.old, ...AMPS.now, "lead"]) for (const how of Object.keys(STROKES)) {
+    const x = direct(kind, STROKES[how], 1), amp = new Amp(RATE, RIGS[kind]), sizes = amp.parts.map(() => ({ peak: 0, sum: 0, n: 0 }));
+    amp.parts.forEach((part, k) => {
+      const run = part.run;
+      part.run = (y, n) => { run.call(part, y, n); for (let i = 0; i < n; i++) { sizes[k].peak = Math.max(sizes[k].peak, Math.abs(y[i])); sizes[k].sum += y[i] ** 2; } sizes[k].n += n; };
+    });
+    through(amp, x);
+    console.log(`${kind.padEnd(8)}${how.padEnd(12)}in ${Math.max(...x.map(Math.abs)).toFixed(2)}  ${amp.parts.map((part, k) => `${part.constructor.name} ${sizes[k].peak.toPrecision(3)}/${Math.sqrt(sizes[k].sum / sizes[k].n).toPrecision(2)}`).join("  ")}`);
+  }
+}
+
+if (process.argv[1]?.endsWith("lab/amp.js")) {
+  const work = { parts }[process.argv[2] ?? "parts"];
+  if (!work) throw new Error("parts");
+  await work(process.argv.slice(3));
+}

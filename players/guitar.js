@@ -250,7 +250,7 @@ class Hold {
  * `sways`: how wide a finger's vibrato is. The rest is its strip.
  */
 const PLAIN = { takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
-const RIGS = {
+export const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
   thall: { pedal: ["screamer", { drive: 0, tone: 0.65 }], head: ["peavey", { gain: 0.15, treble: 0.6, middle: 0.6, low: 0.35, presence: 0.5, deep: 0.3 }], thump: 0, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, thud: 0.5, place: 0.065, trim: -10 },
   // The other guitarist, bigger and scooped.
