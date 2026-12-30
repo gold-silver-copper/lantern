@@ -12,7 +12,7 @@ for (let n = Number(from); n <= to; n++) {
   // (The first scene of the first half with the most players in it.)
   const scenes = s.sections.map((x) => ({ ...x, own: s.events.filter((e) => e.f >= x.f - 200 && e.f < x.f + x.n - 200) })).map((x) => ({ ...x, who: [...new Set(x.own.map(who))] })), half = scenes.slice(0, Math.max(1, Math.ceil(scenes.length / 2)));
   const at = half.find((x) => x.who.length === Math.max(...half.map((y) => y.who.length)));
-  console.log(`\n== ${genre} ${n}: ${made.kind}, ${made.key}, ${made.bpm} bpm, ${meter}/4; ${s.sections.map((x) => `${x.name.slice(0, 18)} ${x.bars}`).join(", ")}`);
+  console.log(`\n== ${genre} ${n}: ${made.kind}, ${made.key}, ${made.bpm} bpm, ${meter}/4${made.swing > 0.5 ? ", all of it swung (drums are shown straight)" : ""}; ${s.sections.map((x) => `${x.name.slice(0, 18)} ${x.bars}`).join(", ")}`);
   console.log(`   ${at.who.map((p) => `${p}=${sounds(p)}`).join(", ")}; from "${at.name.slice(0, 40)}", bar ${at.bar + 1}`);
   const pace = at.n / (at.bars * meter * s.perBeat), beat = (e) => (e.f - at.f) / (s.perBeat * pace), bars = Math.min(many, at.bars), all = at.own.filter((e) => beat(e) < bars * meter - 0.05);
   // (Of a tape what is struck on it, where a cut has it.)

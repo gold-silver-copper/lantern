@@ -101,12 +101,12 @@ const huge = rock(HUGE);
 
 /** How far each plate's lows are cut, against what is asked of all of them. */
 const PLATES = { hat: 1, open: 1, foot: 0.5, ride: 1, bell: 1, crash: 0.8, china: 0.7 };
-/** All of a kit's plates: nothing under `cut` Hz, `send` to the room, ringing `ring` times as long, so many dB on at each pitch they are given at (`tilt`: 250 Hz to 13 kHz), and struck by a stick `stick` times as bright. */
-const plates = (cut, send, { ring = 1, tilt = [0, 0, 0, 0, 0, 0], stick = 1, ...more } = {}) => Object.fromEntries(Object.entries(PLATES).map(([hit, part]) => {
+/** All of a kit's plates: nothing under `cut` Hz, `send` to the room, ringing `ring` times as long, so many dB on at each pitch they are given at (`tilt`: 250 Hz to 13 kHz), struck by a stick `stick` times as bright; `dull` is what more of its top a soft stroke lacks (dB an octave), `rub` how much is left of two plates' touching. */
+const plates = (cut, send, { ring = 1, tilt = [0, 0, 0, 0, 0, 0], stick = 1, dull = 0, rub = 1, ...more } = {}) => Object.fromEntries(Object.entries(PLATES).map(([hit, part]) => {
   const d = F[hit], tilted = (all) => all.map((by, i) => by + tilt[i]), [gain, from, to, t60] = d.stick;
   return [hit, {
-    ...more, ...d, cut: cut * part, send, direct: tilted(d.direct), fed: tilted(d.fed), ring: d.ring.map((t) => t * ring), stick: [gain, from, to * stick, t60],
-    ...(d.touching && { touching: { ...d.touching, t60: d.touching.t60 * ring } }),
+    ...more, ...d, cut: cut * part, send, direct: tilted(d.direct), fed: tilted(d.fed), ring: d.ring.map((t) => t * ring), stick: [gain, from, to * stick, t60], soft: d.soft + dull,
+    ...(d.touching && { touching: { ...d.touching, gain: d.touching.gain * rub, t60: d.touching.t60 * ring } }),
   }];
 }));
 /** A microphone an inch from small, damped, tightly tuned drums: all box and knock. */
@@ -134,12 +134,12 @@ const DULL = {
   rim: tuned(F.rim, 0.9, 1, 150, [0, 4, 4, -8], { drive: 3, send: 0.4 }),
   tom: tuned(F.tom, 0.95, 0.7, 70, [0, 6, 3, -10], { drive: 3, send: 0.4 }),
   floor: tuned(F.floor, 0.95, 0.6, 60, [0, 5, 3, -10], { drive: 3, send: 0.4 }),
-  ...plates(450, 0.4, { ring: 0.8, tilt: [0, 3, 4, 0, -9, -16], stick: 0.4, trash: 2 }),
+  ...plates(450, 0.4, { ring: 0.8, tilt: [0, 3, 4, 0, -9, -16], stick: 0.4, dull: 2, rub: 0.15, trash: 2 }),
 };
 /** Nothing damped: heads that sing, wires that hang and rattle on, dark thin plates. */
 const LOOSE = {
   kick: tuned(F.kick, 0.92, 2, 30, [1, 5, 0, -5], { damp: 0.7, stick: [0.3, 1200, 4500, 0.02], send: 0.25 }),
-  snare: tuned(F.snare, 0.84, 2.2, 80, [4, -2, 2, 0], { damp: 0.1, wires: { ...F.snare.wires, slack: 0.0003, spring: 110, keeps: 0.62 }, send: 0.35 }),
+  snare: tuned(F.snare, 0.72, 3.2, 60, [9, 2, 0, -5], { damp: 0.1, wires: { ...F.snare.wires, slack: 0.00025, spring: 90, keeps: 0.64, high: 4500 }, send: 0.35 }),
   rim: tuned(F.rim, 0.85, 1.6, 60, [0, 2, 0, -2], { send: 0.35 }),
   tom: tuned(F.tom, 0.78, 1.2, 50, [2, 3, 0, -2], { send: 0.3 }),
   floor: tuned(F.floor, 0.8, 1.15, 40, [1, 3, 0, -2], { send: 0.3 }),
@@ -152,7 +152,7 @@ const CLICKED = {
   rim: tuned(F.rim, 1.3, 0.5, 200, [0, 0, 4, 4], { send: 0.2 }),
   tom: tuned(F.tom, 1.1, 0.25, 80, [1, -3, 4, 6], { send: 0.08 }),
   floor: tuned(F.floor, 1.1, 0.2, 60, [1, -3, 4, 6], { send: 0.08 }),
-  ...plates(700, 0.06, { ring: 0.35, tilt: [-10, -8, -3, 1, 2, 1] }),
+  ...plates(700, 0.06, { ring: 0.35, tilt: [-10, -8, -3, 1, 2, 1], dull: 1, rub: 0.2 }),
 };
 const clicked = rock(CLICKED);
 
