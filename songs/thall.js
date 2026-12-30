@@ -163,7 +163,7 @@ export default function thall(rand) {
         return { ...all, drums: stack(all.drums.filter((e) => !silent(e) || e.hit === counts), counts === "foot" && hits({ foot: "x---" }).loop(32)) };
       };
       // (Small, among so dry a riff: nobody under it but the clean guitar, a note a beat.)
-      const sung = quiet(way, { name: "a voice", heat: 0.3, bed: null, lead: tune.loud(0.75), far: near(way.arp(1, [0, 2, 1, 2])).loud(0.7), sweep: { lead: [0.5, 0.55] } }), waits = { ...holes(one.line, [3, 5], "foot", 1), name: called(one), heat: 0.9 };
+      const sung = quiet(way, { name: "a voice", heat: 0.3, bed: null, lead: tune.loud(0.62), far: near(way.arp(1, [0, 2, 1, 2])).loud(0.55), sweep: { lead: [0.5, 0.55] } }), waits = { ...holes(one.line, [3, 5], "foot", 1), name: called(one), heat: 0.9 };
       const blow = played("0".padEnd(24, "-").padEnd(32, ".")).with({ vel: 1 }), rest_ = passage(left.at(-1).line.line, 0, 16), line = join(blow, rest_), once = dry(passage(seed.line, 0, 4)).lasting(12);
       return [
         { name: "one guitar", bars: 4, heat: 0.8, riff: choked(dry(passage(seed.line, 0, 16))) },
