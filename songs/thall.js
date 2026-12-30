@@ -163,7 +163,7 @@ export default function thall(rand) {
   };
   const spans = [before, after], plan = arc.split(" ").flatMap((word) => (word === "+" ? grows(spans.shift()) : rand.pick(ONE_OF[word] ?? [word]))).filter((word) => word !== "none");
   const told = plan.map((word) => Object.fromEntries(Object.entries({ bars: 4, ...(word in SAYS ? says(word) : SCENES[word]()) }).filter(([, x]) => x)));
-  // Once each: doom has a bar of nothing before it breaks. Ruin begins with its tune, and what is left of its riff goes with that, note for note, by chance of its own.
+  // Once each: doom has a bar of nothing before it breaks. Ruin begins with its tune, and where others have what is left it has that again, note for note, over the riff in a slower time (by chance of its own).
   const learnt = { over: ways[0], bed: ways[0], lead: tunes[0].line };
   const slower = kind === "ruin" && { ...band(seed, follows(old, ways[0]), { ...HEAVY, hand: "ride", plate: hits({ hat: "x-" }), chance: rand.fork("slower") }), ...learnt, name: "where the tune goes", pace: 2 / 3, air: boom };
   const instead = kind === "ruin" ? { [plan[0]]: quiet({ ...learnt, name: "a tune" }), bare: [], lower: slower } : {};
