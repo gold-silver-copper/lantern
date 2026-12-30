@@ -197,7 +197,7 @@ export default function breakcore(rand) {
     /** A tune without its last bar, till it has been home. */
     const cutOff = (line) => (home ? line : line.take(line.len.minus(M)).lasting(line.len));
     /** A bass as one hears it from the street: nothing of it is under some 70 Hz. */
-    const outside = (low, over) => low.loop(long).map((e) => { const [root] = chordAt(over, e.at), midi = pitch(readKey(key), e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0)); return { ...e, oct: (e.oct ?? 0) + Math.max(0, Math.ceil((38 - midi) / 12)) }; });
+    const outside = (low, over) => low.loop(long).map((e) => { const root = e.over ? chordAt(over, e.at)[0] : 1, midi = pitch(readKey(key), e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0)); return { ...e, oct: (e.oct ?? 0) + Math.max(0, Math.ceil((38 - midi) / 12)) }; });
     const band = (i) => { const t = Math.min(sung.length - 1, Math.ceil(i / 2)), low = lows[Math.min(lows.length - 1, Math.ceil(i / 3))].line; return { over: overs[t], tune: cutOff(sung[t]), low: kind === "ragga" && !home ? outside(low, overs[t]) : low, other: beside(overs[t]) }; };
     /** A tape as long as a scene, its last four beats running out of it; where there is a tune, the drum says its first notes back half way. */
     const ends = (line, tune = null) => {
@@ -248,7 +248,7 @@ export default function breakcore(rand) {
       },
       // The break and the bass go round in laps that are no bars; the tune is in four over it.
       laps: (times) => { const { low, other: _, ...now } = band(++n), eighths = [7, 5, 3][times - 1], round = (line) => laps(line, eighths / 2, long); return { ...now, name: `${eighths} against eight`, heat: 0.86, low: round(low), drums: ends(round(cuts[n])) }; },
-      guest: () => { const { name, bars = U, heat = 0.66 } = one, { over, tune } = band(n); return still({ name, bars, heat, over, ...guest(tune, over) }, bars * M - 1, 1); },
+      guest: () => { const { name, bars = U, heat = 0.66 } = one, { over, tune } = band(n), own = guest(tune, over); return still({ name, bars, heat, over, ...own, ...(kind === "ragga" && own.low && { low: outside(own.low, over) }) }, bars * M - 1, 1); },
       clearing: () => { const { over, tune } = band(n); return { heat: 0.34, over, bed: over, ...r.pick([{ tune, key: light }, { toy: tune }, { word: cry(tune), other: beside(over).fast(1 / 2) }]) }; },
       // The tune's first bar climbs, what is on the tape goes round in shorter and shorter laps. Where it is to be slow all this goes in threes: the feet, the bass and the tune are there already.
       wound: () => {
