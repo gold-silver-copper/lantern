@@ -9,6 +9,7 @@
 // both are judged on others. The error is the mean distance in dB of what lies in
 // each band from moment to moment, in long windows and in short; `evened` with
 // one filter more, the same for all passages, learned on the first.
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,23 +28,14 @@ async function carried(wanted) {
   const left = new Map(wanted.flatMap((setting) => ["input", "speakerout"].map((what) => [`final/${setting}/${setting}-${what}.wav`, file(setting, what)])).filter(([, to]) => !existsSync(to)));
   if (!left.size) return;
   mkdirSync(FOLDER, { recursive: true });
-  let answer;
-  for (let k = 0; ; k++) {
-    answer = await fetch(ARCHIVE);
-    if (answer.ok) break;
-    await answer.body?.cancel();
-    const seconds = Math.min(300, Number(answer.headers.get("retry-after")) || 30 * 2 ** k);
-    if (k > 3) throw new Error(`${ARCHIVE}: ${answer.status}`);
-    console.log(`  ${answer.status}; again in ${seconds} s`);
-    await new Promise((done) => setTimeout(done, seconds * 1000));
-  }
-  const reader = answer.body.getReader();
+  // (Fetched as the other references are, by curl.)
+  const curl = spawn("curl", ["-fLsS", "--retry", "4", "--retry-delay", "30", ARCHIVE], { stdio: ["ignore", "pipe", "inherit"] }), reader = curl.stdout[Symbol.asyncIterator]();
   let chunk = Buffer.alloc(0), read = 0;
   /** The next `n` bytes, or nothing but the way past them. */
   const next = async (n, keep = true) => {
     const some = [];
     for (let missing = n; missing > 0;) {
-      if (!chunk.length) { const { done, value } = await reader.read(); if (done) throw new Error(`the archive ends after ${read} bytes`); chunk = Buffer.from(value.buffer, value.byteOffset, value.byteLength); }
+      if (!chunk.length) { const { done, value } = await reader.next(); if (done) throw new Error(`the archive ends after ${read} bytes`); chunk = Buffer.from(value.buffer, value.byteOffset, value.byteLength); }
       const piece = chunk.subarray(0, missing);
       if (keep) some.push(piece);
       chunk = chunk.subarray(piece.length); missing -= piece.length; read += piece.length;
@@ -62,7 +54,7 @@ async function carried(wanted) {
     left.delete(name);
     console.log(`  ${name}, ${(read / 1e9).toFixed(2)} GB in`);
   }
-  await reader.cancel();
+  curl.kill();
 }
 
 /** In how many samples, in how many bands, and from where on. */
