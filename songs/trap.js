@@ -89,12 +89,15 @@ const parallel = (rhythm, long) => (way, scale) => {
 };
 const broken = (step, order) => (way) => way.arp(step, order);
 const line = (up) => (way) => way.roots().up(up);
-/** How a hook is made of its bar: that one alone; over two bars, twice as slow; it asks, and says its beginning again out of place; or four, the last of them one long word. */
+/** The same notes in the same order, but from the first that is of the chord on `root`; as they are if none is. */
+const from = (bar, root) => { const d = bar.events.map((e) => e.degree), i = d.findIndex((x) => [0, 2, 4].includes(mod(x - root, 7))); return i > 0 ? bar.map((e, k) => ({ ...e, degree: d[(k + i) % d.length] })) : bar; };
+/** Its beginning again, out of place. */
 const again = (bar) => join(rest(3 / 2), bar.take(2).filter((e) => e.dur >= 1 / 2), rest(1 / 2));
+/** How a hook is made of its bar: that one alone; over two bars, twice as slow; it asks, and says its beginning again out of place; or four, the last of them one long word. */
 const SAYS = {
   one: (bar) => bar.loop(16),
   long: (bar) => bar.fast(1 / 2).loop(16),
-  asks: (bar) => join(bar, again(bar)).loop(16),
+  asks: (bar, roots) => join([1, 3].map((b) => [bar, again(from(bar, roots.events[b].degree))])),
   four: (bar) => join(bar, again(bar), bar, rest(4).and([{ ...bar.events.at(-1), at: q(0), dur: q(3) }])),
 };
 /**
@@ -219,7 +222,7 @@ export function life(rand) {
   const bar = hummed(rand, drawn, scale, { ...k.hum, middle: k.middle }), hum = bar.loop(16);
   const under = () => under808(rand, bar, { ...k.low, slide: 0, answers: k.low.leaves > 0.25, leaps: ["^8", "^5", "^3", "^0"], ends: [""] });
   const begins = (who, draw) => ownSeed(rand, [who], draw);
-  const tune = SAYS[c.says](bar), bass = begins("low", () => notes(c.low ?? `${under()} | ${under()}`).loop(16)), tick = begins("hats", () => (c.hats ?? hits({ hat: rand.pick("x-x-x-x-", "x-x-x-xo") })).loop(16));
+  const tune = SAYS[c.says](bar, roots), bass = begins("low", () => notes(c.low ?? `${under()} | ${under()}`).loop(16)), tick = begins("hats", () => (c.hats ?? hits({ hat: rand.pick("x-x-x-x-", "x-x-x-xo") })).loop(16));
   const env = { hum: tune, roots, bass, tick, knock: begins("talk", () => beaten(tune, k.knock)) }, written = begins("back", () => c.back ?? null), kit = begins("kit", () => c.kit);
   // (It is judged as what it is.)
   const as = written ? { ...k, much: Math.min(k.much, tune.events.length / 16), ticks: tick.events.length / 16, counts: Math.min(k.counts, tick.events.filter((e) => e.at % (1 / 2) === 0).length / 32) } : k;

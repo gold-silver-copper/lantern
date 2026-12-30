@@ -215,7 +215,8 @@ test("every chord of a written character stands, and its riff has no tritone in 
 test("a written character's hook closes on a note of its last chord, somebody else answers it, and its 808 holds nothing under 35 Hz", () => {
   for (const [i, song] of LIVES.entries()) {
     if (!song.c.low) continue;
-    const [first] = became(song, "tune"), root = standing(became(song, "way")[0].line, readKey(`c ${song.mode}`).scale).events.at(-1).degree, end = first.line.events.filter((e) => e.at < 15).at(-1);
+    // (Who begins before the one has the first note of the next round at the end.)
+    const [first] = became(song, "tune"), root = standing(became(song, "way")[0].line, readKey(`c ${song.mode}`).scale).events.at(-1).degree, end = first.line.events.filter((e) => e.at < 16 + Math.min(0, song.c.starts ?? 0)).at(-1);
     assert.ok([0, 2, 4].some((x) => (((end.degree - root - x) % 7) + 7) % 7 === 0), `song ${i + 1}, ${song.c.name}: ${end.degree} over ${root}`);
     const made = write(trap, `trap/${i + 1}`), { events, players, perBeat } = perform(made), [hook, other] = ["hook", "other"].map((who) => asked.get(made.players[who].make).name);
     assert.notEqual(hook, other, `song ${i + 1}: he answers himself`);
