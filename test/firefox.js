@@ -1,8 +1,8 @@
 // A Firefox to drive, by WebDriver BiDi: no window, no sound, a profile of its own.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 export async function firefox({ prefix = [], prefs = {} } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "lantern-"));
@@ -48,10 +48,20 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
       if (r.type === "exception") throw new Error(r.exceptionDetails.text);
       return r.result.type === "string" ? JSON.parse(r.result.value) : undefined;
     },
+    /** Has a function run in each page before anything of its own, until what this gives is called. */
+    async first(f) {
+      const { script } = await send("script.addPreloadScript", { functionDeclaration: String(f) });
+      return () => send("script.removePreloadScript", { script });
+    },
+    /** The page as large as this, and so many dots to each of its pixels. */
+    viewport: (width, height, dots = 1) => send("browsingContext.setViewport", { context, viewport: { width, height }, devicePixelRatio: dots }),
+    /** What is seen of the page, as a PNG in letters. */
+    shot: async () => (await send("browsingContext.captureScreenshot", { context })).data,
     async picture(file, width = 1280, height = 800) {
       await send("browsingContext.setViewport", { context, viewport: { width, height } });
       await new Promise((r) => setTimeout(r, 300));
       const { data } = await send("browsingContext.captureScreenshot", { context });
+      mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, Buffer.from(data, "base64"));
     },
     async close() {

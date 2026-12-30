@@ -1,22 +1,23 @@
-// Witch house. Hip-hop slowed until it is a procession, in a very large and
-// dirty room. A few notes that lean on the step over home, and one sign a song:
-// something that stands alone two or three times, and is the last one heard. Five
-// kinds: a chapel under an 808, a tape dragged slower, a hex, a tape going bad,
-// and a rave that somebody buried.
+// Witch house. Hip-hop slowed until it is a procession, in a very large and dirty
+// room. Four bars go round, and each time round they are a copy of the last time:
+// what is damaged stays damaged, what is lost somebody else has. The last copy gives
+// birth to something clean, and once the two are heard together. Five kinds: a hymn
+// that sinks into the 808, a tape that is dragged slower, a spell whose letters are
+// rewritten, a tape eaten by its own blows, and a rave that is dug up. And one sign a
+// song: something that stands alone two or three times, and is the last one heard.
 import { song, hits, tape, join, stack, rest, notes, beneath, hats, low808, kicked } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
-import { air, counted, every, ground, journey, long, omen, upbeat, ways } from "../music/old.js";
-import { bell, cello, choir, churchbell, clean, drums, epiano, guitar, haze, horn, lead, musicbox, organ, oboe, piano, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, trombone, tubular, viola, voice, witch } from "../players/index.js";
-
+import { air, counted, every, ground, journey, long, omen, ways } from "../music/old.js";
+import { backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, spell, words } from "../music/witch-house.js";
+import { visitor } from "../music/invented.js";
+import { bell, cello, choir, churchbell, clean, drums, epiano, flute, guitar, haze, horn, lead, musicbox, organ, oboe, piano, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, trombone, trumpet, tubular, viola, voice, witch } from "../players/index.js";
 const SPELLS = [["black", "white", "salt", "ash", "bone", "silver", "drowned", "opal", "grey", "crushed", "holy", "smoke", "winter", "mirror", "burnt", "third"], ["velvet", "chapel", "ritual", "teeth", "lace", "hours", "sister", "altar", "milk", "veil", "coven", "candle", "ghost", "swan", "prayer", "wrist", "garden", "lullaby", "antler", "moth"]];
 const DRESSED = (rand, text) => (rand.chance(0.5) ? `† ${text} †` : text.replaceAll("a", "▲").replaceAll("o", "0"));
 
-/** Every note as hard as it goes, so that a kick is under it. */
-const heavy = (line) => line.with({ hard: true });
+/** For a bass: every note as hard as it goes, so that a kick is under it, and in time with it. */
+const heavy = (line) => line.with({ hard: true, means: undefined });
 /** A bare fifth where a chord would be bright. */
 const gloom = (way) => way.map((e) => (e.chord[0] === 3 ? { ...e, chord: [3, 7, 10] } : e));
-/** A bar of blows on these of its sixteenths. */
-const blowsOn = (places) => Array.from({ length: 16 }, (_, i) => (places.includes(i) ? "X" : "-")).join("");
 /** With something that rises over its last beats, if nothing else is in the air. */
 const rising = (from, beats = 4) => ({ ...from, air: from.air ?? join(rest(4 * from.bars - beats), long("rise", beats)) });
 
@@ -39,7 +40,7 @@ const SIGNS = (rand, tune) => rand.pick(
   // A great gong, and a voice under it.
   () => ({ is: "something shuts", who: tamtam({ level: 0 }), says: () => notes("1:8!") }),
   // The lowest key of a piano, and the one beside it.
-  () => ({ is: "two keys", who: piano({ level: 0, octave: 2, room: -4, worn: 0.6, pedal: true }), says: (n) => notes(n ? "1:1! 2:3! 1:4!" : "1:2! 2:6!") }),
+  () => ({ is: "two keys", who: piano({ level: 0, octave: 2, room: -4, worn: 0.6 }), says: (n) => notes(n ? "1:1! 2:3! 1:4!" : "1:2! 2:6!").how({ rings: [1] }) }),
 )();
 
 /** Whoever has the tune. Real voices seldom: one in six is enough. */
@@ -57,191 +58,216 @@ const DRAWN = (rand) => {
   return { snare: hits({ snare }), both: hits({ snare, clap }), top: (i) => top[i % top.length], turn: hits(rand.pick({ snare: "x-33" }, { snare: "X--X", tom: "-xx-" }, { tom: "x-x-", floor: "-X-X" }, { snare: "--46" })) };
 };
 
+/** What has just been done, for a scene to be called by: of two things in one breath the second. */
+const deed = (by) => by?.split(", and ").at(-1);
+/**
+ * A tune's life: its copies, what is born of them, and how both are told. `rounds(life, k)` are two
+ * times round from the `k`th on, with the chords there are under what is left; `wears(k, line)`
+ * is what the copies of two rounds before did to the tune, done to another, two rounds of it.
+ */
+function lived(rand, seed, mode, { liked, more }) {
+  const under = (line) => gloom(ground(line, mode, 4, { more, last: [1, 6, 4] })), learnt = [];
+  const worn = copied(rand, seed, under(seed), { liked, learnt }), end = worn.at(-1);
+  const clean = born(rand, end, { tune: seed }, { seed, way: under(end.line), learnt });
+  return { worn, clean, ...telling(seed, under), wears: (k, line) => join(line.loop(32).slices(2).map((x, i) => follows(worn, k - 2 + i, x))) };
+}
+const telling = (seed, under) => {
+  const rounds = (life, k, many = 2) => {
+    const all = life.slice(k, k + many), lines = all.map((x) => x.line);
+    return { name: all.map((x) => deed(x.by)).find(Boolean) ?? "once more", bars: 4 * all.length, lines, line: join(lines), over: join(lines.map(under)) };
+  };
+  return {
+    rounds,
+    /** The ruin breaks off, and its notes are held by many with their mouths shut, each lost by himself, that open until it is one word. */
+    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "hum", hook: last.take(8).lasting(16), hum: clean[0].line.how({ open: [-1, -1, -0.6, 0.1, 0.5], force: [-0.8, -0.5, -0.1, 0.3, 0.5], air: [0.4, 0, -0.3], apart: [0, 1, 1, -0.5] }), over: under(last) }),
+    /** Two rounds that are the last: the second time the seed is there too. */
+    together: (clean) => { const { line, over } = rounds(clean, clean.length - 2); return { name: "both of them", bars: 8, heat: 1, sings: "born", born: line, hook: join(rest(16), seed), over }; },
+  };
+};
+
 const KINDS = {
-  // A hymn that is buried a bar at a time, and dug up; or it begins under the ground.
-  chapel(rand, mode, sign) {
-    const hymn = sign.tune, way = gloom(ground(hymn, mode, 4, { more: { 2: -1.6, 3: 0.4 } })), other = beneath(hymn, way, [-3, -4, -2]), { snare, both, top, turn } = DRAWN(rand), own = ways(4);
-    const gone = rand.pick([3, 1, 6, 4, 0, 2, 5, 7], [7, 3, 5, 1, 6, 2, 4, 0], [1, 5, 3, 7, 2, 6, 0, 4]), under = (n, bar) => gone.indexOf(bar) < n;
-    const grave = (n) => join(hymn.bars().map((bar, i) => (under(n, i) ? heavy(bar).map((e, k, all) => (all[k + 1] && rand.chance(0.4) ? { ...e, slide: true } : e)) : way.roots().slice(4 * i, 4 * i + 4).loud(0.7)))), left = (line, n) => join(line.bars().map((bar, i) => (under(n, i) ? rest(4) : bar)));
-    const beat = (low, i) => stack(kicked(low), counted(i ? stack(both, top(i)) : snare, turn, 4).loop(32)), blow = long("boom", 32);
-    const buried = (n, name, heat) => (i) => ({ name, heat, sings: "sung", sung: left(hymn, n), other: left(other, n), low: grave(n), drums: beat(grave(n), n > 2 ? i + 1 : 0), pipes: n < 5 ? way : null, haze: n > 2 ? way : null, bell: n > 6 ? every(way, 1) : null, air: n > 2 ? blow : null });
+  // A hymn that is buried note by note: what it no longer sings the 808 has, until all of it is down there.
+  chapel(rand, mode, { tune: seed }) {
+    const life = lived(rand, seed, mode, { liked: ["a hole in the tape", "a hole widens", "a hole swallows its bar", "a note sinks"], more: { 2: -1.6, 3: 0.4 } }), { snare, both, top, turn } = DRAWN(rand), own = ways(4), blow = long("boom", 32);
+    const grave = (line) => heavy(line).map((e, i, all) => (all[i + 1] && rand.chance(0.35) ? { ...e, slide: true } : e)), hand = (i) => counted(stack(i ? both : snare, i ? top(i) : null), turn, 4);
+    const beat = (low, k, i) => ({ low, drums: stack(kicked(low), life.wears(k, hand(i))) });
     return {
-      bpm: rand.int(60, 76),
+      bpm: rand.int(64, 78),
       who: {
-        sung: rand.pick(HOOKS.chapel)(), other: strings(rand.pick("viola", "cello"), { level: -8, octave: 4 }),
+        hook: rand.pick(HOOKS.chapel)(), other: strings(rand.pick("viola", "cello"), { level: -8, octave: 4 }),
+        born: rand.pick(() => choir({ level: -5, octave: 4, room: -6 }), () => organ("principal", { level: -6, octave: 4 }), () => trumpet({ level: -6, octave: 4, room: -5 }), () => singer("soprano", { level: -3, octave: 4, room: -6 }))(),
         pipes: organ(rand.pick("full", "flute", "principal"), { level: -9, octave: 3 }),
         bell: rand.pick(() => churchbell({ level: -7, octave: 3 }), () => tubular({ level: -9, octave: 4 }))(), haze: haze("dark", { level: -15, room: -3 }),
       },
       low: { drive: 3.4, ring: 2.4, grit: 1.3, glide: 0.12 },
-      route: rand.pick(
-        "hymn few/half half? ground sign kept? risen sign",
-        "ground sign half few/kept risen hymn? sign",
-        "hymn sign ground kept half risen sign",
-        "kept half sign ground few? risen sign hymn",
-        "hymn few sign risen kept ground risen? sign",
-        "sign hymn half ground kept/hymn risen sign",
-      ),
-      over: way,
+      route: rand.pick("seed copy sign copy ground kept? turn born both sign", "sign seed copy copy ground/kept turn born both sign", "seed copy copy sign ground turn sign? born both sign"),
       scenes: {
-        hymn: (n) => ({ name: n ? "the hymn again" : "a hymn", bars: n ? 4 : 8, heat: 0.4, sings: "sung", sung: hymn, pipes: way, bell: every(way, 4), other: n ? null : join(rest(16), other.skip(16)) }),
-        few: buried(2, "two bars under", 0.82), half: buried(4, "half of it", 0.93), ground: buried(8, "all under the ground", 1),
-        kept: () => ({ name: "silence kept", bars: 4, heat: 0.36, pipes: way, bell: every(way, 4), sings: "other", other: hymn.octave(-1).take(16) }),
-        risen: (n) => ({ name: n ? "risen again" : "dug up", bars: n ? 8 : 16, heat: 1, sings: "sung", sung: hymn, other: join(other, hymn.octave(1).loud(0.7)), low: heavy(way.roots()), drums: stack(kicked(heavy(way.roots())), counted(stack(both, top(2 + n)), turn, 4).loop(32)), pipes: way, haze: way, bell: every(way, 2), air: stack(blow, long("fall", 32)) }),
+        seed: () => { const { line, over } = life.rounds(life.worn, 0, 1); return { name: "a hymn", bars: 4, heat: 0.4, sings: "hook", hook: line, pipes: over, bell: every(over, 4), over }; },
+        copy: (n) => {
+          const k = 1 + 2 * n, { name, lines, line, over } = life.rounds(life.worn, k), down = grave(join(lines.map((x) => lost(seed, x))));
+          return { name, heat: 0.8 + 0.07 * n, sings: "hook", hook: line, over, ...beat(down, k, n), ...(n ? { other: beneath(line, over, [-3, -4, -2]) } : { pipes: over }) };
+        },
+        ground: () => { const { line, over } = life.rounds(life.worn, 5); return { name: "all of it under the ground", heat: 1, sings: "low", hook: line, over, ...beat(grave(seed.loop(32)), 5, 2), bell: every(over, 2), haze: over, air: blow }; },
+        kept: () => { const { over } = life.rounds(life.worn, 6, 1); return { name: "silence kept", bars: 2, heat: 0.36, pipes: over.take(8), bell: every(over, 4).take(8), over }; },
+        turn: () => { const scene = life.turned(life.worn.at(-1).line, life.clean); return { ...scene, bell: every(scene.over, 4) }; },
+        born: () => { const { name, line, over } = life.rounds(life.clean, 1), low = heavy(over.roots()); return { name, heat: 0.9, sings: "born", born: line, pipes: over, over, ...beat(low, 0, 1) }; },
+        both: () => { const scene = life.together(life.clean); return { ...scene, ...beat(heavy(scene.over.roots()), 3, 3), pipes: scene.over, bell: every(scene.over, 2), haze: scene.over, air: stack(blow, long("fall", 32)) }; },
       },
-      leaves: [own.breath, own.hole, (from, to) => to.heat >= 0.9 && from.heat < 0.9 && rising(from)],
+      leaves: [own.breath, own.hole, own.alone, (from, to) => to.heat >= 0.9 && from.heat < 0.9 && rising(from)],
     };
   },
-  // Slow drums on a tape that somebody slows further.
-  drag(rand, mode, sign) {
-    const theme = sign.tune, way = gloom(ground(theme, mode, 4, { each: 8, more: { 2: -1.8, 3: 0.4 } })), own = ways(4), { snare, both, top, turn } = DRAWN(rand);
-    const lows = [low808(rand, { busy: 0.2, slide: 1 }), low808(rand, { busy: 0.45, slide: 0.8 })], beat = (i) => stack(kicked(lows[i % 2]).loop(32), counted(stack(i ? both : snare, top(i)), turn, 4).loop(32));
-    const worn = tape(hits({ kick: rand.pick("X-----x---X-----", "X--x------X--x--"), snare: "--------X-------", hat: "x-x-x-x-x-x-x-x-" }), "break", { bpm: 96, worn: 1, room: 0.7 }), at = rand.pick(1 / 2, 1, 3 / 4), blow = long("boom", 32);
-    // (Its double: under it if it lies high.)
-    const twin = Math.max(...theme.events.map((e) => e.degree)) > 7 ? theme.octave(-1).loud(0.7) : theme.octave(1).loud(0.5);
-    let met = 0;
+  // Slow drums on a tape that somebody slows further; what it loses hangs in the air behind it.
+  drag(rand, mode, { tune: seed }) {
+    const life = lived(rand, seed, mode, { liked: ["the reel drags", "a bar sticks", "it sticks closer", "it stays stuck", "it prints through"], more: { 2: -1.8, 3: 0.4 } }), own = ways(4), { snare, both, top, turn } = DRAWN(rand), low = low808(rand, { busy: 0.3, slide: 1 }), blow = long("boom", 32);
+    const beat = (k, i) => { const bass = life.wears(k, low); return { low: bass, drums: stack(kicked(bass), life.wears(k, counted(stack(i ? both : snare, top(i)), turn, 4))) }; };
+    const reel = tape(hits({ kick: rand.pick("X-----x---X-----", "X--x------X--x--"), snare: "--------X-------", hat: "x-x-x-x-x-x-x-x-" }), "break", { bpm: 96, worn: 1, room: 0.7 });
+    /** The pace of the `n`th scene, from its beginning to its end. */
+    const slows = (n) => [1 - 0.06 * n, 0.94 - 0.06 * n];
     return {
-      bpm: rand.int(58, 72), swing: rand.pick(0.5, 0.56, 0.6),
+      bpm: rand.int(64, 78), swing: rand.pick(0.5, 0.56, 0.6),
       who: {
         hook: rand.pick(HOOKS.drag)(), tape: drums("break", { level: -9, room: -10 }),
+        born: rand.pick(() => piano({ level: -3, octave: 4, room: -6, pedal: true }), () => flute({ level: -4, octave: 5, room: -5 }), () => singer("soprano", { level: -3, octave: 4, room: -5 }), () => bell("glass", { level: -6, octave: 5, room: -5 }))(),
         haze: rand.pick(() => choir({ level: -13, room: -3 }), () => haze(rand.pick("dark", "air", "glass"), { level: -12, room: -3 }))(),
         other: rand.pick(() => strings("cello", { level: -7, octave: 3 }), () => horn({ level: -6, octave: 3 }), () => lead({ level: -11, shape: "square", voices: 2, open: 1200, room: -4 }))(),
       },
       low: { drive: 3, ring: 2.6, grit: 1.2, glide: 0.14 },
-      route: rand.pick(
-        "haze walk stuck sign dragged/astray home sign",
-        "sign walk dragged stuck? sign home haze",
-        "haze dragged sign walk astray stop home sign",
-        "walk sign astray dragged home stop? stuck sign",
-        "haze walk astray? stop stuck sign home sign",
-        "stop walk stuck dragged sign home/walk haze",
-      ),
-      over: way,
+      route: rand.pick("seed copy sign copy rush/copy stop? turn born both sign", "sign seed copy copy rush stop? turn born both sign", "seed copy copy sign rush turn stop? born both sign", "seed copy stop? copy sign copy turn born both sign"),
       scenes: {
-        haze: (n) => ({ name: "haze", bars: 4, heat: n || met ? 0.36 : 0.4, sings: "hook", haze: way, hook: theme.take(16), ...(met && { pace: [0.9, 0.6], sweep: { haze: [0.9, 0.3], hook: [0.8, 0.4] } }) }),
-        walk: (n) => ({ name: n ? "walking on" : "walking", heat: 0.86, sings: "hook", haze: way, hook: n ? join(theme.take(12), rest(4), theme.skip(16)) : theme, other: join(rest(n ? 12 : 28), upbeat(theme, 2), rest(n ? 18 : 2)), low: lows[n % 2], drums: beat(met++), air: blow }),
-        stuck: () => ({ name: "stuck", heat: 0.95, sings: "hook", haze: way, hook: join(theme.bars().map((bar, i) => (i % 4 === 3 || i === 6 ? bar.take(at).loop(4) : bar))), low: lows[1], drums: beat(met++), tape: worn.slow(1.5).take(4), other: way.roots() }),
-        dragged: () => ({ name: "dragged", heat: 0.8, sings: "hook", haze: way, hook: theme.take(16).fast(1 / 2).octave(-1), low: way.roots(), tape: worn.slow(2), pace: [1, 0.8] }),
-        astray: () => ({ name: "somebody else has it", heat: 0.72, sings: "other", haze: way, other: theme.mirror(4), hook: join(rest(12), theme.slice(12, 16), rest(12), theme.skip(28)), low: heavy(way.roots()), drums: stack(kicked(heavy(way.roots())), hits({ rim: "--------x-------", hat: "x-------x-------" }).loop(32)) }),
-        stop: () => ({ name: "a stop", bars: 2, heat: 0.4, sings: "hook", hook: join(theme.take(4), rest(4)), haze: way.take(4), pace: [0.9, 0.5] }),
-        home: () => ({ name: "home", bars: 16, heat: 1, sings: "hook", haze: way, hook: join(theme, stack(theme, twin)), other: join(theme.mirror(4).octave(-1).take(16), beneath(theme, way).skip(16), beneath(theme, way)), low: join(lows[0].loop(32), lows[1].loop(32)), drums: join(beat(3), beat(1)), air: stack(blow, long("fall", 32)) }),
+        seed: () => { const { line, over } = life.rounds(life.worn, 0, 1); return { name: "a tape", bars: 4, heat: 0.4, sings: "hook", hook: line, haze: over, over }; },
+        copy: (n) => {
+          const k = 1 + 2 * n, { name, lines, line, over } = life.rounds(life.worn, k), gone = join(lines.map((x) => lost(seed, x)));
+          return { name, heat: 0.82 + 0.06 * n, sings: "hook", hook: line, over, ...beat(k, n), pace: slows(n), ...(n % 2 ? { other: gone } : { haze: over }), air: n ? blow : null };
+        },
+        // Two copies in the time of one.
+        rush: () => {
+          const [a, b] = life.worn.slice(5), { over } = life.rounds(life.worn, 5, 1);
+          return { name: "two copies at once", bars: 4, heat: 0.93, sings: "hook", hook: join(a.line.take(8), b.line.skip(8)), over, ...beat(5, 3), tape: reel.slow(1.5).take(4), pace: slows(2) };
+        },
+        stop: () => { const last = life.worn.at(-1).line, { over } = life.rounds(life.worn, 6, 1); return { name: "it stops", bars: 2, heat: 0.4, sings: "hook", hook: last.take(4).loop(8), haze: over.take(8), over, pace: [0.85, 0.45] }; },
+        turn: () => { const scene = life.turned(life.worn.at(-1).line, life.clean); return { ...scene, haze: scene.over, pace: 0.8 }; },
+        born: () => { const { name, line, over } = life.rounds(life.clean, 1); return { name, heat: 0.9, sings: "born", born: line, haze: over, over, ...beat(0, 1), pace: [0.88, 1] }; },
+        both: () => { const scene = life.together(life.clean); return { ...scene, ...beat(3, 3), haze: scene.over, air: stack(blow, long("fall", 32)) }; },
       },
-      leaves: [own.breath, own.hole, own.alone, (from, to) => to.heat > 0.9 && rising(from)],
+      leaves: [own.breath, own.hole, own.alone, (from, to) => to.heat > 0.88 && rising(from)],
     };
   },
-  // A spell with more silence in it than words; each time it has a word more. Or it is undone.
-  hex(rand, mode) {
-    const words = rand.shuffle([1, 2, 1, 5, 3, 2, 4, 6]), places = [0, rand.pick(6, 3, 4), rand.pick(10, 8, 11), 14, rand.pick(2, 5), 12, 9, 7].map((at, i) => ({ d: words[i], at }));
-    /** So many words of it, each let ring for two beats at most. */
-    const spell = (n) => { const all = places.slice(0, n).sort((a, b) => a.at - b.at); let [text, at] = ["", 0]; all.forEach(({ d, at: t }, i) => { const to = all[i + 1]?.at ?? 16, long = Math.min((to - t) / 2, 2); text += `${t > at ? `-:${(t - at) / 2} ` : ""}${d}:${long} `; at = t + 2 * long; }); return notes(`${text}${at < 16 ? `-:${(16 - at) / 2}` : ""}`); };
-    // (The second time round its last word is another.)
-    const twice = (n, up = 1) => join(spell(n), spell(n).map((e, i, all) => (i === all.length - 1 ? { ...e, degree: e.degree + up } : e)));
-    const way = gloom(ground(twice(4), mode, 4, { more: { 2: -1.8, 5: 0.6 } })), own = ways(4), side = rand.pick("----", "--x-", "x---");
-    const ring = (n, turn) => hits({ tom: Array.from({ length: 16 }, (_, i) => ((n * (i + turn)) % 16 < n ? (i % 4 ? "o" : "x") : "-")).join(""), floor: `X-------${side}X---` }), blow = hits({ kick: "X---------------", snare: "--------X-------" }), growl = way.roots(), shiver = way.with({ tone: "trem" });
-    const said = (name, n, i) => ({ name, heat: Math.min(0.9, 0.34 + 0.1 * n), sings: "hook", hook: twice(n), under: n > 2 ? spell(n - 1).late(3).take(8) : null, drums: counted(ring(2 * n - 1, i), hits({ tom: "xxXx", floor: "X--X" }), 4), great: n > 2 ? blow : null, deep: n > 3 ? way.roots() : null, low: n > 3 ? growl : null, haze: n > 4 ? shiver : null });
+  // A spell: each word is the one before it, rewritten letter by letter, and the drums say the word of two rounds ago.
+  hex(rand, mode, { rules, letters, tune: seed }) {
+    const all = words(rules, 7), says = (k) => chanted(all[k], letters).means("speaks"), under = (line) => gloom(ground(line, mode, 4, { more: { 2: -1.8, 5: 0.6 }, last: [1, 6, 4] }));
+    // (At the turn the rules are read from the right: the same words, from their end.)
+    const back = chanted(backwards(all[4]), letters), life = telling(seed, under), end = back.events.at(-1);
+    // (And begun again at the next bar, so that what is born of it has no hole to begin with.)
+    const last = back.take(4 * Math.ceil((end.at + end.dur) / 4)).loop(16), clean = born(rand, { term: "tune", line: last }, { tune: last }, { seed, way: under(last) });
+    const own = ways(4), blow = hits({ kick: "X---------------", snare: "--------X-------" }), great = hits({ kick: "X-----X---X-----", clap: "--------X-------", hat: "x-x-x-x-x-x-x-3-" }), more = hits({ kick: "X-----X---X--X--", clap: "--------X-------", hat: "x-xxx-x-x-xxx-6-", china: "X---------------" });
+    const strokes = (k) => (k < 2 ? hits({ floor: "X---------------" }).loop(16) : counted(drummed(says(k - 2)), hits({ tom: "xxXx", floor: "X--X" }), 4)).means("drags"), voices = (over) => ({ deep: over.roots(), low: over.roots() }), shiver = (over) => over.with({ tone: "trem" });
+    /** In the dark behind a word, the one before it. */
+    const behind = (k) => inGaps(says(k), join(rest(8), says(k - 1).take(8)));
     return {
-      bpm: rand.int(64, 80),
+      bpm: rand.int(72, 86),
       who: {
         great: drums("machine", { level: -4, room: -5 }), low: reese({ level: -9, open: 500, drive: 3 }), hook: rand.pick(HOOKS.hex)(),
+        born: rand.pick(() => choir({ level: -5, octave: 4, room: -5 }), () => singer("soprano", { level: -4, octave: 4, room: -5 }), () => saw({ level: -5, octave: 4, room: -5 }), () => viola({ level: -3, octave: 4, room: -5 }))(),
         under: rand.pick(() => voice("oh", { choir: true, level: -7, octave: 2, room: -5 }), () => trombone({ level: -6, octave: 2, room: -5 }), () => cello({ level: -5, octave: 2, room: -5 }))(),
         haze: strings("violin", { level: -15, octave: 5, room: -3 }),
       },
       drums: "metal", low: { drive: 2, ring: 3 }, deep: true,
-      route: rand.pick(
-        "two three/four six sign heard dark? sign one",
-        "one two four sign dark six heard sign",
-        "sign heard six three sign two all one",
-        "two four sign heard dark three all sign",
-        "three sign two dark six? all sign one",
-        "dark two four six sign? heard all? sign",
-      ),
-      over: way,
+      route: rand.pick("one sign word word dark? heard turn born both unsaid sign", "sign one word sign? word heard turn born both unsaid sign", "one word word sign heard dark? turn born both unsaid sign", "sign one word dark word heard turn born both unsaid sign"),
       scenes: {
-        one: () => ({ name: "one word", bars: 4, heat: 0.36, sings: "hook", hook: spell(1), haze: shiver, pace: [0.9, 0.7] }),
-        two: (i) => said("two words", 2, i), three: (i) => said("three words", 3, i + 1), four: (i) => said("four words", 4, i), six: (i) => said("six words", 6, i + 2),
-        dark: () => ({ name: "in the dark", bars: 4, heat: 0.4, sings: "under", under: twice(4, -1), haze: shiver, drums: hits({ floor: "X---------------" }) }),
-        heard: () => ({ name: "it is heard", bars: 16, heat: 1, sings: "hook", hook: stack(twice(8), twice(8).octave(1).loud(0.5)), under: spell(4), drums: counted(ring(11, 2), hits({ tom: "4-4-", floor: "X-X-" }), 4), great: join(hits({ kick: "X-----X---X-----", clap: "--------X-------", hat: "x-x-x-x-x-x-x-3-" }).loop(32), hits({ kick: "X-----X---X--X--", clap: "--------X-------", hat: "x-xxx-x-x-xxx-6-", china: "X---------------" }).loop(32)), deep: way.roots(), low: growl, haze: shiver, air: stack(long("boom", 32), long("fall", 32)) }),
-        all: () => ({ name: "only the blow", heat: 0.94, sings: "hook", hook: spell(8), great: hits({ kick: blowsOn(places.slice(0, 5).map((p) => p.at)), clap: "--------X-------" }), deep: way.roots(), low: growl, air: long("boom", 32) }),
+        one: () => { const line = join(chanted(all[0], letters, 8), chanted(all[1], letters, 8)).means("speaks"), over = under(line); return { name: "one letter", bars: 4, heat: 0.36, sings: "hook", hook: line, haze: shiver(over), over, pace: [0.9, 1] }; },
+        word: (n) => {
+          const k = 2 + 2 * n, pair = [k, k + 1], line = join(pair.map(says)), over = join(pair.map((i) => under(says(i))));
+          return { name: `${all[k + 1].length} letters`, heat: 0.62 + 0.2 * n, sings: "hook", hook: line, over, drums: join(pair.map(strokes)), under: join(pair.map(behind)), ...(n && { great: blow, ...voices(over) }) };
+        },
+        dark: () => { const line = says(2).mirror(letters.a.says[0]).octave(1), over = under(line); return { name: "in the dark", bars: 4, heat: 0.4, sings: "under", under: line, haze: shiver(over), over, drums: hits({ floor: "X---------------" }) }; },
+        heard: () => {
+          const line = join(says(6), chanted(backwards(all[6]), letters)).means("speaks"), over = under(line);
+          return { name: `all ${all[6].length}, and back`, heat: 1, sings: "hook", hook: line, over, drums: join(strokes(5), strokes(6)), great: join(great.loop(16), more.loop(16)), ...voices(over), haze: shiver(over), air: stack(long("boom", 32), long("fall", 32)) };
+        },
+        turn: () => { const scene = life.turned(last, clean); return { ...scene, name: "read from the right", haze: shiver(scene.over) }; },
+        born: () => { const { name, line, over } = life.rounds(clean, 1); return { name, heat: 0.88, sings: "born", born: line, over, drums: join(strokes(3), strokes(4)), great: blow, ...voices(over) }; },
+        both: () => { const scene = life.together(clean); return { ...scene, great: join(great.loop(16), more.loop(16)), drums: join(strokes(4), strokes(5)), ...voices(scene.over), air: stack(long("boom", 32), long("fall", 32)) }; },
+        unsaid: () => { const line = join(chanted(all[2], letters, 8), chanted(all[0], letters, 8)).means("speaks"), over = under(line); return { name: "unsaid", bars: 4, heat: 0.38, sings: "hook", hook: line, haze: shiver(over), over, pace: [1, 0.7] }; },
       },
-      leaves: [own.hole, own.breath, (from, to) => to.heat > 0.9 && rising({ ...from, air: null, gap: 1 }, 8)],
+      leaves: [own.hole, own.breath, (from, to) => to.heat > 0.9 && rising({ ...from, air: null, gap: 1 }, 4)],
     };
   },
-  // A tape of the tune that is being ruined; what it loses is a blow. Or it mends.
-  static(rand, mode, sign) {
-    const theme = sign.tune, way = gloom(ground(theme, mode, 4, { each: 8, more: { 2: -1.4, 3: 0.4 } })), own = ways(4), order = [0, ...rand.shuffle([3, 6, 9, 11, 14, 5, 12])], lost = (n) => order.slice(0, n);
-    /** The tune with so many of its steps gone, the same ones in every bar. */
-    const ruined = (n) => join(theme.bars().map((bar) => bar.filter((e) => !lost(n).some((s) => Math.floor(Number(e.at) * 4) === s || Math.floor(Number(e.at) * 2) === s / 2))));
-    const blows = (n) => hits({ kick: blowsOn(lost(n)) }), low = (n) => { const at = [...lost(n), 16].sort((a, b) => a - b), bar = (end) => notes(at.slice(0, -1).map((t, i, all) => `^1:${(at[i + 1] - t) / 4}!${end && i === all.length - 1 ? ">-12" : ""}`).join(" ")); return join(bar(false), bar(false), bar(false), bar(true)); };
-    const top = [hits({ hat: "x-x-x-x-x-x-x-x-" }), hats(rand, { busy: 0.5 }), hits({ hat: "xxxxxxxxxxxxxx44" }), hits({ ride: "x---x---x---x---" })], beat = (n, i) => stack(blows(n).loop(32), counted(stack(hits({ clap: "--------X-------" }), top[i % 4]), hits({ clap: "X-33" }), 4).loop(32)), rot = rand.int(8, 18);
-    const noise = tape(hits({ hat: "x-x-x-x-x-x-x-x-", ride: "x---x---x---x---" }), "break", { bpm: 80, worn: 1, room: 0.9 }).crush(rot), long_ = theme.filter((e) => Number(e.dur) >= 1);
-    const holed = (n, name) => (i) => ({ name, heat: 0.78 + 0.024 * n, sings: "hook", hook: ruined(n), low: low(n), drums: beat(n, i + n), haze: n < 4 ? way : null, ghost: n > 2 ? long_ : null, hiss: noise, air: n < 3 ? long("boom", 32) : null });
+  // A tape that is being ruined: where a note is lost stands a blow, until there are only blows; the scars stay under what is born.
+  static(rand, mode, { tune: seed }) {
+    const life = lived(rand, seed, mode, { liked: ["a hole in the tape", "a hole widens", "the head jumps", "a bar is spliced backwards"], more: { 2: -1.4, 3: 0.4 } }), own = ways(4), rot = rand.int(4, 8);
+    const top = [hits({ hat: "x-x-x-x-x-x-x-x-" }), hats(rand, { busy: 0.5 }), hits({ hat: "xxxxxxxxxxxxxx44" }), hits({ ride: "x---x---x---x---" })], clap = hits({ clap: "--------X-------" });
+    /** Blows where any copy up to these two lost something. */
+    const beat = (upto, k, i) => { const all = upto.map((n) => blows(seed, life.worn.slice(0, n + 1).map((x) => x.line))); return { low: join(all.map((x) => x.low)), drums: stack(join(all.map((x) => x.struck)), life.wears(k, counted(stack(clap, top[i % 4]), hits({ clap: "X-33" }), 4))) }; };
+    const noise = tape(hits({ hat: "x-x-x-x-x-x-x-x-", ride: "x---x---x---x---" }), "break", { bpm: 80, worn: 1, room: 0.9 }), hiss = (n) => noise.crush(rot + 4 * n);
     return {
       bpm: rand.int(68, 86),
       who: {
         hook: rand.pick(HOOKS.static)(),
-        ghost: rand.pick(() => bell("glass", { level: -8, room: -5, echo: -9 }), () => musicbox({ level: -9, octave: 5, room: -5 }), () => strings("violin", { level: -10, octave: 5, room: -4 }))(),
+        born: rand.pick(() => bell("glass", { level: -5, room: -5, echo: -9 }), () => musicbox({ level: -5, octave: 5, room: -5 }), () => strings("violin", { level: -5, octave: 4, room: -4 }), () => theremin({ level: -5, octave: 4, room: -5 }))(),
         haze: haze(rand.pick("air", "glass", "dark"), { level: -10, room: -4 }), hiss: drums("break", { level: -12 }),
       },
       press: 0.7, low: { drive: 5, ring: 1.4, grit: 1.6 },
-      route: rand.pick(
-        "tape two four sign blows whole tape sign",
-        "blows sign five two? tape whole sign",
-        "tape three/two sign blows tape five whole sign",
-        "sign tape five blows sign? whole tape",
-        "tape blows sign tape three whole sign",
-        "two five sign tape blows whole sign",
-      ),
-      over: way,
+      route: rand.pick("seed copy sign copy eaten turn born both sign", "sign seed copy copy eaten turn sign? born both sign", "seed copy copy sign eaten turn born both sign", "seed sign copy copy eaten sign turn born both sign"),
       scenes: {
-        tape: (n) => ({ name: n ? "what is on the tape" : "a tape", bars: n ? 4 : 8, heat: 0.38, sings: "hook", hook: n ? theme.take(16) : theme, haze: n ? null : way, hiss: noise, ...(n && { pace: [0.95, 0.6], sweep: { hook: [0.8, 0.3] } }) }),
-        two: holed(2, "two holes"), three: holed(3, "three holes"), four: holed(4, "four holes"), five: holed(5, "five holes"),
-        blows: () => ({ name: "only blows", heat: 1, low: low(8), drums: beat(8, 2), sings: "hook", hook: ruined(8), hiss: noise }),
-        whole: () => ({ name: "whole", bars: 16, heat: 1, sings: "hook", hook: theme, ghost: join(theme.octave(1).loud(0.8), beneath(theme, way).octave(1)), low: join(low(3).loop(32), low(5).loop(32)), drums: join(beat(3, 1), beat(5, 2)), haze: way, air: stack(long("boom", 32), long("fall", 32)) }),
+        seed: () => { const { line, over } = life.rounds(life.worn, 0, 1); return { name: "a tape", bars: 4, heat: 0.38, sings: "hook", hook: line, haze: over, hiss: hiss(0), over }; },
+        copy: (n) => { const k = 1 + 2 * n, { name, line, over } = life.rounds(life.worn, k); return { name, heat: 0.8 + 0.08 * n, sings: "hook", hook: line, over, ...beat([k, k + 1], k, n), hiss: hiss(n + 1), haze: n ? null : over }; },
+        eaten: () => { const { line, over } = life.rounds(life.worn, 5); return { name: "eaten by its blows", heat: 1, sings: "hook", hook: line, over, ...beat([5, 6], 5, 2), hiss: hiss(3), air: long("boom", 32) }; },
+        turn: () => ({ ...life.turned(life.worn.at(-1).line, life.clean), hiss: hiss(3).take(4).lasting(16) }),
+        born: () => { const { name, line, over } = life.rounds(life.clean, 1); return { name, heat: 0.9, sings: "born", born: line, haze: over, over, ...beat([2, 3], 0, 0) }; },
+        both: () => { const scene = life.together(life.clean); return { ...scene, ...beat([4, 6], 3, 3), haze: scene.over, air: stack(long("boom", 32), long("fall", 32)) }; },
       },
-      leaves: [own.breath, own.hole, own.alone, (from, to) => to.heat > 0.9 && rising(from)],
+      leaves: [own.breath, own.hole, own.alone, (from, to) => to.heat > 0.88 && rising(from)],
     };
   },
-  // Dance music as it comes through the ground: a great chord of saws, a voice cut small, and half the pace.
-  rave(rand, mode, sign) {
-    const theme = sign.tune, way = gloom(ground(theme, mode, 4, { more: { 2: -1.6, 5: 0.4 } })), own = ways(4), { snare, both, top, turn } = DRAWN(rand), low = [low808(rand, { busy: 0.35, slide: 0.7 }), low808(rand, { busy: 0.6, slide: 1 })];
-    const gate = rand.pick("X--x--x-X--x--x-", "X---x-x---x-x---", "X-x-X-x-X-x-X-xx", "X--X--X--X--X-X-"), cut = way.struck(gate).short(0.7), bit = rand.pick("1:1/2 -:1/2 1:1/4 1:1/4 5:1/2 -:1 3:1/2 2:1/2", "-:1/2 5:1/4 5:1/4 6:1/2 -:1/2 5:1/2 2:1/2 -:1", "1:1/4 1:1/4 -:1/2 2:1/2 1:1/2 -:1 5:1/2 6:1/2"), chop = join(notes(bit), notes(bit).mirror(4)), blow = long("boom", 32);
-    const beat = (i) => stack(kicked(low[i % 2]).loop(32), counted(stack(both, top(i)), turn, 4).loop(32));
+  // Dance music as it comes through the ground: its copies told from the last to the first, until it stands there whole; and then it goes on.
+  rave(rand, mode, { tune: seed }) {
+    const life = lived(rand, seed, mode, { liked: ["a bar sticks", "it sticks closer", "it stays stuck", "the head jumps"], more: { 2: -1.6, 5: 0.4 } }), own = ways(4), { snare, both, top, turn } = DRAWN(rand), low = low808(rand, { busy: 0.45, slide: 0.8 });
+    const dug = life.worn.map((x, i, all) => ({ ...x, by: all[i + 1]?.by && `no longer: ${deed(all[i + 1].by)}` })).toReversed(), blow = long("boom", 32);
+    const gate = rand.pick("X--x--x-X--x--x-", "X---x-x---x-x---", "X-x-X-x-X-x-X-xx", "X--X--X--X--X-X-"), cut = (over, k = 0) => life.wears(k, over.struck(gate)).short(0.7);
+    // (What was done last to the tune is undone last in the drums.)
+    const beat = (k, i) => { const bass = life.wears(k, low); return { low: bass, drums: stack(kicked(bass), life.wears(k, counted(stack(i ? both : snare, top(i)), turn, 4))) }; };
     return {
-      bpm: rand.int(66, 82), swing: rand.pick(0.5, 0.5, 0.55),
+      bpm: rand.int(70, 84), swing: rand.pick(0.5, 0.5, 0.55),
       who: {
         hook: rand.pick(() => lead({ level: -6, voices: 7, detune: 0.02, open: 3400, room: -7 }), () => stab("hoover", { level: -8, octave: 4, room: -8 }), () => supersaw({ level: -9, octave: 4, detune: 0.5, open: 5000, room: -8 }))(),
+        born: rand.pick(() => lead({ level: -7, voices: 3, detune: 0.01, open: 6000, room: -6 }), () => piano({ level: -3, octave: 5, room: -7 }), () => choir({ level: -5, octave: 4, room: -6 }), () => bell("glass", { level: -6, octave: 5, room: -6 }))(),
         wall: supersaw({ level: -13, octave: 3, detune: 0.6, open: 2600, room: -6 }),
         chop: voice(rand.pick("ah", "oh", "eh"), { level: -7, octave: 4, room: -8 }), haze: haze(rand.pick("warm", "air"), { level: -12, room: -4 }),
       },
       low: { drive: 4, ring: 1.8, grit: 1.4, glide: 0.09 },
-      route: rand.pick(
-        "far bits sign wall under? wall sign",
-        "bits wall sign far wall far sign",
-        "sign bits under wall sign far wall",
-        "far under bits? wall sign bits wall sign",
-        "wall far sign bits wall under sign",
-      ),
-      over: way,
+      route: rand.pick("far bits sign bits doors turn born both sign", "sign far bits bits doors sign? turn born both sign", "far bits bits sign doors turn sign? born both sign", "far sign bits bits doors turn born both sign"),
       scenes: {
-        far: (n) => ({ name: n ? "through two walls" : "through a wall", bars: n ? 4 : 8, heat: 0.38, sings: "wall", wall: cut, haze: way, drums: hits({ kick: "X---X---X---X---" }).loud(0.8), sweep: { wall: [0.35, n ? 0.25 : 0.55], drums: [0.3, 0.42] }, chop: n ? null : join(rest(16), chop, chop) }),
-        bits: (n) => ({ name: "a voice, cut small", heat: 0.76, sings: "chop", chop: n ? chop.mirror(3) : chop, haze: way, low: low[n % 2], drums: stack(kicked(low[n % 2]).loop(32), counted(stack(snare, top(n + 1)), turn, 4).loop(32)) }),
-        under: () => ({ name: "under the floor", bars: 4, heat: 0.5, low: way.roots(), haze: way, sings: "chop", chop: chop.octave(-1), drums: hits({ rim: "---x------x---x-" }) }),
-        wall: (n) => ({ name: n ? "all the doors are open" : "the doors", bars: n ? 16 : 8, heat: n ? 1 : 0.94, sings: "hook", hook: n ? join(theme, stack(theme, beneath(theme, way).loud(0.8))) : theme, wall: cut, chop: n ? join(rest(32), chop, chop, chop, chop) : null, haze: way, low: low[(n + 1) % 2], drums: beat(n + 1), air: stack(blow, long("fall", 32)) }),
+        far: () => { const { line, over } = life.rounds(dug, 0); return { name: "through a wall", heat: 0.38, sings: "chop", chop: line, wall: cut(over, 7), haze: over, over, drums: hits({ kick: "X---X---X---X---" }).loud(0.8), sweep: { wall: [0.35, 0.55], drums: [0.3, 0.42] } }; },
+        bits: (n) => { const { name, line, over } = life.rounds(dug, 2 + 2 * n); return { name, heat: 0.76 + 0.08 * n, sings: "chop", chop: line, over, ...beat(5 - 2 * n, n), ...(n ? { wall: cut(over, 5 - 2 * n), sweep: { wall: [0.5, 0.75] } } : { haze: over }) }; },
+        // It is whole; and the second time a voice sings with it what had been missing down there.
+        doors: () => { const [ruin] = dug, over = life.rounds(dug, 6, 1).over.loop(32); return { name: "the doors", heat: 0.96, sings: "hook", hook: seed.loop(32), wall: cut(over), chop: join(rest(16), lost(seed, ruin.line)), over, ...beat(1, 1), air: stack(blow, long("fall", 32)) }; },
+        turn: () => { const { hook, ...scene } = life.turned(dug[0].line, life.clean); return { ...scene, name: "what the ground kept", chop: hook, haze: scene.over }; },
+        born: () => { const { name, line, over } = life.rounds(life.clean, 1); return { name, heat: 0.9, sings: "born", born: line, wall: cut(over), over, ...beat(0, 2) }; },
+        both: () => { const scene = life.together(life.clean); return { ...scene, wall: cut(scene.over, 4), ...beat(3, 3), air: stack(blow, long("fall", 32)) }; },
       },
-      leaves: [own.hole, own.breath, (from, to) => to.heat > 0.9 && rising({ ...from, air: null, drums: from.drums && join(from.drums.loop(4 * from.bars - 4), hits({ snare: "x---x---x-x-xx46" })) }, 8)],
+      leaves: [own.hole, own.breath, own.alone, (from, to) => to.heat > 0.88 && rising({ ...from, air: null, drums: from.drums && join(from.drums.loop(4 * from.bars - 4), hits({ snare: "x---x---x-x-xx46" })) }, 4)],
     };
   },
 };
 const MODES = { chapel: ["minor", "phrygian", "harmonic"], drag: ["phrygian", "minor", "hijaz"], hex: ["phrygian", "hijaz", "harmonic"], static: ["minor", "phrygian"], rave: ["minor", "phrygian", "minor"] };
 
+/** Four bars that go round, `{ tune }`: three of a tune of eight and its last; or a spell and its fourth word. */
+const seeded = (rand, kind) => {
+  if (kind === "hex") { const { rules, letters } = spell(rand); return { rules, letters, tune: chanted(words(rules, 4)[3], letters).means("speaks") }; }
+  if (kind !== "chapel") { const tune = omen(rand, { quick: kind === "static" || kind === "rave" }); return { tune: join(tune.take(12), tune.skip(28)).means("aches") }; }
+  const tune = air(rand, { rhythm: rand.pick(rows("2 2 | 3 1 | 1 1 2"), rows("3 1 | 2 2 | 2 1 1"), rows("3/2 1/2 2 | 3 1 | 1 1 2"), rows("1 1 2 | 4 | 2 2")), leap: 0.4, top: 8, low: -1 });
+  return { tune: join(tune.take(8), tune.skip(24)).means("aches") };
+};
+
 export default function witchHouse(rand) {
-  const kind = rand.pick(Object.keys(KINDS)), mode = rand.pick(MODES[kind]);
-  const tune = kind === "chapel" ? air(rand, { rhythm: rand.pick(rows("2 2 | 3 1 | 1 1 2"), rows("3 1 | 2 2 | 2 1 1"), rows("3/2 1/2 2 | 3 1 | 1 1 2"), rows("1 1 2 | 4 | 2 2")), leap: 0.4, top: 8, low: -1 }) : omen(rand, { quick: kind === "static" || kind === "rave" }).means("aches");
-  const sign = { ...SIGNS(rand, tune), tune }, { bpm, swing, who, low, deep, press, route, over, scenes, leaves, drums: kit = "machine" } = KINDS[kind](rand, mode, sign);
+  const kind = rand.pick(Object.keys(KINDS)), mode = rand.pick(MODES[kind]), seed = seeded(rand, kind);
+  const sign = SIGNS(rand, seed.tune), { bpm, swing, who, low, deep, press, route, scenes, leaves, drums: kit = "machine" } = KINDS[kind](rand, mode, seed);
   const all = { ...scenes, sign: (n) => ({ name: sign.is, bars: 2, heat: 0.38, bare: true, sign: sign.says(n), pace: sign.pace ?? 1 }) };
-  const sections = journey(rand, route, all, leaves, { bars: 8, over });
+  // (Its tonic is drawn later, from three semitones under e to three over it.)
+  const guest = visitor(rand), sections = journey(rand, route, all, leaves, { bars: 8 }, (scenes) => guest.comes(scenes, { key: `e ${mode}` }));
   return song({
     title: DRESSED(rand, SPELLS.map((all) => rand.pick(all)).join(" ")), kind, key: `${rand.pick("d", "e", "f", "f#", "g", "c#")} ${mode}`, bpm, swing,
-    players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, sign: sign.who, air: sweeps({ level: -8 }) },
+    players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, hum: choir({ level: -6, octave: 4, room: -5 }), sign: sign.who, air: sweeps({ level: -8 }), ...guest.players },
     master: { loud: 0.5, room: 5, dark: 0.5, size: 1.8, echo: 1, again: 0.5, top: -3 },
   }, function* () { yield* sections; });
 }

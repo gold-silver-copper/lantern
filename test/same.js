@@ -30,7 +30,7 @@ async function player(name, kind) {
   const events = LINE.map((e, k) => ({ f: k * 20000 + 50, p: 0, vel: 0.9, heat: 0.8, hit: kind, ...e }));
   const play = (i) => {
     const inst = makers[i].make({ rate: 48000, bpm: 140 }), l = new Float32Array(128), r = new Float32Array(128), out = [];
-    for (const job of inst.ready?.(events, 0) ?? []) job();
+    for (const job of inst.ready?.(events, 0) ?? []) { if (typeof job === "function") job(); else while (job.make()); }
     for (let at = 0, k = 0; at < 200000; at += 128) {
       l.fill(0); r.fill(0);
       while (events[k]?.f < at + 128) inst.note(events[k++]);

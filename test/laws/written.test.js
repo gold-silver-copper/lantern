@@ -1,0 +1,53 @@
+// A song written out is that song: its text, read again, gives the same score and the same samples.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chords, hits, notes, rest, riff, stack, tape } from "../../music/phrase.js";
+import { cut } from "../../music/cut.js";
+import { perform, song } from "../../music/song.js";
+import { written } from "../../music/written.js";
+import { cello, drums, piano, player, violin } from "../../players/index.js";
+import { Renderer } from "../../engine/render.js";
+import { SONGS } from "../../songs/index.js";
+import { differ, of, read } from "../written.js";
+
+const RATE = 48000;
+const one = (section, players = { x: piano(), d: drums() }, more = {}) => song({ players, ...more }, function* () { yield { bars: 4, ...section }; });
+const again = async (made) => { const text = written(made); assert.equal(differ(perform(made), perform(await read(text))), "", text); return text; };
+
+test("twelve songs of each genre are the same score, event for event, when their text is read again", async () => {
+  for (const { file, numbered } of SONGS) for (let n = 1; n <= (numbered ? 12 : 1); n++) {
+    const made = await of(file, n), not = differ(perform(made), perform(await read(written(made))));
+    assert.equal(not, "", `${file} ${n}: ${not}`);
+  }
+});
+
+test("and the same samples, from the beginning and from the middle", async () => {
+  for (const { file } of SONGS) {
+    const made = await of(file, 2), both = [made, await read(written(made))].map((x) => [x, perform(x)]);
+    for (const start of [0, both[0][1].sections[both[0][1].sections.length >> 1].f + 777]) {
+      const [a, b] = both.map(([x, score]) => { const L = new Float32Array(12 * RATE), R = new Float32Array(12 * RATE); new Renderer(score, x, start).fill(L, R); return [L, R]; });
+      const differs = a.reduce((n, side, k) => n + side.reduce((m, v, i) => m + (v === b[k][i] ? 0 : 1), 0), 0);
+      assert.equal(differs, 0, `${file}: ${differs} samples from ${start}`);
+    }
+  }
+});
+
+test("what is written out from a text is still that song", async () => {
+  for (const { file } of SONGS) { const made = await of(file, 1); assert.equal(differ(perform(made), perform(await read(written(await read(written(made)))))), "", file); }
+});
+
+test("what no song says yet can be written too", async () => {
+  const tune = notes`5:3/2~ 6:1/2_ 1+3+8:2%33 | ^1:1>-2 3#7:1 -:1 2b,:1*3@pizz`;
+  await again(one({ x: tune, d: hits({ kick: "a-b-", hat: "x-3-" }, 1 / 4, { a: 41, b: "20'3.5 - 90,12" }) }));
+  await again(one({ x: tune.means("aches"), over: chords`i7:3/2 -:1/2 VI:2 | iv v` }, { x: violin(), d: drums() }));
+  await again(one({ x: tune.how({ rock: [0, 1, 0.3] }) }, { x: violin() }));
+  await again(one({ x: notes`1:4 | 2:4 | 3:4 | 4:4`.how({ rock: [0, 1, 0.3], bright: [1, -1] }).slice(4, 12) }, { x: cello({ level: -3 }) }));
+  await again(one({ x: riff("0-x.3---X-v-s---").loud(0.8), d: stack(hits({ crash: "x" }, 16).reverse(), hits({ snare: "x-x-x-" }, 1 / 6)) }));
+  await again(one({ d: stack(hits({ kick: "X---X---" }), hits({ snare: "----X---", hat: "x-x-x-x-" }).means("drags")) }));
+  await again(one({ x: tune.pitch(-5), d: cut(tape(hits({ kick: "x--x", snare: "--x-" }), "break", { worn: 0.123456 }), "ab c3_ e'2.5:3/4 .:1/4 b+1/8 | h<_ g8/_ a%40", tape(hits({ tom: "xx" }), "studio")) }));
+  await again(one({ x: tune }, { x: { ...violin({ level: -2 }), pan: 0.3 } }, { bpm: 71, swing: 0.6 }));
+});
+
+test("a player of a song's own is not made up", () => {
+  assert.throws(() => written(one({ x: notes`1` }, { x: player(() => ({ note() {}, run() {} })) })), /x, a player of the song's own, cannot be written down/);
+});

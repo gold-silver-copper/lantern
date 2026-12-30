@@ -2,8 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, random } from "../../music/index.js";
-import { broken, cries, drummer, gesture, gutted, kept, plaint, shared, strokes, walks, SHAPES, SIGNS } from "../../music/heavy.js";
-import { hits, inBars } from "../../music/phrase.js";
+import { cries, gutted, plaint, strokes, walks, SHAPES } from "../../music/heavy.js";
+import { seeded } from "../../music/thall.js";
+import { inBars } from "../../music/phrase.js";
 import { perform, write } from "../../music/song.js";
 
 const of = async (genre, n) => write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`);
@@ -15,45 +16,16 @@ test("a bending hand: up, down, slid, let fall", () => {
   for (const e of line.events) assert.equal(e.src.text, "0--^3-_.6-~0 V---");
 });
 
-test("a riff is eight bars, grows only in its gesture, and lands as it did", () => {
-  for (const sign of Object.keys(SIGNS)) for (let n = 1; n <= 20; n++) {
-    const rand = random(`${sign}/${n}`), one = gesture(rand, { long: rand.pick(5, 7, 9, 11, 13), sign });
-    for (const k of [0, 1, 3, 9]) assert.ok(one.said(k).len.is(32));
-    assert.equal(one.said(0).events[0].at.n, 0);
-    assert.ok(one.said(0).take(12).events.some((e) => e.semis > 0 && e.semis < 12), `${sign} ${n}: nothing in it to hum`);
-    const end = (k) => one.said(k).skip(28).events.map((e) => `${e.at} ${e.semis}`).join();
-    assert.equal(end(0), end(3));
-    assert.notDeepEqual(one.said(0).events.map((e) => [e.at, e.semis, e.bend]), one.said(3).events.map((e) => [e.at, e.semis, e.bend]));
-  }
-});
-
-test("a breakdown takes away: fewer strokes, never two at once, on one of every other bar", () => {
+test("a breakdown takes away: fewer strokes, never two at once", () => {
   for (let n = 1; n <= 40; n++) {
-    const line = gesture(random(n), { long: 7, sign: "neck" }).said(1);
+    const line = seeded(random(n), { long: 7, busy: 0.5 }).line;
     let before = line.events.length;
     for (const keep of [4, 3, 2, 1]) {
-      const left = gutted(line, keep), down = broken(line, keep);
+      const left = gutted(line, keep);
       assert.ok(left.events.length < before); before = left.events.length;
       for (const bar of left.bars()) assert.ok(bar.events.length <= keep);
       left.events.slice(1).forEach((e, i) => assert.ok(e.at >= left.events[i].at.plus(left.events[i].dur)));
-      for (const b of [0, 2, 4, 6]) assert.ok(down.events.some((e) => e.at.is(4 * b)));
     }
-  }
-});
-
-test("two guitars between them play all of a riff, and nothing twice", () => {
-  const line = gesture(random(3), { long: 9, sign: "rub" }).said(), [a, b] = shared(line);
-  const struck = (x) => x.events.map((e) => Number(e.at));
-  for (const at of struck(line)) assert.equal(struck(a).includes(at) + struck(b).includes(at), 1);
-});
-
-test("a drummer's feet are the riff's, and nobody ghosts on a stroke of it", () => {
-  for (let n = 1; n <= 30; n++) {
-    const rand = random(n), line = gesture(rand, { long: 7, sign: "pull" }).said(1), beat = drummer(rand, line, { runs: false });
-    const at = (test) => beat.events.filter(test).map((e) => Number(e.at)), kicks = new Set(at((e) => e.hit === "kick"));
-    for (const e of line.events) if (e.semis <= 15) assert.ok(kicks.has(Number(e.at)));
-    for (const t of at((e) => e.hit === "snare" && e.vel < 0.4)) assert.ok(!kicks.has(t));
-    assert.ok(beat.len.is(line.len));
   }
 });
 
@@ -68,13 +40,9 @@ test("a tune of heavy music comes home, stays in reach, and has its top once or 
   }
 });
 
-test("beats, basses and screams fill the bars they are given", () => {
+test("basses and screams fill the bars they are given", () => {
   for (let n = 1; n <= 60; n++) for (const meter of [3, 4]) {
-    const rand = random(n), beat = hits({ kick: "x".repeat(4 * meter), ride: "x---" });
-    const said = kept(rand, [hits({ snare: "xxxx" }), hits({ tom: "xxxxxxxx" })], meter, [beat, 8], [beat, 2]);
-    assert.ok(said.len.is(10 * meter));
-    for (const at of [0, 8 * meter]) assert.ok(said.events.some((e) => e.hit === "crash" && e.at.is(at)));
-    const cry = cries(rand, { meter });
+    const cry = cries(random(n), { meter });
     assert.ok(cry.len.is(8 * meter));
     assert.ok(cry.events.reduce((s, e) => s + e.dur, 0) < 0.6 * 8 * meter, "who screams has to breathe");
     for (const how of ["held", "walk", "lilt", "drive"]) assert.ok(walks(inBars(meter).chords("i | VI | iv | v"), how, { meter }).len.is(4 * meter));

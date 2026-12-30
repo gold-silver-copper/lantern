@@ -1,8 +1,8 @@
 // What a club asks of a writer: a hook made of one cell and the chords that fit
-// it, hats that say something, growls that speak in sentences, and scenes that
+// it, an 808 and whoever answers in the holes, and scenes that
 // know how often they have been and who is left standing at their end.
 
-import { best, steps, trade } from "./compose.js";
+import { best, steps } from "./compose.js";
 import { Phrase, chordAt, hits, join, noted, notes, rest, stack } from "./phrase.js";
 import { readKey } from "./song.js";
 import { mod, q } from "./time.js";
@@ -83,9 +83,6 @@ export function hook(rand, ways, { cells, plan, key, middle = 5 }) {
   const { bars, way } = best(300, make, good);
   return { hook: noted(bars).means("sings"), way };
 }
-/** A line dressed for its return: what was held is turned about its neighbour, and falls back. */
-export const dressed = (line) => line.map((e) => (e.dur >= 1 && e.dur < 2 ? { ...e, dur: q(1 / 2) } : e)).and(line.events.filter((e) => e.dur >= 1 && e.dur < 2)
-  .flatMap((e) => [[1 / 2, 1 / 4, 1], [3 / 4, Number(e.dur) - 3 / 4, 0]].map(([late, dur, by]) => ({ ...e, at: e.at.plus(late), dur: q(dur), degree: e.degree + by, vel: e.vel * 0.8 }))));
 
 /**
  * A bar of an 808 against a bar of a tune: where the tune is silent (`answers`)
@@ -122,21 +119,6 @@ export const echoes = (line, { up = 7, from = 0 } = {}) => inHoles(line, (at, lo
   const [x = 1, y = x] = said.map((degree) => degree + lift);
   return join(rest(long < 3 / 2 ? 0 : 1 / 2), notes(`${y}:1/2 ${x}:1/2 ${y}:1`));
 }, from);
-
-/** Four bars of hats out of halves of a bar: a roll asks at the end of the second, another answers at the end of the last. */
-export function ticks(rand, halves, licks) {
-  const bend = rand.pick(-7, -4, 5, 9);
-  const [a, b, c] = [rand.pick(halves), rand.pick(halves), rand.pick(halves)];
-  const [ask, answer] = rand.shuffle(licks);
-  const ends = (half, lick) => half.slice(0, 8 - lick.length) + lick;
-  const line = hits({ hat: `${a}${b} ${a}${ends(b, ask)} ${a}${c} ${a}${ends(c, answer)}` });
-  // A roll climbs or falls as it goes; a hand leans on the beat.
-  return line.map((e) => (e.dur < 0.2 ? { ...e, rate: 2 ** ((bend * (Number(e.at) % 1)) / 12) } : { ...e, vel: e.vel * (e.at % 1 === 0 ? 1.08 : 0.9) }));
-}
-
-/** `talk("AxA! B-", { A, B, x }, ["wub", "growl", "bark"])`: capitals are the first one's, small letters the second's, `!` the third's; so many beats each. */
-export const talk = (text, words, [one, two, three], beats = 2) =>
-  trade(...[...text.replace(/[ |]/g, "")].map((c) => [c === "!" ? three : c >= "a" ? two : one, c === "-" ? rest(beats) : words[c].loop(beats)]));
 
 // ---- What leads up ----
 

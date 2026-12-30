@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as play from "../../players/struck.js";
-import { RATE, bright, heard, off, rms } from "./heard.js";
+import { RATE, RINGS, bright, heard, off, rms } from "./heard.js";
 
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
@@ -43,18 +43,18 @@ test("a bar struck again goes on ringing, without a click, and is silent in the 
 
 test("a bar struck again while it rings has its top again", () => {
   for (const name of ["marimba", "vibraphone", "churchbell", "tubular"]) {
-    const midi = all[name][1], [x] = heard(play[name]({ motor: 0, pedal: true }), [{ midi, n: 3 * RATE }, { midi, at: 2.5 }], 2.8);
+    const midi = all[name][1], [x] = heard(play[name]({ motor: 0 }), [{ midi, n: 3 * RATE }, { midi, at: 2.5 }], 2.8);
     const top = (a) => bright(x, a, a + 0.1) * rms(x, a, a + 0.1);
     assert.ok(top(2.5) > 0.6 * top(0), `${name}: ${top(0)}, then ${top(2.5)}`);
   }
 });
 
 test("a vibraphone is damped when its key is over, and not with its pedal", () => {
-  const [short, long] = [false, true].map((pedal) => heard(play.vibraphone({ pedal, motor: 0 }), [{ midi: 65, n: RATE / 2 }], 1.2)[0]);
+  const [short, long] = [{}, RINGS].map((how) => heard(play.vibraphone({ motor: 0 }), [{ midi: 65, n: RATE / 2, how }], 1.2)[0]);
   assert.ok(rms(short, 0.9, 1.1) < 0.01 * rms(short, 0.2, 0.4));
   assert.ok(rms(long, 0.9, 1.1) > 0.4 * rms(long, 0.2, 0.4));
   // Its motor lets the note out so many times a second.
-  const [x] = heard(play.vibraphone({ motor: 5, pedal: true }), [{ midi: 65 }], 2.4);
+  const [x] = heard(play.vibraphone({ motor: 5 }), [{ midi: 65, how: RINGS }], 2.4);
   const swell = Array.from({ length: 200 }, (_, k) => rms(x, 0.2 + k / 100, 0.21 + k / 100)), mean = swell.reduce((a, b) => a + b) / 200;
   const turns = (f) => Math.hypot(...[Math.cos, Math.sin].map((g) => swell.reduce((s, v, k) => s + (v - mean) * g((2 * Math.PI * f * k) / 100), 0)));
   assert.ok(turns(5) > 2 * turns(3) && turns(5) > 2 * turns(8));
@@ -72,4 +72,14 @@ test("a tam-tam struck hard comes alight after the stroke, and struck softly onl
   // (Over 2.5 kHz, and steeply: a little of the loud low modes would hide what is up there.)
   assert.ok(top(1, 0.3, 0.6) > 1.1 * top(1, 0.03, 0.09), "it climbs");
   assert.ok(top(1, 0.3, 0.6) > 12 * top(0.25, 0.3, 0.6), "more than by its force");
+});
+
+test("a harder head is brighter, and not much louder; and none is there to choose for a pin, a clapper or a log", () => {
+  for (const name of Object.keys(all)) {
+    const { can } = play[name]();
+    if (["musicbox", "churchbell", "templebell"].includes(name)) { assert.equal(can, undefined, name); continue; }
+    const [soft, hard] = [-1, 1].map((v) => heard(play[name](), [{ midi: all[name][1], n: RATE, how: { bright: { points: [v], from: 0, to: 1 } } }], 0.5)[0]), up = rms(hard, 0, 0.5) / rms(soft, 0, 0.5);
+    assert.ok(bright(hard, 0, 0.3) > 1.1 * bright(soft, 0, 0.3), `${name} is no brighter`);
+    assert.ok(up > 0.6 && up < 4, `${name}: ${up} times as loud`);
+  }
 });
