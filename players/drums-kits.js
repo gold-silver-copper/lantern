@@ -185,10 +185,10 @@ export const KITS = {
 
 // ---- The same, otherwise ----
 
-/** A machine's drums with some of their numbers changed: `{ clap: { decay: 0.2 } }` is of its first circuit; `gain` and `send` are the drum's own. */
-const turned = (hits, more) => ({ ...hits, ...Object.fromEntries(Object.entries(more).map(([hit, { gain, send, wide, ...numbers }]) => {
+/** A machine's drums with some of their numbers changed: `{ clap: { decay: 0.2 } }` is of its first circuit, and `beside` how much is left of the others; `gain` and `send` are the drum's own. */
+const turned = (hits, more) => ({ ...hits, ...Object.fromEntries(Object.entries(more).map(([hit, { gain, send, wide, beside = 1, ...numbers }]) => {
   const { d, ...played } = hits[hit], [[much, circuit_, own], ...others] = d.parts;
-  return [hit, { ...played, ...(gain && { gain: played.gain * gain }), d: { ...d, ...(send !== undefined && { send }), ...(wide !== undefined && { wide }), parts: [[much, circuit_, { ...own, ...numbers }], ...others] } }];
+  return [hit, { ...played, ...(gain && { gain: played.gain * gain }), d: { ...d, ...(send !== undefined && { send }), ...(wide !== undefined && { wide }), parts: [[much, circuit_, { ...own, ...numbers }], ...others.map(([share, ...what]) => [share * beside, ...what])] } }];
 })) });
 const { hits: MACHINE } = KITS.machine;
 Object.assign(KITS, {
@@ -199,7 +199,7 @@ Object.assign(KITS, {
   }) },
   // Off a tape somebody has had in his car: low, dull and pushed.
   dusty: { room: { seconds: 0.4, size: 0.4, dark: 0.65, much: 0.5, squash: 0.45 }, hits: turned(MACHINE, {
-    kick: { hz: 46, decay: 0.55, drive: 1 }, snare: { hz: 168, decay: 0.2, tone: 0.7, snappy: 0.55 }, clap: { tone: 760, decay: 0.2, drive: 0.9, gain: 1.25 },
+    kick: { hz: 46, decay: 0.55, drive: 1 }, snare: { hz: 168, decay: 0.2, tone: 0.7, snappy: 0.55 }, clap: { tone: 760, decay: 0.2, drive: 1.1, air: 0.015, beside: 0.25, gain: 1.35 },
     hat: { tone: 5200, decay: 0.06, gain: 1.15 }, open: { tone: 5200, decay: 0.4 }, perc: { hz: 190, decay: 0.3 },
   }) },
   // In a hall with nobody in it.
