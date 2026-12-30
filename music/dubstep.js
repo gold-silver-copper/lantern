@@ -305,8 +305,6 @@ export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }
 
 // ---- What a scene does with it ----
 
-/** How much of what one line says another says too, at the same moment and with the same mouth. */
-export const shared = (a, b) => { const [x, y] = [a, b].map(({ events }) => events.map((e) => `${e.m} ${e.degree} ${e.at}`)); return x.filter((e) => y.includes(e)).length / Math.max(x.length, y.length, 1); };
 /** Chords of four notes without their root, which is for the sub: three thirds are left, and nothing in them rubs. (Of a ninth it is the third that goes, a semitone from the ninth.) */
 export const rootless = (way) => way.map((e) => { const [root, ...left] = e.chord; return left.length < 3 ? e : { ...e, chord: left[2] - root === 8 ? [4, 6, 8].map((up) => root + up) : left }; });
 /** A tune for a sub, high enough that nothing of it is under home; it slides from each note to the one that touches it. */

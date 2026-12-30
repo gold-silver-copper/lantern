@@ -7,7 +7,7 @@
 import { best, song, chords, hits, join, stack, rest, notes, q, readKey } from "../music/index.js";
 import { ROLL, back, closing, echoes, hook, into, leave, swell } from "../music/club.js";
 import { told } from "../music/cut.js";
-import { SPEECH, fill, lived, notUnder, rootless, shared, sunk, tread, word } from "../music/dubstep.js";
+import { SPEECH, fill, lived, notUnder, rootless, sunk, tread, word } from "../music/dubstep.js";
 import { TASTES, travelled } from "../music/harmony.js";
 import { growing, ownSeed } from "../music/rules.js";
 import { bell, clean, drums, epiano, flute, haze, musicbox, piano, shout, strings, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
@@ -96,14 +96,6 @@ export default function dubstep(chance) {
   ), 0.65, 34);
 
   const said = (i) => join(talk[i].line, talk[i + 1].line), under = (i) => join(low[i], low[i + 1]), walked = (i) => join(feet[i].line, feet[i + 1].line.take(14), ends[i % 2]);
-  let last = null, unsaid = Array.from({ length: home - 1 }, (_, i) => i);
-  /** The next sentence of a half that says something else than the one before; or whichever says the least of it again. */
-  const next = (from, to) => {
-    const again = (i) => (last === null ? 0 : shared(said(last), said(i))), left = unsaid.filter((i) => i >= from && i < to);
-    last = left.find((i) => again(i) < 0.5) ?? left.reduce((a, b) => (again(b) < again(a) ? b : a));
-    unsaid = unsaid.filter((i) => i !== last);
-    return last;
-  };
   /** Eight bars of all that a drop is: a sentence as one knows it, and the same as it has just been rewritten. */
   const drop = (i) => ({ heat: 1, ...throats(said(i)), low: under(i), drums: walked(i).and(crash), air: hits({ boom: "x", fall: "x" }, 32) });
   const topped = (i) => ({ ...drop(i), bed: stabs, tune: high, line: sung });
@@ -129,9 +121,9 @@ export default function dubstep(chance) {
         : { bars: 8, heat: 0.62, bed: pad, tune: join(tune.take(16), close), line: line.take(16).lasting(32), drums: join(rest(16), roll), air: join(rest(16), hits({ rise: "x" }, 16)), sweep: { bed: [0.65, 1], drums: [0.5, 1] } });
     },
     // The first is bare, over the second is the tune, and in the third somebody answers it.
-    drop: (n) => ({ ...drop(next(0, turn)), ...[{}, { bed: stabs, tune: theme }, { bed: stabs, line: answers() }][n] }),
+    drop: (n) => ({ ...drop(n), ...[{}, { bed: stabs, tune: theme }, { bed: stabs, line: answers() }][n] }),
     calm: () => { const tune = goesOn(); return { heat: 0.4, bed: pad.loud(0.65), tune: tune.loud(0.9), line: answered(tune).fast(1 / 2).take(32), sweep: { bed: [0.95, 0.5] }, drums: k.sparse ? hits({ rim: "--------x-------", hat: "----x-------x-x-" }) : undefined, air: hits({ fall: "x" }, 32) }; },
-    turned: (n) => ({ ...drop(next(turn, home - 1)), name: ["turned about", "further than that"][n], line: answers(), ...(n && { bed: stabs }) }),
+    turned: (n) => ({ ...drop(turn + n), name: ["turned about", "further than that"][n], line: answers(), ...(n && { bed: stabs }) }),
     // The sentence it began with, and the one it has learnt to make of it.
     all: () => ({ ...topped(home - 1), name: "all of it", ...throats(join(talk[0].line, talk[home].line)), low: join(low[0], low[home]), drums: SPEECH.plate.make({}, walked(home - 1), "ride").and(crash) }),
     // What it had been saying all along.

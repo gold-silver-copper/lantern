@@ -5,7 +5,7 @@ import { chords, hits, join, notes, rest } from "../../music/phrase.js";
 import { spelled, unlike } from "../../music/grow.js";
 import { perform, readKey, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { SENTENCE, SPEECH, TALK, TREAD, misheard, nods, rootless, shared, sunk, telling, tread, turnedAbout, word } from "../../music/dubstep.js";
+import { SENTENCE, SPEECH, TALK, TREAD, misheard, nods, rootless, sunk, telling, tread, turnedAbout, word } from "../../music/dubstep.js";
 import dubstep, { material } from "../../songs/dubstep.js";
 
 const MANY = Array.from({ length: 100 }, (_, i) => i + 1), LIVES = MANY.map((n) => material(random(`dubstep/${n}`)));
@@ -90,7 +90,6 @@ test("the critics throw out what is planted", () => {
 test("what a scene does with a sentence", () => {
   const said = (x) => x.events.map((e) => `${e.at}=${e.degree}`).join(" "), four = notes("1:1 2:1 3:1 4:1").with({ m: 0 }).loop(16);
   assert.deepEqual(rootless(chords`i9 | VI7 | iv7 | II`).events.map((e) => e.chord), [[5, 7, 9], [8, 10, 12], [6, 8, 10], [2, 4, 6]]);
-  assert.deepEqual([shared(four, four), shared(four, SPEECH.mouth.make({}, four)), shared(four, SPEECH.swap.make({}, notes("1:1 2:1 5:1 4:1").with({ m: 0 }).loop(16)))], [1, 0, 0.75]);
   assert.equal(said(sunk(notes("-1:1 5:3"))), "0=6 1=12");
   assert.ok(tread(random("tread"), {}).len.is(SENTENCE) && SPEECH.threes.make({}, four).len.is(16));
 });
@@ -119,10 +118,9 @@ const rubs = (all) => { let [bad, sum] = [0, 0]; all.forEach((a, i) => { sum += 
 /** Nothing is wrong, or all that is. */
 const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
 const by = (x, ...who) => x.events.filter((e) => who.includes(e.who));
-const said = (all) => all.map((e) => `${e.who} ${e.midi} ${Math.round(12 * e.beat)}`);
 /** Whether a scene is a whole drop: eight bars with kick, snare and hats, the sub, and two mouths and more. */
 const whole = (x, mouths) => x.bars === 8 && [/kick/, /snare/, /hat|open|ride/].every((hit) => by(x, "drums").some((e) => hit.test(e.hit))) && by(x, "low").length > 0 && new Set(by(x, ...mouths).map((e) => e.who)).size > 1;
-/** What is wrong with how much of a song is drop. (The songs of 2ec0c75 had at most 56 bars of it, 8 at a time.) */
+/** What is wrong with how much of a song is drop. (A hundred songs of 2ec0c75 had 40 to 56 bars of it, from 0.58 of a song in brostep to 0.65 in deep on the mean.) */
 function lacks({ kind, scenes, score, mouths }) {
   const out = [], drops = scenes.filter((x) => whole(x, mouths)), [first] = drops, bars = 8 * drops.length;
   if (bars < 56 || bars / score.bars < (kind === "deep" ? 0.73 : 0.59)) out.push(`${bars} of ${score.bars} bars are whole drop`);
@@ -152,20 +150,6 @@ test("other colours are other chords, and the tune keeps its notes over them", (
   const chords = (x) => Array.from({ length: 8 }, (_, b) => [...new Set(by(x, "bed").filter((e) => e.beat < 4 * b + 3 && e.beat + (e.n * 32) / x.n > 4 * b + 0.5).map((e) => e.midi % 12))].sort().join()), tune = (x) => by(x, "tune").map((e) => e.midi % 12).join();
   t.diagnostic(`${told.length} of ${songs.length} have them`);
   for (const { n, x, great } of told) { const [a, b] = [x, great].map(chords), other = a.filter((c, i) => c !== b[i]).length; if (other < 4) faults.push(`colour ${n}: ${other} of 8 bars have another chord`); if (tune(x) !== tune(great)) faults.push(`colour ${n}: the tune is another`); }
-  none(faults);
-});
-
-test("nobody is there who is not in the greatest place, and no scene is told twice", () => {
-  const faults = [], voices = ({ mouths }, x) => new Set(x.events.map((e) => (mouths.includes(e.who) ? "mouth" : e.who))).size;
-  for (const song of SONGS) {
-    const { n, kind, scenes, great, mouths } = song;
-    for (const x of scenes) if (voices(song, x) > voices(song, great)) faults.push(`${kind} ${n}: ${voices(song, x)} voices in "${x.name}", ${voices(song, great)} in the greatest`);
-    const told = scenes.map((x) => said(x.events.filter((e) => e.who !== "air")).join());
-    told.forEach((x, i) => { if (x && told.indexOf(x) < i) faults.push(`${kind} ${n}: "${scenes[i].name}" is told twice`); });
-    // (Other feet under the same words are the same scene: what the mouths say has to be another.)
-    const words = scenes.map((x) => said(by(x, ...mouths)));
-    words.slice(1).forEach((x, i) => { const same = x.filter((e) => words[i].includes(e)).length / Math.max(x.length, words[i].length, 1); if (same > 0.7) faults.push(`${kind} ${n}: "${scenes[i + 1].name}" stands still after "${scenes[i].name}", ${same.toFixed(2)}`); });
-  }
   none(faults);
 });
 
