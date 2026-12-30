@@ -9,6 +9,7 @@
 import { song, hits, inBars, join, rest, stack, beneath } from "../music/index.js";
 import { AIRS, air, bones, counted, counter, every, leading, long, round, transposed, ways } from "../music/old.js";
 import { along, chronicle, closing, dancing, met, placed, planned, roots, story, wed } from "../music/dungeon-synth.js";
+import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";
 import { accordion, bassoon, bowl, cello, choir, churchbell, contrabass, drums, flute, gaida, glockenspiel, gong, harp, harpsichord, haze, horn, kanun, lead, lute, monks, musicbox, ney, nylon, oboe, organ, oud, recorder, singer, strings, tamtam, trombone, trumpet, tubular, viola, violin } from "../players/index.js";
 
@@ -179,7 +180,7 @@ const KINDS = {
     const scenes = {
       light: (t) => ({ name: "a light", heat: 0.38, lute: t.hand }),
       tale: (t, n) => ({ name: n ? "the tale goes on" : "a tale", heat: 0.54, sings: n ? "fiddle" : "pipe", lute: t.hand, [n ? "fiddle" : "pipe"]: t.tune, ...(n && { low: t.roots }) }),
-      hum: (t, n) => ({ name: n ? "somebody finds the words" : "somebody hums it", heat: 0.4, sings: "voice", voice: t.tune.how({ open: n ? [-1, -0.5, 0] : [-1] }), lute: t.hand.filter((e) => e.at % 1 === 0) }),
+      hum: (t, n) => ({ name: n ? "somebody finds the words" : "somebody hums it", heat: 0.4, sings: "voice", voice: (n ? saysLast(t.tune, "sleep") : t.tune).how({ open: n ? [-1, -0.5, 0] : [-1] }), lute: t.hand.filter((e) => e.at % 1 === 0) }),
       joins: (t) => ({ name: "somebody joins", heat: 0.7, sings: "fiddle", lute: t.hand, fiddle: t.tune, pipe: round(t.tune, meter) ?? counter(rand, t.tune, t.way, modeOf(t.key), { meter }), low: t.low, drum: t.beat }),
       // At first the feet only answer.
       dance: (t, n) => ({ name: n ? "they dance again" : "they dance", heat: 0.9, sings: "reed", lute: strum(t.way), reed: feet(t.tune, n ? "all" : "answers"), ...(n && { pipe: beneath(feet(t.tune), t.way) }), low: t.low, drum: beaten(t), harp: strum(t.way), pace: 1.12 }),

@@ -9,6 +9,7 @@ import { song, hits, tape, join, stack, rest, notes, beneath, hats, low808, kick
 import { rows } from "../music/counterpoint.js";
 import { air, counted, every, ground, journey, long, omen, ways } from "../music/old.js";
 import { backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, spell, words } from "../music/witch-house.js";
+import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";
 import { bell, cello, choir, churchbell, clean, drums, epiano, flute, guitar, haze, horn, lead, musicbox, organ, oboe, piano, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, trombone, trumpet, tubular, viola, voice, witch } from "../players/index.js";
 const SPELLS = [["black", "white", "salt", "ash", "bone", "silver", "drowned", "opal", "grey", "crushed", "holy", "smoke", "winter", "mirror", "burnt", "third"], ["velvet", "chapel", "ritual", "teeth", "lace", "hours", "sister", "altar", "milk", "veil", "coven", "candle", "ghost", "swan", "prayer", "wrist", "garden", "lullaby", "antler", "moth"]];
@@ -69,17 +70,17 @@ function lived(rand, seed, mode, { liked, more }) {
   const under = (line) => gloom(ground(line, mode, 4, { more, last: [1, 6, 4] })), learnt = [];
   const worn = copied(rand, seed, under(seed), { liked, learnt }), end = worn.at(-1);
   const clean = born(rand, end, { tune: seed }, { seed, way: under(end.line), learnt });
-  return { worn, clean, ...telling(seed, under), wears: (k, line) => join(line.loop(32).slices(2).map((x, i) => follows(worn, k - 2 + i, x))) };
+  return { worn, clean, ...telling(seed, under, rand.fork("word").chance(0.5)), wears: (k, line) => join(line.loop(32).slices(2).map((x, i) => follows(worn, k - 2 + i, x))) };
 }
-const telling = (seed, under) => {
+const telling = (seed, under, stays) => {
   const rounds = (life, k, many = 2) => {
     const all = life.slice(k, k + many), lines = all.map((x) => x.line);
     return { name: all.map((x) => deed(x.by)).find(Boolean) ?? "once more", bars: 4 * all.length, lines, line: join(lines), over: join(lines.map(under)) };
   };
   return {
     rounds,
-    /** The ruin breaks off, and its notes are held by many with their mouths shut, each lost by himself, that open until it is one word. */
-    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "hum", hook: last.take(8).lasting(16), hum: clean[0].line.how({ open: [-1, -1, -0.6, 0.1, 0.5], force: [-0.8, -0.5, -0.1, 0.3, 0.5], air: [0.4, 0, -0.3], apart: [0, 1, 1, -0.5] }), over: under(last) }),
+    /** The ruin breaks off, and its notes are held by many with their mouths shut, each lost by himself, that open; and in some songs what they say then, together, is "stay". */
+    turned: (last, clean) => ({ name: "the last copy", bars: 4, heat: 0.38, sings: "hum", hook: last.take(8).lasting(16), hum: (stays ? saysLast(clean[0].line, "stay") : clean[0].line).how({ open: [-1, -1, -0.6, 0.1, 0.5], force: [-0.8, -0.5, -0.1, 0.3, 0.5], air: [0.4, 0, -0.3], apart: [0, 1, 1, -0.5] }), over: under(last) }),
     /** Two rounds that are the last: the second time the seed is there too. */
     together: (clean) => { const { line, over } = rounds(clean, clean.length - 2); return { name: "both of them", bars: 8, heat: 1, sings: "born", born: line, hook: join(rest(16), seed), over }; },
   };
@@ -156,7 +157,7 @@ const KINDS = {
   hex(rand, mode, { rules, letters, tune: seed }) {
     const all = words(rules, 7), says = (k) => chanted(all[k], letters).means("speaks"), under = (line) => gloom(ground(line, mode, 4, { more: { 2: -1.8, 5: 0.6 }, last: [1, 6, 4] }));
     // (At the turn the rules are read from the right: the same words, from their end.)
-    const back = chanted(backwards(all[4]), letters), life = telling(seed, under), end = back.events.at(-1);
+    const back = chanted(backwards(all[4]), letters), life = telling(seed, under, rand.fork("word").chance(0.5)), end = back.events.at(-1);
     // (And begun again at the next bar, so that what is born of it has no hole to begin with.)
     const last = back.take(4 * Math.ceil((end.at + end.dur) / 4)).loop(16), clean = born(rand, { term: "tune", line: last }, { tune: last }, { seed, way: under(last) });
     const own = ways(4), blow = hits({ kick: "X---------------", snare: "--------X-------" }), great = hits({ kick: "X-----X---X-----", clap: "--------X-------", hat: "x-x-x-x-x-x-x-3-" }), more = hits({ kick: "X-----X---X--X--", clap: "--------X-------", hat: "x-xxx-x-x-xxx-6-", china: "X---------------" });

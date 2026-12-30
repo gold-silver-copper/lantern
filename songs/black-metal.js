@@ -7,7 +7,7 @@ import { song, hits, inBars, join, notes, rest } from "../music/index.js";
 import { drummed, life, skins, spelt, unheard } from "../music/black-metal.js";
 import { cries, walks } from "../music/heavy.js";
 import {
-  accordion, bass, cello, choir, churchbell, clean, drums, flute, gaida, guitar, monks, organ, piano, scream, steel, strings, sweeps, violin,
+  accordion, bass, cello, choir, churchbell, clean, drums, flute, gaida, guitar, monks, organ, piano, scream, steel, strings, sweeps, violin, witch,
 } from "../players/index.js";
 
 /** How large the night is about each kind. */
@@ -30,6 +30,8 @@ export default function blackMetal(rand) {
   const bar = inBars(meter), half = 4 * meter, whole = 8 * meter, high = TONICS.indexOf(tonic) <= 5 ? 1 : 0, under = raw ? 0 : -1;
   const figure = rand.pick([0, 2, 4, 3, 2, 1], [0, 1, 2, 4, 3, 2], [2, 0, 1, 4], [0, 2, 1, 4]), toll = notes`1:1`;
 
+  // (In some, when all stop, somebody whispers a word into the hole.)
+  const refuses = rand.fork("word").chance(0.6), hole = (line) => (refuses ? join(line.take(meter), rest(meter), line.skip(2 * meter)) : line);
   const arp = (w) => w.arp(1 / 2, figure), read = (line) => spelt(line, meter), howls = (sparse) => cries(rand, { meter, sparse });
   const deep = (w, how = rand.pick("held", "walk", "lilt")) => walks(w, how, { meter }), driven = (w) => picked(deep(w, "drive"), 2);
   // (In a storm the bass is of one wrist with the guitars, picked or not.)
@@ -81,7 +83,7 @@ export default function blackMetal(rand) {
       name: "nearer", heat: 0.75, over: p.way, left: picked(read(p.tune)), right: picked(read(p.second)), chords: p.way, bass: deep(p.way, "walk"), bed: p.way, air: later(hits({ rise: "x" }, half)),
       drums: join(skins(p.tune, meter).take(7 * meter), hits({ snare: "xxxx" }).loop(meter)), sweep: { left: [0.6, 1], drums: [0.6, 1] },
     }),
-    stop: ([p]) => ({ name: "a stop", heat: 0.6, over: p.way, chords: spread(p.way), bass: deep(p.way, "walk"), clean: read(p.first).take(half), drums: join(hits({ crash: "X", kick: "X" }, meter), rest(meter), skins(p.tune, meter).skip(6 * meter)) }),
+    stop: ([p]) => ({ name: "a stop", heat: 0.6, over: p.way, chords: hole(spread(p.way)), bass: hole(deep(p.way, "walk")), clean: hole(read(p.first).take(half)), whisper: refuses && join(rest(meter), notes`5:2`).lasting(whole), drums: join(hits({ crash: "X", kick: "X" }, meter), rest(meter), skins(p.tune, meter).skip(6 * meter)) }),
 
     // ---- They run ----
     storm: (all) => ({ ...wave(all), name: "all of it", voice: join(all.map((_, i) => howls(i > 0))) }),
@@ -122,6 +124,7 @@ export default function blackMetal(rand) {
     chords: guitar("wall", { level: -4, octave: 2 }),
     bass: bass({ level: -7, grit: 0.5, octave: 2 }),
     voice: scream(sinks ? "howl" : "shriek", { level: -7, room: -6, echo: -12 }),
+    ...(refuses && { whisper: witch({ level: -3, octave: 4, room: -5, words: ["no"], voiced: 0 }) }),
     bed,
     clean: clean({ level: -5, room: -5, octave: 3 }),
     solo,

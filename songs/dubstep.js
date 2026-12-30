@@ -139,6 +139,9 @@ export default function dubstep(chance) {
     asks: (s) => into(leave(s, 4), 4, { [two]: join(rest(2), SPEECH.ask.make({}, talk[i].line.take(2), 7)), low: rest(4) }),
     stutter: (s) => into(leave(s, 2), 2, { drums: feet[i].line.take(1 / 2).loop(1).fast(2).loop(2) }),
   };
+  /** Once in some songs somebody counts it in: three, two; and one is never said. */
+  const count = (s) => into(leave(s, 4), 4, { word: notes`1:1@three 1:1@two -:2` });
+  let counts = rand.fork("word").chance(0.35);
   /** No mouth goes under the first note of the key, and the sub not under the lowest string of a bass, 41 Hz. */
   const lifted = (scene) => ({ ...scene, ...Object.fromEntries([[one, 24 + tonic], [two, 24 + tonic], [three, 24 + tonic], ["low", 28]].filter(([who]) => scene[who]).map(([who, lowest]) => [who, notUnder(scene[who].loop(4 * scene.bars), lowest, { key, way: scene.over })])) });
   return song({
@@ -165,7 +168,8 @@ export default function dubstep(chance) {
       yield* made.map(lifted);
       if (!HOT.test(next) || name === "feint" || HOT.test(name)) { yield lifted(scene); continue; }
       past = rand.pick(Object.keys(LETS).filter((x) => x !== past && (x !== "tune" || scene.tune)));
-      yield lifted(LETS[past](scene));
+      yield lifted((counts ? count : LETS[past])(scene));
+      counts = false;
     }
   });
 }

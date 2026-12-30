@@ -115,11 +115,12 @@ const counter = (way, t) => {
 };
 /** What is quick is for the fingers, and what is not for the breath. */
 const played = (t) => t.means(t.events.length > 1.4 * t.len ? "shines" : "sings");
-/** Three hum while they are asked, their mouths a little wider for each who is for it: at the end they say it out loud, or shut them. If they are not of one mind they drift apart till then. */
-const hummed = (chord, votes, passes) => {
+/** Three hum while they are asked, their mouths a little wider for each who is for it: at the end they say it out loud, or shut them. If they are not of one mind they drift apart till then.
+ * `aloud`: what they say is a word: yes, all of them; or no, and it is one alone. */
+const hummed = (chord, votes, passes, aloud) => {
   let open = -1;
   const all = Object.values(votes), mouth = all.map((yes) => (open += yes ? 0.35 : 0)), split = new Set(all).size > 1;
-  return new Phrase([{ ...chord, at: q(0), dur: q(12) }, { ...chord, at: q(12), dur: q(4) }], 16).how({ open: passes ? [-1, ...mouth, 1] : [-1, ...mouth.slice(0, 2), -1, -1], force: passes ? [-0.6, -0.4, 0, 1, 0.6] : [-0.6, -0.4, -0.3, -0.8, -1], ...(split && { apart: [0, 0.7, 1, -0.5, -0.5] }) });
+  return new Phrase([{ ...chord, at: q(0), dur: q(12) }, { ...chord, ...(aloud && (passes ? { tone: "yes" } : { chord: undefined, degree: chord.chord[0], tone: "no" })), at: q(12), dur: q(4) }], 16).how({ open: passes ? [-1, ...mouth, 1] : [-1, ...mouth.slice(0, 2), ...(aloud ? [0, 0] : [-1, -1])], force: passes ? [-0.6, -0.4, 0, 1, 0.6] : [-0.6, -0.4, -0.3, ...(aloud ? [0.3, 0] : [-0.8, -1])], ...(split && { apart: [0, 0.7, 1, -0.5, -0.5] }) });
 };
 /** Eight bars, each out of another line. */
 const barwise = (line) => join(Array.from({ length: 8 }, (_, i) => line(i).loop(32).slice(4 * i, 4 * i + 4)));
@@ -176,12 +177,15 @@ export default function living(rand) {
     /** So many beats of two lines from the same place, one after the other. */
     const compared = (a, b, beats) => { const at = differ(a.line, b.line, beats), both = (what) => join(what(a).loop(32).slice(at, at + beats), what(b).loop(32).slice(at, at + beats)); return { line: both((x) => x.line), way: both((x) => x.way) }; };
     /** Three are asked: each has the bar, as he would have it; and what most want they say together. */
+    let word = rand.fork("word").pick("yes", "no", null);
     const vote = ({ now, may }, passes) => {
+      const aloud = word === (passes ? "yes" : "no");
+      if (aloud) word = null;
       const at = differ(now.line, may.line, 4), [old, new_] = [now, may].map((x) => x.line.slice(at, at + 4)), won = passes ? new_.loud(1.3) : old.take(2).lasting(4);
       const says = (who) => { const k = Object.keys(may.votes).indexOf(who), own = join(rest(4 * k), may.votes[who] ? new_ : old, rest(4 * (2 - k)), won).means("speaks"); return who === "low" ? own.octave(1) : own; };
       const against = Object.keys(may.votes).find((who) => !may.votes[who]), over = [now, may][passes ? 1 : 0].way.loop(32).slice(at, at + 4);
       const no = JUDGES[against]?.no;
-      return { name: passes ? (against ? `two for it, though ${no}` : "all three would have it") : `no: ${no ?? "not today"}`, bars: 4, heat: 0.52, over, up: now.up, tune: says("tune"), second: says("second"), low: says("low"), jury: hummed(over.events[0], may.votes, passes), other: join(rest(12), won.means("speaks")), beat: passes ? join(rest(12), now.voices.beat.line.slice(12, 16)) : null, air: passes ? rise(8) : null, gap: passes ? 0 : 2 };
+      return { name: passes ? (against ? `two for it, though ${no}` : "all three would have it") : `no: ${no ?? "not today"}`, bars: 4, heat: 0.52, over, up: now.up, tune: says("tune"), second: says("second"), low: says("low"), jury: hummed(over.events[0], may.votes, passes, aloud), other: join(rest(12), won.means("speaks")), beat: passes ? join(rest(12), now.voices.beat.line.slice(12, 16)) : null, air: passes ? rise(8) : null, gap: passes ? 0 : 2 };
     };
 
     const scenes = {

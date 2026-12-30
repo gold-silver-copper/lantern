@@ -6,6 +6,7 @@
 // far over it a clean guitar plays the same cell, many times slower.
 import { song, chords, hits, join, stack, rest } from "../music/index.js";
 import { feet, follows, gutted } from "../music/heavy.js";
+import { saysFirst } from "../music/words.js";
 import { TURNS, body, choked, doubled, drummed, lives, parted, played } from "../music/thall.js";
 import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, sub808, sweeps, vibraphone, voice } from "../players/index.js";
 
@@ -143,7 +144,7 @@ export default function thall(rand) {
     closes: () => { const last = rush.at(-1).line.line; return nears("sooner and sooner", join(rush.slice(1, 3).map((x) => x.line.line.take(4)), last.take(2).loop(4), last.take(1).loop(4))); },
     fall: () => {
       broke = true;
-      return { ...band(fallen, fallen.line, HEAVY), name: "it breaks", bars: doom ? 4 : 8, bed: way().octave(1), air: slam, mouth: shouts(fallen.line) };
+      return { ...band(fallen, fallen.line, HEAVY), name: "it breaks", bars: doom ? 4 : 8, bed: way().octave(1), air: slam, mouth: growls && saysFirst(shouted(fallen.line), "down") };
     },
     remembers: () => quiet({ name: "how it was", far: seed.line.octave(-1) }),
     // Everything that was done to it taken back, a bar for each or two, the last first, and further and further off.
