@@ -2,7 +2,7 @@
 import { beneath, chords, hits, inBars, join, notes, q, readKey, rest, song, stack, under } from "../music/index.js";
 import { chordAt } from "../music/phrase.js";
 import { pitch } from "../music/song.js";
-import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, danced, deck, differ, footed, footing, handsOf, handsOn, hummed, knifeMoves, lived, lowMoves, onTwo, reached, recorded, rush, strokes, timed, tuneMoves, whole } from "../music/breakcore.js";
+import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, danced, deck, differ, footed, footing, handsOf, handsOn, hummed, knifeMoves, lived, lowMoves, onTwo, reached, recorded, rush, strokes, struck, timed, tuneMoves, whole } from "../music/breakcore.js";
 import { SAYS, cut, hook, lines, sings, swung, told, walk, waltzed } from "../music/cut.js";
 import { rulebook, unlike } from "../music/grow.js";
 import { growing, ownRules, ownSeed } from "../music/rules.js";
@@ -42,7 +42,7 @@ export const CHARACTERS = [
     splice: { 7: "!3", 15: "h<" }, likes: ["comes late", "takes the other's rhythm"] },
   { name: "overcurrent", kind: "dark", bpm: [227, 238], kits: ["press", "gabber"], worn: 0.17, room: 0.05, route: "home rush grow worse | rush guest all grow rush worse grow?",
     keys: ["phrygian", "hijaz"], says: "quick", guests: ["metal", "a rave next door"], ways: [chords`i | II i | i | VII II`, chords`i | VI | II | i v`],
-    tune: bell("dark", { level: 0 }), bed: stab("hoover", { level: -7 }), play: chop("x-----x-x-----x-", 0.4), low: torn(), feet: notes`-:1/2 ^1:1/2 -:1/2 ^1':1/2 -:1/2 ^1:1/2 ^5,:1/2 ^1:1/2`, kick: "X---X---X---X-xx",
+    tune: bell("dark", { level: 0 }), bed: stab("hoover", { level: -5, release: 0.008, room: -21, echo: -26 }), play: chop("x-----x-x-----x-", 0.4), low: torn(), feet: notes`-:1/2 ^1:1/2 -:1/2 ^1':1/2 -:1/2 ^1:1/2 ^5,:1/2 ^1:1/2`, kick: "X---X---X---X-xx", fillKicks: true,
     splice: { 1: "a3", 4: "!6/", 7: "G#", 12: "A", 14: "!8" }, likes: ["rolls", "rolls uphill"] },
   { name: "undertow", kind: "ragga", bpm: [89, 96], kits: ["dusty", "dub"], worn: 0.86, room: 0.29, route: "crawl home grow | double guest crawl? double worse all",
     keys: ["minor", "dorian"], says: "holes", guests: ["dub"], ways: [chords`i | i | iv | VII`, chords`i | VII | VI | VII`],
@@ -253,6 +253,10 @@ export default function breakcore(rand) {
     };
     for (const name of plan) if (name !== "|") for (const said of [scenes[name]()].flat()) {
       const scene = spaced({ name, bars: U, over: way, ...said }, players, scale, M);
+      if (k.fillKicks && scene.stomp) {
+        const len = scene.bars * M, feet = struck(scene.drums.loop(len)).filter(([, [hit]]) => hit === "kick");
+        scene.stomp = scene.stomp.loop(len).filter((e) => !feet.some(([at]) => Math.abs(at - e.at) < 0.01));
+      }
       yield scene.heat < 0.42 ? lines(scene, (line) => line.loud(0.6)) : scene;
     }
   });
