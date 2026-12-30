@@ -14,6 +14,7 @@ const LOOKS = {
   baroque: { ground: ["#120b0c", "#221516"], inks: ["#f3dfc0", "#e0a458", "#d97a6c", "#9fbf9a", "#c9b3e6", "#e8c7a0", "#a9c4d6", "#d8a0b0"] },
   "witch-house": { ground: ["#0a0a10", "#15151f"], inks: ["#e6e6f2", "#c58cff", "#7de3d1", "#f27aa8", "#8f9cff", "#d6d0a0", "#a3b0c9", "#ff9d7a"] },
   witchstep: { ground: ["#070b15", "#161328"], inks: ["#f0e4fc", "#66cddd", "#b8a0ff", "#ff89a3", "#83adff", "#b5ebd6", "#cf9bc5", "#efbd90"] },
+  witchbreak: { ground: ["#090e11", "#172126"], inks: ["#dce6db", "#a778af", "#81e5df", "#ffc98c", "#9da9df", "#d68da9", "#99c6a3", "#e2a690"] },
   thall: { ground: ["#100e0d", "#1d1816"], inks: ["#ece2d6", "#ff7c4c", "#ffbd70", "#e06a58", "#d59a80", "#a6d9e8", "#f3e4b8", "#8fb3c4"] },
 };
 export const look = (name) => LOOKS[name] ?? LOOKS.breakcore;
