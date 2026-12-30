@@ -105,24 +105,33 @@ export function decided(rand) {
   return { kind, k, bpm: rand.int(...k.bpm), tonic, key, guest: { name, ...GUESTS[name] }, scenes: [...told(k.route, rand.fork("route"))] };
 }
 
+// The way belongs to the body. The cuts, the kick and the feet travel with the break.
+function begun(rand, { ways, meter, kits, worn, room, splice, kick, fillKicks, feet }) {
+  const way = rand.pick(ways);
+  const beats = ownSeed(rand, ["knife", "mad knife", "low", "mad low"], () => kits.map((kit, i) => {
+    const bpm = rand.int(...KITS[kit].bpm), beat = breakbeat(rand.fork(`break ${i}`), kit);
+    return { kit, bpm, beat, ...(!i && { worn, room, splice, kick, fillKicks, feet: feet ?? footing(rand.fork("feet"), beat, meter) }) };
+  }));
+  return { way, beats };
+}
+
 /**
  * The lives of a song: `knives`, `tunes` and `lows`, a generation after another, and `overs`, the chords under each
  * tune. The tune takes one step while the knife takes two, the bass one while it takes three.
  */
-export function lives(rand, { k, key, scenes }) {
+export function lives(rand, { k, key, scenes }, { way, beats } = begun(rand, k)) {
   // (In seven a scene has half as many bars. In a high key a tune lies lower: a trumpet and a boy have to reach its top.)
-  const M = k.meter, U = M === 7 ? 4 : 8, high = readKey(key).tonic > 4, top = high ? 9 : 11, way = rand.pick(k.ways);
-  const beats = ownSeed(rand, ["knife", "mad knife", "low", "mad low"], () => [0, 1].map((i) => { const kit = k.kits[i]; return { kit, ...(!i && { worn: k.worn, room: k.room }), bpm: rand.int(...KITS[kit].bpm), beat: breakbeat(rand.fork(`break ${i}`), kit) }; }));
-  const [{ beat }] = beats, theme = hook(rand.fork("tune"), way, { says: SAYS[k.says], meter: M, bars: U, middle: high ? 2 : 4, high: top }).means(k.means);
+  const M = k.meter, U = M === 7 ? 4 : 8, high = readKey(key).tonic > 4, top = high ? 9 : 11;
+  const [{ beat, feet, splice }] = beats, theme = hook(rand.fork("tune"), way, { says: SAYS[k.says], meter: M, bars: U, middle: high ? 2 : 4, high: top }).means(k.means);
   const habits = new Map(), snares = handsOf(beat), all = steps(scenes), early = steps(scenes.slice(0, scenes.indexOf("|")));
-  const tapes = recorded(rand, beats), first = deck(tapes, M), plain = whole(M).map((e, i) => k.splice[i] ? { ...e, hit: k.splice[i].replace("!", snares[0]) } : e), begins = first.hear(plain);
+  const tapes = recorded(rand, beats), first = deck(tapes, M), plain = whole(M).map((e, i) => splice[i] ? { ...e, hit: splice[i].replace("!", snares[0]) } : e), begins = first.hear(plain);
   // (No two songs are born with the same rules.)
   const book = (who, rules, keep = who.includes("knife") ? k.likes : []) => ownRules(rand, who, () => rulebook(rand.fork(`${who}'s rules`), rules.map((x) => keep.includes(x.name) ? { ...x, weight: 2.4 } : x), { keep, lost: 2, bent: 2, born: 1 }));
   const knife = ({ hear }, letters) => { const well = cutWell({ meter: M, snares: letters }); return { good: (x, _, wild) => well(x, wild ? 0.6 : 0.3) + danced(hear(x), M), apart: (a, b) => differ(hear(a), hear(b)), home: (x) => differ(hear(x), begins) }; };
   const voices = {
     knife: { start: "knife", env: { knife: plain }, moves: knifeMoves(M), rules: book("knife", DRUMMER), wilder: book("mad knife", MADMAN), learnt: [], ...knife(first, snares) },
     tune: { start: "tune", env: { tune: theme }, way, moves: tuneMoves(M), rules: book("tune", SINGER), wilder: book("mad tune", POSSESSED), good: hummed(theme, M), learnt: [], apart: unlike, home: (x) => unlike(x, theme) },
-    low: { start: "low", env: { low: k.feet?.loop(4 * M).means("speaks") ?? footing(rand.fork("feet"), beat, M) }, way, moves: lowMoves(M), rules: ownRules(rand, "low", () => WALKER), wilder: ownRules(rand, "mad low", () => RUNNER), good: footed(M), learnt: [], apart: unlike, home: () => 0 },
+    low: { start: "low", env: { low: feet.loop(4 * M).means("speaks") }, way, moves: lowMoves(M), rules: ownRules(rand, "low", () => WALKER), wilder: ownRules(rand, "mad low", () => RUNNER), good: footed(M), learnt: [], apart: unlike, home: () => 0 },
   };
   const grows = growing(rand), live = (who, many, more = {}, now = {}) => lived(grows.fork(`${who} ${more.before ? "after" : "before"}`), { ...voices[who], ...now, start: now.start ?? more.before?.at(-1).term ?? voices[who].start }, many, { habits, ...more });
   const parts = (each) => { const before = Math.ceil(early / each); return [before, Math.ceil(all / each) - before]; };
@@ -181,9 +190,10 @@ function spaced(scene, players, key, meter) {
 
 export default function breakcore(rand) {
   const about = decided(rand), { kind, k, bpm, key, guest: one, scenes: plan } = about;
+  const life = rand.fork("lives"), start = begun(life, k), [{ kick, fillKicks, feet }] = start.beats;
   const players = {
     drums: drums(k.kits[0], { level: -2.5, press: 0.4 }), low: k.low, tune: k.tune, bed: k.bed,
-    ...(k.kick && { stomp: drums("gabber", { level: -9, press: 0 }) }), ...(k.other && { other: k.other }),
+    ...(kick && { stomp: drums("gabber", { level: -9, press: 0 }) }), ...(k.other && { other: k.other }),
     ...Object.fromEntries(Object.entries(one.players).map(([who, from]) => [who, chosen(rand, from)])),
   };
 
@@ -192,14 +202,14 @@ export default function breakcore(rand) {
     kind, bpm, meter: k.meter, key, players,
     master: { loud: 0.5, room: 2.6, dark: 0.36, echo: 0.75, again: 0.4 },
   }, function* () {
-    const { M, U, way, theme, tapes, snares, knives, lows, overs, sung } = lives(rand.fork("lives"), about), span = U * M, r = rand.fork("form");
+    const { M, U, way, theme, tapes, snares, knives, lows, overs, sung } = lives(life, about, start), span = U * M, r = rand.fork("form");
     const [loop, other] = tapes, onSnare = onTwo(loop, snares[0]), hand = cut(loop, snares[0]);
     // Where every hand has moved, put one back on two.
     const cuts = knives.map(({ heard, tape }) => join(tape.bars(M).map((bar, i) => {
       const back = [1, 3].some((b) => heard.get(4 * (i * M + b))?.has("snare"));
       return back ? bar : join(bar.take(1), hand, bar.skip(1.5));
     })));
-    const stomp = k.kick && hits({ kick: k.kick }), scale = readKey(key);
+    const stomp = kick && hits({ kick }), scale = readKey(key);
     let n = 0;
     const band = (i, t = Math.ceil(i / 2)) => {
       const over = overs[t], tune = sung[t];
@@ -252,20 +262,20 @@ export default function breakcore(rand) {
       breath: () => ({ name: "out of breath", bars: 4, heat: 0.36, tune: theme.skip(16).short(0.6) }),
       idle: () => ({ name: "idling", bars: 4, heat: 0.34, drums: cut(loop, `av . .. .. ${snares[0]}v . av . .. .. ${snares[0]}3v .`).loud(0.75) }),
       duet: () => ({ heat: 0.54, tune: theme, low: lows[0].line, horn: swung(theme).late(2).take(span) }),
-      crawl: () => ({ heat: 0.61, bars: 4, low: k.feet, bed: k.play(way), drums: cut(loop, `.. .. ${snares[0]}_ a_ a_ .. ${snares[0]}4_ ..`) }),
+      crawl: () => ({ heat: 0.61, bars: 4, low: feet, bed: k.play(way), drums: cut(loop, `.. .. ${snares[0]}_ a_ a_ .. ${snares[0]}4_ ..`) }),
       strings: () => ({ heat: 0.46, tune: theme, bed: way, other: k.beside(way, theme) }),
       blip: () => ({ bars: n ? 4 : 2, heat: 0.74, tune: theme.fast(2), other: k.beside(way), drums: cut(loop, `.. ${snares[0]}4^ . A3 . ${snares[0]}6/ .`) }),
-      back: () => ({ bars: 4, heat: 0.6, drums: other.reverse(), low: k.feet, sweep: { drums: [0.3, 1] } }),
+      back: () => ({ bars: 4, heat: 0.6, drums: other.reverse(), low: feet, sweep: { drums: [0.3, 1] } }),
       rust: () => ({ heat: 0.53, pace: [1, 0.48], tune: sung.at(-1), over: overs.at(-1), drums: join(Array.from({ length: U }, (_, i) => join(cuts[n].take(M - i / 2).crush(8 + 6 * i).pitch(-2 * i), rest(i / 2)))) }),
       call: () => ({ bars: 4, heat: 0.7, tune: theme, other: k.beside(way, theme), drums: sings(onSnare, theme, key, bpm) }),
       mist: () => ({ heat: 0.44, bars: 4, bed: way, tune: theme, drums: join(rest(8), other.reverse().slow(2, 0.06)) }),
-      solo: () => ({ heat: 0.65, bars: 2, low: k.feet, drums: sings(onSnare, theme, key, bpm) }),
-      piston: () => ({ heat: 0.95, bars: 4, stomp, bed: k.play(way), drums: cut(loop, `a_ .. .. ${snares[0]}6_ a_ .. ${snares[0]}_ ${snares[0]}8/_`) }),
+      solo: () => ({ heat: 0.65, bars: 2, low: feet, drums: sings(onSnare, theme, key, bpm) }),
+      piston: () => ({ heat: 0.95, bars: 4, ...(stomp && { stomp }), bed: k.play(way), drums: cut(loop, `a_ .. .. ${snares[0]}6_ a_ .. ${snares[0]}_ ${snares[0]}8/_`) }),
       hush: () => { const { tune, over } = band(n); return { heat: 0.38, over, bed: over, tune }; },
     };
     for (const name of plan) if (name !== "|") for (const said of [scenes[name]()].flat()) {
       const scene = spaced({ name, bars: U, over: way, ...said }, players, scale, M);
-      if (k.fillKicks && scene.stomp) {
+      if (fillKicks && scene.stomp) {
         const len = scene.bars * M, feet = struck(scene.drums.loop(len)).filter(([, [hit]]) => hit === "kick");
         scene.stomp = scene.stomp.loop(len).filter((e) => !feet.some(([at]) => Math.abs(at - e.at) < 0.01));
       }
