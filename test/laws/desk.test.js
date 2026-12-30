@@ -5,7 +5,7 @@ import { Renderer } from "../../engine/render.js";
 import { perform, song } from "../../music/song.js";
 import { notes, stack } from "../../music/phrase.js";
 import { player } from "../../players/dsp.js";
-import { wobble } from "../../players/bass.js";
+import { reese, wobble } from "../../players/bass.js";
 
 const rate = 48000;
 const one = (x, line, section = {}) => song({ players: { x } }, function* () { yield { bars: 1, x: line, ...section }; });
@@ -63,4 +63,19 @@ test("a long held note can return after a silence and a shorter note", () => {
   const d = desk(one(x, stack(notes`1:4`, notes`-:1/4 3:1/4`))), L = new Float32Array(2 * rate);
   d.fill(L, new Float32Array(L.length));
   assert.ok(peak(L.subarray(1.6 * rate)) > 0.01);
+});
+
+test("a reese slides between touching notes but not across a rest", () => {
+  const take = (slide, gap) => {
+    const x = reese().make({ rate }), L = new Float32Array(4096), R = new Float32Array(L.length);
+    const note = { n: 2048, vel: 0.8, heat: 0.7 };
+    x.note({ ...note, f: 0, midi: 36, slide });
+    x.run(L, R, 0, note.n + gap);
+    x.note({ ...note, f: note.n + gap, midi: 48 });
+    x.run(L, R, note.n + gap, L.length);
+    return L;
+  };
+  const difference = (gap) => { const a = take(true, gap), b = take(false, gap); return peak(a.map((y, i) => y - b[i])); };
+  assert.ok(difference(0) > 0.01);
+  assert.equal(difference(480), 0);
 });

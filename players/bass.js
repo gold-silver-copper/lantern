@@ -227,12 +227,14 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
   const ph = Float64Array.from([0, 0.33, 0.66, 0.2, 0.8]);
   const tune = [1, 1 + detune, 1 - detune, 1 + detune * 0.45, 1 - detune * 0.6];
   const slide = keep(0.035, rate);
+  let until = 0;
   const seen = { pitch: 0 };
   return {
     seen,
     note(e) {
       to = hz(e.midi);
-      if (!tied) f = to;
+      if (!tied || e.f > until + HOLE * rate) f = to;
+      until = e.f + e.n;
       // (Its filters move by the song's clock, wherever the song was begun.)
       t = e.f;
       [left, vel, tied, hot] = [e.n, e.vel, !!e.slide, e.heat]; seen.pitch = e.midi;
