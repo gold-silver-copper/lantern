@@ -12,7 +12,7 @@ import { accordion, acid, bell, clarinet, clean, drums, epiano, flute, haze, lea
 /** Two bars of a break: feet, hands (`X` is the backbeat, `o` a ghost), and who keeps the time. */
 const two = (kick, snare, more) => hits({ kick, snare, ...more });
 /** A growl: its floor is somebody else's. */
-const growl = (kind, level = -1, goes = "round") => wobble(kind, { level, sub: 0, goes });
+const growl = (kind, level = 0, goes = "round") => wobble(kind, { level, sub: 0, goes });
 const deep = (more) => sub808({ level: -10, drive: 1.1, ring: 7, grit: 0.3, duck: 0.5, ...more });
 const dub = notes`5:3 -:1 | -:4 | -:4 | -:4 | -:4 | -:4 | 5:1 -:1 5:1 -:1 | -:4`;
 
@@ -37,7 +37,7 @@ export const CHARACTERS = [
     ] },
   // A yard after rain, one chord and a siren; what is under the drain answers.
   { name: "wet concrete", kind: "dread", bpm: [138, 141], kit: "dub", taped: 132, worn: 0.6, room: 0.4, keys: ["phrygian"], ways: [chords`i | i | II | i`, chords`i | VII | i | II`], sings: "broad", means: "aches", stage: "steel",
-    mouths: [growl("grind"), growl("hollow", -1), growl("bark")], says: { teeth: 0.3, threes: 0.4, wobs: [2, 3] }, sub: deep({ level: -9 }), bed: tonewheels({ level: 4, echo: -8 }), other: siren("dub", { level: -13 }), calls: dub,
+    mouths: [growl("grind"), growl("hollow", 0), growl("bark")], says: { teeth: 0.3, threes: 0.4, wobs: [2, 3] }, sub: deep({ level: -9 }), bed: tonewheels({ level: 4, echo: -8 }), other: siren("dub", { level: -13 }), calls: dub,
     tune: trombone({ level: 2, octave: 3, echo: -9 }), play: ["------x---------", 1 / 2], route: "shred4 rush4 drop says calm4 rush4 drop full torn4 quiet4 rush4 full all out4",
     beat: two("X-------x-x----- X------x--x-----", "----X-------X--o ----X--o----X---", { hat: "x---x-x-x---x-x-", open: "--------------x- ----------------" }),
     low: notes`^1:3 -:1 | ^1:5/2 -:1/2 ^1:1`, stomp: "X-----x--------- X--x--x---------", turns: "gbgbbggb gbgbgbbb", takes: [
@@ -48,7 +48,7 @@ export const CHARACTERS = [
     ] },
   // A small silver box that squelches until sheet metal answers it.
   { name: "battery acid", kind: "machine", bpm: [143, 146], kit: "break", taped: 134, worn: 0.25, room: 0.1, keys: ["minor"], ways: [chords`i | i | VI | VII`, chords`i | i | iv | i`], sings: "holes", means: "speaks", stage: "tight-heavy",
-    mouths: [acid({ level: 0, octave: 1, res: 0.88, drive: 3 }), growl("tear", -2), growl("metal", -2)], says: { teeth: 0.8, wobs: [4, 6, 8] }, sub: deep(), bed: supersaw({ level: 1, open: 2600, release: 0.08, echo: -12 }), other: voice("eh", { level: -11, echo: -9 }),
+    mouths: [acid({ level: 0, octave: 1, res: 0.88, drive: 3 }), growl("tear", -1), growl("metal", -1)], says: { teeth: 0.8, wobs: [4, 6, 8] }, sub: deep(), bed: supersaw({ level: 1, open: 2600, release: 0.08, echo: -12 }), other: voice("eh", { level: -11, echo: -9 }),
     tune: lead({ level: 2, shape: "square", voices: 1, echo: -11 }), play: ["--x--x----------", 1 / 4], route: "tune4 rush4 drop drop torn4 calm4 rush4 full full quiet4 rush4 drop all out4",
     beat: two("X------x--xx---- X-x----x--x-----", "----X--o----X-oo -o--X--o-o----X-", { ride: "x-x-x-x-x-x-x-x-" }),
     low: notes`^1:5/4 -:1/4 ^1:1 -:1/2 ^1:1 | ^1:3/2 -:1/2 ^1:1 -:1`, stomp: "X------------x-- X------x-----x--", turns: "ggbbgbgb ggbbbgbb", takes: [
@@ -70,7 +70,7 @@ export const CHARACTERS = [
     ] },
   // Relays: everything is short, and every line is crossed.
   { name: "switchboard", kind: "machine", bpm: [143, 146], kit: "press", taped: 136, worn: 0.1, room: 0.05, keys: ["dorian"], ways: [chords`i7 | i7 | IV7 | i7`, chords`i | III | IV | i`], sings: "quick", means: "speaks", stage: "tight-heavy",
-    mouths: [growl("bark", -1, "bite"), growl("metal", -2, "bite"), growl("talk")], says: { teeth: 0.9, wobs: [6, 8] }, sub: deep({ grit: 0.4 }), bed: clean({ level: -6, echo: -12 }), other: vibraphone({ level: -10, octave: 5, echo: -8 }),
+    mouths: [growl("bark", 0, "bite"), growl("metal", -1, "bite"), growl("talk")], says: { teeth: 0.9, wobs: [6, 8] }, sub: deep({ grit: 0.4 }), bed: clean({ level: -6, echo: -12 }), other: vibraphone({ level: -10, octave: 5, echo: -8 }),
     tune: pluck({ level: 4, octave: 4, bright: 0.7, echo: -13 }), play: ["---x------x-----", 1 / 4], route: "cold4 rush4 drop drop calm4 torn4 rush4 full says quiet4 rush4 all full out4",
     beat: two("X-----x-x-x----- X---------x--x--", "----X----o--X--- ----X--o-o--X--o", { hat: "xxx-xxx-xxx-xxx-" }),
     low: notes`^1:1/2 -:1/2 ^1:1/2 -:1 ^1:3/2 | ^1:3/4 -:3/4 ^1:1/2 -:1 ^1:1`, stomp: "X-xx--x--------- X-xx----------xx", turns: "bggbgbgb bggbgbbb", takes: [
@@ -81,7 +81,7 @@ export const CHARACTERS = [
     ] },
   // Down into a car park, fast: metal in the throat, a flute above it.
   { name: "the ramp", kind: "brawl", bpm: [142, 145], kit: "break", taped: 128, worn: 0.7, room: 0.3, keys: ["minor", "phrygian"], ways: [chords`i | VI | i | VII`, chords`i | i | VI | iv`], sings: "holes", means: "aches", stage: "steel",
-    mouths: [growl("growl"), growl("tear", -2), growl("radio")], says: { teeth: 0.6, wobs: [3, 4, 6] }, sub: deep(), bed: haze("dark", { level: -5, octave: 4, attack: 0.01, release: 0.25, echo: -9 }), other: siren("air", { level: -15 }), calls: notes`-:4 | -:4 | -:4 | 1:4 | -:4 | -:4 | -:4 | -:4`,
+    mouths: [growl("growl"), growl("tear", -1), growl("radio")], says: { teeth: 0.6, wobs: [3, 4, 6] }, sub: deep(), bed: haze("dark", { level: -5, octave: 4, attack: 0.01, release: 0.25, echo: -9 }), other: siren("air", { level: -15 }), calls: notes`-:4 | -:4 | -:4 | 1:4 | -:4 | -:4 | -:4 | -:4`,
     tune: flute({ level: 4, echo: -9 }), play: ["---x------x-----", 1 / 2], route: "teeth4 rush4 drop torn4 drop calm4 rush4 full quiet4 rush4 says full all out4",
     beat: two("X-----x---x--x-- X--x----x-x-----", "----X--o-x--X--- ----X--o----X-o-", { hat: "x-x-x-x-x-x-x-x-" }),
     low: notes`^1:3/2~ ^5:1/2 -:1 ^1:1 | -:1/2 ^1:3/2 -:1 ^1:1`, stomp: "X--------------- X---------x--x--", turns: "gbgbgbgb bgbggbbb", takes: [
@@ -92,7 +92,7 @@ export const CHARACTERS = [
     ] },
   // Water in the walls, and it has learnt to shout; a voice that does not mind.
   { name: "damp", kind: "dread", bpm: [138, 140], kit: "wood", taped: 118, worn: 0.45, room: 0.35, keys: ["minor"], ways: [chords`i7 | i7 | VI7 | VI7`, chords`i7 | v7 | i7 | iv7`], sings: "broad", means: "aches", stage: "heavy",
-    mouths: [growl("yoi"), growl("grind"), growl("water", 0)], says: { teeth: 0.2, threes: 0.2, wobs: [1, 2, 3] }, sub: deep({ level: -9, ring: 9 }), bed: vibraphone({ level: -5, echo: -8 }), other: bell("glass", { level: -12, echo: -7 }),
+    mouths: [growl("yoi"), growl("grind"), growl("water", 1)], says: { teeth: 0.2, threes: 0.2, wobs: [1, 2, 3] }, sub: deep({ level: -9, ring: 9 }), bed: vibraphone({ level: -5, echo: -8 }), other: bell("glass", { level: -12, echo: -7 }),
     tune: voice("oo", { level: 7, echo: -10 }), play: ["--x-----------x-", 1 / 2], route: "shred4 rush4 drop drop quiet4 rush4 full drop torn4 calm4 rush4 all full out4",
     beat: two("X---------x----- X------x--x-----", "----X--o----X--- ----X----o--X--o", { rim: "--x---x---x---x-", foot: "x---x---x---x---" }),
     low: notes`^1:3 -:1 | ^1:2 -:1 ^5:1/2~ ^1:1/2`, stomp: "X-----X---x----- X-----X---------", turns: "ggbgbgbb gbgbgbgb", takes: [
@@ -125,7 +125,7 @@ export const CHARACTERS = [
     ] },
   // A gate that lets one through at a time and takes a piece of him: brass, hard and dry.
   { name: "turnstile", kind: "machine", bpm: [142, 146], kit: "tight-heavy", taped: 138, worn: 0.15, room: 0.05, keys: ["phrygian"], ways: [chords`i | II | VII | i`, chords`i | i | i | II`], sings: "holes", means: "speaks", stage: "tight-heavy",
-    mouths: [growl("bark", -1, "bite"), growl("tear", -2), growl("radio")], says: { teeth: 0.7, threes: 0.5, wobs: [4, 6] }, sub: deep({ grit: 0.5 }), bed: stab("brass", { level: -6, echo: -10 }), other: voice("eh", { level: -10, echo: -9 }),
+    mouths: [growl("bark", 0, "bite"), growl("tear", -1), growl("radio")], says: { teeth: 0.7, threes: 0.5, wobs: [4, 6] }, sub: deep({ grit: 0.5 }), bed: stab("brass", { level: -6, echo: -10 }), other: voice("eh", { level: -10, echo: -9 }),
     tune: lead({ level: 2, shape: "saw", voices: 1, open: 2800, echo: -13 }), play: ["------x--x------", 1 / 4], route: "cold4 rush4 drop full quiet4 rush4 drop torn4 calm4 rush4 says full all out4",
     beat: two("X--x----x-----x- X--x----x-x-----", "----X-------X--- ----X--o----X--o", { hat: "x-xxx-xxx-xxx-xx" }),
     low: notes`^1:3/4 -:3/4 ^1:1/2 -:1 ^1:1 | ^1:1/2 -:1 ^1:1/2 ^1:1 -:1`, stomp: "X-x-------x----- X-----------x-x-", turns: "gbgbggbb gbbgbgbb", takes: [
@@ -136,7 +136,7 @@ export const CHARACTERS = [
     ] },
   // Everything in it is glass, and then somebody is in there with it.
   { name: "glasshouse", kind: "machine", bpm: [140, 144], kit: "metal", taped: 130, worn: 0.2, room: 0.3, keys: ["minor"], ways: [chords`VI | VII | i | i`, chords`i | III | VII | iv`], sings: "sung", means: "speaks", stage: "steel",
-    mouths: [growl("metal", -2), growl("colour"), growl("tear", -2)], says: { teeth: 0.5, wobs: [3, 4, 6] }, sub: deep(), bed: haze("glass", { level: -5, octave: 4, attack: 0.01, release: 0.3, echo: -9 }), other: pluck({ level: -10, octave: 5, echo: -7 }),
+    mouths: [growl("metal", -1), growl("colour"), growl("tear", -1)], says: { teeth: 0.5, wobs: [3, 4, 6] }, sub: deep(), bed: haze("glass", { level: -5, octave: 4, attack: 0.01, release: 0.3, echo: -9 }), other: pluck({ level: -10, octave: 5, echo: -7 }),
     tune: bell("glass", { level: 5 }), play: ["------x---x-----", 3 / 4], route: "teeth4 rush4 drop says quiet4 rush4 full full calm4 torn4 rush4 drop all out4",
     beat: two("X------x--x---x- X--x---x--x-----", "----X----o--X--- ----X-o-----X--o", { bell: "x---x---x---x---", hat: "--x---x---x---x-" }),
     low: notes`^1:5/2 -:1/2 ^1:1 | ^1:1/2 -:1/2 ^1:1/2 -:1 ^1:3/2`, stomp: "X------x------x- X--x------------", turns: "ggbbggbb gbgbgbbb", takes: [
@@ -147,7 +147,7 @@ export const CHARACTERS = [
     ] },
   // The hours after four, in a factory: a grinder, a saw, and strings from a machine.
   { name: "night shift", kind: "brawl", bpm: [143, 146], kit: "cellar", taped: 126, worn: 0.65, room: 0.15, keys: ["minor"], ways: [chords`i | VI | III | VII`, chords`i | i | VII | VI`], sings: "broad", means: "aches", stage: "heavy",
-    mouths: [growl("grind"), growl("tear", -2), growl("wub", 0)], says: { teeth: 0.6, wobs: [2, 4, 8] }, sub: reese({ level: -12, open: 300, drive: 1.6 }), bed: haze("strings", { level: -9, octave: 4, attack: 0.01, release: 0.2, echo: -10 }), other: siren("air", { level: -15 }), calls: notes`-:4 | -:4 | -:4 | -:4 | 5:4 | -:4 | -:4 | -:4`,
+    mouths: [growl("grind"), growl("tear", -1), growl("wub", 1)], says: { teeth: 0.6, wobs: [2, 4, 8] }, sub: reese({ level: -12, open: 300, drive: 1.6 }), bed: haze("strings", { level: -9, octave: 4, attack: 0.01, release: 0.2, echo: -10 }), other: siren("air", { level: -15 }), calls: notes`-:4 | -:4 | -:4 | -:4 | 5:4 | -:4 | -:4 | -:4`,
     tune: supersaw({ level: 7, open: 6800, detune: 0.2 }), play: ["--x--x---------- --x-------x-----", 1 / 3], route: "shred4 rush4 drop torn4 full calm4 rush4 drop drop quiet4 rush4 full all out4",
     beat: two("X--x--x---x----- X--x------xx----", "----X-------X-o- ----X--o----X--o", { hat: "x-x-x-x-x-x-x-x-" }),
     low: notes`^1:3/2~ ^5:1/2 -:1 ^1:1 | ^1:5/4 -:1/4 ^1:1 -:1/2 ^1:1`, stomp: "X---x--------x-- X----------x-x--", turns: "gbgbbgbg gbgbbgbb", takes: [
@@ -178,8 +178,8 @@ export default function breakstep(rand) {
   };
   const octaves = Object.fromEntries(Object.entries(players).map(([who, p]) => [who, p.octave])), [rhythm, long] = k.play, at = (all, i) => all[Math.min(i, all.length - 1)];
   const struck = way.struck(rhythm).map((e) => ({ ...e, dur: q(long) })), [s] = snares;
-  /** Both have a word: where one of them hardly has, they change places every other bar. */
-  const both = (line) => { const lasts = (m) => line.events.reduce((sum, e) => sum + (e.m === m ? Number(e.dur) : 0), 0), [a, b] = [0, 1].map(lasts); return Math.min(a, b) > 0.2 * (a + b) ? line : line.map((e) => (Math.floor(e.at / 4) % 2 && e.m < 2 ? { ...e, m: 1 - e.m } : e)); };
+  /** Both have a word: where one of them hardly has, they change places every other time that somebody growls. */
+  const both = (line) => { const lasts = (m) => line.events.reduce((sum, e) => sum + (e.m === m ? Number(e.dur) : 0), 0), [a, b] = [0, 1].map(lasts); turn = (e) => Math.floor(e.at / 2), spoken = [...new Set(line.events.map(turn))]; return Math.min(a, b) > 0.2 * (a + b) ? line : line.map((e) => (spoken.indexOf(turn(e)) % 2 && e.m < 2 ? { ...e, m: 1 - e.m } : e)); };
   const throats = (line) => Object.fromEntries(["throat", "mouth", "jaw"].map((who, m) => [who, line.filter((e) => e.m === m)]));
   /** Two beats of the same hand, quicker and quicker: how eight bars end. */
   const lasts = [0, 1].map(() => cut(loops[0], r.pick(`${s}4_ ${s}8/_`, `${s}3_ ${s}6^_`, `a ${s} ${s}4/ ${s}6/`, `${s}2_ ${s}12\\_`), loops[1]));
@@ -240,9 +240,7 @@ export default function breakstep(rand) {
   }, function* () {
     for (const token of k.route.split(" ")) {
       const [, name, bars] = /^(\D+)(\d*)$/.exec(token);
-      const scene = placed({ name, over: way, ...SCENES[name](), bars: Number(bars) || 8 }, { key, mouths: ["throat", "mouth", "jaw"], octaves });
-      // (Where it is loud a throat is torn further, and its mouth goes wider.)
-      yield { ...scene, ...Object.fromEntries(["throat", "mouth", "jaw"].filter((who) => scene.heat >= 0.9 && scene[who] && players[who].can?.grit).map((who) => [who, scene[who].how({ grit: [0.6], open: [0.35] })])) };
+      yield placed({ name, over: way, ...SCENES[name](), bars: Number(bars) || 8 }, { key, mouths: ["throat", "mouth", "jaw"], octaves });
     }
   });
 }

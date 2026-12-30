@@ -128,8 +128,8 @@ test("at full time a break has its hands on two and four again, and is cut more 
 
 test("from bar nine all of them play for eight bars: break, feet, sub, growl, chords and tune", () => {
   none(SONGS.flatMap(({ n, k, scenes }) => {
-    const x = scenes.find((x) => x.bar === 8), who = new Set(x.events.map((e) => e.who)), lack = ["drums", "stomp", "low", "bed", "tune"].filter((w) => !who.has(w));
-    return x.name === "drop" && x.bars === 8 && !lack.length && MOUTHS.filter((w) => who.has(w)).length > 1 ? [] : [`${k.name} ${n}: "${x.name}" without ${lack}`];
+    const x = scenes.find((x) => x.bar === 8), who = new Set(x.events.map((e) => e.who)), lack = [...["drums", "stomp", "low", "bed", "tune"].filter((w) => !who.has(w)), ...(MOUTHS.filter((w) => who.has(w)).length > 1 ? [] : ["a second mouth"])];
+    return x.name === "drop" && x.bars === 8 && !lack.length ? [] : [`${k.name} ${n}: "${x.name}" without ${lack}`];
   }));
 });
 
