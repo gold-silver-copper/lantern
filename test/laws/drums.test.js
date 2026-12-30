@@ -162,6 +162,22 @@ test("the next stick bounces higher off a hard stroke, but only while the hand i
   }
 });
 
+test("the point of a hard stroke is bright and brief; the wires come after it", () => {
+  for (const kit of ["metal", "break", "blast", "heavy"]) for (const hit of ["kick", "snare"]) {
+    const { make, d } = KITS[kit].hits[hit], strike = (more) => make(RATE, { ...d, ...more }, 1, 17)[0];
+    const full = strike(), plain = strike({ point: 0 }), tip = full.map((v, i) => v - plain[i]);
+    const first = RATE * 0.005;
+    assert.ok(energy(tip, 0, first) > 0.02 * energy(plain, 0, first), `${kit} ${hit} lacks impact`);
+    assert.ok(bright(tip) > 0.1 && energy(tip, 6 * first) < 1e-6 * energy(tip));
+    if (hit !== "snare") continue;
+    const bare = strike({ wires: null, point: 0 }), rattle = plain.map((v, i) => v - bare[i]);
+    assert.equal(energy(rattle, 0, Math.round(d.wires.lift * RATE)), 0);
+    assert.ok(energy(rattle, first, 20 * first) > 0);
+    const wood = strike({ shell: false, wires: null, point: 0 });
+    assert.ok(energy(bare.map((v, i) => v - wood[i])) > 0);
+  }
+});
+
 test("the pedal shuts what is open, and without a click", () => {
   for (const kit of ["studio", "machine"]) {
     const [open] = played(drums(kit), [{ hit: "open" }], 1), [shut] = played(drums(kit), [{ hit: "open" }, { hit: "foot", f: 0.3, vel: 0.1 }], 1);

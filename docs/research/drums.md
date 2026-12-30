@@ -43,9 +43,9 @@ Named in our code until now without having been read, and taken out: Rossing and
 
 1. A tom's pitch falls in two stages, fast and then slowly; ours only fast.
 2. A cymbal's bloom is drawn, not reckoned.
-3. The wires all ride one motion of the lower head.
+3. The wires feel a common motion and one diameter, but do not push back.
 4. Strokes on what still rings are added, not struck.
-5. The kit does not answer itself: no wires under the kick.
+5. A kick and toms excite local wire models, not the same wires as the snare.
 6. The stick has no voice, and never strikes twice.
 
 ## Fast strokes
@@ -61,3 +61,18 @@ less of this and its last stroke dies faster under the returning beater.
 The amounts and times are playing choices. Three takes on each crash and
 china avoid a forced two-stroke pattern without duplicating whole long tails
 for each hand. Repeats on tape are still repeats of the same performance.
+
+## What is over the heads
+
+Gordon Reid on [kick](https://www.soundonsound.com/techniques/synthesizing-drums-bass-drum)
+and [snare](https://www.soundonsound.com/techniques/synthesizing-drums-snare-drum)
+(read, SOS): the beater click is a crowd of short modes; the shell also
+couples the heads and different parts of the lower head move in opposite
+directions. Here two pairs stand for the click, centred on Mynett's 3.62 and
+7.22 kHz, as a close mic mixed in after the main one. Keep the fitted weight
+and scale this by the first 5 ms of the actual stroke. More on metal, less on
+a break. The split, 8 and 13 ms decays, amounts and the metal snare's 8.2 kHz
+wire cutoff are voicing choices. A shell resonance in the middle of the
+fitted chest band answers after 1 ms; the lower head's first diameter uses
+the circular membrane ratio 3.832/2.405 and a linear shape across the wires.
+The delay of the wires is still fitted, the shell delay and coupling are not.
