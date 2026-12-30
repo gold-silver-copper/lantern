@@ -179,7 +179,7 @@ export default function breakstep(rand) {
   const octaves = Object.fromEntries(Object.entries(players).map(([who, p]) => [who, p.octave])), [rhythm, long] = k.play, at = (all, i) => all[Math.min(i, all.length - 1)];
   const struck = way.struck(rhythm).map((e) => ({ ...e, dur: q(long) })), [s] = snares;
   /** Both have a word: where one of them hardly has, they change places every other time that somebody growls. */
-  const both = (line) => { const lasts = (m) => line.events.reduce((sum, e) => sum + (e.m === m ? Number(e.dur) : 0), 0), [a, b] = [0, 1].map(lasts); turn = (e) => Math.floor(e.at / 2), spoken = [...new Set(line.events.map(turn))]; return Math.min(a, b) > 0.2 * (a + b) ? line : line.map((e) => (spoken.indexOf(turn(e)) % 2 && e.m < 2 ? { ...e, m: 1 - e.m } : e)); };
+  const both = (line) => { const lasts = (m) => line.events.reduce((sum, e) => sum + (e.m === m ? Number(e.dur) : 0), 0), [a, b] = [0, 1].map(lasts), turn = (e) => Math.floor(e.at / 2), spoken = [...new Set(line.events.map(turn))]; return Math.min(a, b) > 0.2 * (a + b) ? line : line.map((e) => (spoken.indexOf(turn(e)) % 2 && e.m < 2 ? { ...e, m: 1 - e.m } : e)); };
   const throats = (line) => Object.fromEntries(["throat", "mouth", "jaw"].map((who, m) => [who, line.filter((e) => e.m === m)]));
   /** Two beats of the same hand, quicker and quicker: how eight bars end. */
   const lasts = [0, 1].map(() => cut(loops[0], r.pick(`${s}4_ ${s}8/_`, `${s}3_ ${s}6^_`, `a ${s} ${s}4/ ${s}6/`, `${s}2_ ${s}12\\_`), loops[1]));
