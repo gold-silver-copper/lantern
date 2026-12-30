@@ -118,6 +118,32 @@ export class Biquad {
   }
 }
 
+/** A stretch is worked in pieces of this many frames: as often as a hand moves. */
+export const PIECE = 32;
+export const pieces = (from, to, play) => { for (let a = from; a < to; a += PIECE) play(a, Math.min(PIECE, to - a)); };
+
+/** Filters in a row, each as `Biquad` has it, and the first `n` of `x` through them. */
+export const filters = (rate, ...all) => all.filter(Boolean).map((how) => new Biquad(rate, ...how));
+export function pass(all, x, n) {
+  let k = 0;
+  // (Two in one loop: each waits for its own last sample, and while one does the other works.)
+  for (; k + 1 < all.length; k += 2) {
+    const p = all[k], q = all[k + 1], { b0, b1, b2, a1, a2 } = p, c0 = q.b0, c1 = q.b1, c2 = q.b2, d1 = q.a1, d2 = q.a2;
+    let { x: u, y: v } = p, { x: w, y: z } = q;
+    for (let i = 0; i < n; i++) {
+      const s = x[i], y = b0 * s + u, r = c0 * y + w;
+      u = b1 * s - a1 * y + v + 1e-20; v = b2 * s - a2 * y; w = c1 * y - d1 * r + z + 1e-20; z = c2 * y - d2 * r; x[i] = r;
+    }
+    p.x = u; p.y = v; q.x = w; q.y = z;
+  }
+  for (; k < all.length; k++) {
+    const q = all[k], { b0, b1, b2, a1, a2 } = q;
+    let { x: u, y: v } = q;
+    for (let i = 0; i < n; i++) { const s = x[i], y = b0 * s + u; u = b1 * s - a1 * y + v + 1e-20; v = b2 * s - a2 * y; x[i] = y; }
+    q.x = u; q.y = v;
+  }
+}
+
 /** Two samples in, one out: what lies over half the rate is taken out first. */
 export class Half {
   constructor() { this.z = new Float64Array(16); this.i = 0; }
@@ -278,15 +304,35 @@ export function asks(gesture, x) {
   return last ? points[i] + (points[i + 1] - points[i]) * (at - i) : points[0];
 }
 
+/** What a strip that gives way under a corner asks for, `{ by, under, much }`; nothing, if its `duck` is a number. */
+export function yields(duck) {
+  if (typeof duck === "number") return null;
+  const { by, under, much } = duck ?? {};
+  if (typeof by !== "string" || !(under >= 20 && under <= 1000) || !(much >= 0 && much <= 1)) throw new RangeError(`a strip gives way by a number or by { by: "kick", under: 20 to 1000, much: 0 to 1 }, not by ${JSON.stringify(duck)}`);
+  return duck;
+}
+
+/** The same for who is moved whenever chords are: a small wish moves him little, a whole one all the way. */
+export const leans = (gesture, x) => { const y = asks(gesture, x); return y * (0.25 + 0.75 * Math.abs(y)); };
+/** What a hand can move on a machine: one that holds its notes, one that strikes them, one that plays a single line. */
+export const KNOBS = {
+  held: { force: "how loud, while it sounds", bright: "how far its filter opens: an octave and a half either way", rock: "how wide it rocks" },
+  struck: { bright: "how much edge a stroke has" },
+  line: { open: "its filter: two octaves shut to two octaves open, over all that its notes do", grit: "how hard it is driven" },
+};
+
 /**
  * A player: how its strip stands (`level` in dB, alike for all: `trim` is what
- * makes them so), and `make({ rate, bpm, clock })`, which gives
+ * makes them so; `duck` is how far all of it gives way to all the drums, or
+ * `{ by: "kick", under: 120, much: 0.6 }`: only what lies under so many Hz, and
+ * only to that stroke in the score), and `make({ rate, bpm, clock })`, which gives
  * `{ note(event), run(L, R, from, to) }`. A song may bring one of its own. `can` is
  * what it can be asked for, each with what that does: gestures by name, and `tone`,
  * the words a note may say. Nothing else may be asked of it.
  */
 export function player(make, strip = {}, can) {
   const { level = 0, pan = 0, room = -60, echo = -60, duck = 0, cut = 20, octave = 4, loose = 0, rings = false, drums = false, press = 0, trim = 0 } = strip;
+  yields(duck);
   return Object.freeze({ make, level, pan, room, echo, duck, cut, octave, loose, rings, drums, press, trim, can });
 }
 

@@ -7,8 +7,8 @@
 // is broad and soft and lets go late, a nail or a quill is neither. What moves
 // the bridge knocks a box that has notes of its own.
 
-import { Noise, Svf, asks, clamp, hz, keep, player } from "./dsp.js";
-import { HANDS, PIECE, String_, every, filters, leant, muted, pass, pieces, pulled, rings, slid } from "./guitar.js";
+import { Noise, PIECE, Svf, asks, clamp, filters, hz, keep, pass, pieces, player } from "./dsp.js";
+import { HANDS, String_, every, leant, muted, pulled, rings, slid } from "./guitar.js";
 
 /**
  * What a row says. `ring`: seconds at A3, `fades` how that goes with pitch, and

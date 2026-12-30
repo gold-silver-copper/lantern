@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drums, sweeps } from "../../players/index.js";
+import { Band } from "../../players/drums.js";
 import { KITS } from "../../players/drums-kits.js";
 import { hits, tape } from "../../music/phrase.js";
 import { KITS as HEAVY, apart, standsOut, stroke } from "../lab/heavy-sounds.js";
@@ -132,6 +133,60 @@ test("no stroke is the one before it again", () => {
     for (let i = 1; i < 16; i++) assert.ok(alike(each[i], each[i - 1]) < 0.995, `${kit} ${hit}: stroke ${i} is ${alike(each[i], each[i - 1]).toFixed(4)} of the last`);
     const loud = each.map((x) => 10 * Math.log10(energy(x)));
     assert.ok(Math.max(...loud) - Math.min(...loud) < 5, `${kit} ${hit}: strokes asked for alike are ${(Math.max(...loud) - Math.min(...loud)).toFixed(1)} dB apart`);
+  }
+});
+
+test("the same two takes cannot go backwards and forwards through a blast", () => {
+  for (const hit of ["snare", "kick", "crash", "china"]) {
+    const band = new Band("blast", RATE), [l, r] = [new Float32Array(3600), new Float32Array(3600)], takes = [];
+    for (let i = 0; i < 20; i++) {
+      band.note({ hit, vel: 0.82, f: i * l.length, n: l.length });
+      takes.push(band.playing.at(-1).l);
+      if (i >= 3) assert.ok(new Set(takes.slice(-4)).size >= 3, `${hit} stroke ${i}`);
+      band.run(l, r, 0, l.length);
+    }
+  }
+});
+
+test("the next stick bounces higher off a hard stroke, but only while the hand is moving fast", () => {
+  const second = (hit, gap, vel) => {
+    const band = new Band("break", RATE), n = Math.round(gap * RATE);
+    band.note({ hit, vel, f: 0, n });
+    band.run(new Float32Array(n), new Float32Array(n), 0, n);
+    band.note({ hit, vel: 0.72, f: n, n });
+    return band.playing.at(-1).gl;
+  };
+  for (const hit of ["snare", "kick"]) {
+    assert.ok(second(hit, 0.075, 1) > second(hit, 0.075, 0.3));
+    assert.equal(second(hit, 0.3, 1), second(hit, 0.3, 0.3));
+  }
+});
+
+test("the point of a hard stroke is bright and brief; the wires come after it", () => {
+  for (const kit of ["metal", "break", "blast", "heavy"]) for (const hit of ["kick", "snare"]) {
+    const { make, d } = KITS[kit].hits[hit], strike = (more) => make(RATE, { ...d, ...more }, 1, 17)[0];
+    const full = strike(), plain = strike({ point: 0 }), tip = full.map((v, i) => v - plain[i]);
+    const first = RATE * 0.005;
+    assert.ok(energy(tip, 0, first) > 0.02 * energy(plain, 0, first), `${kit} ${hit} lacks impact`);
+    assert.ok(bright(tip) > 0.1 && energy(tip, 6 * first) < 1e-6 * energy(tip));
+    if (hit !== "snare") continue;
+    const bare = strike({ wires: null, point: 0 }), rattle = plain.map((v, i) => v - bare[i]);
+    assert.equal(energy(rattle, 0, Math.round(d.wires.lift * RATE)), 0);
+    assert.ok(energy(rattle, first, 20 * first) > 0);
+    const wood = strike({ shell: false, wires: null, point: 0 });
+    assert.ok(energy(bare.map((v, i) => v - wood[i])) > 0);
+  }
+});
+
+test("the high modes of the plate emerge as the crash or hat dies", () => {
+  for (const hit of ["crash", "hat"]) {
+    const { make, d } = KITS.metal.hits[hit];
+    // Listen only to the plate above the low modes. Hold the blow and phases fixed.
+    const plate = (wild) => make(RATE, { ...d, low: 1000, stick: [0, 150, 9000, 0.01], touching: null, chaos: [wild, d.chaos[1]] }, 1, 303)[0];
+    const still = plate(0), struck = plate(d.chaos[0]);
+    const lines = (from, to) => alike(...[still, struck].map((x) => x.subarray(Math.round(from * RATE), Math.round(to * RATE))));
+    const early = lines(0.012, 0.045), late = hit === "hat" ? lines(0.16, 0.25) : lines(1.5, 2.5);
+    assert.ok(late > 0.8 && late > early + 0.15, `${hit}: ${early} to ${late}`);
   }
 });
 
