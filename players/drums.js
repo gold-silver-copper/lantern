@@ -17,7 +17,7 @@ const loud = (vel) => vel ** 1.55;
 /** What a drummer can be asked for, at the stroke: after it the drum is on its own. */
 const CAN = { open: "how far the foot lets the hats part under a stroke on them: pressed shut at -1, all but open at 1" };
 /** Who can do less than that: two are people without hats, and in a circuit there is nobody. */
-const LESS = { march: {}, hand: {}, machine: undefined, gabber: undefined };
+const LESS = { march: {}, hand: {}, machine: undefined, tight: undefined, dusty: undefined, wide: undefined, gabber: undefined };
 
 function drumOf(kit, hit) {
   const { hits } = KITS[kit];
@@ -151,13 +151,13 @@ const PART = 512;
 /** A kit with somebody at it, in its room. */
 class Band {
   constructor(name, rate) {
-    const { room: { seconds, dark, size } } = this.kit = chosen(KITS, name, "kit");
+    const { room: { seconds, dark, size, wide = 0.4 } } = this.kit = chosen(KITS, name, "kit");
     this.name = name; this.rate = rate;
     this.die = dice(7);
     this.playing = []; this.rolls = [];
     // The take each drum had last.
     this.last = new Map();
-    this.room = new Room(rate, seconds, dark, size); this.front = new Front(rate, 0.4);
+    this.room = new Room(rate, seconds, dark, size); this.front = new Front(rate, wide);
     // The room's: samples it may still be heard, how loud it is, how far its gate stands open, and samples until that shuts.
     this.tail = this.level = this.gate = this.open = 0;
     // What is played, what the room hears of it, and what it answers.
@@ -312,7 +312,7 @@ class Reel {
   }
 }
 
-/** Whoever plays strokes and tapes: `break`, `studio`, `metal`, `blast`, `heavy`, `machine`, `gabber`, `march`, `hand`. */
+/** Whoever plays strokes and tapes: `break`, `studio`, `metal`, `blast`, `heavy` (and `tight-heavy`, `dub`, `steel`), `machine` (and `tight`, `dusty`, `wide`), `gabber`, `march`, `hand`. */
 export const drums = (kit = "break", strip = {}) => player(({ rate, bpm }) => {
   const band = new Band(kit, rate), reels = new Map();
   const reel = (tape) => { if (!reels.has(tape)) reels.set(tape, new Reel(tape, bpm, rate)); return reels.get(tape); };

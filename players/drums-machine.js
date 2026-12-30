@@ -99,7 +99,7 @@ export function snare808(rate, { hz, tone = 0.5, decay, snappy }, vel, seed) {
   });
 }
 /** Hands: bursts of noise a hundredth of a second apart through one band, and one that rings on. */
-export function claps808(rate, { tone = 1200, decay, gap = 0.0105, bursts = 4, q = 2, drive = 1.6 }, vel, seed) {
+export function claps808(rate, { tone = 1200, decay, gap = 0.0105, bursts = 4, q = 2, drive = 1.6, air = 0.12 }, vel, seed) {
   const noise = new Noise(seed + 80), band = new Svf(rate, tone, q), top = new Svf(rate, tone * 3.2, 0.7), die = dice(seed);
   // (How loud since each clap: the last rings on, and is never under what is left of those before.)
   const at = Array.from({ length: bursts }, (_, i) => i * gap * (1 + 0.06 * (die() - 0.5))), since = (t, long) => 10 ** ((-3 * t) / long);
@@ -107,7 +107,7 @@ export function claps808(rate, { tone = 1200, decay, gap = 0.0105, bursts = 4, q
     let e = 0;
     at.forEach((from, i) => { if (t >= from) e = i < bursts - 1 ? since(t - from, 2.5 * gap) : Math.max(e, 0.8 * since(t - from, decay)); });
     const n = noise.next(); band.run(n); top.run(n);
-    return soft((band.band / q * 1.9 + top.high * 0.12) * e * drive);
+    return soft((band.band / q * 1.9 + top.high * air) * e * drive);
   });
 }
 
