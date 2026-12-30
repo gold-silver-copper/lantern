@@ -27,7 +27,7 @@ const { loud = 0, top = -1, ...air } = master, own = song({
   ...about, master: { loud, top },
   desk: {
     room: room({ seconds: air.room, dark: air.dark, size: air.size }), echo: echo({ beats: air.echo, again: air.again ?? 0.42, into: "room" }),
-    closet: room({ seconds: 0.28, size: 0.22, dark: 0.15 }), cathedral: room({ seconds: 8, size: 2.4, dark: 0.45 }), dub: echo({ beats: 3 / 4, again: 0.6, dark: 0.5, into: { cathedral: -12 } }),
+    closet: room({ seconds: 0.28, size: 0.22, dark: 0.15 }), cathedral: room({ seconds: 8, size: 2.4, dark: 0.45 }), dub: echo({ beats: 3 / 4, again: 0.6, dark: 0.5 }),
   },
   players: { ...players, hands: { ...players.drums, room: -60, closet: -5 }, bed: { ...players.bed, room: -60, cathedral: -5 }, word: { ...players.word, room: -60, dub: -3 } },
 }, function* () {
