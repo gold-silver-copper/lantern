@@ -4,6 +4,8 @@
 import { Half, TAU, chosen, clamp } from "./dsp.js";
 import { PIECE, filters, pass } from "./guitar.js";
 
+/** An amp works at so many times the rate at most. */
+const MOST = 4;
 /** What of the way to it a one-pole at `f` goes in one sample. */
 const pole = (rate, f) => 1 - Math.exp((-TAU * f) / rate);
 
@@ -149,7 +151,7 @@ function drawn(rate, [B0, B1, B2], [A0, A1, A2]) {
 const coil = (rate, f, q) => { const w = TAU * f; return new Tones(drawn(rate, [0, w / q, 0], [w * w, w / q, 1])); };
 /** What comes goes by untouched, and through each of these ways as well. */
 class Beside {
-  constructor(...ways) { this.ways = ways; this.dry = new Float64Array(2 * PIECE); this.wet = new Float64Array(2 * PIECE); }
+  constructor(...ways) { this.ways = ways; this.dry = new Float64Array(MOST * PIECE); this.wet = new Float64Array(MOST * PIECE); }
   run(x, n) {
     const { ways, dry, wet } = this;
     for (let i = 0; i < n; i++) dry[i] = x[i];
@@ -314,34 +316,42 @@ class Power {
   }
 }
 
+/** Twice as many samples: between each two of `x` one more, on a curve through the four about it. */
+class Double {
+  constructor() { this.a = this.b = this.c = 0; }
+  run(x, n, y) {
+    let { a, b, c } = this;
+    for (let i = 0; i < n; i++) { const now = x[i]; y[2 * i] = b; y[2 * i + 1] = (9 * (b + c) - a - now) / 16; a = b; b = c; c = now; }
+    this.a = a; this.b = b; this.c = c;
+  }
+}
+
 /** Volts at an amp's input when a string swings as wide as 1. */
 const PICKED = 0.3;
 /**
  * A head: a string's swing goes in, and what stands at the speaker's terminals
  * comes out. `head` is which one and how its knobs stand, `pedal` the same of
- * what is before it, `load` the speaker it drives; `more`, how much further than that the gain is turned. All of it goes at twice the rate.
+ * what is before it, `load` the speaker it drives; `more`, how much
+ * further than that the gain is turned. All of it goes at twice the rate, or at
+ * `times` it, two or four: where valve after valve tears what is torn already,
+ * twice is not enough to say when.
  */
 export class Amp {
-  constructor(rate, { pedal, head: [name, knobs], load = LOAD }, more = 1) {
-    const twice = 2 * rate, { valves, stack, after, send, power } = chosen(HEADS, name, "head"), { gain = 0.2, treble = 0.5, middle = 0.5, low = 0.5 } = knobs;
+  constructor(rate, { pedal, head: [name, knobs], load = LOAD, times = 2 }, more = 1) {
+    const fast = times * rate, { valves, stack, after, send, power } = chosen(HEADS, name, "head"), { gain = 0.2, treble = 0.5, middle = 0.5, low = 0.5 } = knobs;
     this.parts = [
-      ...(pedal ? chosen(PEDALS, pedal[0], "pedal")(twice, pedal[1]) : []), ...valves(twice, { ...knobs, gain: Math.min(1, gain * more) }), new Stack(twice, stack, { treble, middle, low }),
-      after?.(twice, knobs), new Gain(send), power ? new Power(twice, power, knobs, load) : new Clip(1, knobs.master, true),
+      ...(pedal ? chosen(PEDALS, pedal[0], "pedal")(fast, pedal[1]) : []), ...valves(fast, { ...knobs, gain: Math.min(1, gain * more) }), new Stack(fast, stack, { treble, middle, low }),
+      after?.(fast, knobs), new Gain(send), power ? new Power(fast, power, knobs, load) : new Clip(1, knobs.master, true),
     ].filter(Boolean);
-    this.y = new Float64Array(2 * PIECE); this.half = new Half(); this.a = this.b = this.c = 0;
+    this.steps = times === 4 ? [1, 2] : [1];
+    this.lines = this.steps.map((k) => new Float64Array(2 * k * PIECE)); this.up = this.steps.map(() => new Double()); this.down = this.steps.map(() => new Half());
   }
   run(x, n) {
-    const { y, half } = this;
-    let { a, b, c } = this;
-    for (let i = 0; i < n; i++) {
-      // (Between two samples: a curve through the four about it.)
-      const now = x[i] * PICKED;
-      y[2 * i] = b; y[2 * i + 1] = (9 * (b + c) - a - now) / 16;
-      a = b; b = c; c = now;
-    }
-    this.a = a; this.b = b; this.c = c;
-    for (const part of this.parts) part.run(y, 2 * n);
-    for (let i = 0; i < n; i++) x[i] = half.run(y[2 * i], y[2 * i + 1]);
+    const { steps, lines, up, down, parts } = this, last = steps.length - 1, y = lines[last], many = 2 * steps[last] * n;
+    for (let i = 0; i < n; i++) x[i] *= PICKED;
+    for (let k = 0; k <= last; k++) up[k].run(k ? lines[k - 1] : x, steps[k] * n, lines[k]);
+    for (const part of parts) part.run(y, many);
+    for (let k = last; k >= 0; k--) { const from = lines[k], to = k ? lines[k - 1] : x, half = down[k]; for (let i = 0; i < steps[k] * n; i++) to[i] = half.run(from[2 * i], from[2 * i + 1]); }
   }
 }
 
