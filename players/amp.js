@@ -223,7 +223,7 @@ const PEDALS = {
 const HEADS = {
   // Peavey's 5150, its lead channel: five that clip.
   peavey: {
-    stack: [250e3, 1e6, 24e3, 47e3, 570e-12, 22e-9, 22e-9], send: 0.02, power: { fills: 2.4, drains: 12.7, sag: 0.08, loop: 2 },
+    stack: [250e3, 1e6, 24e3, 47e3, 570e-12, 22e-9, 22e-9], send: 0.009, power: { fills: 2.4, drains: 12.7, sag: 0.08, loop: 2 },
     valves: (rate, { gain, bright = true }) => [
       new Valve(rate, { tops: [14000], leaks: 100, fills: 7, bridge: [0.58, 152], up: 1.9, down: 2.3, gain: 70 }),
       new Bridge(rate, [0.515, 299]), knob(rate, gain, bright, 1),
@@ -236,7 +236,7 @@ const HEADS = {
   },
   // Mesa's Dual Rectifier, the red channel: four. A switch takes the feedback out of its power amp, and its presence is a filter before it; two valves are its rectifier.
   rectifier: {
-    stack: [250e3, 1e6, 25e3, 47e3, 680e-12, 20e-9, 20e-9], send: 0.011, power: { fills: 2.4, drains: 12.7, sag: 0.16, loop: 0 },
+    stack: [250e3, 1e6, 25e3, 47e3, 680e-12, 20e-9, 20e-9], send: 0.005, power: { fills: 2.4, drains: 12.7, sag: 0.16, loop: 0 },
     valves: (rate, { gain, bright = true }) => [
       new Valve(rate, { tops: [14000], leaks: 100, fills: 7, bridge: [0.58, 152], up: 1.9, down: 2.3, gain: 70 }),
       new Bridge(rate, [0.595, 197]), knob(rate, gain, bright, 1),
@@ -249,7 +249,7 @@ const HEADS = {
   },
   // Marshall's 2203: three, no top taken anywhere. It wants a pedal before it.
   marshall: {
-    stack: [220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9], send: 0.023, power: { fills: 1.1, drains: 5.9, sag: 0.1, loop: 1 },
+    stack: [220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9], send: 0.012, power: { fills: 1.1, drains: 5.9, sag: 0.1, loop: 1 },
     valves: (rate, { gain, bright = true }) => [
       new Valve(rate, { tops: [16000], leaks: 100, fills: 7, bridge: [0.375, 231], up: 2.3, down: 1.4, gain: 57 }),
       new Bridge(rate, [0.68, 1059]), knob(rate, gain, bright),
@@ -260,7 +260,7 @@ const HEADS = {
   },
   // Marshall's 5010, no valve in it: two op-amps that stop at their supply as at a wall, and a power amp that does not know what a speaker is.
   solid: {
-    stack: [220e3, 1e6, 22e3, 68e3, 220e-12, 47e-9, 47e-9], send: 0.2,
+    stack: [220e3, 1e6, 22e3, 68e3, 220e-12, 47e-9, 47e-9], send: 0.1,
     valves: (rate, { gain }) => [
       new Beside([new Bridge(rate, [0, 723]), new Low(rate, 3300), new Gain(220 * gain)]), new Low(rate, 4500), new Clip(14, 1, true),
       new Bridge(rate, [0.69, 493]), new Beside([new Bridge(rate, [0, 154]), new Gain(21)]), new Clip(14, 1, true),

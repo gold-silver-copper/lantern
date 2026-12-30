@@ -327,27 +327,27 @@ class Hold {
 const PLAIN = { takes: 2, place: 0.075, from: 0, wear: 5, key: 0, touch: 0, sings: 0, sways: 0, octave: 1, level: -8, room: -32, echo: -60, duck: 0.12, cut: 75 };
 export const RIGS = {
   // Eight strings, tight, its middle forward: the riff.
-  thall: { pedal: ["screamer", { drive: 0, tone: 0.65 }], head: ["peavey", { gain: 0.15, treble: 0.6, middle: 0.6, low: 0.35, presence: 0.5, deep: 0.3 }], thump: 0, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, place: 0.065, trim: -10 },
+  thall: { pedal: ["screamer", { drive: 0, tone: 0.65 }], head: ["peavey", { gain: 0.15, treble: 0.6, middle: 0.4, low: 0.5, presence: 0.5, deep: 0.5 }], thump: 0, honk: -0.5, cone: 4.5, top: 5600, palm: 0.75, bright: 0.88, ring: 8, shut: 0.0075, key: 0.06, place: 0.065, trim: -6.5 },
   // The other guitarist, bigger and scooped.
-  wall: { pedal: ["screamer", { drive: 0, tone: 0.55 }], head: ["rectifier", { gain: 0.2, treble: 0.55, middle: 0.35, low: 0.45, presence: 0.4 }], thump: 0.5, honk: -1, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, place: 0.065, trim: -9 },
+  wall: { pedal: ["screamer", { drive: 0, tone: 0.55 }], head: ["rectifier", { gain: 0.2, treble: 0.55, middle: 0.35, low: 0.45, presence: 0.4 }], thump: 0.5, honk: -1, cone: 3.5, top: 5100, palm: 0.65, bright: 0.8, ring: 9, shut: 0.0075, key: 0.08, place: 0.065, trim: -5.5 },
   // Black metal: thin, cold, much top and no floor. A chainsaw into a small amp with no valve in it.
-  black: { pedal: ["chainsaw", { drive: 0.8, low: 0.1, high: 0.8, level: 0.1 }], head: ["solid", { gain: 0.02, treble: 0.9, middle: 0.2, low: 0.1 }], box: 130, thump: -3, honk: -2, cone: 4, top: 6200, palm: 0.4, bright: 0.95, ring: 7, shut: 0.04, place: 0.06, trim: -7, cut: 110 },
+  black: { pedal: ["chainsaw", { drive: 0.8, low: 0.5, high: 0.5, level: 0.1 }], head: ["solid", { gain: 0.02, treble: 0.9, middle: 0.4, low: 0.5 }], box: 130, thump: -3, honk: -2, cone: 4, top: 6200, palm: 0.4, bright: 0.95, ring: 7, shut: 0.04, place: 0.06, trim: -3, cut: 110 },
   // Sludge: a dark string into all the gain there is, slow to stop.
-  doom: { head: ["rectifier", { gain: 0.5, treble: 0.45, middle: 0.7, low: 0.7, presence: 0.2, master: 1.4 }], box: 62, thump: 4, honk: 1, cone: 2.5, top: 4200, palm: 0.6, bright: 0.55, ring: 12, shut: 0.07, sings: 0.5, trim: -11, cut: 45 },
+  doom: { head: ["rectifier", { gain: 0.5, treble: 0.45, middle: 0.7, low: 0.7, presence: 0.2, master: 1.4 }], box: 62, thump: 4, honk: 1, cone: 2.5, top: 4200, palm: 0.6, bright: 0.55, ring: 12, shut: 0.07, sings: 0.5, trim: -8.5, cut: 45 },
   // An amp just past clean, that a soft hand cleans again. (Fitted to two rigs on one real guitar, FreePats' FSBS, CC0.)
-  crunch: { head: ["marshall", { gain: 0.04, bright: false, treble: 0.65, middle: 0.5, low: 0.5, presence: 0.5 }], thump: 3, honk: -3.9, cone: 3.5, top: 6500, palm: 0.5, bright: 0.9, ring: 11, wear: 6, shut: 0.05, touch: 1.8, place: 0.062, trim: -8 },
+  crunch: { head: ["marshall", { gain: 0.15, bright: false, treble: 0.65, middle: 0.5, low: 0.5, presence: 0.5 }], thump: 3, honk: -3.9, cone: 3.5, top: 6500, palm: 0.5, bright: 0.9, ring: 11, wear: 6, shut: 0.05, touch: 1.8, place: 0.062, trim: 1 },
   // Two great cabinets with the middle gone: a floor, an edge, and a hole between them.
-  hollow: { head: ["rectifier", { gain: 0.15, treble: 0.6, middle: 0, low: 0.7, presence: 0.5 }], box: 68, thump: 4, honk: -7, cone: 4.5, top: 5700, palm: 0.6, bright: 0.85, ring: 10, shut: 0.0075, key: 0.05, place: 0.09, trim: -7.5, cut: 55, room: -20 },
+  hollow: { head: ["rectifier", { gain: 0.15, treble: 0.6, middle: 0, low: 0.7, presence: 0.5 }], box: 68, thump: 4, honk: -7, cone: 4.5, top: 5700, palm: 0.6, bright: 0.85, ring: 10, shut: 0.0075, key: 0.05, place: 0.09, trim: -6.5, cut: 55, room: -20 },
   // Wool: the neck's pickup into far more than an amp can take, and a speaker that gives nothing over 3 kHz.
-  fuzz: { pedal: ["rat", { drive: 0.7, tone: 0.6 }], head: ["marshall", { gain: 0.3, treble: 0.1, middle: 1, low: 0.6, presence: 0, master: 1.5 }], box: 85, thump: 0, honk: 4, cone: -3, top: 3000, palm: 0.7, bright: 0.35, ring: 15, shut: 0.05, key: 0.03, sings: 0.8, place: 0.14, trim: -11, cut: 55 },
+  fuzz: { pedal: ["rat", { drive: 0.7, tone: 0.6 }], head: ["marshall", { gain: 0.3, treble: 0.1, middle: 1, low: 0.6, presence: 0, master: 1.5 }], box: 85, thump: 0, honk: 4, cone: -3, top: 3000, palm: 0.7, bright: 0.35, ring: 15, shut: 0.05, key: 0.03, sings: 0.8, place: 0.14, trim: -8, cut: 55 },
   // A fist: little under it, all middle, and a palm that lets nothing ring.
-  chug: { pedal: ["screamer", { drive: 0.1, tone: 0.6 }], head: ["peavey", { gain: 0.12, treble: 0.5, middle: 1, low: 0.2, presence: 0.4, deep: 0.1 }], box: 98, thump: 1, honk: 5, cone: 1, top: 4600, palm: 0.95, bright: 0.85, ring: 8, shut: 0.005, key: 0.06, place: 0.05, trim: -11.5, cut: 90 },
+  chug: { pedal: ["screamer", { drive: 0.1, tone: 0.6 }], head: ["peavey", { gain: 0.12, treble: 0.5, middle: 1, low: 0.2, presence: 0.4, deep: 0.1 }], box: 98, thump: 1, honk: 5, cone: 1, top: 4600, palm: 0.95, bright: 0.85, ring: 8, shut: 0.005, key: 0.06, place: 0.05, trim: -9, cut: 90 },
   // Down the valley: a rat into the same amp, thin, its edge at 1500 Hz and not where it hurts, and more air than amp.
-  cold: { pedal: ["rat", { drive: 0.4, tone: 0.15, level: 0.5 }], head: ["solid", { gain: 0.01, treble: 0.8, middle: 0.5, low: 0 }], box: 170, thump: -6, honk: -4, cone: -3, top: 6000, palm: 0.35, bright: 0.92, ring: 7, shut: 0.06, place: 0.05, trim: -3.5, cut: 130, room: -9 },
+  cold: { pedal: ["rat", { drive: 0.4, tone: 0.15, level: 0.5 }], head: ["solid", { gain: 0.01, treble: 0.65, middle: 0.5, low: 0 }], box: 170, thump: -6, honk: -4, cone: -3, top: 6000, palm: 0.35, bright: 0.92, ring: 7, shut: 0.06, place: 0.05, trim: 3.5, cut: 130, room: -9 },
   // Hardly torn, so that a chord's notes stay apart: little goes into the valves, and what warmth there is comes from the power amp.
-  ember: { head: ["marshall", { gain: 0.006, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 3 }], box: 72, thump: -1, honk: 3, cone: 4, top: 6200, palm: 0.45, bright: 0.8, ring: 15, shut: 0.09, touch: 1.2, place: 0.08, trim: 2.8, cut: 55, room: -22 },
+  ember: { head: ["marshall", { gain: 0.006, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 6 }], box: 72, thump: -1, honk: 3, cone: 4, top: 6200, palm: 0.45, bright: 0.8, ring: 15, shut: 0.09, touch: 1.2, place: 0.08, trim: 8.2, cut: 55, room: -22 },
   // One that sings over them.
-  lead: { pedal: ["screamer", { drive: 0.3, tone: 0.5 }], head: ["marshall", { gain: 0.35, treble: 0.5, middle: 0.8, low: 0.3, presence: 0.4 }], honk: -1, cone: 2.5, top: 5200, palm: 0.4, bright: 0.65, ring: 14, shut: 0.05, takes: 1, sways: 0.0075, sings: 1, place: 0.085, from: 5, trim: -7.5, cut: 180, octave: 3, room: -10, echo: -14 },
+  lead: { pedal: ["screamer", { drive: 0.3, tone: 0.5 }], head: ["marshall", { gain: 0.35, treble: 0.5, middle: 0.8, low: 0.3, presence: 0.4 }], honk: -1, cone: 2.5, top: 5200, palm: 0.4, bright: 0.65, ring: 14, shut: 0.05, takes: 1, sways: 0.0075, sings: 1, place: 0.085, from: 5, trim: -5.5, cut: 180, octave: 3, room: -10, echo: -14 },
 };
 /** Steel: its stiffness, thick and wound below, thin above, and more the shorter it is stopped. (Measured on FSBS and Guitar-TECHS: 2.3e-4 at C2, 1e-4 at A2, 4e-5 at D3 to B3.) */
 function steel(midi) {

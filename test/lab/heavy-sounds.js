@@ -93,11 +93,11 @@ function sounds() {
 /** What of ember's numbers is another in each. */
 const TRIED = {
   "as it is": {},
-  "half the gain": { head: ["marshall", { gain: 0.003, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 6 }] },
-  "twice the gain": { head: ["marshall", { gain: 0.012, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 1.5 }] },
-  "power amp at rest": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 1 }] },
-  "warmer": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.4, middle: 1, low: 0.6, presence: 0.2, master: 3 }] },
-  "more air": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.8, middle: 0.6, low: 0.3, presence: 0.8, master: 3 }] },
+  "half the gain": { head: ["marshall", { gain: 0.003, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 12 }] },
+  "twice the gain": { head: ["marshall", { gain: 0.012, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 3 }] },
+  "power amp at rest": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.6, middle: 0.8, low: 0.4, presence: 0.4, master: 2 }] },
+  "warmer": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.4, middle: 1, low: 0.6, presence: 0.2, master: 6 }] },
+  "more air": { head: ["marshall", { gain: 0.006, bright: false, treble: 0.8, middle: 0.6, low: 0.3, presence: 0.8, master: 6 }] },
 };
 function tried() {
   const others = [...AMPS.old, ...AMPS.now].filter((kind) => kind !== "ember"), all = (kind, strip) => Object.keys(STROKES).map((how) => strummed(kind, how, strip)), known = others.map((kind) => all(kind));
