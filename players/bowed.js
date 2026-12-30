@@ -30,7 +30,7 @@ const LINES = 6;
 // box's first ones are where they are known to be: 280, 450 and 550 Hz on a violin.
 //
 // `strip` is how one alone stands, `section` the trim of eight of them.
-const KINDS = {
+export const KINDS = {
   violin: {
     strings: [55, 62, 69, 76], corner: 3800, apart: 0.32, speaks: 0.17, rings: 0.4, rock: [5.7, 16], hiss: 0.013, pizz: { ring: 0.75, dull: 0.16, where: 0.22 },
     low: 180, db: [-24, -24, -17, -2, 6, 1, 1, 2, 3, -2, 2, -3, -1, 5, 1, -4, 1, -3, -1, 1, 1, 6, 6, 2, 2, 1, 1, 1, -2, -5, -8, -10, -12, -14, -16, -18, -19, -20, -22],

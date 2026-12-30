@@ -40,7 +40,7 @@ export async function measured(genre, { pairs = 40, more = () => {} } = {}) {
     const score = perform(song), it = { song, tune: begins(song, tune), beat: begins(song, beat, HOT), end: became(song, breeds) }, others = songs.filter((x) => x !== a && x !== b).slice(0, 40);
     const sibling = bred(exported, `${genre}/${b.number}x${a.number}`, [b.song, a.song]);
     const one = {
-      seed, ms, scenes: sections.length, meters: a.song.meter === b.song.meter,
+      seed, ms, scenes: sections.length, gives: song.book.parents.gives.length > 0,
       tune: apart(it, a, "tune"), tuneOthers: Math.min(...others.map((x) => apart(it, x, "tune"))), beat: apart(it, b, "beat"), beatFirst: apart(it, a, "beat"), beatOthers: Math.min(...others.map((x) => apart(it, x, "beat"))),
       far: furthest(it, [a, b]),
       used: song.book.lives.filter(({ rule }) => within(rule).some((r) => r.kin === "own")).length,
@@ -51,7 +51,7 @@ export async function measured(genre, { pairs = 40, more = () => {} } = {}) {
   });
   const share = (f) => all.filter(f).length / all.length;
   return {
-    all, strangers, tune: share((x) => x.tune < x.tuneOthers), beat: share((x) => !x.meters || x.beat < x.beatOthers), far: share((x) => x.far > strangers / 2), used: share((x) => x.used > 0),
+    all, strangers, tune: share((x) => x.tune < x.tuneOthers), beat: share((x) => !x.gives || x.beat < x.beatOthers), far: share((x) => x.far > strangers / 2), used: share((x) => x.used > 0),
     same: share((x) => x.same), siblings: share((x) => x.siblings), ms: median(all.map((x) => x.ms)), slowest: Math.max(...all.map((x) => x.ms)),
   };
 }
@@ -65,9 +65,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const m = await measured(genre, { more: (one, ...songs) => { if (left-- > 0) songs.forEach(save); } });
     const of = (what) => m.all.map((x) => x[what]), told = (all) => `${median(all).toFixed(2)} (most ${Math.max(...all).toFixed(2)})`, percent = (x) => `${Math.round(100 * x)}%`;
     console.log(`${genre}: its first tune is ${told(of("tune"))} from the first parent's, the nearest stranger's ${median(of("tuneOthers")).toFixed(2)}: nearer in ${percent(m.tune)}`);
-    console.log(`   its beat is ${told(of("beat"))} from the second's, ${median(of("beatFirst")).toFixed(2)} from the first's, the nearest stranger's ${median(of("beatOthers")).toFixed(2)}: nearer in ${percent(m.beat)}`);
+    console.log(`   what the second gives is ${told(of("beat"))} from the second's, ${median(of("beatFirst")).toFixed(2)} from the first's, the nearest stranger's ${median(of("beatOthers")).toFixed(2)}: nearer in ${percent(m.beat)}`);
     console.log(`   where its ${SONGS.find((s) => s.file === genre).breeds} was furthest it is ${median(of("far")).toFixed(2)} from the nearest of what they had, two strangers ${m.strangers.toFixed(2)}: more than half of it in ${percent(m.far)}`);
     console.log(`   its own rule was used in ${percent(m.used)}, ${mean(of("used")).toFixed(1)} times; a parent again in ${percent(m.same)}, its sibling in ${percent(m.siblings)}; written in ${m.ms.toFixed(0)} ms, ${m.slowest.toFixed(0)} at most`);
-    for (const x of m.all) console.log(`      ${x.seed.padEnd(18)} tune ${x.tune.toFixed(2)}/${x.tuneOthers.toFixed(2)} beat ${x.beat.toFixed(2)}/${x.beatOthers.toFixed(2)} far ${x.far.toFixed(2)} own ${x.used} ${x.ms.toFixed(0)} ms${x.meters ? "" : " (bars of another length)"}`);
+    for (const x of m.all) console.log(`      ${x.seed.padEnd(18)} tune ${x.tune.toFixed(2)}/${x.tuneOthers.toFixed(2)} beat ${x.beat.toFixed(2)}/${x.beatOthers.toFixed(2)} far ${x.far.toFixed(2)} own ${x.used} ${x.ms.toFixed(0)} ms${x.gives ? "" : " (nothing but rules from the second)"}`);
   }
 }

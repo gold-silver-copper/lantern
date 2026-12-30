@@ -16,7 +16,7 @@ const WHICH = {
   rules: "What may become of a line, and how it went. Change a rule and this song is written anew.",
   genre: "The program that writes them all. A change here changes every song of the genre.",
 };
-const SETTING = "Setting up the players.";
+const SETTING = "It begins in a moment.";
 
 /** The texts as they were, and what a visitor made of them, kept while they look at another: a genre by its name, a song by `name/number`, its rules by `name/number/rules`. */
 const originals = new Map(), drafts = new Map();
@@ -228,6 +228,8 @@ async function go(name, number = 1, tab = at.tab) {
   if (host.out) say(drafts.has(shows()) ? "Your version plays." : HINT);
   lay();
   open(shows());
+  // (One can press Play before the score is there: it is heard as soon as it is. Once that was done the button is not ours.)
+  if (!host.context) ready();
   // (The address cannot say what somebody has made of a parent's rules.)
   const changed = many(number).length > 1 ? many(number).filter((n) => drafts.has(`${name}/${n}/rules`)) : [];
   if (changed.length) say(`What you made of the rules of ${changed.join(" and ")} is not in their child: an address says only the numbers.`);
@@ -384,8 +386,11 @@ function show(s) {
     `::highlight(p${n + 2}) { background-color: color-mix(in srgb, ${c} 20%, #0c0710); color: ${c}; }`,
   ]; })).join("\n");
   by("title").textContent = s.title;
-  document.title = `${s.title} · lantern`;
-  by("about").textContent = `${s.kind || at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.at.at(-1) / RATE)}`;
+  document.title = `${[s.title, s.kind].filter(Boolean).join(", ")} · lantern`;
+  // A child names its parents first, and one can go to them.
+  const all = many(at.number), parents = all.length > 1 ? [all.slice(0, -1).join("x"), all.at(-1)] : [];
+  by("about").replaceChildren(...parents.flatMap((n, i) => [Object.assign(document.createElement("a"), { href: `#${at.name}/${n}`, textContent: n, title: "one of its parents" }), i ? ", " : " × "]),
+    `${s.kind || at.name.replace("-", " ")}, ${s.bpm} bpm, ${s.key}, ${clock(s.at.at(-1) / RATE)}`);
   by("form").replaceChildren(...s.sections.map((x) => {
     const b = Object.assign(document.createElement("button"), { type: "button", textContent: x.name || `${x.bar + 1}`, title: `${x.name} (bar ${x.bar + 1})` });
     b.style.setProperty("--heat", x.heat);
@@ -433,9 +438,7 @@ function tick() {
 globalThis.lantern = { host, go, get score() { return score; }, stage };
 
 try {
-  by("play").disabled = true;
   await host.start();
-  await go(...addressed());
-  ready();
   tick();
+  await go(...addressed());
 } catch (e) { say(`It could not start: ${e.message}`, true); }
