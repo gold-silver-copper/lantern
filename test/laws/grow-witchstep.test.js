@@ -75,3 +75,31 @@ test("no note below 41 Hz, no second low voice, no held semitone between players
   }
   assert.equal(wrong.length, 0, wrong.join("\n"));
 });
+
+test("the room pumps and cuts out; on the drop a repeated growl answers the choir", () => {
+  for (const { seed, made, score } of SONGS) {
+    const { low, hum, hiss } = made.players, [mouth, strip] = asked.get(low.make).given;
+    assert.ok(["growl", "tear", "grind", "bark", "talk"].includes(mouth) && strip.sub > 0, seed);
+    assert.ok(hum.duck && hiss.duck && !hiss.drums, `${seed}: the noise does not yield to the kick`);
+    const sections = [...made.form()], drops = score.sections.filter((s) => s.heat === 1);
+    assert.ok(drops.length >= 2, `${seed}: no second drop`);
+    for (const drop of drops) {
+      const i = score.sections.indexOf(drop), before = sections[i - 1], here = sections[i], where = `${seed}: ${drop.name}`;
+      const end = before.bars * 4;
+      assert.ok(before.gap >= 1, `${where}: no hole`);
+      for (const who of ["hiss", "hum"]) {
+        const cut = before[who].events.at(-1);
+        assert.ok(cut.at.plus(cut.dur).is(end - 2), `${where}: ${who} did not stop before the band`);
+        assert.ok(here[who].events.reduce((n, e) => n + Number(e.dur), 0) >= here.bars * 4 - 2, `${where}: no bed of ${who}`);
+      }
+      assert.ok(here.hiss.events.every((e) => e.tape?.worn === 1 && e.crush), `${where}: clean tape`);
+      assert.ok(here.dead.events.length && here.screw.events.some((e) => e.bend < 0), `${where}: missing voices`);
+      const strokes = score.events.filter((e) => e.f >= drop.f && e.f < drop.f + drop.n);
+      const wubs = strokes.filter((e) => score.players[e.p] === "low" && e.wob > 0);
+      assert.ok(wubs.length >= 2 * drop.bars && new Set(wubs.map((e) => e.wob)).size >= 2, `${where}: no change of pulse`);
+      assert.ok(strokes.filter((e) => e.hit === "snare" && e.rate < 1).length >= drop.bars, `${where}: thin snare`);
+      const calls = here.low.bars(8).map((pair) => pair.slice(2, 4).events.map((e) => `${e.at}:${e.dur}:${e.tone}`).join(" "));
+      assert.ok(calls.length >= 2 && calls[0] && new Set(calls).size === 1, `${where}: lost the call`);
+    }
+  }
+});
