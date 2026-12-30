@@ -93,9 +93,10 @@ test("a humbucker cancels both the reflection at its centre and the wave between
   for (const period of [10, 16, 23]) {
     const s = new String_(RATE, 3), x = new Float64Array(240);
     s.pluck({ f: 100, vel: 1, ring: 6, pickup: 50 / 480, coils: 8 / 480 });
-    s.struck = () => Math.sin(2 * Math.PI * s.at / period);
+    let at = 0;
+    s.struck = () => Math.sin(2 * Math.PI * at++ / period);
     s.add(x, 0, x.length);
-    const peak = Math.max(...x.slice(60));
+    const peak = Math.max(...x.slice(60).map(Math.abs));
     assert.ok(period === 23 ? peak > 0.1 : peak < 1e-6, `${period} samples: ${peak}`);
   }
   const riff = [{ midi: 40, long: 0.5 }];

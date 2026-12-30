@@ -408,7 +408,7 @@ const RIGS = {
   // Wool: the neck's pickup into far more than an amp can take, and a speaker that gives nothing over 3 kHz.
   fuzz: { gain: 70, tight: 55, mids: 6, bite: -5, body: 0.6, box: 85, thump: 0, honk: 4, cone: -3, top: 3000, palm: 0.7, bright: 0.35, ring: 15, shut: 0.05, key: 0.03, sings: 0.8, place: 0.14, trim: -11, cut: 55 },
   // A fist: little under it, all middle, and a palm that lets nothing ring.
-  chug: { gain: 15, tight: 240, boost: 7, mids: 5, bite: 3, body: 0.45, box: 98, thump: 1, honk: 5, cone: 1, top: 4600, palm: 0.95, bright: 0.85, ring: 8, shut: 0.005, key: 0.06, place: 0.05, trim: -11.5, cut: 90 },
+  chug: { gain: 15, tight: 240, boost: 7, mids: 5, bite: 3, body: 0.45, box: 98, thump: 1, honk: 5, cone: 1, top: 4600, palm: 0.95, bright: 0.85, ring: 10, shut: 0.005, key: 0.06, place: 0.05, trim: -11.5, cut: 90 },
   // Down the valley: thin, its edge at 1500 Hz and not where it hurts, and more air than amp.
   cold: { gain: 9, tight: 260, boost: 4, mids: -4, bite: 4, body: 0.12, box: 170, thump: -6, honk: -4, cone: -3, top: 6000, palm: 0.35, bright: 0.92, ring: 7, shut: 0.06, place: 0.05, trim: -3.5, cut: 130, room: -9 },
   // Hardly torn, so that a chord's notes stay apart: little goes into the valves, least of all the lows (what lies between two notes is low), and the warmth is laid on after them. The pick is over it all.
