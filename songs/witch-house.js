@@ -222,7 +222,9 @@ function tapeScenes(rand, c, { tune: seed, whole }, under) {
   const turn = (play) => c.kind === "rave" ? join(play(worn[5]).take(4), play(end).slice(4, 8)) : play(end).take(8);
   const { rounds, turned, together } = telling(seed, way, c.kind !== "drag" && rand.fork("word").chance(0.5));
   const beat = rhythm(c, seed, worn), chapel = c.kind === "chapel", drag = c.kind === "drag", noise = c.kind === "static";
-  const rot = rand.int(4, 8), hiss = (n) => noise && { hiss: tape(hits({ ride: "x---x---x---x---" }), "break", { bpm: 80, worn: 1, room: 0.9 }).crush(rot + 4 * n) };
+  const rot = rand.int(4, 8), ride = noise && tape(hits({ ride: "x---x---x---x---" }), "break", { bpm: 80, worn: 1, room: 0.9 });
+  // Let the opening kick through before the first cut asks for the ride and its room.
+  const hiss = (n) => noise && { hiss: (n ? ride : join(rest(1), ride.loop(16).skip(1))).crush(rot + 4 * n) };
   const risen = c.air && { air: long("rise", 4).late(28) }, fall = c.air && { air: long("fall", 32) };
   const toll = (over, n) => chapel && { bell: every(over, n) };
   return {

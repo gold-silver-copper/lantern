@@ -124,6 +124,12 @@ test("each word of a spell begins with the whole word before it, and is longer",
 
 const SONGS = Array.from({ length: 100 }, (_, i) => { const made = write(witchHouse, `witch-house/${i + 1}`); return { n: i + 1, players: made.players, sections: [...made.form()], score: perform(made) }; });
 
+test("a clash counts only on a beat under both notes, including a held upbeat", () => {
+  const a = notes("-:1/2 2:3/2 5:2"), b = notes("1:4");
+  assert.equal(rubs(a, b), 1 / 3);
+  assert.equal(rubs(b, a), 1 / 3);
+});
+
 test("the wounds cut the sound that was there, down to a note halfway through a splice", () => {
   const print = tape(seed, SONGS[0].players.hook), cut = splicer(print, readKey("d minor"));
   const bar = (term) => cut(term).slice(4, 8).events;
@@ -154,7 +160,7 @@ test("one print of the opening, less top each pass, then a living voice", () => 
     };
     for (const e of score.events) count(e.tape);
     const seconds = [...rolls.values()].reduce((a, b) => a + b, 0);
-    assert.ok(Math.max(...rolls.values()) <= 60 && seconds < 240 && seconds * score.rate * 8 < 60e6, `song ${n}: ${seconds} seconds of tape`);
+    assert.ok(Math.max(...rolls.values()) <= 60 && seconds < 240 && seconds * score.rate * 8 <= 64e6, `song ${n}: ${seconds} seconds of tape`);
     const holes = sections[0].name === "vespers";
     let top = 1, age = 0, previous;
     for (const s of copies) {
