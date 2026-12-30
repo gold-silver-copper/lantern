@@ -7,9 +7,10 @@
 // a tale finds out that the dance was made of it; a quest's call finds that its
 // doubt was; and at a vigil's one old keyboard all its ages sound at once.
 //
-// The first bar of the tune is its word, with a leap in it. Who has lost the
-// tune does not get over that leap: they stop before it, all of them, till the
-// greatest scene, where it is said whole. And each kind keeps something back
+// The first bar of the tune is its word, mostly with a leap in it. Who has lost
+// the tune does not get over that leap (or to the last note, where there is
+// none): they stop before it, all of them, till the greatest scene, where it is
+// said whole. And each kind keeps something back
 // till then that is nobody's before: see the first lines of each.
 import { song, hits, inBars, join, rest, stack, beneath } from "../music/index.js";
 import { AIRS, air, bones, counted, counter, every, leading, long, round, transposed, ways } from "../music/old.js";
@@ -68,6 +69,8 @@ const QUESTS = {
 
 /** Where the tune is lost: the first of these. */
 const LOST = { procession: ["chapel", "lament"], crypt: ["water", "below"], hearth: ["embers", "outside"], quest: ["storm"], vigil: ["dream", "under"] };
+/** A silence of so many seconds, in beats. (The room rings on for two or three of them.) */
+const still = (seconds, bpm) => Math.ceil((seconds * bpm) / 60);
 /** Scenes that a guest has been to, `was` as they were before; but who never stops did not stop for him. */
 const stays = (scenes, was, who) => scenes.map((s, i) => (s.guest && was[i][who] ? { ...s, [who]: was[i][who] } : s));
 
@@ -238,7 +241,7 @@ const KINDS = {
         low: cello({ level: -6, octave: 2 }), drum: drums("hand", { level: -6, room: -14 }), box: rand.pick(musicbox, glockenspiel)({ level: -9, octave: 5 }),
         harp: harp({ level: -8, octave: 3, pan: 0.2 }),
       },
-      sections: chronicle(rand, { plan, life, lost: LOST.hearth, word, hides: ["years", "dance"], hush: meter, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && to.heat < 1 && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)] }),
+      sections: chronicle(rand, { plan, life, lost: LOST.hearth, word, hides: ["years", "dance"], hush: still(4, bpm), scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && to.heat < 1 && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)] }),
     };
   },
   // A call, and a doubt: the call as one sees it in water. Each goes its own way for years; at the end one answers the other.
@@ -253,7 +256,7 @@ const KINDS = {
     });
     const doubts = story(rand.fork("doubt"), { plan: plan.filter((x) => x.k <= Math.max(3, plan.at(-1).k >> 1)), start: ["mirrored", "tune", "all"], tune: call, meter, key, to: mode === "harmonic" ? "minor" : mode, ages: ["fifths", "plain"], rules: { first: "breath eased late worn", then: "bare graced settled five" } }).map((t) => ({ ...t, tune: t.tune.means("aches") }));
     const dark = (t) => doubts[Math.min(doubts.length - 1, t.k >> 1)], end = life.at(-1), day = rand.pick(end.key, transposed(end.key, 2)), full = crowned(rand, call, end.tune, modeOf(day), meter, { taste: TASTES.legend, light: rand.fork("light").chance(0.6), each: T ? 3 : 2 });
-    const own = ways(meter), word = wordOf(call, meter), roll = long("swell", meter), fill = hits(rand.pick({ frame: "xxXx", davul: "X-X-" }, { davul: "X-XX" }, { frame: "x-4-", davul: "X---" }));
+    const own = ways(meter), word = wordOf(call, meter), hush = still(2.6, bpm), roll = long("swell", meter), fill = hits(rand.pick({ frame: "xxXx", davul: "X-X-" }, { davul: "X-XX" }, { frame: "x-4-", davul: "X---" }));
     const ride = (t) => counted(t.beat.take(4 * meter), fill, meter), storm = hits({ davul: T ? "X-----X-x-x-" : "X-----X-X---X-X-", frame: T ? "x-xxx-xxxxx4" : "xxx-xxx-xxxxxx46" });
     /** The bows ride with the hooves, whatever these have learned. */
     const bow = (t, way = t.way) => along(way, t.beat.only("frame").filter((e) => e.vel > 0.5)).short(0.6), shake = (w) => w.with({ tone: "trem" }), strike = (w) => w.struck(T ? "X-------x-x-" : "X-----x-X-------").roots(), clash = hits({ cymbal: "X" }, 8 * meter);
@@ -289,7 +292,7 @@ const KINDS = {
         choir: choir({ level: -7, octave: 3 }), harp: harp({ level: -6, octave: 3 }), bells: tubular({ level: -10, octave: 4 }),
         keys: rand.pick(() => harpsichord({ level: -8, octave: 3 }), () => lute({ level: -4, octave: 3 }), () => organ("flute", { level: -8, octave: 4 }))(),
       },
-      sections: chronicle(rand, { plan, life, lost: LOST.quest, word, hides: ["calm", "years"], scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll })], waits: { beat: { kettle: join(rest(meter), long("swell", 2 * meter), rest(meter)) } } }),
+      sections: chronicle(rand, { plan, life, lost: LOST.quest, word, hides: ["calm", "years"], scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll })], waits: { hush, beat: { kettle: join(rest(meter), long("swell", 3 * meter - hush), rest(hush)) } } }),
     };
   },
   // One old keyboard in a cold room, and one theme, let go on. At the end its layers lie on one another: as it was, as it was half way, as it is.
@@ -334,7 +337,7 @@ const KINDS = {
         box,
         wind: haze("air", { level: -13, octave: 4 }), kettle: drums("march", { level: -4, octave: 2, room: -7 }), bell: tubular({ level: -9, octave: 4 }),
       },
-      sections: chronicle(rand, { plan, life, lost: LOST.vigil, word, hides: ["dream", "under", "years", "theme", "floor", "second"], hush: 4, scenes, meter, comes: (all) => stays(guest.comes(all, { key, beats: meter }), all, "pad"), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.5 && to.heat < 1 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })] }),
+      sections: chronicle(rand, { plan, life, lost: LOST.vigil, word, hides: ["dream", "under", "years", "theme", "floor", "second"], hush: still(4.5, bpm), scenes, meter, comes: (all) => stays(guest.comes(all, { key, beats: meter }), all, "pad"), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.5 && to.heat < 1 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })] }),
     };
   },
 };
