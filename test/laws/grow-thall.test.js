@@ -5,7 +5,7 @@ import { rewritten } from "../../music/grow.js";
 import { asked } from "../../players/dsp.js";
 import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
 import { random } from "../../music/random.js";
-import { perform, write } from "../../music/song.js";
+import { perform, pitch, readKey, write } from "../../music/song.js";
 import thall, { CHARACTERS, material } from "../../songs/thall.js";
 
 const MANY = 100, numbers = Array.from({ length: MANY }, (_, i) => i + 1);
@@ -172,4 +172,25 @@ test("rules are born, and what the riff has learnt the other hands do too", () =
   // After it breaks what the song has made itself leads. (What was only taken back is not counted.)
   const after = lived.map((x) => [...x.late.slice(1), ...x.left.slice(1)]), mine = after.map((all) => all.filter(({ by }) => by && !own.has(by) && by !== "sinks" && !by.endsWith("undone")).length);
   assert.ok(mean(mine) >= 2.5, `${mean(mine)} steps a song by rules of its own`);
+});
+
+test("a string bends, falls, slides or squeals in the first bars of every riff, and not in every stroke", () => {
+  for (const [i, x] of lived.entries()) {
+    const all = heard(x.seed.cell), own = all.filter((e) => e.bend || e.said.endsWith("~") || e.said[0] === "s").length;
+    assert.ok(own >= 1 && own <= 2, `song ${i + 1}, ${x.kind}: ${own} in ${x.seed.cell}`);
+  }
+});
+
+test("the floor does not leap: no root of a bass is more than a fifth over home where there is a string for it an octave lower", () => {
+  /** The roots that are too high, in semitones over home. */
+  const leaps = (line, key, octave) => { const k = readKey(key), home = pitch(k, 1, octave); return line.events.map((e) => pitch(k, e.degree, octave + (e.oct ?? 0))).filter((root) => root - home > 7 && root - 12 >= 28).map((root) => root - home); };
+  for (const [i, all] of scenes.entries()) {
+    const { key, players } = write(thall, `thall/${i + 1}`), k = readKey(key);
+    for (const x of all) for (const who of ["bass", "sub"]) if (x[who]) {
+      const { octave } = players[who], where = `song ${i + 1}, ${key}, ${x.name}: ${who}`;
+      assert.deepEqual(leaps(x[who], key, octave), [], where);
+      for (const e of x[who].events) assert.ok(!(e.oct < 0) || pitch(k, e.degree, octave + e.oct) >= 28, `${where} under its lowest string`);
+    }
+  }
+  assert.deepEqual(leaps(played("0---").map((e) => ({ ...e, degree: 7 })), "a minor", 1), [10], "a seventh is heard as one");
 });
