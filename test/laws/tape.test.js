@@ -6,6 +6,7 @@ import { view } from "../../engine/view.js";
 import { cut } from "../../music/cut.js";
 import { chords, hits, join, notes, rest, tape } from "../../music/phrase.js";
 import { perform, song } from "../../music/song.js";
+import { q } from "../../music/time.js";
 import { written } from "../../music/written.js";
 import { Clock } from "../../players/dsp.js";
 import { cello, choir, deck, drums, lead, organ, piano, player } from "../../players/index.js";
@@ -82,6 +83,22 @@ test("no cut of a held note clicks, wherever and however it is cut", () => {
 test("what a tape begins with keeps its attack", () => {
   const loop = tape(hits({ kick: "X-------" }), "machine"), first = (text) => peak(heard(of(cut(loop, text)))[0].subarray(text === "a" ? 0 : 3 * RATE / 4, (text === "a" ? 0 : 3 * RATE / 4) + 144));
   assert.ok(first("a") > 0.7 * first("b c d a"), `${first("a")} against ${first("b c d a")}`);
+});
+
+test("a cut on a stroke has the whole of its attack and no step; in a held tone it does not click", () => {
+  const energy = (x) => x.reduce((sum, v) => sum + v * v, 0), dB = (a, b) => Math.abs(10 * Math.log10(a / b)), on = RATE / 2;
+  const loop = tape(hits({ kick: "X-------", snare: "----X---" }), "break", { worn: 0 }), [whole] = heard(of(loop)), there = whole.subarray(on, on + 144);
+  for (const line of [loop.slice(1, 2), loop.slice(1, 3 / 2)]) {
+    const [x] = heard(of(join(rest(1), line, rest(q(3).minus(line.len))))), own = x.subarray(on, on + 144);
+    assert.ok(dB(energy(own), energy(there)) < 0.5, `its energy is ${energy(own)}, and ${energy(there)} on the tape`);
+    assert.ok(2 * dB(peak(own), peak(there)) < 0.5, `its peak is ${peak(own)}, and ${peak(there)} on the tape`);
+    assert.ok(Math.abs(own[0]) < 1e-6, `it begins with a step of ${own[0]}`);
+  }
+  const tones = tape(HELD, tone(), { worn: 0, room: 0 }), [held] = heard(of(tones)), most = 2.2 * step(held.subarray(4800)) + 0.03 * peak(held);
+  for (const from of [1, 9 / 8, 5 / 4, 11 / 8]) for (const semis of [0, 5]) {
+    const [x] = heard(of(join(rest(1), tones.slice(from, from + 1).pitch(semis), rest(2))));
+    assert.ok(step(x) < most * 2 ** (semis / 12), `from beat ${from}, ${semis} semitones up: a step of ${step(x)}`);
+  }
 });
 
 test("a tape goes as its section does: slower and lower, and to its very end", () => {

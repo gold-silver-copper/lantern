@@ -29,6 +29,8 @@ export class Playing {
     Object.assign(this, { l, r, at, step, gl: gain * Math.min(1, 1 - side), gr: gain * Math.min(1, 1 + side), frames, into, edge, strikes, crush, slow, grain, goes, i, tint, send });
     // What lies under its top on either side; how much a hand on it has left of it, and leaves each sample.
     this.a = this.b = 0; this.left = this.leaves = 1;
+    // The step it would begin with.
+    const first = Math.floor(at / crush) * crush; this.u = strikes ? l[first] : 0; this.v = strikes ? r[first] : 0;
   }
   /** Adds itself to L and R, and what the room hears of it to `x`, `y`. Says whether there is more. */
   run(L, R, from, to, x, y) {
@@ -59,7 +61,7 @@ export class Playing {
       }
       if (i < into) {
         const a = i / into;
-        if (strikes) { u -= l[at] * (1 - a); v -= r[at] * (1 - a); } else { u *= a; v *= a; }
+        if (strikes) { u -= this.u * (1 - a); v -= this.v * (1 - a); } else { u *= a; v *= a; }
       }
       const e = (left *= leaves) * (frames - i < edge ? (frames - i) / edge : 1);
       u *= gl * e; v *= gr * e;
@@ -250,8 +252,8 @@ export class Tapes {
     const { reel, to, at, ...how } = this.cut(e), joined = this.joins.get(e) ?? {}, edge = Math.min(how.frames >> 1, Math.round(0.0012 * this.rate)) || 1;
     // (Mostly it is there already.)
     while (reel.more(to));
-    // (What a tape begins with is struck, and keeps its attack.)
-    this.playing.push(new Playing(reel.sides, { ...how, at, gain: e.vel, into: joined.in ? 0 : edge, edge: joined.out ? 0 : edge, strikes: at === 0 && how.slow === 1 && !e.rev, crush: e.crush, in: elapsed }));
+    // (Most cuts begin on a stroke, and it keeps its attack. What is turned round or drawn out has none there.)
+    this.playing.push(new Playing(reel.sides, { ...how, at, gain: e.vel, into: joined.in ? 0 : edge, edge: joined.out ? 0 : edge, strikes: how.slow === 1 && !e.rev, crush: e.crush, in: elapsed }));
   }
   run(L, R, from, to) {
     let more = 0;
