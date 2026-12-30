@@ -469,6 +469,13 @@ function passacaglia(rand, key, church, bpm) {
     return later(spelt(GAITS[bar < 7 ? gait : "stands"]), 3 * bar).map((n) => ({ at: n.at, long: n.long, midi: n.degree === 8 && midi < 46 ? midi + 12 : midi }));
   });
   const roots = (used, last = [1]) => harmonise(ground.map((n) => ({ at: 3 * n.at, long: 3, degree: n.degree })), { beats: 24, each: 3, last, used });
+  /** Over the ground's last note, home, the chord is another; and one hears that by its sixth. Where nobody has it, the last of those who are `free` takes it. */
+  const elsewhere = (k, lines, free) => {
+    const sixth = k.midi(6, 0) % 12, last = Object.values(lines).flatMap((line) => line.filter((n) => n.at + n.long > 21 + 1e-6)), who = free.at(-1);
+    if (!who || last.some((n) => mod(n.midi, 12) === sixth)) return lines;
+    const at = lines[who].findIndex((n) => n.at > 21 - 1e-6), near = (p) => Math.abs(p - lines[who][at].midi);
+    return at < 0 ? lines : { ...lines, [who]: lines[who].map((n, i) => (i === at ? { ...n, midi: k.all.filter((p) => p % 12 === sixth).reduce((a, p) => (near(p) < near(a) ? p : a)) } : n)) };
+  };
   /** Eight bars: what each voice has, one bar said again on every chord (each fourth time in the mirror) or how it holds, over a gait of the bass or without it (`null`); what is `given` is already written. Over its last note is not home, unless it `rests`. */
   const turn = (name, heat, made, { k = home, gait = usual, given = {}, liked = {}, rests = false, ...more } = {}) => {
     const own = Object.entries(made), figures = own.filter(([, what]) => Array.isArray(what)), way = roots(liked, rests ? [1] : [6, 4]);
@@ -479,11 +486,12 @@ function passacaglia(rand, key, church, bpm) {
       const ways = there.length > 1 ? [as(what, turned(what)), as(turned(what), what)] : [as(what, turned(what))];
       lines = best(ways.length, (i) => ways[i], (l) => -friction(l[voice], there));
     }
+    const others = own.filter(([, what]) => !Array.isArray(what)).map(([voice]) => voice);
     lines = parts.weave(k, {
-      roots: way, each: 3, given: lines, free: own.filter(([, what]) => !Array.isArray(what)).map(([voice]) => voice), held: 0.8, width: 10,
+      roots: way, each: 3, given: lines, free: others, held: 0.8, width: 10,
       rhythm: (voice) => paced(3, [...Array.from({ length: 7 }, () => r.pick(HOLDS[made[voice]])), [2, 1]]),
     });
-    plan.push({ name, bars: 8, heat, key: k.key, ...parts.said(k, lines, 24), ...more });
+    plan.push({ name, bars: 8, heat, key: k.key, ...parts.said(k, rests ? lines : elsewhere(k, lines, others), 24), ...more });
   };
   /** The tune it is known by: the best of some. One highest place, late, and home at its end. */
   const tune = (() => {
@@ -504,7 +512,7 @@ function passacaglia(rand, key, church, bpm) {
     way[18] = way[17];
     const pedal = [...bars.filter((n) => n.at < 15), { at: 15, long: 2, midi: own(5) }, { at: 17, long: 2, midi: own(5) }, { at: 19, long: 2, midi: own(6) }, ...bars.filter((n) => n.at >= 21)];
     const lines = parts.weave(home, { roots: way, each: 1, given: { pedal }, free: ["top", "middle", "inner"], held: 0.3, rhythm: () => paced(3, [[1, 1, 1], [2, 1], [1, 1, 1], [2, 1], [1, 1, 1]]).concat([15, 17, 19].map((at) => ({ at, long: 2 })), [{ at: 21, long: 3 }]) });
-    plan.push({ name: "all together, and it broadens", bars: 8, heat: 0.9, key: home.key, ...parts.said(home, lines, 24), pace: [1, 0.92] });
+    plan.push({ name: "all together, and it broadens", bars: 8, heat: 0.9, key: home.key, ...parts.said(home, elsewhere(home, lines, ["top", "middle", "inner"]), 24), pace: [1, 0.92] });
   };
   const rooms = {
     bass: () => turn("the bass", 0.38, {}, { gait: "stands" }),

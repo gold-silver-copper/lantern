@@ -187,8 +187,8 @@ export const CLOSES = {
   full: (k, to) => [chord(k, 4), chord(k, 5), chord(k, 1), chord(to, 5)],
   deceptive: (k, to) => [chord(k, 4), chord(k, 5), chord(k, 6), chord(to, 5)],
   evaded: (k, to) => [chord(k, 2, 4), chord(k, 5, 5, 1), chord(k, 5, 4, 1), chord(k, 1, 3), chord(to, 5, 7)],
-  // (From the sixth down a semitone to the fifth: Phrygian, where the key is minor.)
-  asks: (_, to) => [chord(to, 1), chord(to, 4), chord(to, 4, 6), chord(to, 5)],
+  // (From the sixth down a semitone to the fifth: Phrygian, where the key is minor. It begins on home, but on its third: to come there on its feet would be an answer.)
+  asks: (_, to) => [chord(to, 1, 3), chord(to, 4), chord(to, 4, 6), chord(to, 5)],
 };
 /** The last of all, before its last chord. `solemn`: it is evaded once more, and goes by the Neapolitan. */
 export const ENDING = {

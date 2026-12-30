@@ -85,6 +85,8 @@ test("a close is on the fifth, and only a full one keeps its word", () => {
   const [home, to] = KEYS;
   const kept = (steps) => steps.some((s, i) => i && s.k === home && s.root === 1 && s.bass === 1 && steps[i - 1].root === 5 && steps[i - 1].bass === 5);
   assert.deepEqual(Object.keys(CLOSES).filter((how) => kept(CLOSES[how](home, to))), ["full"]);
+  // Where one asks, or slips away, home does not stand on its feet at all.
+  for (const how of ["asks", "evaded", "deceptive"]) assert.ok(CLOSES[how](home, to).every((s) => s.root !== 1 || s.bass !== 1), how);
   for (const steps of [...Object.values(CLOSES), ...Object.values(ENDING)].map((f) => f(home, to))) assert.equal(steps.at(-1).root, 5);
   for (const steps of Object.values(CLOSES).map((f) => f(home, to))) assert.equal(steps.reduce((x, s) => x + s.beats, 0), 8);
   const [low] = ENDING.solemn(home).filter((s) => s.k !== home);
@@ -153,7 +155,8 @@ function floorOf(made, sections) {
 }
 test("the lowest octave waits for the greatest place", () => {
   assert.deepEqual(failing(({ made, sections }) => { const lower = floorOf(made, sections); return lower < 1 && `${-lower} over what was before`; }), []);
-  assert.ok(failing(({ made, sections }) => floorOf(made, [sections.find((s) => s.heat === 1), ...sections].map((s, i) => (i ? s : { ...s, heat: 0.9 }))) < 1 && "found").length === 100);
+  // All that is greatest is planted at the beginning too (of some it is two scenes, and the second is the lower one): then nothing has waited.
+  assert.deepEqual(failing(({ made, sections }) => floorOf(made, [...sections.filter((s) => s.heat === 1).map((s) => ({ ...s, heat: 0.9 })), ...sections]) >= 1 && "what is heard early is not found"), []);
 });
 
 test("in a strict fugue the bass is away for as long as two keys", () => {
