@@ -492,7 +492,7 @@ const wider = (line) => line.and(line.events.filter((e) => e.dur >= 1 && !e.semi
  * there is a tritone, or over it a half step, by turns. (An octave up, where one hears how fast it beats; down there it would be mud.)
  */
 export const rubbed = (line) => {
-  const bites = new Map(), held = (e) => e.dur >= 3 / 4 && !e.semis && !e.bend && !e.mute;
+  const bites = new Map(), held = (e) => e.dur >= 1 / 2 && !e.semis && !e.bend && !e.mute;
   for (let k = 0; 8 * k < line.len; k++) {
     const all = line.events.filter((e) => Math.floor(e.at / 8) === k), long = all.filter(held);
     if (all.length > 3 && long.length) bites.set(long.reduce((a, b) => (b.dur > a.dur ? b : a)), k % 2 ? [6, 12] : [12, 13]);
