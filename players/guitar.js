@@ -1,9 +1,10 @@
 // Guitars. A string is a wave going round once a period that a hand can lie on;
 // a pickup hears it at one place. A riff is played twice, a take a side, and
-// each take has an amp, a box and a gate of its own: what stops, stops.
+// each take has an amp, a box and a gate of its own (amp.js): what stops, stops.
 
 import { random } from "../music/random.js";
-import { Biquad, Half, Noise, Svf, TAU, asks, bent, chosen, clamp, hz, keep, player, sine, soft } from "./dsp.js";
+import { Amp, Box, Gate } from "./amp.js";
+import { Biquad, Noise, Svf, TAU, asks, bent, chosen, clamp, hz, keep, player, sine, soft } from "./dsp.js";
 
 /** A string's wave is kept in this many places, less one. */
 const MASK = 4095;
@@ -205,74 +206,6 @@ export class String_ {
   }
 }
 
-/**
- * A valve clips on both sides, and stands off the middle: that is what makes it
- * lopsided (its coupling takes the rest). A step is given the mean of the curve
- * along it, by the area under it, so twice the rate is enough and little folds
- * back. Driven past its grid it charges what feeds it, and stands lower for a
- * while: a loud chord is torn less evenly than a soft one.
- */
-class Valve {
-  constructor(rate, tight, gain, bias, charge = 0) {
-    this.gain = gain; this.bias = bias; this.charge = charge / (0.01 * rate); this.settle = keep(0.03, rate);
-    this.couple = 1 - keep(1 / (TAU * tight * 0.55), rate); this.miller = 1 - Math.exp((-TAU * 9000) / rate);
-    // Where it was and the area up to there; what its plate and its coupling hold; how much lower it stands.
-    this.was = bias; this.area = Math.sqrt(1 + bias * bias); this.rest = bias / this.area; this.plate = this.held = this.shift = 0;
-  }
-  run(x) {
-    const q = this.gain * x + this.bias + this.shift, area = Math.sqrt(1 + q * q), d = q - this.was;
-    const y = (d > 1e-4 || d < -1e-4 ? (area - this.area) / d : q / area) - this.rest;
-    this.shift = Math.max(-0.4, this.shift * this.settle - (q + Math.abs(q)) * this.charge);
-    this.was = q; this.area = area;
-    this.plate += (y - this.plate) * this.miller; this.held += (this.plate - this.held) * this.couple;
-    return this.plate - this.held;
-  }
-}
-const WIDE = 1.3;
-
-/**
- * Three valves at twice the rate, a tone stack, a power amp that sags, and a speaker in a box.
- * What is under `tight` never gets to them: a low string would be all mud.
- */
-class Amp {
-  constructor(rate, { gain, tight, boost = 0, mids = 0, bite = 0, body = 1, box = 84, thump = 3.5, honk = 0, cone = 1.5, top = 4400, master = 1.15 }) {
-    this.gain = gain / WIDE; this.body = body; this.master = master;
-    // A pedal before it lifts what is over 720 Hz: the pick reaches the valves over the string's weight.
-    this.front = filters(rate, ["high", tight, 0.75], ["peak", 820, 0.6, 7], boost && ["shelf", 720, 0.6, boost]);
-    this.valves = [[1, -0.1], [4.2, -0.3, 0.5], [2.6, 0.1]].map((how) => new Valve(rate * 2, tight, ...how));
-    this.half = new Half(); this.past = 0;
-    this.stack = filters(rate, ["peak", 480, 0.8, mids], ["peak", 1500, 0.8, bite]);
-    this.under = new Biquad(rate, "low", 200, 0.7);
-    // What the power amp draws: its supply gives way in 6 ms and comes back in 110.
-    this.draw = 0; this.up = 1 - keep(0.006, rate); this.down = 1 - keep(0.11, rate);
-    // The box rings at its own note, the cone is loudest where it breaks up and gives little over some kHz.
-    this.box = filters(rate, ["high", box, 1.05], ["peak", 125, 0.9, thump], ["peak", 430, 1, -2 + honk], ["peak", 2500, 1.2, cone], ["peak", top * 0.84, 3, -5], ["low", top, 0.62], ["low", top * 1.18, 0.9]);
-  }
-  run(x, n) {
-    const { gain, valves: [a, b, c], half, under, body, master } = this;
-    pass(this.front, x, n);
-    for (let i = 0; i < n; i++) {
-      const now = x[i] * gain, first = c.run(b.run(a.run((this.past + now) * 0.5))) * WIDE;
-      this.past = now; x[i] = half.run(first, c.run(b.run(a.run(now))) * WIDE);
-    }
-    pass(this.stack, x, n);
-    for (let i = 0; i < n; i++) {
-      // (What the coupling took from the bottom comes back clean of the top: the weight under the bite.)
-      const z = (x[i] + under.run(x[i]) * body) * master, draws = Math.abs(z) / Math.sqrt(1 + z * z);
-      this.draw += (draws - this.draw) * (draws > this.draw ? this.up : this.down);
-      const room = 1 / (1 + 0.35 * this.draw), o = z / room;
-      x[i] = z / Math.sqrt(1 + 0.8 * o * o);
-    }
-    pass(this.box, x, n);
-  }
-}
-
-/** A gate, dead tight: open and shut in so many seconds, along a curve, not at a corner. */
-class Gate {
-  constructor(rate, opens, shuts) { this.open = 1 / (opens * rate); this.close = 1 / (shuts * rate); this.at = 0; }
-  next(held) { this.at = held ? Math.min(1, this.at + this.open) : Math.max(0, this.at - this.close); return smooth(this.at); }
-}
-
 /** One who holds a note, or the notes of one frame, at a time: which, and how far he is in it. */
 class Hold {
   constructor({ rate, bpm }, rests) {
@@ -308,8 +241,8 @@ class Hold {
 }
 
 /**
- * What a guitar and its amp are, where a rig does not say: `Amp` tells of its
- * own part. `takes`: how many times it is played, a take a side; `palm`: how
+ * What a guitar and its amp are, where a rig does not say: `Amp` and `Box` tell
+ * of their own part. `takes`: how many times it is played, a take a side; `palm`: how
  * heavy a hand mutes it, `thud` what that adds; `place`: its pickup's, from the
  * bridge; `from`: the fret the hand lies at; `shut`: seconds its gate takes, and
  * `key` how loud a string has to be to hold it open; `touch`: over 0, a soft
@@ -364,7 +297,7 @@ class Take {
     // The pick on the windings, a finger along them, the palm on the bridge and samples since.
     this.scrape = this.fret = this.thud = this.beat = 0; this.air = new Svf(rate); this.skin = new Svf(rate, 95, 1.2);
     this.coil = filters(rate, ["low", 2600 + 2600 * rig.bright, 1.9]); this.howl = new Svf(rate);
-    this.amp = new Amp(rate, { ...rig, gain: rig.gain * (1 + 0.12 * k), top: rig.top * (1 - 0.05 * k) });
+    this.amp = new Amp(rate, { ...rig, gain: rig.gain * (1 + 0.12 * k) }); this.box = new Box(rate, { ...rig, top: rig.top * (1 - 0.05 * k) });
     this.gate = new Gate(rate, 0.0006, rig.shut); this.heard = 0; this.key = 1;
   }
   /** A stroke sets out for string `i`, and meets it after so many frames and as many strings. */
@@ -412,7 +345,7 @@ class Take {
     this.heard *= Math.exp(-n / rate / 0.012);
     for (let i = 0; i < n; i++) this.heard = Math.max(this.heard, Math.abs(x[i]));
     const turns = ((rig.key ? Math.min(1, (this.heard / rig.key) ** 2) : 1) - this.key) / n;
-    this.amp.run(x, n);
+    this.amp.run(x, n); this.box.run(x, n);
     for (let i = 0; i < n; i++) { this.key += turns; x[i] *= gate.next(held > i) * this.key; }
     if (gate.at === 0) for (const s of strings) s.on = false;
   }
@@ -532,7 +465,7 @@ export const guitar = (kind = "thall", { rig: own, hands = 1, ...strip } = {}) =
  */
 export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player((desk) => {
   const { rate } = desk, hold = new Hold(desk, 0.4), string = new String_(rate, 5), hand = new Noise(77), gate = new Gate(rate, 0.0008, 0.03);
-  const amp = grit > 0 ? new Amp(rate, { gain: 22, tight: 200, mids: 2, top: 4200 }) : null;
+  const amp = grit > 0 ? new Amp(rate, { gain: 22, tight: 200, mids: 2 }) : null, box = new Box(rate, { top: 4200 });
   const [low, floor] = filters(rate, ["low", 240, 0.7], ["high", 28, 0.8]), coil = filters(rate, ["low", 3600, 1.1]), air = new Svf(rate);
   const [x, torn] = [new Float64Array(PIECE), new Float64Array(PIECE)], quick = keep(0.004, rate), seen = { pitch: 0 };
   let scrape = 0;
@@ -564,7 +497,7 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
       for (let i = 0; i < m; i++) { air.run(hand.next()); x[i] += air.band * scrape; scrape *= quick; }
       pass(coil, x, m);
       for (let i = 0; i < m; i++) torn[i] = x[i] * 0.6;
-      amp?.run(torn, m);
+      if (amp) { amp.run(torn, m); box.run(torn, m); }
       for (let i = 0; i < m; i++) {
         const under = low.run(x[i]);
         // (Beside the torn string the clean one gives only its floor; with no grit, all of itself.)
