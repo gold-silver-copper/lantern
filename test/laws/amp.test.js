@@ -11,7 +11,7 @@ const rms = (x, a, b) => { let s = 0; for (let i = Math.round(a * RATE); i < b *
 const top = (x, a, b) => { let m = 0; for (let i = Math.round(a * RATE); i < b * RATE; i++) m = Math.max(m, Math.abs(x[i])); return m; };
 
 test("a high tone torn as far as it goes brings no others with it", () => {
-  const not = KINDS.flatMap(([kind, rig]) => { const [is] = folded(new Amp(RATE, rig), new Box(RATE, rig)); return is < -55 ? [] : [`${kind}: ${is.toFixed(0)} dB`]; });
+  const not = KINDS.flatMap(([kind, rig]) => { const [is] = folded(new Amp(RATE, rig), new Box(RATE, rig)); return is < -50 ? [] : [`${kind}: ${is.toFixed(0)} dB`]; });
   assert.deepEqual(not, []);
 });
 

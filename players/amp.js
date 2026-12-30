@@ -106,12 +106,6 @@ class Diodes {
   }
 }
 
-/** An op-amp too slow for what is asked of it: so many volts a second and no more. */
-class Slow {
-  constructor(rate, volts) { this.most = volts / rate; this.y = 0; }
-  run(x, n) { const { most } = this; let { y } = this; for (let i = 0; i < n; i++) x[i] = y += clamp(x[i] - y, -most, most); this.y = y; }
-}
-
 /** A drawing's two or three knobs between a treble, a middle and a bass: a filter of the third order, all three at once. (Yeh and Smith 2006; `parts`: ohms R1 to R4 and farads C1 to C3, as they number them.) */
 class Stack {
   constructor(rate, [R1, R2, R3, R4, C1, C2, C3], { treble: t, middle: m, low }) {
@@ -198,12 +192,12 @@ const PEDALS = {
       new Beside([coil(rate, 86.7, 3.71), new Gain(10 * low)], [coil(rate, 958, 3.36), new Gain(10 * high)], [coil(rate, 1278, 3.77), new Gain(10 * high)]), new Gain(level),
     ];
   },
-  // ProCo's Rat: up to two thousand times, from an op-amp that cannot follow, into two diodes. `tone` up is darker, as on the pedal.
+  // ProCo's Rat: up to two thousand times, the more the duller, from an op-amp that cannot follow, into two diodes. `tone` up is darker, as on the pedal. (That the op-amp stops at 4.5 volts and climbs no faster than 0.3 in a microsecond is not heard behind diodes that stop at 0.6.)
   rat(rate, { drive = 0.5, tone = 0.3, level = 0.5 }) {
     const ohms = Math.max(100, drive * 100e3);
     return [
       new Beside([new Bridge(rate, [0, 1539]), new Gain(ohms / 47)], [new Bridge(rate, [0, 60]), new Gain(ohms / 560)]),
-      new Low(rate, 0.6e6 / (1 + ohms / 47 + ohms / 560)), new Clip(4.5, 1, true), new Slow(rate, 0.3e6), new Clip(0.6), new Low(rate, 1 / (TAU * (1500 + tone * 100e3) * 3.3e-9)), new Gain(level),
+      new Low(rate, 0.6e6 / (1 + ohms / 47 + ohms / 560)), new Clip(0.6), new Low(rate, 1 / (TAU * (1500 + tone * 100e3) * 3.3e-9)), new Gain(level),
     ];
   },
 };
@@ -247,15 +241,15 @@ const HEADS = {
     // (Presence, 0 to 1: 11 to 7 dB of the top gone.)
     after: (rate, { presence = 0.5 }) => new Bridge(rate, [3.5 - 1.3 * presence, 500]),
   },
-  // Marshall's 2203: three, no top taken anywhere. It wants a pedal before it.
+  // Marshall's 2203: three, no top taken that is heard. It wants a pedal before it.
   marshall: {
     stack: [220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9], send: 0.012, power: { fills: 1.1, drains: 5.9, sag: 0.1, loop: 1 },
     valves: (rate, { gain, bright = true }) => [
       new Valve(rate, { tops: [16000], leaks: 100, fills: 7, bridge: [0.375, 231], up: 2.3, down: 1.4, gain: 57 }),
       new Bridge(rate, [0.68, 1059]), knob(rate, gain, bright),
-      new Valve(rate, { leaks: 32, fills: 20, up: 20, down: 3.3, gain: 7.6 }),
+      new Valve(rate, { tops: [30000], leaks: 32, fills: 20, up: 20, down: 3.3, gain: 7.6 }),
       new Bridge(rate, [0.5, 1441]),
-      new Valve(rate, { leaks: 23, fills: 12, up: 2.5, down: 3.6, gain: 41 }),
+      new Valve(rate, { tops: [40000], leaks: 23, fills: 12, up: 2.5, down: 3.6, gain: 41 }),
     ],
   },
   // Marshall's 5010, no valve in it: two op-amps that stop at their supply as at a wall, and a power amp that does not know what a speaker is.

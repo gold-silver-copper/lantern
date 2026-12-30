@@ -22,15 +22,21 @@ const RATE = 48000, folder = mkdtempSync(join(tmpdir(), "amps-"));
 
 /** The files in an archive that lies far off, and one of them: only what is asked for travels. */
 async function archive(url) {
-  const part = async (from, to) => {
+  // (Its other address, under /api, gives all of it or nothing.)
+  const asked = async (from, to) => {
     for (let k = 0; ; k++) {
-      const answer = await fetch(url, { headers: { range: `bytes=${from}-${to}` } }).catch(() => null);
-      if (answer?.status === 206) return Buffer.from(await answer.arrayBuffer());
-      if (k > 5) throw new Error(`${url}: ${answer?.status}`);
-      await new Promise((done) => setTimeout(done, 5000 * 2 ** k));
+      const answer = await fetch(url, { headers: { range: `bytes=${from}-${to}` } }).catch((why) => ({ status: why.message }));
+      if (answer.status === 206 && answer.headers.get("content-range")) return answer;
+      await answer.body?.cancel();
+      const seconds = Math.min(120, Number(answer.headers?.get("retry-after")) || 5 * 2 ** k);
+      if (k > 6) throw new Error(`${url} gives no part of itself: ${answer.status}`);
+      console.log(`  ${answer.status} instead of a part; again in ${seconds} s`);
+      await new Promise((done) => setTimeout(done, seconds * 1000));
     }
   };
-  const head = await fetch(url, { headers: { range: "bytes=0-0" } }), size = Number(head.headers.get("content-range").split("/")[1]);
+  const part = async (from, to) => Buffer.from(await (await asked(from, to)).arrayBuffer());
+  const head = await asked(0, 0), size = Number(head.headers.get("content-range").split("/")[1]);
+  await head.arrayBuffer();
   const end = await part(size - 70000, size - 1), wide = end.lastIndexOf("PK\x06\x06", undefined, "latin1"), short = end.lastIndexOf("PK\x05\x06", undefined, "latin1");
   const [long, at] = wide >= 0 ? [Number(end.readBigUInt64LE(wide + 40)), Number(end.readBigUInt64LE(wide + 48))] : [end.readUInt32LE(short + 12), end.readUInt32LE(short + 16)];
   const list = await part(at, at + long - 1), files = new Map();
@@ -45,7 +51,7 @@ async function archive(url) {
     i += 46 + name + extra + note;
   }
   const get = async (name) => {
-    const { method, size: long, at: from } = files.get(name), all = await part(from, from + 30 + 1024 + long), body = 30 + all.readUInt16LE(26) + all.readUInt16LE(28);
+    const { method, size: long, at: from } = files.get(name), all = await part(from, Math.min(size - 1, from + 30 + 1024 + long)), body = 30 + all.readUInt16LE(26) + all.readUInt16LE(28);
     const data = all.subarray(body, body + long), file = join(folder, name.replaceAll("/", "_"));
     writeFileSync(file, method ? inflateRawSync(data) : data);
     return decode(file)[0];
@@ -140,14 +146,14 @@ function compared(known, kept, tries, evened) {
 
 const [what, ...rest] = process.argv.slice(2);
 if (what === "jvm") {
-  const [setting = "B5_M5_T5_G5", tries = 300] = rest, { get } = await archive("https://zenodo.org/api/records/7970723/files/MarshallJVM410H.zip/content");
+  const [setting = "B5_M5_T5_G5", tries = 300] = rest, { get } = await archive("https://zenodo.org/records/7970723/files/MarshallJVM410H.zip");
   const [x, y] = [await get(`final/${setting}/${setting}-input.wav`), await get(`final/${setting}/${setting}-speakerout.wav`)], n = Math.min(x.length, y.length);
   // The first half to learn from, the second to be judged by: six passages of four seconds from each.
   const from = (half) => Array.from({ length: 6 }, (_, i) => { const at = Math.round(n * (half / 2 + (i + 0.5) / 13)); return [Float64Array.from(x.subarray(at, at + 4.5 * RATE)), Float64Array.from(y.subarray(at, at + 4.5 * RATE))]; });
   console.log(`JVM 410H, ${setting}`);
   compared(from(0), from(1), Number(tries), false);
 } else if (what === "ipt") {
-  const [tries = 300] = rest, { names, get } = await archive("https://zenodo.org/api/records/15205644/files/EG-IPT.zip/content"), rand = random("which notes"), known = [], kept = [];
+  const [tries = 300] = rest, { names, get } = await archive("https://zenodo.org/records/15205644/files/EG-IPT.zip"), rand = random("which notes"), known = [], kept = [];
   for (const [how, many] of [["ordinario", 16], ["muted", 12], ["tremolo", 8], ["palmstrike", 6]]) {
     const all = rand.shuffle(names.filter((f) => f.startsWith(`EG-IPT/HB-bridge/DI/${how}/`) && f.endsWith("_DI.wav") && names.includes(f.replace("/DI/", "/dyn/").replace("_DI.wav", "_dyn.wav"))).sort()).slice(0, many);
     for (const [i, file] of all.entries()) {
