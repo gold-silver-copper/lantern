@@ -124,7 +124,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     const under = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur)), root = (at) => under(at)?.chord?.[0] ?? 1;
 
     // (Whoever plays over drums keeps to them.)
-    const kept = names.some((who) => made.players[who].drums && said[who]?.events.some((e) => e.hit || e.tape));
+    const kept = names.some((who) => made.players[who].drums && said[who] instanceof Phrase && said[who].events.some((e) => e.hit || e.tape));
     names.forEach((who, p) => {
       on();
       const line = said[who];
