@@ -11,8 +11,8 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
-const OPEN = /^(index\.html|bench\.html|style\.css|(music|players|engine|studio|songs)\/[\w./-]+)$/;
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png" };
+const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|(music|players|engine|studio|songs)\/[\w./-]+)$/;
 
 async function answer(request, response) {
   const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "") || "index.html";

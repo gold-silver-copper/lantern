@@ -418,12 +418,12 @@ export function planned(rand, forms, { meter, bpm }) {
 }
 
 /** The sections of a plan: `scenes[name](telling, how often it has been)`, one leading to the next by one of `ways`. */
-export function chronicle(rand, { plan, life, scenes, ways, meter }) {
+export function chronicle(rand, { plan, life, scenes, ways, meter, comes }) {
   const been = {};
   const all = plan.map(({ name, bars, k, steps }) => {
     const n = been[name] ?? 0, t = steps > 1 ? passing(life.slice(k - steps, k + 1), meter) : life[k], scene = scenes[name](t, n);
     been[name] = n + 1;
     return { bars, over: t.way, key: t.key, ...scene, name: steps && t.by ? `${scene.name}: ${t.by}` : scene.name };
   });
-  return journey(rand, all.map((_, i) => i).join(" "), Object.fromEntries(all.map((scene, i) => [i, () => scene])), ways, {});
+  return journey(rand, all.map((_, i) => i).join(" "), Object.fromEntries(all.map((scene, i) => [i, () => scene])), ways, {}, comes);
 }

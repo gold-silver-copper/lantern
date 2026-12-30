@@ -9,6 +9,7 @@ import { song, hits, tape, join, stack, rest, notes, beneath, hats, low808, kick
 import { rows } from "../music/counterpoint.js";
 import { air, counted, every, ground, journey, long, omen, ways } from "../music/old.js";
 import { backwards, blows, born, chanted, copied, drummed, follows, inGaps, lost, spell, words } from "../music/witch-house.js";
+import { visitor } from "../music/invented.js";
 import { bell, cello, choir, churchbell, clean, drums, epiano, flute, guitar, haze, horn, lead, musicbox, organ, oboe, piano, reese, saw, scream, singer, stab, strings, sub808, supersaw, sweeps, tamtam, theremin, trombone, trumpet, tubular, viola, voice, witch } from "../players/index.js";
 const SPELLS = [["black", "white", "salt", "ash", "bone", "silver", "drowned", "opal", "grey", "crushed", "holy", "smoke", "winter", "mirror", "burnt", "third"], ["velvet", "chapel", "ritual", "teeth", "lace", "hours", "sister", "altar", "milk", "veil", "coven", "candle", "ghost", "swan", "prayer", "wrist", "garden", "lullaby", "antler", "moth"]];
 const DRESSED = (rand, text) => (rand.chance(0.5) ? `† ${text} †` : text.replaceAll("a", "▲").replaceAll("o", "0"));
@@ -262,10 +263,11 @@ export default function witchHouse(rand) {
   const kind = rand.pick(Object.keys(KINDS)), mode = rand.pick(MODES[kind]), seed = seeded(rand, kind);
   const sign = SIGNS(rand, seed.tune), { bpm, swing, who, low, deep, press, route, scenes, leaves, drums: kit = "machine" } = KINDS[kind](rand, mode, seed);
   const all = { ...scenes, sign: (n) => ({ name: sign.is, bars: 2, heat: 0.38, bare: true, sign: sign.says(n), pace: sign.pace ?? 1 }) };
-  const sections = journey(rand, route, all, leaves, { bars: 8 });
+  // (Its tonic is drawn later, from three semitones under e to three over it.)
+  const guest = visitor(rand), sections = journey(rand, route, all, leaves, { bars: 8 }, (scenes) => guest.comes(scenes, { key: `e ${mode}` }));
   return song({
     title: DRESSED(rand, SPELLS.map((all) => rand.pick(all)).join(" ")), kind, key: `${rand.pick("d", "e", "f", "f#", "g", "c#")} ${mode}`, bpm, swing,
-    players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, hum: choir({ level: -6, octave: 4, room: -5 }), sign: sign.who, air: sweeps({ level: -8 }) },
+    players: { drums: drums(kit, { level: kit === "metal" ? -5 : -3, room: kit === "metal" ? -7 : -11, ...(press && { press }) }), [deep ? "deep" : "low"]: sub808({ level: -4, ...low }), ...who, hum: choir({ level: -6, octave: 4, room: -5 }), sign: sign.who, air: sweeps({ level: -8 }), ...guest.players },
     master: { loud: 0.5, room: 5, dark: 0.5, size: 1.8, echo: 1, again: 0.5, top: -3 },
   }, function* () { yield* sections; });
 }

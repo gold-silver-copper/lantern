@@ -11,6 +11,7 @@ import * as KEYS from "./keys.js";
 import * as ORGANS from "./organs.js";
 import * as STRUCK from "./struck.js";
 import * as PLUCKED from "./plucked.js";
+import * as STRANGE from "./strange.js";
 
 export { player, Poly } from "./dsp.js";
 export const { drums } = named(DRUMS);
@@ -25,3 +26,4 @@ export const { piano, harpsichord, clavinet, epiano } = named(KEYS);
 export const { organ, tonewheels, accordion, bandoneon } = named(ORGANS);
 export const { marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, templebell, bowl, saron, bonang, kempul, gong, tamtam } = named(STRUCK);
 export const { harp, nylon, steel, lute, oud, koto, kora, kanun, tambura, sitar, tanpura } = named(PLUCKED);
+export const { strange } = named(STRANGE);

@@ -9,6 +9,7 @@
 import { song, hits, inBars, join, rest, stack, beneath } from "../music/index.js";
 import { AIRS, air, bones, counted, counter, every, leading, long, round, transposed, ways } from "../music/old.js";
 import { along, chronicle, closing, dancing, met, placed, planned, roots, story, wed } from "../music/dungeon-synth.js";
+import { visitor } from "../music/invented.js";
 import { accordion, bassoon, bowl, cello, choir, churchbell, contrabass, drums, flute, gaida, glockenspiel, gong, harp, harpsichord, haze, horn, kanun, lead, lute, monks, musicbox, ney, nylon, oboe, organ, oud, recorder, singer, strings, tamtam, trombone, trumpet, tubular, viola, violin } from "../players/index.js";
 
 const modeOf = (key) => key.split(" ")[1];
@@ -59,7 +60,7 @@ const QUESTS = {
 
 const KINDS = {
   // A march and a hymn, from village to village. In the last square it meets another, that has kept the hymn as it was.
-  procession(rand, key, mode) {
+  procession(rand, key, mode, guest) {
     const meter = rand.pick(3, 3, 4), T = meter === 3, bpm = rand.int(...(T ? [88, 116] : [86, 108]));
     const plan = planned(rand, {
       song: "coming lost after square all.16 leaving", coming: "=bell.4 far near | far answer near | far near gate | =bell.4 near gate | far gate", lost: "chapel | lament | lament chapel | chapel lament.4",
@@ -100,11 +101,11 @@ const KINDS = {
         harp: rand.pick(() => harp({ level: -6, octave: 3, pan: 0.3 }), () => lute({ level: -5, octave: 3, pan: 0.3 }), () => kanun({ level: -7, octave: 3, pan: 0.3 }))(),
         bell: churchbell({ level: -9, octave: 3 }),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > from.heat && leading(from, meter, { march: turned }), (from, to) => to.heat >= 0.9 && leading(from, meter, { march: turned }, meter)] }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > from.heat && leading(from, meter, { march: turned }), (from, to) => to.heat >= 0.9 && leading(from, meter, { march: turned }, meter)] }),
     };
   },
   // A chant on few notes, and a bell that counts its verses. What is new is sung over what is old, and the old grows slow as stone.
-  crypt(rand, key, mode) {
+  crypt(rand, key, mode, guest) {
     const meter = 4, bpm = rand.int(62, 78);
     const plan = planned(rand, {
       song: "in deeper lost risen tenor.16 =bell.4", in: "=bell.4 chant | =alone.4 chant | chant hollow | =bell.4 she", deeper: "hollow | she | room | stairs | answered", lost: "water | below | water.4 | below water.4", risen: "years+3 | years+3 vault | stairs years+3 | answered years+3",
@@ -157,11 +158,11 @@ const KINDS = {
         breath: rand.pick(() => ney({ level: -7, octave: 4 }), () => recorder({ level: -7, octave: 4 }), () => viola({ level: -7, octave: 4, mute: true }))(),
         drum: drums("hand", { level: -6, room: -5 }), great: rand.pick(tamtam, gong)({ level: -9 }),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, ways: [own.calls, own.hole, own.breath, own.alone] }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone] }),
     };
   },
   // A tale and a dance, a table and whoever comes in. They are the same tune; at the end they know.
-  hearth(rand, key, mode) {
+  hearth(rand, key, mode, guest) {
     const meter = rand.pick(3, 3, 4), T = meter === 3, bpm = rand.int(...(T ? [104, 138] : [94, 116]));
     const plan = planned(rand, {
       song: "in more late again both.16 end", in: "=light.4 tale | hum tale | dance tale | tale joins", more: "joins dance | dance hum | joins | dance", late: "embers | =outside.4 embers | hum =outside.4 | embers hum", again: "years+3 | joins dance | years+3 dance | tale dance", end: "=last | =quicker =last",
@@ -204,11 +205,11 @@ const KINDS = {
         low: cello({ level: -6, octave: 2 }), drum: drums("hand", { level: -6, room: -14 }), box: rand.pick(musicbox, glockenspiel)({ level: -9, octave: 5 }),
         harp: harp({ level: -8, octave: 3, pan: 0.2 }),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, ways: [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)] }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.alone, own.breath, (from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: hits({ frame: "xoxXxoxXxxXX" }) }, 3)] }),
     };
   },
   // A call, and a doubt: the call as one sees it in water. Each goes its own way for years; at the end one answers the other.
-  quest(rand, key, mode) {
+  quest(rand, key, mode, guest) {
     const { meter, bpm: [slow, fast], hooves, says, forms } = QUESTS[rand.pick(Object.keys(QUESTS))], T = meter === 3, bpm = rand.int(slow, fast), plan = planned(rand, forms, { meter, bpm });
     const call = air(rand, { meter, from: [1, 5, 1], leap: 1, top: 10 }).means("shines"), to = rand.pick("major", "mixolydian", "dorian", "major");
     const life = story(rand, {
@@ -250,11 +251,11 @@ const KINDS = {
         choir: choir({ level: -7, octave: 3 }), harp: harp({ level: -6, octave: 3 }), bells: tubular({ level: -10, octave: 4 }),
         keys: rand.pick(() => harpsichord({ level: -8, octave: 3 }), () => lute({ level: -4, octave: 3 }), () => organ("flute", { level: -8, octave: 4 }))(),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, ways: [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll }), (from, to) => to.heat >= 0.9 && from.heat > 0.45 && leading(from, meter, { kettle: roll, high: true }, meter)] }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, own.alone, (from, to) => to.heat > from.heat && leading(from, meter, { kettle: roll }), (from, to) => to.heat >= 0.9 && from.heat > 0.45 && leading(from, meter, { kettle: roll, high: true }, meter)] }),
     };
   },
   // One old keyboard in a cold room, and one theme, let go on. At the end its layers lie on one another: as it was, as it was half way, as it is.
-  vigil(rand, key, mode) {
+  vigil(rand, key, mode, guest) {
     const meter = rand.pick(4, 4, 3), T = meter === 3, bpm = rand.int(...(T ? [84, 104] : [70, 90]));
     const plan = planned(rand, { song: "in on far on? layers.16 =bare", in: "=snow.4 theme | theme | =snow.4 under", on: "floor | second | theme floor | floor second", far: "dream years+3 | under years+3 | dream under | under theme | years+3" }, { meter, bpm });
     const theme = air(rand, { meter, from: [1, 5, 3], top: 8 }).means("sings");
@@ -290,7 +291,7 @@ const KINDS = {
         box: rand.pick(() => musicbox({ level: -7, octave: 5 }), () => harpsichord({ level: -6, octave: 4, stop: "lute" }), () => lute({ level: -4, octave: 3 }))(),
         wind: haze("air", { level: -13, octave: 4 }), kettle: drums("march", { level: -4, octave: 2, room: -7 }), bell: tubular({ level: -9, octave: 4 }),
       },
-      sections: chronicle(rand, { plan, life, scenes, meter, ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.6 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })] }),
+      sections: chronicle(rand, { plan, life, scenes, meter, comes: (all) => guest.comes(all, { key, beats: meter }), ways: [own.calls, own.hole, own.breath, (from, to) => to.heat > 0.6 && leading(from, meter, { kettle: stack(long("roll", meter), long("swell", meter)) })] }),
     };
   },
 };
@@ -298,6 +299,6 @@ const MODES = { procession: ["minor", "dorian", "minor", "phrygian"], crypt: ["p
 
 export default function dungeonSynth(rand) {
   const kind = rand.pick(Object.keys(KINDS)), key = `${rand.pick("c", "d", "e", "f", "g", "a")} ${rand.pick(MODES[kind])}`;
-  const { sections, ...made } = KINDS[kind](rand, key, modeOf(key));
-  return song({ title: NAMES.map((all) => rand.pick(all)).join(" "), kind, key, ...made, master: { loud: 0, room: 4.2, dark: 0.45, size: 1.7, top: -2 } }, function* () { yield* sections; });
+  const guest = visitor(rand), { sections, players, ...made } = KINDS[kind](rand, key, modeOf(key), guest);
+  return song({ title: NAMES.map((all) => rand.pick(all)).join(" "), kind, key, ...made, players: { ...players, ...guest.players }, master: { loud: 0, room: 4.2, dark: 0.45, size: 1.7, top: -2 } }, function* () { yield* sections; });
 }

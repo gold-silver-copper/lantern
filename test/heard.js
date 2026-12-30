@@ -3,7 +3,8 @@
 // alone and in the whole. Beside it what is known not to be heard and what is.
 //
 // node test/heard.js @flute @organ:reed ...: the same for one player and a line of his own,
-// alone; twelve times, each time somebody of another temper.
+// alone; twelve times, each time somebody of another temper. (A player asked for by more than
+// a kind: @strange:{"by":"pluck","on":"throat"}.)
 
 import { passages, render, unlike } from "./passages.js";
 import { hits, notes } from "../music/phrase.js";
@@ -20,7 +21,7 @@ const LINE = notes`5:3/2 6:1/2 8:2 | 7:1/2 6:1/2 5:1 3:2 | 4:1 5:1/2 6:1/2 9:3/2
 /** And for who drums: a beat with ghosts, a fill and a crash. */
 const BEAT = hits({ kick: "X-----x-X-x-----", snare: "----X--o-o--X--o", hat: "x-x-x-x-x-x-x-x-", crash: "X--------------- ----------------" });
 const own = (said) => {
-  const [name, kind] = said.slice(1).split(":"), x = PLAYERS[name](...(kind ? [kind] : [])), can = Object.keys(x.can ?? {}).filter((g) => g !== "tone");
+  const [, name, kind] = /^@(\w+):?(.*)$/.exec(said), x = PLAYERS[name](...(kind ? [kind[0] === "{" ? JSON.parse(kind) : kind] : [])), can = Object.keys(x.can ?? {}).filter((g) => g !== "tone");
   const beats = name === "drums", line = beats ? BEAT : LINE, words = beats ? Object.keys(BEATS) : Object.keys(MEANS).filter((word) => can.some((g) => g in MEANS[word])), wide = { ...x, room: -60, echo: -60 };
   return Array.from({ length: 12 }, (_, i) => ({ genre: said, n: i + 1, scene: words[i % words.length], name, who: "x", start: 0, long: 9 * 48000, made: { ...song({ bpm: 108, players: { x: wide } }, function* () { yield { bars: 4, heat: beats ? 0.5 + 0.5 * (i % 2) : 0.7, x: line.means(words[i % words.length]) }; }), seed: `heard/${i}` } }));
 };

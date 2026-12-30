@@ -11,7 +11,7 @@ import { Bank, Case, Keys, Tap, along, block, blow, mallet, own, strength } from
  * table, which names Chabassier, Chaigne and Joly (2013; not checked here); the rest is
  * fitted to a Steinway B and a Kawai, each struck from soft to hard.
  */
-const GRAND = {
+export const GRAND = {
   mass: [[21, 0.0125], [36, 0.0102], [53, 0.009], [60, 0.0085], [73, 0.0036], [91, 0.0038], [108, 0.003]],
   stiff: [[24, 1.31e10], [36, 1.31e10], [48, 1.91e10], [60, 4.9e10], [72, 2.15e11], [84, 1.24e12], [96, 4.88e12], [108, 9.94e12]],
   power: [[27, 2.4], [36, 2.27], [53, 2.4], [73, 2.6], [91, 3]],
@@ -91,7 +91,7 @@ function partials(f, b, most, top) {
  * (`prompt`); what those do against each other, `astray(k)` cents off, stays on them (`after`), told for the first `beside`.
  * `cloth(f)` is how much of its ring a stop leaves. Gives its modes, and how well each partial is heard.
  */
-function wire(rate, it, m, { f, high = m, place, side, most, top, beside, lean = 0, loud = 1, cloth = () => 1, astray }) {
+export function wire(rate, it, m, { f, high = m, place, side, most, top, beside, lean = 0, loud = 1, cloth = () => 1, astray }) {
   const [b, prompt, after, dulls, left] = [it.bends, it.prompt, it.after, it.dulls, it.left].map((t) => along(t, high));
   const all = partials(f, b, most, top).map(([k, at]) => {
     const push = (Math.sin(Math.PI * k * place) * (k & 1 ? 1 : -1)) / k ** lean, rings = cloth(at) / (1 + (at / dulls) ** 1.2), out = loud * gives(it, at), x = side + 0.3 * own(m, k + 40);

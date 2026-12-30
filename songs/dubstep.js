@@ -11,6 +11,7 @@ import { song, chords, hits, join, stack, rest, notes, q, readKey } from "../mus
 import { ROLL, back, closing, echoes, hook, into, leave, swell } from "../music/club.js";
 import { told } from "../music/cut.js";
 import { SPEECH, fill, folded, lived, notUnder, tread, word } from "../music/dubstep.js";
+import { growing, ownSeed } from "../music/rules.js";
 import { bell, clean, drums, epiano, flute, haze, musicbox, piano, shout, strings, sub808, supersaw, sweeps, voice, wobble } from "../players/index.js";
 
 /** Whose mouths they are, how a word of theirs falls apart, and how much of it there is. */
@@ -64,8 +65,8 @@ export function material(rand) {
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], life = [...told(LIVES[rand.pick(Object.keys(LIVES))], rand)].map((x) => ({ name: x.replace(/\d+$/, ""), bars: Number(/\d*$/.exec(x)[0]) })), often = (...names) => life.filter((s) => names.includes(s.name)).length;
   const mode = k.bright ? rand.pick("minor", "major", "lydian") : rand.pick("minor", "phrygian", "minor", "harmonic");
   const { hook: tune, way } = hook(rand, k.ways, { cells: k.sparse ? SPARSE : CELLS, plan: rand.pick("abacabph", "aeabaeph", "aiaeaiph", "abahpbah", "aabpaabh", "paeapaeh", "aiapbbih", "oaieoaph"), key: mode });
-  const text = word(rand, k.says), beat = tread(rand, k);
-  return { kind, k, mode, life, tune, way, text, ...lived(rand, { text, beat, tune, way, flat: k.says.flat, drops: often("drop"), turns: often("turned"), tunes: Math.max(3, often("climb", "calm", "bare") + 1) }) };
+  const text = ownSeed(rand, ["talk", "talk, once it has turned about"], () => word(rand, k.says)), beat = ownSeed(rand, ["feet"], () => tread(rand, k));
+  return { kind, k, mode, life, tune, way, text, ...lived(growing(rand), { text, beat, tune, way, flat: k.says.flat, drops: often("drop"), turns: often("turned"), tunes: Math.max(3, often("climb", "calm", "bare") + 1) }) };
 }
 
 export default function dubstep(chance) {

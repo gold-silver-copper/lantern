@@ -24,6 +24,7 @@ is a genre: it writes a song for every number, in one of four or five kinds.
 | Struck | marimba, vibraphone, glockenspiel, xylophone, balafon, musicbox, steelpan, tubular, churchbell, bowl, gong, tamtam, saron, bonang, kempul |
 | Sung | singer, choir, monks, witch, scream, shout, voice, talkbox, theremin, saw |
 | Drums | nine kits: break, studio, metal, blast, heavy, machine, gabber, march, hand |
+| Built by nobody | `strange`: a bow or breath on a piano's strings, breath on a bell, a plucked string in a throat |
 | Synths | sub808, wobble, reese, acid, supersaw, haze, stab, siren, drone, lead, pad, bell, pluck, sweeps |
 
 Those that stand for a real instrument are measured against recordings of real
@@ -75,7 +76,9 @@ of whoever holds it. On the right are its texts, to be changed. `This song` is t
 song of that number, written out as a file of its own: who plays, every line,
 every section. `The genre` is the program that writes them all. Between them, where a
 genre has them, stand `Its rules`: what may become of a line, `x → then(x, turn(x))`,
-and how it went; a rule changed or taken away writes the song anew. What plays is
+and how it went; a rule changed or taken away writes the song anew. In some genres two
+songs can have a child: keep one, go to another and breed them. `#trap/7x31` begins with
+the tune of 7 and the beat of 31, goes by the rules of both, and has one of its own. What plays is
 the text that is shown, and `music/written.js` writes it: each piece of notation
 is read again as it is written, and has to give back the very events.
 
@@ -87,6 +90,7 @@ is read again as it is written, and has to give back the very events.
     npm run test:browser  # in a Firefox without a window
     npm run bench         # work for each second of music, in Node
     npm run render trap 3 # out/trap-3.wav
+    node test/preview.js             # the picture beside a link, drawn anew into out/preview.png
     node test/measure.js A.wav B.flac   # two mixes in numbers, side by side
 
 `bench.html` measures the device it is opened on.

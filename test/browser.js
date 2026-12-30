@@ -25,6 +25,22 @@ const stall = (ms, every, seconds) => f.run(async (ms, every, seconds) => {
 }, ms, every, seconds);
 
 try {
+  // Play is pressed the moment it can be, which is before there is a score or a text.
+  const over = await f.first(() => {
+    new MutationObserver((_, watch) => {
+      const by = (id) => document.getElementById(id), play = by("play");
+      if (!play || play.disabled || !globalThis.lantern) return;
+      watch.disconnect();
+      const early = { score: !!lantern.score, text: by("code").value.length, locked: by("code").readOnly };
+      play.click();
+      globalThis.early = { ...early, say: by("say").textContent, again: !play.disabled };
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["disabled"] });
+  });
+  await f.go(site);
+  const soon = await until((s) => s.now && s.frame > 0 && s.code > 0), early = await f.run(() => globalThis.early ?? null);
+  check("Play can be pressed before the text is there, and is heard", soon && !soon.wrong && soon.say !== early?.say && early && !early.score && !early.text && early.locked && !early.again && early.say === "It begins in a moment.", JSON.stringify({ early, say: soon?.say }));
+  await over();
+
   await f.go(site);
   await until((s) => s.code > 0);
   await wait(300);
@@ -114,6 +130,11 @@ try {
   await bad("so is a word JavaScript cannot read", "let heat = 0.6;", "let heat = = 0.6;", /./);
   await bad("a loop without an end is ended", "let heat = 0.6;", "let heat = 0.6; for (;;);", /never finished/, 9000);
   await bad("a player that never comes back is ended", "bed: pad() },", "bed: { ...pad(), make: () => ({ note() {}, run() { for (;;); } }) } },", /writes no sound/, 9000);
+  { const a = await state(), loop = "heat += 0.2;", slow = `${loop} for (const end = performance.now() + 2000; performance.now() < end;);`, began = Date.now();
+    await type(loop, slow);
+    const b = await until((s) => s.now > a.now || s.wrong === "bad", 20000);
+    check("a song that is only slow to write is waited for", b && b.now > a.now && b.lost === a.lost, `${Date.now() - began} ms${b?.wrong === "bad" ? `, ${b.say}` : ""}`);
+    await type(slow, loop); await until((s) => b && s.now > b.now); }
   await bad("a song cannot fetch", "let heat = 0.6;", `let heat = 0.6; fetch("${site}index.html").then(() => { throw 1; }, () => { throw new Error("held: no network"); }).catch((e) => reportError(e));`, /held: no network/);
   await bad("nor by a socket", "let heat = 0.6;", `let heat = 0.6; { let s; try { s = new WebSocket("ws://localhost:${server.address().port}/"); s.onerror = () => reportError(new Error("held: no socket")); } catch { reportError(new Error("held: no socket")); } }`, /held: no socket/);
   await bad("nor import from elsewhere", 'from "../players/index.js"', `from "${site}players/index.js"`, /there is no/);
@@ -137,7 +158,7 @@ try {
   const at = await state(); began = Date.now();
   await f.run(() => { lantern.go("trap", 3); });
   const own = await showing((x) => x.includes("written out")), wrote = Date.now() - began, playing = await until((s) => s.now > at.now);
-  check("a number is a song written out, and that is what plays", own && playing && own.includes("export default song({") && own.includes(JSON.stringify(playing.title.split(" · ")[0])), `${own?.length} characters, there after ${wrote} ms, both by ${Date.now() - began}`);
+  check("a number is a song written out, and that is what plays", own && playing && own.includes("export default song({") && own.includes(JSON.stringify(playing.title.split(/, | · /)[0])) && own.includes(`kind: ${JSON.stringify(playing.title.split(/, | · /)[1])}`), `${own?.length} characters, there after ${wrote} ms, both by ${Date.now() - began}`);
   began = Date.now();
   { const { now } = await state(); await f.run(() => { lantern.go("black-metal", 7); }); const s = await until((s) => s.now > now), heard = Date.now() - began; await showing((x) => x.includes('seed: "black-metal/7"')); console.log(`       a number nobody was ready for: heard after ${heard} ms, its text after ${Date.now() - began}`); await f.run(() => { lantern.go("trap", 3); }); await showing((x) => x.includes('seed: "trap/3"')); await until((x) => x.now > s.now); await wait(1500); }
   const quiet = await state();
@@ -178,7 +199,7 @@ try {
   check("one that has shows it", await there());
   await turn("rules");
   const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): (?:".*"|'.*'),$/m.exec(rules ?? "");
-  check("how it went is told, and by which rules", rules && used && rules.includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
+  check("how it went is told, and by which rules", rules && used && rules.replace(/\n\/\/ +/g, " ").includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
   if (quick) await f.picture("out/rules.png", 1600, 900);
   let was = await state();
   await type(used[0], `${used[0].split(": ")[0]}: "x → nothing(x",`);
@@ -202,10 +223,38 @@ try {
   check("another song in the address is gone to", await showing((x) => x.includes('seed: "thall/7"')));
   if (quick) { await f.run(() => { document.getElementById("editor").scrollTop = 0; }); await f.picture("out/song.png", 1600, 900); }
 
+  // ---- A child of two songs ----
+  await f.run(() => { localStorage.clear(); location.hash = "#trap/7"; });
+  await showing((x) => x.includes('seed: "trap/7"'));
+  const keep = () => f.run(() => { const b = document.getElementById("keep"); return b.hidden ? null : b.textContent; });
+  await f.run(() => document.getElementById("keep").click());
+  check("a song is kept", (await keep()) === "Kept", await keep());
+  await f.run(() => { location.hash = "#trap/31"; });
+  await showing((x) => x.includes('seed: "trap/31"'));
+  check("and another can be bred with it", (await keep()) === "Breed with 7", await keep());
+  was = await state(); began = Date.now();
+  await f.run(() => document.getElementById("keep").click());
+  const born = await until((s) => s.now > was.now, 20000), bornAfter = Date.now() - began, its = await showing((x) => x.includes('seed: "trap/7x31"'));
+  check("their child is heard, and has an address", born && its?.includes("// Child of 7 and 31") && (await f.run(() => location.hash)) === "#trap/7x31", `heard after ${bornAfter} ms, its text after ${Date.now() - began}`);
+  const links = await f.run(() => [...document.querySelectorAll("#about a")].map((a) => [a.getAttribute("href"), Math.round(a.getBoundingClientRect().height)]));
+  check("its parents can be gone to", links.map(([to]) => to).join() === "#trap/7,#trap/31" && links.every(([, high]) => high >= 40), JSON.stringify(links));
+  await turn("rules");
+  const family = await showing((x) => x.includes("export default {"));
+  check("its rules say whose they are", ["// From 7.", "// From 31.", "// Its own"].every((x) => family?.includes(x)));
+  if (quick) await f.picture("out/child.png", 1600, 900);
+  check("a child can be kept too", (await keep()) === "Keep");
+  await f.run(() => document.getElementById("keep").click());
+  await f.run(() => { location.hash = "#trap/12"; });
+  await turn("song"); await showing((x) => x.includes('seed: "trap/12"'));
+  await f.run(() => document.getElementById("keep").click());
+  check("and bred again", await showing((x) => x.includes('seed: "trap/7x31x12"')), await f.run(() => location.hash));
+  await f.run(() => { location.hash = "#trap/1x2x3x4x5"; });
+  check("five parents are too many, and it is said", await until((s) => /at most 4 parents/.test(s.say), 9000), (await state()).say);
+
   // ---- On a telephone ----
   if (quick) {
-    await f.run(() => { lantern.go("black-metal", 3, "song"); });
-    await showing((x) => x.includes('seed: "black-metal/3"'));
+    await f.run(() => { lantern.go("trap", "7x31", "song"); });
+    await showing((x) => x.includes('seed: "trap/7x31"'));
     check("another song is not told what was said of the one before", !/own text/.test((await state()).say), (await state()).say);
     for (const tab of ["song", "rules", "genre"]) {
       await f.picture(`out/phone-${tab}.png`, 375, 740);

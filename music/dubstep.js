@@ -7,7 +7,7 @@
 
 import { best } from "./compose.js";
 import { BEATEN, MOVES, RULES, grown, joined, made, size, spelled } from "./grow.js";
-import { ownRules } from "./rules.js";
+import { ownRules, ownSeed } from "./rules.js";
 import { chordAt, hits, join, notes, phrase, rest, soundsAt, stack } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
 import { least, mod, q } from "./time.js";
@@ -271,12 +271,15 @@ function changed(rules, habits) {
 export function lived(rand, { text, beat, tune, way, flat, drops, turns, tunes }) {
   const habits = new Map(), learnt = [[], []], say = notes(text).means("snarls").with({ m: 0 }).loop(SENTENCE), env = { say, unsaid: SPEECH.back.make({}, SPEECH.mouth.make({}, say)), tune };
   // One of them says it and the other answers, sooner or later; some ask at the end, and some know.
-  const pair = rand.pick(["trade", "say", ["mouth", "say"], rand.pick(4, 8)], ["ends", "say", ["mouth", "say"], rand.pick(4, 8)], ["trade", ["breathes", "say"], ["mouth", "say"], 4], ["ends", ["trade", "say", ["drawl", "say"], 8], ["mouth", "say"], 8]);
-  const first = rand.pick(pair, ["ends", pair, ["mouth", ["ask", "say", rand.pick(5, 7)]], rand.pick(8, 16)], ["ends", pair, ["tell", "say", rand.pick(-12, -7)], 16]);
+  // (A child says its parent's first sentence, not only his word.)
+  const first = ownSeed(rand, ["first sentence"], () => {
+    const pair = rand.pick(["trade", "say", ["mouth", "say"], rand.pick(4, 8)], ["ends", "say", ["mouth", "say"], rand.pick(4, 8)], ["trade", ["breathes", "say"], ["mouth", "say"], 4], ["ends", ["trade", "say", ["drawl", "say"], 8], ["mouth", "say"], 8]);
+    return rand.pick(pair, ["ends", pair, ["mouth", ["ask", "say", rand.pick(5, 7)]], rand.pick(8, 16)], ["ends", pair, ["tell", "say", rand.pick(-12, -7)], 16]);
+  });
   const song = grown(rand.fork("tune"), "tune", { env: { tune }, way, rules: ownRules(rand, "tune", () => RULES), many: tunes, near: [0.08, 0.5], reach: 0.6, tries: 16, habits });
   const talks = ownRules(rand, "talk", () => TALK), walks = ownRules(rand, "feet", () => TREAD), later = ownRules(rand, "talk, once it has turned about", () => LATER);
   const mouth = { moves: SPEECH, near: [0.04, 0.5], apart: misheard, tries: 14, falls: 1, habits }, foot = { moves: SPEECH, near: [0.05, 0.45], good: nods, apart: stumbled, tries: 9, reach: 0.6, falls: 1, habits };
-  const early = grown(rand.fork("talk"), first, { ...mouth, env, good: telling, rules: talks, learnt: learnt[0], many: drops + 1, reach: 0.55, most: 16 });
+  const early = grown(rand.fork("talk"), first, { ...mouth, env, good: telling, rules: talks, leads: 0, learnt: learnt[0], many: drops + 1, reach: 0.55, most: 16 });
   const feet = grown(rand.fork("feet"), "beat", { ...foot, env: { beat, word: early[0].line }, rules: taught(walks, early), learnt: learnt[1], many: drops + 1, most: 14 });
   // It turns about: the program is rewritten, and so are the rules it is rewritten by.
   // (Out of the other mouth, unless by now that is where it was at first: whichever is further from there.)

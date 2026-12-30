@@ -9,7 +9,7 @@ import { answers, beneath, chords, hits, inBars, join, notes, readKey, rest, son
 import { DRUMMER, KITS, MADMAN, POSSESSED, RUNNER, SINGER, WALKER, breakbeat, byTurns, cutWell, danced, deck, differ, footed, footing, handsOf, handsOn, hummed, knifeMoves, lived, lowMoves, onTwo, reached, recorded, rush, strokes, timed, tuneMoves, whole } from "../music/breakcore.js";
 import { SAYS, cut, drawn, fits, hook, hush, keyUp, lines, sings, swung, tucked, walk, waltzed } from "../music/cut.js";
 import { rulebook, unlike } from "../music/grow.js";
-import { ownRules } from "../music/rules.js";
+import { growing, ownRules, ownSeed } from "../music/rules.js";
 import { accordion, acid, bell, cello, choir, churchbell, clarinet, clean, contrabass, drums, epiano, guitar, harpsichord, haze, lead, musicbox, ney, oud, piano, pluck, reese, scream, singer, siren, stab, strings, sub808, supersaw, sweeps, tambura, trombone, trumpet, tuba, vibraphone, violin, voice } from "../players/index.js";
 
 // ---- Those who walk in: the same tune, as they would have it ----
@@ -104,7 +104,7 @@ export function decided(rand) {
 export function lives(rand, { k, key, scenes }) {
   // (In seven a scene has half as many bars. In a high key a tune lies lower: a trumpet and a boy have to reach its top.)
   const M = k.meter, U = M === 7 ? 4 : 8, high = readKey(key).tonic > 4, top = high ? 9 : 11, way = rand.pick(k.ways);
-  const beats = [0, 1].map((i) => { const kit = rand.pick(k.kits); return { kit, bpm: rand.int(...KITS[kit].bpm), beat: breakbeat(rand.fork(`break ${i}`), kit) }; });
+  const beats = ownSeed(rand, ["knife", "mad knife", "low", "mad low"], () => [0, 1].map((i) => { const kit = rand.pick(k.kits); return { kit, bpm: rand.int(...KITS[kit].bpm), beat: breakbeat(rand.fork(`break ${i}`), kit) }; }));
   const [{ beat }] = beats, theme = hook(rand.fork("tune"), way, { says: SAYS[rand.pick(k.says)], meter: M, bars: U, middle: high ? 2 : 4, high: top }).means(k.means);
   const habits = new Map(), snares = handsOf(beat), all = steps(scenes), early = steps(scenes.slice(0, scenes.lastIndexOf("wound")));
   const tapes = recorded(rand, beats), first = deck(tapes, M), plain = whole(M), begins = first.hear(plain);
@@ -116,7 +116,7 @@ export function lives(rand, { k, key, scenes }) {
     tune: { start: "tune", env: { tune: theme }, way, moves: tuneMoves(M), rules: book("tune", SINGER), wilder: book("mad tune", POSSESSED), good: hummed(theme, M), learnt: [], apart: unlike, home: (x) => unlike(x, theme) },
     low: { start: "low", env: { low: footing(rand.fork("feet"), beat, M) }, way, moves: lowMoves(M), rules: ownRules(rand, "low", () => WALKER), wilder: ownRules(rand, "mad low", () => RUNNER), good: footed(M), learnt: [], apart: unlike, home: () => 0 },
   };
-  const live = (who, many, more = {}, now = {}) => lived(rand.fork(`${who} ${more.before ? "after" : "before"}`), { ...voices[who], ...now, start: now.start ?? more.before?.at(-1).term ?? voices[who].start }, many, { habits, ...more });
+  const grows = growing(rand), live = (who, many, more = {}, now = {}) => lived(grows.fork(`${who} ${more.before ? "after" : "before"}`), { ...voices[who], ...now, start: now.start ?? more.before?.at(-1).term ?? voices[who].start }, many, { habits, ...more });
   const parts = (each) => { const before = Math.ceil(early / each); return [before, Math.ceil(all / each) - before]; };
   const [half, then] = parts(2), sung = live("tune", half), cuts = live("knife", early).map((x) => ({ ...x, heard: first.hear(x.line), tape: first.sound(x.line) })), low = live("low", parts(3)[0]);
   // The turning point: each listens to another from here on, and the knife cuts what it has cut.

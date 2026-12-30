@@ -15,7 +15,9 @@ button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.6rem; padding: .7rem 1.2rem; }
-.who { min-width: 17rem; }
+.who { min-width: 17rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; } .who div { min-width: 0; }
+#about a { color: var(--ink); padding: .8rem .4rem; margin: -.8rem -.4rem; }
+#keep { flex: none; } #keep[aria-pressed="true"] { border-color: var(--hot); }
 h1 { font-size: 1.5rem; line-height: 1.15; font-weight: 700; letter-spacing: -.015em; }
 #about { color: var(--soft); font-variant-numeric: tabular-nums; }
 #genres { display: flex; flex-wrap: wrap; gap: .2rem; }
@@ -72,6 +74,7 @@ footer { display: flex; justify-content: space-between; gap: 1rem; padding: .3re
 @media (max-width: 720px) {
   header { padding: .5rem .8rem; gap: .3rem; }
   .who { min-width: 100%; } h1 { font-size: 1.2rem; }
+  h1, #about { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; } #about { font-size: .82rem; }
   #genres { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; } #genres button { flex: none; padding-inline: .6rem; }
   .deck { margin-left: 0; gap: .4rem; width: 100%; } .volume, .keys, #save, .number span { display: none; }
   .deck button { flex: 1 1 auto; padding-inline: .5rem; min-width: 0; } .number input { width: 4rem; }
