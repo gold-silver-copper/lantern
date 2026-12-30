@@ -10,14 +10,17 @@ import { Renderer } from "./render.js";
 import { view } from "./view.js";
 
 const CHUNK = 2400;
-/** Seconds rendered ahead, and those in hand before it says that it may be heard. */
-const AHEAD = 6, READY = 0.5;
+/**
+ * Seconds rendered ahead, and those in hand before it says that it may be heard: as many as it has worked for
+ * them, but no fewer than `READY` and no more than `MOST`. (A song has most to make as it begins: who is slow at it needs more in hand.)
+ */
+const AHEAD = 6, READY = 0.5, MOST = 2;
 
 /** How often it says that it is alive, in ms, while it is at work. (Who waits for it cannot tell slow from stuck.) */
 const WORD = 300;
 
 let url, page, song, score, player, sound, spoke = 0;
-let owed, told, sent, work;
+let owed, told, sent, work, began;
 
 function alive() {
   const now = performance.now();
@@ -54,7 +57,7 @@ function render() {
     owed += n; sent += n;
     again();
   } else { sound.postMessage({ end: true }); player = null; }
-  if (!told && (owed >= READY * RATE || !player)) { told = true; page.postMessage({ ready: true }); }
+  if (!told && (owed >= RATE * Math.min(MOST, Math.max(READY, (performance.now() - began) / 1000)) || !player)) { told = true; page.postMessage({ ready: true }); }
   if (sent >= 5 * RATE) { page.postMessage({ cost: (work * RATE) / sent }); sent = work = 0; }
 }
 
@@ -65,6 +68,7 @@ function begin({ data: { begin: start, trace, before }, ports }) {
   sound.onmessage = ({ data: heard }) => { owed -= heard; again(); };
   owed = sent = work = 0;
   told = false;
+  began = performance.now();
   try {
     player = new Renderer(score, song, start, trace ? (t) => page.postMessage({ trace: t }, [t.scope.buffer, t.seen.buffer]) : null, before);
     again();
