@@ -21,7 +21,7 @@ for (const [i, { made, score }] of is.entries()) {
   console.log(`\n==== thall ${i + 1}: ${made.title}, ${made.kind}, ${made.bpm} bpm, ${made.key}`);
   [...made.form()].forEach((s, k) => {
     console.log(`${(score.sections[k].f / score.rate).toFixed(0)}s ${s.name} (${s.bars} bars, heat ${s.heat}${s.pace ? `, pace ${Number(s.pace).toFixed(2)}` : ""}): ${Object.keys(s).filter((w) => s[w]?.events).join(" ")}`);
-    for (const who of ["riff", "lead", "far", "drums"]) if (s[who]) console.log(`   ${who.padEnd(5)} ${row(who === "drums" ? s.drums.filter((e) => e.hit === "snare" && e.vel > 0.5) : s[who], Math.min(8, s.bars))}`);
+    for (const who of [s.riff ? "riff" : "wall", "lead", "far", "drums"]) if (s[who]) console.log(`   ${who.padEnd(5)} ${row(who === "drums" ? s.drums.filter((e) => e.hit === "snare" && e.vel > 0.5) : s[who], Math.min(8, s.bars))}`);
     if (s.riff) console.log(`   falls ${s.riff.events.filter((e) => e.bend).map((e) => `${e.at}:${e.bend}`).slice(0, 12).join(" ")}`);
     if (s.over) console.log(`   over  ${s.over.events.map((e) => `${e.chord.join("+")}${e.turns ? JSON.stringify(e.turns) : ""}`).join(" | ")}`);
   });

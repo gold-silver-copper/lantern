@@ -418,25 +418,28 @@ export function grooving(life, many, busy) {
 /**
  * A cell as a wheel in a wheel: its rhythm goes round in a length of its own against the bar, and
  * its pitches, one more of them than it has strokes or a few, go round against its rhythm. All three
- * begin together, and after so many `bars` they do again, and never before that. Where only the
- * rhythm is home, `rounds` times, it is by a wrong note.
+ * begin together, and after so many `bars` they do again, and never before that. (It is tried out and not
+ * reckoned: a cell may go round in itself sooner than it is long.)
  */
 export function wheel(rand, cell) {
-  const gcd = (a, b) => (b ? gcd(b, a % b) : a), both = gcd(cell.length, 16), round = cell.length / both, cells = 16 / both;
-  const own = cut(cell).filter((said) => said !== "." && said[0] !== "x").map((said) => said[0]);
-  const ways = Array.from({ length: 12 - own.length }, (_, i) => own.length + 1 + i).map((many) => ({ many, rounds: many / gcd(cells * own.length, many) })).filter(({ rounds }) => rounds * round <= 48);
-  const { many, rounds } = ways.reduce((a, b) => (Math.abs(b.rounds * round - 40) < Math.abs(a.rounds * round - 40) ? b : a));
-  const pitches = [...own, ...Array(many - own.length - 1).fill("0"), rand.pick(["1", "3", "6", "8"].filter((fret) => !own.includes(fret)))];
-  let n = 0;
-  const text = cut(cell.repeat(rounds * cells)).map((said) => (said === "." || said[0] === "x" ? said : pitches[n++ % many] + said.slice(1))).join("");
-  return { text, bars: rounds * round, rounds };
+  const all = cut(cell), own = all.filter((said) => said !== "." && said[0] !== "x").map((said) => said[0]), other = rand.pick(["1", "3", "6", "8"].filter((fret) => !own.includes(fret)));
+  const [longest, seen] = [48, 200], goes = (many) => {
+    const pitches = [...own, ...Array(many - own.length - 1).fill("0"), other];
+    let [text, n] = ["", 0];
+    while (text.length < 16 * longest + seen) text += all.map((said) => (said === "." || said[0] === "x" ? said : pitches[n++ % many] + said.slice(1))).join("");
+    const home = Array.from({ length: longest }, (_, b) => b + 1).find((b) => text.slice(16 * b, 16 * b + seen) === text.slice(0, seen));
+    return home ? [{ text: text.slice(0, 16 * home), bars: home }] : [];
+  };
+  return Array.from({ length: 12 - own.length }, (_, i) => own.length + 1 + i).flatMap(goes).reduce((a, b) => (Math.abs(b.bars - 40) < Math.abs(a.bars - 40) ? b : a));
 }
 /** What is struck in a line from one beat to another. (What rings into it is not struck again.) */
 export const passage = (line, from, to) => line.filter((e) => e.at >= from && e.at < to).late(-from).lasting(to - from);
-/** Four bars of a line that stop so many beats before their end: the last stroke rings till there, and then nobody does. */
+/** A line of which nothing rings: every stroke is stopped before half a beat is over. */
+export const dry = (line) => line.map((e) => ({ ...e, dur: least(e.dur, q(1 / 2)) }));
+/** Four bars of a line, dry, that stop so many beats before their end, on an open stroke: and then nobody does anything. */
 export const holed = (line, hole) => {
-  const end = q(16 - hole);
-  return passage(line, 0, 16 - hole).map(({ mute, slide, ...e }, i, all) => (i < all.length - 1 ? { ...e, ...(mute && { mute }), ...(slide && { slide }) } : { ...e, dur: end.minus(e.at) })).lasting(16);
+  const last = q(16 - hole).minus(1 / 2), before = dry(passage(line, 0, last)).map(({ slide, ...e }) => ({ ...e, dur: least(e.dur, last.minus(e.at)) }));
+  return join(before, played("0-")).lasting(16);
 };
 /** Three bars in which every gap of a cell is three sixteenths: its strokes one after the other, sixteen of them, and four are half a bar of a time that is slower by a third. */
 export const threes = (cell) => { const all = heard(cell); return played(Array.from({ length: 16 }, (_, i) => all[i % all.length]).map((e) => (e.mute ? "x.." : `${e.said[0]}--`)).join("")); };
@@ -445,17 +448,20 @@ export const threes = (cell) => { const all = heard(cell); return played(Array.f
 
 /** Which chords hang over a thall band: those a third away, which share a note and no key, and the one a semitone off. None of them leads home. */
 export const HANGS = { thirds: 0.1, borrowed: 0.5, low: 0.2, moves: { 4: -0.5, 8: -0.5, 1: -0.3, 11: -0.3, 3: -0.2, 9: -0.2 } };
-/** Chords of a `mode` with what makes them hang: on one with a great third its great seventh, on another its ninth. */
-export function hung(way, mode) {
-  const scale = SCALES[mode];
+/**
+ * Chords of a `mode` with what makes them hang, a seventh: on one with a great third the great one. Not where `line`,
+ * whoever sings over them or never moves under them, has a note a semitone from it.
+ */
+export function hung(way, mode, line) {
+  const scale = SCALES[mode], high = (d, turns) => scale[mod(d - 1, 7)] + 12 * Math.floor((d - 1) / 7) + (turns?.[mod(d - 1, 7) + 1] ?? 0);
   return way.map((e) => {
-    const [root, third] = e.chord, step = (d) => mod(d - 1, 7) + 1, high = (d) => scale[step(d) - 1] + 12 * Math.floor((d - 1) / 7) + (e.turns?.[step(d)] ?? 0);
-    const [up, semis] = high(third) - high(root) === 4 ? [6, 11] : [8, 14], by = (e.turns?.[step(root + up)] ?? 0) + high(root) + semis - high(root + up);
-    if (Math.abs(by) > 1) return e;
-    const { [step(root + up)]: was, ...others } = e.turns ?? {}, turns = { ...others, ...(by && { [step(root + up)]: by }) };
-    return { ...e, chord: [...e.chord, root + up], turns: Object.keys(turns).length ? turns : undefined };
+    const [root, third] = e.chord, seventh = high(root, e.turns) + (high(third, e.turns) - high(root, e.turns) === 4 ? 11 : 10), step = mod(root + 5, 7) + 1, by = seventh - high(root + 6);
+    const rubs = line.events.some((n) => n.at < e.at.plus(e.dur) && e.at < n.at.plus(n.dur) && [1, 11].includes(mod(high(n.degree, e.turns) - seventh, 12)));
+    return rubs || Math.abs(by) > 1 ? e : { ...e, chord: [...e.chord, root + 6], ...(by && { turns: { ...e.turns, [step]: by } }) };
   });
 }
+/** What a bed has of them: not the root where there is a seventh, for the two would rub all the while. That is somebody's who is lower. */
+export const rootless = (way) => way.map((e) => (e.chord.length > 3 ? { ...e, chord: e.chord.slice(1) } : e));
 /** A riff on the roots of chords, wherever they go, turned roots too. */
 export const stands = (line, way) => line.map((e) => { const { chord: [root], turns } = soundsAt(way, e.at); return { ...e, degree: root, semis: e.semis + (turns?.[mod(root - 1, 7) + 1] ?? 0) }; });
 

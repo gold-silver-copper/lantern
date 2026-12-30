@@ -5,19 +5,20 @@
 // void     space. The whole song stands a semitone over its home. At the end of every four bars a string begins to
 //          fall, further each time, and is broken off. Kept back: the ground. Once it falls all the
 //          way, and somebody says so; and the chord that hung over it from the first bar is at home.
-// doom     a hole at the end of every four bars, longer each time; at first somebody counts through it.
-//          Kept back: the blow. After the longest hole it is the only sound there is. Then the riff
-//          sets out once more, and comes to its hole, and there is no blow.
+// doom     a hole at the end of every four bars, longer each time; at first somebody counts through it. Every
+//          stroke is stopped at once, and only one guitar strikes. Kept back: that a string may ring. After the longest hole one
+//          blow does, of all of them. Then the riff sets out once more, dry, and comes to its hole, and there is no blow.
 // swarm    a wheel in a wheel. The riff goes round in its own length against the bar, and its pitches in theirs
-//          against the riff. All of them go over to it, and nobody knows where the one is but a bell.
-//          Kept back: the one. After so many bars, reckoned from the first, all is together, for the only time.
+//          against the riff, high up, without the low string and without a bass. The drummer goes over to it, and nobody knows
+//          where the one is but a bell. After so many bars, reckoned from the first, all is together, for the only time;
+//          and there, kept back till then, is the floor.
 // ruin     the one with a tune. The riff will not have it, and breaks it off. Then every gap of the riff becomes three, and
 //          that is a slower time, by a third. Kept back: that the riff can move. It goes where the tune's chords go.
 import { song, chords, hits, join, notes, stack, rest } from "../music/index.js";
 import { feet, floor, gutted } from "../music/heavy.js";
 import { travelled } from "../music/harmony.js";
 import {
-  HANGS, REACH, body, choked, doubled, drummed, echo, grooving, holed, hung, lives, passage, played, reached, stands, threes, wheel,
+  HANGS, REACH, body, choked, doubled, drummed, dry, echo, grooving, holed, hung, lives, passage, played, reached, rootless, stands, threes, wheel,
 } from "../music/thall.js";
 import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, sub808, sweeps, vibraphone, voice } from "../players/index.js";
 
@@ -89,7 +90,7 @@ export function material(rand) {
 }
 
 export default function thall(rand) {
-  const { kind, k, bpm, ways, before, after, seed, slow, rush, late, left, plates, tunes } = material(rand);
+  const { kind, k, bpm, before, after, seed, slow, rush, late, left, plates, tunes } = material(rand);
   const snare = rand.pick(k.snares), hand = rand.pick("ride", "hat", "china"), growls = rand.chance(kind === "void" ? 0.3 : 0.6);
   passed(rand, [before, after]);
   const title = `${rand.pick(WHAT)} ${rand.pick(OF)}`, key = `${rand.pick("g", "g#", "a", "a#", "b")} ${rand.pick(k.keys)}`, mode = key.split(" ")[1];
@@ -105,18 +106,20 @@ export default function thall(rand) {
 
   // (All that is new is drawn by chance of its own.)
   const chance = rand.fork("arc"), tune = tunes[0].line, quarters = hits({ hat: "x---" });
-  /** So many of the riff's generations, those one nods to. */
-  const chosen = (many) => grooving([...slow, ...rush, ...late], many, k.busy);
+  /** So many of the riff's generations, those one nods to; of those that `may` be heard here. */
+  const chosen = (many, may = () => true) => grooving([...slow, ...rush, ...late].filter(may), many, k.busy);
   const boom = hits({ boom: "X" }, 32), slam = hits({ boom: "X", fall: "x" }, 32), swell = join(rest(12), hits({ crash: "x" }, 4).reverse());
   const shouts = (line) => growls && shouted(line);
   /** All of them at a line: `n` is how far the hand on the plate has got. */
   const band = (x, line, { n = 0, ...how } = {}) => ({ bars: line.len / 4, ...body(line), drums: drummed(chance, line, { cell: x.cell, plate: plates[Math.min(n, plates.length - 1)].line, snare, hand, accent: hand === "china" ? "crash" : "china", ...how }) });
-  const quiet = (way, more) => ({ bars: 8, heat: 0.36, over: way, bed: way, ...more });
+  const quiet = (way, more) => ({ bars: 8, heat: 0.36, over: way, bed: rootless(way), ...more });
+  /** Whoever has the root of chords while the band is silent. */
+  const deep = (way) => ({ sub: way.roots().loud(0.7), sweep: { sub: [0.3, 0.4] } });
   /** What has only a few strokes left, in half the time. */
   const HEAVY = { snare: "--------X-------", hand: "china", accent: "crash", ghosts: 0, plate: hits({ hat: "x-------" }) };
   /** Chords for a tune, and a clean guitar that picks them. */
-  const travels = (line = tune) => hung(travelled(chance.fork("way"), line, { mode, taste: HANGS }), mode), near = (line) => line.map((e) => ({ ...e, degree: reached(e.degree, REACH.far) }));
-  const figure = chance.pick([0, 2, 3, 4], [0, 3, 2, 3], [3, 2, 0, 2], [0, 2, 4, 3]), picked = (way) => near(way.arp(1 / 2, figure));
+  const travels = (line = tune) => hung(travelled(chance.fork("way"), line, { mode, taste: HANGS }), mode, line), near = (line) => line.map((e) => ({ ...e, degree: reached(e.degree, REACH.far) }));
+  const figure = chance.pick([1, 2, 3, 2], [2, 3, 1, 3], [3, 2, 1, 2], [1, 3, 2, 5]), picked = (way) => near(way.arp(1 / 2, figure));
 
   const ARCS = {
     void() {
@@ -125,20 +128,23 @@ export default function thall(rand) {
       const raised = ({ riff, wall, bass, sub, ...others }) => ({ ...others, riff: over(riff), wall: over(wall), bass: over(bass), sub: over(sub) });
       const ground = (note) => ({ sub: notes(`${note}:4%50`), sweep: { sub: [0.3, 0.4] } });
       // How many semitones the string has fallen when it is broken off.
-      let deep = 1;
-      const falls = (x) => played(`${x.text.slice(0, 56)}0-----..`.repeat(2)).map((e) => (e.at % 16 === 14 ? { ...e, bend: -(deep += 1) } : e));
+      let fell = 1;
+      const falls = (x) => played(`${x.text.slice(0, 56)}0-----..`.repeat(2)).map(({ bend, ...e }) => (e.at % 16 === 14 ? { ...e, bend: -(fell += 1) } : e));
       const scene = (x, more) => ({ ...raised(band(x, falls(x), { n: more.n, runs: false })), over: still, ...more, n: undefined });
       const riff = scene(seed, { name: "the riff", heat: 0.88, n: 0, air: boom });
-      const steps = chosen(chance.int(2, 3)).map((x, i) => scene(x.line, { name: called(x), heat: 0.9 + 0.01 * i, n: i + 1, ...(i === 1 && { far: high, bed: still }) }));
-      const off = (long) => notes(`1:${long * 3}/4>-3%90 -:${long}/4`), sooner = join([2, 2, 2, 2, 1, 1, 1, 1].map(off), off(1).fast(2).loop(4)), fall = played("d".padEnd(32, "-")).with({ bend: -13, vel: 1 }), line = join(fall, seed.line), home = band(seed, seed.line, { ...HEAVY, ghosts: 1 });
+      // (Nothing else in it bends, or one fall would be one of many.)
+      const steps = chosen(chance.int(2, 3), ({ by }) => !/bend|sink/.test(by)).map((x, i) => scene(x.line, { name: called(x), heat: 0.9 + 0.01 * i, n: i + 1, ...(i === 1 && { far: high, bed: still }) }));
+      const off = (long) => notes(`1:${long * 3}/4>-3%90 -:${long}/4`), sooner = join([2, 2, 2, 2, 1, 1, 1, 1].map(off), off(1).fast(2).loop(4)), fall = played("d".padEnd(32, "-")).with({ bend: -13, vel: 1 }), stood = played(`${seed.text.slice(0, 56)}0-------`.repeat(2)), line = join(fall, stood), home = band(seed, stood, { ...HEAVY, ghosts: 1 });
       const word = chance.chance(0.7);
       return [
         quiet(still, { name: "far off", bars: chance.pick(4, 8), far: high, ...ground("1#") }),
         riff,
-        ...steps.toSpliced(chance.int(1, steps.length - 1), 0, quiet(still, { name: "nobody falls", far: high, keys: near(tune.fast(1 / 2).take(32)), ...ground("1#") })),
+        ...steps.toSpliced(chance.int(1, steps.length - 1), 0, quiet(still, { name: "nobody falls", far: high, ...ground("1#") })),
+        // (Not even a bed.)
+        quiet(still, { name: "it holds its breath", bars: 4, heat: 0.3, bed: null, far: high }),
         { ...raised(band(seed, sooner)), name: "sooner and sooner", heat: 0.86, over: still, drums: stack(feet(sooner), quarters.loop(16), join(rest(12), hits({ snare: "x-x-xxxx" }))), wall: over(doubled(sooner)).filter((e) => e.at >= 8), sub: null },
         {
-          ...body(line), bass: join(fall, floor(seed.line)), sub: join(fall, floor(seed.line)), name: "all the way down", bars: 10, heat: 1, over: still, bed: still, far: join(rest(8), high),
+          ...body(line), bass: join(fall, floor(stood)), sub: join(fall, floor(stood)), name: "all the way down", bars: 10, heat: 1, over: still, bed: still, far: join(rest(8), high),
           drums: join(stack(feet(fall), hits({ china: "X" }, 8)), home.drums), air: join(rest(8), slam), mouth: word && notes`1:6@down -:34`.means("rages"),
         },
         quiet(still, { name: "it was home all the time", bars: 4, heat: 0.3, far: high, ...ground("1") }),
@@ -147,58 +153,63 @@ export default function thall(rand) {
 
     doom() {
       const [one, two] = chosen(2), way = travels(), first = chance.chance(0.5);
+      // (Till the blow nothing rings, neither a string nor a plate, and there is one guitar and a bass.)
+      const small = { wall: null, sub: null }, stopped = { runs: false, crash: false, hand: "hat", accent: "hat" };
       /** Eight bars with two holes in them, and who counts there. */
-      const holes = (x, long, counts, how) => {
-        const line = join(long.map((hole) => holed(x.line, hole))), silent = (e) => e.at % 16 >= 16 - long[Math.floor(e.at / 16)], all = band(x, line, { runs: false, ...how });
+      const holes = (x, long, counts, n) => {
+        const line = join(long.map((hole) => holed(x.line, hole))), silent = (e) => e.at % 16 >= 16 - long[Math.floor(e.at / 16)], all = { ...band(x, line, { n, ...stopped }), ...small };
         return { ...all, drums: stack(all.drums.filter((e) => !silent(e) || e.hit === counts), counts === "foot" && hits({ foot: "x---" }).loop(32)) };
       };
-      const sung = quiet(way, { name: "a voice", lead: tune, far: picked(way) }), waits = { ...holes(one.line, [3, 5], "foot", { n: 1 }), name: called(one), heat: 0.9 };
-      const blow = played("0".padEnd(24, "-").padEnd(32, ".")).with({ vel: 1 }), rest_ = passage(left.at(-1).line.line, 0, 16), line = join(blow, rest_), once = passage(seed.line, 0, 4).lasting(12);
+      const sung = quiet(way, { name: "a voice", lead: tune, far: picked(way), ...deep(way) }), waits = { ...holes(one.line, [3, 5], "foot", 1), name: called(one), heat: 0.9 };
+      const blow = played("0".padEnd(24, "-").padEnd(32, ".")).with({ vel: 1 }), rest_ = passage(left.at(-1).line.line, 0, 16), line = join(blow, rest_), once = dry(passage(seed.line, 0, 4)).lasting(12);
       return [
-        { name: "one guitar", bars: 4, heat: 0.8, riff: choked(passage(seed.line, 0, 16)) },
-        { ...holes(seed, [1, 2], hand), name: "the riff", heat: 0.88 },
+        { name: "one guitar", bars: 4, heat: 0.8, riff: choked(dry(passage(seed.line, 0, 16))) },
+        { ...holes(seed, [1, 2], "hat", 0), name: "the riff", heat: 0.88 },
         ...(first ? [waits, sung] : [sung, waits]),
-        // (Nothing that rings on: neither a plate nor a boom.)
-        { ...holes(two.line, [6, 8], null, { crash: false, hand: "hat", accent: "hat", n: 2 }), name: called(two), heat: 0.93 },
+        { ...holes(two.line, [6, 8], null, 2), name: called(two), heat: 0.93 },
         { ...body(line), name: "the blow", bars: 6, pace: k.low, heat: 1, drums: join(stack(feet(blow), hits({ crash: "X", china: "X" }, 8)), drummed(chance, rest_, { cell: seed.cell, ...HEAVY })), air: slam, mouth: growls && join(rest(8), shouted(rest_)) },
-        { ...band(seed, once), name: "and once more", heat: 0.85, drums: stack(feet(once), hits({ snare }).take(4)) },
+        { ...band(seed, once), ...small, name: "and once more", heat: 0.85, drums: stack(feet(once), hits({ snare }).take(4)) },
       ];
     },
 
     swarm() {
-      const { text, bars } = wheel(chance, seed.cell), line = played(text), cuts = [0, 0.36, 0.62, 0.76, 1].map((x) => 4 + Math.round(x * (bars - 4))), way = hung(ways[0], mode), long = seed.cell.length;
-      const part = (i, whole = line) => passage(whole, 4 * cuts[i], 4 * cuts[i + 1]), four = { plate: quarters, crash: false, runs: false }, bare = { sub: null };
+      const { text, bars } = wheel(chance, seed.cell), line = played(text), cuts = [0, 0.36, 0.62, 0.76, 1].map((x) => 4 + Math.round(x * (bars - 4))), long = seed.cell.length;
+      // (The riff never leaves its string: of all chords those that can bear its one note.)
+      const way = travels(notes`1:4`.loop(32)), part = (i, whole = line) => passage(whole, 4 * cuts[i], 4 * cuts[i + 1]);
+      /** The riff without its floor: the other guitar, an octave over it, and who drums to it. */
+      const high = (line) => ({ bars: line.len / 4, wall: doubled(line), drums: drummed(chance, line, { cell: seed.cell, plate: quarters, snare, hand, accent: hand === "china" ? "crash" : "china", crash: false, runs: false }) });
       // Their own time, as long as its cell: a plate where it begins, and the snare in its middle.
       const row = (f) => Array.from({ length: long }, (_, i) => f(i)).join(""), own = hits({ china: row((i) => (i ? "-" : "x")), ride: row((i) => (i % 2 ? "-" : "x")), snare: row((i) => (i === 2 * Math.round(long / 4) ? "X" : "-")) }).loop(4 * bars);
-      const plain = seed.but({ home: 16, eats: 0 }).line, both = join(plain, plain), bells = { keys: notes`1:4` };
+      const plain = seed.but({ home: 16, eats: 0 }).line, both = join(plain, plain), bells = { keys: notes`1:4` }, first = passage(line, 0, 16);
       return [
-        { name: "one guitar", bars: 4, heat: 0.8, riff: choked(passage(line, 0, 16)) },
-        { ...band(seed, part(0), four), name: "against the four", heat: 0.86, ...bare, wall: null },
-        { ...band(seed, part(1), four), name: "they all go over to it", heat: 0.9, ...bare, drums: stack(feet(part(1)), part(1, own)), ...bells },
+        { name: "one guitar", bars: 4, heat: 0.7, wall: doubled(first) },
+        { ...high(part(0)), name: "against the four", heat: 0.78 },
+        { ...high(part(1)), name: "they all go over to it", heat: 0.84, drums: stack(feet(part(1)), part(1, own)), ...bells },
         quiet(way, { name: "it goes on without them", bars: cuts[3] - cuts[2], far: part(2).filter((e) => !e.mute).map(({ bend, tone, slide, ...e }) => ({ ...e, oct: -1 })), ...bells }),
-        { ...band(seed, part(3), four), name: "the four comes back", heat: 0.94, ...bare, gap: 1 },
-        { ...band(seed, both, { plate: quarters }), name: "here they meet", heat: 1, over: way, bed: way, far: join(rest(32), picked(way.loop(32))), air: boom, mouth: shouts(both) },
-        ...chosen(2).map((x, i) => ({ ...band(x.line, passage(x.line.but({ home: 16 }).line, 0, 16), { n: i + 1 }), name: called(x), heat: 0.92 })),
-        { ...band(seed, passage(line, 0, 16), four), name: "and it sets out again", heat: 0.9, gap: 2 },
+        { ...high(part(3)), name: "the four comes back", heat: 0.9, gap: 1 },
+        { ...band(seed, both, { plate: quarters }), name: "here they meet", heat: 1, over: way, bed: rootless(way), far: join(rest(32), picked(way)), air: boom, mouth: shouts(both) },
+        // What it might have been, on the low string alone.
+        ...chosen(2).map((x, i) => { const one = passage(x.line.but({ home: 16 }).line, 0, 16); return { name: called(x), bars: 4, heat: 0.82 - 0.04 * i, riff: choked(one), drums: stack(feet(one), quarters.loop(16)) }; }),
+        { ...high(first), name: "and it sets out again", heat: 0.76, gap: 2 },
       ];
     },
 
     ruin() {
-      const way = travels(), known = tunes.at(-1).line, [one, two, three] = chosen(3), said = (x, n) => ({ ...band(x.line, x.line.line, { n }), name: called(x), heat: 0.9 + 0.01 * n, mouth: n > 1 && shouts(x.line.line) });
+      const way = travels(), known = tunes.at(-1).line, then = travels(known), [one, two, three] = chosen(3), said = (x, n) => ({ ...band(x.line, x.line.line, { n }), name: called(x), heat: 0.9 + 0.01 * n, mouth: n > 1 && shouts(x.line.line) });
       const even = threes(seed.cell), in_ = join(even, even), counts = drummed(chance, even, { cell: seed.cell, plate: quarters, snare, hand, runs: false }), line = stands(seed.line, way);
       const refused = passage(one.line.line, 0, 16);
       return [
-        quiet(way, { name: "a tune", lead: tune, drums: swell }),
+        quiet(way, { name: "a tune", lead: tune, drums: swell, ...deep(way) }),
         { ...band(seed, seed.line), name: "the riff", heat: 0.9, air: boom },
         ...(chance.chance(0.5) ? [said(one, 1)] : []),
         { ...band(one.line, refused, { n: 1 }), name: "it will not have it", heat: 0.88, over: way, lead: tune.take(10).lasting(16) },
         said(two, 2),
-        quiet(travels(known), { name: "somebody still knows it", far: near(known), keys: chance.chance(0.5) && picked(travels(known)), drums: swell }),
+        quiet(then, { name: "somebody still knows it", far: near(known), keys: chance.chance(0.5) && picked(then), drums: swell, ...deep(then) }),
         said(three, 3),
         // The same strokes: three bars against the four, and three in which they are what one counts.
         { ...body(in_), name: "every gap is three", bars: 6, heat: 0.94, drums: join(counts, stack(feet(even), hits({ [RIDE]: "x--".repeat(16), snare: "------------X-----------".repeat(2) }))) },
-        { ...band(seed, line, { ...HEAVY, hand: RIDE, plate: hits({ hat: "x-" }), accent: "china" }), name: "where the tune goes", pace: 2 / 3, heat: 1, over: way, lead: tune, far: picked(way), bed: way, air: boom },
-        quiet(way.skip(16), { name: "far off", bars: 4, pace: 2 / 3, heat: 0.3, far: near(tune.skip(16)) }),
+        { ...band(seed, line, { ...HEAVY, hand: RIDE, plate: hits({ hat: "x-" }), accent: "china" }), name: "where the tune goes", pace: 2 / 3, heat: 1, over: way, lead: tune, far: picked(way), bed: rootless(way), air: boom },
+        quiet(way.skip(16), { name: "far off", bars: 4, pace: 2 / 3, heat: 0.3, far: near(tune.skip(16)), ...deep(way.skip(16)) }),
       ];
     },
   };
