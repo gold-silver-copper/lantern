@@ -24,7 +24,10 @@ const originals = new Map(), drafts = new Map();
 const writers = new Map();
 /** The song that is kept to be bred with another, `{ name, number }`. */
 let kept = null;
-try { kept = JSON.parse(localStorage.getItem("lantern.kept")); } if (!/^\d+(x\d+)*$/.test(kept?.number)) kept = null; } catch { /* (Who lets nothing be stored keeps it for as long as the page is there.) */ }
+try {
+  kept = JSON.parse(localStorage.getItem("lantern.kept"));
+  if (!/^\d+(x\d+)*$/.test(kept?.number)) kept = null;
+} catch { /* (Who lets nothing be stored keeps it for as long as the page is there.) */ }
 /** What is looked at; and which of the texts it is that is heard. */
 let at = { name: SONGS[0].file, number: 1, tab: "song" }, heard = "";
 let score = null;
