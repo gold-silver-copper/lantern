@@ -127,12 +127,12 @@ test("a form is unfolded into scenes, and goes on by as many tellings as it says
   assert.deepEqual(planned(random(1), forms, { meter: 4, bpm: 80 }).map(({ k, bars, steps }) => [k, bars, steps]), [[0, 8, 0], [1, 8, 1], [4, 8, 3], [4, 4, 0]]);
 });
 
-const SONGS = Array.from({ length: 100 }, (_, i) => { const n = i + 1, made = write(dungeonSynth, `dungeon-synth/${n}`); return { n, c: character(random(`dungeon-synth/${n}`)), made, sections: [...made.form()], score: perform(made), scenes: composed(random(`dungeon-synth/${n}`, notebook())).scenes }; });
+const SONGS = Array.from({ length: 108 }, (_, i) => { const n = i + 1, made = write(dungeonSynth, `dungeon-synth/${n}`); return { n, c: character(random(`dungeon-synth/${n}`)), made, sections: [...made.form()], score: perform(made), scenes: composed(random(`dungeon-synth/${n}`, notebook())).scenes }; });
 
 test("a song's character goes by its number: all are reached, and neighbours never share one", () => {
   for (const [i, { c, made }] of SONGS.entries()) {
-    assert.equal(c, CHARACTERS[i % CHARACTERS.length]);
-    if (i) assert.notEqual(c, SONGS[i - 1].c);
+    assert.equal(c.name, CHARACTERS[i % CHARACTERS.length].name);
+    if (i) assert.notEqual(c.name, SONGS[i - 1].c.name);
     assert.deepEqual([made.kind, made.meter, made.players.low], [c.kind, c.meter, c.players.low], c.name);
     assert.ok(made.bpm >= c.bpm[0] && made.bpm <= c.bpm[1], c.name);
   }
@@ -147,6 +147,46 @@ test("no two characters share a beat, a floor, a hand, or a way to say a chord u
   assert.equal(new Set(under).size, CHARACTERS.length);
 });
 
+/** What somebody does who strikes or holds, as one hears its rhythm; and a character's own parts: what is struck and goes round, how it begins and goes on, who plays and how the chords are said. */
+const rhythm = (line) => line && `${line.len}: ${line.events.map((e) => `${e.at}+${e.dur} ${e.hit ?? e.degree ?? ""}`).join(" ")}`;
+const said = (c) => { const way = inBars(c.meter).chords`i | iv`; return [c.bed, c.wind].map((f) => rhythm(f?.(way)?.map(({ chord, ...e }) => e))).join(" / "); };
+const PARTS = { beat: (c) => [c.beat, c.low, c.hand].map(rhythm).join(" / "), way: (c) => JSON.stringify(c.forms), voice: (c) => Object.values(c.players).map((x) => { const { name, given } = asked.get(x.make); return `${name} ${JSON.stringify(given)}`; }).join(", ") };
+
+test("each character has three takes, and they share neither beat, nor form, nor opening, nor band", () => {
+  for (let i = 0; i < CHARACTERS.length; i++) {
+    const takes = [0, 12, 24].map((more) => SONGS[i + more]);
+    for (const [part, is] of Object.entries(PARTS)) assert.equal(new Set(takes.map(({ c }) => is(c))).size, 3, `${takes[0].c.name}: ${part}`);
+    assert.equal(new Set(takes.map(({ sections }) => sections[0].name)).size, 3, `${takes[0].c.name}: openings`);
+    // Whatever is mixed later has everybody it needs.
+    assert.equal(new Set(takes.map(({ c }) => ["beat", "low", "hand", "bed", "wind"].filter((what) => c[what] || (what === "low" && c.players.low)).join())).size, 1, takes[0].c.name);
+    assert.equal(new Set(takes.map(({ c }) => Object.keys(c.players).sort().join())).size, 1, takes[0].c.name);
+  }
+});
+
+test("no two songs of 36 have the same beat and the same chord rhythm, and no two of 108 are one song again", () => {
+  const first = SONGS.slice(0, 36).map(({ c }) => `${PARTS.beat(c)} // ${said(c)}`);
+  assert.equal(new Set(first).size, 36);
+  const all = SONGS.map(({ c }) => Object.values(PARTS).map((is) => is(c)));
+  assert.equal(new Set(all.map(String)).size, 108);
+  all.forEach((x, i) => { if (all[i + 36]) assert.ok(x.filter((part, k) => part === all[i + 36][k]).length <= 1, `${i + 1} and ${i + 37}`); });
+});
+
+test("a hand that yields is under the tune, or an octave over it", () => {
+  const wrong = [];
+  let hands = 0;
+  for (const { n, c, made: { key, players }, scenes } of SONGS) if (c.yields) for (const { tells, scene } of scenes) {
+    if (!scene.hand || !scene[tells]) continue;
+    hands++;
+    const own = readKey(scene.key ?? key), midi = (who, e) => pitch(own, e.degree, players[who].octave + (e.oct ?? 0));
+    for (const h of scene.hand.events) for (const e of scene[tells].events) {
+      const up = midi("hand", h) - midi(tells, e);
+      if (up > 0 && up < 12 && Math.min(h.at.plus(h.dur), e.at.plus(e.dur)) > Math.max(h.at, e.at)) wrong.push(`${n}, ${c.name}, ${scene.name}: ${up} over it at ${h.at}`);
+    }
+  }
+  assert.ok(hands > 50);
+  assert.deepEqual(wrong, []);
+});
+
 test("a hundred songs end in a hundred places, and none is too long or too short", () => {
   const ends = new Set(), wrong = [];
   for (const { n, c, sections, score } of SONGS) {
@@ -156,7 +196,7 @@ test("a hundred songs end in a hundred places, and none is too long or too short
     if (!(seconds > 75 && seconds < 250)) wrong.push(`${n}, ${c.name}: ${seconds.toFixed(0)} s`);
   }
   assert.deepEqual(wrong, []);
-  assert.equal(ends.size, 100);
+  assert.equal(ends.size, SONGS.length);
 });
 
 test("a tune gives way to another where it rubs, and only there", () => {
