@@ -384,7 +384,7 @@ function show(s) {
     `::highlight(p${n + 2}) { background-color: color-mix(in srgb, ${c} 20%, #0c0710); color: ${c}; }`,
   ]; })).join("\n");
   by("title").textContent = s.title;
-  document.title = `${s.title} · lantern`;
+  document.title = `${[s.title, s.kind].filter(Boolean).join(", ")} · lantern`;
   // A child names its parents first, and one can go to them.
   const all = many(at.number), parents = all.length > 1 ? [all.slice(0, -1).join("x"), all.at(-1)] : [];
   by("about").replaceChildren(...parents.flatMap((n, i) => [Object.assign(document.createElement("a"), { href: `#${at.name}/${n}`, textContent: n, title: "one of its parents" }), i ? ", " : " × "]),

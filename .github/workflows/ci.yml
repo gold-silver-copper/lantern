@@ -41,7 +41,7 @@ jobs:
       - name: Stage the browser files
         run: |
           mkdir -p _site/lantern
-          cp -R index.html style.css engine music players songs studio _site/lantern/
+          cp -R index.html style.css preview.png engine music players songs studio _site/lantern/
       - name: Start on a phone-sized screen under /lantern/
         run: |
           npm install --no-save --ignore-scripts playwright-core@1.56.1

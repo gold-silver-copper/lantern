@@ -89,6 +89,7 @@ is read again as it is written, and has to give back the very events.
     npm run test:browser  # in a Firefox without a window
     npm run bench         # work for each second of music, in Node
     npm run render trap 3 # out/trap-3.wav
+    node test/preview.js             # the picture beside a link, drawn anew into out/preview.png
     node test/measure.js A.wav B.flac   # two mixes in numbers, side by side
 
 `bench.html` measures the device it is opened on.

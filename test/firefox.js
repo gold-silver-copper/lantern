@@ -48,6 +48,8 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
       if (r.type === "exception") throw new Error(r.exceptionDetails.text);
       return r.result.type === "string" ? JSON.parse(r.result.value) : undefined;
     },
+    /** The page as large as this, and so many dots to each of its pixels. */
+    viewport: (width, height, dots = 1) => send("browsingContext.setViewport", { context, viewport: { width, height }, devicePixelRatio: dots }),
     async picture(file, width = 1280, height = 800) {
       await send("browsingContext.setViewport", { context, viewport: { width, height } });
       await new Promise((r) => setTimeout(r, 300));

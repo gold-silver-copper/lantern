@@ -137,7 +137,7 @@ try {
   const at = await state(); began = Date.now();
   await f.run(() => { lantern.go("trap", 3); });
   const own = await showing((x) => x.includes("written out")), wrote = Date.now() - began, playing = await until((s) => s.now > at.now);
-  check("a number is a song written out, and that is what plays", own && playing && own.includes("export default song({") && own.includes(JSON.stringify(playing.title.split(" · ")[0])), `${own?.length} characters, there after ${wrote} ms, both by ${Date.now() - began}`);
+  check("a number is a song written out, and that is what plays", own && playing && own.includes("export default song({") && own.includes(JSON.stringify(playing.title.split(/, | · /)[0])) && own.includes(`kind: ${JSON.stringify(playing.title.split(/, | · /)[1])}`), `${own?.length} characters, there after ${wrote} ms, both by ${Date.now() - began}`);
   began = Date.now();
   { const { now } = await state(); await f.run(() => { lantern.go("black-metal", 7); }); const s = await until((s) => s.now > now), heard = Date.now() - began; await showing((x) => x.includes('seed: "black-metal/7"')); console.log(`       a number nobody was ready for: heard after ${heard} ms, its text after ${Date.now() - began}`); await f.run(() => { lantern.go("trap", 3); }); await showing((x) => x.includes('seed: "trap/3"')); await until((x) => x.now > s.now); await wait(1500); }
   const quiet = await state();
