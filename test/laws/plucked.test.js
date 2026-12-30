@@ -81,6 +81,12 @@ test("every instrument is in tune, sound, and silent when it is done", () => {
   }
 });
 
+test("a hand can come down on a ringing note without picking again", () => {
+  const [open, stopped] = [0, -1].map((v) => mono(play(guitar("thall"), [{ midi: 28, long: 1, how: { rings: { points: [0, 0, v, v, v], from: 0, to: 1 } } }], 1)));
+  assert.deepEqual(open.slice(0, RATE / 4), stopped.slice(0, RATE / 4));
+  assert.ok(db(rms(stopped, 0.75, 0.9)) < db(rms(open, 0.75, 0.9)) - 15);
+});
+
 test("a riff that stops is silent in 15 ms", () => {
   for (const kind of ["thall", "wall", "hollow", "chug"]) for (const mute of [false, true]) {
     const x = mono(play(guitar(kind), [{ midi: 28, long: 0.4, mute }], 1));
