@@ -315,9 +315,11 @@ function person(rate, joins, how) {
     const today = (which) => 2 * own(id * 17 + count, which) - 1, here = (which) => own(id * 17 + ((e.f + e.n) % 9973), which);
     const noteOff = how.loose > 0 ? (how.loose * 0.45 * today(6)) / 100 : 0;
     const goal = hz(e.midi + off + noteOff);
+    // (How hard a note is, is his colour. How loud, only by a quarter of what a meaning adds to it.)
+    const hard = (vel) => clamp(near(...how.effort, vel * (1 + 0.05 * today(1))), 0, 1.15);
     note = {
       n: e.n, bend: e.bend ?? 0, how: e.how ?? {}, breaks: 0, leaps: 0, noteOff, whisper: e.tone === "whisper" ? 1 : how.whisper,
-      force: clamp(near(...how.effort, e.vel * (1 + 0.05 * today(1))), 0, 1.15), deep: deep * (1 + 0.15 * today(2)), waits: waits * (1 + 0.3 * today(3)) * rate,
+      force: hard(e.vel), stands: hard(e.leans ? e.vel / e.leans ** 0.75 : e.vel), deep: deep * (1 + 0.15 * today(2)), waits: waits * (1 + 0.3 * today(3)) * rate,
     };
     [t, left, live, spent, crack] = [0, e.n, 1, 0, 0];
     for (const name in ask) if (fresh || !(name in note.how)) ask[name] = asks(note.how[name], 0);
@@ -338,7 +340,7 @@ function person(rate, joins, how) {
     }
     if (fresh) {
       glide.going = 0; folds.phase = own(count, 9); folds.flap = folds.phase / 2; now.hiss = now.burst = 0; folds.low = folds.mid = 0;
-      [strength, stands, gain, peak, look] = [note.force, note.force, life ? 0.5 : 1, 0, 0];
+      [strength, stands, gain, peak, look] = [note.force, note.stands, life ? 0.5 : 1, 0, 0];
       if (throat) { macroLeft = 0; macroGain = 1; folds.rumble = folds.cut = folds.top = 0; hp2.x = hp2.y = 0; jetBp.a = jetBp.b = 0; }
     }
     plan = plans(e.n / rate, said, then, { begun: joined && begun, fresh });
@@ -370,13 +372,15 @@ function person(rate, joins, how) {
     speaks();
     // (One note's gesture may end where the next one's does not begin.)
     for (const name in note.how) ask[name] = near(ask[name], asks(note.how[name], (t - behind) / note.n), swift);
-    const { force, rock, grit } = ask, hum = up(-ask.open), cloud = up(ask.apart), close = up(-ask.apart);
+    const { force, rock, grit, bright, open, air } = ask, hum = up(-ask.open), cloud = up(ask.apart), close = up(-ask.apart);
     if (note.breaks && t >= note.breaks) { crack = drawn(34, 0.09, 0.1); jump = note.leaps; note.breaks = 0; caught *= 0.5; }
     // (Only `force` says how loud: the others colour what there is, or a soft voice asked for several at once is gone.)
     // (Asked for more, one who sings gets another colour, and only a little louder: 3 or 4 dB either way, colour and all. Once it made him as much louder as a hard note
     // is than a soft one, and half as much again: from breath to breath of a line that `sings` he went up and down by 15 dB. Who screams has a throat that holds him.)
-    push = throat ? 1 + (force > 0 ? 0.5 : 0.3) * force : 2 ** ((force > 0 ? 0.25 : 0.42) * force);
-    stands = near(stands, clamp(note.force, 0, 1.15), firms);
+    // (And what makes him brighter, wider open or less breathy makes him louder too, by some 6 dB where a line asks for all of it at once: of that he takes back what
+    // that much is. One who whispers has less of it.)
+    push = throat ? 1 + (force > 0 ? 0.5 : 0.3) * force : 2 ** ((force > 0 ? 0.25 : 0.42) * force + (0.5 * air - 0.33 * open - 0.28 * bright) * (1 - 0.5 * note.whisper));
+    stands = near(stands, note.stands, firms);
     // (Less is a share of what there is: who sings softly already would be left with nothing.)
     strength = near(strength, clamp(note.force + 0.3 * force * (force < 0 ? Math.min(1, note.force / 0.8) : 1), 0, 1.15), firms);
     closes = grit > 0 ? how.closes + grit * up(0.9 - how.closes) : how.closes * (1 + grit);

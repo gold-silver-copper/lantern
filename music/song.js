@@ -202,7 +202,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
     const { how } = part(e, 0, (to - e.at) / e.dur);
     const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * force(hot)), heat, src: e.src, ...lines };
-    for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
+    for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain", "leans"]) if (e[k] !== undefined) common[k] = e[k];
     if (e.hit) events.push({ ...common, hit: e.hit });
     else if (e.tape) events.push({ ...common, tape: recorded(e.tape, called), from: e.from, rate: e.rate });
     else if (e.chord) {
