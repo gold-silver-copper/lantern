@@ -23,7 +23,7 @@ export class Paper {
     Object.assign(this, { commits, look, top: null, cursor: null });
     this.places = commits.map((c) => placed(c.text));
     this.edits = commits.map((c, i) => edit(commits[i - 1]?.text ?? c.text, c.text, { paste: c.drop }));
-    this.light = null; this.slots = new Map();
+    this.light = null; this.slots = new Map(); this.struck = new Map();
     this.fit();
   }
   fit() {
@@ -96,11 +96,19 @@ export class Paper {
     const at = act && drawn.find((d) => d.i === act.row), edge = narrow ? 14 : 30, over = tall + 2 * edge - height;
     let want = 0;
     if (over > 0) {
-      if (at) this.eye = at.y * step;
+      if (at) { this.eye = at.y * step; this.busy = 0; }
       else if (it && !was) { const first = drawn.find((d) => d.tint); if (first && this.eye === undefined) this.eye = first.y * step; }
-      want = clamp((this.eye ?? 0) - height * 0.45, 0, over);
+      // Where nobody types one looks at where most sounds: another place has to be well worth the way.
+      else if (since > 1.6 && this.warm?.k === k && !it) {
+        const rowsSeen = Math.floor((height - 2 * edge) / step), sum = (from) => { let n = 0; for (let i = from; i < from + rowsSeen; i++) n += this.warm.rows[i] ?? 0; return n; };
+        const now = clamp(Math.round(((this.goes ?? this.top ?? 0) - edge) / step), 0, rows.length), last = Math.max(0, rows.length - rowsSeen);
+        let best = 0, much = -1; for (let i = 0; i <= last; i++) { const n = sum(i); if (n > much + 1e-6) { best = i; much = n; } }
+        this.busy = (this.busy ?? 0) + dt;
+        if (this.busy > 1.5 && much > 1.3 * sum(now) + 0.4) { let end = best; while (end < last && sum(end + 1) >= much - 1e-6) end++; this.eye = ((best + end) / 2) * step + edge + height * 0.45; this.busy = 0; }
+      }
+      want = clamp((this.eye ?? 0) - height * 0.45, 0, over); this.goes = want;
     } else want = over / 2;
-    this.top = this.top === null || calm ? want : this.top + (want - this.top) * (1 - Math.exp(-dt * 7));
+    this.top = this.top === null || calm ? want : this.top + (want - this.top) * (1 - Math.exp(-dt * (was ? 7 : 3.5)));
     if (over <= 0) this.top = want;
 
     // ---- The paper ----
@@ -135,18 +143,24 @@ export class Paper {
     const upon = (at, f) => { for (const w of here.pieces(...at)) { const d = byRow.get(w.row); if (d && d.high >= 0.9 && seenY(d)) f(gutter + w.col * d.wide, d.y * step + d.high * step * 0.1, w.n * d.wide, d.high * step * 0.8, d, w); } };
     let bar = 0;
     if (score) { while (bar + 2 < score.at.length && score.at[bar + 1] <= frame) bar++; bar += clamp((frame - score.at[bar]) / Math.max(1, score.at[bar + 1] - score.at[bar])); }
+    if (this.warm?.k !== k) this.warm = { k, rows: {} };
+    for (const r in this.warm.rows) this.warm.rows[r] *= Math.exp(-dt / 1.5);
     for (const x of lit) {
       const m = this.mark(k, x.a);
       if (!m) continue;
       const stroke = !!x.what, a = stroke ? Math.max(0, 1 - x.age / 9000) : (x.over ? 1 - x.over / 12000 : 1) ** 2;
       if (a <= 0) continue;
+      for (const at of [m.l[0], ...m.c]) if (at) for (const w of here.pieces(...at)) this.warm.rows[w.row] = Math.min(1, (this.warm.rows[w.row] ?? 0) + dt * 2);
       const hard = a * (0.35 + 0.65 * x.vel), part = x.over ? 1 : clamp(x.age / Math.max(1, x.n));
       // Who asked for it, for as long as it sounds; and where it was made of what is written elsewhere.
       g.fillStyle = stroke ? c.ink : c.tune;
       for (const at of m.c) upon(at, (X, Y, W, H) => { g.globalAlpha = 0.2 * a; g.fillRect(X, Y, W, H); g.globalAlpha = a; g.fillRect(X, Y + H, W, Math.max(1, size / 12)); });
       for (const at of m.l.slice(1)) upon(at, (X, Y, W, H) => { g.globalAlpha = 0.16 * a; g.fillRect(X, Y, W, H); });
       if (m.l[0]) {
-        const wide_ = m.s ? 0.55 : 1;
+        // (A rule that strikes all the time glows less than one that is waited for.)
+        const id = `${x.p}/${x.what}`, last = this.struck.get(id) ?? { f: x.f - 24000, gap: 24000 };
+        if (x.f > last.f) this.struck.set(id, { f: x.f, gap: Math.min(48000, x.f - last.f) }); else if (x.f < last.f - 48000) this.struck.delete(id);
+        const wide_ = m.s ? 0.16 + 0.5 * clamp(((this.struck.get(id)?.gap ?? 24000) - 6000) / 30000) : 1;
         upon(m.l[0], (X, Y, W, H, d, w) => {
           if (stroke) {
             const grow = calm ? 0 : a * a * x.vel * (/kick|snare|clap/.test(x.what) ? 0.22 : 0.06) * d.wide;
@@ -201,7 +215,7 @@ export class Paper {
     // ---- What each input is ----
     g.textAlign = "center"; g.fillStyle = c.tune;
     for (const { at, text, a } of says.values()) upon(at, (X, Y, W, H, d) => {
-      const small = d.size * 0.6; g.font = `${look.loud} ${small}px ${FACE}`; g.globalAlpha = clamp(a * 1.4);
+      const small = d.size * 0.64; g.font = `${look.loud} ${small}px ${FACE}`; g.globalAlpha = clamp(a * 1.4);
       const wide = g.measureText(text).width + small * 0.5, x = X + W / 2;
       g.fillStyle = c.paper; g.fillRect(x - wide / 2, Y - small * 0.72, wide, small * 0.96); g.fillStyle = c.tune; g.fillText(text, x, Y - small * 0.22);
     });
