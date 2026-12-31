@@ -61,9 +61,10 @@ export function sail({ bars, meter = 4, heat, over = null, lanes, moves = {}, sw
     const to = marks[i + 1]?.[0] ?? bars, [a, b] = [at * meter, to * meter];
     if (!(Number.isInteger(at) && to > at)) throw new RangeError(`the mark "${name}" stands at bar ${at}, the next at ${to}`);
     const hot = piece(heat, at, to);
+    // (All of them are named at the first mark, whoever sounds there: a line's own time begins where it is first named.)
     return {
       name, bars: to - at, heat: hot.reduce((x, y) => x + y, 0) / hot.length, ...(way && { over: way }),
-      ...Object.fromEntries(all.filter(([, line]) => line.events.some((e) => e.at < b && e.at.plus(e.dur) > a))),
+      ...Object.fromEntries(all.filter(([, line]) => !i || line.events.some((e) => e.at < b && e.at.plus(e.dur) > a))),
       sweep: Object.fromEntries(Object.entries(sweeps).map(([who, points]) => [who, piece(points, at, to)])),
       move: Object.fromEntries(Object.entries(moves).map(([who, what]) => [who, Object.fromEntries(Object.entries(what).map(([k, points]) => [k, piece(points, at, to)]))])),
       ...more,
