@@ -33,7 +33,7 @@ const TRACKS = [
   { title: "tidal office", bpm: 138, keys: ["f minor", "e minor"], kit: "dub", plan: 1, one: mouth("deep", -2.5), two: mouth("water", -4), third: ["deep", ["water", "growl"]], room: [3.8, 1.7, 0.65],
     lead: () => epiano({ level: -3, echo: -9 }), pad: () => tonewheels({ level: -11, octave: 3, echo: -14 }), word: ["down"],
     way: () => chords`i7 | i7 | VI7 | iv7`,
-    tune: () => notes`-:3/2 7:1/2 8 5 | 4:3/2 3:1/2 5:2 | -:3/2 8:1/2 10 8 | 7 6:3`,
+    tune: () => notes`-:1/2 5:1/2 7 8:2 | 7:1/2 5:7/2 | -:1/2 5:1/2 7 10:2 | 9:1/2 8:7/2`,
     call: () => notes`1:2*1 -:2 | 1:3/2*3 1:1/2*3 -:2 | 1:2*1 -:2 | 4*2 3*2 -:2`,
     reply: () => notes`-:3 5*2 | -:5/2 8:3/2*3>-7 | -:3 6*2 | -:5/2 5:3/2*1`,
     call2: () => notes`1:2*3 -:2 | 1*2 5*3 -:2 | 1:2*3/2 -:2 | 4:2/3*3 3:2/3*3 1:2/3*3 -:2`,

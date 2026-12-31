@@ -22,7 +22,8 @@ h1 b { color: var(--ink); font-weight: 700; }
 
 main { align-self: center; max-height: 100%; overflow: auto; scrollbar-width: none; font-size: var(--size); line-height: var(--lead); font-weight: var(--weight); letter-spacing: var(--track); font-variant-ligatures: none; }
 main::-webkit-scrollbar { display: none; }
-.line { white-space: pre-wrap; word-break: break-all; padding-left: 2ch; text-indent: -2ch; }
+.line { white-space: pre-wrap; padding-left: 2ch; text-indent: -2ch; }
+.line b { font: inherit; display: inline-block; max-width: 100%; text-indent: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all; }
 .line i { font-style: normal; }
 .line .who { color: var(--ink); }
 .line .soft { color: var(--quiet); }
