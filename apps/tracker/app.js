@@ -38,19 +38,23 @@ function laid(genre, number) {
     });
     return line;
   });
-  const wide = cut.columns.map((name, c) => Math.max(name.length, 3, ...new Set(cut.patterns.flatMap((p) => p.cells.map((r) => r[c].length)))));
+  const wide = cut.columns.map((name, c) => Math.max(name.length, 3, ...cut.patterns.flatMap((p) => p.cells.map((r) => Math.max(...chain(r[c]).map((l) => l.length))))));
   const said = sheet(it).split("\n"), before = said.slice(0, said.findIndex((l) => l.startsWith("pattern[")) + 1);
   return { genre, number, it, said: before, ...cut, starts, total, lines, wide };
 }
 
+/** A cell that says much says it as one writes a chain of calls: one a row, under each other. */
+const chain = (text) => (text.length > 26 ? text.split(/(?=\.(?:rate|open|grit|into|glide|turn)\()/) : [text]);
 const short = (x, n = 2) => x.toFixed(n).replace(/^(-?)0\./, "$1.");
 /** What a cell that is held is at, so many rows in: its curve, its pitch as it slides, its mouth, or how many rows are left of it. */
 function inside(cell, k) {
-  const { calls, name } = cell.said, x = k / cell.rows;
-  for (const what of Object.keys(calls)) if (GESTURES.has(what)) {
+  const { calls, name } = cell.said, x = k / cell.rows, said = chain(cell.text);
+  if (k < said.length) return `  ${said[k]}`;
+  const curves = Object.keys(calls).filter((what) => GESTURES.has(what)).slice(0, 3).map((what) => {
     const p = calls[what].split(",").map((v) => { const [a, b] = v.split("/").map(Number); return b ? a / b : a; }), at = x * (p.length - 1), i = Math.min(Math.floor(at), Math.max(0, p.length - 2));
-    return `  ${what} ${short(p[i] + ((p[i + 1] ?? p[i]) - p[i]) * (at - i))}`;
-  }
+    return `${what} ${short(p[i] + ((p[i + 1] ?? p[i]) - p[i]) * (at - i))}`;
+  });
+  if (curves.length) return `  ${curves.join("  ")}`;
   if (calls.slide) { const a = midiOf(name), b = midiOf(calls.slide); return `  ${Math.round(440 * 2 ** ((a + (b - a) * x - 69) / 12))} Hz`; }
   if (calls.wub) return `  ${short(0.5 - 0.5 * Math.cos(2 * Math.PI * ((turnsOf(calls.wub) * k) / 4)))}`;
   return `  ${cell.rows - k}`;
@@ -154,7 +158,7 @@ function draw() {
       if (!cell) { if (beat) { pen.globalAlpha = 0.3; font(usual); pen.fillText("·", left[i], at); } return; }
       const sounds = row >= cell.row && row < cell.row + cell.rows, begins = cell.row === r;
       const struck = begins && cell.hit; pen.globalAlpha = sounds ? 1 : r < row ? (struck ? 0.55 : 0.38) : struck ? 0.95 : begins ? 0.78 : 0.3; font(sounds || struck ? 800 : usual);
-      pen.fillText(begins ? cell.text : inside(cell, r - cell.row), left[i], at);
+      pen.fillText(begins ? chain(cell.text)[0] : inside(cell, r - cell.row), left[i], at);
       if (cell.rows > 1) { pen.globalAlpha = sounds ? 1 : 0.25; pen.fillRect(left[i] - char, Math.round(at - high / 2) + (begins ? 3 : 0), sounds ? 3 : 1, high - (r === cell.row + cell.rows - 1 ? 3 : 0) - (begins ? 3 : 0)); }
     });
   }
@@ -166,13 +170,13 @@ function draw() {
   list.forEach((c, i) => {
     const cell = now.lines[c][row];
     if (!cell) return;
-    const begins = cell.row === row, long = (cell.text.length + 1.6) * char, p = score?.players.indexOf(playerOf(c)) ?? -1;
+    const begins = cell.row === row, long = (chain(cell.text)[0].length + 1.6) * char, p = score?.players.indexOf(playerOf(c)) ?? -1;
     pen.save(); pen.beginPath(); pen.rect(left[i] - char, middle - tall / 2, (now.wide[c] + gap) * char - 2, tall); pen.clip();
     // What is struck now is cut out of it.
     if (begins && trace) { const gone = still.matches ? 0 : over; pen.fillStyle = back; pen.fillRect(left[i] - char * 0.8, middle - tall / 2 + 3, long, tall - 6); pen.fillStyle = front; if (gone > 0.55 && cell.rows > 1) { pen.fillStyle = front; } }
     else pen.fillStyle = back;
     font(800, px);
-    let said = begins ? cell.text : inside(cell, row - cell.row);
+    let said = begins ? chain(cell.text)[0] : inside(cell, row - cell.row);
     // (A mouth's own word on how far it is open, where there is one.)
     if (!begins && trace && cell.said.calls.wub && p >= 0) { const m = trace.seen[2 * p + 1]; if (m > 0) said = `  ${short(m)}`; }
     pen.fillText(said, left[i], middle + 1);
