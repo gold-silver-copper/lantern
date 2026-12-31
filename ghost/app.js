@@ -216,6 +216,8 @@ function follow({ k, doing, hot }) {
   if ($("play").textContent !== says) { $("play").textContent = says; $("play").ariaLabel = says; }
 }
 
+/** Seconds before the end of what is held that more of it is asked for: a slow telephone needs some of them. */
+const SOON = 20;
 let last = 0;
 function draw(time) {
   requestAnimationFrame(draw);
@@ -224,7 +226,7 @@ function draw(time) {
   const seen = paper.draw({ frame, starts: at.starts, lit: at.heard?.at(frame) ?? [], score: at.score, trace: at.score && host.playing ? host.trace(frame) : null, dt });
   if (seen) follow(seen);
   // (Whoever takes his time has more of it.)
-  if (hand && at.score && !at.next && now(0) > at.score.at.length - 10) { const more = held(at.commits, now(1.2)); if (more.at(-1).bars > at.commits.at(-1).bars + 8) launch(more, { keep: true }); }
+  if (hand && at.score && !at.next && (now(0) > at.score.at.length - 10 || at.score.at.at(-1) - frame < SOON * 48000)) { const more = held(at.commits, now(1.2)); if (more.at(-1).bars > at.commits.at(-1).bars + 8) launch(more, { keep: true }); }
 }
 
 $("files").append(...GENRES.map((genre) => { const a = Object.assign(document.createElement("a"), { href: `#${genre}/1`, textContent: `${genre}.js` }); a.dataset.genre = genre; return a; }));

@@ -95,14 +95,16 @@ try {
   // ---- For as long as he likes ----
   // (A quick song: sixty-four of its bars are over in fifty seconds.)
   await goes(`#${WRITTEN[0]}/1`);
-  await until((s) => s.k >= 1, 30000);
+  const alone = await until((s) => s.k >= 1, 30000);
   await f.run(() => { globalThis.ghost.enter(); });
-  await until((s) => s.typing); await wait(1500);
-  const slow = await state();
+  // (First what the ghost has left standing takes over, on a bar some seconds on. Only then is it typed: or that would be taken for what was typed.)
+  const slow = await until((s) => s.now > alone.now && s.typing, 20000);
   await type("const bpm = 142", "const bpm = 310");
-  const quickly = await until((s) => s.now > slow.now, 20000), end = await f.run(() => globalThis.ghost.at.score.at.at(-1));
-  const longer = await until((s) => s.now > quickly.now, 75000), past = await until((s) => s.frame > end + 48000, 40000);
-  check("he may take longer than any song: what stands there goes on past its sixty-four bars", longer && past && past.typing && past.lost === quickly.lost && !past.ended, `${((past?.frame - end) / 48000).toFixed(1)} s past the end it had`);
+  const quickly = await until((s) => s.now > slow.now && s.log.at(-1).startsWith("you: "), 20000);
+  const end = await f.run(() => { const { at } = globalThis.ghost; return at.score.at.at(-1); }), left = (end - quickly.frame) / 48000;
+  check("what is typed quicker is over sooner, if nobody goes on with it", left > 30 && left < 60, `${left.toFixed(1)} s`);
+  const longer = await until((s) => s.now > quickly.now, 1000 * (left + 5)), past = await until((s) => s.frame > end + 3 * 48000 && s.peak > 0.01, 1000 * (left + 20));
+  check("he may take longer than any song: what stands there goes on past its sixty-four bars, and sounds", longer && past && past.typing && past.lost === quickly.lost && !past.ended, past ? `${((past.frame - end) / 48000).toFixed(1)} s past the end it had, ${past.lost - quickly.lost} frames lost` : `it stands at ${JSON.stringify(await state())}, and its end was ${end}`);
 
   // ---- What he sends ----
   const link = (await state()).hash;
@@ -115,8 +117,8 @@ try {
   check("whoever opens it hears it", got && await f.run(() => globalThis.ghost.at.score.sections[globalThis.ghost.at.shown].name.startsWith("somebody: ") && globalThis.ghost.at.commits[globalThis.ghost.at.shown].text.includes("310")), JSON.stringify(got?.log.slice(0, 5)));
   await f.go(`${site}?other#${WRITTEN[0]}/1/3.bm9uc2Vuc2U`);
   await until((s) => s.score !== undefined); await wait(800); await press("run");
-  const plain = await until((s) => s.frame > 0 && s.now, 30000);
-  check("and what is no text of anybody's is the song as it is", plain && !plain.log.some((x) => x.startsWith("somebody")), plain?.why);
+  const plain = await until((s) => s.frame > 0 && s.now, 30000), own = await f.run(() => { const { at } = globalThis.ghost; return { why: at.song.story(`${at.genre}/${at.n}`).commits.map((c) => c.why), same: at.commits === at.story, heard: at.score?.sections.length }; });
+  check("and what is no text of anybody's is the song as it is", plain && own.same && own.heard === own.why.length && JSON.stringify(plain.log) === JSON.stringify(own.why), `${plain?.log.length} commits, ${own.why.length} of its own`);
 
   // ---- On a telephone, and at every width somebody may have ----
   for (const [wide, high] of [[320, 640], [375, 740], [768, 900], [1280, 800], [1600, 900]]) for (const typing of [false, true]) {
