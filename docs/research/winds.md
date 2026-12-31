@@ -84,6 +84,10 @@ Vibrato is a breath rocking 4 to 6 times a second; a flutter tongue goes up to a
 **A. Tan, 2012, digitised 2026.** [Geometry and measured intonation of 62 historical nays](https://zenodo.org/records/22843268).
 Lengths, bores and holes; no spectra. *Not used:* it says how a ney is tuned, not how it sounds.
 
+**J. Pätynen, 2011.** *A Virtual Symphony Orchestra for Studies on Concert Hall Acoustics* (thesis, Aalto), chapter 7.
+Ensemble realism requires independent player intonation, entry timing, vibrato rates, slow dynamic balance walks, and distinct bore/instrument coloration rather than identical voices.
+*Used:* per-player bore coloration (`turns(..., slot)`), wider onset and vibrato-rate spread, and slow dynamic walk in `wind({ ensemble: true })`.
+
 ## Recordings that came to light
 
 | what | from | for |

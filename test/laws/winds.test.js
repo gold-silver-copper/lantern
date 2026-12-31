@@ -6,6 +6,7 @@ import * as brass from "../../players/brass.js";
 import { notes } from "../../music/index.js";
 import { perform, song } from "../../music/song.js";
 import { Renderer } from "../../engine/render.js";
+import { iaccHi, partialSpread } from "../lab/ensemble.js";
 
 const RATE = 48000;
 /** Each with the lowest and highest note it is asked for. */
@@ -152,4 +153,17 @@ test("a gesture does what it says, and only one of them moves the pitch", () => 
   }
   // (A bag blows as it blows.)
   assert.deepEqual(Object.keys(winds.gaida().can), ["pitch"]);
+});
+
+test("a wind ensemble spreads its partials and decorrelates its sides", () => {
+  for (const [name, make, midi] of [["horn", brass.horn, 60], ["flute", winds.flute, 74]]) {
+    const f0 = 440 * 2 ** ((midi - 69) / 12);
+    const [eL, eR] = sound(make({ ensemble: true }), [[0, 1.8, midi]], 1.9);
+    const [oL] = sound(make(), [[0, 1.8, midi]], 1.9);
+    const eM = Float32Array.from(eL, (v, i) => 0.5 * (v + eR[i]));
+    const [es, os] = [partialSpread(eM, f0, s(0.6), RATE, RATE), partialSpread(oL, f0, s(0.6), RATE, RATE)];
+    assert.ok(es > os * 1.5 && es > 5, `${name}: ensemble spread ${es.toFixed(1)} c vs solo ${os.toFixed(1)} c`);
+    const corr = iaccHi(eL, eR, s(0.5), RATE, RATE);
+    assert.ok(corr < 0.72, `${name}: ensemble iacc>1k ${corr.toFixed(2)}`);
+  }
 });
