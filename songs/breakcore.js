@@ -127,8 +127,8 @@ iron.play(
   [8, 9, flip(10), 11, 0, 1, rise(2)],`]], add: `
 const dig = (root, top = 5) =>
   [[hard(root), 3], [slide(top), 1]]
-const low = sub808({ drive: 2.6, ring: 2.2 })
-  .play(way.flatMap(root => dig(root)))
+const low = sub808({ drive: 1.7, ring: 2.4 })
+  .play([1, 3, 1, 2].flatMap(root => dig(root)))
 
 const tick = (every = 2, r = 3) => (n, bar) =>
   bar % 2 && n > 11 ? roll(r) : n % every === 0
@@ -142,7 +142,7 @@ const shriek = scream("shriek", { octave: 4 })
   .play([[rest, 2], [5, 2], [rest, 4],
          [8, 2, bend(-4)], [rest, 6]])` },
     { bars: 4, why: "the nave breathes in", change: [["heat = 1", "heat = 0.62"]], add: `
-const maw = wobble("growl", { into: "tear" })
+const maw = wobble("growl", { into: "tear", sub: 1 })
   .play([[1, 64]])
   .rate(t => 4 * (1 - t) + 1/4)
   .into(t => t)
@@ -165,7 +165,7 @@ tops.stop()` },
    rise(6), toll(15, 8), toll(15, 8)],`]] },
     { bars: 4, why: "every stone knows the tune", change: [["[[5, 3], [6, 1], [top, 3], [top - 1, 1]]", "[[5, 3/2], [6, 1/2], [8, 2],\n      [top, 3], [top - 1, 1]]"], [".play([[rest, 2], [5, 2], [rest, 4],\n         [8, 2, bend(-4)], [rest, 6]])", ".play(chant(8, -2), chant(6, -3))"]] },
     { bars: 4, why: "up a tone. the roof lifts", change: [["\"f# minor\"", "\"g# minor\""], ["dig(root)", "dig(root, 8)"], ["hat(tick(2, 6))", "hat(tick(1, 6))"]] },
-    { bars: 4, why: "the bass starts running", change: [["[[hard(root), 3], [slide(top), 1]]", "[root, root + 7, root, top,\n   root + 2, root, root + 4, top]\n    .map(n => [n, 1/2])"], ["[0, 0, 2, 2, 6, 6, 10, 10]", "[rise(2), rise(6), rise(10), rise(15)]"]] },
+    { bars: 4, why: "the bass starts running", change: [["[[hard(root), 3], [slide(top), 1]]", "[root, root, root + 2, root,\n   root, root + 1, root, top]\n    .map(n => [n, 1/2])"], ["[0, 0, 2, 2, 6, 6, 10, 10]", "[rise(2), rise(6), rise(10), rise(15)]"]] },
     { bars: 4, why: "unlock the porch", change: [["\"g# minor\"", "\"f# minor\""], ["heat = 1", "heat = 0.55"], ["  [0, 2, toll(6), 10, 0, 1, toll(2, 6), 7],\n  [flip(8), 10, 0, 2, rise(6), toll(2), 7],\n  [rise(2), rise(6), rise(10), rise(15)],\n  [toll(2, 8), toll(2, 8), flip(10), flip(10),\n   rise(6), toll(15, 8), toll(15, 8)],", "  (i, bar) => i + 8 * (bar % 2),"]], add: "tops.stop()\nshriek.stop()\nlow.stop()" },
     { bars: 4, why: "leave the door on the latch", change: [["heat = 0.55", "heat = 0.38"], [".means(\"breathes\")", ".means(\"breathes\")\n  .filter(t => 0.9 - 0.55 * t)"]], add: "iron.stop()\npipes.stop()\nhigh.stop()" },
   ],
@@ -221,8 +221,8 @@ tape1.play(
   [chop(0), 1, flip(10), 11, 0, 1, climb(2)],`]], add: `
 const walk = (root, top = 5) =>
   [[hard(root), 3], [slide(top), 1]]
-const low = reese({ open: 440 })
-  .play(way.flatMap(root => walk(root)))
+const low = reese({ open: 320, sub: 1, level: -5 })
+  .play([1, 0, 1, 4].flatMap(root => walk(root)))
 
 const snap = drums("break")
   .ride(n => n % 2 === 0)
@@ -232,7 +232,7 @@ const snap = drums("break")
 snap.play([0, 1, 2, 3, 4, 5, chop(6), 7])` },
     { bars: 4, why: "no, start from tuesday", change: [[".play(say(8), say(6))\n  .means", ".play(say(10), say(8))\n  .means"], ["snap.play([0, 1, 2, 3, 4, 5, chop(6), 7])", "snap.play([0, 1, chop(2), 3, flip(10), 5, chop(6), 7])"]] },
     { bars: 4, why: "you left your coat on the chair", change: [[".play(say(10), say(8))", ".play(say(8, 7), say(10, 7))"], ["[0, 1, chop(2), 3, 0, 6, chop(6, 6), 7],", "[0, 2, chop(6), 10, 0, 1, chop(2, 6), 7],"]] },
-    { bars: 4, why: "the bass walks under the static", change: [["[[hard(root), 3], [slide(top), 1]]", "[root, root + 7, root, top,\n   root + 2, root, root + 4, top]\n    .map(n => [n, 1/2])"], ["flip(10), 5, chop(6), 7]", "flip(10), 5, climb(6)]"]] },
+    { bars: 4, why: "the bass walks under the static", change: [["[[hard(root), 3], [slide(top), 1]]", "[root, root, root + 2, root,\n   root + 1, root, root + 4, top]\n    .map(n => [n, 1/2])"], ["flip(10), 5, chop(6), 7]", "flip(10), 5, climb(6)]"]] },
     { bars: 4, why: "i kept meaning to drop it off", change: [["heat = 1", "heat = 0.62"], [".play(say(8, 7), say(10, 7))", ".play(say(8), say(6))"], ["  [0, 2, chop(6), 10, 0, 1, chop(2, 6), 7],\n  [chop(0), 1, flip(10), 11, 0, 1, climb(2)],", "  [0, 1, 2, 3, 4, 5, chop(6), 7],\n  [8, 9, 10, 11, 0, 1, 2, chop(2)],"]], add: "snap.stop()" },
     { bars: 8, why: "she finally says the name", change: [["heat = 0.62", "heat = 0.44"]], add: `
 const she = singer("soprano", { octave: 4 })
@@ -261,17 +261,188 @@ const end = bell("glass", { octave: 5 })
   ],
 };
 
-export default genre("breakcore", [PAPER, VESPERS, CUTOFF], {
+
+// Form: drop in bar 1, then pulled back to bare erhu silk before sewing back twice.
+const THREAD = {
+  title: "silk on a razor",
+  code: `
+// silk on a razor
+const bpm = 184
+const key = "e dorian"
+const heat = 1
+const hall = room({ seconds: 3.1, dark: 0.45 })
+const delay = echo({ beats: 3/4, again: 0.42 })
+
+const way = [1, 4, 6, 5]
+const stitch = (end = 6, by = 0) =>
+  up([[5, 3/2], [6, 1/2], [8, 2],
+      [9, 3/2], [8, 1/2], [end, 2]], by)
+const tail = (end = 1, by = 0) =>
+  up([[5, 3/2], [4, 1/2], [3, 1], [5, 1],
+      [2, 3], [end, 1]], by)
+
+const silk = erhu({ octave: 4 })
+  .play(stitch(6), tail(1))
+  .means("sings")
+
+const snip = (at, n = 4) => slice(at, { times: n })
+const spool = drums("wood")
+  .hat(n => n !== 7 && n < 14)
+  .kick([0, 2, 6, 10, 13, 16, 18, 22, 26, 29])
+  .snare([4, 12, 20, 28, 30])
+  .open([7, 13])
+  .record(132)
+spool.play(
+  [0, 1, snip(2), 3, 4, 5, snip(6, 6), 7],
+  [8, 9, 10, 11, 0, 1, snip(2, 8), 7],
+)
+
+const bobbin = (root, top = 5) =>
+  [[hard(root), 3], [slide(top), 1]]
+const low = reese({ open: 340, sub: 1, level: -5 })
+  .play([1, 4, 1, 2].flatMap(root => bobbin(root)))
+`,
+  commits: [
+    { bars: 8, drop: true, why: "the machine already ran away" },
+    { bars: 4, why: "catch the hem", change: [["const snip =", "const flip = at => slice(at, { back: true })\nconst pull = at =>\n  slice(at, { times: 8, climb: 12, long: 2 })\nconst snip ="], ["[8, 9, 10, 11, 0, 1, snip(2, 8), 7],", "[8, 9, flip(10), 11, 0, 1, pull(2)],"]] },
+    { bars: 4, why: "a voice over the bobbin", change: [["[0, 1, snip(2), 3, 4, 5, snip(6, 6), 7],", "[0, 1, 2, 3, snip(4), 5, pull(6)],"]], add: `
+const seam = singer("alto", { octave: 4 })
+  .play(stitch(6, -2), tail(1, -2))
+  .means("aches")` },
+    { bars: 4, why: "pull the plug", change: [["heat = 1", "heat = 0.44"]], add: `
+const bed = strings("cello", { octave: 3 })
+  .play(way.map(root => chord(root)))
+
+spool.stop()
+low.stop()` },
+    { bars: 8, why: "just the silk, and what it tore", change: [[".play(stitch(6), tail(1))", ".play(stitch(8))"]], add: "seam.stop()" },
+    { bars: 4, why: "thread it again, slower", change: [["heat = 0.44", "heat = 0.5"], ["seam.stop()", ""], [".play(stitch(8))", ".play(stitch(6), tail(2))"], ["stitch(6, -2), tail(1, -2)", "stitch(5, -2)"]] },
+    { bars: 2, why: "foot on the pedal", change: [["heat = 0.5", "heat = 0.55"], ["spool.stop()\n", ""], ["  [0, 1, 2, 3, snip(4), 5, pull(6)],\n  [8, 9, flip(10), 11, 0, 1, pull(2)],", "  (i, bar) => i + 8 * (bar % 2),"], ["  (i, bar) => i + 8 * (bar % 2),\n)", "  (i, bar) => i + 8 * (bar % 2),\n).filter(t => 0.25 + 0.55 * t)"]] },
+    { bars: 1, why: "too fast", change: [["  (i, bar) => i + 8 * (bar % 2),", "  [4, 4, 6, 6, 8, 8, 12, 16].map(n => snip(2, n)),"]], add: "bed.stop()" },
+    { bars: 1, why: "snap", add: "spool.stop()\nseam.stop()\nhush(2)" },
+    { bars: 8, drop: true, why: "wrong colour, keep sewing", change: [["heat = 0.55", "heat = 1"], ["low.stop()\nbed.stop()\nspool.stop()\nseam.stop()\nhush(2)", ""], ["\n).filter(t => 0.25 + 0.55 * t)", "\n)"], [".play(stitch(6), tail(2))", ".play(stitch(6), tail(1))"], [".play(stitch(5, -2))", ".play(stitch(6, -2), tail(1, -2))"], ["  [4, 4, 6, 6, 8, 8, 12, 16].map(n => snip(2, n)),", `  [0, 2, snip(6), 10, 0, 1, snip(2, 6), 7],
+  [flip(8), 10, 0, 2, pull(6), snip(2), 7],
+  [0, 0, 2, 2, 6, 6, 10, 10],
+  [snip(2, 8), snip(2, 8), flip(10), flip(10),
+   pull(6), snip(15, 8), snip(15, 8)],`]], add: `
+const stomp = drums("gabber")
+  .kick(n => n % 4 === 0 || n === 14)` },
+    { bars: 4, why: "she takes the upper half", change: [["stitch(6, -2), tail(1, -2)", "stitch(8, -2), tail(2, -2)"], ["[0, 0, 2, 2, 6, 6, 10, 10]", "[0, 1, snip(2), 3, 0, 6, pull(6)]"]] },
+    { bars: 4, why: "no kick. hear the teeth", change: [["[0, 2, snip(6), 10, 0, 1, snip(2, 6), 7],", "[2, 6, 10, 2, 6, 10, 2, 6].map(at => snip(at, 6)),"]], add: "stomp.stop()\nlow.stop()" },
+    { bars: 4, why: "back in, double stitch", change: [["stomp.stop()\nlow.stop()", ""], ["[[hard(root), 3], [slide(top), 1]]", "[root, root, root + 2, root,\n   root + 1, root, root + 4, top]\n    .map(n => [n, 1/2])"]] },
+    { bars: 8, why: "hold the sleeve to the window", change: [["heat = 1", "heat = 0.42"], [".play(stitch(6), tail(1))", ".play(stitch(5))"], [".play(stitch(8, -2), tail(2, -2))", ".play(tail(1, -2))"]], add: "spool.stop()\nstomp.stop()\nlow.stop()" },
+    { bars: 4, why: "check the seam in the light", change: [["heat = 0.42", "heat = 0.46"], ["way.map(root => chord(root))", "stitch(6, -2), tail(1, -2)"]] },
+    { bars: 2, why: "bobbins clatter", change: [["heat = 0.46", "heat = 0.5"], ["spool.stop()\n", ""], ["  [2, 6, 10, 2, 6, 10, 2, 6].map(at => snip(at, 6)),\n  [flip(8), 10, 0, 2, pull(6), snip(2), 7],\n  [0, 1, snip(2), 3, 0, 6, pull(6)],\n  [snip(2, 8), snip(2, 8), flip(10), flip(10),\n   pull(6), snip(15, 8), snip(15, 8)],", "  [0, 1, 0, 1, 0, 1, snip(2), snip(2)],"], ["  [0, 1, 0, 1, 0, 1, snip(2), snip(2)],\n)", "  [0, 1, 0, 1, 0, 1, snip(2), snip(2)],\n).filter(t => 0.3 + 0.5 * t)"]], add: "seam.stop()" },
+    { bars: 1, why: "catch it", change: [["  [0, 1, 0, 1, 0, 1, snip(2), snip(2)],", "  [4, 4, 6, 6, 8, 8, 12, 16].map(n => snip(2, n)),"]], add: "bed.stop()" },
+    { bars: 1, why: "fingers out", add: "spool.stop()\nhush(3)" },
+    { bars: 8, drop: true, why: "straight down the back", change: [["heat = 0.5", "heat = 1"], ["stomp.stop()\nlow.stop()\nseam.stop()\nbed.stop()\nspool.stop()\nhush(3)", ""], ["\n).filter(t => 0.3 + 0.5 * t)", "\n)"], [".play(stitch(5))", ".play(stitch(6), tail(1))"], [".play(tail(1, -2))", ".play(stitch(8, -2), tail(2, -2))"], ["n % 4 === 0 || n === 14", "n % 2 === 0"], ["  [4, 4, 6, 6, 8, 8, 12, 16].map(n => snip(2, n)),", `  [pull(2), pull(6), pull(10), pull(15)],
+  [flip(8), 10, 0, 2, pull(6), snip(2), 7],
+  [0, 2, snip(6), 10, 0, 1, snip(2, 6), 7],
+  [snip(2, 8), snip(2, 8), flip(10), flip(10),
+   pull(6), snip(15, 8), snip(15, 8)],`]] },
+    { bars: 4, why: "cut on the bias", change: [["[8, 2],", "[10, 2],"]] },
+    { bars: 4, why: "up a tone, before it frays", change: [["\"e dorian\"", "\"f# dorian\""], ["bobbin(root)", "bobbin(root, 7)"]] },
+    { bars: 4, why: "tie it off", change: [["\"f# dorian\"", "\"e dorian\""], ["heat = 1", "heat = 0.58"], ["  [pull(2), pull(6), pull(10), pull(15)],\n  [flip(8), 10, 0, 2, pull(6), snip(2), 7],\n  [0, 2, snip(6), 10, 0, 1, snip(2, 6), 7],\n  [snip(2, 8), snip(2, 8), flip(10), flip(10),\n   pull(6), snip(15, 8), snip(15, 8)],", "  (i, bar) => i + 8 * (bar % 2),"]], add: "stomp.stop()\nlow.stop()" },
+    { bars: 4, why: "fits well enough in the dark", change: [["heat = 0.58", "heat = 0.38"], [".means(\"sings\")", ".means(\"sings\")\n  .filter(t => 0.9 - 0.55 * t)"]], add: "spool.stop()\nseam.stop()\nbed.stop()" },
+  ],
+};
+
+// Form: speed-shift nocturne — 144 bpm empty bridge violently accelerated to 196 bpm mid-span, then snapped back.
+const WIRE = {
+  title: "crossing the bridge at four",
+  code: `
+// crossing the bridge at four
+const bpm = 144
+const key = "g harmonic"
+const heat = 0.44
+const hall = room({ seconds: 4.6, dark: 0.52 })
+const delay = echo({ beats: 3/4, again: 0.5 })
+
+const way = [1, 4, 5, 1]
+const span = (peak = 8, by = 0) =>
+  up([[5, 3], [6, 1], [peak, 3], [peak - 1, 1]], by)
+const sway = (end = 1, by = 0) =>
+  up([[5, 2], [4, 1], [3, 1], [end, 4]], by)
+
+const cable = theremin({ octave: 4 })
+  .play(span(8), sway(2))
+  .means("aches")
+
+const deck1 = drums("press")
+  .hat(n => n % 2 === 0)
+  .kick([0, 3, 6, 10, 16, 18, 22, 25])
+  .snare([4, 12, 20, 28, 30])
+  .record(136)
+deck1.play((i, bar) => i + 8 * (bar % 2))
+  .filter(0.35)
+deck1.stop()
+`,
+  commits: [
+    { bars: 4, why: "nobody on the footpath" },
+    { bars: 4, why: "the wind finds the seventh cable", change: [["heat = 0.44", "heat = 0.5"]], add: `
+const walker = singer("tenor", { octave: 3 })
+  .play(span(8), sway(1))
+  .means("sings")` },
+    { bars: 4, why: "a lorry starts up the ramp", change: [["heat = 0.5", "heat = 0.62"], ["deck1.stop()\n", ""], [".filter(0.35)", ".filter(t => 0.3 + 0.45 * t)"], ["deck1.play((i, bar) => i + 8 * (bar % 2))", `const half = at => slice(at, { slow: 2, long: 2 })
+deck1.play(
+  [0, 1, 2, 3].map(at => half(at)),
+  [4, 5, 6, 7].map(at => half(at)),
+)`]], add: `
+const pier = (root, top = 5) =>
+  [[hard(root), 3], [slide(top), 1]]
+const low = sub808({ drive: 1.7, ring: 2.4 })
+  .play([1, 1, 0, 1].flatMap(root => pier(root)))` },
+    { bars: 2, why: "deck plates jump", change: [["bpm = 144", "bpm = 172"], ["heat = 0.62", "heat = 0.72"], ["const half =", "const plate = (at, n = 4) => slice(at, { times: n })\nconst half ="], ["  [0, 1, 2, 3].map(at => half(at)),\n  [4, 5, 6, 7].map(at => half(at)),", "  [0, 1, 2, 3, 4, 5, plate(6), 7],\n  [8, 9, 10, 11, 0, 1, plate(2), 7],"]] },
+    { bars: 1, why: "mid-span", change: [["bpm = 172", "bpm = 196"], ["  [0, 1, 2, 3, 4, 5, plate(6), 7],\n  [8, 9, 10, 11, 0, 1, plate(2), 7],", "  [4, 4, 6, 6, 8, 8, 12, 16].map(n => plate(2, n)),"]], add: "walker.stop()" },
+    { bars: 1, why: "do not look down", add: "deck1.stop()\nlow.stop()\ncable.stop()\nhush(2)" },
+    { bars: 8, drop: true, why: "eighteen wheels at four a.m.", change: [["heat = 0.72", "heat = 1"], ["walker.stop()\ndeck1.stop()\nlow.stop()\ncable.stop()\nhush(2)", ""], ["\n  .filter(t => 0.3 + 0.45 * t)", ""], ["const plate =", "const flip = at => slice(at, { back: true })\nconst jump = at =>\n  slice(at, { times: 8, climb: 12, long: 2 })\nconst plate ="], ["  [4, 4, 6, 6, 8, 8, 12, 16].map(n => plate(2, n)),", `  [0, 1, plate(2), 3, 0, 6, plate(6, 6), 7],
+  [flip(8), 10, 0, 2, jump(6), plate(2), 7],
+  [0, 0, 2, 2, 6, 6, 10, 10],
+  [plate(2, 8), plate(2, 8), flip(10), flip(10),
+   jump(6), plate(15, 8), plate(15, 8)],`]], add: `
+const stomp = drums("gabber")
+  .kick(n => n % 4 === 0 || n === 14)
+const bow = strings("violin", { octave: 4 })
+  .play(way.map(root => chord(root)))` },
+    { bars: 4, why: "cables sing a fourth higher", change: [[".play(span(8), sway(2))", ".play(span(8, 3), sway(2, 3))"], ["[0, 0, 2, 2, 6, 6, 10, 10]", "[0, 1, plate(2), 3, 0, 6, jump(6)]"]] },
+    { bars: 4, why: "something under the piers", change: [["[0, 1, plate(2), 3, 0, 6, plate(6, 6), 7],", "[0, 2, plate(6), 10, 0, 1, plate(2, 6), 7],"]], add: `
+const river = scream("growl", { octave: 2 })
+  .play(pier(1, 0), [rest, 4],
+        pier(5, 4), [rest, 4])` },
+    { bars: 4, why: "no kick. only the wind in the steel", change: [["[0, 2, plate(6), 10, 0, 1, plate(2, 6), 7],", "[2, 6, 10, 2, 6, 10, 2, 6].map(at => plate(at, 6)),"]], add: "stomp.stop()\nlow.stop()" },
+    { bars: 4, why: "brake lights", change: [["heat = 1", "heat = 0.66"], ["[0, 1, plate(2), 3, 0, 6, jump(6)]", "[0, 1, 2, 3, 4, 5, plate(6), 7]"]], add: "river.stop()" },
+    { bars: 8, why: "the wind drops in the middle of the river", change: [["bpm = 196", "bpm = 144"], ["heat = 0.66", "heat = 0.4"], [".play(span(8, 3), sway(2, 3))", ".play(span(8), sway(1))"]], add: "deck1.stop()\nbow.stop()" },
+    { bars: 4, why: "he hums to keep step", change: [["heat = 0.4", "heat = 0.44"], [".play(span(8), sway(1))\n  .means(\"sings\")", ".play(span(6), sway(1))\n  .means(\"sings\")"]], add: "cable.stop()" },
+    { bars: 2, why: "convoy behind him", change: [["bpm = 144", "bpm = 168"], ["heat = 0.44", "heat = 0.54"], ["deck1.stop()\n", ""], ["  [2, 6, 10, 2, 6, 10, 2, 6].map(at => plate(at, 6)),\n  [flip(8), 10, 0, 2, jump(6), plate(2), 7],\n  [0, 1, 2, 3, 4, 5, plate(6), 7],\n  [plate(2, 8), plate(2, 8), flip(10), flip(10),\n   jump(6), plate(15, 8), plate(15, 8)],", "  [0, 1, 0, 1, 0, 1, plate(2), plate(2)],"], ["  [0, 1, 0, 1, 0, 1, plate(2), plate(2)],\n)", "  [0, 1, 0, 1, 0, 1, plate(2), plate(2)],\n).filter(t => 0.25 + 0.5 * t)"]] },
+    { bars: 1, why: "run", change: [["bpm = 168", "bpm = 196"], ["  [0, 1, 0, 1, 0, 1, plate(2), plate(2)],", "  [4, 4, 6, 6, 8, 8, 12, 16].map(n => plate(2, n)),"]], add: "walker.stop()" },
+    { bars: 1, why: "hold the rail", add: "deck1.stop()\nhush(3)" },
+    { bars: 8, drop: true, why: "the whole span sways", change: [["heat = 0.54", "heat = 1"], ["stomp.stop()\nlow.stop()\nriver.stop()\nbow.stop()\ncable.stop()\nwalker.stop()\ndeck1.stop()\nhush(3)", ""], ["\n).filter(t => 0.25 + 0.5 * t)", "\n)"], [".play(span(8), sway(1))", ".play(span(8, 3), sway(1, 3))"], [".play(span(6), sway(1))", ".play(span(8), sway(1))"], ["n % 4 === 0 || n === 14", "n % 2 === 0"], ["  [4, 4, 6, 6, 8, 8, 12, 16].map(n => plate(2, n)),", `  [jump(2), jump(6), jump(10), jump(15)],
+  [flip(8), 10, 0, 2, jump(6), plate(2), 7],
+  [0, 2, plate(6), 10, 0, 1, plate(2, 6), 7],
+  [plate(2, 8), plate(2, 8), flip(10), flip(10),
+   jump(6), plate(15, 8), plate(15, 8)],`]] },
+    { bars: 4, why: "the cables lean on the raised seventh", change: [["[[5, 3], [6, 1], [peak, 3], [peak - 1, 1]]", "[[5, 3/2], [7, 1/2], [6, 2],\n      [peak, 3], [peak - 1, 1]]"]] },
+    { bars: 4, why: "horn from the barge below", change: [["[[hard(root), 3], [slide(top), 1]]", "[root, root, root + 2, root,\n   root + 3, root, root + 2, top]\n    .map(n => [n, 1/2])"]] },
+    { bars: 4, why: "far shore", change: [["heat = 1", "heat = 0.62"], ["  [jump(2), jump(6), jump(10), jump(15)],\n  [flip(8), 10, 0, 2, jump(6), plate(2), 7],\n  [0, 2, plate(6), 10, 0, 1, plate(2, 6), 7],\n  [plate(2, 8), plate(2, 8), flip(10), flip(10),\n   jump(6), plate(15, 8), plate(15, 8)],", "  (i, bar) => i + 8 * (bar % 2),"]], add: "river.stop()\nstomp.stop()" },
+    { bars: 4, why: "off the iron", change: [["bpm = 196", "bpm = 144"], ["heat = 0.62", "heat = 0.44"], [".play(span(8, 3), sway(1, 3))", ".play(span(8), sway(1))"]], add: "deck1.stop()\nlow.stop()\nbow.stop()" },
+    { bars: 4, why: "concrete again", change: [["heat = 0.44", "heat = 0.36"], [".means(\"aches\")", ".means(\"aches\")\n  .filter(t => 0.9 - 0.55 * t)"]], add: "walker.stop()" },
+  ],
+};
+
+export default genre("breakcore", [PAPER, VESPERS, CUTOFF, THREAD, WIRE], {
   master: { loud: 0.8, top: 0 },
   house: {
     drums: { level: -2.5, press: 0.4, room: -60 }, "drums gabber": { level: -8, press: 0, room: -60 },
     "drums heavy": { level: -3, press: 0.4, room: -60 }, "drums studio": { level: -2.5, press: 0.35, room: -60 },
-    "drums tight": { level: -5, press: 0.25, room: -60 },
-    reese: { level: -7, duck: 0.4 }, sub808: { level: -6, duck: 0.4 }, wobble: { level: -6, duck: 0.45 },
+    "drums tight": { level: -5, press: 0.25, room: -60 }, "drums wood": { level: -3, press: 0.35, room: -60 },
+    "drums press": { level: -3, press: 0.4, room: -60 },
+    reese: { level: -7, duck: 0.4 }, sub808: { level: -4, duck: 0.4 }, wobble: { level: -6, duck: 0.45 },
     piano: { level: -2, room: -13, echo: -20, duck: 0.15 }, haze: { level: -10, room: -9, duck: 0.4 },
     "voice ah": { level: -6, room: -8, echo: -12, duck: 0.15 }, singer: { level: -5, room: -8, echo: -16, duck: 0.2 },
     choir: { level: -8, room: -7, duck: 0.3 }, witch: { level: -4, room: -8, echo: -12, duck: 0.15 },
     scream: { level: -8, room: -12, echo: -14, duck: 0.2 }, organ: { level: -10, room: -9, duck: 0.35 },
     cello: { level: -4, room: -8, duck: 0.15 }, bell: { level: -2, room: -12, echo: -14 },
+    erhu: { level: -3, room: -7, echo: -12, duck: 0.1 }, strings: { level: -6, room: -9, duck: 0.2 },
+    theremin: { level: -4, room: -7, echo: -11, duck: 0.15 },
   },
 });
