@@ -121,7 +121,7 @@ export default function trap(rand) {
       piano(light), bell("glass", light), pluck({ ...light, bright: 0.32 }), flute(light)][take],
     answer: voice("oh", { level: -6, room: -10, echo: -12 }),
     kit: drums(rand.pick("machine", "wide", "tight"), { level: -2, press: 0.48 }),
-    hats: drums("dusty", { level: -6, room: -24 }),
+    hats: take === 3 || take === 5 ? drums("dusty", { level: -6, room: -24 }) : drums("tight", { level: -3.5, press: 0.25, room: -24 }),
     low: sub808({ level: -3, drive: rand.between(2.6, 4.4), grit: 1.12, ring: 2.8, glide: 0.09, duck: { by: "kick", under: 120, much: 0.45 } }),
     mist: haze("dark", { level: -13, room: -9, octave: 3 }),
     adlib: shout(["hey", "go"], { level: -7, echo: -8 }),
