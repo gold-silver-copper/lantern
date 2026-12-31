@@ -156,7 +156,7 @@ export function track(rand) {
   const about = {
     title: t.title, kind: "trap", bpm: t.bpm + (again ? rand.int(-4, 4) : 0), key: t.keys[again % 2], swing: t.kit === "dusty" ? 0.55 : 0.5,
     players: {
-      kick: drums(t.kit, { level: -2.5, press: 0.45 }), clap: drums(t.kit, { level: -3, press: 0.45, room: -19 }), hats: drums(t.kit, { level: -8, room: -24, pan: 0.12 }), perc: drums(t.kit, { level: -9, room: -15, pan: -0.3 }),
+      kick: drums(t.kit, { level: -2.5, press: 0.45 }), clap: drums(t.kit, { level: -3, press: 0.45, room: -19 }), hats: drums(t.kit === "machine" ? "machine" : "tight", { level: -8, room: -24, pan: 0.12 }), perc: drums(t.kit, { level: -9, room: -15, pan: -0.3 }),
       low: sub808({ level: -4, drive: t.drive, ring: t.ring, grit: 1.15, glide: 0.08, duck: { by: "kick", under: 120, much: 0.4 } }), hook: t.lead(), answer: t.second(), bed: t.pad(),
       shout: shout(t.words, { level: -9, echo: -9, room: -14 }), air: sweeps({ level: -8 }),
     },

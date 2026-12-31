@@ -8,7 +8,7 @@
 //     step("again", 8, 1, { kick: ON, gap: GONE }),                                     // and comes back; one is deleted
 //   ])
 //
-// `way` are the chords all others stand over, `gap` the beats of silence a step ends with. A line may name another, `({ hook }) => hook.octave(1)`; if it names itself, that is what it was before.
+// `way` are the chords all others stand over, a line nobody plays (a tape) is there for others to name, `gap` the beats of silence a step ends with. A line may name another, `({ hook }) => hook.octave(1)`; if it names itself, that is what it was before.
 import { join, song } from "../../music/index.js";
 
 export const OFF = Symbol("off"), ON = Symbol("on"), GONE = Symbol("gone");
@@ -54,7 +54,7 @@ export const play = ({ about, states }) => song(about, function* () {
     for (const { who, off } of lines) {
       if (off) continue;
       const x = said(who);
-      if (who === "way") section.over = x; else if (x.line) { section[who] = x.line; sweep[who] = x.sweep; } else section[who] = x;
+      if (who === "way") section.over = x; else if (who !== "gap" && !(who in about.players)) continue; else if (x.line) { section[who] = x.line; sweep[who] = x.sweep; } else section[who] = x;
     }
     yield { ...section, sweep };
   }
