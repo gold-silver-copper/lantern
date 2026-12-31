@@ -207,7 +207,8 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     else if (e.chord) {
       const who = names[p], oct = octave + (e.oct ?? 0);
       const turns = e.turns ?? under(e.at)?.turns, raw = e.chord.map((d) => pitch(key, d, oct, turns));
-      const v = voiced(raw, before[who], 12 * (oct + 1) + 6);
+      // (One that is written note for note sounds as it is written: a low fifth would fall an octave too deep.)
+      const v = e.spelt ? raw : voiced(raw, before[who], 12 * (oct + 1) + 6);
       before[who] = v;
       for (const midi of v) events.push({ ...common, midi: tune(midi, key) });
     } else {

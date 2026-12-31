@@ -79,6 +79,15 @@ test("a line that a commit leaves alone goes on through it, and what is changed 
   assert.deepEqual(events.filter((e) => e.p === 1).map((e) => e.midi % 12), [9, 11, 0, 2, 9, 11, 0, 4, 9, 11, 0, 4]);
 });
 
+test("a chord written note for note sounds as it is written, and one that is only named lies near the one before", () => {
+  const heard = (line) => { const text = `const bpm = 120\nconst key = "e minor"\nconst x = organ("flute", { octave: 2 }).play(${line})`, { events } = perform(write(told("x", { title: "x", commits: [{ bars: 2, bar: 0, why: "one", text }] }, { master: {}, house: {} }), "x/1")); return [...new Set(events.map((e) => e.f))].map((f) => events.filter((e) => e.f === f).map((e) => e.midi)); };
+  assert.deepEqual(heard("[[[1, 5, 8], 4], [[6, 10, 13], 4]]"), [[40, 47, 52], [48, 55, 60]]);
+  assert.deepEqual(heard("up([[[1, 5, 8], 4]], 5), [[[1, 5, 8], 4]].map(([n, beats]) => [n, beats])"), [[48, 55, 60], [40, 47, 52]]);
+  const named = heard("[1, 6].map(n => chord(n))"), low = named.map((c) => c.reduce((a, b) => a + b) / 3);
+  assert.ok(Math.abs(low[0] - low[1]) < 4, JSON.stringify(named));
+  assert.deepEqual(heard("up([chord(1), chord(6)], 0)"), named);
+});
+
 test("a visitor's hand: the ghost waits, what was written is heard, and he goes on where he was on the bar he would have", () => {
   const story = [0, 4, 8, 12].map((bar, i) => ({ bar, bars: 4, why: `w${i}`, text: `// ${i}` })), wait = held(story, 6);
   assert.deepEqual(wait.map((c) => [c.bar, c.bars]), [[0, 4], [4, 66]]);
