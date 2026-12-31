@@ -48,6 +48,10 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
       if (r.type === "exception") throw new Error(r.exceptionDetails.text);
       return r.result.type === "string" ? JSON.parse(r.result.value) : undefined;
     },
+    /** The mouse goes there and is pressed, as by a hand. */
+    click: (x, y) => send("input.performActions", { context, actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [{ type: "pointerMove", x: Math.round(x), y: Math.round(y) }, { type: "pointerDown", button: 0 }, { type: "pause", duration: 40 }, { type: "pointerUp", button: 0 }] }] }),
+    /** A key is pressed and let go (`" "`, `"n"`). */
+    key: (value) => send("input.performActions", { context, actions: [{ type: "key", id: "keys", actions: [{ type: "keyDown", value }, { type: "pause", duration: 40 }, { type: "keyUp", value }] }] }),
     /** Has a function run in each page before anything of its own, until what this gives is called. */
     async first(f) {
       const { script } = await send("script.addPreloadScript", { functionDeclaration: String(f) });
