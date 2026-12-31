@@ -173,7 +173,9 @@ function court(east, dark, wild) {
     lute: lute({ ...near, pan: -0.2 }), oud: oud({ ...near, pan: -0.12 }), harp: harp({ ...near, pan: 0.22 }),
     keys: harpsichord({ ...near, pan: -0.18 }), viol: viola({ ...near, pan: -0.08 }),
     recorder: recorder(wind), ney: ney(wind),
-    choir: choir({ parts: ["alto", "soprano"], singers: 3, octave: 4, level: -1, vowel: east ? "a" : "e", room: -7 }),
+    // A held vowel rings much harder on some pitches. Press the voices alone,
+    // before the fader and the gallery, so the quieter syllables still carry.
+    choir: choir({ parts: ["alto", "soprano"], singers: 3, octave: 4, press: 1, level: -2.5, vowel: east ? "a" : "e", room: -7 }),
     mist: pad({ open: shade(dark, 1900, 520), attack: 1.3, release: 0.8, level: -15, room: -8 }),
     sub: sub808({ octave: 1, level: -12, ring: 3.5, drive: shade(wild, 1, 2.8), grit: 0.14, cut: 28, duck: 0.45 }),
     heart: drums("hand", { level: -7, room: -14 }),
@@ -245,7 +247,11 @@ export default function emberCourt(rand, mood) {
     master: { loud: 0.2, top: -2 },
   }, () => sail({
     bars, meter, heat, over: way, lanes,
-    moves: { organ: { room: [[0, -16], [silence, -6], [peak, -13], [bars, -4]] }, choir: { level: [[peak, 1], [fall, -3]] }, echo: { level: [[0, -3], [silence, -15], [peak, -6], [bars, -1]] } },
+    moves: {
+      organ: { level: [[silence, -10], [peak, -13], [fall, -10]], room: [[0, -16], [silence, -6], [peak, -13], [bars, -4]] },
+      choir: { level: [[peak, -2.5], [peak + 1, -2], [fall, -3.5]] },
+      echo: { level: [[0, -3], [silence, -15], [peak, -6], [bars, -1]] },
+    },
     sweeps: { mist: [[0, 0.35], [peak, 1], [bars, 0.32]] },
     marks: [[0, "the empty chair"], [period, "a second witness"], [silence, "the missing bar"], [peak, "the court stands"], [fall, "the gates close"], [end, "one coal"]],
   }));
