@@ -46,7 +46,8 @@ function drawn(voice, line, curves) {
 export function genre(kind, programs, { master = {}, house = {} } = {}) {
   const story = (seed) => {
     const n = Math.max(1, Number(/\d+/.exec(String(seed).split("/").at(-1))?.[0] ?? 1)) - 1, it = programs[n % programs.length], fork = Math.floor(n / programs.length);
-    const commits = history(forked(it.code, fork), it.commits).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") }));
+    // (Forked is what the changes have made: they are written for the keys that stand in the program.)
+    const commits = history(it.code, it.commits).map((c) => ({ ...c, text: forked(c.text, fork) })).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") }));
     return { title: it.title + (fork ? `, fork ${fork}` : ""), commits };
   };
   const play = (rand) => told(kind, story(rand.seed), { master, house });

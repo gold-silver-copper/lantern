@@ -85,7 +85,7 @@ const span = (text) => Object.assign(document.createElement("span"), { textConte
 async function seek(i) {
   if (mute === null) await sound();
   const bar = at.commits[i].bar, own = at.story;
-  if (hand) { const { story, k, taken } = hand; leave(); launch(resumed(at.commits, now(1.2), own, k, taken()), { bar }); }
+  if (hand) { const { k } = hand, what = taken(); leave(); launch(resumed(at.commits, now(1.2), own, k, what), { bar }); }
   else launch(at.commits, { bar });
 }
 async function sound() {
@@ -110,8 +110,7 @@ async function enter(x = null, y = null) {
   if (!at.score || hand) return;
   const bar = now(1.4), k = which(at.commits, bar), base = at.commits[k], spot = x === null ? null : paper.spot(x, y);
   // (After a commit of a visitor's the ghost is still where he was before it.)
-  hand = { sealed: 0, k: Math.max(0, at.story.findIndex((c) => c.hash === (at.commits.slice(0, k + 1).findLast((c) => !c.by) ?? base).hash)), base: base.text, said: base.text, work: ++works, message: "", slip: null, commits: [] };
-  hand.taken = ((own) => () => own.commits.at(-1) ?? "")(hand);
+  hand = { k: Math.max(0, at.story.findIndex((c) => c.hash === (at.commits.slice(0, k + 1).findLast((c) => !c.by) ?? base).hash)), base: base.text, said: base.text, work: ++works, first: works, slip: null };
   document.body.classList.add("mine"); $("why").hidden = true; mine.hidden = false; mine.value = ""; mine.placeholder = "…"; $("edit").textContent = "revert";
   typed.hidden = false; typed.value = base.text;
   const pad = Math.max(paper.edge, paper.edge - paper.top);
@@ -130,8 +129,9 @@ const scrolled = () => { if (hand) paper.mine = { ...paper.mine, text: typed.val
 function commit() {
   if (!hand || typed.value === hand.said) return;
   hand.said = typed.value;
-  const bar = now(1.2), why = hand.message || `you: ${touched(hand.base, typed.value)}`;
-  if (hand.commits.length < hand.sealed + 1 || !hand.commits.length) hand.commits.push(why); else hand.commits[hand.commits.length - 1] = why;
+  // (What is heard already need not be begun again.)
+  if (!at.next && typed.value === at.commits.at(-1).text) return;
+  const bar = now(1.2), why = `you: ${touched(hand.base, typed.value)}`;
   mine.placeholder = why;
   launch(written(at.commits, bar, { text: typed.value, why, work: hand.work, hash: hashed(typed.value, bar) }), { keep: true });
 }
@@ -143,8 +143,7 @@ function named() {
   if (!said) { typed.focus(); return; }
   commit();
   for (const all of [at.commits, at.next ?? []]) for (const c of all) if (c.work === hand.work) c.why = said;
-  if (hand.commits.length) hand.commits[hand.commits.length - 1] = said;
-  hand.sealed = hand.commits.length; hand.work = ++works; hand.base = typed.value;
+  hand.work = ++works; hand.base = typed.value;
   mine.value = ""; mine.placeholder = "…"; log(); at.shown = -1; typed.focus();
 }
 /** The song has nobody who goes on with it: what stands there, once more from its first bar. */
@@ -155,8 +154,10 @@ function leave() {
   document.body.classList.remove("mine", "slip"); $("git").textContent = "git commit -m"; clearTimeout(waits);
   document.querySelector("meta[name=viewport]").content = "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content";
 }
+/** What of his has been heard, by the name of the last of it. */
+const taken = () => at.commits.findLast((c) => c.by && c.work >= hand.first)?.why ?? "";
 /** And the ghost goes on where he was. */
-function release() { if (!hand) return; const { k, taken } = hand, what = taken(), bar = now(1.2); leave(); launch(resumed(at.commits, bar, at.story, k, what), { keep: true }); }
+function release() { if (!hand) return; const { k } = hand, what = taken(), bar = now(1.2); leave(); launch(resumed(at.commits, bar, at.story, k, what), { keep: true }); }
 function slip() { document.body.classList.toggle("slip", !!hand?.slip); $("git").textContent = hand?.slip ? `${hand.slip.row ? `${hand.slip.row}: ` : ""}${hand.slip.says}` : "git commit -m"; scrolled(); }
 let waits = 0;
 typed.addEventListener("input", () => { if (hand.slip) { hand.slip = null; slip(); } scrolled(); clearTimeout(waits); waits = setTimeout(commit, 700); });
@@ -198,10 +199,10 @@ function follow({ k, doing, hot }) {
 }
 
 let last = 0;
-function draw(now) {
+function draw(time) {
   requestAnimationFrame(draw);
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  const frame = !at.score ? 0 : mute !== null ? clock.still ?? (now - clock.from) * 48 : host.frame;
+  const dt = Math.min(0.1, (time - last) / 1000); last = time;
+  const frame = !at.score ? 0 : mute !== null ? clock.still ?? (time - clock.from) * 48 : host.frame;
   const seen = paper.draw({ frame, starts: at.starts, lit: at.heard?.at(frame) ?? [], score: at.score, trace: at.score && host.playing ? host.trace(frame) : null, dt });
   if (seen) follow(seen);
   // (Whoever takes his time has more of it.)
