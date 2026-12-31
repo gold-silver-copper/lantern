@@ -120,7 +120,7 @@ export const CHARACTERS = [
   // It begins with one stone. Every breath of it is longer than the one before.
   { name: "landslide", kind: "rubble", bpm: [145, 148], kit: "heavy", keys: ["minor"], roots: "1 4 6 1 7 1",
     throats: [growl("grind"), growl("hollow", 1), growl("horn")], maw: ["growl", 2, ["hollow", "grind"]], manner: { roar: 5, spit: 1, hole: 1 },
-    bed: monks({ octave: 2, level: -10 }), space: { room: [3.2, 1.7, 0.55, -10], wall: [2.4, 1.7, 0.45, -9], dub: [3 / 2, 0.55, 0.6] },
+    bed: monks({ octave: 3, level: -10 }), space: { room: [3.2, 1.7, 0.55, -10], wall: [2.4, 1.7, 0.45, -9], dub: [3 / 2, 0.55, 0.6] },
     route: "climb7 breath16 hole2 drop10 calm9 climb5 turn14 drop13 fall7",
     cry: notes`^1:4/3*3/2 ^3:2/3@bite ^5:8/3*3 ^4:2/3@bite ^1:5/3*3`, kick: "X--x--x--------- X--------------- X------x------x-", hat: "x-xox-xo-x",
     tune: strings("cello", { level: -2, octave: 3, players: 4 }), breath: { turn: [1, 0.4, -0.2, -1], grit: [0, 0.9, 0.2, 1, -0.4], open: [0.7, 0, -0.5, 0.4] }, takes: [
