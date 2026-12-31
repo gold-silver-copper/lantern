@@ -743,5 +743,10 @@ export default function baroque(rand) {
   const { plan, ...made } = KINDS[kind](rand, key);
   // (A concerto's band is meant to go along with itself.)
   const said = kind === "concerto" ? plan : reheard(plan, made.players, made.meter ?? 4);
+  // A lone subject or a last half-air is farther away. A plucked key barely softens with the hand.
+  const back = { invention: 4, fugue: 2, air: 2 }[kind];
+  if (back) for (const scene of said) if (scene.heat <= 0.4) {
+    scene.move = Object.fromEntries(Object.entries(made.players).filter(([who]) => scene[who]).map(([who, p]) => [who, { level: p.level - back, room: p.room + back / 2 }]));
+  }
   return song({ kind, key, ...made }, function* () { yield* said; });
 }
