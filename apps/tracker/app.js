@@ -137,7 +137,7 @@ function draw() {
   let x = 20 + char * 5;
   for (const c of list) { left.push(x); x += (now.wide[c] + gap) * char; }
   // (The row that never moves is hit by the snare.)
-  const hit = !still.matches && over < 0.7 && host.now?.score === score && list.some((c) => ["snare", "hands"].includes(now.columns[c]) && /^(snare|clap)\(1|^(snare|clap)\(\.[7-9]/.test(now.lines[c][row]?.text ?? "")), jolt = hit ? Math.round((1 - over / 0.7) * high * 0.24) : 0;
+  const hit = !still.matches && over < 0.7 && host.now?.score === score && list.some((c) => (["snare", "hands"].includes(now.columns[c]) ? /^(snare|clap)\(1|^(snare|clap)\(\.[7-9]/ : /^\w+\[(4|12|20|28|30)\]/).test(now.lines[c][row]?.text ?? "")), jolt = hit ? Math.round((1 - over / 0.7) * high * 0.24) : 0;
   const y = (r) => middle + (r - scroll) * high + (r > row + 0.5 ? (tall - high) / 2 : r < row - 0.5 ? -(tall - high) / 2 : 0);
   const first = Math.max(0, Math.floor(scroll - (middle - head) / high) - 1), end = Math.min(now.total, Math.ceil(scroll + (height - middle) / high) + 2);
   pen.save(); pen.beginPath(); pen.rect(0, head, width, height - head); pen.clip();

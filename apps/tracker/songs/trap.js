@@ -106,7 +106,7 @@ const drill = {
 // ---- 6. F sharp minor, cowbells: a tape from Memphis that was left in the sun ----
 const sun = "fs5:2 fs5 a5 fs5 -:2 e5 fs5 cs5 | -:2 cs5 e5 fs5 a5:4 gs5 | fs5:2 fs5 a5 fs5 -:2 b5 a5 fs5 | gs5:2 gs5 e5 cs5 -:2 cs5 e5:4", sunLow = "fs1:3 -:1 fs1:3 -:1 fs1:6 -:2 | fs1:3 -:3 fs1:4 a1:6 | d2:3 -:1 d2:3 -:1 d2:6 -:2 | cs2:6 -:2 cs2:4~ gs1";
 const tape = {
-  name: "Left in the Sun", key: "f# minor", bpm: 130, columns: COLUMNS, master: { loud: 1.5, top: 0 }, desk: place(0.9, 0.6, 0.6, 1 / 2),
+  name: "Left in the Sun", key: "f# minor", bpm: 130, columns: COLUMNS, master: { loud: 0, top: 0 }, desk: place(0.9, 0.6, 0.6, 1 / 2),
   players: crew({ kit: "dusty", word: "ha", low: { drive: 4.2, grit: 1.6, ring: 1 }, hook: bell("cow", { level: -3, octave: 5, echo: -22, wide: 0.15, room: -18 }), answer: voice("eh", { level: -7, octave: 4, echo: -9, room: -12 }), bed: haze("dark", { level: -12, octave: 3, cut: 190, room: -14 }) }),
   patterns: [
     { name: "side b", heat: 0.45, hook: sun, sweep: { hook: [0.55, 0.75] } },
