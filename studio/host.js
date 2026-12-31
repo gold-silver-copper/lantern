@@ -2,18 +2,19 @@
 // hands their ports to the worklet, and lets a new one take over on a bar.
 
 import { RATE, barOf } from "../engine/bars.js";
-import { MENU } from "../songs/index.js";
 
-/** What a song's thread begins with, and all there is in the menu: a song may import whatever these do. */
-const ROOTS = ["engine/worker.js", "music/index.js", "players/index.js", ...MENU.map(({ file }) => `songs/${file}.js`)];
+/** Where all files lie, whoever's page this is: an app of its own in apps/NAME has the same players and the same engine. */
+const HOME = new URL("../", import.meta.url);
+/** What a song's thread begins with. */
+const ROOTS = ["engine/worker.js", "music/index.js", "players/index.js"];
 
 const load = async (path) => {
-  const answer = await fetch(path);
+  const answer = await fetch(new URL(path, HOME));
   if (!answer.ok) throw new Error(`${path} did not load (${answer.status})`);
   return answer.text();
 };
-/** Those files and all they need, by their paths; `read` gives a file's text. (A song that does not load keeps nobody from the others: he who goes to it is told.) */
-export async function sources(read = load) {
+/** Those files, the songs, and all they need, by their paths from the root; `read` gives a file's text. (A song that does not load keeps nobody from the others: he who goes to it is told.) */
+export async function sources(songs = [], read = load) {
   const files = {};
   const fetched = async (path) => {
     if (path in files) return;
@@ -22,8 +23,7 @@ export async function sources(read = load) {
     const needs = [...files[path].matchAll(/^\s*(?:import|export)\b[^"';]*?\bfrom\s*["'](\.[^"']+)["']/gm)].map((m) => new URL(m[1], `http://x/${path}`).pathname.slice(1));
     await Promise.all(needs.map(fetched));
   };
-  const songs = new Set(MENU.map(({ file }) => `songs/${file}.js`));
-  await Promise.all(ROOTS.map((path) => fetched(path).catch((e) => { if (!songs.has(path)) throw e; })));
+  await Promise.all([...ROOTS, ...songs].map((path) => fetched(path).catch((e) => { if (!songs.includes(path)) throw e; })));
   return files;
 }
 /** Seconds a version may go without a word before it is ended, and those in which it has to be done, however much it says. */
@@ -71,9 +71,9 @@ class Watch {
 }
 
 export class Host {
-  /** `told` hears `{ written }`, `{ playing }`, `{ from }` (a bar), `{ fault, line }` and `{ ended }`. */
-  constructor(told) {
-    this.told = told;
+  /** `songs`: the files of all songs, from the root (`apps/x/songs/trap.js`); a song is opened by that path. After `start()` their texts are in `files`. `told` hears `{ written }`, `{ playing }`, `{ from }` (a bar), `{ fault, line }` and `{ ended }`. */
+  constructor(told, songs) {
+    this.told = told; this.songs = songs;
     this.next = 1;
     /** The version that is heard, and the one that is to follow it. */
     this.now = this.coming = null;
@@ -84,11 +84,12 @@ export class Host {
   }
 
   async start() {
-    const all = sources(), frame = Object.assign(document.createElement("iframe"), { hidden: true, title: "where songs run", src: "studio/sandbox.html" });
+    const all = sources(this.songs), frame = Object.assign(document.createElement("iframe"), { hidden: true, title: "where songs run", src: new URL("studio/sandbox.html", HOME).href });
     frame.setAttribute("sandbox", "allow-scripts");
     const open = new Promise((done) => frame.addEventListener("load", done, { once: true }));
     document.body.append(frame);
     const [files] = await Promise.all([all, open]);
+    this.files = files;
     this.sandbox = frame.contentWindow;
     this.sandbox.postMessage({ files }, "*");
   }
@@ -98,7 +99,7 @@ export class Host {
     if (this.out) return;
     if (!globalThis.AudioWorkletNode) throw new Error("this page needs https (or localhost) to make sound");
     this.context ??= new AudioContext({ sampleRate: RATE, latencyHint: "playback" });
-    await this.context.audioWorklet.addModule("engine/worklet.js");
+    await this.context.audioWorklet.addModule(new URL("engine/worklet.js", HOME));
     this.gain = new GainNode(this.context, { gain: this.volume });
     this.out = new AudioWorkletNode(this.context, "lantern-out", { numberOfInputs: 0, outputChannelCount: [2] });
     this.out.connect(this.gain).connect(this.context.destination);

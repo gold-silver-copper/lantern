@@ -1,61 +1,14 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#02090f">
-<meta name="description" content="Endless songs, written and played by mathematics while you listen. Pick a number, make it darker, longer, wilder.">
-<meta property="og:type" content="website">
-<meta property="og:title" content="lantern">
-<meta property="og:description" content="Endless songs, written and played by mathematics while you listen.">
-<meta property="og:url" content="https://mogy.la/lantern/">
-<meta property="og:image" content="https://mogy.la/lantern/preview.png">
-<meta name="twitter:card" content="summary_large_image">
-<title>lantern</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2302090f'/%3E%3Ccircle cx='8' cy='8' r='3.4' fill='%23ffc46b'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<header>
-  <p class="brand">lantern</p>
-  <nav id="genres" aria-label="Kinds of music"></nav>
-  <button id="view" type="button" aria-expanded="false" aria-controls="desk">Code</button>
-</header>
-<div class="world">
-  <section class="land" aria-label="The song">
-    <canvas id="land" aria-hidden="true"></canvas>
-    <div id="marks" role="group" aria-label="Go to a place in the song"></div>
-    <div class="name"><h1 id="title">lantern</h1><p id="about">a moment</p></div>
-    <p id="say" role="status"></p>
-  </section>
-  <aside id="desk" hidden>
-    <div class="bar">
-      <div id="tabs" role="group" aria-label="Which text"><button data-tab="song" type="button">This song</button><button data-tab="genre" type="button">What writes it</button></div>
-      <button id="revert" type="button" hidden>Undo my changes</button>
-    </div>
-    <div id="editor"><div class="sheet">
-      <pre id="shown" aria-hidden="true"></pre>
-      <textarea id="code" placeholder="It is being written out." spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="The text: change it, and you hear it from the next bar"></textarea>
-    </div></div>
-  </aside>
-</div>
-<footer>
-  <div class="deck">
-    <button id="play" type="button" aria-label="Play" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M8 5v14l11-7z"/><path class="hold" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg></button>
-    <button id="next" type="button">Another</button>
-    <label class="number">No. <input id="number" type="number" min="1" max="999999" value="1" inputmode="numeric" aria-label="Number of the song"></label>
-  </div>
-  <div class="moods" role="group" aria-label="The song's mood">
-    <label><span>brighter</span><input data-mood="d" type="range" min="0" max="100" step="10" value="50" aria-label="From bright to dark"><span>darker</span></label>
-    <label><span>shorter</span><input data-mood="l" type="range" min="0" max="100" step="10" value="50" aria-label="From short to long"><span>longer</span></label>
-    <label><span>calmer</span><input data-mood="w" type="range" min="0" max="100" step="10" value="50" aria-label="From calm to wild"><span>wilder</span></label>
-  </div>
-  <div class="rest">
-    <label class="volume"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.9"></label>
-    <button id="share" type="button">Copy link</button>
-    <button id="save" type="button">Save</button>
-  </div>
-</footer>
-<script type="module" src="studio/app.js"></script>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>lantern bake-off</title>
+<style>
+:root{color-scheme:dark;background:#0b0b0c;color:#eee;font:17px/1.45 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+body{margin:0;min-height:100dvh;display:grid;align-content:center;gap:.2rem;padding:6vmin}
+h1{font-size:1rem;font-weight:400;color:#8b8b90;margin:0 0 2rem}
+a{display:grid;grid-template-columns:3ch minmax(9ch,22ch) 1fr;gap:1.5rem;align-items:baseline;padding:1.1rem 0;border-top:1px solid #2a2a2e;color:inherit;text-decoration:none}
+a b{font-size:clamp(1.3rem,3vw,2.2rem);line-height:1.1;font-weight:700} a span{color:#8b8b90} a:hover,a:focus-visible{background:#eee;color:#0b0b0c;outline:0} a:hover span,a:focus-visible span{color:#333}
+@media(max-width:700px){a{grid-template-columns:3ch 1fr}a span:last-child{grid-column:2}}
+</style></head><body><h1>// five apps, one set of instruments. which one stays?</h1><main></main>
+<script type="module">
+const all = await (await fetch("apps/index.json")).json();
+document.querySelector("main").append(...all.map(({ id, name, says }, i) => { const a = Object.assign(document.createElement("a"), { href: `apps/${id}/` }); a.append(Object.assign(document.createElement("span"), { textContent: i + 1 }), Object.assign(document.createElement("b"), { textContent: name }), Object.assign(document.createElement("span"), { textContent: says })); return a; }));
+</script></body></html>
