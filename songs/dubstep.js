@@ -10,7 +10,9 @@ import { ROLL, back, closing, echoes, hook, into, leave, swell } from "../music/
 import { told } from "../music/cut.js";
 import { SPEECH, clear, fill, lived, notUnder, rootless, stamped, sunk, upright, walking, word } from "../music/dubstep.js";
 import { TASTES, travelled } from "../music/harmony.js";
+import { turning } from "../music/play.js";
 import { growing, ownSeed } from "../music/rules.js";
+import { KNOBS } from "../players/dsp.js";
 import { bell, clean, drums, epiano, flute, haze, lead, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, tonewheels, vibraphone, voice, wobble } from "../players/index.js";
 
 /** Whose mouths they are, how a word of theirs falls apart, and how much of it there is. `goes` are ways a song may go once it has begun, scene by scene: one with a `?` is left out by some, a number is how many bars it lasts. */
@@ -261,6 +263,9 @@ export default function dubstep(chance) {
     const [, name, bars] = /^(\D+)(\d*)$/.exec(x), scene = SCENES[name](order.slice(0, i).filter((y) => y.startsWith(name)).length, Number(bars));
     return placed({ name, over: way, ...scene, ...(scene.heat === 1 && c.low && { low: LOWS[c.low]({ over: way, ...scene }, key, k.says.flat) }), bars: Number(bars) || scene.bars || 8 });
   });
+  // Chords that have a filter of their own open that where they would be shut in by the desk; under others it is the sub that is torn, more and more, the last time all are there.
+  const machine = c.bed.can === KNOBS.held, last = scenes.findLastIndex((s) => s.heat === 1 && s.low), lit = (lid) => Math.max(-1, 2 * lid - 1.8);
+  const moved = scenes.map((s, i) => (machine && s.bed && s.sweep?.bed ? turning(s, "bed", "bright", s.sweep.bed.map(lit), 4 * s.bars) : !machine && i === last ? turning(s, "low", "grit", [-0.2, 0, 0.6], 4 * s.bars) : s));
   return song({
     title: rand.pick("iron", "wet", "concrete", "seismic", "hollow", "velvet", "feral", "blind", "copper", "swollen", "tidal", "rusted", "carbon", "midnight", "granite", "electric", "slow", "gutter") + " " + rand.pick("mouth", "lift", "tongue", "engine", "floor", "molar", "thunder", "basement", "throat", "crane", "pressure", "turbine", "stairwell", "gospel", "jaw", "tectonics", "boiler", "tunnel", "hammer"),
     kind, bpm: rand.int(...k.bpm), swing: k.swing ?? 0.5, key,
@@ -273,5 +278,5 @@ export default function dubstep(chance) {
       air: sweeps({ level: -5 }),
     },
     master: { loud: 1, top: -1, room: 3, dark: 0.35, size: 1.2, echo: 0.75 },
-  }, function* () { yield* scenes; });
+  }, function* () { yield* moved; });
 }

@@ -13,7 +13,8 @@ import { JUDGES, TRAP, band, beaten, deep, faced, handed, hummed, onTheOne, quot
 import { saysFirst } from "../music/words.js";
 import { growing, ownSeed } from "../music/rules.js";
 import { mod, q } from "../music/time.js";
-import { asked } from "../players/dsp.js";
+import { KNOBS, asked } from "../players/dsp.js";
+import { turning } from "../music/play.js";
 import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, talkbox, tonewheels, vibraphone, voice } from "../players/index.js";
 
 /** How a song may go: a word that is written here is what it may be, any other is a scene; a number is its bars. */
@@ -384,6 +385,10 @@ export default function trap(rand) {
     const { hook, ...left } = placed[switched], asks = saysFirst(hook, "who");
     placed[switched] = { ...left, box: asks.events[0].at.is(0) ? asks.how({ grit: k.box.grit }) : asks };
   }
+  // An 808 that is left alone with the tune is let out of its box as it goes; where it never is, the chords are, once nobody hits anything.
+  const alone = placed.findIndex((s) => s.name === "alone" && s.low), floats = placed.findIndex((s) => s.name === "float" && s.bed);
+  if (alone >= 0) placed[alone] = turning(placed[alone], "low", "open", [-0.9, 0.4], 4 * placed[alone].bars);
+  if (alone < 0 && floats >= 0 && [c.bed].flat().every((x) => x.can === KNOBS.held)) placed[floats] = turning(placed[floats], "bed", "bright", [-0.8, 0.2], 4 * placed[floats].bars);
   // (It asks who; and when the tune is home somebody answers.)
   const answer = box ? placed.findIndex((s) => s.name === "both") : -1;
   if (answer >= 0) placed[answer] = { ...placed[answer], word: join(notes`1:2@me`, (placed[answer].word ?? rest(32)).skip(2)) };
