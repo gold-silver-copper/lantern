@@ -23,7 +23,7 @@ const TRACKS = [
     kick: () => hits({ kick: "X-----x-----X--- X-----X---------" }), clap: () => hits({ clap: "--------X-------", snap: "--------x-------" }), hats: () => hits({ hat: "x-xxx-x-x-xxx-x- x-xxx-x-6-6-3-3-" }) },
   { title: "drown politely", bpm: 110, keys: ["e phrygian", "f phrygian"], kit: "dusty", plan: 1, tall: [6, 2.5, 0.8], open: 1900, says: ["sleep", "down"],
     lead: () => theremin({ level: -1, octave: 4, room: -6, echo: -12 }), other: () => witch({ level: 0, octave: 3, room: -8 }), toll: () => churchbell({ level: -8, octave: 3 }),
-    way: () => chords`i | II | i | VII`, hook: () => notes`5:3~ 6 | 4:3~ 2 | 1:2~ 3:2~ | 2:4`, hook2: () => notes`8:3~ 9 | 11:3~ 9 | 8:2~ 10:2~ | 9:4`,
+    way: () => chords`i | II | i | VII`, hook: () => notes`8:2~ 5:2 | 6:4 | 8:2~ 5:2 | 4:2~ 2:2`, hook2: () => notes`12:2~ 8:2 | 13:4 | 12:2~ 8:2 | 11:2~ 9:2`,
     ghost: () => notes`-:2 1:2 | -:4 | -:2 5:2>-7 | -:4`, low: () => notes`1:4! | 2:4! | 1:4! | 7,:4!`,
     kick: () => hits({ kick: "X--------------- X-----x---------" }), clap: () => hits({ snare: "--------X-------" }), hats: () => hits({ hat: "x---x---x---x-x- x---3---x-x-x-33" }) },
   { title: "velvet morgue", bpm: 132, keys: ["f# harmonic", "g harmonic"], kit: "tight-heavy", plan: 0, tall: [3, 1.4, 0.55], open: 3000, says: ["no", "one"],

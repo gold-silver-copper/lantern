@@ -48,7 +48,7 @@ const TRACKS = [
     lead: () => trumpet({ level: 0, octave: 4, echo: -13 }), other: () => bell("glass", { level: -9, octave: 5 }), pads: () => epiano({ level: -6, octave: 4 }), bass: () => sub808({ level: -5, drive: 1.6, ring: 1.6 }), stabs: () => stab("organ", { level: -10, octave: 3 }),
     way: () => chords`i9 | IV7 | i9 | VII7`,
     amen: () => tape(hits({ kick: "X-x-----X-x---x- X-x-----X--x----", snare: "----X-o-----X--o ----X--o-o--X-x-", ride: "x---x-x-x---x-x-", foot: "----x-------x---" }), "studio", { bpm: 128, worn: 0.6 }),
-    tune: () => notes`-:1/2 5:1/2 8:1/2 9:1/2 10:3/2 8:1/2 | 9:3/2 8:1/2 6:2 | -:1/2 5:1/2 7:1/2 8:1/2 5:3/2 3:1/2 | 4:1/2 5:1/2 2:3`, tune2: () => notes`-:1/2 12:1/2 10:1/2 9:1/2 8:1/2 9:1/2 10 | 13:3/2 11:1/2 10:2 | -:1/2 8:1/2 10:1/2 12:1/2 14:3/2 12:1/2 | 11:1/2 9:1/2 8:3`,
+    tune: () => notes`-:1/2 5:1/2 8:1/2 9:1/2 10:2 | 9:1/2 8:1/2 6:3 | -:1/2 5:1/2 8:1/2 9:1/2 12:2 | 11:1/2 9:1/2 8:3`, tune2: () => notes`-:1/2 10:1/2 12:1/2 13:1/2 12:2 | 11:1/2 10:1/2 8:3 | -:1/2 10:1/2 12:1/2 14:1/2 15:2 | 14:1/2 11:1/2 8:3`,
     low: () => notes`1:3/2 5:1/2 7 8 | 4:3/2 8:1/2 6 5 | 1:3/2 3:1/2 5 7 | 7:3/2 4:1/2 2 1`, riff: () => notes`-:3/2 7+9+10:1/2 -:2 | -:3/2 6+8+10:1/2 -:2 | -:3/2 7+9+10:1/2 -:2 | -:3/2 7+9+11:1/2 - 7+9+11:1/2 -:1/2`,
     cuts: [({ amen }) => cut(amen, "abcdefgh ijklmnop abcdefgh ijklmnop"), ({ amen }) => cut(amen, "abcdghcd ijklopkl abc3dgh3cd m4nopm4n4o4p4"), ({ amen }) => cut(amen, "abc<dabc<d e4fg4he4fg4h ijklm<n<o<p< c6/_c6/_c8/_c8/_")] },
   { title: "bow and wire", bpm: 178, keys: ["g harmonic", "f harmonic"], kit: "wood", plan: 0, room: [2.4, 1.1, 0.35], word: ["go"],

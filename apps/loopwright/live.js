@@ -9,7 +9,7 @@
 //   ])
 //
 // `way` are the chords all others stand over, a line nobody plays (a tape) is there for others to name, `gap` the beats of silence a step ends with. A line may name another, `({ hook }) => hook.octave(1)`; if it names itself, that is what it was before.
-import { join, song } from "../../music/index.js";
+import { join, phrase, q, song } from "../../music/index.js";
 
 export const OFF = Symbol("off"), ON = Symbol("on"), GONE = Symbol("gone");
 export const step = (name, bars, heat, edits = {}) => ({ name, bars, heat, edits });
@@ -19,6 +19,9 @@ export const step = (name, bars, heat, edits = {}) => ({ name, bars, heat, edits
 export const lid = (line, ...points) => ({ line, sweep: points });
 /** Every so many times round it is another. */
 export const every = (many, line, f) => join(line.loop(line.len.times(many - 1)), f(line));
+
+/** Every note struck again and again, so many beats each, for as long as it lasts. */
+export const pulse = (line, each) => phrase(line.events.flatMap((e) => Array.from({ length: Math.round(e.dur / each) }, (_, i) => ({ ...e, at: e.at.plus(q(each).times(i)), dur: q(each) }))), line.len);
 
 /** The text of a line, without the arrow it is called by. */
 const textOf = (f) => String(f).replace(/^\s*(?:\(\s*(?:\{[^}]*\})?\s*\)|\w+)\s*=>\s*/, "").replace(/\s*\n\s*/g, " ");

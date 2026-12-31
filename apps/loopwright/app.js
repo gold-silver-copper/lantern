@@ -94,8 +94,17 @@ function write(r, text, caret, from) {
     if (i <= name) x.className = "who"; else if (/[(){}[\].,:;`"|=>-]/.test(c)) x.className = "soft";
     return x;
   });
-  const parts = [...r.chars];
-  if (caret !== null) parts.splice(caret, 0, Object.assign(document.createElement("span"), { className: "caret" }));
+  // (A line is broken only at a blank: what stands between two is one word.)
+  const parts = [], mark = caret === null ? null : Object.assign(document.createElement("span"), { className: "caret" });
+  let word = null;
+  r.chars.forEach((x, i) => {
+    const blank = text[i] === " ";
+    if (!word || blank) { word = blank ? null : document.createElement("b"); if (word) parts.push(word); }
+    const into = word ?? { append: (y) => parts.push(y) };
+    if (i === caret) into.append(mark);
+    into.append(x);
+  });
+  if (caret !== null && caret >= r.chars.length) (word ?? { append: (y) => parts.push(y) }).append(mark);
   r.code.replaceChildren(...parts);
   r.line.classList.toggle("off", off);
   // Where a character of `from` is now.
@@ -105,6 +114,12 @@ function write(r, text, caret, from) {
   r.at = (i) => (i < a ? i : i >= from.length - b ? i + text.length - from.length : -1);
 }
 
+/** On how many rows a line stands that is broken at its blanks, its wave behind it. */
+function brokenAt(text, cols) {
+  let rows = 1, at = -2;
+  for (const word of [...text.split(" "), "x".repeat(9)]) { if (at > 0 && at + 1 + word.length > cols) { rows++; at = 0; } at += word.length + (at > 0 ? 1 : 0); while (at > cols) { rows++; at -= cols; } }
+  return rows;
+}
 let sizes = [], size = 0;
 /** The type in which each step of this set fills the screen. */
 function laidOut() {
@@ -121,11 +136,11 @@ function laidOut() {
   const wide = probe.getBoundingClientRect().width / 5000;
   probe.remove();
   const others = document.querySelector("header").offsetHeight + $("steps").offsetHeight + document.querySelector("nav").offsetHeight + 0.07 * Math.min(innerWidth, innerHeight), tall = innerHeight - others, across = box.width - pads;
-  /** The largest type for some lines, each so many characters long. */
-  const most = (lines) => { let px = 84; const rows = () => { const cols = Math.floor(across / (wide * px)) - 2; return lines.reduce((sum, n) => sum + Math.ceil((n + 11) / cols), 0); }; while (px > 13 && rows() * px * lead > tall) px -= 0.5; return px; };
+  /** The largest type for some lines. */
+  const most = (lines) => { let px = 84; const rows = () => { const cols = Math.floor(across / (wide * px)) - 2; return lines.reduce((sum, text) => sum + brokenAt(text, cols), 0); }; while (px > 13 && rows() * px * lead > tall) px -= 0.5; return px; };
   // A step has the type its own lines leave room for; while the next is being typed there has to be room for both.
-  const long = set.states.map(({ lines }) => new Map(lines.map((x) => [x.who, full(x).length])));
-  sizes = long.map((own, i) => { const both = new Map(own); for (const [who, n] of long[i + 1] ?? []) both.set(who, Math.max(n, both.get(who) ?? 0)); return [most([...own.values()]), most([...both.values()])]; });
+  const long = set.states.map(({ lines }) => new Map(lines.map((x) => [x.who, full(x)])));
+  sizes = long.map((own, i) => { const both = new Map(own); for (const [who, text] of long[i + 1] ?? []) if (text.length > (both.get(who)?.length ?? 0)) both.set(who, text); return [most([...own.values()]), most([...both.values()])]; });
   size = 0;
 }
 
