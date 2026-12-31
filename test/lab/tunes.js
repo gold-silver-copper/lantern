@@ -14,4 +14,4 @@ for (const far of [1, 2, 3, 4, 6, 12, 24]) {
   const pairs = all.flatMap((a) => all.filter((b) => b.n === a.n + far).map((b) => [a, b])), same = (k) => Math.round((100 * pairs.filter(([a, b]) => a[k] === b[k]).length) / Math.max(1, pairs.length));
   console.log(`${genre}, ${far} apart: the same rhythm in ${same("rhythm")}, the same steps in ${same("steps")} of a hundred (${pairs.length} pairs)`);
 }
-if (missing.length) console.log(`${genre}: no tune found in ${missing.join(" ")}`);
+if (missing.length) console.log(`${genre}: no tune found in ${missing.join(" ")}; who plays in the first: ${perform(write(song, `${genre}/${missing[0]}`), 48000, { flat: true, still: true }).players.join(" ")}`);
