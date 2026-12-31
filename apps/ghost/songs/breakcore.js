@@ -252,7 +252,7 @@ const low = sub808({ drive: 3, ring: 0.8 })
     [4, "!level one", "+box low", "heat = 1"],
     [4, "jump", "box.cut: ab c4^d ef gh | a^b cd e^f g8/_", "cat.then: 8:1/2 7:1/2 8:1/2 10:1 8:1/2 5:1 | 6:1/2 8:1/2 6:1/2 12:3/2 -:1"],
     [4, "spikes", "box.cut: a4 c4 a4 c4 g8/_ kl | ab cd ef g6h | c3c3 a3a3 g8 g8 gh | a^c^ avcv kk g8/_"],
-    [8, "underwater level", "-low cat", "paws = musicbox({ octave: 5 })", "bpm = 136", "box.cut: ab cd ef gh", "box.filter: (0.45)", "heat = 0.45"],
+    [8, "underwater level", "-low cat", "paws = musicbox({ octave: 5, level: -11 })", "bpm = 136", "box.cut: ab cd ef gh", "box.filter: (0.45)", "heat = 0.45"],
     [2, "air bubbles", "bpm = 180", "-box", "paws.filter: ([0.5, 1], 2)", "heat = 0.45"],
     [1, "boss door", "bpm = 204", "~box.filter", "box.cut: c4c4 c4c4 c8c8 c8/_", "+box", "-paws"],
     [1, "save?", "-box", "hush(2)", "cat.plays: 5:1/2 3:1/2 1:1 -:2", "+cat.plays", "-cat.then"],
