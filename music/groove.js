@@ -62,7 +62,7 @@ const weak = (at) => (at % 2 === 0 ? 0 : at % 1 === 0 ? 0.3 : at % (1 / 2) === 0
 /**
  * A line's strokes as `can` lets them be played: `late`, `vel`, and how far the hats are open.
  * `beat` is the seconds of one, `who` the temper of him who drums (`temper` in play.js),
- * `heat` the section's; `flat` and `still` are as in play.js. Feet, tapes, notes
+ * `heat` the section's, or by the beat; `flat` and `still` are as in play.js. Feet, tapes, notes
  * and what is turned round stay as they are.
  */
 export function grooved(line, { can, beat = 0.5, who, rand, heat = 0.7, flat = false, still = false }) {
@@ -83,7 +83,7 @@ export function grooved(line, { can, beat = 0.5, who, rand, heat = 0.7, flat = f
     const late = at === 0 ? 0 : within(place + 0.004 * own * strays(at), Math.min(FURTHEST, (OF_THE_WAY - 0.06 * wrist) * gap));
     const swells = keeps ? 0.08 - means.leans * weak(at) : ghost ? -0.25 : filled.has(e) ? 0.3 * filled.get(e) - 0.22 : 0;
     // The louder it is the looser the foot; but quick strokes on open hats are one wash.
-    const open = within(Math.min(2 * (heat - 0.72) + means.opens, 4 * gap - 0.5), 1);
+    const open = within(Math.min(2 * ((typeof heat === "function" ? heat(at) : heat) - 0.72) + means.opens, 4 * gap - 0.5), 1);
     const how = "open" in can && e.hit === "hat" && { open: { points: [open], from: 0, to: 1 } };
     played.set(e, { ...e, ...(!still && { late, ends: late }), vel: Math.min(1, e.vel * (1 + who.much * swells)), how: { ...how, ...e.how } });
   }
