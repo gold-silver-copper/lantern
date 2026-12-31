@@ -139,6 +139,6 @@ export default function undertow(rand, mood) {
     room: room({ seconds: rand.between(2, 5), size: rand.between(0.6, 2.5), dark: shade(dark, 0.2, 0.85), over: 190 }),
     echo: echo({ beats: rand.pick(3 / 4, 3 / 2, 5 / 4), again: shade(air, 0.64, 0.38), dark: shade(dark, 0.32, 0.81), into: "room" }),
   };
-  const title = `${rand.pick("Salt", "Blue", "Blind", "Night", "Tin")} ${rand.pick("current", "harbour", "warning", "flood", "sound")}`;
+  const title = `${rand.pick("Salt", "Blue", "Blind", "Night", "Tin", "Slack", "Black", "Glass", "Low", "Iron", "Drowned", "Second", "Nameless", "Winter", "Hollow", "Patient")} ${rand.pick("current", "harbour", "warning", "flood", "sound", "water", "mooring", "bell", "pier", "tide", "lung", "channel", "lamp", "breakwater", "ferry", "depth")}`;
   return song({ title, kind: "undertow", key, bpm, swing: rand.between(0.5, 0.56), players, desk }, () => sail({ bars, lanes, marks, heat, moves }));
 }
