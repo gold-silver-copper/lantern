@@ -39,7 +39,8 @@ function laid(genre, number) {
     return line;
   });
   const wide = cut.columns.map((name, c) => Math.max(name.length, 3, ...new Set(cut.patterns.flatMap((p) => p.cells.map((r) => r[c].length)))));
-  return { genre, number, it, ...cut, starts, total, lines, wide };
+  const said = sheet(it).split("\n"), before = said.slice(0, said.findIndex((l) => l.startsWith("pattern[")) + 1);
+  return { genre, number, it, said: before, ...cut, starts, total, lines, wide };
 }
 
 const short = (x, n = 2) => x.toFixed(n).replace(/^(-?)0\./, "$1.");
@@ -89,9 +90,16 @@ function about(k) {
 // ---- The field ----
 let [width, height, dpr] = [0, 0, 1];
 new ResizeObserver(() => { dpr = Math.min(3, devicePixelRatio || 1); width = canvas.clientWidth; height = canvas.clientHeight; canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr); }).observe(canvas);
+/** Who plays in this pattern or is about to in the next: the fewer they are, the larger they stand. */
+const seen = new Map();
+function using(k) {
+  const pair = [k, Math.min(k + 1, now.it.order.length - 1)].map((i) => now.patterns[now.it.order[i]]), key = `${now.genre}/${now.number}/${k}`;
+  if (!seen.has(key)) seen.set(key, now.columns.map((_, c) => c).filter((c) => pair.some((p) => p.cells.some((r) => r[c]))));
+  return seen.get(key);
+}
 /** Which columns there is room for: all, or those that carry the pattern. */
 function fitting(k) {
-  const { size } = GENRES[now.genre], all = now.columns.map((_, c) => c), most = 23 * size, least = width < 640 ? 13 : 12.5, room = (width - 36) / 0.602, gap = 2.5;
+  const { size } = GENRES[now.genre], all = using(k), most = 20 * size, least = width < 640 ? 13 : 12.5, room = (width - 36) / 0.602, gap = 2.2;
   const need = (list) => list.reduce((sum, c) => sum + now.wide[c] + gap, 5);
   let list = all;
   if (room / need(all) < least) {
@@ -118,7 +126,7 @@ function draw() {
   if (!now || !width) return;
   const pos = place(), row = Math.floor(pos), over = pos - row, k = now.starts.findLastIndex((s) => s <= row);
   about(k);
-  const { paper, ink, weight: usual, lead } = GENRES[now.genre], [back, front] = dressed ? [ink, paper] : [paper, ink], { list, px, gap } = fitting(k), char = px * 0.602, high = Math.round(px * lead), head = 58;
+  const { paper, ink, weight: usual, lead } = GENRES[now.genre], [back, front] = dressed ? [ink, paper] : [paper, ink], { list, px, gap } = fitting(k), char = px * 0.602, high = Math.round(px * lead * 1.08), head = 58;
   // It goes on just before the next row is heard, and stands in it.
   const slid = still.matches ? 0 : Math.max(0, (over - 0.62) / 0.38), scroll = row + slid * slid * (3 - 2 * slid), middle = Math.round(head + (height - head) * 0.44), tall = Math.round(high * 1.55);
   pen.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -128,9 +136,13 @@ function draw() {
   const left = [];
   let x = 20 + char * 5;
   for (const c of list) { left.push(x); x += (now.wide[c] + gap) * char; }
+  // (The row that never moves is hit by the snare.)
+  const hit = !still.matches && over < 0.7 && host.now?.score === score && list.some((c) => ["snare", "hands"].includes(now.columns[c]) && /^(snare|clap)\(1|^(snare|clap)\(\.[7-9]/.test(now.lines[c][row]?.text ?? "")), jolt = hit ? Math.round((1 - over / 0.7) * high * 0.24) : 0;
   const y = (r) => middle + (r - scroll) * high + (r > row + 0.5 ? (tall - high) / 2 : r < row - 0.5 ? -(tall - high) / 2 : 0);
   const first = Math.max(0, Math.floor(scroll - (middle - head) / high) - 1), end = Math.min(now.total, Math.ceil(scroll + (height - middle) / high) + 2);
   pen.save(); pen.beginPath(); pen.rect(0, head, width, height - head); pen.clip();
+  // Over the first row is what is said before it.
+  now.said.forEach((line, i) => { const at = y(i - now.said.length); if (at > head - high) { pen.globalAlpha = line.startsWith("//") ? 0.5 : 1; font(usual); pen.fillStyle = front; pen.fillText(line, 20, at); } });
   for (let r = first; r < end; r++) {
     if (r === row) continue;
     const at = y(r), start = now.starts.includes(r), in_ = r - now.starts[now.starts.findLastIndex((s) => s <= r)], beat = in_ % 4 === 0;
@@ -141,14 +153,14 @@ function draw() {
       const cell = now.lines[c][r];
       if (!cell) { if (beat) { pen.globalAlpha = 0.3; font(usual); pen.fillText("·", left[i], at); } return; }
       const sounds = row >= cell.row && row < cell.row + cell.rows, begins = cell.row === r;
-      pen.globalAlpha = sounds ? 1 : r < row ? 0.38 : begins ? 0.72 : 0.3; font(sounds ? 800 : usual);
+      const struck = begins && cell.hit; pen.globalAlpha = sounds ? 1 : r < row ? (struck ? 0.55 : 0.38) : struck ? 0.95 : begins ? 0.78 : 0.3; font(sounds || struck ? 800 : usual);
       pen.fillText(begins ? cell.text : inside(cell, r - cell.row), left[i], at);
       if (cell.rows > 1) { pen.globalAlpha = sounds ? 1 : 0.25; pen.fillRect(left[i] - char, Math.round(at - high / 2) + (begins ? 3 : 0), sounds ? 3 : 1, high - (r === cell.row + cell.rows - 1 ? 3 : 0) - (begins ? 3 : 0)); }
     });
   }
   // The bright row.
   const trace = host.now && host.now.score === score ? host.trace(host.frame) : null;
-  pen.globalAlpha = 1; pen.fillStyle = front; pen.fillRect(0, middle - tall / 2, width, tall);
+  pen.globalAlpha = 1; pen.fillStyle = front; pen.fillRect(0, middle - tall / 2 - jolt / 2, width, tall + jolt * 1.5);
   const big = Math.min(px * 1.12, px + 2), in_ = row - now.starts[k];
   pen.fillStyle = back; font(800); pen.fillText(String(in_).padStart(3, "0"), 20, middle + 1);
   list.forEach((c, i) => {

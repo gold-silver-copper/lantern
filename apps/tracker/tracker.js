@@ -52,7 +52,7 @@ function cellsOf(name, text, spec, chords) {
     let cell;
     if (head === "off") cell = "off()";
     else if (/^\d/.test(head)) cell = `${name}[${head}]`;
-    else if (head.includes("+")) cell = `[${head.split("+").map((x) => (midiOf(x) === null ? no(word) : x)).join(",")}].hold(${long})`;
+    else if (head.includes("+")) cell = `[${head.split("+").map((x) => (midiOf(x) === null ? no(word) : x)).join(",")}](${long})`;
     else if (midiOf(head) !== null || SWEEPS.includes(head) || chords[head]) cell = `${head}(${long})`;
     else no(word);
     let left = marks;
@@ -102,10 +102,10 @@ export function read(text) {
   const m = CELL.exec(text);
   if (!m) throw new SyntaxError(`no cell reads "${text}"`);
   const calls = Object.fromEntries([...m[5].matchAll(/\.(\w+)\(([^)]*)\)/g)].map(([, name, args]) => [name, args]));
-  return { notes: m[1]?.split(","), name: m[2] ?? "", index: m[3] === undefined ? null : Number(m[3]), args: m[4] ?? "", calls, rows: Number(m[1] ? calls.hold : m[4]) || 0 };
+  return { notes: m[1]?.split(","), name: m[2] ?? "", index: m[3] === undefined ? null : Number(m[3]), args: m[4] ?? "", calls, rows: Number(m[4]) || 0 };
 }
 export const GESTURES = new Set(["open", "rate", "ratio", "grit", "into", "glide", "turn", "bright", "force", "air", "rock", "pitch", "cracks", "rings"]);
-const PLAIN = new Set(["hold", "tie", "slide", "hard", "mute", "v", "wub", "pick", "roll", "climb", "dive", "up", "down", "crush", "slow", "rev"]);
+const PLAIN = new Set(["tie", "slide", "hard", "mute", "v", "wub", "pick", "roll", "climb", "dive", "up", "down", "crush", "slow", "rev"]);
 const points = (args) => args.split(",").map((x) => { const [a, b] = x.split("/").map(Number); return b ? a / b : a; });
 /** Turns of a mouth a beat, from how long one turn is said to be: `1/8` is two. */
 export const turnsOf = (args) => 1 / (4 * points(args)[0]);
