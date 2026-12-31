@@ -474,12 +474,14 @@ export default function thall(rand) {
   };
   const luck = rand.fork("lengths"), plain = form.map((word) => Object.fromEntries(Object.entries({ bars: 4, ...(STEPS.includes(word) ? says(word) : SCENES[word]()) }).filter(([, x]) => x)));
   // How long each goes on is not what one has counted to: a riff begins once more, or is broken off before it has landed; what is coming, and what stops, stays as it is.
+  // (Where a bar takes four seconds there is little to give away: with all that is added a song stays under four minutes.)
+  const bar = 240 / bpm, lasts = plain.reduce((sum, s) => sum + (s.bars * bar) / (s.pace ?? 1), c.slow ? bar : 0), most = Math.max(0, Math.floor((225 - lasts) / bar));
   const by = uneven(luck, plain.map((s, i) => {
     const word = form[i];
     if (s.gap || s.bars < 4 || ["rush", "closes", "fall", "turns", "duel", "blow"].includes(word)) return [0];
     if (!i) return s.bars > 4 ? [-3, -2, 0] : [0, 1, 2];
     return word === "seed" ? [0, 2, 3] : s.bars === 4 ? [0, 1, 2] : s.riff ? [-1, 2, 3] : [-3, -2, 1, 2];
-  }));
+  }), most);
   const told = plain.map((s, i) => {
     const bars = s.bars + by[i], late = 4 * luck.int(1, 3);
     // (And who sings comes in when he has heard enough of it.)

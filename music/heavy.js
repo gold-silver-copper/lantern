@@ -165,12 +165,12 @@ export function pedal(way, key, { meter = 4, least: few = 5, most: many = 13, lo
   return notes(words.join(" "));
 }
 
-/** By how many bars each scene of a song is longer or shorter than is written: of each scene's `may` one, so that all of them together are about as long as they were. */
-export function uneven(rand, all) {
+/** By how many bars each scene of a song is longer or shorter than is written: of each scene's `may` one, so that all of them together are about as long as they were, and never by more than `most` longer (where a scene leaves the choice). */
+export function uneven(rand, all, most = Infinity) {
   let more = 0;
   return all.map((may) => {
     // (Whoever has taken his time makes it good.)
-    const own = rand.shuffle(may).toSorted((a, b) => (more > 4 ? a - b : more < -2 ? b - a : 0))[0];
+    const by = rand.shuffle(may).toSorted((a, b) => (more > 4 ? a - b : more < -2 ? b - a : 0)), own = by.find((x) => more + x <= most) ?? Math.min(...may);
     more += own;
     return own;
   });
