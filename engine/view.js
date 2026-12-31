@@ -29,7 +29,12 @@ export function view(score) {
   const lit = [];
   const light = (f, n, src, p, what, vel) => src && lit.push([f, n, text(src), src.from, src.to, p, what ?? "", vel]);
   for (const e of score.events) {
-    if (!e.tape) { light(e.f, e.n, e.src, e.p, e.hit, e.vel); continue; }
+    if (!e.tape) {
+      light(e.f, e.n, e.src, e.p, e.hit, e.vel);
+      // (On each page it is held into it stands again.)
+      if (e.through) for (const s of score.sections) if (s.f > e.f && s.f < e.f + e.n) light(s.f, e.f + e.n - s.f, e.src, e.p, e.hit, e.vel);
+      continue;
+    }
     // (Where the song slows down its tapes do.)
     const speed = e.rate / (e.slow ?? 1), begins = beatAt(e.f), paced = clock.at(e.f + 1).pace !== 1 || clock.at(e.f + e.n - 1).pace !== 1;
     const long = (paced ? beatAt(e.f + e.n) - begins : e.n / perBeat) * speed;

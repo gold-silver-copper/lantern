@@ -23,7 +23,7 @@ const GOES = {
   scoops: (seconds) => Array.from({ length: Math.max(3, Math.round(seconds / 0.08) + 1) }, (_, i) => [1, 0.4][i] ?? 0),
 };
 /** What goes on under one breath: a step slid into, or only one that sighs down. */
-const steps = (e, next, bar) => next.at % bar !== 0 && Math.abs(next.degree - e.degree) <= 2, sighs = (e, next) => next.degree - e.degree === -1 && e.dur <= 2;
+const steps = (e, next, bar) => (typeof bar === "function" ? bar(Number(next.at)) : next.at % bar) !== 0 && Math.abs(next.degree - e.degree) <= 2, sighs = (e, next) => next.degree - e.degree === -1 && e.dur <= 2;
 
 /**
  * What a line may mean. `loud`: how many times louder a note is that is calm, and one that
@@ -85,7 +85,7 @@ function tension(notes, over) {
 /**
  * A line as `can`, a player's list of what he can do, lets it be played; `over` are the
  * chords it is over, `beat` the seconds of one, `who` the temper of him who plays. `flat`: the same notes under the same
- * bows, and nothing meant by them; `still`: all of it but what is done with time. `bar`: its beats a bar.
+ * bows, and nothing meant by them; `still`: all of it but what is done with time. `bar`: its beats a bar, or how far into one a beat is.
  */
 export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBODY, rand = random("nobody"), flat = false, still = false, kept = false, bar = 4 }) {
   // (A phrase turned round has its last note first. Chords that are held need nobody to say what they mean.)

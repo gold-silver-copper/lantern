@@ -1,7 +1,7 @@
 // A section may have bars of its own: five, seven, seven halves among fours, and all that counts bars counts them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chords, hits, inBars, notes, rest, song } from "../../music/index.js";
+import { chords, hits, inBars, notes, rest, song, through } from "../../music/index.js";
 import { perform } from "../../music/song.js";
 import { written } from "../../music/written.js";
 import { barOf } from "../../engine/bars.js";
@@ -69,6 +69,16 @@ test("written out and read again it is the same song, in its own bars", async ()
   const other = written(all);
   assert.match(other, /meter: 7 \/ 2/);
   assert.equal(differ(perform(all), perform(await read(other))), "", other);
+});
+
+test("a line runs through bars of any length, and a hand that does leans on the beats of each", async () => {
+  const x = through(notes`1:6`), d = through(hits({ hat: "x-" })), run = song({ bpm: 120, players: { x: epiano(), d: drums() } }, function* () { yield { bars: 1, x, d }; yield { bars: 2, meter: 7 / 2, x, d }; yield { bars: 1, x, d }; });
+  const s = perform(run, 48000, { still: true }), f = (who) => s.events.filter((e) => s.players[e.p] === who);
+  assert.deepEqual(f("x").map((e) => [e.f / BEAT, e.n / BEAT]), [[0, 6], [6, 6], [12, 3]]);
+  const vel = new Map(f("d").map((e) => [e.f / BEAT, e.vel]));
+  // (The second bar of seven begins at seven and a half: there it is the first beat, and at eight it is half of one.)
+  assert.ok(vel.get(7.5) > vel.get(8) + 0.05 && vel.get(4) > vel.get(4.5) + 0.05);
+  assert.equal(differ(s, perform(await read(written(run)), 48000, { still: true })), "", written(run));
 });
 
 test("bars there cannot be are refused, by the section that has them", () => {
