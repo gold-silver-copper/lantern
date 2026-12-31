@@ -7,7 +7,8 @@ import { written } from "../../music/written.js";
 import { Renderer } from "../../engine/render.js";
 import { view } from "../../engine/view.js";
 import { page } from "../../studio/page.js";
-import { drums, organ, wobble } from "../../players/index.js";
+import { acid, drums, organ, reese, wobble } from "../../players/index.js";
+import { asks } from "../../players/dsp.js";
 import { differ, read } from "../written.js";
 
 const RATE = 48000, BEAT = RATE / 2;
@@ -57,7 +58,7 @@ test("drums in loops of their own meet the bars elsewhere each time", () => {
   assert.deepEqual(line(s, "d").filter((e) => e.hit === "kick").map((e) => (4 * e.f) / BEAT), Array.from({ length: 10 }, (_, i) => 5 * i));
 });
 
-const breath = () => through(notes`1:80`.how({ rate: [4, 1 / 16, 4], glide: [0, -12, 0], open: [-0.3, 0.6], grit: [-0.5, 0.8, 0] }));
+const breath = () => through(notes`1:80`.how({ rate: [4, 1 / 16, 4], glide: [0, -12, 0], open: [-0.3, 0.6] }).curve({ grit: [-0.5, 0.8, 0] }));
 const long = (low = breath()) => of({ low: wobble("deep", { room: -60, echo: -60, duck: 0 }) }, [8, 5, 7].map((bars) => ({ bars, heat: 0.8, low })), { bpm: 160 });
 
 /** How far its mouth is open, every 128 frames, from a frame on: as the player says it. */
@@ -101,6 +102,22 @@ test("it glides as far as it is asked, its sub too", () => {
   const [a, b, c, d] = [RATE, 2.4 * RATE, 5.8 * RATE, 7.2 * RATE];
   assert.ok(sine(f, a, b) > 10 * sine(f / 2, a, b), "it begins where it is written");
   assert.ok(sine(f / 2, c, d) > 3 * sine(0.53 * f, c, d) && sine(f / 2, c, d) > 3 * sine(f, c, d), "and ends an octave under it");
+});
+
+test("a reese and an acid line glide too, and come where they are sent", () => {
+  for (const [name, who] of Object.entries({ reese: reese({ room: -60, echo: -60, detune: 0 }), acid: acid({ room: -60, echo: -60 }) })) {
+    const made = of({ low: who }, [{ bars: 4, low: notes`1:16`.how({ glide: [0, 0, 12, 12] }) }], { master: { loud: -10 } }), [L] = mix(made, 8), [{ midi }] = perform(made).events, f = 440 * 2 ** ((midi - 69) / 12);
+    const sine = (hertz, a, b) => { let [c, s] = [0, 0]; for (let i = a * RATE; i < b * RATE; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i / RATE - a)) / (b - a)), w = (2 * Math.PI * hertz * i) / RATE; c += L[i] * h * Math.cos(w); s += L[i] * h * Math.sin(w); } return Math.hypot(c, s); };
+    assert.ok(sine(f, 1, 2) > 10 * sine(f * 1.06, 1, 2) && sine(2 * f, 6, 7) > 10 * sine(f, 6, 7), name);
+  }
+});
+
+test("a curve goes through its points without a corner, and never past them", () => {
+  const points = [-0.8, 0.2, 0.9, 0.9, -0.4, 0], g = { points, from: 0, to: 1, smooth: true }, at = (x) => asks(g, x);
+  points.forEach((y, i) => assert.ok(Math.abs(at(i / 5) - y) < 1e-9));
+  for (let i = 0; i < 1000; i++) { const x = i / 1000, k = Math.min(4, Math.floor(5 * x)), [low, high] = [points[k], points[k + 1]].sort((a, b) => a - b); assert.ok(at(x) >= low - 1e-9 && at(x) <= high + 1e-9, `${x}`); }
+  // (As steep on one side of a point as on the other.)
+  for (let i = 1; i < 5; i++) { const x = i / 5, d = 1e-5; assert.ok(Math.abs((at(x + d) - at(x)) - (at(x) - at(x - d))) < 1e-7, `a corner at point ${i + 1}`); }
 });
 
 test("one kind turns into others, and at each it is that kind", () => {

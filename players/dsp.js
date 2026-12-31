@@ -297,13 +297,21 @@ export function chosen(all, name, what) {
   return all[name];
 }
 
-/** What a gesture asks for `x` of the way through its note: a line from point to point. */
+/** How steeply a curve goes through a point between two others: not at all where it turns. */
+const steep = (a, b, c) => { const d = b - a, e = c - b; return d * e <= 0 ? 0 : (2 * d * e) / (d + e); };
+/** What a gesture asks for `x` of the way through its note: a line from point to point, or a `smooth` curve (Fritsch and Butland 1984). */
 export function asks(gesture, x) {
   if (!gesture) return 0;
-  const { points, from, to } = gesture, last = points.length - 1, at = clamp(from + (to - from) * x, 0, 1) * last, i = Math.min(at | 0, last - 1);
+  const { points, from, to, smooth } = gesture, last = points.length - 1, at = clamp(from + (to - from) * x, 0, 1) * last, i = Math.min(at | 0, last - 1);
+  if (smooth && last) {
+    const a = points[i], b = points[i + 1], u = at - i, v = 1 - u, p = i ? steep(points[i - 1], a, b) : b - a, q = i + 2 <= last ? steep(a, b, points[i + 2]) : b - a;
+    return v * v * (1 + 2 * u) * a + u * v * v * p + u * u * (3 - 2 * u) * b - u * u * v * q;
+  }
   return last ? points[i] + (points[i + 1] - points[i]) * (at - i) : points[0];
 }
 
+/** How far a line glides from where it is written, two octaves at most: times its pitch. */
+export const glides = (glide, x) => (glide ? 2 ** (clamp(asks(glide, x), -24, 24) / 12) : 1);
 /** How hot it is at a frame for a note that is held from section to section: `heats` are its frames and heats, `heat` where it began. */
 export function warmth({ heat, heats }, frame) {
   let was = null;

@@ -1,6 +1,6 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { Clock, HOLE, Half, KNOBS, Svf, asks, bent, blep, chosen, clamp, db, hz, keep, leans, on, player, saw, sine, soft, warmth } from "./dsp.js";
+import { Clock, HOLE, Half, KNOBS, Svf, asks, bent, blep, chosen, clamp, db, glides, hz, keep, leans, on, player, saw, sine, soft, warmth } from "./dsp.js";
 
 /** How far over its pitch a loud 808 begins: some 20 cents. */
 const SIGH = 0.012;
@@ -253,7 +253,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
     },
     note(e) {
       to = hz(e.midi);
-      if (!tied || left < -HOLE * rate) { f = to; lift = 2 ** (asks(e.how?.glide, 0) / 12); }
+      if (!tied || left < -HOLE * rate) { f = to; lift = glides(e.how?.glide, 0); }
       t = 0;
       [left, long, vel, wob, hot, bend, tied] = [e.n, e.n, e.hard ? Math.min(1, e.vel * 1.1) : e.vel, e.wob ?? 0, e.heat, e.bend ?? 0, !!e.slide];
       way = GOES[e.tone] ?? usual; how = e.how ?? {}; ahead = 0;
@@ -275,7 +275,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
           mouth = wob || own ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (whole / rate) * 0.5));
           eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;
           if (now.heats) hot = warmth(now, start + t);
-          lifts = how.glide ? 2 ** (asks(how.glide, x) / 12) : 1;
+          lifts = glides(how.glide, x);
           if (becomes && (how.into || becomes.at)) { becomes.stands(asks(how.into, x)); for (const side of sides) side.stand(); }
           for (const side of sides) side.shape(eased, hot, asks(how.grit, x));
           seen.mouth = eased;
@@ -299,6 +299,8 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
   };
 }, { octave: 1, level: -7, trim: TRIMS[kind] ?? 0, room: -30, duck: 0.55, ...strip }, CAN);
 
+/** What a reese can be asked for. */
+const REESE = { ...KNOBS.held, glide: CAN.glide };
 /** Three saws that beat against each other under a slow filter. */
 export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...strip } = {}) => player(({ rate }) => {
   const filters = [0, 1].map(() => [new Svf(rate), new Svf(rate)]);
@@ -307,13 +309,14 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
   const ph = Float64Array.from([0, 0.33, 0.66, 0.2, 0.8]);
   const tune = [1, 1 + detune, 1 - detune, 1 + detune * 0.45, 1 - detune * 0.6], apart = Float64Array.from(tune);
   const slide = keep(0.035, rate);
-  let until = 0;
+  let until = 0, now = null, lift = 1, lifts = 1;
   const seen = { pitch: 0 };
   return {
     seen,
     note(e) {
       to = hz(e.midi);
-      if (!tied || e.f > until + HOLE * rate) f = to;
+      now = e.whole ?? e;
+      if (!tied || e.f > until + HOLE * rate) { f = to; lift = glides(e.how?.glide, 0); }
       until = e.f + e.n;
       // (Its filters move by the song's clock, wherever the song was begun.)
       t = e.f;
@@ -323,6 +326,8 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       if (left <= 0 && amp < 1e-4) return;
       for (let i = from; i < end; i++, t++) {
         if (!(t & 31)) {
+          if (now.heats) hot = warmth(now, t);
+          lifts = glides(how.glide, 1 - left / long);
           const at = 1 - left / long, wide = 2 ** (1.5 * leans(how.rock, at)), x = open * (0.35 + hot) * (1 + 0.55 * sine((t / rate) * 0.31)) * 2 ** (1.5 * leans(how.bright, at));
           loud = 2 ** (0.8 * leans(how.force, at));
           // (Further apart they beat faster.)
@@ -331,14 +336,15 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
           notch.forEach((n, k) => n.set(420 * 3 ** (0.5 + 0.5 * sine((t / rate) * 0.17 + 0.3 * k)), 0.9));
         }
         f = to + (f - to) * slide;
-        const want = left-- > 0 ? vel : 0;
+        if (lift !== lifts) lift = Math.abs(lift - lifts) < 1e-9 ? lifts : lift + (lifts - lift) * 0.02;
+        const g = f * lift, want = left-- > 0 ? vel : 0;
         amp += (want - amp) * (want > amp ? 0.01 : 0.004);
         let [l, r] = [0, 0];
         for (let k = 0; k < 5; k++) {
-          const step = (f * apart[k]) / rate, x = saw((ph[k] = on(ph[k], step)), step);
+          const step = (g * apart[k]) / rate, x = saw((ph[k] = on(ph[k], step)), step);
           if (k !== 2 && k !== 4) l += x; if (k !== 1 && k !== 3) r += x;
         }
-        s = on(s, f / rate);
+        s = on(s, g / rate);
         const [a, b] = filters;
         l = soft(a[1].run(a[0].run(l * 0.55)) * drive); r = soft(b[1].run(b[0].run(r * 0.55)) * drive);
         notch[0].run(l); notch[1].run(r); l -= notch[0].band * 0.75; r -= notch[1].band * 0.75;
@@ -348,4 +354,4 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       }
     },
   };
-}, { octave: 1, level: -9, duck: 0.4, ...strip }, KNOBS.held);
+}, { octave: 1, level: -9, duck: 0.4, ...strip }, REESE);

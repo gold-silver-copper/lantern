@@ -18,11 +18,11 @@ const near = (x, parts) => Math.round(x * parts) / parts;
 /** An event no finer than it can be written down. */
 const plain = (e) => ({
   ...e, vel: near(e.vel, 100), ...(e.rate !== undefined && { rate: 2 ** (Math.round(1200 * Math.log2(e.rate)) / 1200) }), ...(e.tape && { from: near(e.from, 960) }),
-  ...(e.how && { how: Object.fromEntries(Object.entries(e.how).map(([name, { points, from, to }]) => [name, { points, from: near(from, 1e6), to: near(to, 1e6) }])) }),
+  ...(e.how && { how: Object.fromEntries(Object.entries(e.how).map(([name, g]) => [name, { ...g, from: near(g.from, 1e6), to: near(g.to, 1e6) }])) }),
 });
 
 /** An event from `a` to `b` of the way through it, its gestures with it: what is cut in two is played as it would have been. */
-export const part = (e, a, b) => (e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).map(([name, { points, from, to }]) => [name, { points, from: from + (to - from) * a, to: from + (to - from) * b }])) } : e);
+export const part = (e, a, b) => (e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).map(([name, { from, to, ...g }]) => [name, { points: g.points, from: from + (to - from) * a, to: from + (to - from) * b, ...(g.smooth && { smooth: true }) }])) } : e);
 
 export class Phrase {
   constructor(events, len, runs = false) {
@@ -123,9 +123,11 @@ export class Phrase {
   /** What it means, a word of `MEANS` in play.js: who performs it finds the gestures. */
   means(word) { return this.with({ means: word }); }
   /** Gestures drawn over all of it: `line.how({ rock: [0, 1, 0.3] })`. Numbers from -1 to 1, evenly apart; 0 is a player's own way. */
-  how(gestures) {
-    return this.map((e) => ({ ...e, how: { ...e.how, ...Object.fromEntries(Object.entries(gestures).map(([name, points]) => [name, { points, from: e.at / this.len, to: e.at.plus(e.dur) / this.len }])) } }));
+  how(gestures, more = {}) {
+    return this.map((e) => ({ ...e, how: { ...e.how, ...Object.fromEntries(Object.entries(gestures).map(([name, points]) => [name, { points, from: e.at / this.len, to: e.at.plus(e.dur) / this.len, ...more }])) } }));
   }
+  /** The same without a corner at any point: a curve through them that goes no higher and no lower than they do. (A `rate` goes by octaves as it is.) */
+  curve(gestures) { return this.how(gestures, { smooth: true }); }
 
   // ---- Chords ----
   roots() {
