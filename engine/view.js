@@ -49,6 +49,8 @@ export function view(score) {
   return {
     title: score.title, kind: score.kind, bpm: score.bpm, key: score.key, at: score.at,
     frames: score.frames, players: score.players, texts, by, lit,
+    // The landscape: frame, frames, player, key (none: a stroke), how hard.
+    notes: score.events.map((e) => [e.f, e.n, e.p, e.midi ?? -1, e.vel]),
     tapes: [...new Set(score.events.filter((e) => e.tape).map((e) => e.p))],
     sections: score.sections.map(({ name, bar, bars, meter, heat }) => ({ name, bar, bars, heat, ...(meter && { meter }) })),
   };

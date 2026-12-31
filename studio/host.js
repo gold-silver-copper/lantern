@@ -48,6 +48,7 @@ function checked(v) {
     title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 80), frames, at,
     players: list(v.players, 16).map((p) => text(p, 24)), tapes: list(v.tapes, 16).filter(Number.isInteger),
     texts: list(v.texts, 2000).map((t) => text(t, 4000)), by: list(v.by, 2000).map((t) => text(t, 12)), lit: list(v.lit, 400000).filter((r) => Array.isArray(r) && r.length === 8),
+    notes: list(v.notes, 200000).filter((r) => Array.isArray(r) && r.length === 5 && r.every(Number.isFinite)),
     sections: list(v.sections, 128).map((s) => ({ name: text(s.name, 40), bar: number(s.bar, 0, 512), bars: number(s.bars, 1, 512), heat: number(s.heat, 0, 1), ...(s.meter !== undefined && { meter: number(s.meter, 2, 12) }) })),
   };
 }
