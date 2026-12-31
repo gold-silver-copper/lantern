@@ -330,7 +330,7 @@ export const CHARACTERS = [
         voice: { bed: (way) => struck(hollow(way), "X-----------x-------"), with: { first: oud({ level: -3, octave: 3 }), second: ney({ level: -5, octave: 5, pan: -0.2 }), bed: haze("strings", { level: -11 }), hand: kanun({ level: -8, octave: 3, pan: 0.25 }) }, seats: { first: [48, 74], second: [60, 86] } } },
       { beat: { beat: hits({ frame: "X---------o-x---x---" }), low: figure(5, "1:4 3:1"), hand: figure(5, "1:2 3:1 4:1 3:1") },
         way: { forms: { song: "=opens.2 full more lost.4 mid both.16 =ends.4", mid: "second | answer", more: "years+3 | second" }, begins: () => ({ opens: (t) => ({ name: "one walks ahead", heat: 0.38, first: t.tune.take(10), drum: t.beat }) }) },
-        voice: { with: { first: kanun({ level: -4, octave: 4 }), second: ney({ level: -5, octave: 4, pan: -0.2 }), bed: choir({ parts: ["alto", "tenor"], level: -10, vowel: "u" }), hand: oud({ level: -6, octave: 3, pan: 0.25 }) }, seats: { first: [53, 84], second: [57, 84] } } },
+        voice: { with: { first: kanun({ level: -4, octave: 4 }), second: ney({ level: -5, octave: 4, pan: -0.2 }), bed: choir({ parts: ["alto", "tenor"], level: -10, vowel: "u" }), hand: oud({ level: -6, octave: 3, pan: 0.25 }) }, seats: { first: [53, 77], second: [62, 86] } } },
     ],
   },
   // Six bells toll one after another, from the highest to the lowest, slowly, and an organ holds its breath under them.

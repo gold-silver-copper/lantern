@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { chords, notes, song, tape, through } from "../../music/index.js";
 import { BETWEEN, SCALES, TUNINGS, perform, pitch, readKey, seated } from "../../music/song.js";
 import { written } from "../../music/written.js";
-import { deck, harpsichord, kanun, organ, oud, violin } from "../../players/index.js";
+import { deck, harpsichord, kanun, organ, oud, tonewheels, violin } from "../../players/index.js";
 import { differ, read } from "../written.js";
 import { RATE, heard, off } from "./heard.js";
 
@@ -81,4 +81,10 @@ test("who has keys or strings plays between them in tune", () => {
     const [L, R] = heard(x, [{ midi, n: 1.5 * RATE }], 1.6), at = off(L.map((v, i) => v + R[i]), 440 * 2 ** ((midi - 69) / 12), from, to);
     assert.ok(Math.abs(at) <= 6, `${name} at ${midi}: ${at} cents`);
   }
+});
+
+test("an organ with a wheel for each key goes along with a temperament, and refuses a quarter tone", () => {
+  const note = (midi) => heard(tonewheels(), [{ midi, n: 2000 }], 0.1);
+  for (const midi of [60.17, 63.1]) assert.ok(note(midi)[0].some((x) => x !== 0));
+  for (const midi of [60.5, 63.6875]) assert.throws(() => note(midi), /none between two/);
 });

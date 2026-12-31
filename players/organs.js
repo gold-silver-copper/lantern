@@ -190,7 +190,7 @@ export const organ = (stop = "principal", { chiff = 1, ...strip } = {}) => {
 const AWAY = [-12, 7, 0, 12, 19, 24, 28, 31, 36];
 /** The gears of a B-3, C to B: every wheel is a little off, always the same. */
 const GEARS = [85 / 104, 71 / 82, 67 / 73, 105 / 108, 69 / 67, 84 / 77, 74 / 64, 98 / 80, 96 / 74, 88 / 64, 67 / 46, 108 / 70];
-/** The wheel (from 0, a C at 32.7 Hz) of a note, folded into the ones there are, and its pitch. (Between two wheels there is nothing: a quarter tone sounds as the nearer.) */
+/** The wheel (from 0, a C at 32.7 Hz) of a note, folded into the ones there are, and its pitch. (Between two wheels there is nothing.) */
 function wheel(midi) {
   let n = Math.round(midi) - 24;
   while (n < 12) n += 12;
@@ -259,6 +259,8 @@ export const tonewheels = ({ bars = "888000000", spin = 0, ping = 0.6, drive = 0
     // What its valve lets through of nothing; whether the percussion's condenser is full, as it is when no key is down.
     let [dc, full, bass] = [0, true, 0];
     return {
+      // (A temperament it leaves alone, as the real one would; a quarter tone it does not have, and says so.)
+      ready(events) { for (const { midi } of events) if (Math.abs(midi - Math.round(midi)) > 0.3) throw new RangeError(`tonewheels have a wheel for each key and none between two: not for ${midi}`); },
       note(e) {
         // (A key's nine contacts close one after another: that is its click.)
         const slow = 0.0015 + 0.005 * (1 - e.vel), pulled = asks(e.how?.bright, 0);

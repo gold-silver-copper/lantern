@@ -58,7 +58,7 @@ export function readKey(text) {
   return { tonic: TONICS[tonic], scale };
 }
 /** What each key is off by in cents, the tonic first: by name, or twelve numbers by hand. Nothing for keys as they are. */
-function tuned(tuning) {
+function tuned(tuning = null) {
   if (tuning === null) return null;
   const cents = typeof tuning === "string" && Object.hasOwn(TUNINGS, tuning) ? TUNINGS[tuning] : tuning;
   if (!Array.isArray(cents) || cents.length !== 12 || cents[0] !== 0 || !cents.every((x) => Math.abs(x) <= 100)) throw new RangeError(`no tuning ${JSON.stringify(tuning)}: there is ${Object.keys(TUNINGS).join(", ")}, or twelve numbers, by how many cents (100 at most) each key over the tonic is off, the tonic by 0`);
