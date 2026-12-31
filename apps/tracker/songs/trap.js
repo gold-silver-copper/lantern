@@ -68,7 +68,7 @@ const vow = {
 };
 
 // ---- 4. A major that is sad about it: electric piano, a bell for every wish ----
-const wishBed = "a3+cs4+e4+gs4:12 -:4 gs3+b3+ds4+fs4:12 -:4 fs3+a3+cs4+e4:12 -:4 d3+fs3+a3+cs4:10 e3+gs3+b3+d4:6", wishHook = "e5:2 gs5 b5:4 a5:2 gs5 e5:4 | ds5:2 fs5 gs5:4 fs5:8 | cs5:2 e5 a5:4 gs5:2 e5 cs5:4 | fs5:4 e5 d5:2 e5:6", wishLow = "a1:7 -:3 a1:4 -:2 | gs1:7 -:3 gs1:4~ e1:2 | fs1:7 -:3 fs1:4 -:2 | d2:8 -:2 e2:4~ e1:2";
+const wishBed = "a3+cs4+e4+gs4:12 -:4 gs3+b3+ds4+fs4:12 -:4 fs3+a3+cs4+e4:12 -:4 d3+fs3+a3+cs4:10 e3+gs3+b3+d4:6", wishHook = "cs6:6 b5:2 gs5:4 e5 | -:4 fs5 gs5 b5 | a5:6 gs5:2 e5:4 cs5 | -:2 d5 fs5 a5 gs5:4 b5", wishLow = "a1:7 -:3 a1:4 -:2 | gs1:7 -:3 gs1:4~ e1:2 | fs1:7 -:3 fs1:4 -:2 | d2:8 -:2 e2:4~ e1:2";
 const wish = {
   name: "Snow on the Charger", key: "a major", bpm: 150, columns: COLUMNS, master: { loud: 1, top: 1 }, desk: place(1.9, 1, 0.35, 3 / 4),
   players: crew({ word: "woo", who: "woman", low: { drive: 1.8, ring: 1.6, grit: 0.8 }, hook: bell("glass", { level: -3, octave: 5, echo: -13, room: -12 }), answer: lead({ shape: "square", voices: 2, level: -10, octave: 5, open: 3600, echo: -9, room: -12 }), bed: epiano({ level: -6, octave: 3, room: -13, cut: 170 }) }),
@@ -80,7 +80,7 @@ const wish = {
     { name: "with the car", heat: 0.86, kick: "X---------X----- X-------X-----x- X---------X----- X-----X---X-----", snare: CLAP, hat: "x-x-x-x-x-x-x-x- x-x-x-x-x-x-2-2-", perc: "----s-------s---", low: "a1:7 -:3 a1:4~ cs2:2 | gs1:7 -:3 gs1:4~ e1:2 | fs1:7 -:3 fs1:4~ a1:2 | d2:8 -:2 e2:4~ e1:2", answer: "[a5:2 e5 cs5 e5]*2 [gs5 ds5 b4 ds5]*2 [e5 cs5 a4 cs5]*2 fs5 d5 a4 d5 gs5 e5 b4 e5", yo: "-:28 a3:4 -:32" },
     { name: "snow", heat: 0.32, bed: "a3+cs4+e4+gs4:32 fs3+a3+cs4+e4:16 e3+gs3+b3+d4", hook: "e6:8 cs6 b5 gs5 a5:12 cs6:4 b5:16" },
     { name: "the light turns", heat: 0.55, bed: "[a3+cs4+e4+gs4:4]*4 [gs3+b3+ds4+fs4:4]*4 [fs3+a3+cs4+e4:4]*4 [e3+gs3+b3+d4:2]*4 -:8", snare: "c---------------c-------c-------c---c---c---c---c-c-cccc--------", air: "rise:56 -:8", sweep: { bed: [0.4, 1] } },
-    { name: "all green", heat: 1, ...DROP, kick: "X-----x---X---x- X-------X-----x- X-----x---X---x- X-----X---X---X-", snare: "--------C-----c- --------C---c--- --------C-----c- --------C---cccc", hat: "x-x-xxx-x-3-x-x- x-x-x-x-x-4-2-2- x-x-xxx-x-3-x-x- x-x-2-x-x-6-----", low: wishLow, bed: wishBed, hook: "e5+e6:2 gs5 b5+b6:4 a5:2 gs5 e5+e6:4 | ds5:2 fs5 gs5+gs6:4 fs5+fs6:8 | cs5:2 e5 a5+a6:4 gs5:2 e5 cs5+cs6:4 | fs5+fs6:4 e5 d5:2 e5+e6:6", answer: "[a5:1 e5 cs5 e5]*4 [gs5 ds5 b4 ds5]*4 [a5 fs5 cs5 fs5]*4 [a5 fs5 d5 fs5]*2 [b5 gs5 e5 gs5]*2", yo: "a3:4 -:60" },
+    { name: "all green", heat: 1, ...DROP, kick: "X-----x---X---x- X-------X-----x- X-----x---X---x- X-----X---X---X-", snare: "--------C-----c- --------C---c--- --------C-----c- --------C---cccc", hat: "x-x-xxx-x-3-x-x- x-x-x-x-x-4-2-2- x-x-xxx-x-3-x-x- x-x-2-x-x-6-----", low: wishLow, bed: wishBed, hook: "cs5+cs6:6 b4+b5:2 gs4+gs5:4 e4+e5 | -:4 fs4+fs5 gs4+gs5 b4+b5 | a4+a5:6 gs4+gs5:2 e4+e5:4 cs4+cs5 | -:2 d5 fs5 a5 gs4+gs5:4 b4+b5", answer: "[a5:1 e5 cs5 e5]*4 [gs5 ds5 b4 ds5]*4 [a5 fs5 cs5 fs5]*4 [a5 fs5 d5 fs5]*2 [b5 gs5 e5 gs5]*2", yo: "a3:4 -:60" },
   ],
   order: [0, 1, 2, 3, 2, 3, 4, 4, 5, 6, 2, 3, 4, 4, 5, 5, 6, 7, 7, 3, 7, 7, 4, 1, 0],
 };
