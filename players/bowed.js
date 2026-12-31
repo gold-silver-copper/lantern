@@ -52,12 +52,12 @@ export const KINDS = {
     strip: { octave: 2, trim: -11, room: -15, cut: 30 }, section: -19,
   },
   // (An erhu's hair runs between its two strings and never leaves them; its finger has no board under it, and rocks far.
-  // Its box is drawn, not measured: a small one behind a skin has little under its first resonance near 400 Hz, a broad
-  // hill where the voice has its own, from 700 to 1500, a second near 3 kHz, and is as nasal as that sounds.)
+  // Its box is fitted to 152 clips of ErhuPT, the half of it that is for training: CC BY, zenodo.org/records/4320991. The
+  // hill at 1.5 to 1.9 kHz is where a laser found two modes of a skin, 1570 and 1870 Hz: Long and others 2022.)
   erhu: {
     strings: [62, 69], corner: 4200, apart: 0.35, speaks: 0.12, rings: 0.3, rock: [5.8, 34], hiss: 0.02, pizz: { ring: 0.5, dull: 0.25, where: 0.2 },
-    low: 220, db: [-20, -15, -9, -3, 3, 6, 3, 1, 4, 7, 9, 8, 9, 7, 3, 0, -2, -3, 0, 4, 5, 3, -1, -5, -9, -12, -15, -17, -20, -23, -25, -27, -29, -31, -33, -34],
-    strip: { octave: 5, trim: -5, cut: 180 }, section: -12,
+    low: 280, db: [-16, -14, -7, -2, 10, 11, 5, 1, 5, 4, -9, -8, -10, -3, 6, 14, 16, 11, -3, -10, -9, -7, -8, -9, -7, -2, -7, -16, -13, -15, -18, -18, -19, -21, -23],
+    strip: { octave: 5, trim: -5.5, cut: 180 }, section: -12,
   },
 };
 
