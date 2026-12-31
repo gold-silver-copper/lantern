@@ -310,14 +310,17 @@ export default function deepDubstep(rand) {
     const [wet, said] = SENDS[who] ?? [-60, -60];
     return { ...seats[who], yard: wet, dub: said, ...(YIELDS[who] && { duck: { by: "kick", under: 120, much: YIELDS[who] } }) };
   };
-  // (A breath before each drop; and a longer one after somebody who sings, for he lingers.)
+  /** The beats of nothing before a drop: more of them after somebody who sings, for he lingers. */
+  const breath = (i) => (!told[i + 1] || !DROPS.includes(told[i + 1].word) || DROPS.includes(told[i].word) ? 0 : all.has("tune", told[i].a, told[i].b) ? 2 : 1 + (i % 2));
+  // (A gap is not for strings that ring: so they are not struck in it, nor held into it.)
+  told.forEach(({ b }, i) => { if (breath(i)) for (const [who, seat] of Object.entries(seats)) if (seat.rings) all.hush(who, BAR * b - breath(i), BAR * b); });
   const scenes = told.map(({ word, a, b, ...scene }, i) => {
     const next = told[i + 1], falls = next && DROPS.includes(next.word), here = Object.keys(seats).filter((who) => all.has(who, a, b)), drops = DROPS.includes(word), move = {};
     // Before a drop somebody leans on the echo: what was thrown is said again, louder and louder. The drop cuts it dead, and after a bar it is there again.
     if (falls && !drops) { move.dub = { again: [dub.again, dub.again, dub.again + 0.15, 0.98] }; if (here.includes("stab")) move.stab = { dub: [SENDS.stab[1] - 4, SENDS.stab[1], 0] }; if (here.includes("tune")) move.tune = { dub: [SENDS.tune[1], SENDS.tune[1], -2] }; }
     if (drops) { move.dub = { level: [-60, ...Array(scene.bars).fill(0)] }; move.wub = { yard: [-34, -26, -16] }; }
     if (word === "drown") move.dub = { again: [dub.again, 0.9, 0.95, 0.6] };
-    return { ...scene, over, ...Object.fromEntries(here.map((who) => [who, line(who)])), ...(Object.keys(move).length && { move }), ...(falls && !drops && { gap: here.includes("tune") ? 2 : 1 + (i % 2) }) };
+    return { ...scene, over, ...Object.fromEntries(here.map((who) => [who, line(who)])), ...(Object.keys(move).length && { move }), ...(breath(i) && { gap: breath(i) }) };
   });
   const cast = Object.fromEntries(Object.keys(seats).filter((who) => scenes.some((x) => x[who])).map((who) => [who, seated(who)]));
   return song({
