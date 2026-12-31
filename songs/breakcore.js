@@ -281,8 +281,9 @@ const tail = (end = 1, by = 0) =>
   up([[5, 3/2], [4, 1/2], [3, 1], [5, 1],
       [2, 3], [end, 1]], by)
 
-const silk = erhu({ octave: 4 })
+const silk = erhu({ octave: 4, level: -2 })
   .play(stitch(6), tail(1))
+  .bright(0.45)
   .means("sings")
 
 const snip = (at, n = 4) => slice(at, { times: n })
@@ -291,6 +292,7 @@ const spool = drums("wood")
   .kick([0, 2, 6, 10, 13, 16, 18, 22, 26, 29])
   .snare([4, 12, 20, 28, 30])
   .open([7, 13])
+  .ride(n => n % 2 === 0)
   .record(132)
 spool.play(
   [0, 1, snip(2), 3, 4, 5, snip(6, 6), 7],
@@ -299,7 +301,7 @@ spool.play(
 
 const bobbin = (root, top = 5) =>
   [[hard(root), 3], [slide(top), 1]]
-const low = reese({ open: 310, sub: 1.2, level: -4 })
+const low = reese({ open: 340, sub: 0.85, level: -5 })
   .play([1, 4, 1, 2].flatMap(root => bobbin(root)))
 `,
   commits: [
@@ -328,8 +330,8 @@ low.stop()` },
 const stomp = drums("gabber")
   .kick(n => n % 4 === 0 || n === 14)` },
     { bars: 4, why: "she takes the upper half", change: [["stitch(6, -2), tail(1, -2)", "stitch(8, -2), tail(2, -2)"], ["[0, 0, 2, 2, 6, 6, 10, 10]", "[0, 1, snip(2), 3, 0, 6, pull(6)]"]] },
-    { bars: 4, why: "no kick. hear the teeth", change: [["heat = 1", "heat = 0.45"], ["[0, 2, snip(6), 10, 0, 1, snip(2, 6), 7],", "[2, 6, 10, 2, 6, 10, 2, 6].map(at => snip(at, 6)),"], ["   pull(6), snip(15, 8), snip(15, 8)],\n)", "   pull(6), snip(15, 8), snip(15, 8)],\n).filter(t => 0.7 - 0.35 * t)"]], add: "stomp.stop()\nlow.stop()\nhush(1)" },
-    { bars: 4, why: "back in, double stitch", change: [["heat = 0.45", "heat = 1"], ["\n).filter(t => 0.7 - 0.35 * t)", "\n)"], ["stomp.stop()\nlow.stop()\nhush(1)", ""], ["[[hard(root), 3], [slide(top), 1]]", "[root, root, root + 2, root,\n   root + 1, root, root + 4, top]\n    .map(n => [n, 1/2])"]] },
+    { bars: 4, why: "no kick. hear the teeth", change: [["heat = 1", "heat = 0.45"], ["[0, 2, snip(6), 10, 0, 1, snip(2, 6), 7],", "[2, 6, 10, 2, 6, 10, 2, 6].map(at => snip(at, 6)),"], ["   pull(6), snip(15, 8), snip(15, 8)],\n)", "   pull(6), snip(15, 8), snip(15, 8)],\n).filter(t => 0.65 - 0.35 * t).level(-8)"], [".means(\"sings\")", ".means(\"sings\")\n  .level(-6)"], [".means(\"aches\")", ".means(\"aches\")\n  .level(-9)"], [".play(way.map(root => chord(root)))", ".play(way.map(root => chord(root)))\n  .level(-10)"]], add: "stomp.stop()\nlow.stop()\nhush(1)" },
+    { bars: 4, why: "back in, double stitch", change: [["heat = 0.45", "heat = 1"], ["\n).filter(t => 0.65 - 0.35 * t).level(-8)", "\n)"], ["\n  .level(-6)", ""], ["\n  .level(-9)", ""], ["\n  .level(-10)", ""], ["stomp.stop()\nlow.stop()\nhush(1)", ""], ["[[hard(root), 3], [slide(top), 1]]", "[root, root, root + 2, root,\n   root + 1, root, root + 4, top]\n    .map(n => [n, 1/2])"]] },
     { bars: 8, why: "hold the sleeve to the window", change: [["heat = 1", "heat = 0.42"], [".play(stitch(6), tail(1))", ".play(stitch(5))"], [".play(stitch(8, -2), tail(2, -2))", ".play(tail(1, -2))"]], add: "spool.stop()\nstomp.stop()\nlow.stop()" },
     { bars: 4, why: "check the seam in the light", change: [["heat = 0.42", "heat = 0.46"], ["way.map(root => chord(root))", "stitch(6, -2), tail(1, -2)"]] },
     { bars: 2, why: "bobbins clatter", change: [["heat = 0.46", "heat = 0.5"], ["spool.stop()\n", ""], ["  [2, 6, 10, 2, 6, 10, 2, 6].map(at => snip(at, 6)),\n  [flip(8), 10, 0, 2, pull(6), snip(2), 7],\n  [0, 1, snip(2), 3, 0, 6, pull(6)],\n  [snip(2, 8), snip(2, 8), flip(10), flip(10),\n   pull(6), snip(15, 8), snip(15, 8)],", "  [0, 1, 0, 1, 0, 1, snip(2), snip(2)],"], ["  [0, 1, 0, 1, 0, 1, snip(2), snip(2)],\n)", "  [0, 1, 0, 1, 0, 1, snip(2), snip(2)],\n).filter(t => 0.3 + 0.5 * t)"]], add: "seam.stop()" },
@@ -557,7 +559,7 @@ room1.play(
 )`]] },
     { bars: 1, why: "set the elbow", change: [["  [0, 1, 0, 1, 0, 1, crack(2), crack(2)],", "  [4, 4, 6, 6, 8, 8, 12, 16].map(n => crack(2, n)),"]], add: "air.stop()" },
     { bars: 1, why: "quiet", add: "room1.stop()\nhush(3)" },
-    { bars: 4, drop: true, why: "now. twenty bars", change: [["heat = 0.48", "heat = 1"], ["air.stop()\nroom1.stop()\nhush(3)", ""], ["\n  .filter(t => 0.35 + 0.5 * t)", ""], [".play(breath(5), breath(1))\n  .means(\"sings\")", ".play(hold(8, 20))\n  .bright(t => -0.5 + 1.3 * t)\n  .force(t => -0.2 + 0.9 * t)"], ["const crack =", "const flip = at => slice(at, { back: true })\nconst climb = at =>\n  slice(at, { times: 8, climb: 12, long: 2 })\nconst crack ="], ["  [4, 4, 6, 6, 8, 8, 12, 16].map(n => crack(2, n)),", `  [0, 1, crack(2), 3, 4, 5, crack(6, 6), 7],
+    { bars: 4, drop: true, why: "now. twenty bars", change: [["heat = 0.48", "heat = 1"], ["air.stop()\nroom1.stop()\nhush(3)", ""], ["\n  .filter(t => 0.35 + 0.5 * t)", ""], [".play(breath(5), breath(1))\n  .means(\"sings\")", ".play(hold(8, 20))\n  .bright(t => -0.5 + 0.9 * t)\n  .force(t => -0.3 + 0.65 * t)"], ["const crack =", "const flip = at => slice(at, { back: true })\nconst climb = at =>\n  slice(at, { times: 8, climb: 12, long: 2 })\nconst crack ="], ["  [4, 4, 6, 6, 8, 8, 12, 16].map(n => crack(2, n)),", `  [0, 1, crack(2), 3, 4, 5, crack(6, 6), 7],
   [8, 9, flip(10), 11, 0, 1, climb(2)],`]], add: `
 const floor = (root, top = 5) =>
   [[hard(root), 3], [slide(top), 1]]
@@ -572,21 +574,21 @@ const tops = drums("tight")
     { bars: 4, why: "bar nine. the floor splits", change: [["[0, 1, crack(2), 3, 4, 5, crack(6, 6), 7],", "[0, 2, crack(6), 10, 0, 1, crack(2, 6), 7],"], ["[[hard(root), 3], [slide(top), 1]]", "[root, root, root + 2, root,\n   root + 1, root, root + 3, top]\n    .map(n => [n, 1/2])"]] },
     { bars: 4, why: "bar thirteen. no kick, still holding", change: [["heat = 1", "heat = 0.55"], ["[0, 2, crack(6), 10, 0, 1, crack(2, 6), 7],", "[2, 6, 10, 2, 6, 10, 2, 6].map(at => crack(at, 6)),"]], add: "low.stop()\nhush(1)" },
     { bars: 4, why: "bar seventeen. to the bridge", change: [["heat = 0.55", "heat = 1"], ["low.stop()\nhush(1)", ""], ["[8, 9, flip(10), 11, crack(0), 1, climb(6)],", "[climb(2), climb(6), climb(10), climb(15)],"]] },
-    { bars: 8, why: "exhale", change: [["heat = 1", "heat = 0.42"], [".play(hold(8, 20))\n  .bright(t => -0.5 + 1.3 * t)\n  .force(t => -0.2 + 0.9 * t)", ".play(breath(5), breath(1))\n  .means(\"aches\")"]], add: "room1.stop()\nlow.stop()\ntops.stop()" },
+    { bars: 8, why: "exhale", change: [["heat = 1", "heat = 0.42"], [".play(hold(8, 20))\n  .bright(t => -0.5 + 0.9 * t)\n  .force(t => -0.3 + 0.65 * t)", ".play(breath(5), breath(1))\n  .means(\"aches\")"]], add: "room1.stop()\nlow.stop()\ntops.stop()" },
     { bars: 4, why: "viola picks up what the bow left", change: [["heat = 0.42", "heat = 0.48"], ["way.map(root => chord(root))", "breath(5, -2), breath(1, -2)"]] },
     { bars: 4, why: "everybody sits in the dust", change: [["heat = 0.48", "heat = 0.54"], ["room1.stop()\n", ""], ["const crack =", "const half = at => slice(at, { slow: 2, long: 2 })\nconst crack ="], ["  [2, 6, 10, 2, 6, 10, 2, 6].map(at => crack(at, 6)),\n  [climb(2), climb(6), climb(10), climb(15)],", "  [0, 1, 2, 3].map(at => half(at)),\n  [4, 5, 6, 7].map(at => half(at)),"]] },
     { bars: 2, why: "one more take", change: [["heat = 0.54", "heat = 0.58"], ["  [0, 1, 2, 3].map(at => half(at)),\n  [4, 5, 6, 7].map(at => half(at)),", "  [0, 1, 0, 1, 0, 1, crack(2), crack(2)],"], ["  [0, 1, 0, 1, 0, 1, crack(2), crack(2)],\n)", "  [0, 1, 0, 1, 0, 1, crack(2), crack(2)],\n).filter(t => 0.3 + 0.55 * t)"]], add: "air.stop()" },
     { bars: 1, why: "take two", change: [["  [0, 1, 0, 1, 0, 1, crack(2), crack(2)],", "  [4, 4, 6, 6, 8, 8, 12, 16].map(n => crack(2, n)),"]], add: "under.stop()" },
     { bars: 1, why: "do not breathe", add: "room1.stop()\nhush(3)" },
-    { bars: 4, drop: true, why: "higher this time. sixteen bars", change: [["heat = 0.58", "heat = 1"], ["low.stop()\ntops.stop()\nair.stop()\nunder.stop()\nroom1.stop()\nhush(3)", ""], ["\n).filter(t => 0.3 + 0.55 * t)", "\n)"], [".play(breath(5), breath(1))\n  .means(\"aches\")", ".play(hold(10, 16))\n  .bright(t => -0.4 + 1.3 * t)\n  .force(t => 0 + 0.8 * t)"], ["  [4, 4, 6, 6, 8, 8, 12, 16].map(n => crack(2, n)),", `  [0, 2, crack(6), 10, 0, 1, crack(2, 6), 7],
+    { bars: 4, drop: true, why: "higher this time. sixteen bars", change: [["heat = 0.58", "heat = 1"], ["low.stop()\ntops.stop()\nair.stop()\nunder.stop()\nroom1.stop()\nhush(3)", ""], ["\n).filter(t => 0.3 + 0.55 * t)", "\n)"], [".play(breath(5), breath(1))\n  .means(\"aches\")", ".play(hold(10, 16))\n  .bright(t => -0.5 + 0.75 * t)\n  .force(t => -0.3 + 0.55 * t)\n  .level(-5)"], ["  [4, 4, 6, 6, 8, 8, 12, 16].map(n => crack(2, n)),", `  [0, 2, crack(6), 10, 0, 1, crack(2, 6), 7],
   [flip(8), 10, 0, 2, climb(6), crack(2), 7],
   [0, 0, 2, 2, 6, 6, 10, 10],
   [crack(2, 8), crack(2, 8), flip(10), flip(10),
    climb(6), crack(15, 8), crack(15, 8)],`]] },
     { bars: 4, why: "the flute answers underneath", change: [["[[5, 3/2], [4, 1/2], [3, 2],", "[[8, 3/2], [7, 1/2], [6, 2],"]] },
-    { bars: 4, why: "bar nine. nobody moves", change: [["[0, 0, 2, 2, 6, 6, 10, 10]", "[climb(2), climb(6), climb(10), climb(15)]"], ["floor(root)", "floor(root, 7)"]] },
+    { bars: 4, why: "bar nine. nobody moves", change: [["[0, 0, 2, 2, 6, 6, 10, 10]", "[climb(2), climb(6), climb(10), climb(15)]"], ["floor(root)", "floor(root, 7)"], ["   climb(6), crack(15, 8), crack(15, 8)],\n)", "   climb(6), crack(15, 8), crack(15, 8)],\n).level(-4.5)"], [".play([1, -1, 0, 1].flatMap(root => floor(root, 7)))", ".play([1, -1, 0, 1].flatMap(root => floor(root, 7)))\n  .level(-5.5)"], [".play(breath(8), breath(5))", ".play(breath(8), breath(5))\n  .level(-5.5)"], [".play(breath(5, -2), breath(1, -2))", ".play(breath(5, -2), breath(1, -2))\n  .level(-7.5)"], [".hat((n, b) => b % 2 && n > 11 ? roll(3) : n % 2)", ".hat((n, b) => b % 2 && n > 11 ? roll(3) : n % 2)\n  .level(-6.5)"]] },
     { bars: 4, why: "bar thirteen. all the hair left", change: [["n > 11 ? roll(3) : n % 2", "n > 9 ? roll(6) : true"]] },
-    { bars: 4, why: "let go", change: [["heat = 1", "heat = 0.54"], [".play(hold(10, 16))\n  .bright(t => -0.4 + 1.3 * t)\n  .force(t => 0 + 0.8 * t)", ".play(breath(1))\n  .means(\"aches\")"], ["  [0, 2, crack(6), 10, 0, 1, crack(2, 6), 7],\n  [flip(8), 10, 0, 2, climb(6), crack(2), 7],\n  [climb(2), climb(6), climb(10), climb(15)],\n  [crack(2, 8), crack(2, 8), flip(10), flip(10),\n   climb(6), crack(15, 8), crack(15, 8)],", "  (i, bar) => i + 8 * (bar % 2),"]], add: "tops.stop()\nlow.stop()" },
+    { bars: 4, why: "let go", change: [["heat = 1", "heat = 0.54"], [".play(hold(10, 16))\n  .bright(t => -0.5 + 0.75 * t)\n  .force(t => -0.3 + 0.55 * t)\n  .level(-5)", ".play(breath(1))\n  .means(\"aches\")"], ["  [0, 2, crack(6), 10, 0, 1, crack(2, 6), 7],\n  [flip(8), 10, 0, 2, climb(6), crack(2), 7],\n  [climb(2), climb(6), climb(10), climb(15)],\n  [crack(2, 8), crack(2, 8), flip(10), flip(10),\n   climb(6), crack(15, 8), crack(15, 8)],\n).level(-4.5)", "  (i, bar) => i + 8 * (bar % 2),\n)"], ["\n  .level(-7.5)", ""], ["\n  .level(-6.5)", ""], [".play(breath(8), breath(5))\n  .level(-5.5)", ".play(breath(8), breath(5))"]], add: "tops.stop()\nlow.stop()" },
     { bars: 4, why: "rosin dust", change: [["heat = 0.54", "heat = 0.36"], [".means(\"aches\")", ".means(\"aches\")\n  .filter(t => 0.9 - 0.55 * t)"]], add: "room1.stop()\nair.stop()\nunder.stop()" },
   ],
 };
