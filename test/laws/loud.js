@@ -1,25 +1,32 @@
-// One song played to its end: every sample is one, every section is heard, and the hot is louder than the cool. (See loud.test.js.)
+// One song played to its end: every sample is one, and it is as loud as it should be where it is loudest. (See loud.test.js.)
 import { Renderer } from "../../engine/render.js";
-import { perform, write } from "../../music/song.js";
+import { perform } from "../../music/song.js";
+import { filters, pass } from "../../players/dsp.js";
+import { of } from "../songs.js";
 
-const rms = (x) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length), mean = (all) => all.reduce((a, [, l]) => a + l, 0) / all.length;
+const RATE = 48000;
+/** What an ear makes of two sides (ITU-R BS.1770: a shelf for the head, no weight on what lies under 38 Hz), one stretch after another: LUFS, nothing left out. */
+function ear() {
+  const sides = [0, 1].map(() => filters(RATE, ["shelf", 1682, 0.707, 4], ["high", 38.1, 0.5]));
+  return (both) => -0.691 + 10 * Math.log10(both.reduce((sum, x, side) => { const y = Float64Array.from(x); pass(sides[side], y, y.length); return sum + y.reduce((s, v) => s + v * v, 0) / y.length; }, 0) + 1e-12);
+}
+/** Between what the loudest section lies (LUFS), how far it stands over the quietest at least (dB), and under what a section is silence. */
+const [LEAST, MOST, OVER, SILENCE] = [-13, -7.5, 2.5, -50];
 
-/** Throws what is wrong with it. */
+/** Throws what is wrong with it. `n` is a number, or one with a mood. */
 export async function work([genre, n]) {
-  const made = write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`), score = perform(made), player = new Renderer(score, made), levels = [];
-  const wrong = (what) => { throw new Error(`${genre} ${n}: ${what} (${levels.map(([h, l]) => `${h}: ${l.toFixed(1)}`).join(", ")})`); };
-  for (const s of score.sections) {
-    const [L, R] = [new Float32Array(s.n), new Float32Array(s.n)];
-    player.fill(L, R);
-    for (let i = 0; i < s.n; i++) if (!(Math.abs(L[i]) <= 0.9 && Math.abs(R[i]) <= 0.9)) wrong(`in ${s.name} a sample of ${L[i]}, ${R[i]}`);
-    const level = 20 * Math.log10(Math.max(rms(L), rms(R)));
-    // (Where nobody is asked for a note after the first moment, nothing is to be heard but what rings on: that is no cool scene either.)
-    const still = !score.events.some((e) => e.f >= s.f + 0.05 * s.n && e.f < s.f + s.n);
-    levels.push([still ? NaN : s.heat, level]);
-    if (!((level > -38 || still) && level < -6)) wrong(`${s.name} is at ${level.toFixed(1)} dB`);
-  }
-  // (A song that never cools has nothing to compare.)
-  const [hot, cool] = [levels.filter(([h]) => h >= 0.9), levels.filter(([h]) => h <= 0.4)];
-  if (!hot.length) wrong("nothing in it is hot");
-  if (cool.length && !(mean(hot) > mean(cool) + 4)) wrong("the hot is not louder than the cool");
+  const made = await of(genre, n), score = perform(made), player = new Renderer(score, made), hears = ear(), levels = [];
+  const wrong = (what) => { throw new Error(`${genre} ${n}: ${what} (${levels.map(([name, x]) => `${name || "·"} ${x.toFixed(1)}`).join(", ")})`); };
+  const play = (long) => {
+    const from = player.position, both = [new Float32Array(long), new Float32Array(long)];
+    player.fill(...both);
+    for (const x of both) { const i = x.findIndex((v) => !(Math.abs(v) <= 1)); if (i >= 0) wrong(`at ${((from + i) / RATE).toFixed(2)} s a sample of ${x[i]}`); }
+    return both;
+  };
+  // (By what is heard and not by its heat: that is the mean of a curve.)
+  for (const s of score.sections) levels.push([s.name, hears(play(s.n))]);
+  while (!player.over) play(RATE);
+  const heard = levels.map(([, x]) => x).filter((x) => x > SILENCE), [low, high] = [Math.min(...heard), Math.max(...heard)];
+  if (!(high >= LEAST && high <= MOST)) wrong(`where it is loudest it is at ${high.toFixed(1)} LUFS, not between ${LEAST} and ${MOST}`);
+  if (heard.length > 1 && !(high - low >= OVER)) wrong(`its loudest stands only ${(high - low).toFixed(1)} dB over its quietest`);
 }

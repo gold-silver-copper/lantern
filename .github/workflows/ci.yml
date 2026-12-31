@@ -66,6 +66,9 @@ jobs:
             await ready(() => window.lantern?.score);
             await page.locator("#play").tap();
             await ready(() => window.lantern.host.status.frame > 0);
+            // (Every mark is there, and the last one is gone to.)
+            await page.evaluate(() => { const { children, lastElementChild } = document.getElementById("marks"); if (children.length !== window.lantern.score.sections.length) throw Error("a mark is missing"); lastElementChild.click(); });
+            await ready(() => { const { host, score } = window.lantern; return host.now && host.status.frame > score.at[score.sections.at(-1).bar]; });
           } finally {
             await browser.close();
           }

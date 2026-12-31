@@ -7,7 +7,6 @@ import { written } from "../../music/written.js";
 import { barOf } from "../../engine/bars.js";
 import { view } from "../../engine/view.js";
 import { Clock } from "../../players/dsp.js";
-import { page } from "../../studio/page.js";
 import { cello, drums, epiano, violin, wobble } from "../../players/index.js";
 import { differ, read } from "../written.js";
 
@@ -52,11 +51,9 @@ test("a hand on the hats leans on the beats of its own bars", () => {
   for (const odd of [0, 1]) assert.ok(mean((k, bar) => bar % 2 === odd && k % 2 === 0) > mean((k, bar) => bar % 2 === odd && k % 2 === 1) + 0.02, `bars ${odd}`);
 });
 
-test("a page shows the bars a section has, and finds the bar a frame is in", () => {
-  const score = view(perform(made)), text = (i) => page(score, i).lines.map((line) => line.map((x) => x.text).join("")).join("\n");
-  assert.match(text(1), /bars: 4, meter: 7 \/ 2, heat/);
-  assert.match(text(2), /bars: 2, meter: 5, heat/);
-  assert.doesNotMatch(text(0), /meter/);
+test("a page is told the bars a section has, and finds the bar a frame is in", () => {
+  const score = view(perform(made));
+  assert.deepEqual(score.sections.map((x) => [x.bar, x.bars, x.meter]), [[0, 2, undefined], [2, 4, 7 / 2], [6, 2, 5], [8, 1, undefined]]);
   assert.equal(barOf(score.at, score.at[3] + 1.75 * BEAT), 3.5);
 });
 

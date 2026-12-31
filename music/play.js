@@ -53,12 +53,6 @@ export const MEANS = {
   tells: { loud: [0.95, 1.15], open: [-0.8, 0.9, "falls"], grit: [0, 1, "falls"], turn: [-1, 0.8, "falls"] },
 };
 
-/** A scene of so many beats where `who` turns a knob of his own from place to place over all of it; a lid of the desk's on him is not needed then. */
-export function turning(scene, who, knob, points, beats) {
-  const { [who]: lid, ...sweep } = scene.sweep ?? {};
-  return { ...scene, [who]: scene[who].loop(beats).how({ [knob]: points }), sweep: Object.keys(sweep).length ? sweep : undefined };
-}
-
 /** Who somebody is, for the length of a song: how much he makes of things, of time and of colour, and of how many breaths he lets go in one. */
 export const temper = (rand) => ({ much: rand.between(0.7, 1.3), time: rand.between(0.4, 1.5), colour: rand.between(0.5, 1.3), saves: rand.pick(2, 3, 3, 4) });
 /** Seconds that a line may lie behind a drummer: more is no feeling, but late. */

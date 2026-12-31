@@ -138,21 +138,29 @@ async function lay() {
   };
   set(); by("editor").scrollTop = 0;
   if (code(which) !== undefined) return;
-  if (!writing.has(which)) writing.set(which, host.write(name, code(name), which, "").finally(() => writing.delete(which)));
-  try { originals.set(which, (await writing.get(which)).text); } catch (e) { if (which === shows()) say(`This song cannot be written out: ${e.message}`, true); return; }
+  const program = code(name);
+  if (!writing.has(which)) writing.set(which, host.write(name, program, which, "").finally(() => writing.delete(which)));
+  try {
+    const { text } = await writing.get(which);
+    // (Somebody has changed the program meanwhile: that was the song of the one before.)
+    if (code(name) !== program) return lay();
+    originals.set(which, text);
+  } catch (e) { if (which === shows()) say(`This song cannot be written out: ${e.message}`, true); return; }
   if (which === shows() && by("code").readOnly) set();
 }
 for (const b of by("tabs").children) b.onclick = () => { tab = b.dataset.tab; lay(); };
-const change = () => {
+/** Another program writes other songs: what was written out by the one before is no longer so. */
+const forget = () => { if (tab === "genre") for (const k of [...originals.keys()]) if (k.startsWith(`${at.name}/`)) originals.delete(k); };
+by("code").addEventListener("input", () => {
   const which = shows(), text = by("code").value;
+  // (Kept at once, for one may go elsewhere before it is heard.)
   if (text === originals.get(which)) drafts.delete(which); else drafts.set(which, text);
-  // (Another program writes other songs: what was written out by the one before is no longer so.)
-  if (tab === "genre") for (const k of [...originals.keys()]) if (k.startsWith(`${at.name}/`)) originals.delete(k);
+  forget();
   by("revert").hidden = !drafts.has(which);
-  open(which, { keep: true });
-};
-by("code").addEventListener("input", () => { lights?.wrong.clear(); paint(); clearTimeout(typing); typing = setTimeout(change, 450); });
-by("revert").onclick = () => { by("code").value = originals.get(shows()); paint(); change(); };
+  lights?.wrong.clear(); paint(); clearTimeout(typing);
+  typing = setTimeout(() => { if (which === shows()) open(which, { keep: true }); }, 450);
+});
+by("revert").onclick = () => { clearTimeout(typing); drafts.delete(shows()); forget(); open(shows(), { keep: true }); lay(); };
 by("view").onclick = () => {
   const on = by("desk").hidden;
   by("desk").hidden = !on; document.body.classList.toggle("coding", on); by("view").setAttribute("aria-expanded", String(on));

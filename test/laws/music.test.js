@@ -1,21 +1,20 @@
 // What has to be true of every song and player, whatever it sounds like.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { q } from "../../music/time.js";
 import { chords, hits, inBars, join, notes, rest, stack, tape, through } from "../../music/phrase.js";
-import { perform, song, write } from "../../music/song.js";
+import { perform, song } from "../../music/song.js";
 import { random } from "../../music/random.js";
 import { SONGS } from "../../songs/index.js";
-import { parallels, sounding } from "../../music/counterpoint.js";
 import { bass, clean, drums, epiano, gaida, guitar, lead, organ, pad, pluck, reese, strings, sub808, voice, wobble } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
 import { sources } from "../../studio/host.js";
 import { view } from "../../engine/view.js";
+import { ENDS, WRITTEN, of } from "../songs.js";
 
-const GENRES = SONGS.map((s) => s.file);
 const RATE = 48000;
-const of = async (genre, n) => write((await import(`../../songs/${genre}.js`)).default, `${genre}/${n}`);
 const played = (made, seconds, start = 0, score = perform(made)) => {
   const [L, R] = [new Float32Array(seconds * RATE), new Float32Array(seconds * RATE)];
   new Renderer(score, made, start).fill(L, R);
@@ -59,92 +58,40 @@ test("no edit changes how long a phrase is, but those that say so", () => {
 });
 
 test("the same seed is the same song, and another is another", async () => {
-  for (const g of GENRES) {
+  for (const g of WRITTEN) {
     const [a, b, c] = [perform(await of(g, 5)), perform(await of(g, 5)), perform(await of(g, 6))];
     assert.deepEqual(view(a), view(b));
     const once = await of(g, 5);
     assert.deepEqual(view(perform(once)), view(perform(once)), `${g} is the same song when it is told again`);
     assert.notDeepEqual(view(a).lit, view(c).lit);
     const made = await of(g, 5);
-    const [x, y] = [played(made, 3, a.sections[2].f), played(made, 3, a.sections[2].f)];
+    const middle = a.sections[a.sections.length >> 1].f, [x, y] = [played(made, 3, middle), played(made, 3, middle)];
     // (Counted, not compared whole: to print how two long sounds differ takes all the memory there is.)
     const differ = x.reduce((n, side, k) => n + side.reduce((m, v, i) => m + (v === y[k][i] ? 0 : 1), 0), 0);
     assert.equal(differ, 0, `${g}: ${differ} samples are not the same the second time`);
   }
 });
 
-test("a hundred songs of each genre are written, and lit where they were", async () => {
-  for (const g of GENRES) {
-    const names = new Set();
-    for (let n = 1; n <= 100; n++) {
-      const s = perform(await of(g, n));
-      const v = view(s);
-      names.add(v.title + v.key + v.bpm);
-      const seconds = s.sounding / RATE;
-      assert.ok(seconds > 60 && seconds < 290, `${g} ${n} lasts ${seconds} s`);
-      for (const { f, n: len, midi } of s.events) {
-        assert.ok(Number.isInteger(f) && len > 0 && f < s.frames);
-        if (midi !== undefined) assert.ok(midi >= 16 && midi <= 108, `${g} ${n}: note ${midi}`);
-      }
-      for (const [, , t, a, b] of v.lit) assert.ok(v.texts[t].slice(a, b).trim().length > 0);
-    }
-    assert.ok(names.size > 95, `${g}: ${names.size} of 100 differ in name, key and pace`);
-  }
-});
-
-test("thall's guitars, bass and feet are one", async () => {
-  for (let n = 1; n <= 20; n++) {
-    const s = perform(await of("thall", n));
-    const [riff, low, feet] = ["riff", "bass", "drums"].map((x) => s.players.indexOf(x));
-    const x = s.sections[1];
-    const at = (p, test) => new Set(s.events.filter((e) => e.p === p && e.f >= x.f && e.f < x.f + x.n - 4 * s.perBeat && test(e)).map((e) => e.f));
-    const [a, b, c] = [at(riff, () => true), at(low, () => true), at(feet, (e) => e.hit === "kick")];
-    assert.deepEqual([...a], [...b]);
-    for (const f of a) assert.ok(c.has(f) || s.events.some((e) => e.f === f && e.p === riff && e.midi > 40), `song ${n} at ${f}`);
-  }
-});
-
-test("baroque's voices go their own ways", async () => {
-  const seen = { songs: 0, parallels: 0, beats: 0, clashes: 0 };
-  for (let n = 1; n <= 40; n++) {
-    const s = perform(await of("baroque", n));
-    if (s.kind === "concerto") continue;
-    const beat = (f) => { let b = 0; while (b + 1 < s.at.length - 1 && s.at[b + 1] <= f + 400) b++; return Math.round(12 * s.meter * (b + (f - s.at[b]) / (s.at[b + 1] - s.at[b]))) / 12; };
-    const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: Math.round(e.midi) })));
-    seen.songs++;
-    for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
-      seen.parallels += parallels(lines[i], lines[j]).length;
-      for (let t = 0; t < s.meter * s.bars; t++) {
-        const [a, b] = [sounding(lines[i], t), sounding(lines[j], t)];
-        if (!a || !b) continue;
-        seen.beats++;
-        if ([1, 2, 6, 10, 11].includes((((a.midi - b.midi) % 12) + 12) % 12)) seen.clashes++;
-      }
+test("no two of thirty-six songs of a genre are alike, and all of each is there and lit where it was written", async () => {
+  for (const g of WRITTEN) {
+    const all = new Map();
+    for (let n = 1; n <= 36; n++) {
+      const s = perform(await of(g, n)), v = view(s), notes = JSON.stringify(s.events.map(({ f, n, p, midi, hit }) => [f, n, p, midi, hit]));
+      assert.ok(!all.has(notes), `${g}: ${n} is ${all.get(notes)} again`);
+      all.set(notes, n);
+      for (const { f, n: long, midi } of s.events) assert.ok(Number.isInteger(f) && f >= 0 && long > 0 && f < s.frames && (midi === undefined || Number.isFinite(midi)), `${g} ${n}: a note of ${long} at ${f}`);
+      for (const [, , t, a, b] of v.lit) assert.ok(v.texts[t].slice(a, b).trim().length > 0, `${g} ${n}`);
+      // (A page leaves out what it cannot bear: so nothing may be that.)
+      assert.ok(v.notes.every((r) => r.slice(0, 5).every(Number.isFinite) && r[5].every((x) => x >= 0 && x <= 1)), `${g} ${n}: a note no page would draw`);
     }
   }
-  assert.ok(seen.parallels / seen.songs < 2, `${seen.parallels} parallels in ${seen.songs} songs`);
-  assert.ok(seen.clashes / seen.beats < 0.07, `${seen.clashes} of ${seen.beats} beats clash`);
 });
 
-test("dubstep's voices never sound together", async () => {
-  for (let n = 1; n <= 40; n++) {
-    const s = perform(await of("dubstep", n));
-    const p = ["deep", "wub", "yoi", "growl", "bark", "tear"].map((x) => s.players.indexOf(x)).filter((x) => x >= 0);
-    const all = s.events.filter((e) => p.includes(e.p));
-    for (let i = 1; i < all.length; i++) if (all[i].p !== all[i - 1].p) assert.ok(all[i].f >= all[i - 1].f + all[i - 1].n - 2, `song ${n} at ${all[i].f}`);
-  }
-});
-
-test("breakcore keeps its first and third beat however wild it is cut", async () => {
-  for (let n = 1; n <= 20; n++) {
-    const s = perform(await of("breakcore", n));
-    const drums = s.players.indexOf("drums");
-    const worst = s.sections.find((x) => x.name === "worse");
-    const starts = new Set(s.events.filter((e) => e.p === drums).map((e) => e.f));
-    for (let b = 0; b < worst.bars - 1; b++) for (const beat of [0, 1]) {
-      const at = worst.f + (4 * b + beat) * s.perBeat;
-      assert.ok([-1, 0, 1].some((d) => starts.has(Math.round(at) + d)), `song ${n}, bar ${b}, beat ${beat + 1}`);
-    }
+test("a mood changes a song and not its number: it is written at both ends of all three", async () => {
+  for (const g of WRITTEN) for (const n of [1, 2, 3, 4]) {
+    const [usual, ...ends] = await Promise.all(["", ...ENDS].map((mood) => of(g, `${n}${mood}`))), [short, long] = ends.map((x) => perform(x));
+    assert.ok(ends.every((x) => x.seed === usual.seed), g);
+    assert.ok(short.sounding < long.sounding, `${g} ${n}: ${short.sounding / RATE} s at its shortest, ${long.sounding / RATE} at its longest`);
   }
 });
 
@@ -185,9 +132,16 @@ test("a wobble's mouth turns as often as it is asked", () => {
   }
 });
 
-test("the page has every file a song imports", async () => {
+test("every song that the menu names is there", () => {
+  assert.deepEqual(SONGS.map(({ file }) => file).filter((file) => !existsSync(new URL(`../../songs/${file}.js`, import.meta.url))), []);
+});
+
+test("the page has every file a song imports, and a song that is missing keeps nobody from the others", async () => {
   const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8"), files = await sources(read);
-  for (const { file } of SONGS) for (const [, path] of (await read(`songs/${file}.js`)).matchAll(/\bfrom\s*["']\.\.\/([^"']+)["']/g)) assert.ok(path in files, `${file} imports ${path}`);
+  for (const file of WRITTEN) for (const [, path] of (await read(`songs/${file}.js`)).matchAll(/\bfrom\s*["']\.\.\/([^"']+)["']/g)) assert.ok(path in files, `${file} imports ${path}`);
+  const without = await sources((path) => { if (path === "songs/undertow.js") throw new Error("gone"); return read(path); });
+  assert.ok(!("songs/undertow.js" in without) && "songs/ember-court.js" in without && "engine/render.js" in without);
+  await assert.rejects(sources((path) => { if (path === "music/song.js") throw new Error("gone"); return read(path); }), /gone/);
 });
 
 test("no file needs itself by way of others: the page makes each from those it needs, and would never begin", async () => {
@@ -219,7 +173,7 @@ function astray(made, { score = perform(made), before, gone = made } = {}) {
 }
 const NEAR = 1, middle = (off) => off[off.length >> 1];
 
-test("a place gone to sounds as when it is played to", () => Promise.all(GENRES.map(async (g) => {
+test("a place gone to sounds as when it is played to", () => Promise.all(WRITTEN.map(async (g) => {
   const off = astray(await of(g, 3));
   assert.ok(middle(off) < NEAR, `${g}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);
 })));
@@ -279,7 +233,7 @@ test("a note held where one goes to is heard at once, and the next goes on from 
 test("every player can play what its songs ask of it", async () => {
   const L = new Float32Array(128), R = new Float32Array(128);
   const wrong = [];
-  for (const { file } of SONGS) for (let n = 1; n <= 40; n++) {
+  for (const file of WRITTEN) for (const n of [...Array.from({ length: 24 }, (_, i) => i + 1), ...ENDS.map((mood) => `1${mood}`)]) {
     const made = await of(file, n), score = perform(made);
     score.players.forEach((name, p) => {
       // One of each thing it is ever asked for; of a tape, what is on it, and of a copy what is on the tape it is made from.

@@ -10,7 +10,7 @@ const rms = (x) => Math.sqrt(x.reduce((e, v) => e + v * v, 0) / x.length), root2
 const summed = (all) => `${root2(all).toFixed(2)} dB in the mean of ${all.length}, ${all.filter((x) => Math.abs(x) >= 1.5).length} of them 1.5 or more, the furthest ${Math.max(...all.map(Math.abs)).toFixed(2)}`;
 for (const root of roots.length ? roots : ["./"]) {
   const load = (path) => import(pathToFileURL(`${resolve(root)}/${path}`)), [{ Renderer }, { perform, write }] = await Promise.all([load("engine/render.js"), load("music/song.js")]);
-  for (const genre of genres.length ? genres : ["baroque"]) {
+  for (const genre of genres.length ? genres : ["undertow"]) {
     const { default: exported } = await load(`songs/${genre}.js`), every = [];
     for (let n = from; n <= to; n++) {
       const made = write(exported, `${genre}/${n}`), score = perform(made), through = new Renderer(score, made), off = [];

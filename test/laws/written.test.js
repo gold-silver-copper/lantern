@@ -7,22 +7,22 @@ import { perform, song } from "../../music/song.js";
 import { written } from "../../music/written.js";
 import { cello, deck, drums, piano, player, violin } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
-import { SONGS } from "../../songs/index.js";
-import { differ, of, read } from "../written.js";
+import { ENDS, WRITTEN, of } from "../songs.js";
+import { differ, read } from "../written.js";
 
 const RATE = 48000;
 const one = (section, players = { x: piano(), d: drums() }, more = {}) => song({ players, ...more }, function* () { yield { bars: 4, ...section }; });
 const again = async (made) => { const text = written(made); assert.equal(differ(perform(made), perform(await read(text))), "", text); return text; };
 
 test("twelve songs of each genre are the same score, event for event, when their text is read again", async () => {
-  for (const { file } of SONGS) for (let n = 1; n <= 12; n++) {
+  for (const file of WRITTEN) for (const n of [...Array.from({ length: 12 }, (_, i) => i + 1), ...ENDS.map((mood) => `1${mood}`)]) {
     const made = await of(file, n), not = differ(perform(made), perform(await read(written(made))));
     assert.equal(not, "", `${file} ${n}: ${not}`);
   }
 });
 
 test("and the same samples, from the beginning and from the middle", async () => {
-  for (const { file } of SONGS) {
+  for (const file of WRITTEN) {
     const made = await of(file, 2), both = [made, await read(written(made))].map((x) => [x, perform(x)]);
     for (const start of [0, both[0][1].sections[both[0][1].sections.length >> 1].f + 777]) {
       const [a, b] = both.map(([x, score]) => { const L = new Float32Array(12 * RATE), R = new Float32Array(12 * RATE); new Renderer(score, x, start).fill(L, R); return [L, R]; });
@@ -33,7 +33,7 @@ test("and the same samples, from the beginning and from the middle", async () =>
 });
 
 test("what is written out from a text is still that song", async () => {
-  for (const { file } of SONGS) { const made = await of(file, 1); assert.equal(differ(perform(made), perform(await read(written(await read(written(made)))))), "", file); }
+  for (const file of WRITTEN) { const made = await of(file, 1); assert.equal(differ(perform(made), perform(await read(written(await read(written(made)))))), "", file); }
 });
 
 test("what no song says yet can be written too", async () => {
@@ -49,7 +49,7 @@ test("what no song says yet can be written too", async () => {
 });
 
 test("any cut of a curve that goes over many bars can be written, however short the notes left in it are", async () => {
-  // (32 beats and the note of three quarters at 8: a child of two dubsteps had no text for its sub.)
+  // (32 beats and the note of three quarters at 8: a song had no text for its sub.)
   for (const long of [16, 32, 64, 128]) for (const dur of [1 / 8, 1 / 6, 1 / 4, 1 / 3, 3 / 4, 1]) for (const at of [0, 8, long / 2 + 1 / 3, long - 5 / 4]) {
     const drawn = notes`1:1`.lasting(1).map((e) => ({ ...e, dur: e.dur.times(dur) })).late(at).lasting(long).how({ rock: [-0.2, 0, 0.6] }), from = Math.floor(at);
     await again(one({ x: drawn.slice(from, from + 1 + (at % 1 ? 1 : 0)).lasting(4) }, { x: violin() }));
@@ -57,7 +57,7 @@ test("any cut of a curve that goes over many bars can be written, however short 
 });
 
 test("a note that lies in lines within lines, each with a curve of its own length, can be written, and so can the whole", async () => {
-  // (A breath of 20 or 28 beats that begins with a rest, in a hum of 112, in a song of its own: a choir under the copies of a witch house.)
+  // (A breath of 20 or 28 beats that begins with a rest, in a hum of 112, in a song of its own: a choir under copies of a tape.)
   const breath = (long, wait) => join(rest(wait), notes`1:3 5:4 4:1 3:2`.loop(long - wait)).curve({ force: [0.85, -0.4, 0.2, 0.9] });
   const two = join(breath(20, 0), breath(28, 3), breath(20, 1), breath(28, 0)).lasting(112).curve({ bright: [-0.85, -0.5, 0.55, -0.15] }), three = join(rest(8), two).lasting(128).how({ rock: [-0.6, 0.7] });
   for (const line of [two, three]) {

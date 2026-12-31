@@ -1,4 +1,4 @@
-// node test/whole.js GENRE FROM TO: songs played from end to end, and who writes a sound that is none, or falls over.
+// node test/whole.js GENRE FROM TO [MOOD]: songs played from end to end, and who writes a sound that is none, or falls over.
 import { isMainThread } from "node:worker_threads";
 import { Renderer } from "../engine/render.js";
 import { perform, write } from "../music/song.js";
@@ -17,8 +17,8 @@ export async function work([genre, n]) {
 }
 
 if (isMainThread) {
-  const [genre, from, to] = process.argv.slice(2), bad = (await spread(import.meta.url, Array.from({ length: to - from + 1 }, (_, i) => [genre, Number(from) + i]))).filter(Boolean);
+  const [genre, from, to, mood = ""] = process.argv.slice(2), bad = (await spread(import.meta.url, Array.from({ length: to - from + 1 }, (_, i) => [genre, `${Number(from) + i}${mood && `~${mood}`}`]))).filter(Boolean);
   for (const what of bad) console.log(what);
-  console.log(`${genre} ${from} to ${to}: ${bad.length} fall over`);
+  console.log(`${genre} ${from} to ${to}${mood && `, ${mood}`}: ${bad.length} fall over`);
   process.exit(bad.length ? 1 : 0);
 }

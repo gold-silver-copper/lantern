@@ -13,7 +13,7 @@ function breathing({ how, wob }, beats) {
   return Array.from({ length: many }, (_, i) => {
     const x = i / many, rate = at(how?.rate, x, wob ?? 0), wide = 0.5 + 0.45 * at(how?.open ?? how?.force ?? how?.bright, x, 0);
     turn += (rate * beats) / many;
-    return Math.round(100 * Math.max(0.05, wide * (!rate ? 1 : rate > 1.6 ? (i % 2 ? 1 : 0.45) : 0.62 - 0.38 * Math.cos(2 * Math.PI * turn)))) / 100;
+    return Math.round(100 * Math.min(1, Math.max(0.05, wide * (!rate ? 1 : rate > 1.6 ? (i % 2 ? 1 : 0.45) : 0.62 - 0.38 * Math.cos(2 * Math.PI * turn))))) / 100;
   });
 }
 

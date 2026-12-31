@@ -8,7 +8,7 @@
 // for note. What is said twice is said once, and has a name.
 
 import { asked } from "../players/dsp.js";
-import { swell } from "./club.js";
+import { swell } from "./compose.js";
 import { cut } from "./cut.js";
 import { follows, strokes } from "./heavy.js";
 import { Phrase, hits, inBars, join, rest, riff, soundsAt, stack, tape } from "./phrase.js";
@@ -645,7 +645,7 @@ function layered(events) {
 
 // ---- The file ----
 
-const FROM = { "../music/index.js": ["song", "inBars", "notes", "chords", "hits", "riff", "tape", "join", "stack", "rest", "through", "room", "echo"], "../music/cut.js": ["cut"], "../music/club.js": ["swell"], "../music/heavy.js": ["strokes", "follows"] };
+const FROM = { "../music/index.js": ["song", "inBars", "notes", "chords", "hits", "riff", "tape", "join", "stack", "rest", "through", "room", "echo"], "../music/cut.js": ["cut"], "../music/compose.js": ["swell"], "../music/heavy.js": ["strokes", "follows"] };
 const TAKEN = new Set([...Object.values(FROM).flat(), ..."break case catch class const continue default delete do else enum export extends false finally for function if import in new null return static super switch this throw true try typeof var void while with yield let await".split(" ")]);
 
 /** What chords are to those who play over them: how hard they were struck is nothing to that. */
