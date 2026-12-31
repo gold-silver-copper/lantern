@@ -1,9 +1,9 @@
 // node test/scores.js OTHER HOW-MANY [GENRE...]: whether another checkout writes the same songs, note for note and player for player.
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SONGS } from "../songs/index.js";
+import { WRITTEN } from "./songs.js";
 
-const [other, many, ...asked] = process.argv.slice(2), genres = asked.length ? asked : SONGS.map((s) => s.file);
+const [other, many, ...asked] = process.argv.slice(2), genres = asked.length ? asked : WRITTEN;
 const trees = [".", other].map((root) => (path) => import(pathToFileURL(`${resolve(root)}/${path}`)));
 let wrong = 0;
 for (const genre of genres) {

@@ -1,43 +1,28 @@
 // Passages of songs where somebody is heard who has been taught to play, and a way to
 // render them: as they are performed, flat, or without one of the gestures.
 import { Renderer } from "../engine/render.js";
-import { perform, write } from "../music/song.js";
+import { perform } from "../music/song.js";
 import { guitar, violin, wobble } from "../players/index.js";
 import { spectrum } from "./like.js";
+import { WRITTEN, of } from "./songs.js";
 
 export const RATE = 48000, SECONDS = 16;
 const CAN = { violin: violin().can, wobble: wobble().can, guitar: guitar("lead").can, riff: guitar("black").can };
-/** Who is meant in a song: his seat, if one plays there who can what `name` can and `also` holds. */
-const seat = (made, name, also = () => true) => Object.keys(made.players).find((who) => made.players[who].can === CAN[name] && also(who, made));
-
-const solo = (who) => who === "solo", LEAD = guitar("lead").trim;
-// Where to look: a genre, who, what else has to hold, the scenes that will do, and how many of them.
-const WHERE = [
-  ["baroque", "violin", (who, made) => solo(who) && /concerto for violin/.test(made.title), /slowly/, 2],
-  ["baroque", "violin", (who, made) => solo(who) && /concerto for violin/.test(made.title), /further|way back/, 1],
-  ["baroque", "violin", (who, made) => solo(who) && /air for violin/.test(made.title), /the air|his own/, 2],
-  ["black-metal", "violin", (who, made) => solo(who) && made.players[who].octave === 4, /one alone|a fire/, 1],
-  ["dubstep", "wobble", (who) => !/drums|low/.test(who), /^drop$|turned about|all of it/, 6],
-  ["black-metal", "guitar", (who, made) => solo(who) && made.players[who].trim === LEAD, /one alone|rain/, 4],
-  ["black-metal", "riff", (who) => who === "left", /^wind$|all of it|the tune/, 2],
-];
-
-/** The passages, from songs of number `first` on: each from another song, `{ genre, n, name, who, start, made }`. */
-export async function passages(first = 1) {
+/** The passages, from songs of number `first` on, a few of each genre for each who can play so: each from another song, `{ genre, n, name, who, scene, start, long, made }`. */
+export async function passages(first = 1, many = 2) {
   const out = [];
-  for (const [genre, name, also, scenes, many] of WHERE) {
-    const { default: exported } = await import(`../songs/${genre}.js`);
+  for (const genre of WRITTEN) for (const name of Object.keys(CAN)) {
     let left = many;
-    for (let n = first; left && n < first + 300; n++) {
+    for (let n = first; left && n < first + 24; n++) {
       if (out.some((p) => p.genre === genre && p.n === n)) continue;
-      const made = write(exported, `${genre}/${n}`), who = seat(made, name, also);
+      const made = await of(genre, n), who = Object.keys(made.players).find((x) => made.players[x].can === CAN[name]);
       if (!who) continue;
-      const score = perform(made), p = score.players.indexOf(who), own = score.events.filter((e) => e.p === p);
-      const at = score.sections.find((s) => scenes.test(s.name) && own.filter((e) => e.f >= s.f && e.f < s.f + s.n).length > 5);
-      if (!at || at.n < 8 * RATE) continue;
-      // (From where he first plays in it.)
-      const first = own.find((e) => e.f >= at.f).f;
-      out.push({ genre, n, name, who, scene: at.name, start: Math.max(at.f, first - RATE / 2), long: Math.min(SECONDS * RATE, at.f + at.n - Math.max(at.f, first - RATE / 2)), made });
+      const score = perform(made), p = score.players.indexOf(who), own = score.events.filter((e) => e.p === p), last = score.sounding - 8 * RATE;
+      // (From where he first plays after the middle: there most songs have come to something.)
+      const e = own.find((x) => x.f >= score.sounding / 2 && x.f < last) ?? own.find((x) => x.f < last);
+      if (!e) continue;
+      const start = Math.max(0, e.f - RATE / 2);
+      out.push({ genre, n, name, who, scene: score.sections.findLast((x) => x.f <= e.f).name, start, long: Math.min(SECONDS * RATE, score.sounding - start), made });
       left--;
     }
   }
