@@ -1,14 +1,14 @@
 // A section may have bars of its own: five, seven, seven halves among fours, and all that counts bars counts them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chords, hits, inBars, notes, rest, song, through } from "../../music/index.js";
+import { chords, hits, inBars, join, notes, rest, song, through } from "../../music/index.js";
 import { perform } from "../../music/song.js";
 import { written } from "../../music/written.js";
 import { barOf } from "../../engine/bars.js";
 import { view } from "../../engine/view.js";
 import { Clock } from "../../players/dsp.js";
 import { page } from "../../studio/page.js";
-import { cello, drums, epiano } from "../../players/index.js";
+import { cello, drums, epiano, violin, wobble } from "../../players/index.js";
 import { differ, read } from "../written.js";
 
 const seven = inBars(7 / 2), five = inBars(5), BEAT = 24000;
@@ -69,6 +69,44 @@ test("written out and read again it is the same song, in its own bars", async ()
   const other = written(all);
   assert.match(other, /meter: 7 \/ 2/);
   assert.equal(differ(perform(all), perform(await read(other))), "", other);
+});
+
+/** Three bars of four, then of seven halves, then of four again, and `x` in each: a line for all of them, or what is made for the beats from one to another. */
+const cut = (x, player = violin(), meters = [undefined, 7 / 2, undefined]) => song({ bpm: 120, key: "e minor", players: { x: player, d: drums() }, seed: 7 }, function* () {
+  let at = 0;
+  for (const [i, bars] of [3, 4, 5].entries()) {
+    const from = at, meter = meters[i];
+    at += bars * (meter ?? 4);
+    yield { name: `${meter ?? 4}`, bars, ...(meter && { meter }), heat: [0.5, 1, 0.7][i], x: typeof x === "function" ? x(from, at) : x, d: hits({ kick: "X---" }) };
+  }
+});
+
+test("a long curve through sections whose metre changes is written down as one line, and read again it is the same", async () => {
+  // (46 beats; the notes lie over both borders, at 12 and at 26.)
+  const line = notes`1:13 3:9 5:24`.curve({ bright: [-0.9, -0.5, 0.1, 0.6, -0.3] }).how({ force: [0, 1, -0.2] });
+  for (const meters of [[undefined, 7 / 2, undefined], [7 / 2, undefined, 5]]) {
+    const made = cut(through(line), violin(), meters), score = perform(made), text = written(made);
+    const held = score.events.filter((e) => score.players[e.p] === "x");
+    assert.equal(held.length, meters[0] ? 4 : 3, "no border strikes it again");
+    assert.ok(held.filter((e) => e.through).length >= 2 && score.sections.some((x) => x.meter === 7 / 2));
+    assert.equal(differ(score, perform(await read(text))), "", text);
+    assert.equal(text.match(/through\(/g).length, 1, text);
+    assert.equal(text.match(/curve\(/g).length, 1, text);
+  }
+  // A mouth's rate and what it turns into, as a wub has them; and over a line that goes round where nobody counts.
+  const wub = through(notes`1:19~ 4:12 -:3`.how({ rate: [4, 1 / 16, 3], glide: [0, -5, 0] }).curve({ open: [-0.5, 0.8, 0] })), made = cut(wub, wobble("deep"));
+  assert.equal(differ(perform(made), perform(await read(written(made)))), "", written(made));
+});
+
+test("and so is a curve of which each section has its own piece, cut where its bars are of another length", async () => {
+  const tune = notes`1:3/2 3:1/2 5:2 4:3/4 3:1/4 2:3 1:4 -:1`.loop(46), drawn = tune.curve({ bright: [-0.9, 0.1, 0.6, -0.3] }).how({ rock: [-0.5, 1] });
+  // (One curve within another too: every thirteen beats somebody breathes.)
+  const within = join(...[0, 13, 26, 39].map((at) => tune.slice(at, Math.min(46, at + 13)).curve({ force: [0.8, -0.4, 0.5] }))).lasting(46).how({ rock: [-0.5, 1] });
+  for (const line of [drawn, within]) for (const meters of [[undefined, 7 / 2, undefined], [7 / 2, 5, 3]]) {
+    const made = cut((from, to) => line.slice(from, to), violin(), meters), text = written(made);
+    assert.match(text, /notes7_2/, text);
+    assert.equal(differ(perform(made), perform(await read(text))), "", text);
+  }
 });
 
 test("a line runs through bars of any length, and a hand that does leans on the beats of each", async () => {
