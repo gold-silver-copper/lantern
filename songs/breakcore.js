@@ -1,5 +1,5 @@
 // One tune and two tapes. At the bar marked | the knife starts cutting its own cuts.
-import { beneath, chords, hits, inBars, join, notes, q, readKey, rest, room, echo, song, stack, under } from "../music/index.js";
+import { beneath, chords, hits, inBars, join, notes, q, readKey, rest, room, echo, song, stack, through, under } from "../music/index.js";
 import { chordAt } from "../music/phrase.js";
 import { pitch } from "../music/song.js";
 import { turns } from "../music/random.js";
@@ -251,6 +251,23 @@ function spaced(scene, players, key, meter) {
   return out;
 }
 
+// The pad crosses the change of tape. Keep only degrees with no semitone neighbours in this key:
+// even a note in a visiting band can spend the length of its bar against one of these.
+function sailing(form, turn, scale, meter) {
+  const safe = scale.flatMap((x, i) => scale.some((y) => [1, 11].includes(Math.abs(x - y))) ? [] : [i + 1]);
+  const low = safe[0], high = safe.at(-1), top = high === low ? low + 7 : high;
+  const line = notes`${low}:${5 * meter} ${top}:${6 * meter} ${safe[1] ?? low}:${7 * meter}`
+    .curve({ bright: [-0.9, -0.4, 0.85, 0.2, -0.9], force: [-0.8, 0.2, 0.6, -0.9] });
+  const lead = form[turn - 1].bars * meter - 1;
+  const sail = through(line.late(lead).lasting(lead + Number(line.len) + 8 * meter));
+  let left = lead + Number(line.len);
+  for (const scene of form.slice(turn - 1)) {
+    scene.sail = sail;
+    left -= scene.bars * meter;
+    if (left <= 0) break;
+  }
+}
+
 export default function breakcore(rand) {
   const about = decided(rand), { kind, k, bpm, key, guest: one, scenes: plan } = about;
   const life = rand.fork("lives"), start = begun(life, k), [{ kick, fillKicks, feet }] = start.beats;
@@ -258,6 +275,7 @@ export default function breakcore(rand) {
     drums: drums(k.kits[0], { level: -2.5, press: 0.4, room: -60 }), low: k.low, tune: k.tune, bed: k.bed,
     ...(kick && { stomp: drums("gabber", { level: -9, press: 0, room: -60 }) }), ...(k.other && { other: k.other }),
     ...Object.fromEntries(Object.entries(one.players).map(([who, from]) => [who, chosen(rand, from)])),
+    sail: haze(({ sugar: "glass", ragga: "warm", chamber: "strings", dark: "dark" })[kind] ?? "air", { octave: 4, level: -15, attack: 0.9, room: -8, duck: 0.45 }),
   };
   for (const [who, part] of Object.entries(players)) {
     if (who === "drums" || who === "stomp" || who === "low") continue;
@@ -283,7 +301,7 @@ export default function breakcore(rand) {
       const over = overs[t], tune = sung[t];
       return { over, bed: k.play(over, tune, scale), tune, low: lows[Math.ceil(i / 3)].line, drums: cuts[i], ...(stomp && { stomp }), ...(k.other && { other: k.beside(over, tune) }) };
     };
-    const part = (scene, i, of) => ({ ...lines(scene, (line) => line.loop(span).slice(i * span / of, (i + 1) * span / of)), bars: U / of });
+    const part = (scene, from, to) => ({ ...lines(scene, (line) => line.loop(span).slice(from * M, to * M)), bars: to - from });
     const grown = () => {
       const now = band(++n), by = knives[n].by;
       return { ...now, name: by ? `it ${by.replaceAll(", its own way", "")}` : "once more", heat: r.between(0.78, 0.98) };
@@ -304,7 +322,8 @@ export default function breakcore(rand) {
       bare: () => ({ ...grown(), bed: null, heat: 0.71 }),
       rush: () => [0, 1].map((i) => {
         const now = grown(), drums = i ? join(now.drums.loop(span - 4), cut(loop, rush(r, snares), other)) : now.drums;
-        return part({ ...now, drums, heat: 1 }, i, 2);
+        const split = M === 7 ? 2 : 3;
+        return part({ ...now, drums, heat: 1 }, i ? split : 0, i ? U : split);
       }),
       worse: () => {
         const now = grown(), ending = cut(loop, rush(r, snares), other);
@@ -318,7 +337,7 @@ export default function breakcore(rand) {
       guest: visitor,
       dial: () => {
         const theirs = visitor(), ours = { ...band(n), name: "click", heat: 0.96 };
-        return [theirs, ours, theirs, ours].map((scene, i) => part(scene, i, 4));
+        return [theirs, ours, theirs, ours].map((scene, i) => part(scene, i * U / 4, (i + 1) * U / 4));
       },
       all: () => {
         const stays = one.bars ? theme : one.play(theme, way, r)[one.stays];
@@ -342,24 +361,30 @@ export default function breakcore(rand) {
       piston: () => ({ heat: 0.95, bars: 4, ...(stomp && { stomp }), bed: k.play(way), drums: cut(loop, `a_ .. .. ${snares[0]}6_ a_ .. ${snares[0]}_ ${snares[0]}8/_`) }),
       hush: () => { const { tune, over } = band(n); return { heat: 0.38, over, bed: over, tune }; },
     };
-    let thrown = false, kill = false;
-    for (const name of plan) if (name !== "|") for (const said of [scenes[name]()].flat()) {
-      const scene = spaced({ name, bars: U, over: way, ...said }, players, scale, M);
-      if (fillKicks && scene.stomp) {
-        const len = scene.bars * M, feet = struck(scene.drums.loop(len)).filter(([, [hit]]) => hit === "kick");
-        scene.stomp = scene.stomp.loop(len).filter((e) => !feet.some(([at]) => Math.abs(at - e.at) < 0.01));
+    const form = [];
+    let thrown = false, kill = false, turn;
+    for (const name of plan) {
+      if (name === "|") { turn = form.length; continue; }
+      for (const said of [scenes[name]()].flat()) {
+        const scene = spaced({ name, bars: U, over: way, ...said }, players, scale, M);
+        if (fillKicks && scene.stomp) {
+          const len = scene.bars * M, feet = struck(scene.drums.loop(len)).filter(([, [hit]]) => hit === "kick");
+          scene.stomp = scene.stomp.loop(len).filter((e) => !feet.some(([at]) => Math.abs(at - e.at) < 0.01));
+        }
+        const move = {};
+        if (!scene.drums && scene.tune) move.room = { level: [0, 5, 5, 0] };
+        if (name === "mist") move.room = { level: [7, 7, 0, 0, 0] };
+        // Catch the last eighth of the first statement. The next downbeat shuts the return.
+        if (kill) { move.throwback = { level: -60 }; kill = false; }
+        if ((name === "home" || name === "undertow") && !thrown) {
+          move.drums = { throwback: [...Array(Math.min(62, 2 * span - 1)).fill(-60), -2, -60] };
+          thrown = kill = true;
+        }
+        if (Object.keys(move).length) scene.move = move;
+        form.push(scene.heat < 0.42 ? lines(scene, (line) => line.loud(0.6)) : scene);
       }
-      const move = {};
-      if (!scene.drums && scene.tune) move.room = { level: [0, 5, 5, 0] };
-      if (name === "mist") move.room = { level: [7, 7, 0, 0, 0] };
-      // Catch the last eighth of the first statement. The next downbeat shuts the return.
-      if (kill) { move.throwback = { level: -60 }; kill = false; }
-      if ((name === "home" || name === "undertow") && !thrown) {
-        move.drums = { throwback: [...Array(Math.min(62, 2 * span - 1)).fill(-60), -2, -60] };
-        thrown = kill = true;
-      }
-      if (Object.keys(move).length) scene.move = move;
-      yield scene.heat < 0.42 ? lines(scene, (line) => line.loud(0.6)) : scene;
     }
+    sailing(form, turn, scale.scale, M);
+    yield* form;
   });
 }

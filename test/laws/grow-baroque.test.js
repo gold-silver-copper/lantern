@@ -65,7 +65,24 @@ test("where two lines meet is where they rub least, and what rubs is put right",
 });
 
 const KEYS = ["c minor", "f major", "bb minor", "a major", "e minor"].map((key) => around(key)), of = (n) => write(baroque, `baroque/${n}`), mod = (x, n) => ((x % n) + n) % n;
-const HUNDRED = Array.from({ length: 100 }, (_, i) => { const made = of(i + 1); return { n: i + 1, made, sections: [...made.form()], score: perform(made) }; });
+/** Read the right part of each long line when looking at a section by itself. */
+function sectionsOf(made) {
+  const starts = new Map();
+  let at = 0;
+  return [...made.form()].map((scene) => {
+    const section = { ...scene }, len = scene.bars * made.meter;
+    for (const who of Object.keys(made.players)) {
+      const line = scene[who];
+      if (!line?.runs) continue;
+      if (!starts.has(line)) starts.set(line, at);
+      const gone = at - starts.get(line);
+      section[who] = line.loop(gone + len).skip(gone);
+    }
+    at += len;
+    return section;
+  });
+}
+const HUNDRED = Array.from({ length: 100 }, (_, i) => { const made = of(i + 1); return { n: i + 1, made, sections: sectionsOf(made), score: perform(made) }; });
 /** Songs a law fails for, all of them, by number and why. */
 const failing = (wrong, songs = HUNDRED) => songs.flatMap((s) => { const why = wrong(s); return why ? [`${s.n} (${s.score.title}): ${why}`] : []; });
 
@@ -125,7 +142,7 @@ function writtenNotes(made, sections) {
   return out;
 }
 /** Where all who are there come home before the last scene: the lowest falls to it from the fifth, the highest has it, and nobody moves for a beat and a half. */
-function homecomings(made, sections = [...made.form()]) {
+function homecomings(made, sections = sectionsOf(made)) {
   const { tonic } = readKey(made.key), all = writtenNotes(made, sections), pc = (e) => mod(e.midi - tonic, 12), out = new Set(), near = 0.01;
   for (const low of all) {
     if (low.scene === sections.length - 1 || pc(low) || low.to - low.at < 1.5 - near) continue;
@@ -274,4 +291,22 @@ test("where a harpsichord or an organ plays all are tuned after it, and nobody h
   }
   assert.ok(tuned > 30 && plain > 10 && thirds > 1000, `${tuned} and ${plain} songs, ${thirds} thirds`);
   assert.ok(wrong.length < 0.02 * thirds, `${wrong.length} of ${thirds}: ${wrong.slice(0, 20).join("; ")}`);
+});
+
+test("the ground swells over several turns, and the fifth stays when the soloist slows", () => {
+  let ties = 0, fifths = 0;
+  for (const { n, made, score } of HUNDRED) {
+    if (made.kind === "passacaglia") {
+      const lines = [...made.form()].map((s) => s.pedal).filter((p) => p?.runs);
+      assert.ok(lines.some((p) => p.len >= 16 * made.meter && p.events.every((e) => e.how?.force?.smooth)), `ground ${n}`);
+      if (score.events.some((e) => e.p === score.players.indexOf("pedal") && e.through)) ties++;
+    }
+    const solo = score.sections.find((s) => s.name === "he takes his time");
+    if (solo) {
+      const fifth = score.events.find((e) => e.p === score.players.indexOf("low") && e.f < solo.f && e.f + e.n > solo.f);
+      assert.ok(fifth?.through && Math.abs(fifth.f + fifth.n - score.at[solo.bar + 1]) < 1500, `fifth ${n}`);
+      fifths++;
+    }
+  }
+  assert.ok(ties > 0 && fifths > 0, `${ties} tied grounds, ${fifths} held fifths`);
 });
