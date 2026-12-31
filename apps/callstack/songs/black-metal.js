@@ -33,8 +33,8 @@ function north() {
 }
 function smoke() {
   return join(
-    notes`1:3 3 | 2:2 4:2 | 5:3 3 | 4 2 4:2`,
-    notes`1:3 3 | 2:2 4:2 | 8:3 7 | 5 4 3 2`
+    notes`5:3 4 | 2:2 4:2 | 5:3 4 | 2:4`,
+    notes`5:3 4 | 2:2 4:2 | 8:3 5 | 4 2:3`
   );
 }
 function frost() {
@@ -118,7 +118,7 @@ export default function blackMetal(rand) {
   function opening(hook) {
     return { name: "opening", bars: 8, heat: 0.66,
       left: tremolo(hook()),
-      move: { left: { pan: 0, room: -9, level: -4 } } };
+      move: { left: { pan: 0, room: -9, level: take % 3 ? -8.5 : -4.75 } } };
   }
   function verse(beat) {
     return { name: "verse", bars: 16, heat: 0.81,
