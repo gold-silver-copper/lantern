@@ -3,12 +3,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { q } from "../../music/time.js";
-import { chords, hits, inBars, join, notes, rest, stack, tape } from "../../music/phrase.js";
+import { chords, hits, inBars, join, notes, rest, stack, tape, through } from "../../music/phrase.js";
 import { perform, song, write } from "../../music/song.js";
 import { random } from "../../music/random.js";
 import { SONGS } from "../../songs/index.js";
 import { parallels, sounding } from "../../music/counterpoint.js";
-import { bass, clean, drums, epiano, gaida, guitar, lead, pad, pluck, reese, sub808, voice, wobble } from "../../players/index.js";
+import { bass, clean, drums, epiano, gaida, guitar, lead, organ, pad, pluck, reese, strings, sub808, voice, wobble } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
 import { sources } from "../../studio/host.js";
 import { view } from "../../engine/view.js";
@@ -201,20 +201,39 @@ test("no file needs itself by way of others: the page makes each from those it n
   for (const path of Object.keys(files)) made(path);
 });
 
-test("a place gone to sounds as when it is played to", () => Promise.all(GENRES.map(async (g) => {
-  const made = await of(g, 3), score = perform(made), through = new Renderer(score, made), off = [];
+/**
+ * How far each section but the first is, gone to, from the same played to: two seconds from where it begins, dB, on both sides, the nearest first. (One place says
+ * little: who holds a note together beats from another point. The middle of them all does.) `before`: how many seconds are played unheard; `gone` is the song as it is gone to.
+ */
+function astray(made, { score = perform(made), before, gone = made } = {}) {
+  const played = new Renderer(score, made), off = [];
   let at = 0;
-  // (In the middle of three: where one low note stands alone, those who hold it beat against each other, and never twice alike.)
-  for (const { f, n } of score.sections.slice(2, 5)) {
-    const long = Math.min(n, 2 * RATE);
-    through.fill(new Float32Array(f - at), new Float32Array(f - at));
-    const L = new Float32Array(long);
-    through.fill(L, new Float32Array(long));
-    at = f + long;
-    off.push(Math.abs(20 * Math.log10(rms(played(made, long / RATE, f, score)[0]) / rms(L))));
+  for (const { f, n } of score.sections.slice(1)) {
+    const long = Math.min(n, 2 * RATE), [here, there] = [0, 1].map(() => [new Float32Array(long), new Float32Array(long)]);
+    played.fill(new Float32Array(f - at), new Float32Array(f - at)); played.fill(...here); at = f + long;
+    new Renderer(score, gone, f, null, before).fill(...there);
+    // (What is silent both ways says nothing.)
+    here.forEach((x, side) => { const [a, b] = [rms(x), rms(there[side])]; if (Math.max(a, b) > 1e-4) off.push(Math.abs(20 * Math.log10(Math.max(b, 1e-6) / Math.max(a, 1e-6)))); });
   }
-  assert.ok(off.sort((a, b) => a - b)[1] < 1.5, `${g}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);
+  return off.sort((a, b) => a - b);
+}
+const NEAR = 1, middle = (off) => off[off.length >> 1];
+
+test("a place gone to sounds as when it is played to", () => Promise.all(GENRES.map(async (g) => {
+  const off = astray(await of(g, 3));
+  assert.ok(middle(off) < NEAR, `${g}: ${off.map((x) => x.toFixed(1)).join(", ")} dB`);
 })));
+
+test("and it would be found if it did not: a room that is not carried over, a chord that everybody plays", () => {
+  // Each section begins with nothing but what the room still has of the one before.
+  const hall = song({ bpm: 60, seed: 1, players: { x: organ("flute", { room: -3 }) }, master: { room: 5, size: 1.5 } }, function* () { for (let i = 0; i < 5; i++) yield { bars: 1, x: notes`-:3 1+3+5:1` }; });
+  assert.ok(middle(astray(hall)) < NEAR, `${astray(hall)}`);
+  assert.ok(middle(astray(hall, { before: 0 })) > NEAR, `without the room: ${astray(hall, { before: 0 })}`);
+  // Who comes into a held chord and does not know that it is one: five play each of its four notes, where they shared them.
+  const held = through(notes`1+3+5+8:16`), all = song({ bpm: 60, seed: 1, players: { x: strings("violin", { players: 5, room: -60, echo: -60 }) } }, function* () { for (let i = 0; i < 4; i++) yield { bars: 1, x: held }; }), { x } = all.players;
+  const forgets = { ...all, players: { x: { ...x, make: (time) => { const it = x.make(time); return { ready: (events, from) => it.ready(events, from), note: (e) => it.note(e.whole ? { ...e, whole: undefined } : e), run: (L, R, from, to) => it.run(L, R, from, to) }; } } } };
+  assert.ok(middle(astray(all, { gone: forgets })) > NEAR, `all of them on each note: ${astray(all, { gone: forgets })}`);
+});
 
 test("what a song says wrong is said back", () => {
   const with_ = (section, players = { drums: drums() }) => () => perform(song({ players }, function* () { yield section; }));

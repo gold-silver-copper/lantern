@@ -42,6 +42,23 @@ test("a child's text and its rules are its own", async () => {
   }
 });
 
+test("nor does a child lose its text where its parents turn a knob over many bars", async () => {
+  // (Such a note has a slice of a line from one place to another; what a player does within one note goes from its beginning to its end.)
+  const turns = ({ events }) => events.some(({ how = {} }) => ["bright", "grit", "open"].some((knob) => how[knob] && how[knob].to - how[knob].from < 0.99 && new Set(how[knob].points).size > 1));
+  for (const name of ["dubstep", "trap", "dungeon-synth"]) {
+    const exported = await genre(name), some = [];
+    for (let n = 1; some.length < 3 && n <= 60; n++) if (turns(perform(write(exported, `${name}/${n}`)))) some.push(n);
+    assert.equal(some.length, 3, `${name}: hardly any turns a knob`);
+    let children = 0;
+    for (const a of some) for (const b of some) if (a !== b) {
+      const song = write(exported, `${name}/${a}x${b}`), score = perform(song);
+      if (turns(score)) children++;
+      assert.equal(differ(score, perform(await read(written(song)))), "", `${name} ${a}x${b}`);
+    }
+    assert.ok(children > 0, `${name}: no child has it from its parents`);
+  }
+});
+
 test("a child begins with one parent's tune and the other's beat, and becomes neither in what it lives by", async () => {
   for (const name of BREED) {
     const m = await measured(name);

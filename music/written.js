@@ -70,6 +70,14 @@ const turned = ({ turns }) => (turns ? `(${Object.entries(turns).map(([step, by]
 /** Whether some chord of the song that is written turns its key: then a note goes with it, and one on an open string (`semis` nought) does not. */
 let turning = false;
 const stays = (e) => turning && e.semis === 0;
+/**
+ * How many beats a line has of which `dur` are a `part`: that is known to a millionth (`plain` in phrase.js), which for a short note of a long line
+ * leaves room for many. The one on the coarsest grid is meant: 32 beats, not 31.999.
+ */
+function spans(dur, part) {
+  const [least, most] = [1e-6, -1e-6].map((by) => dur / (part + by)), grid = [1, 2, 3, 4, 6, 8, 12, 16, 24, 48, 96].find((n) => Math.ceil(least * n) <= most * n) ?? 960;
+  return Math.round((grid * dur) / part) / grid;
+}
 /** All of an event that can be heard, but for its time, its place in the key and how hard it is. */
 const manner = (e) => (e.tape ? `tape${reelOf(e.tape)}@${e.from}x${cents(e)}${said(e, "rev", "crush")}${e.slow && e.slow !== 1 ? `slow${e.slow}/${e.grain}` : ""}`
   : e.hit ? `${e.hit}x${cents(e)}${said(e, "rev", "tone")}`
@@ -359,15 +367,24 @@ class Hand {
     const plainly = (without) => p.map((x) => { const y = { ...x }; for (const k of without) delete y[k]; return y; });
     const after = (line, text, f) => { const node = this.say(line); return this.told(p, f(node.value), [node], (x) => `${x}${text}`); };
     if (e.means) return after(plainly(["means"]), `.means("${e.means}")`, (x) => x.means(e.means));
-    if (e.how) return this.gestured(p, plainly(["how"]));
+    if (e.how) return this.gestured(p);
     const all = p.events.length > 1 && !e.hit ? Object.fromEntries(["tone", "wob"].filter((k) => e[k] && same(p.events.map((x) => x[k])) && !e.how).map((k) => [k, e[k]])) : {};
     return Object.keys(all).length ? after(plainly(Object.keys(all)), `.with(${literal(all)})`, (x) => x.with(all)) : null;
   }
-  /** Gestures are drawn over a line, perhaps a longer one of which this was a part. */
-  gestured(p, line) {
-    const [e] = p.events, both = [["how", pointsOf(e, false)], ["curve", pointsOf(e, true)]].filter(([, all]) => Object.keys(all).length), draw = (x) => both.reduce((y, [as, all]) => y[as](all), x), [{ from, to }] = Object.values(e.how);
-    let long, late;
-    try { long = q(Math.round((960 * e.dur) / (to - from)) / 960); late = q(Math.round(960 * (from * long - e.at)) / 960); } catch { return null; }
+  /** Gestures are drawn over a line, perhaps a longer one of which this was a part; and lines within longer lines, each with its own: the longest is told last. */
+  gestured(p) {
+    const { events } = p, [e] = events, lies = (x, { from, to }) => { const long = q(spans(x.dur, to - from)); return { long, late: q(Math.round(960 * (from * long - x.at)) / 960) }; };
+    let all;
+    try { all = Object.entries(e.how).map(([name, g]) => ({ name, ...lies(e, g) })); } catch { return null; }
+    const { long, late } = all.reduce((a, b) => (b.long > a.long ? b : a)), names = all.filter((x) => x.long.is(long) && x.late.is(late)).map((x) => x.name);
+    // Where one line ends and the next begins it is drawn from its beginning again.
+    const [one] = names, cuts = events.filter((x, i) => i && x.how[one].from < events[i - 1].how[one].from - 1e-6).map((x) => { try { return q(0).minus(lies(x, x.how[one]).late); } catch { return x.at; } });
+    if (cuts.length) {
+      if (cuts.some((at, i) => at <= (cuts[i - 1] ?? 0) || at >= p.len || events.some((x) => x.at < at && x.at.plus(x.dur) > at))) return null;
+      return this.joined(p, [0, ...cuts].map((at, i) => this.say(p.slice(at, cuts[i] ?? p.len))));
+    }
+    const own = Object.fromEntries(names.map((name) => [name, e.how[name]])), both = [["how", pointsOf({ how: own }, false)], ["curve", pointsOf({ how: own }, true)]].filter(([, all]) => Object.keys(all).length), draw = (x) => both.reduce((y, [as, all]) => y[as](all), x);
+    const line = p.map(({ how, ...x }) => { const left = Object.entries(how).filter(([name]) => !names.includes(name)); return left.length ? { ...x, how: Object.fromEntries(left) } : x; });
     // (Drawn over what comes after a silence: the silence first.)
     if (late < 0) { const wait = q(0).minus(late), node = p.events.every((e) => e.at >= wait) && this.say(p.skip(wait)); return node ? this.told(p, join(rest(wait), node.value), [node], (x) => `join(rest(${beats(wait)}), ${x})`) : null; }
     const node = this.say(line), text = both.map(([as, all]) => `.${as}(${literal(all)})`).join("");
