@@ -54,7 +54,8 @@ aside { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; b
 @media (max-width: 760px) {
   header { gap: .6rem; padding: .4rem .8rem; } .brand { display: none; } #genres button { padding-inline: .8rem; }
   .name { left: .9rem; } #say { top: auto; bottom: 3.2rem; right: .9rem; left: .9rem; }
-  footer { padding: .6rem .9rem .9rem; gap: .6rem; } .deck { flex: 1; } .volume, #save { display: none; }
+  footer { padding: .6rem .9rem .9rem; gap: .6rem; } .deck { flex: 1 1 auto; gap: .2rem; } .deck button, .rest button { padding-inline: .7rem; } .number { font-size: 0; } .number input { font-size: 1rem; width: 3.4rem; } .volume, #save { display: none; }
+  body.coding .moods, body.coding #about { display: none; }
   .moods { flex-direction: column; gap: 0; } .moods label { flex: none; min-height: 2.5rem; } .moods span { width: 4.2rem; } .moods span:first-child { text-align: right; }
   #marks button { font-size: 0; } #marks button[aria-current="true"] { font-size: .8rem; overflow: visible; z-index: 1; }
   body.coding .world { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, .6fr) minmax(0, 1fr); }

@@ -78,6 +78,8 @@ async function go(name, number = 1, mood = at.mood, how) {
   history.replaceState(null, "", `#${seed()}`);
   by("number").value = number;
   for (const b of by("genres").children) b.setAttribute("aria-pressed", String(b.dataset.name === name));
+  const row = by("genres"), here = row.querySelector('[aria-pressed="true"]');
+  if (here) row.scrollLeft = here.offsetLeft - row.offsetLeft - (row.clientWidth - here.offsetWidth) / 2;
   for (const x of document.querySelectorAll("[data-mood]")) x.value = new RegExp(`${x.dataset.mood}(\\d+)`).exec(mood)?.[1] ?? 50;
   const { ground, glow, inks } = look(name);
   root.style.setProperty("--ground", ground); root.style.setProperty("--glow", glow); root.style.setProperty("--hot", inks[0]);
