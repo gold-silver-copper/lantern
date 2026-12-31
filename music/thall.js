@@ -476,6 +476,11 @@ export const settled = (line, key) => { const k = readKey(key); return line.map(
 export const standing = (way) => { const roots = way.roots().octave(1); return roots.and(roots.with({ semis: 7 })); };
 /** Each stroke for as long as nobody strikes the next. (What is bent keeps its time, or it would bend slower than the guitars; what is choked is choked.) */
 export const ringing = (line) => line.map((e, i, all) => (e.bend || e.mute ? e : { ...e, dur: (all[i + 1]?.at ?? line.len).minus(e.at) }));
+/** A line of so many bars, each short of its last `beats`: what is struck in those is gone, and what is held over them is held for less. */
+export function dropped(line, beats, bar = 4) {
+  const to = (at) => { const b = Math.floor(at / bar); return q(b * (bar - beats)).plus(least(at.minus(b * bar), q(bar - beats))); };
+  return phrase(line.events.filter((e) => e.at % bar < bar - beats).map((e) => { const at = to(e.at); return { ...e, at, dur: to(e.at.plus(e.dur)).minus(at) }; }), to(line.len));
+}
 /**
  * The riff as the lowest string can bear it. Under some 70 Hz a torn string is no note but
  * puffs one can count, so what falls further than a fourth under the open string is choked

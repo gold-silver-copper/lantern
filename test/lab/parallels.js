@@ -11,7 +11,7 @@ for (let n = from; n <= to; n++) {
   if (s.kind === "concerto") continue;
   songs++; count(`songs: ${s.kind}`);
   const beat = (f) => { let b = 0; while (b + 1 < s.at.length - 1 && s.at[b + 1] <= f + 400) b++; return Math.round(12 * s.meter * (b + (f - s.at[b]) / (s.at[b + 1] - s.at[b]))) / 12; };
-  const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: e.midi })));
+  const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: Math.round(e.midi) })));
   lines.forEach((a, i) => lines.slice(i + 1).forEach((b, k) => {
     for (const t of parallels(a, b)) {
       const scene = s.sections.findLast((x) => x.bar * s.meter <= t + 1e-6), inside = t - scene.bar * s.meter, at = (line, x) => { const e = sounding(line, x); return e ? note(e.midi) : "-"; };

@@ -132,12 +132,13 @@ export const strung = (row, strip = {}) => {
       ready(events) {
         // Strings nobody plays, tuned to what is played: they answer it.
         if (!k.sympathy && !k.answers) return;
-        const kinds = [...new Set(events.filter((e) => e.midi !== undefined).map((e) => Math.round(e.midi) % 12))].slice(0, 7);
+        const kinds = [...new Set(events.filter((e) => e.midi !== undefined).map((e) => (Math.round(100 * e.midi) / 100) % 12))].slice(0, 7);
         if (k.answers) {
-          // (Seven of an octave, whatever is played: the scale that has most of it. Each string by its first two partials.)
-          const scales = Array.from({ length: 12 }, (_, i) => [0, 2, 4, 5, 7, 9, 11].map((x) => (x + i) % 12)), has = (scale) => kinds.filter((c) => scale.includes(c)).length, tuned = scales.reduce((a, b) => (has(b) > has(a) ? b : a)), all = [];
+          // (Seven of an octave, whatever is played: the scale that has most of it, and each string of it as far off its key as what is played there. By its first two partials.)
+          const keys = kinds.map((c) => Math.round(c) % 12), away = (key) => { const i = keys.indexOf(key % 12); return i < 0 ? 0 : kinds[i] - Math.round(kinds[i]); };
+          const scales = Array.from({ length: 12 }, (_, i) => [0, 2, 4, 5, 7, 9, 11].map((x) => (x + i) % 12)), has = (scale) => keys.filter((c) => scale.includes(c)).length, tuned = scales.reduce((a, b) => (has(b) > has(a) ? b : a)), all = [];
           for (let midi = k.lowest; midi <= k.highest; midi++) if (tuned.includes(midi % 12)) for (const h of [1, 2]) {
-            const f = hz(midi + 0.02 * own(midi, 3)) * h, t60 = Math.min(6, k.ring * 2 ** (-k.fades * Math.log2(f / 220)));
+            const f = hz(midi + away(midi) + 0.02 * own(midi, 3)) * h, t60 = Math.min(6, k.ring * 2 ** (-k.fades * Math.log2(f / 220)));
             all.push([f, t60, 1, (13.8 / t60 / rate) * (k.answers / h), 0]);
           }
           open = new Bank(rate, all);

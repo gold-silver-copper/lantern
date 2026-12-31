@@ -23,7 +23,7 @@ const GOES = {
   scoops: (seconds) => Array.from({ length: Math.max(3, Math.round(seconds / 0.08) + 1) }, (_, i) => [1, 0.4][i] ?? 0),
 };
 /** What goes on under one breath: a step slid into, or only one that sighs down. */
-const steps = (e, next) => next.at % 4 !== 0 && Math.abs(next.degree - e.degree) <= 2, sighs = (e, next) => next.degree - e.degree === -1 && e.dur <= 2;
+const steps = (e, next, bar) => (typeof bar === "function" ? bar(Number(next.at)) : next.at % bar) !== 0 && Math.abs(next.degree - e.degree) <= 2, sighs = (e, next) => next.degree - e.degree === -1 && e.dur <= 2;
 
 /**
  * What a line may mean. `loud`: how many times louder a note is that is calm, and one that
@@ -91,9 +91,9 @@ function tension(notes, over) {
 /**
  * A line as `can`, a player's list of what he can do, lets it be played; `over` are the
  * chords it is over, `beat` the seconds of one, `who` the temper of him who plays. `flat`: the same notes under the same
- * bows, and nothing meant by them; `still`: all of it but what is done with time.
+ * bows, and nothing meant by them; `still`: all of it but what is done with time. `bar`: its beats a bar, or how far into one a beat is.
  */
-export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBODY, rand = random("nobody"), flat = false, still = false, kept = false }) {
+export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBODY, rand = random("nobody"), flat = false, still = false, kept = false, bar = 4 }) {
   // (A phrase turned round has its last note first. Chords that are held need nobody to say what they mean.)
   const said = line.events.filter((e) => ("degree" in e && e.means) || (e.chord && (e.means || e.dur >= 1))).sort((a, b) => a.at - b.at);
   if (!said.length) return line;
@@ -114,7 +114,7 @@ export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBOD
     const late = notes.map((e, i) => Math.min(kept ? BEHIND : Infinity, 0.3 * beat * e.dur, slow * (waits * wild[i] * (hush ? 1.4 : 1) + (i > peak ? much * lingers * 0.55 ** (i - peak - 1) : 0))));
     notes.forEach((e, i) => {
       const next = notes[i + 1], touches = next && next.at.is(e.at.plus(e.dur)), whispers = hush && i === peak, w = wild[i];
-      const slide = joins && touches && next.degree !== e.degree && (holds ? joins : sighs)(e, next);
+      const slide = joins && touches && next.degree !== e.degree && (holds ? joins : sighs)(e, next, bar);
       if (flat) { played.set(e, slide ? { ...e, slide } : e); return; }
       const how = Object.fromEntries(Object.entries(gestures).filter(([name]) => name in can)
         .map(([name, [calm, tensest, goes]]) => [name, { points: GOES[goes](beat * e.dur).map((x) => (whispers && name !== "rock" ? calm * (name === "pitch" ? 0 : 1.6) : calm + (tensest - calm) * x * w)).map((x) => Math.max(-1, Math.min(1, x * who.much * (name === "bright" || name === "grit" ? who.colour : 1)))), from: 0, to: 1 }]));
