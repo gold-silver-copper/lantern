@@ -112,6 +112,7 @@ const floor = (at, leap = 4) =>
    [at + leap, 1/2, slide], [at, 1]]
 const low = sub808({ level: -4.8, drive: 2.2 })
   .play(queue(way.flatMap(at => floor(at))))
+  .open(0.5)
 
 const beat = drums("tight")
   .kick(n => n === 0 || n === caller + 1)
@@ -134,7 +135,9 @@ mallets.stop()`]] },
 mallets.stop()`]], add: "low.stop()\nbeat.stop()" },
     { bars: 2, why: "yes", add: "she.stop()\nmusic.stop()\nhush(3)" },
     { bars: 4, drop: true, why: "good. you are number nine", change: [["mallets.stop()\nlow.stop()\nbeat.stop()\nshe.stop()\nmusic.stop()\nhush(3)", "she.stop()"], ["caller = 7", "caller = 9"], ["heat = 0.42", "heat = 1"]] },
-    { bars: 4, why: "number eleven. that is not how it works", change: [["caller = 9", "caller = 11"]] },
+    { bars: 4, why: "number eleven. that is not how it works", change: [["caller = 9", "caller = 11"], [`[[rest, 4]], queue(sorry()),
+        [[rest, 4]], queue(sorry(8))`, `queue(hold()), queue(sorry()),
+        queue(hold(12)), queue(sorry(8))`]] },
     { bars: 4, why: "the music is trying to tell me something", change: [["caller = 11", "caller = 9"], ["  [[8, 3/2], [6, 1/2], [8, 1], [end, 1]]", "  [[8, 3/2], [6, 1/2], [8, 1], [end, 1]].reverse()"]] },
     { bars: 4, why: "somebody breathes. it is not me", change: [["[end, 1]].reverse()", "[end, 1]]"], ["heat = 1", "heat = 0.42"], ["[[rest, 2], [5, 1, bend(-2)], [rest, 1]]", "[[5, 4, bend(-1)], [rest, 4]]"], ["she.stop()", "mallets.stop()\nlow.stop()\nbeat.stop()"]] },
     { bars: 4, why: "there is a violin in the room with her", change: [["mallets.stop()", `const near = violin({ octave: 4 })
@@ -164,8 +167,10 @@ mallets.stop()`]] },
     { bars: 1, why: "one", change: [["caller = 2", "caller = 1"]], add: "beat.stop()\nair.stop()\nhush(3)" },
     { bars: 4, drop: true, why: "it is ringing here", change: [["caller = 1", "caller = 9"], ["heat = 0.42", "heat = 1"], ["me.stop()\nmallets.stop()\nlow.stop()\ncrowd.stop()\nnear.stop()\nbeat.stop()\nair.stop()\nhush(3)", ""], [`const me = voice("oo", { octave: 3 })
   .play(hold(), sorry(), hold(12), sorry(8))
-  .means("sings")`, ""], [`  .play([[rest, 4]], queue(sorry()),
-        [[rest, 4]], queue(sorry(8)))`, `  .play([12, 14, 12, 14, 12, 14, 12, 14]
+  .means("sings")`, ""], [`glockenspiel({ octave: 4 })
+  .play(queue(hold()), queue(sorry()),
+        queue(hold(12)), queue(sorry(8)))`, `glockenspiel({ octave: 4 })
+  .play([12, 14, 12, 14, 12, 14, 12, 14]
     .map(n => [n, 1/4]), [[rest, 6]])`]] },
     { bars: 4, why: "all nine lines", change: [["play(hold(9), sorry(), hold(11), sorry(8))", "play(hold(12), sorry(7), hold(12), sorry(10))"], ["  .play(queue(way.flatMap(at => floor(at))))", "  .play(queue(way.flatMap(at => floor(at))))\n  .grit(0.7)"], ["n > 12 ? roll(3, 1)", "n > 10 ? roll(6, 1)"]] },
     { bars: 4, why: "do not pick up", change: [["heat = 1", "heat = 0.5"]], add: "beat.stop()\nlow.stop()\ncrowd.stop()" },
@@ -193,6 +198,7 @@ const let_go = (end = 4) =>
 const wires = harp({ octave: 4 })
   .play(pull(10), let_go(), pull(10, 8, -1),
         [[8, 1/2], [7, 1/2], [8, 3]])
+  .bright(0.6)
 `, HARP_DRUMS = `
 const way = [1, 4, 5, 1]
 const under = (at, leap = 4) =>
@@ -200,6 +206,7 @@ const under = (at, leap = 4) =>
    [at + leap, 1/2, slide], [at, 1/2]]
 const low = sub808({ drive: 2.6, ring: 1.6 })
   .play(way.flatMap(at => under(at)))
+  .open(0.6)
 
 const beat = drums("tight")
   .kick((n, bar) =>
@@ -241,9 +248,9 @@ low.stop()`]], add: "wires.stop()" },
     { bars: 1, why: "hands where i can see them", change: [["n => n % 4 === 0", "n => n < 8 ? n % 2 === 0 : 0.6"]] },
     { bars: 1, why: "do. not.", change: [["[[rest, 7], [1, 1, say(\"no\")]]", "[[1, 1, say(\"stop\")], [rest, 3]]"], ["\nyell.stop()", ""]], add: "beat.stop()\nguest.stop()\npit.stop()\nhush(3)" },
     { bars: 4, drop: true, why: "oh. he can play", change: [["low.stop()\nwires.stop()\nbeat.stop()\nguest.stop()\npit.stop()\nhush(3)", "yell.stop()"], ["  up([[5, 1/2], [8, 1], [9, 1/2],\n      [top, 1], [end, 1]], by)", "  up([[5, 1/2], [8, 1/2], [9, 1/2], [top, 1/2],\n      [12, 1/2], [top, 1/2], [end, 1]], by)"], ["\n  .filter(t => 0.2 + 0.4 * t)", ""], ["n => n < 8 ? n % 2 === 0 : 0.6", "(n, bar) =>\n    n === 0 || n === 6 || bar % 2 && n === 14"], [".clap([])", ".clap(n => n === 8)\n  .snare(n => n === 8)"], [".hat([])", ".hat(n => n === 9 ? roll(3, 1) : n % 2 === 0 && 1)"], ["heat = 0.42", "heat = 1"]] },
-    { bars: 4, why: "four hands", change: [["yell.stop()", `const his = harp({ octave: 3 })
+    { bars: 4, why: "four hands", change: [["yell.stop()", `const his = harp({ octave: 5 })
   .play(way.flatMap(at =>
-    [0, 4, 7, 4, 9, 7, 4, 2]
+    [0, 4, 2, 4, 7, 4, 2, 4]
       .map(by => [at + by, 1/2])))
 
 yell.stop()`]] },
@@ -645,6 +652,7 @@ const wait = (by = 0) =>
 const ud = oud({ octave: 3 })
   .play(ask(), wait(), ask(4, -1), wait(2),
         [[2, 1/2], [1, 7/2]])
+  .bright(0.5)
 `,
   commits: [
     { bars: 5, why: "four in the morning. one lamp, one man, one stamp" },
@@ -658,6 +666,7 @@ const low = sub808({ drive: 3, ring: 1.8 })
   .play([[1, 3/2, hard], [1, 3/2, hard],
          [2, 1/2, slide], [1, 1/2]],
         [[1, 5/2, hard], [8, 1/2, slide], [5, 1]])
+  .open(0.6)
 
 const beat = drums("tight")
   .kick([0, 6, 16, 26])
@@ -694,7 +703,7 @@ ud.stop()`]] },
          [[1, 5], 4], [[1, 4], 4]])
 
 `, ""]] },
-    { bars: 5, why: "goods. animals. declarations", change: [["hum.stop()", `const wires = kanun({ octave: 4 })
+    { bars: 5, why: "goods. animals. declarations", change: [["hum.stop()", `const wires = kanun({ octave: 5 })
   .play([4, 5, 7, 5, 4].flatMap(by => ask(by)))
 
 hum.stop()`]] },
