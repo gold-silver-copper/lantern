@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ghost Commit</title>
+<meta name="description" content="Five genres of music, each song a JavaScript file that edits itself while it plays.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a id="home" href="../../">ghost commit</a>
+  <nav id="files" aria-label="genres"></nav>
+</header>
+<main>
+  <canvas id="code" role="img" aria-label="The song's code, edited while it plays"></canvas>
+  <button id="run">run</button>
+</main>
+<aside aria-label="commits"><h1 id="title"></h1><ol id="log"></ol></aside>
+<footer>
+  <button id="play" aria-label="play">play</button>
+  <p id="says"><span id="git">git commit -m</span> <span id="why"></span></p>
+  <button id="next">next</button>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
