@@ -310,8 +310,6 @@ export function asks(gesture, x) {
   return last ? points[i] + (points[i + 1] - points[i]) * (at - i) : points[0];
 }
 
-/** How far a line glides from where it is written, two octaves at most: times its pitch. */
-export const glides = (glide, x) => (glide ? 2 ** (clamp(asks(glide, x), -24, 24) / 12) : 1);
 /** How hot it is at a frame for a note that is held from section to section: `heats` are its frames and heats, `heat` where it began. */
 export function warmth({ heat, heats }, frame) {
   let was = null;

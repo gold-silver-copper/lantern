@@ -2,7 +2,7 @@
 // leads, an acid bass, rave stabs, sirens, a drone, a plucked line, and what
 // rises into a drop.
 
-import { HOLE, KNOBS, Noise, Poly, Svf, asks, bent, chosen, clamp, glides, held, hz, keep, leans, on, player, saw, sine, soft, square } from "./dsp.js";
+import { HOLE, KNOBS, Noise, Poly, Svf, asks, bent, chosen, clamp, held, hz, keep, leans, on, player, saw, sine, soft, square } from "./dsp.js";
 
 const place = (e, wide) => {
   const x = Math.sin(e.midi * 12.9898) * wide;
@@ -265,9 +265,6 @@ export class Diode {
   }
 }
 
-/** What an acid line can be asked for. */
-const ACID = { ...KNOBS.line, glide: "semitones off its note, two octaves at most" };
-
 /**
  * The silver box: one saw or square, a ladder that an envelope opens, notes that
  * slide (`~`) and notes that are leant on (`!`). Those die sooner, and charge a condenser that
@@ -279,14 +276,13 @@ export const acid = ({ wave = "saw", open = 320, res = 0.82, env = 0.7, decay = 
   let [p, f, to, left, amp, e, leant, tied, vel, t, fall, long, how, push] = [0, 50, 50, 0, 0, 0, false, false, 0, 0, 0, 1, {}, drive];
   // What the condenser holds, and how far (octaves) the filter is open.
   let [holds, lift, waves] = [0, 0, null];
-  let [off, offs] = [1, 1];
   const slide = keep(0.045, rate), often = rate / 8, fills = 1 - keep(0.147, often), empties = keep(0.1, often), comes = 1 - keep(0.0015, often);
   const seen = { pitch: 0, mouth: 0 };
   return {
     seen,
     note(x) {
       to = hz(x.midi); leant = !!x.hard;
-      if (!tied || left < -HOLE * rate) { f = to; off = glides(x.how?.glide, 0); e = 1; fall = keep(leant ? Math.min(decay, 0.2) : decay, rate); }
+      if (!tied || left < -HOLE * rate) { f = to; e = 1; fall = keep(leant ? Math.min(decay, 0.2) : decay, rate); }
       [left, long, vel, tied, t, how] = [x.n, x.n, x.vel, !!x.slide, 0, x.how ?? {}];
       seen.pitch = x.midi;
     },
@@ -295,9 +291,7 @@ export const acid = ({ wave = "saw", open = 320, res = 0.82, env = 0.7, decay = 
       for (let i = from; i < end; i++, t++) {
         f = to + (f - to) * slide;
         e *= fall;
-        if (!(t & 7)) offs = glides(how.glide, t / long);
-        if (off !== offs) off = Math.abs(off - offs) < 1e-9 ? offs : off + (offs - off) * 0.02;
-        const step = (f * off) / over;
+        const step = f / over;
         if (!(t & 7)) {
           const x = t / long;
           // (Of the wave no more than is heard, though there is room for twice that: the rest would fold where the ladder bends.)
@@ -319,7 +313,7 @@ export const acid = ({ wave = "saw", open = 320, res = 0.82, env = 0.7, decay = 
       }
     },
   };
-}, { octave: 2, level: -5, trim: wave === "square" ? -9.9 : -9.6, echo: -18, duck: 0.35, ...strip }, ACID);
+}, { octave: 2, level: -5, trim: wave === "square" ? -9.9 : -9.6, echo: -18, duck: 0.35, ...strip }, KNOBS.line);
 
 /** How far each of the seven stands off, and how loud the outer ones are, as the first of its kind had them. */
 const OFF = [0, -0.11002313, -0.06288439, -0.01952356, 0.01991221, 0.06216538, 0.10745242];
