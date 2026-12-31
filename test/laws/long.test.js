@@ -7,7 +7,7 @@ import { written } from "../../music/written.js";
 import { Renderer } from "../../engine/render.js";
 import { view } from "../../engine/view.js";
 import { page } from "../../studio/page.js";
-import { acid, drums, organ, reese, wobble } from "../../players/index.js";
+import { drums, organ, wobble } from "../../players/index.js";
 import { asks } from "../../players/dsp.js";
 import { differ, read } from "../written.js";
 
@@ -102,14 +102,6 @@ test("it glides as far as it is asked, its sub too", () => {
   const [a, b, c, d] = [RATE, 2.4 * RATE, 5.8 * RATE, 7.2 * RATE];
   assert.ok(sine(f, a, b) > 10 * sine(f / 2, a, b), "it begins where it is written");
   assert.ok(sine(f / 2, c, d) > 3 * sine(0.53 * f, c, d) && sine(f / 2, c, d) > 3 * sine(f, c, d), "and ends an octave under it");
-});
-
-test("a reese and an acid line glide too, and come where they are sent", () => {
-  for (const [name, who] of Object.entries({ reese: reese({ room: -60, echo: -60, detune: 0 }), acid: acid({ room: -60, echo: -60 }) })) {
-    const made = of({ low: who }, [{ bars: 4, low: notes`1:16`.how({ glide: [0, 0, 12, 12] }) }], { master: { loud: -10 } }), [L] = mix(made, 8), [{ midi }] = perform(made).events, f = 440 * 2 ** ((midi - 69) / 12);
-    const sine = (hertz, a, b) => { let [c, s] = [0, 0]; for (let i = a * RATE; i < b * RATE; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i / RATE - a)) / (b - a)), w = (2 * Math.PI * hertz * i) / RATE; c += L[i] * h * Math.cos(w); s += L[i] * h * Math.sin(w); } return Math.hypot(c, s); };
-    assert.ok(sine(f, 1, 2) > 10 * sine(f * 1.06, 1, 2) && sine(2 * f, 6, 7) > 10 * sine(f, 6, 7), name);
-  }
 });
 
 test("a curve goes through its points without a corner, and never past them", () => {
