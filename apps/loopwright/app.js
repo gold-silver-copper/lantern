@@ -18,6 +18,9 @@ const host = new Host((said) => {
   if (said.ended) go(genre, number + 1);
 }, GENRES.map(path));
 
+/** `?silent` goes by the page's own clock, for who has no loudspeaker: `?silent=40` from second 40 on. */
+const silent = new URLSearchParams(location.search).get("silent"), opened = performance.now(), clock = () => (Number(silent) + (performance.now() - opened) / 1000) * RATE;
+
 // ---- Which song ----
 
 const address = () => { const [, g, n] = /^#([a-z-]+)(?:\/(\d+))?$/.exec(location.hash) ?? []; return [GENRES.includes(g) ? g : "trap", Math.max(1, Number(n) || 1)]; };
@@ -136,7 +139,7 @@ function find(t, who, lines) {
 function draw() {
   requestAnimationFrame(draw);
   if (!set) return;
-  const live = host.playing && host.now?.score && score, at = score?.at ?? [0], frame = live ? host.frame : at[begins] ?? 0;
+  const live = score && (silent !== null || (host.playing && host.now?.score)), at = score?.at ?? [0], frame = live ? (silent !== null ? clock() : host.frame) : at[begins] ?? 0;
   let i = 0, bar = 0;
   if (score) { while (bar < at.length - 2 && at[bar + 1] <= frame) bar++; i = Math.max(0, score.sections.findLastIndex((s) => s.bar <= bar)); }
   const state = set.states[i], next = set.states[i + 1], s = score?.sections[i], ends = s ? at[s.bar + s.bars] : 0, long = s ? ends - at[s.bar] : 1;
@@ -184,7 +187,7 @@ function draw() {
   // The first blow of a drop: whoever goes from quiet to loud turns the room inside out.
   const before = set.states[i - 1], drop = live && !still.matches && s && state.heat >= 0.95 && (!before || before.heat < 0.75) && frame - at[s.bar] < (at[s.bar + 1] - at[s.bar]) / 4;
   document.body.classList.toggle("drop", !!drop);
-  waves(lines, live ? host.trace(frame) : null, !!drop);
+  waves(lines, live && silent === null ? host.trace(frame) : null, !!drop);
 }
 
 /** Behind each line its own sound, a character high. */
