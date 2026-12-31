@@ -37,6 +37,7 @@ function line({ args, chain }) {
     if (who === "tape") out = tape(out, args[0], { bpm: said[0] ?? null, ...said[1] });
     else if (who === "how") out = out.curve(said[0]);
     else if (DRAWN.has(who)) out = who === "ratio" ? out.how({ [who]: said }) : out.curve({ [who]: said });
+    else if (who === "tremolo") out = out.with({ tone: "tremolo", wob: said[0] ?? 4, means: "storms" });
     else if (SHAPES.has(who)) out = out[who](...said);
     else throw new TypeError(`no line can be asked to "${who}"`);
   }
@@ -56,6 +57,17 @@ function player({ who, args }, house) {
 const TONICS = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"];
 /** The same program, forked: some keys away and a little faster or slower. */
 const forked = (source, by) => (by ? source.replace(/(const key = ")(\S+)/, (_, a, tonic) => a + TONICS[(TONICS.indexOf(tonic) + [0, 3, 10, 5, 8][by % 5]) % 12]).replace(/(const bpm = )(\d+)/, (_, a, n) => a + Math.round(n * [1, 1.04, 0.96, 1.02, 0.98][by % 5])) : source);
+
+/** A program as it is written down: the rows that every one begins with, and what is said after them. */
+export const file = (title, [bpm, key, heat, way], [seconds, dark], [beats, again], code) => `// ${title}
+const bpm = ${bpm}
+const key = "${key}"
+const heat = ${heat}
+const way = chords\`${way}\`
+const hall = room({ seconds: ${seconds}, dark: ${dark} })
+const delay = echo({ beats: ${beats}, again: ${again} })
+
+${code.trim()}`;
 
 /** A genre: its programs, `{ title, code, edits }`, and its desk, `{ master, house }`. `story(seed)` is what a page shows: the commits, each with its whole text. */
 export function genre(kind, programs, { master = {}, house = {} } = {}) {

@@ -21,7 +21,9 @@ const bare = (x) => x.replace(/^(\/\/|  )(?=[ .])/, "");
 /** An edit: its rows and what is done to them in turn, `acts`, each with where it begins and ends on the way from 0 to 1. `long`: the seconds it would take a good typist. */
 export function edit(before, after, { paste = false } = {}) {
   const all = laid(before.split("\n"), after.split("\n")), rows = [], acts = [];
+  let group = 0;
   for (let i = 0; i < all.length;) {
+    group++;
     if (all[i].was >= 0 && all[i].is >= 0) { rows.push({ ...all[i++], kind: "same" }); continue; }
     const old = [], come = [];
     for (; i < all.length && (all[i].was < 0 || all[i].is < 0); i++) (all[i].is < 0 ? old : come).push(all[i]);
@@ -30,8 +32,8 @@ export function edit(before, after, { paste = false } = {}) {
     let left = come.filter((c) => !c.taken);
     old.forEach((o, k) => {
       const twin = twins[k];
-      if (twin) { left.filter((c) => c.is < twin.is).forEach(fresh); left = left.filter((c) => c.is > twin.is); rows.push({ text: o.text, next: twin.text, was: o.was, is: twin.is, kind: "turned" }); acts.push({ row: rows.length - 1, does: "turns", cost: 5 }); }
-      else { rows.push({ ...o, kind: "old" }); acts.push({ row: rows.length - 1, does: "strikes", cost: 5 }); }
+      if (twin) { left.filter((c) => c.is < twin.is).forEach(fresh); left = left.filter((c) => c.is > twin.is); rows.push({ text: o.text, next: twin.text, was: o.was, is: twin.is, kind: "turned" }); acts.push({ row: rows.length - 1, group, does: "turns", cost: 5 }); }
+      else { rows.push({ ...o, kind: "old" }); acts.push({ row: rows.length - 1, group, does: "strikes", cost: 5 }); }
     });
     left.forEach(fresh);
     function fresh(c) {
@@ -42,12 +44,15 @@ export function edit(before, after, { paste = false } = {}) {
       while (z < c.text.length - a && z < from.length - a && from.at(-1 - z) === c.text.at(-1 - z)) z++;
       rows.push({ ...c, kind: "new", from: a, to: c.text.length - z });
       if (from) Object.assign(rows.at(-2), { from: a, to: from.length - z });
-      acts.push({ row: rows.length - 1, does: "types", cost: 4 + Math.max(1, c.text.length - z - a) });
+      acts.push({ row: rows.length - 1, group, does: "types", cost: 4 + Math.max(1, c.text.length - z - a) });
     }
   }
+  // (A row stands large from when he comes to it until what takes its place is there.)
+  for (const x of acts) x.last = x.does === "strikes" ? acts.findLastIndex((y) => y.group === x.group) : acts.indexOf(x);
   const cost = acts.reduce((s, x) => s + x.cost, 0) || 1;
   let at = 0;
   for (const x of acts) { x.from = at / cost; at += x.cost; x.to = at / cost; }
+  for (const x of acts) x.leaves = acts[x.last].to;
   return { rows, acts, long: paste ? 1.4 : Math.min(6, 0.5 + cost * 0.036), paste };
 }
 
