@@ -6,6 +6,7 @@ import { random } from "../../music/random.js";
 import { perform, readKey, write } from "../../music/song.js";
 import { MANNERS, cried, cries, sentence } from "../../music/tearout.js";
 import tearout, { CHARACTERS, decided } from "../../songs/tearout.js";
+import { spans } from "../lab/spans.js";
 
 const THROATS = ["throat", "mouth", "jaw"], LOUD = /drop|one breath|all at once/;
 const SONGS = Array.from({ length: 108 }, (_, i) => {
@@ -50,12 +51,11 @@ test("a sentence is as long as it is asked to be, and one voice at a time", () =
 
 test("the great one takes a breath of sixteen bars and more in every song, others of five and more, and they do not begin where a scene does", () => {
   const faults = [];
-  for (const { n, k, events, score } of SONGS) {
-    // (A breath that goes over a border is one: what begins as the last ended, on the same note, goes on.)
-    const own = events.filter((e) => e.who === "maw" && !(e.began < e.f)), longs = own.map((e) => (e.whole ?? e.n) / score.perBeat / 4), borders = new Set(score.sections.map((s) => 4 * s.bar));
-    if (Math.max(...longs) < 16) faults.push(`${k.name} ${n}: ${Math.max(...longs).toFixed(1)} bars at the most`);
+  for (const { n, k, made, score } of SONGS) {
+    const own = spans(made, ["maw"]).spans.filter((x) => x.what === "note"), longs = own.map((x) => x.bars), borders = new Set(score.sections.map((x) => x.bar)), free = own.filter((x) => x.a && !borders.has(x.a));
+    if (longs[0] < 16) faults.push(`${k.name} ${n}: ${longs[0].toFixed(1)} bars at the most`);
     if (longs.filter((x) => x >= 5).length < 3) faults.push(`${k.name} ${n}: ${longs.map((x) => x.toFixed(1))}`);
-    if (own.slice(1).every((e) => borders.has(Math.round(e.at)))) faults.push(`${k.name} ${n}: he breathes with the scenes`);
+    if (free.length < 3) faults.push(`${k.name} ${n}: he breathes with the scenes, ${free.length} times not`);
   }
   none(faults);
 });
