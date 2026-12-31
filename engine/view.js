@@ -48,6 +48,8 @@ export function view(score) {
       if (e.through) for (const s of score.sections) if (s.f > e.f && s.f < e.f + e.n) light(s.f, e.f + e.n - s.f, e.src, e.p, e.hit, e.vel);
       continue;
     }
+    // (A piece of a tape that a text has cut lights that text too.)
+    light(e.f, e.n, e.src, e.p, "", e.vel);
     // (Where the song slows down its tapes do.)
     const speed = e.rate / (e.slow ?? 1), begins = beatAt(e.f), paced = clock.at(e.f + 1).pace !== 1 || clock.at(e.f + e.n - 1).pace !== 1;
     const long = (paced ? beatAt(e.f + e.n) - begins : e.n / perBeat) * speed;
