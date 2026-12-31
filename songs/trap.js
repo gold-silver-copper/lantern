@@ -217,11 +217,11 @@ const CAUGHT = { hook: -5, other: -2, word: -2, bed: -3 };
 const OTHERS = [voice("oo", { level: -9, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 }), clean({ level: -9, echo: -10 }), vibraphone({ level: -8, echo: -12 })];
 /** Who holds a note over all of it: of his kind the first who is not there already. */
 const HOLDS = {
-  atlanta: [strings("cello", { level: -13, octave: 3 }), voice("oo", { choir: true, octave: 4, level: -15 })],
+  atlanta: [strings("cello", { players: 4, level: -13, octave: 3 }), voice("oo", { choir: true, octave: 4, level: -15 })],
   rage: [haze("air", { level: -14, octave: 4 }), voice("ah", { choir: true, octave: 4, level: -15 })],
-  drill: [voice("oh", { choir: true, octave: 3, level: -14 }), strings("cello", { level: -13, octave: 3 })],
+  drill: [voice("oh", { choir: true, octave: 3, level: -14 }), strings("cello", { players: 4, level: -13, octave: 3 })],
   phonk: [monks({ level: -13, octave: 2 }), haze("dark", { level: -14, octave: 3 })],
-  plugg: [haze("glass", { level: -15, octave: 4 }), strings("cello", { level: -14, octave: 3 })],
+  plugg: [haze("glass", { level: -15, octave: 4 }), strings("cello", { players: 4, level: -14, octave: 3 })],
 };
 /** Of so many bars somebody who answers has the first few, whatever scene it is. */
 const TURNS = [[5, 3], [7, 4], [6, 3], [5, 2], [7, 3]];
