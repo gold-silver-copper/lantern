@@ -6,6 +6,7 @@ import { CHARACTERS, FOLLOWED, GROWS, WEARS, aching, concord, drummed, footing, 
 import { hits, inBars } from "../../music/phrase.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import { KITS } from "../../players/drums-kits.js";
+import { sent } from "../../music/desk.js";
 import blackMetal from "../../songs/black-metal.js";
 
 const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
@@ -198,6 +199,19 @@ test("wall and bass give way under the feet of their own drummer, and under a co
     const { players } = write(blackMetal, `black-metal/${n}`), { s } = SONGS[n - 1], struck = new Set(s.events.map((e) => e.hit));
     for (const who of ["chords", "bass"]) assert.ok(struck.has(players[who].duck.by) && players[who].duck.under <= 150, `song ${n}: ${who} gives way by ${JSON.stringify(players[who].duck)}`);
   }
+});
+
+test("each band stands in a place of its own: the raw in next to none, those who sink deepest; the drums nearest, who screams furthest", () => {
+  const all = Array.from({ length: 12 }, (_, i) => write(blackMetal, `black-metal/${i + 1}`)), deep = {};
+  for (const [i, { desk, players, kind }] of all.entries()) {
+    const { room, trees } = desk, wet = Object.fromEntries(["drums", "right", "chords"].map((who) => [who, sent(players[who], "room")])), voice = sent(players.voice, "trees"), where = `song ${i + 1}, ${kind}`;
+    assert.ok(wet.drums < wet.chords && wet.drums < wet.right - 3 && voice > wet.right + 5, `${where}: ${JSON.stringify(wet)}, the voice ${voice}`);
+    assert.ok(trees.seconds > room.seconds && trees.size > room.size && room.over >= 200 && trees.over >= 200, where);
+    (deep[kind] ??= []).push(room.seconds);
+    for (const o of all.slice(0, i)) { const by = [o.desk.room, room].map((x) => [Math.log2(x.seconds), 2 * x.size, 2 * x.dark]); assert.ok(Math.hypot(...by[0].map((x, k) => x - by[1][k])) > 0.25, `${where} stands where another does`); }
+  }
+  const order = ["raw", "pagan", "atmospheric", "depressive"];
+  order.slice(1).forEach((kind, i) => assert.ok(Math.min(...deep[kind]) > Math.max(...deep[order[i]]), `${kind} is no deeper than ${order[i]}`));
 });
 
 test("the second guitar holds chord tones clear of the tune, and slow ghosts resolve", () => {
