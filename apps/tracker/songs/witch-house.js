@@ -51,7 +51,7 @@ const drain = {
 // ---- 3. A minor: a piano on a tape that somebody keeps rewinding ----
 const callHook = "e5:3 e5 c5:2 -:8 | e5:3 e5 d5:2 b4:8 | c5:3 c5 a4:2 -:8 | b4:3 c5 b4:2 gs4:8";
 const call = {
-  name: "Hex on the Answering Machine", key: "a minor", bpm: 136, columns: COLUMNS, master, desk: place(3.6, 1.7, 0.5, 3 / 4),
+  name: "Hex on the Answering Machine", key: "a minor", bpm: 136, columns: COLUMNS, master: { loud: 1.5, top: 0 }, desk: place(3.6, 1.7, 0.5, 3 / 4),
   players: crew({ kit: "wide", wall: saws(-9, { open: 4200 }), hook: piano({ level: 0, octave: 5, worn: 0.9, room: -10, echo: -11 }), ghost: witch({ level: -4, octave: 4, voiced: 0.45, room: -6, echo: -9 }), bed: haze("dark", { level: -9, octave: 3, attack: 0.6, release: 1.4, room: -7 }) }),
   patterns: [
     { name: "you have one message", heat: 0.36, hook: callHook },
@@ -85,7 +85,7 @@ const velvet = {
 // ---- 5. D minor: a harp under water, and the one who fell in ----
 const brideHook = "d4:4 a4 f5 a4 bb3:4 f4 d5 f4 g3:4 d4 bb4 d4 a3:4 e4 cs5 e4", brideTune = "a4:12 f4:4 d5:16 | bb4:12 a4:4 cs5:8 e5";
 const bride = {
-  name: "Karaoke for the Drowned Bride", key: "d minor", bpm: 112, columns: { ...COLUMNS, hook: { means: "shines" } }, master, desk: place(5.5, 2.4, 0.5, 1 / 2),
+  name: "Karaoke for the Drowned Bride", key: "d minor", bpm: 112, columns: { ...COLUMNS, hook: { means: "shines" } }, master: { loud: 0.5, top: 0 }, desk: place(5.5, 2.4, 0.5, 1 / 2),
   players: crew({ wall: saws(-8, { open: 3000 }), hook: harp({ level: 1, octave: 4, room: -7, echo: -12 }), ghost: singer("soprano", { level: -1, octave: 5, room: -4, echo: -10 }), bed: strings("cello", { players: 5, level: -8, octave: 3, room: -6, cut: 170 }) }),
   patterns: [
     { name: "the first verse", heat: 0.34, hook: brideHook },
@@ -133,7 +133,7 @@ const moth = {
 // ---- 8. F sharp minor: a bell in a corridor that is longer than the house ----
 const hallHook = "fs4:8 cs5 | a4 gs4 | fs4 d5 | cs5:16", hallWall = "fs3+a3+cs4:16 e3+a3+cs4 d3+fs3+b3 cs3+f3+gs3";
 const antlers = {
-  name: "Antlers in the Hallway", key: "f# minor", bpm: 124, columns: COLUMNS, master, desk: place(6, 2.5, 0.4, 3 / 4),
+  name: "Antlers in the Hallway", key: "f# minor", bpm: 124, columns: COLUMNS, master: { loud: 1.5, top: 0 }, desk: place(6, 2.5, 0.4, 3 / 4),
   players: crew({ kit: "tight", low: reese({ level: -4, open: 700, drive: 3, room: -60, echo: -60, duck: { by: "kick", under: 220, much: 0.8 } }), wall: saws(-9, { octave: 3, open: 3600, attack: 0.02 }), hook: churchbell({ level: -3, octave: 4, room: -7, echo: -18 }), ghost: cello({ level: -1, octave: 4, room: -5, echo: -14 }), bed: choir({ parts: ["tenor", "bass"], singers: 3, vowel: "o", level: -4, octave: 3, room: -5 }) }),
   patterns: [
     { name: "the bell", heat: 0.36, hook: hallHook },
