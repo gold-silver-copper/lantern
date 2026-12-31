@@ -5,6 +5,12 @@ const LOOKS = {
   undertow: { ground: "#02090f", glow: "#0b6e78", inks: ["#38f2d0", "#ff8a5c", "#8fb7ff", "#f6f1d6", "#ff5f9e", "#b5a1ff", "#7be0a3", "#ffd166"] },
   "black-metal": { ground: "#07080b", glow: "#4a5a72", inks: ["#eef3fa", "#9fb8d6", "#e2574c", "#c9d3df", "#d9c9a8", "#7f98bd", "#b7c4b1", "#f2a65e"] },
   "ember-court": { ground: "#0d0604", glow: "#a8401a", inks: ["#ffc46b", "#ff7a3d", "#f3e2c4", "#d8a0b0", "#a8c48a", "#e8623f", "#9fb4d8", "#ffe9a8"] },
+  breakcore: { ground: "#0c0514", glow: "#7a1f6e", inks: ["#ff5fb0", "#ffd45a", "#8f9cff", "#5fe6cb", "#ff8a5c", "#c9a8ff", "#fff3c0", "#7fd0ff"] },
+  "witch-house": { ground: "#08070e", glow: "#4b2f78", inks: ["#c58cff", "#e6e6f2", "#7de3d1", "#f27aa8", "#8f9cff", "#d6d0a0", "#a3b0c9", "#ff9d7a"] },
+  trap: { ground: "#060a18", glow: "#24489a", inks: ["#86b8ff", "#ff8c55", "#e3eaff", "#cbb0ff", "#ffd9a0", "#7f9ff0", "#ffa6bf", "#a0dcd0"] },
+  thall: { ground: "#0d0a08", glow: "#7a3b1e", inks: ["#ff7c4c", "#a6d9e8", "#ffbd70", "#ece2d6", "#e06a58", "#d59a80", "#f3e4b8", "#8fb3c4"] },
+  "rain-engine": { ground: "#04100c", glow: "#1f7a52", inks: ["#8ff0b0", "#ffd98a", "#7fd6ff", "#f2f7e8", "#ff9a7a", "#c2b4ff", "#d2f06a", "#6fc7b2"] },
+  vigil: { ground: "#070a14", glow: "#8a7a3a", inks: ["#ffe9a8", "#9fb8ff", "#f4efe2", "#ffb48a", "#b8d8c8", "#d0b0e8", "#ffd070", "#8fa6cc"] },
   sounds: { ground: "#08090d", glow: "#3a4258", inks: ["#ffffff", "#ffd23f", "#6fd3ff", "#ff8f6b", "#9be08a", "#d0b0ff", "#ffb3cf", "#a9b8c8"] },
 };
 export const look = (name) => LOOKS[name] ?? LOOKS.sounds;
