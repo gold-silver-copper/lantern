@@ -30,7 +30,8 @@ export function track(about, steps, order) {
     now = new Map(now);
     for (const [who, what] of Object.entries(edits)) {
       if (what === GONE) now.delete(who);
-      else if (what === OFF || what === ON) { if (now.has(who)) now.set(who, { ...now.get(who), off: what === OFF }); else throw new ReferenceError(`${name}: there is no line "${who}" yet`); }
+      // (Who has not come yet cannot be commented out, nor come back.)
+      else if (what === OFF || what === ON) { if (now.has(who)) now.set(who, { ...now.get(who), off: what === OFF }); }
       else {
         // (What it was before stands in its text where its own name is: so a program is always whole.)
         const was = now.get(who), text = textOf(what);

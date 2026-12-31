@@ -104,7 +104,7 @@ const build = (t, name = "build") => step(name, 4, 0.42, {
   snare: () => lid(hits({ snare: "o---o---o---o--- o---o---o---o--- o-o-o-o-o-o-o-o- oooooooo33334444" }), 0.25, 0.7), kick: OFF, hats: OFF, low: OFF, call: OFF, reply: OFF, long: OFF, tune: ({ tune }) => lid(tune, 0.4, 1), bed: ({ bed }) => lid(bed, 0.3, 1),
   shout: () => notes`-:14 1:2`, air: () => hits({ rise: "x" }, 16), gap: () => 1 / 2,
 });
-const drops = (t, more = {}) => ({ kick: t.kick, snare: SNARE, hats: t.hats, low: t.low, call: t.call, reply: t.reply, tune: OFF, bed: OFF, shout: OFF, air: () => hits({ boom: "x", fall: "x" }, 32), gap: GONE, ...more });
+const drops = (t, more = {}) => ({ kick: t.kick, snare: SNARE, hats: t.hats, low: t.low, call: t.call, reply: t.reply, tune: GONE, bed: GONE, shout: GONE, air: () => hits({ boom: "x", fall: "x" }, 32), gap: GONE, ...more });
 const long = (t) => Number(t.long().len) / 4;
 
 const PLANS = [
@@ -115,7 +115,7 @@ const PLANS = [
     step("the tune", 8, 0.42, { kick: OFF, snare: OFF, low: OFF, call: OFF, reply: OFF, tune: t.tune, bed: t.bed, air: GONE, gap: GONE }), build(t, "build it"),
     step("the long one", long(t), 1, drops(t, { call: OFF, reply: OFF, low: OFF, long: t.long, air: () => hits({ boom: "x" }, 64) })),
     step("both of them", 8, 1, { long: OFF, low: ON, call: t.call2, reply: t.reply2, tune: t.tune, air: () => hits({ boom: "x" }, 32) }),
-    step("all of it", 8, 1, { bed: ON }), step("off", 4, 0.35, { kick: OFF, snare: OFF, hats: OFF, call: OFF, reply: OFF, tune: OFF, air: GONE }),
+    step("all of it", 8, 1, { bed: t.bed }), step("off", 4, 0.35, { kick: OFF, snare: OFF, hats: OFF, call: OFF, reply: OFF, tune: OFF, air: GONE }),
   ],
   // Under water first: the sub and a rim, and it comes up slowly.
   (t) => [
@@ -144,16 +144,6 @@ const PLANS = [
   ],
 ];
 
-/** Only what is there can be commented out: what a step puts out of play that has not come yet is left out of it. */
-function known(steps) {
-  const there = new Set();
-  return steps.map((s) => {
-    const edits = Object.fromEntries(Object.entries(s.edits).filter(([who, what]) => (what !== OFF && what !== ON && what !== GONE) || there.has(who)));
-    for (const [who, what] of Object.entries(edits)) if (what === GONE) there.delete(who); else there.add(who);
-    return { ...s, edits };
-  });
-}
-
 export function track(rand) {
   const n = Number(/(\d+)$/.exec(rand.seed)?.[1] ?? 1) - 1, t = { ...TRACKS[n % TRACKS.length] }, again = Math.floor(n / TRACKS.length), [kind, into] = t.third;
   t.bed = again % 2 ? ({ way }) => way.struck("--x---x-------x-").short(0.5) : ({ way }) => way.loud(0.9);
@@ -167,6 +157,6 @@ export function track(rand) {
     desk: { room: room({ seconds: t.room[0], size: t.room[1], dark: t.room[2], over: 200 }), echo: echo({ beats: 3 / 4, again: 0.42, into: "room" }) },
     master: { loud: 1, top: -1 },
   };
-  return set(about, known(PLANS[(t.plan + again) % PLANS.length](t)), ORDER);
+  return set(about, PLANS[(t.plan + again) % PLANS.length](t), ORDER);
 }
 export default (rand) => play(track(rand));

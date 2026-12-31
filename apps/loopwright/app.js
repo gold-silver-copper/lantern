@@ -110,6 +110,11 @@ let sizes = [], size = 0;
 function laidOut() {
   if (!set) return;
   rows.clear(); $("program").replaceChildren(); shown = -1;
+  $("steps").replaceChildren(...set.states.map((s, i) => {
+    const b = Object.assign(document.createElement("button"), { title: s.name, onclick: () => seek(i) });
+    b.setAttribute("aria-label", `${s.name}, ${s.bars} bars`); b.style.setProperty("--bars", s.bars); b.classList.toggle("hot", s.heat >= 0.95);
+    return b;
+  }));
   const box = $("program").parentElement.getBoundingClientRect(), style = getComputedStyle(document.documentElement), lead = Number(style.getPropertyValue("--lead")), pads = parseFloat(getComputedStyle(document.body).paddingLeft) * 2;
   const probe = Object.assign(document.createElement("span"), { textContent: "x".repeat(50), style: "position:absolute;visibility:hidden;font-size:100px" });
   $("program").append(probe);
@@ -122,11 +127,6 @@ function laidOut() {
   const long = set.states.map(({ lines }) => new Map(lines.map((x) => [x.who, full(x).length])));
   sizes = long.map((own, i) => { const both = new Map(own); for (const [who, n] of long[i + 1] ?? []) both.set(who, Math.max(n, both.get(who) ?? 0)); return [most([...own.values()]), most([...both.values()])]; });
   size = 0;
-  $("steps").replaceChildren(...set.states.map((s, i) => {
-    const b = Object.assign(document.createElement("button"), { title: s.name, onclick: () => seek(i) });
-    b.setAttribute("aria-label", `${s.name}, ${s.bars} bars`); b.style.setProperty("--bars", s.bars); b.classList.toggle("hot", s.heat >= 0.95);
-    return b;
-  }));
 }
 
 /** Where a literal stands in the program: in the line of who plays it, or in one that he names. */
