@@ -93,7 +93,7 @@ export function seated(line, key, { octave }, [low, high]) {
 }
 
 /** The nearest voicing to the one before, about a middle. */
-function voiced(pitches, before, middle) {
+export function voiced(pitches, before, middle) {
   let best = null;
   let least = Infinity;
   for (let turn = -pitches.length; turn <= pitches.length; turn++) {

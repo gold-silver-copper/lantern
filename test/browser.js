@@ -86,6 +86,12 @@ try {
   check("and he gives it back: the ghost goes on where he was", back && back.lost === last.lost && back.log.includes('revert "a tone up, please"') && back.log.length > last.log.length + 3, JSON.stringify(back?.log.slice(1, 7)));
   check("       and comes to his next commit", await until((s) => s.k > back.k + 1, 30000));
 
+  // ---- A song again, in another key ----
+  const many = await f.run(async (genre) => (await import(`./songs/${genre}.js`)).default.many, WRITTEN[0]);
+  await goes(`#${WRITTEN[0]}/${many + 1}`);
+  const fork = await f.run(() => { const { at } = globalThis.ghost, key = (t) => /const key = "([^"]+)"/.exec(t)[1]; return { heard: at.score.key, says: key(at.commits[0].text), was: key(at.song.story(`${at.genre}/1`).commits[0].text), moves: at.moves }; });
+  check("a fork's text says the key it is heard in", fork.heard === fork.says && (fork.moves === 0) === (fork.says === fork.was), JSON.stringify(fork));
+
   // ---- For as long as he likes ----
   // (A quick song: sixty-four of its bars are over in fifty seconds.)
   await goes(`#${WRITTEN[0]}/1`);

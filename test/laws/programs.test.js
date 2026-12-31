@@ -4,15 +4,16 @@ import assert from "node:assert/strict";
 import { WIDE, alike, order } from "../../ghost/commits.js";
 import { Voice, begin, run } from "../../ghost/kit.js";
 import { marked } from "../../ghost/tokens.js";
-import { told } from "../../ghost/song.js";
+import { BASSES, HIGHEST, LOWEST, SINGS, told } from "../../ghost/song.js";
 import { pack, patch, unpack } from "../../ghost/link.js";
 import { held, received, resumed, touched, written } from "../../ghost/timeline.js";
 import { perform, write } from "../../music/song.js";
+import { asked } from "../../players/dsp.js";
 import { KITS } from "../../players/drums-kits.js";
 import { WRITTEN, genre, of } from "../songs.js";
 
-/** The highest that anybody sings, and who does. */
-const HIGHEST = 86, SINGS = new Set(["voice", "singer", "choir", "witch", "monks", "shout", "scream", "talkbox"]);
+/** A song as a score that knows its players; and who one of them is, by the maker's name. */
+const heard = async (file, n) => { const made = await of(file, n); return { ...perform(made), made }; }, plays = ({ made, players }, p) => asked.get(made.players[players[p]].make)?.name;
 
 test("every text of every commit runs, fits the page, and does what it says", async () => {
   // (All that is wrong is told, and not only the first of it.)
@@ -42,7 +43,7 @@ test("every text of every commit runs, fits the page, and does what it says", as
 
 test("every program is a song, its sections its commits, all that sounds is lit, and nobody sings higher than he can", async () => {
   for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
-    const score = perform(await of(file, n)), { commits } = song.story(`${file}/${n}`), { marks, at } = JSON.parse(score.light);
+    const score = await heard(file, n), { commits } = song.story(`${file}/${n}`), { marks, at } = JSON.parse(score.light);
     assert.deepEqual(score.sections.map((s) => s.bar), commits.map((c) => c.bar), `${file} ${n}`);
     const seconds = score.sounding / 48000;
     assert.ok(seconds > 90 && seconds < 260, `${file} ${n} lasts ${seconds.toFixed(0)} s`);
@@ -51,10 +52,26 @@ test("every program is a song, its sections its commits, all that sounds is lit,
     score.sections.forEach((s, k) => { if (commits[k].unfinished) return; const own = new Set(at[k].filter((_, i) => i % 2 === 0)); const begun = score.events.filter((e) => e.f >= s.f && e.f < s.f + s.n && !e.tape), unlit = begun.filter((e) => !own.has(e.src?.from)).length; dark += unlit; assert.ok(!begun.length || unlit < begun.length, `${file} ${n}, "${commits[k].why}": nothing of its ${begun.length} sounds is lit`); });
     assert.ok(dark < 0.02 * score.events.length, `${file} ${n}: ${dark} of ${score.events.length} sounds light nothing`);
     for (const [k, all] of at.entries()) for (let i = 1; i < all.length; i += 2) for (const [a, b] of [...marks[all[i]].l, ...marks[all[i]].c]) assert.ok(a >= 0 && b > a && b <= commits[k].text.length, `${file} ${n}: a place outside of the text`);
-    const sings = new Set();
-    for (const c of commits) if (!c.unfinished) { begin(); for (const [name, x] of Object.entries(run(c.text).names)) if (x instanceof Voice && SINGS.has(x.who)) sings.add(name); }
-    for (const e of score.events) if (e.midi !== undefined && sings.has(score.players[e.p].replace(/_\d+$/, ""))) assert.ok(e.midi <= HIGHEST, `${file} ${n}: ${score.players[e.p]} sings ${e.midi}`);
+    for (const e of score.events) if (e.midi !== undefined && SINGS.has(plays(score, e.p))) assert.ok(e.midi <= HIGHEST, `${file} ${n}: ${score.players[e.p]} sings ${e.midi}`);
   } }
+});
+
+test("a fork is in another key where that can be, nobody in it sings too high and no bass is too low, and its texts say what is played", async () => {
+  const wrong = [];
+  for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
+    const where = `${file} ${n + song.many}`, [own, fork] = [await heard(file, n), await heard(file, n + song.many)], { moves } = JSON.parse(fork.light), { commits } = song.story(`${file}/${n + song.many}`, moves), before = song.story(`${file}/${n}`).commits;
+    assert.equal(JSON.parse(own.light).moves, 0);
+    const of_ = (score, all) => score.events.filter((e) => e.midi !== undefined && all.has(plays(score, e.p))).map((e) => e.midi);
+    const high = Math.max(...of_(fork, SINGS)), low = Math.min(...of_(fork, BASSES)), was = Math.min(...of_(own, BASSES));
+    if (high > HIGHEST) wrong.push(`${where}, ${moves} away: somebody sings ${high}`);
+    if (low < Math.min(LOWEST, was)) wrong.push(`${where}, ${moves} away: a bass at ${low}, and ${was} in the song it is of`);
+    if (Math.abs(moves) > 5) wrong.push(`${where}: ${moves} away`);
+    // (By how much everybody is higher is by how much the texts say.)
+    const key = (text) => /^const key = "([^"]+)"/m.exec(text)[1];
+    if (moves && !commits.every((c, k) => key(c.text) !== key(before[k].text))) wrong.push(`${where}: a text that says the old key`);
+    if (of_(own, BASSES).length && low - was !== moves) wrong.push(`${where}: its bass is ${low - was} away and not ${moves}`);
+  } }
+  assert.ok(!wrong.length, `\n${wrong.join("\n")}`);
 });
 
 test("marks change nothing: a program with them gives what it gives without", () => {
