@@ -21,6 +21,9 @@ const plain = (e) => ({
   ...(e.how && { how: Object.fromEntries(Object.entries(e.how).map(([name, g]) => [name, { ...g, from: near(g.from, 1e6), to: near(g.to, 1e6) }])) }),
 });
 
+/** Gestures by their names: in what order they were drawn nobody hears, and so two that differ in nothing else are the same. */
+export const named = (how) => Object.fromEntries(Object.entries(how).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 /** An event from `a` to `b` of the way through it, its gestures with it: what is cut in two is played as it would have been. */
 export const part = (e, a, b) => (e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).map(([name, { from, to, ...g }]) => [name, { points: g.points, from: from + (to - from) * a, to: from + (to - from) * b, ...(g.smooth && { smooth: true }) }])) } : e);
 

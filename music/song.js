@@ -4,7 +4,7 @@
 import { asked } from "../players/dsp.js";
 import { desked, moved, remembers } from "./desk.js";
 import { mod, q } from "./time.js";
-import { Phrase, join, part, rest } from "./phrase.js";
+import { Phrase, join, named, part, rest } from "./phrase.js";
 import { mark, random } from "./random.js";
 import { inherited, lineage, namedAfter, parentsOf } from "./children.js";
 import { notebook } from "./rules.js";
@@ -149,7 +149,7 @@ function recordings(song_, rate, how) {
       if (player && seconds > LONGEST) throw new RangeError(`a tape of ${Math.round(seconds)} s: ${LONGEST} are the most`);
       if (player && !copy !== (asked.get(player.make)?.name !== "deck")) throw new TypeError(copy ? "only a deck() copies a tape" : "a deck has nothing to play but tapes: tape(cut(print, \"ab cd\"), deck())");
       const events = copy ? copied(reel, key, bpm) : player ? played(reel, key, bpm) : beat.events.map(({ at, dur, ...e }) => ({ ...unplaced(e), at: `${at}`, dur: `${dur}` }));
-      const print = mark(JSON.stringify([copy ? "a copy" : kit ?? known(player), bpm, worn, room, `${beat.len}`, events], (name, x) => (name === "tape" ? x?.print : x)));
+      const print = mark(JSON.stringify([copy ? "a copy" : kit ?? known(player), bpm, worn, room, `${beat.len}`, events], (name, x) => (name === "tape" ? x?.print : name === "how" && x ? named(x) : x)));
       if (player) prints.set(print, seconds);
       if ([...prints.values()].reduce((a, b) => a + b, 0) > TOGETHER) throw new RangeError(`the tapes of a song last ${TOGETHER} s at most, all of them together`);
       own.set(key, Object.freeze({ ...reel, bpm, ...(player && { key, events }), print }));
