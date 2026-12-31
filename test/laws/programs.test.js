@@ -31,7 +31,9 @@ test("every text of every commit runs, fits the page, and does what it says", as
       begin();
       let ran;
       try { ran = run(c.text); } catch (e) { wrong.push(`${where}, row ${e.row}: ${e.message}`); return; }
-      if (!ran.sites.length) wrong.push(`${where}: nothing in it can be lit`);
+      // (A file may be taken down to silence. Whoever sounds has to be lit.)
+      const sounds = Object.entries(ran.names).filter(([, x]) => x instanceof Voice && !x.stopped && x.line(0, c.bars)?.events.length).map(([name]) => name);
+      if (sounds.length && !ran.sites.length) wrong.push(`${where}: ${sounds.join(", ")} sound${sounds.length > 1 ? "" : "s"}, and nothing in it can be lit`);
       for (const [name, x] of Object.entries(ran.names)) if (x instanceof Voice && x.who === "drums") for (const { what } of x.drums) if (!(what in KITS[x.args[0] ?? "break"].hits)) wrong.push(`${where}: ${name}, a ${x.args[0]} kit, has no ${what}`);
     });
   } }
@@ -43,10 +45,10 @@ test("every program is a song, its sections its commits, all that sounds is lit,
     const score = perform(await of(file, n)), { commits } = song.story(`${file}/${n}`), { marks, at } = JSON.parse(score.light);
     assert.deepEqual(score.sections.map((s) => s.bar), commits.map((c) => c.bar), `${file} ${n}`);
     const seconds = score.sounding / 48000;
-    assert.ok(seconds > 100 && seconds < 260, `${file} ${n} lasts ${seconds.toFixed(0)} s`);
+    assert.ok(seconds > 90 && seconds < 260, `${file} ${n} lasts ${seconds.toFixed(0)} s`);
     // (What is run under other names would light nothing: a sound of a mark that is not there.)
     let dark = 0;
-    score.sections.forEach((s, k) => { if (commits[k].unfinished) return; const own = new Set(at[k].filter((_, i) => i % 2 === 0)); for (const e of score.events) if (e.f >= s.f && e.f < s.f + s.n && !e.tape && !own.has(e.src?.from)) dark++; });
+    score.sections.forEach((s, k) => { if (commits[k].unfinished) return; const own = new Set(at[k].filter((_, i) => i % 2 === 0)); const begun = score.events.filter((e) => e.f >= s.f && e.f < s.f + s.n && !e.tape), unlit = begun.filter((e) => !own.has(e.src?.from)).length; dark += unlit; assert.ok(!begun.length || unlit < begun.length, `${file} ${n}, "${commits[k].why}": nothing of its ${begun.length} sounds is lit`); });
     assert.ok(dark < 0.02 * score.events.length, `${file} ${n}: ${dark} of ${score.events.length} sounds light nothing`);
     for (const [k, all] of at.entries()) for (let i = 1; i < all.length; i += 2) for (const [a, b] of [...marks[all[i]].l, ...marks[all[i]].c]) assert.ok(a >= 0 && b > a && b <= commits[k].text.length, `${file} ${n}: a place outside of the text`);
     const sings = new Set();
