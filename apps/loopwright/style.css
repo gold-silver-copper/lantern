@@ -11,12 +11,13 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 0; background: var(--ground); color: var(--ink);
+  display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); background: var(--ground); color: var(--ink);
   padding: max(2.2vmin, env(safe-area-inset-top)) max(2.6vmin, env(safe-area-inset-right)) max(1.4vmin, env(safe-area-inset-bottom)) max(2.6vmin, env(safe-area-inset-left)); overflow: hidden;
 }
 header { display: flex; justify-content: space-between; gap: 2ch; align-items: baseline; font-size: 1rem; line-height: 1.5; color: var(--quiet); }
 h1, header p { font: inherit; margin: 0; white-space: nowrap; }
-h1 { overflow: hidden; text-overflow: ellipsis; }
+h1 { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+header p { flex: none; }
 h1 b { color: var(--ink); font-weight: 700; }
 
 main { align-self: center; max-height: 100%; overflow: auto; scrollbar-width: none; font-size: var(--size); line-height: var(--lead); font-weight: var(--weight); letter-spacing: var(--track); font-variant-ligatures: none; }
@@ -61,7 +62,7 @@ body.drop :focus-visible { outline-color: #000; }
 @media (max-width: 640px) {
   header, nav { font-size: 14px; }
   nav { gap: 0; }
-  #genres { gap: 0 1.6ch; }
+  #genres { gap: 0; width: 100%; justify-content: space-between; font-size: 12px; }
   #controls { width: 100%; justify-content: space-between; }
 }
 @media (prefers-reduced-motion: reduce) { .line.ran { animation: none; } }
