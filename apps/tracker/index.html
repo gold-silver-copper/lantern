@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hexen Tracker</title>
+<meta name="description" content="Columns of JavaScript scroll through one bright row, and every cell is a sound. Every song is written by hand.">
+<link rel="stylesheet" href="style.css">
+<header>
+  <h1><span id="where"></span><b id="title"></b></h1>
+  <p id="about"></p>
+  <nav id="order" aria-label="the order of the patterns"></nav>
+</header>
+<main><canvas id="field" role="img" aria-label="the pattern that plays"></canvas></main>
+<footer>
+  <nav id="genres" aria-label="genres"></nav>
+  <div id="hands">
+    <button id="play" type="button">play()</button><button id="next" type="button">next()</button><button id="open" type="button">open()</button>
+  </div>
+</footer>
+<dialog id="file"><form method="dialog"><b id="path"></b><button>close()</button></form><pre id="text" tabindex="0"></pre></dialog>
+<script type="module" src="app.js"></script>
+</html>
