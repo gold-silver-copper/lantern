@@ -62,7 +62,7 @@ export function cried(x) {
 /** A cry and what becomes of it, one rule after another. */
 export function cries(rand, cry, many = 14) {
   const rules = ownRules(rand, "cry", () => rulebook(rand.fork("manners"), MANNERS, { lost: 2, bent: 3, born: 2 }));
-  return grown(growing(rand).fork("cries"), "cry", { env: { cry: cry.with({ m: 0 }) }, moves: TONGUE, rules, many, near: [0.12, 1], reach: 0.95, good: cried, apart: misheard, falls: 1.4, tries: 16, most: 9 }).map((x) => x.line);
+  return grown(growing(rand).fork("cries"), "cry", { env: { cry: cry.with({ m: 0 }) }, moves: TONGUE, rules, many, near: [0.12, 1], reach: 0.95, good: cried, apart: misheard, falls: 1.4, tries: 24, most: 18 }).map((x) => x.line);
 }
 
 // ---- What is said between ----

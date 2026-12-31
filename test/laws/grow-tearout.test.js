@@ -52,7 +52,8 @@ test("a sentence is as long as it is asked to be, and one voice at a time", () =
 test("the great one takes a breath of sixteen bars and more in every song, others of five and more, and they do not begin where a scene does", () => {
   const faults = [];
   for (const { n, k, made, score } of SONGS) {
-    const own = spans(made, ["maw"]).spans.filter((x) => x.what === "note"), longs = own.map((x) => x.bars), borders = new Set(score.sections.map((x) => x.bar)), free = own.filter((x) => x.a && !borders.has(x.a));
+    // (A breath and its curve are one: of the two the measure names whichever comes last. What a fader does is none.)
+    const own = spans(made, ["maw"]).spans.filter((x) => !["sweep", "level"].includes(x.what)), longs = own.map((x) => x.bars), borders = new Set(score.sections.map((x) => x.bar)), free = own.filter((x) => x.a && !borders.has(x.a));
     if (longs[0] < 16) faults.push(`${k.name} ${n}: ${longs[0].toFixed(1)} bars at the most`);
     if (longs.filter((x) => x >= 5).length < 3) faults.push(`${k.name} ${n}: ${longs.map((x) => x.toFixed(1))}`);
     if (free.length < 3) faults.push(`${k.name} ${n}: he breathes with the scenes, ${free.length} times not`);
