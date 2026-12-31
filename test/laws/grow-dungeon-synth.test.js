@@ -343,8 +343,28 @@ test("everybody is in his reach, one alone is low, and nobody under 41 Hz", () =
   for (const { n, c, score: { events, players } } of SONGS) for (const e of events) {
     if (e.midi === undefined || e.hit) continue;
     const who = players[e.p], [low, high] = who === "guest" ? [48, 86] : { ...REACH, ...c.reach }[who];
-    if (e.midi < low || e.midi > high) wrong.add(`${n}, ${c.name}: ${who} at ${e.midi}`);
+    // (A step between two keys was written on one of them.)
+    if (Math.round(e.midi) < low || Math.round(e.midi) > high) wrong.add(`${n}, ${c.name}: ${who} at ${e.midi}`);
     if (e.midi < 28 || (who !== "low" && e.midi < 48)) wrong.add(`${n}, ${c.name}: ${who} is down there, at ${e.midi}`);
   }
   assert.deepEqual([...wrong], []);
+});
+
+test("who comes from the south sings between the keys, and what is held under him never rubs against that", () => {
+  const own = SONGS.filter(({ c }) => c.maqam);
+  assert.equal(own.length, 9);
+  for (const { n, made, score, sections } of own) {
+    assert.match(made.key, / bayati$/, `${n}`);
+    const between = score.events.filter((e) => e.midi !== undefined && !Number.isInteger(e.midi)), who = new Set(between.map((e) => score.players[e.p]));
+    assert.ok(between.length > 20 && (who.has("first") || who.has("second")), `${n}: ${between.length} notes`);
+    // The second step of Bayati lies in the middle of a minor third: three quarters of a tone from each of its neighbours.
+    const { tonic, scale } = readKey(made.key);
+    assert.deepEqual(scale.slice(0, 3), [0, 1.5, 3]);
+    assert.ok(sections.some((s) => s.key && s.key !== made.key) || between.every((e) => mod(e.midi - tonic, 12) === 1.5), `${n}`);
+    // Held notes: fifths and fourths are whole, by whomever they are made.
+    const held = score.events.filter((e) => ["bed", "low"].includes(score.players[e.p])), wrong = [];
+    for (const a of held) for (const b of held) if (a.p === b.p && a.f === b.f && b.midi > a.midi && mod(b.midi - a.midi, 12) > 5 && mod(b.midi - a.midi, 12) < 7 && !Number.isInteger(b.midi - a.midi)) wrong.push(`${n}: ${a.midi} and ${b.midi}`);
+    assert.deepEqual(wrong, []);
+  }
+  for (const { c, made, score } of SONGS) if (!c.maqam) assert.ok(score.events.every((e) => e.midi === undefined || Number.isInteger(e.midi)), made.title);
 });
