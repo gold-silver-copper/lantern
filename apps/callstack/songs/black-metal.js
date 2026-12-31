@@ -116,12 +116,12 @@ export default function blackMetal(rand) {
     acoustic: clean({ level: -4, octave: 3, room: -7 }),
   };
   function opening(hook) {
-    return { name: "opening", bars: 8, heat: 0.86,
-      left: tremolo(hook()), right: tremolo(pedal()),
-      low: over.roots(), drums: drumsOfWar(beat) };
+    return { name: "opening", bars: 8, heat: 0.66,
+      left: tremolo(hook()),
+      move: { left: { pan: 0, room: -9, level: -4 } } };
   }
   function verse(beat) {
-    return { name: "verse", bars: 16, heat: 0.92,
+    return { name: "verse", bars: 16, heat: 0.81,
       drums: drumsOfWar(beat), left: tremolo(pedal().up(4)),
       right: over.roots().struck("X-xxX-xxX-xxX-xx"),
       low: over.roots().struck("X-x-x-x-X-x-x-x-"),
@@ -129,10 +129,12 @@ export default function blackMetal(rand) {
   }
   function chorus(hook, last) {
     return { name: "chorus", bars: 16, heat: last ? 1 : 0.96,
-      left: tremolo(hook()), right: tremolo(pedal()),
+      left: tremolo(hook()), right: tremolo(join(pedal(), hook().skip(16).up(-2))),
       drums: join(drumsOfWar(gallop), drumsOfWar(blast)),
       low: over.roots().struck("X-x-x-x-x-x-x-x-"),
-      throat: join(rest(32), curse()), chapel: last ? hook().octave(1) : over };
+      throat: join(rest(32), curse()), chapel: last ? hook().octave(1) : over,
+      move: { left: { level: last ? -2 : -3 }, right: { level: -4.5 },
+        low: { level: -5 }, drums: { level: last ? -3 : -4 } } };
   }
   function winter() {
     return { name: "winter", bars: 12, heat: 0.48,
@@ -145,6 +147,17 @@ export default function blackMetal(rand) {
       left: over.roots().struck("X-----xx----x---"),
       right: hook().fast(1 / 2), gap: 0.5 };
   }
+  function vigil(hook) {
+    return { name: "vigil", bars: 4, heat: 0.43,
+      acoustic: hook().skip(16), chapel: notes`1+5:8 4+6:4 5+7:4`,
+      throat: join(rest(12), notes`1:3! -`).loud(0.73), gap: 1 };
+  }
+  function procession() {
+    return { name: "procession", bars: 16, heat: 0.74,
+      acoustic: over.arp(0.5), chapel: pedal().fast(0.5),
+      right: join(rest(32), tremolo(hook())),
+      drums: join(rest(32), toll().loop(32)), pit: curse() };
+  }
   function ash() {
     return { name: "ash", bars: 4, heat: 0.58,
       acoustic: hook().skip(16), chapel: notes`1+5:16` };
@@ -153,12 +166,41 @@ export default function blackMetal(rand) {
   const key = `${rand.pick("c#", "d", "e", "f")} ${take % 2 ? "phrygian" : "minor"}`;
   const desk = { room: room({ seconds: 1.55, size: 1.3, dark: 0.38, over: 200 }), echo: echo({ beats: 1.5, again: 0.28, into: "room" }) };
   return song({ title, bpm: rand.int(172, 211), key, players, desk, master: { loud: 0, top: -3 } }, function* () {
+    const shape = (take + mix) % 3;
+    if (shape === 1) {
+      yield chorus(hook, false);
+      yield verse(blast);
+      yield burialGround();
+      yield winter();
+      yield procession();
+      yield verse(gallop);
+      yield vigil(hook);
+      yield chorus(hook, true);
+      return;
+    }
+    if (shape === 2) {
+      yield opening(hook);
+      yield verse(gallop);
+      yield verse(blast);
+      yield chorus(hook, false);
+      yield winter();
+      yield procession();
+      yield burialGround();
+      yield verse(beat);
+      yield blastReturn();
+      yield winter();
+      yield vigil(hook);
+      yield chorus(hook, true);
+      yield ash();
+      return;
+    }
     yield opening(hook);
     yield verse(blast);
     yield chorus(hook, false);
     yield verse(beat);
     yield winter();
     yield burialGround();
+    yield vigil(hook);
     yield chorus(hook, true);
     yield blastReturn();
     yield ash();
@@ -166,6 +208,6 @@ export default function blackMetal(rand) {
   function blastReturn() {
     return { name: "blastReturn", bars: 8, heat: 1,
       drums: drumsOfWar(blast), low: over.roots(),
-      left: tremolo(hook()), right: tremolo(pedal()), throat: curse() };
+      left: tremolo(hook()), right: tremolo(join(pedal(), hook().skip(16).up(-2))), throat: curse() };
   }
 }

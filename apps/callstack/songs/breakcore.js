@@ -126,8 +126,8 @@ export default function breakcore(rand) {
     bed: pad({ level: -12, open: 2500, octave: 3, room: -8 }),
   };
   function intro(hook) {
-    return { name: "intro", bars: 8, heat: 0.74,
-      tune: hook(), drums: rush(loop), bed: over,
+    return { name: "intro", bars: 8, heat: 0.52,
+      tune: hook().loud(0.86), drums: rush(loop).loud(0.69), bed: over,
       sweep: { drums: [0.49, 1, 0.8, 1] } };
   }
   function verse(hook) {
@@ -136,8 +136,8 @@ export default function breakcore(rand) {
       tune: join(hook(), hook().octave(1)), light: flare(), gap: 0.5 };
   }
   function edge() {
-    return { name: "edge", bars: 4, heat: 0.77,
-      drums: stop(loop), bed: over, choir: hook(), gap: 1 };
+    return { name: "edge", bars: 4, heat: 0.5,
+      drums: stop(loop).loud(0.7), bed: over, choir: hook().loud(0.88), gap: 1.5 };
   }
   function drop(hook, last) {
     const run = last ? scatter(loop) : rush(loop);
@@ -151,6 +151,14 @@ export default function breakcore(rand) {
       drums: join(rest(16), half().loop(32)), bed: over,
       tune: hook().fast(0.5), choir: join(rest(16), hook()), gap: 1 };
   }
+  function glasshouse(hook) {
+    return { name: "glasshouse", bars: 24, heat: 0.68,
+      tune: join(hook().fast(0.5), hook().octave(1)),
+      bed: chords`iv | VI | i | VII`,
+      choir: notes`-:8 8:4 6:4 5:6 3:2 2:6 -:2`,
+      drums: join(rest(32), half().loop(32), stop(loop), tumble(loop)),
+      low: join(rest(64), notes`4:8 6:8 1:8 7:8`) };
+  }
   function dissolve() {
     return { name: "dissolve", bars: 8, heat: 0.52,
       tune: hook(), drums: stop(loop).lasting(32),
@@ -160,6 +168,35 @@ export default function breakcore(rand) {
   const key = `${rand.pick("e", "f", "g", "f#")} minor`;
   const desk = { room: room({ seconds: 3.4, dark: 0.48, over: 195 }), echo: echo({ beats: 0.75, again: 0.38, into: "room" }) };
   return song({ title, bpm: rand.int(179, 207), key, players, desk, master: { loud: 0.5 } }, function* () {
+    const shape = (take + mix) % 3;
+    if (shape === 1) {
+      yield drop(hook, false);
+      yield verse(hook);
+      yield breathe();
+      yield verse(hook);
+      yield edge();
+      yield drop(hook, false);
+      yield edge();
+      yield drop(hook, true);
+      return;
+    }
+    if (shape === 2) {
+      yield intro(hook);
+      yield verse(hook);
+      yield edge();
+      yield drop(hook, false);
+      yield breathe();
+      yield glasshouse(hook);
+      yield verse(hook);
+      yield edge();
+      yield drop(hook, false);
+      yield breathe();
+      yield verse(hook);
+      yield edge();
+      yield drop(hook, true);
+      yield dissolve();
+      return;
+    }
     yield intro(hook);
     yield verse(hook);
     yield edge();

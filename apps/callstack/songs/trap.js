@@ -121,7 +121,7 @@ export default function trap(rand) {
       piano(light), bell("glass", light), pluck({ ...light, bright: 0.32 }), flute(light)][take],
     answer: voice("oh", { level: -6, room: -10, echo: -12 }),
     kit: drums(rand.pick("machine", "wide", "tight"), { level: -2, press: 0.48 }),
-    hats: take === 3 || take === 5 ? drums("dusty", { level: -6, room: -24 }) : drums("tight", { level: -3.5, press: 0.25, room: -24 }),
+    hats: take === 3 || take === 5 ? drums("dusty", { level: -6, room: -24 }) : drums("tight", { level: -1, press: 0.3, room: -24 }),
     low: sub808({ level: -3, drive: rand.between(2.6, 4.4), grit: 1.12, ring: 2.8, glide: 0.09, duck: { by: "kick", under: 120, much: 0.45 } }),
     mist: haze("dark", { level: -13, room: -9, octave: 3 }),
     adlib: shout(["hey", "go"], { level: -7, echo: -8 }),
@@ -146,13 +146,20 @@ export default function trap(rand) {
   function chorus(hook, last) {
     return { name: "chorus", bars: 16, heat: last ? 1 : 0.96, over,
       lead: join(hook(), hook(), hook().octave(last ? 1 : 0), hook()),
-      answer: join(rest(16), reply()), low: bass(), mist: over,
+      answer: last ? join(reply(), hook().take(8), rest(8)) : join(rest(16), reply()), low: bass(), mist: over,
       kit: step(), hats: join(needles(), rattle()), adlib: holler() };
   }
   function bridge() {
     return { name: "bridge", bars: 8, heat: 0.44,
       mist: chords`iv | VI | i | v`, lead: hook().octave(-1),
       hats: needles().fast(0.5), answer: reply(), gap: 2 };
+  }
+  function confession(hook) {
+    return { name: "confession", bars: 16, heat: 0.67,
+      lead: join(hook().fast(0.5), hook(), rest(16)),
+      answer: notes`-:8 6:3 5 4:2 3:2 1:6 -:2 5:4 4:3 2`,
+      mist: chords`iv | VI | i | v`, hats: join(rest(32), rattle().loop(32)),
+      low: join(rest(32), notes`4:8 6:8 1:8 5:7 -`) };
   }
   function outro() {
     return { name: "outro", bars: 4, heat: 0.52,
@@ -162,6 +169,34 @@ export default function trap(rand) {
   const key = `${rand.pick("e", "f", "f#", "g", "ab")} minor`;
   const desk = { room: room({ seconds: 2.8, dark: 0.56, over: 155 }), echo: echo({ beats: 0.75, again: 0.37, into: "room" }) };
   return song({ title, bpm: rand.int(130, 150), key, swing: 0.55, players, desk, master: { loud: 1 } }, function* () {
+    const shape = (take + mix) % 3;
+    if (shape === 1) {
+      yield chorus(hook, false);
+      yield verse(hook, false);
+      yield verse(hook, true);
+      yield pre();
+      yield chorus(hook, false);
+      yield bridge();
+      yield pre();
+      yield chorus(hook, true);
+      return;
+    }
+    if (shape === 2) {
+      yield intro(hook);
+      yield verse(hook, false);
+      yield pre();
+      yield chorus(hook, false);
+      yield verse(hook, true);
+      yield bridge();
+      yield confession(hook);
+      yield pre();
+      yield chorus(hook, false);
+      yield verse(hook, true);
+      yield pre();
+      yield chorus(hook, true);
+      yield outro();
+      return;
+    }
     yield intro(hook);
     yield verse(hook, false);
     yield pre();
