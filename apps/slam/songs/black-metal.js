@@ -10,7 +10,7 @@ const hymns = [
   ["Noon burial", "c# minor", 158, notes`1:4 4:4 -1:4 1:4`, notes`3:2 5 8 6 4 6:2 8:3 6 5 3 1:2`, notes`5:4 8:4 3:4 5:3 3`],
   ["Salt altar", "e phrygian", 196, notes`1:4 2:4 4:4 2:4`, notes`8 5 3 5 6:2 9:2 8 6 4:2 6 4 2:2`, notes`5:3 3 4:4 8:2 6:2 4:4`],
   ["Widow pine", "d minor", 181, notes`1:4 0:4 -1:4 3:4`, notes`5:3 3 4 7 9:2 8 6 3 6 7:2 5:2`, notes`1:2 3:2 4:4 3:4 7:4`],
-  ["Winter law", "f minor", 217, notes`1:4 -1:4 4:4 0:4`, notes`8 3 5 3 6:2 8 10 11 8 6:2 7 9 7:2`, notes`5:4 3:4 8:4 4:4`],
+  ["Winter law", "f minor", 217, notes`1:4 -1:4 4:4 0:4`, notes`8:2 7 8 10:4 8:2 7 8 9 7:3`, notes`5:4 3:4 8:4 4:4`],
   ["Thorn crown", "eb minor", 189, notes`1:4 3:4 0:4 -1:4`, notes`8:3 10 12:2 10 7 9 7 4:2 6 8 6 3`, notes`3:2 5:2 7:4 4:4 3:4`],
 ];
 

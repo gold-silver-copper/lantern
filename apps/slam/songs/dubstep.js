@@ -16,7 +16,7 @@ const singles = [
   ["Forklift", "g# phrygian", "steel", wobble("horn", { into: ["bark", "grind"], sub: 0.68, goes: "fall" }), "keys",
     notes`5 5 4 3 1:4 5 5 7:2 8:3 -`, notes`1*2! 1:2*1! 7*3 5:2*4 1:2*2`, "X--X--------X--- X-----x---x---X-"],
   ["Aftershock", "e dorian", "heavy", wobble("talk", { into: ["colour", "tear"], sub: 0.68, goes: "round" }), "glass",
-    notes`1:2 3 4 5:3 7 5 4 3:2 1:4`, notes`1:2*1~ 4:2*3 5*4 4*4 3:2*2`, "X-----x---X----- X-x---x------X--"],
+    notes`5:2 - 5 6:3 5 5:2 - 5 3 1:3`, notes`1:2*1! - 1*4 6:2*3~ 5:2*2`, "X-----x---X----- X-x---x------X--"],
   ["Loose tooth", "f# minor", "tight-heavy", wobble("wub", { into: ["grind", "metal"], sub: 0.68, goes: "fall" }), "wire",
     notes`8 - 8 7 5:3 3 4:2 3 1 -:2 5:2`, notes`1:1/2*4! 1:3/2*2 1:2*1 5:4*3`, "X--x-x------X--- X-----X----X-X--"],
 ];

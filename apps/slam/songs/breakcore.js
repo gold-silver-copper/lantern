@@ -9,7 +9,7 @@ const sides = [
   ["Red thread", "e minor", 184, "piano", notes`1 5 7 8 10:3 8 7:2 5:2 3 5 1:2`, "aB c_ fe g4h a_ K2l o<j G_"],
   ["Blink twice", "g phrygian", 213, "ee", notes`5:3 4 3:2 1:2 3 5 8:2 7 5 3:2`, "aa c4/d f2a g_ i_ c#k ba G3g"],
   ["Blue hour", "f# dorian", 176, "bow", notes`3:3 5 7:2 5:2 8:3 7 5:2 4 3`, "a_ cd e_ g2h Ij K_ a2d gp"],
-  ["Soft target", "e minor", 198, "dark", notes`8 7 5 3 7 5 3 1 8 7 5 3 4:2 5:2`, "aB c2a D<e g_ i2a K3l aj p<g"],
+  ["Soft target", "e minor", 198, "dark", notes`8 7 5:3 - 3:2 8 7 5:3 3 1:2`, "aB c2a D<e g_ i2a K3l aj p<g"],
   ["Head rush", "g minor", 218, "rave", notes`5 5 7:2 8:2 - 5 7:2 5 3 1:4`, "a2b c4d AI g6/h ij c#d a<a G_"],
   ["Afterimage", "f minor", 191, "ah", notes`1:3 3 5:4 8:3 7 5 4 3:2`, "a_ c3a e~_ g2f iJ k<k af c4/_"],
   ["Porcelain", "f# minor", 180, "piano", notes`8:3 5 7:3 3 5:2 4 3 1:3 -`, "a_ c_ ef g2h aB K_ m<j g4p"],
