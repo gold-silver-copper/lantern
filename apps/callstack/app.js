@@ -258,16 +258,23 @@ function state(on) {
   $("#play").textContent = on ? "Ⅱ Pause" : "▶ Play";
   $("#play").ariaLabel = on ? "Pause" : "Play";
 }
+let changing = false;
 async function play() {
+  state(!running);
+  if (changing) return;
+  changing = true;
   try {
-    if (running) { state(false); await host.pause(); }
-    else {
-      state(true);
-      await host.sound();
-      if (host.status.ended && !host.coming) seek(0);
-      await host.resume();
-    }
+    await host.sound();
+    let wanted;
+    do {
+      wanted = running;
+      if (wanted) {
+        if (host.status.ended && !host.coming) seek(0);
+        await host.resume();
+      } else await host.pause();
+    } while (wanted !== running);
   } catch (e) { report({ fault: e.message }); }
+  finally { changing = false; }
 }
 function open() { host.open(path(genre), code, `${genre}/${number}`, { bar }); }
 function load() {
@@ -287,21 +294,29 @@ function load() {
   if (code) open(); else report({ fault: "Song file unavailable" });
 }
 function next() { location.hash = `${genre}/${number % 9999 + 1}`; }
+// Unlock sound in the gesture, even while the song files are in flight.
+// Host starts the worker as soon as both the score and output are ready.
+$("#play").onclick = play;
+window.onkeydown = (e) => {
+  if (e.metaKey || e.altKey || e.ctrlKey) return;
+  if (e.key === " ") {
+    e.preventDefault();
+    if (!e.repeat) play();
+    return;
+  }
+  if (!score || e.target.matches("input")) return;
+  if (e.key === "ArrowRight" && e.shiftKey) next();
+  else if (e.key === "ArrowRight" || e.key === "ArrowLeft") seek(+$("#seek").value + (e.key === "ArrowRight" ? 4 : -4));
+  else return;
+  e.preventDefault();
+};
 try {
   await host.start();
   load();
   window.onhashchange = load;
-  $("#play").onclick = play;
   $("#next").onclick = next;
   $("#number").onchange = (e) => location.hash = `${genre}/${e.target.value}`;
   $("#seek").oninput = (e) => seek(+e.target.value);
-  window.onkeydown = (e) => {
-    if (e.target.matches("input") || e.metaKey || e.altKey || e.ctrlKey) return;
-    if (e.key === " ") play();
-    else if (e.key === "ArrowRight" && e.shiftKey) next();
-    else if (e.key === "ArrowRight" || e.key === "ArrowLeft") seek(+$("#seek").value + (e.key === "ArrowRight" ? 4 : -4));
-    else return;
-    e.preventDefault();
-  };
+  $("#seek").onchange = (e) => e.target.blur();
   loop();
 } catch (e) { report({ fault: e.message }); }
