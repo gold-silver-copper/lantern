@@ -141,13 +141,21 @@ test("the riff is dead dry, who is far off is only in the endless, and no two ba
   const seen = new Set();
   for (let n = 1; n <= MANY; n++) {
     const { players, desk, kind } = write(thall, `thall/${n}`), where = `song ${n}, ${kind}`;
-    for (const who of ["riff", "bass", "sub", ...(lived[n - 1].c.second === "drones" ? [] : ["wall"])]) if (players[who]) for (const name of Object.keys(desk)) assert.ok((sent(players[who], name) ?? -60) <= -50, `${where}: ${who} is in the ${name}`);
+    for (const who of ["riff", "bass", "sub"]) if (players[who]) for (const name of Object.keys(desk)) assert.ok((sent(players[who], name) ?? -60) <= -50, `${where}: ${who} is in the ${name}`);
     if (players.far) assert.ok(sent(players.far, "endless") >= -10 && sent(players.far, "room") <= -50, where);
     assert.ok(desk.endless.over === 500 && desk.endless.under === 3000, where);
     if (n <= 12) seen.add(JSON.stringify([desk.endless, desk.room]));
     if (!lived[n - 1].c.dry) assert.ok(desk.endless.seconds >= 7, `${where}: ${desk.endless.seconds} s is an end`);
   }
   assert.equal(seen.size, 12);
+});
+
+test("nobody is dry who is not meant to be: whoever asks for a room or an echo of his own has it", () => {
+  for (let n = 1; n <= 36; n++) {
+    const { players, desk } = write(thall, `thall/${n}`);
+    assert.ok(desk.room && desk.echo, `song ${n}`);
+    for (const [who, p] of Object.entries(players)) if (!["riff", "bass", "sub"].includes(who)) assert.ok(Object.keys(desk).some((name) => (sent(p, name) ?? -60) > -50), `song ${n}: ${who} is bone dry`);
+  }
 });
 
 test("a stop leaves only the trail of the riff, and the stroke after it cuts that dead", () => {

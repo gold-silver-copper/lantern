@@ -261,7 +261,7 @@ export default function blackMetal(rand) {
   // (Who screams does so from further back: what comes of him comes later, from further round, and with nothing under his chest or over his teeth.)
   const desk = {
     room: room({ seconds, size, dark, over }), trees: room({ seconds: 1.4 * seconds, size: Math.min(3.2, 1.5 * size + 0.6), dark: Math.min(0.7, dark + 0.1), over: 350, under: 5000 }),
-    ...(!raw && { echo: echo({ beats: 3 / 4, into: "trees" }) }),
+    echo: echo({ beats: 3 / 4, into: raw ? "room" : "trees" }),
   };
   return song({ title, kind, meter, bpm, key, players, master: { loud: 0, top: -3 }, desk }, function* () { yield* said; });
 }

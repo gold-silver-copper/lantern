@@ -214,6 +214,14 @@ test("each band stands in a place of its own: the raw in next to none, those who
   order.slice(1).forEach((kind, i) => assert.ok(Math.min(...deep[kind]) > Math.max(...deep[order[i]]), `${kind} is no deeper than ${order[i]}`));
 });
 
+test("nobody is dry who is not meant to be: whoever asks for a room or an echo of his own has it", () => {
+  for (let n = 1; n <= 36; n++) {
+    const { players, desk } = write(blackMetal, `black-metal/${n}`);
+    assert.ok(desk.room && desk.echo, `song ${n}`);
+    for (const [who, p] of Object.entries(players)) if (!["bass"].includes(who)) assert.ok(Object.keys(desk).some((name) => (sent(p, name) ?? -60) > -50), `song ${n}: ${who} is bone dry`);
+  }
+});
+
 test("the second guitar holds chord tones clear of the tune, and slow ghosts resolve", () => {
   for (const { it, n, s } of SONGS) {
     const slow = ["glass", "wake", "vault", "mill"].includes(it.character.name), long = slow ? 1 / 2 : 1;

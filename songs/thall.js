@@ -479,9 +479,9 @@ export default function thall(rand) {
     moves(i, "riff", { endless: Array.from({ length: long + 1 }, (_, beat) => (beat >= long - s.gap - 1 ? -6 : -60)) });
     moves(i + 1, "endless", { level: scenes[i + 1].far ? [-60, -12, 0, 0] : -60 });
   });
-  /** Whose lows and whose strokes are the riff stands dead dry, but a second guitar that holds the chords; and who is far off is nowhere but far off. */
+  /** The riff and what is under it stand dead dry; who is far off is nowhere but far off; and everybody else is in the room as he asks to be. */
   const seated = (who) => {
-    const dry = ["riff", "bass", "sub"].includes(who) || (who === "wall" && c.second !== "drones");
+    const dry = ["riff", "bass", "sub"].includes(who);
     return { ...cast[who], ...(YIELDS[who] && { duck: { by: "kick", under: 120, much: YIELDS[who] } }), ...(dry && { room: -60, echo: -60 }), ...(who === "far" && { level: cast.far.level - (pads ? 2 : 0), room: -60, endless: place.far }) };
   };
   // (Who has nothing to play is not there.)
@@ -490,6 +490,6 @@ export default function thall(rand) {
     title,
     kind, bpm, key, swing: c.swing ?? 0.5, players,
     master: { loud: 0.5, top: 0 },
-    desk: { room: room({ dark: 0.3, ...place.room }), endless: room({ dark: 0.3, ...place.endless, over: 500, under: 3000 }), echo: echo({ beats: 3 / 2, again: 0.45, into: { room: -12, endless: -12 } }) },
+    desk: { room: room({ dark: 0.3, over: 150, ...place.room }), endless: room({ dark: 0.3, ...place.endless, over: 500, under: 3000 }), echo: echo({ beats: 3 / 2, again: 0.45, into: { room: -12, endless: -12 } }) },
   }, function* () { yield* scenes; });
 }
