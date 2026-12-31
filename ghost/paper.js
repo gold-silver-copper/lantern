@@ -67,8 +67,8 @@ export class Paper {
     while (k + 1 < commits.length && starts[k + 1] <= frame) k++;
     const since = (frame - starts[k]) / rate, room = k + 1 < commits.length ? (starts[k + 1] - starts[k]) / rate : Infinity;
     // The next edit is done just as its bar begins.
-    const mine = this.mine, next = mine || commits[k + 1]?.by ? null : this.edits[k + 1], long = next ? Math.min(next.long, room * 0.92) : 0, left = next ? (starts[k + 1] - frame) / rate : Infinity;
-    const doing = next && left < long ? clamp(1 - left / long) : 0, closing = k && !mine && !doing && since < GREEN && !commits[k].by ? this.edits[k] : null;
+    const mine = this.mine, next = mine || (commits[k + 1]?.by && !commits[k + 1].sent) ? null : this.edits[k + 1], long = next ? Math.min(next.long, room * 0.92) : 0, left = next ? (starts[k + 1] - frame) / rate : Infinity;
+    const doing = next && left < long ? clamp(1 - left / long) : 0, closing = k && !mine && !doing && since < GREEN && (!commits[k].by || commits[k].sent) ? this.edits[k] : null;
     const it = doing ? next : closing, was = !!doing, heat = score?.sections[k]?.heat ?? this.places[k].heat, hot = heat >= 0.99, c = hot ? look.hot : look.still;
     const calm = this.calm.matches;
 

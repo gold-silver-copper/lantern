@@ -5,7 +5,8 @@ import { WIDE, alike, order } from "../../ghost/commits.js";
 import { Voice, begin, run } from "../../ghost/kit.js";
 import { marked } from "../../ghost/tokens.js";
 import { told } from "../../ghost/song.js";
-import { held, resumed, touched, written } from "../../ghost/timeline.js";
+import { pack, patch, unpack } from "../../ghost/link.js";
+import { held, received, resumed, touched, written } from "../../ghost/timeline.js";
 import { perform, write } from "../../music/song.js";
 import { KITS } from "../../players/drums-kits.js";
 import { WRITTEN, genre, of } from "../songs.js";
@@ -14,20 +15,27 @@ import { WRITTEN, genre, of } from "../songs.js";
 const HIGHEST = 86, SINGS = new Set(["voice", "singer", "choir", "witch", "monks", "shout", "scream", "talkbox"]);
 
 test("every text of every commit runs, fits the page, and does what it says", async () => {
+  // (All that is wrong is told, and not only the first of it.)
+  const wrong = [];
   for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
-    const { title, commits } = song.story(`${file}/${n}`);
-    assert.ok(commits.length >= 15 && commits[0].text.startsWith(`// ${title}\n`), `${file} ${n}, "${title}": ${commits.length} commits`);
+    let told;
+    try { told = song.story(`${file}/${n}`); } catch (e) { wrong.push(`${file} ${n}, "${song.programs[n - 1].title}": ${e.message}`); continue; }
+    const { title, commits } = told, wide = new Set();
+    if (!(commits.length >= 15)) wrong.push(`${file} ${n}, "${title}": ${commits.length} commits`);
+    if (!commits[0].text.startsWith(`// ${title}\n`)) wrong.push(`${file} ${n}, "${title}": its first row is not // ${title}`);
     commits.forEach((c, k) => {
       const where = `${file} ${n}, "${c.why}"`;
-      assert.ok(!k || c.text !== commits[k - 1].text, `${where}: nothing is changed`);
-      for (const [i, row] of c.text.split("\n").entries()) assert.ok(row.length <= WIDE, `${where}, row ${i + 1} has ${row.length} letters: ${row}`);
-      if (c.unfinished) { assert.equal(k, commits.length - 1, `${where}: only the last may be unfinished`); return; }
+      if (k && c.text === commits[k - 1].text) wrong.push(`${where}: nothing is changed`);
+      for (const [i, row] of c.text.split("\n").entries()) if (row.length > WIDE && !wide.has(row)) { wide.add(row); wrong.push(`${where}, row ${i + 1} has ${row.length} letters of ${WIDE}: ${row}`); }
+      if (c.unfinished) { if (k !== commits.length - 1) wrong.push(`${where}: only the last may be unfinished`); return; }
       begin();
-      const { names, sites } = run(c.text);
-      assert.ok(sites.length, `${where}: nothing in it can be lit`);
-      for (const [name, x] of Object.entries(names)) if (x instanceof Voice && x.who === "drums") for (const { what } of x.drums) assert.ok(what in KITS[x.args[0] ?? "break"].hits, `${where}: ${name}, a ${x.args[0]} kit, has no ${what}`);
+      let ran;
+      try { ran = run(c.text); } catch (e) { wrong.push(`${where}, row ${e.row}: ${e.message}`); return; }
+      if (!ran.sites.length) wrong.push(`${where}: nothing in it can be lit`);
+      for (const [name, x] of Object.entries(ran.names)) if (x instanceof Voice && x.who === "drums") for (const { what } of x.drums) if (!(what in KITS[x.args[0] ?? "break"].hits)) wrong.push(`${where}: ${name}, a ${x.args[0]} kit, has no ${what}`);
     });
   } }
+  assert.ok(!wrong.length, `\n${wrong.join("\n")}`);
 });
 
 test("every program is a song, its sections its commits, all that sounds is lit, and nobody sings higher than he can", async () => {
@@ -80,6 +88,24 @@ test("a visitor's hand: the ghost waits, what was written is heard, and he goes 
   assert.deepEqual(back.map((c) => [c.bar, c.bars, c.why]), [[0, 4, "w0"], [4, 5, "w1"], [9, 6, "you: x"], [15, 1, 'revert "you: x"'], [16, 4, "w2"], [20, 4, "w3"]]);
   assert.deepEqual(resumed(wait, 7, story, 1, "").map((c) => [c.bar, c.bars]), [[0, 4], [4, 4], [8, 4], [12, 4]]);
   assert.equal(touched("const a = 1\nconst b = x()\n  .y(1)", "const a = 1\nconst b = x()\n  .y(2)\nc.stop()"), "b, c");
+});
+
+test("what somebody has written goes into an address and comes out of it, and what is none does nothing", async () => {
+  for (const file of WRITTEN) {
+    const { commits } = (await genre(file)).story(`${file}/1`), base = commits[4].text, texts = [`${base}\nhush(1)`, base.replace("const heat", "const own = 1\nconst heat"), base.split("\n").slice(3).join("\n"), commits[9].text];
+    for (const text of texts) { const said = await pack(base, { text, why: "somebody: x" }); assert.match(said, /^[\w-]+$/); assert.deepEqual(await unpack(base, said), { text, why: "somebody: x" }); assert.equal(await unpack(commits[2].text, said), null, "it was written over another text"); }
+    const short = await pack(base, { text: texts[1], why: "somebody: heat" });
+    assert.ok(short.length < 120, `${short.length} letters for one row`);
+  }
+  for (const said of ["", "x", "AAAA", "_".repeat(20000)]) assert.equal(await unpack("a", said), null);
+  // (Something small that would unfold to something huge.)
+  assert.equal(await unpack("a", await pack("a", { text: "b".repeat(3e6), why: "" })), null);
+  assert.deepEqual(patch("a\nb\nc", "a\nx\ny\nc"), [[1, 1, ["x", "y"]]]);
+});
+
+test("what somebody has sent comes in where the ghost would go on, stays a while, and he goes on", () => {
+  const story = [0, 4, 8].map((bar, i) => ({ bar, bars: 4, why: `w${i}`, text: `// ${i}` }));
+  assert.deepEqual(received(story, 1, { text: "// theirs", why: "theirs", hash: "x" }).map((c) => [c.bar, c.bars, c.why]), [[0, 4, "w0"], [4, 4, "w1"], [8, 32, "theirs"], [40, 4, 'revert "theirs"'], [44, 4, "w2"]]);
 });
 
 test("the next song is never much like the one before, and all come round", async () => {

@@ -86,6 +86,32 @@ try {
   check("and he gives it back: the ghost goes on where he was", back && back.lost === last.lost && back.log.includes('revert "a tone up, please"') && back.log.length > last.log.length + 3, JSON.stringify(back?.log.slice(1, 7)));
   check("       and comes to his next commit", await until((s) => s.k > back.k + 1, 30000));
 
+  // ---- For as long as he likes ----
+  // (A quick song: sixty-four of its bars are over in fifty seconds.)
+  await goes(`#${WRITTEN[0]}/1`);
+  await until((s) => s.k >= 1, 30000);
+  await f.run(() => { globalThis.ghost.enter(); });
+  await until((s) => s.typing); await wait(1500);
+  const slow = await state();
+  await type("const bpm = 142", "const bpm = 310");
+  const quickly = await until((s) => s.now > slow.now, 20000), end = await f.run(() => globalThis.ghost.at.score.at.at(-1));
+  const longer = await until((s) => s.now > quickly.now, 75000), past = await until((s) => s.frame > end + 48000, 40000);
+  check("he may take longer than any song: what stands there goes on past its sixty-four bars", longer && past && past.typing && past.lost === quickly.lost && !past.ended, `${((past?.frame - end) / 48000).toFixed(1)} s past the end it had`);
+
+  // ---- What he sends ----
+  const link = (await state()).hash;
+  check("what he has written stands in the address", /^#[\w-]+\/1\/\d+\.[\w-]{10,200}$/.test(link), `${link.length} letters`);
+  await f.run(() => { globalThis.ghost.release(); });
+  check("and is out of it when he gives it back", await until((s) => s.hash === `#${WRITTEN[0]}/1`, 3000));
+  await f.go(`${site}?again${link}`);
+  await until((s) => s.score !== undefined); await wait(800); await press("run");
+  const got = await until((s) => s.log?.[s.k]?.startsWith("somebody: "), 60000);
+  check("whoever opens it hears it", got && await f.run(() => globalThis.ghost.at.score.sections[globalThis.ghost.at.shown].name.startsWith("somebody: ") && globalThis.ghost.at.commits[globalThis.ghost.at.shown].text.includes("310")), JSON.stringify(got?.log.slice(0, 5)));
+  await f.go(`${site}?other#${WRITTEN[0]}/1/3.bm9uc2Vuc2U`);
+  await until((s) => s.score !== undefined); await wait(800); await press("run");
+  const plain = await until((s) => s.frame > 0 && s.now, 30000);
+  check("and what is no text of anybody's is the song as it is", plain && !plain.log.some((x) => x.startsWith("somebody")), plain?.why);
+
   // ---- On a telephone, and at every width somebody may have ----
   for (const [wide, high] of [[320, 640], [375, 740], [768, 900], [1280, 800], [1600, 900]]) for (const typing of [false, true]) {
     if (typing) { await f.run(() => { globalThis.ghost.enter(); }); await until((s) => s.typing); await wait(300); }

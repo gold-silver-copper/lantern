@@ -10,7 +10,8 @@ Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, b
 same come round again, forked.
 
 **Take the keyboard.** Click into the code, or press `e`: the ghost lifts his hands and waits. What you type is heard from the next bar. A slip is told
-in one line and the music goes on. `git commit -m` is yours too (Ctrl+Enter). Escape gives the file back, and he goes on where he was. Space plays,
+in one line and the music goes on. `git commit -m` is yours too (Ctrl+Enter). Escape gives the file back, and he goes on where he was. While yours is heard it
+stands in the address: whoever you send that to hears it. Space plays,
 the arrows go from commit to commit, `n` is another song.
 
 ## A song

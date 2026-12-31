@@ -35,6 +35,13 @@ export function resumed(commits, bar, story, k, taken) {
   for (const c of story.slice(k + 1)) { out.push({ ...c, bar: at }); at += c.bars; }
   return out;
 }
+/** Bars that what somebody has sent stands there before the ghost goes on. */
+const SENT = 32;
+/** The ghost's story with a commit in it that somebody else has sent: it comes where the one after `k` would have, stays a while, and is taken back. */
+export function received(story, k, { text, why, hash }) {
+  const bar = story[k].bar + story[k].bars, before = story.slice(0, k + 1).map((c) => ({ ...c }));
+  return resumed([...before, { text, why, hash, bar, bars: SENT, drop: false, by: "somebody", sent: true }], bar + SENT, story, k, why);
+}
 /** What of a text is other than it was, by the names of those it is made of: `ask, hook`. */
 export function touched(before, after) {
   const parts = (text) => { const out = new Map(); let name = ""; for (const row of text.split("\n")) { const m = /^(?:const|let|function)?\s*([A-Za-z_$][\w$]*)/.exec(row); if (m && !/^\s/.test(row)) name = m[1]; out.set(name, `${out.get(name) ?? ""}\n${row}`.trim()); } return out; };
