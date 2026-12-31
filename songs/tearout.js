@@ -148,7 +148,7 @@ export const CHARACTERS = [
   // Leather and coal: it breathes in for longer than one can hold one's own.
   { name: "the bellows", kind: "deep", bpm: [144, 148], kit: "dub", keys: ["minor"], roots: "1 3 4 1",
     throats: [growl("yoi"), growl("horn"), growl("grind")], maw: ["horn", 3 / 2, ["yoi", "talk"]], manner: { roar: 4, spit: 1, hole: 3 },
-    bed: tonewheels({ level: -10, octave: 3 }), space: { room: [2.2, 1, 0.7, -8], wall: [1, 0.7, 0.6, -8], dub: [1, 0.6, 0.7] },
+    bed: tonewheels({ level: -4, octave: 3 }), space: { room: [2.2, 1, 0.7, -8], wall: [1, 0.7, 0.6, -8], dub: [1, 0.6, 0.7] },
     route: "drop7 calm5 climb5 drop12 breath17 hole3 calm7 climb5 turn11 drop9 fall6",
     cry: notes`^1:2/3@bite ^1:1/3@bite ^5:3*3 ^4:2/3@bite ^3:1/3@bite ^1:2*3/2`, kick: "X--------------- X--x------x----- X--------------- X-----x-------x- X--x--x---x-----", hat: "x-x-x-",
     tune: accordion({ level: -1 }), breath: { turn: [-1, 1, -0.4, 0.3, -1], grit: [0.5, -0.5, 1], open: [0.3, -0.7, 0.9, 0] }, takes: [
@@ -200,7 +200,7 @@ export default function tearout(rand) {
   const { k, key, bpm } = decided(rand), life = cries(rand.fork("life"), k.cry), r = rand.fork("form"), [kind, often, into] = k.maw, THROATS = ["throat", "mouth", "jaw"];
   const { room: [long, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn] } = k.space;
   const players = {
-    drums: drums(k.kit, { level: 0.5, press: 0.4 }), hands: drums(k.kit, { level: 2, press: 0.4, room: SHUT, wall: hands }), maw: wobble(kind, { level: -7, sub: 0.9, into, room: SHUT }),
+    drums: drums(k.kit, { level: 0.5, press: 0.4 }), hands: drums(k.kit, { level: 2, press: 0.4, room: SHUT, wall: hands }), maw: wobble(kind, { level: -7, sub: 0.9, duck: 0.75, into, room: SHUT }),
     throat: k.throats[0], mouth: k.throats[1], jaw: k.throats[2], bed: { ...k.bed, room: bed }, tune: k.tune, air: sweeps({ level: -6 }),
   };
   const LOUD = /drop|breath|turn/;
