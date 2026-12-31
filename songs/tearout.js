@@ -251,7 +251,7 @@ export default function tearout(rand) {
     hole: ({ from, L }) => { const line = settled(life[next % life.length].take(L).lasting(L), { key, way: over.slice(from, from + L), under: under.slice(from, from + L) }); return { heat: 0.6, maw: undefined, ...Object.fromEntries(THROATS.map((who, m) => [who, line.filter((e) => e.m === m)])), drums: hits({ kick: "X" }, 4).lasting(L) }; },
     calm: ({ L }) => ({ heat: 0.38, tune: hummed(L, 2, 3), sweep: { maw: [0.5, 0.25] }, move: { maw: { level: [-13, -20, -16] } } }),
     // He lets it go, and it takes as long as it takes.
-    fall: ({ from, L }) => ({ heat: 0.36, tune: hummed(L, 3, 10).take(L - 2).lasting(L), drums: kicks.slice(from, from + 8).lasting(L), sweep: { maw: [0.8, 0.1] }, move: { maw: { level: [-11, -16, -28] } } }),
+    fall: ({ from, L }) => ({ heat: 0.36, tune: hummed(L, 3, 10).take(L - 2).lasting(L), drums: kicks.slice(from, from + 8).lasting(L), sweep: { maw: [0.8, 0.1] }, move: { maw: { level: [-12.5, -18, -30] } } }),
   };
   const gone = (L, much) => Array.from({ length: 61 }, (_, i) => ((i * L) / 60 < much ? SHUT : 0));
   return song({

@@ -71,10 +71,19 @@ export function owned(rand, cry) {
     return now;
   }), at);
 }
-/** A cry and what becomes of it, one rule after another. */
+/** In twelfths of a beat: a third of a third of a third nobody hears, and nobody can write it down. */
+const rounded = (x) => phrase(x.events.flatMap((e) => { const at = near(e.at), dur = near(e.at.plus(e.dur)).minus(at); return dur > 0 ? [{ ...e, at, dur, ...(e.wob && { wob: Math.max(1, Math.round(12 * e.wob)) / 12 }) }] : []; }), near(x.len));
+/** A cry and what becomes of it, one rule after another, no two the same; if hardly anything came of it he begins once more, and goes another way. */
 export function cries(rand, cry, many = 14) {
-  const rules = ownRules(rand, "cry", () => rulebook(rand.fork("manners"), MANNERS, { lost: 2, bent: 3, born: 2 }));
-  return grown(growing(rand).fork("cries"), "cry", { env: { cry: cry.with({ m: 0 }) }, moves: TONGUE, rules, many, near: [0.12, 1], reach: 0.95, good: cried, apart: misheard, falls: 1.4, tries: 24, most: 18 }).map((x) => x.line);
+  const rules = ownRules(rand, "cry", () => rulebook(rand.fork("manners"), MANNERS, { lost: 2, bent: 3, born: 2 })), grows = growing(rand), all = new Map();
+  for (const which of ["cries", "other cries", "the last cries"]) {
+    if (all.size >= 10) break;
+    for (const { line } of grown(grows.fork(which), "cry", { env: { cry: cry.with({ m: 0 }) }, moves: TONGUE, rules, many, near: [0.12, 1], reach: 0.95, good: cried, apart: misheard, falls: 1.4, tries: 24, most: 18 })) {
+      const own = rounded(line), key = own.events.map((e) => [e.at, e.dur, e.degree, e.m, e.tone, e.bend].join()).join(" ");
+      if (!all.has(key)) all.set(key, own);
+    }
+  }
+  return [...all.values()];
 }
 
 // ---- What is said between ----
