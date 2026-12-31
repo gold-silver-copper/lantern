@@ -8,6 +8,11 @@ import { page } from "./page.js";
 const LOOKS = {
   breakcore: { ground: ["#0f0a16", "#1b1226"], inks: ["#ff5f87", "#ffb84a", "#9a8cff", "#5fe6cb", "#ff9bd4", "#8fa0ff", "#fff0a0", "#b7a6da"] },
   dubstep: { ground: ["#07120e", "#10201a"], inks: ["#eaf5d6", "#b4f45a", "#ff7ddf", "#4fe3c4", "#ffd75e", "#7cc4ff", "#c0a0ff", "#94c2ae"] },
+  // A cellar with one red lamp.
+  "deep-dubstep": { ground: ["#0c0507", "#1a0b0e"], inks: ["#e9d8c4", "#a83232", "#ff6b3d", "#c9a15a", "#7d8fb3", "#d98f8f", "#6fa08c", "#b98fc4"] },
+  longwave: { ground: ["#03151b", "#092b35"], inks: ["#ecfaff", "#50f8db", "#ffbc72", "#73b8ff", "#ff8f88", "#b1e3cb", "#baa7ff", "#76a4b3"] },
+  riddim: { ground: ["#100918", "#251134"], inks: ["#fff6db", "#fdb82d", "#64ffd6", "#ff478e", "#b099ff", "#d6f861", "#69d6ff", "#d9a4ac"] },
+  tearout: { ground: ["#140707", "#231010"], inks: ["#ffe9d6", "#ff3b2f", "#ff9a3c", "#c7f05a", "#ff6fa5", "#8ad0e6", "#e0b49a", "#b39c94"] },
   trap: { ground: ["#090d1a", "#131b32"], inks: ["#e3eaff", "#ff8c55", "#86d8ff", "#cbb0ff", "#7f9ff0", "#ffd9a0", "#ffa6bf", "#a0b0dc"] },
   "black-metal": { ground: ["#0b0c0e", "#16181c"], inks: ["#eef0f2", "#c9d3df", "#9fb2c8", "#e2574c", "#8c9aa8", "#d9c9a8", "#b7c4b1", "#7f8fa6"] },
   "dungeon-synth": { ground: ["#0f0d08", "#1d1910"], inks: ["#f0d9a0", "#d99a4e", "#a8b56a", "#c7a3d1", "#8fb8a8", "#e8c9b0", "#b98a6a", "#9da7c9"] },

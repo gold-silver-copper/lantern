@@ -326,9 +326,9 @@ class Hand {
     if (node) node.how = how;
     return node;
   }
-  /** What no other way can say: its two halves, or if nothing is left to halve, nothing. */
+  /** What no other way can say: its two halves, or where one note ends and the next begins; or if there is no such place, nothing. */
   halved(p) {
-    const at = [this.meter * Math.floor(p.len / this.meter / 2), 1, 1 / 2, 1 / 4].find((x) => x > 0 && x < p.len && p.events.every((e) => e.hit || e.at >= x || e.at.plus(e.dur) <= x));
+    const at = [this.meter * Math.floor(p.len / this.meter / 2), 1, 1 / 2, 1 / 4, ...p.events.map((e) => Number(e.at))].find((x) => x > 0 && x < p.len && p.events.every((e) => e.hit || e.at >= x || e.at.plus(e.dur) <= x));
     if (!at) cannot(`what is at once in ${keyOf(p).slice(0, 200)}`);
     return this.joined(p, [p.take(at), p.skip(at)].map((x) => this.say(x))) ?? cannot("a line");
   }

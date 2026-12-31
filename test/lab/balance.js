@@ -5,7 +5,7 @@ import { perform, write } from "../../music/song.js";
 import { spectrum } from "../like.js";
 
 const RATE = 48000, SECONDS = 8, [genre, from, to] = process.argv.slice(2), { default: exported } = await import(`../../songs/${genre}.js`);
-const TUNES = ["tune", "hook", "first", "lead", "solo", "left", "born", "second", "riff"], power = (x) => 10 ** (x / 10), median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1], every = [];
+const TUNES = ["tune", "hook", "first", "lead", "solo", "left", "born", "second", "riff", "wub"], power = (x) => 10 ** (x / 10), median = (all) => all.toSorted((a, b) => a - b)[all.length >> 1], every = [];
 for (let n = Number(from); n <= to; n++) {
   const made = write(exported, `${genre}/${n}`), score = perform(made), who = (s) => {
     // (Who only comes in as the time is over is not there yet: he has to sound for a second of it, or to be a drummer.)
@@ -13,7 +13,9 @@ for (let n = Number(from); n <= to; n++) {
     for (const e of score.events) if (e.f >= s.f - 200 && e.f < end) there.set(e.p, (there.get(e.p) ?? 0) + (e.hit ? RATE : Math.min(e.n, end - e.f)));
     return [...there].filter(([, long]) => long >= RATE).map(([p]) => p);
   };
-  const full = score.sections.filter((s) => s.heat >= 0.8 && s.n >= 6 * RATE), s = full.toSorted((a, b) => who(b).length - who(a).length)[0];
+  const full = score.sections.filter((s) => s.heat >= 0.8 && s.n >= 6 * RATE), first = full.toSorted((a, b) => who(b).length - who(a).length)[0], sung = (s) => who(s).some((p) => TUNES.includes(score.players[p]) && score.players[p] !== "wub");
+  // (Where nobody has a tune as the fullest scene begins, it is asked for later in any: a long scene lets him come when he likes.)
+  const later = !first || sung(first) ? [] : full.flatMap((s) => Array.from({ length: Math.floor(s.n / (SECONDS * RATE)) }, (_, i) => ({ ...s, f: s.f + i * SECONDS * RATE, n: SECONDS * RATE }))).filter(sung), s = later.toSorted((a, b) => who(b).length - who(a).length)[0] ?? first;
   if (!s) { console.log(`${genre} ${n}: no full scene`); continue; }
   const long = Math.min(s.n, SECONDS * RATE), times = Array.from({ length: 24 }, (_, i) => 0.4 + (i * (long / RATE - 0.8)) / 24);
   const alone = who(s).map((p) => {
