@@ -8,7 +8,7 @@ const path = (id) => `apps/callstack/songs/${id}.js`;
 const host = new Host(report, genres.map(path));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let genre, number, code, score, heard, program, section, selected, focus, running = false, bar = 0;
-let cells = [], lit = [], lastBeat = -1, viewed, position = 0;
+let cells = [], curves = [], lit = [], lastBeat = -1, viewed, position = 0;
 const pad = (n) => String(n).padStart(2, "0");
 const clock = (f) => `${Math.floor(f / RATE / 60)}:${pad(Math.floor(f / RATE) % 60)}`;
 function add(tag, parent, text, click) {
@@ -65,8 +65,9 @@ function showSection(s) {
   selected = null;
   focus = null;
   $("ol").querySelectorAll("button").forEach((b, i) => b.toggleAttribute("aria-current", i === s.i));
-  const current = $("ol [aria-current]");
-  $("aside").scrollLeft = current.offsetLeft - $("aside").offsetLeft - 20;
+  const current = $("ol [aria-current]"), index = $("aside");
+  index.scrollLeft = current.offsetLeft - 20;
+  if (current.offsetTop + current.offsetHeight > index.clientHeight + index.scrollTop || current.offsetTop < index.scrollTop) index.scrollTop = current.offsetTop - 40;
 }
 function choosePart(part, frame) {
   const e = part?.events.findLast(([f]) => f <= frame + 1500) ?? part?.events[0];
@@ -87,6 +88,21 @@ function tokens(parent, text, t, p) {
   }
   parent.append(text.slice(offset));
 }
+// For one sustained note the whole curve belongs to its duration. Crossfade
+// the two control points the instrument is interpolating between.
+function controls(pre, tail) {
+  let at = 0;
+  for (const m of tail.matchAll(/\[([-0-9., ]+)\]/g)) {
+    pre.append(tail.slice(at, m.index + 1));
+    const knots = m[1].split(", ").map((x, i) => {
+      if (i) pre.append(", ");
+      return add("span", pre, x);
+    });
+    curves.push(knots);
+    at = m.index + m[0].length - 1;
+  }
+  pre.append(tail.slice(at));
+}
 function display(fn, part) {
   const page = $("#page"), trail = $("#trail"), parts = $("#parts"), s = section;
   const fall = !focus && s.heat >= 0.94;
@@ -100,6 +116,7 @@ function display(fn, part) {
   }
   focus = fn;
   cells = [];
+  curves = [];
   page.replaceChildren(); trail.replaceChildren(); parts.replaceChildren();
   add("button", trail, `${genre.replace(/-(.)/g, (_, x) => x.toUpperCase())}(rand)`, () => seek(0));
   const parent = add("button", trail, `yield ${fn === s.root ? s.call : s.bound}`, () => select(selected === s.root ? null : s.root));
@@ -116,7 +133,9 @@ function display(fn, part) {
     tokens(pre, text, t, part?.p ?? s.parts.find((a) => a.events.some((e) => e[2] === t))?.p);
     offset = start + text.length;
   }
-  pre.append(fn.body.slice(offset) + "\n}");
+  const tail = fn.body.slice(offset) + "\n}";
+  if (fn.literals.length === 1 && tail.includes(".curve(")) controls(pre, tail);
+  else pre.append(tail);
   for (const lane of s.parts) {
     if (lane === part && fn !== s.root) continue;
     const b = add("button", parts, "", () => select(lane));
@@ -160,6 +179,14 @@ function draw(frame) {
   const hit = lit.findLast((e) => e.p === part?.p);
   const value = hit && (hit.what || s.pitches.get(`${hit.p}:${hit.f}`)?.join(" "));
   const result = $("h1 output");
+  if (curves.length) {
+    const note = part?.events.find(([f, n]) => f <= frame && frame < f + n);
+    const x = note ? (frame - note[0]) / note[1] : -1;
+    for (const knots of curves) knots.forEach((el, i) => {
+      const weight = Math.max(0, 1 - Math.abs(i - x * (knots.length - 1)));
+      el.style.color = weight ? `color-mix(in srgb, var(--accent) ${Math.round(100 * weight)}%, var(--ink))` : "";
+    });
+  }
   if (result && result.textContent !== (value || "")) result.textContent = value || "";
   for (const b of $("#parts").children) {
     const p = Number(b.dataset.p), lane = s.parts.find((v) => v.p === p);
@@ -175,7 +202,14 @@ function draw(frame) {
     }
   }
   for (const c of cells) {
-    const active = lit.some((e) => e.p === c.p && e.t === c.t && e.a === c.a);
+    const note = lit.find((e) => e.p === c.p && e.t === c.t && e.a === c.a);
+    const active = !!note;
+    if (active && c.frame !== note.f) {
+      c.frame = note.f;
+      if (!reduced.matches && c.el.parentElement.tagName === "PRE") {
+        c.el.animate([{ opacity: 0.56 }, { opacity: 1 }], 85);
+      }
+    }
     if (active === c.el.classList.contains("on")) continue;
     c.el.classList.toggle("on", active);
     const line = c.el.parentElement;
