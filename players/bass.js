@@ -114,9 +114,9 @@ class Throat {
   }
   /** How far this side is out of tune. */
   stand() { this.tune = 2 ** (((this.k ? 1 : -1) * this.w.apart) / 2400); }
-  shape(mouth, hot, grit) {
+  shape(mouth, hot, grit, other) {
     const { w } = this;
-    this.drive = w.drive * 2 ** (1.3 * grit); this.fold = clamp(w.fold + 0.4 * grit, 0, 1);
+    this.drive = other.drive = w.drive * 2 ** (1.3 * grit); this.fold = other.fold = clamp(w.fold + 0.4 * grit, 0, 1);
     const at = ([a, b], x) => a * (b / a) ** x;
     const top = 0.55 + 0.45 * hot;
     const c = Math.min(at(w.cut, mouth) * (mouth > 0.3 ? top : 1), 15000);
@@ -124,9 +124,13 @@ class Throat {
     this.vowel[0].set(at(w.vowel[0], mouth), 3); this.vowel[1].set(at(w.vowel[1], mouth), 5.5);
     const s = Math.min(at(w.shut, mouth) * top, 16000);
     this.shut[0].set(s, 0.6); this.shut[1].set(s, w.ring);
-    this.push = (w.push[0] + (w.push[1] - w.push[0]) * mouth) / 6.283;
-    this.talk = w.talk * (0.35 + 0.65 * mouth);
-    this.loud = (1 + w.open * mouth) / (1 + 0.62 * w.open);
+    this.push = other.push = (w.push[0] + (w.push[1] - w.push[0]) * mouth) / 6.283;
+    this.talk = other.talk = w.talk * (0.35 + 0.65 * mouth);
+    this.loud = other.loud = (1 + w.open * mouth) / (1 + 0.62 * w.open);
+    // The mouths agree on the resonances, not on what is still ringing in each one.
+    for (let i = 0; i < 2; i++) {
+      other.cut[i].match(this.cut[i]); other.vowel[i].match(this.vowel[i]); other.shut[i].match(this.shut[i]);
+    }
   }
   run(f) {
     const { w } = this;
@@ -239,13 +243,15 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
   let [now, gone, whole, lift, lifts] = [null, 0, 1, 1, 1];
   /** Where each mouth stands as its note begins, for those that go on: by the note. */
   const begins = new Map(), rated = (e) => e.how?.rate ?? e.how?.ratio;
-  /** How often the mouth has turned at a beat, in a note. */
-  const turnsAt = (e, beat) => {
+  /** A note's turns as a function of beat, measured from its written beginning even after a jump. */
+  const during = (e) => {
     const first = clock.at(e.f).beat, base = begins.get(e) ?? 0, g = rated(e);
-    if (!g) return base + (beat - first) * (e.wob ?? 0);
+    if (!g) return (beat) => base + (beat - first) * (e.wob ?? 0);
     const long = (clock.at(e.f + e.n).beat - first) / (g.to - g.from), holds = !e.how.rate;
-    return base + long * (turned(g.points, holds, g.from + (beat - first) / long) - turned(g.points, holds, g.from));
+    const before = turned(g.points, holds, g.from);
+    return (beat) => base + long * (turned(g.points, holds, g.from + (beat - first) / long) - before);
   };
+  let own, turnsAt;
   return {
     seen,
     ready(events) {
@@ -254,7 +260,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
         within(e, "rate", SLOWEST, FASTEST, "turns a beat"); within(e, "ratio", SLOWEST, FASTEST, "turns a beat"); within(e, "glide", -FAR, FAR, "semitones");
         within(e, "into", 0, becomes ? becomes.all.length - 1 : 0, "which of its kinds");
         const last = events[i - 1];
-        if (last?.slide && e.f - last.f - last.n <= HOLE * rate && (rated(e) || rated(last))) begins.set(e, turnsAt(last, clock.at(e.f).beat) % 1);
+        if (last?.slide && e.f - last.f - last.n <= HOLE * rate && (rated(e) || rated(last))) begins.set(e, during(last)(clock.at(e.f).beat) % 1);
       });
     },
     note(e) {
@@ -266,6 +272,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
       start = e.f ?? 0; first = clock.at(e.began ?? start).beat;
       seen.pitch = e.midi;
       now = e.whole ?? e;
+      own = rated(now); turnsAt = own || begins.has(now) ? during(now) : null;
       [gone, whole] = now.through ? [start - now.f, now.n] : [0, long];
     },
     run(L, R, from, end) {
@@ -273,17 +280,17 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
       for (let i = from; i < end; i++) {
         const s = (t + gone) / rate;
         if (!(t & 15)) {
-          const x = t / long, own = rated(now), goes = own || begins.has(now), open = asks(how.open, x);
-          const beat = clock.at(start + t).beat;
-          if (how.turn && own) ahead += (turnsAt(now, clock.at(start + t + 16).beat) - turnsAt(now, beat)) * (2 ** (1.4 * asks(how.turn, x)) - 1);
+          const x = t / long, open = asks(how.open, x);
+          const beat = clock.at(start + t).beat, here = turnsAt ? turnsAt(beat) : (beat - first) * wob;
+          if (how.turn && own) ahead += (turnsAt(clock.at(start + t + 16).beat) - here) * (2 ** (1.4 * asks(how.turn, x)) - 1);
           else if (how.turn) ahead += (clock.at(start + t + 16).beat - beat) * wob * (2 ** (1.4 * asks(how.turn, x)) - 1);
-          const turn = (goes ? turnsAt(now, beat) : (beat - first) * wob) + ahead;
+          const turn = here + ahead;
           mouth = wob || own ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (whole / rate) * 0.5));
           eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;
           if (now.heats) hot = warmth(now, start + t);
           lifts = glides(how.glide, x);
           if (becomes && (how.into || becomes.at)) { becomes.stands(asks(how.into, x)); for (const side of sides) side.stand(); }
-          for (const side of sides) side.shape(eased, hot, asks(how.grit, x));
+          sides[0].shape(eased, hot, asks(how.grit, x), sides[1]);
           seen.mouth = eased;
         }
         t++;
@@ -296,9 +303,12 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
         // (The two sides differ over 170 Hz only: under that a floor is in mono.)
         wide.run((l - r) * 0.5);
         const mid = (l + r) * 0.5, apart = wide.high * 0.72;
-        low.turns += g / rate; if (low.turns > 1) low.turns -= 1;
-        low.amp += (want - low.amp) * 0.004;
-        const under = (sine(low.turns) + 0.12 * sine(low.turns * 2)) * low.amp * sub;
+        let under = 0;
+        if (sub) {
+          low.turns += g / rate; if (low.turns > 1) low.turns -= 1;
+          low.amp += (want - low.amp) * 0.004;
+          under = (sine(low.turns) + 0.12 * sine(low.turns * 2)) * low.amp * sub;
+        }
         L[i] += mid + apart + under; R[i] += mid - apart + under;
       }
     },

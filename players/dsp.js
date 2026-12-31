@@ -80,6 +80,8 @@ export class Svf {
     this.k = 1 / q;
     this.d = 1 / (1 + this.g * (this.g + this.k));
   }
+  /** The same cutoff and resonance on a second channel. */
+  match(other) { this.g = other.g; this.k = other.k; this.d = other.d; }
   run(x) {
     const high = (x - (this.g + this.k) * this.a - this.b) * this.d;
     const band = this.g * high + this.a;
@@ -148,14 +150,11 @@ export function pass(all, x, n) {
 export class Half {
   constructor() { this.z = new Float64Array(16); this.i = 0; }
   run(a, b) {
-    const z = this.z;
-    let i = this.i;
-    z[i] = a; z[(i + 1) & 15] = b;
-    i = (i + 2) & 15;
-    this.i = i;
-    // (Eleven taps of a half-band; every other one is nothing.)
-    const at = (k) => z[(i - 1 - k) & 15];
-    return 0.5 * at(5) + 0.2991 * (at(4) + at(6)) - 0.0615 * (at(2) + at(8)) + 0.0124 * (at(0) + at(10));
+    const { z, i } = this;
+    z[i] = a; z[i + 1] = b;
+    this.i = (i + 2) & 15;
+    // The newest sample is b, at i + 1. The even taps either side of the centre vanish.
+    return 0.5 * z[(i - 4) & 15] + 0.2991 * (z[(i - 3) & 15] + z[(i - 5) & 15]) - 0.0615 * (z[(i - 1) & 15] + z[(i - 7) & 15]) + 0.0124 * (b + z[(i - 9) & 15]);
   }
 }
 
