@@ -72,8 +72,14 @@ const ROCK = {
   crash: { ...KEPT, gain: 0.175, side: 0.38 },
   china: { ...KEPT, gain: 0.2, side: -0.45 },
 };
+// Metres from the throne: across, forward, above the floor. Rim and ghosts share the snare.
+const SNARE = [0.18, 0.4, 0.72], HEADS = { kick: [0, 0.72, 0.28], snare: SNARE, ghost: SNARE, rim: SNARE, tom: [0.24, 0.79, 0.97], floor: [-0.5, 0.39, 0.7] };
 /** Those, made of `d`; a ghost is the snare nearer its rim. */
-const rock = (d) => Object.fromEntries(Object.entries(ROCK).map(([hit, played]) => [hit, { ...played, d: hit === "ghost" ? { ...d.snare, at: 0.55 } : d[hit] }]));
+const rock = (d, overheads = true) => Object.fromEntries(Object.entries(ROCK).map(([hit, played]) => {
+  const drum = hit === "ghost" ? { ...d.snare, at: 0.55 } : d[hit];
+  const position = HEADS[hit], spill = position === SNARE ? HEADS.tom : SNARE;
+  return [hit, { ...played, d: position && overheads ? { ...drum, position, spill } : drum }];
+}));
 /** A drum so many times as high and as long, its microphone's low cut and the rest of its ears so many dB on. */
 const tuned = (d, hz, ring, low, ears, more) => ({ ...d, hz: d.hz * hz, ring: d.ring * ring, ears: [low, ...ears.map((by, i) => d.ears[i + 1] + by)], ...more });
 /** Plates with all under `cut` Hz left out, and as much `send`: `{ hit: [cut, send] }`. */
@@ -136,7 +142,7 @@ const DULL = {
   floor: tuned(F.floor, 0.95, 0.6, 60, [0, 5, 3, -10], { drive: 3, send: 0.4 }),
   ...plates(450, 0.4, { ring: 0.8, tilt: [0, 3, 4, 0, -9, -16], stick: 0.4, dull: 2, rub: 0.15, trash: 2 }),
 };
-const cellar = rock(DULL);
+const cellar = rock(DULL, false);
 // The cellar kick stood 4 dB above the metal one. Match the kick to the others (Lab, heavy-sounds).
 cellar.kick.gain = 0.26;
 /** Nothing damped: heads that sing, wires that hang and rattle on, dark thin plates. */
