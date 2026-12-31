@@ -1,6 +1,7 @@
 # lantern
 
 Breakcore, dubstep, deep dubstep, breakstep, trap, thall, black metal, dungeon synth, baroque,
+Breakcore, dubstep, riddim, breakstep, trap, thall, black metal, dungeon synth, baroque,
 witch house, witchstep and witchbreak, written in JavaScript and played by it.
 Every sound is worked out as it is needed: there is no recording in any song. A song is
 a file of ordinary JavaScript; change its text while it plays and you hear it
