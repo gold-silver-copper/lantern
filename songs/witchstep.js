@@ -1,7 +1,7 @@
 // A monster in a cathedral: the kick sucks the hiss and the hum out of the walls.
 // A throat under the floor answers a screwed voice; on three the snare comes back twice.
 // Just before the drop the noise goes dead, then everything does.
-import { echo, room, hits, join, notes, q, readKey, rest, song, soundsAt, stack, tape } from "../music/index.js";
+import { echo, room, hits, join, notes, q, readKey, rest, song, soundsAt, stack, tape, through } from "../music/index.js";
 import { notUnder, SPEECH, word } from "../music/dubstep.js";
 import { ground, omen } from "../music/old.js";
 import { onto } from "../music/phrase.js";
@@ -147,7 +147,7 @@ function shut(scene, beats, c) {
   return { room: close(0), echo: close(0), cellar: close(0), ...(scene.hook && { hook: close(c.hook.level) }), ...(scene.bed && { bed: close(c.bed.level) }) };
 }
 
-/** The building hums the root. Every four bars a word falls out of the choir. */
+/** The building hums the root. A word falls out of the choir every five to seven bars. */
 function nave(scene, key, before, c) {
   const beats = 4 * scene.bars, end = before ? beats - 2 : beats, gap = before ? 1 : 0;
   const roots = scene.over.roots(), hum = seated(roots, key, { octave: 3 }, [44, 55]).with({ slide: true });
@@ -157,7 +157,8 @@ function nave(scene, key, before, c) {
   if (!scene.drums) return { ...scene, ...room, hiss: room.hiss.loud(0.07), hum: room.hum.loud(0.1) };
   if (!scene.hook) return { ...scene, ...room };
   const dead = c.dark.dead != null && roots.filter((e) => e.at % 8 === 0).how({ open: [-0.8, -0.35], apart: [-0.7, 0.25] });
-  const down = notes("-:6 1:3/4 -:1/4 1:1>-7 -:8").how({ grit: [0.5, 0.9], bright: [-0.7] }).loop(beats).map((e) => ({ ...e, degree: soundsAt(roots, e.at).degree }));
+  const wait = c.dark.dead ? 7 : c.mouth === "bark" ? 5 : 6;
+  const down = notes(`-:${wait === 7 ? 2 : 6} 1:3/4 -:1/4 1:1>-7`).lasting(4 * wait).how({ grit: [0.5, 0.9], bright: [-0.7] }).loop(beats).map((e) => ({ ...e, degree: soundsAt(roots, e.at).degree }));
   const screw = seated(down, key, { octave: 3 }, [52, 63]);
   return { ...scene, ...room, ...(dead && { dead }), screw };
 }
@@ -198,7 +199,7 @@ export default function witchstep(rand) {
       const { over, low, drums } = band("the answer", seed.skip(8), tell, 0, 0.75);
       return { name: "the answer", bars: 2, heat: 0.75, over, low, drums: drums.without("hat") };
     },
-    hush: () => quiet("the word catches", last.line),
+    hush: () => quiet("the word catches", join(last.line, seed.skip(c.dark.dead ? 4 : 12))),
     thaw: () => band("the ice goes out", join(fresh[1].line, fresh[2].line), tell, 4, 1),
     rise() {
       const x = band("the water rises", worn[2].line, ask, 2, 0.72);
@@ -213,6 +214,9 @@ export default function witchstep(rand) {
   home.hook = (c.murmurs ? home.hook : home.hook.means("sings")).loud(1.2);
   const ash = quiet("what the bell kept", rand.fork("how much is left").pick(seed.skip(8), seed, join(seed, last.line.skip(8))));
   const sections = [start, drop, ...middle, home, ash].map((s, i, all) => nave(s, key, all[i + 1]?.heat === 1, c));
+  const middleScene = Math.floor(sections.length / 2);
+  swell(sections.slice(0, middleScene), false);
+  swell(sections.slice(middleScene), true);
   return song({
     title: `${rand.pick("ashen", "hollow", "lost", "white", "last", "sunless", "silver", "drowned", "cold")} ${rand.pick("vow", "road", "waters", "garden", "wreath", "chapel", "shore", "window", "hours")}`,
     kind: c.name, bpm: rand.int(...c.bpm), key,
@@ -225,4 +229,19 @@ export default function witchstep(rand) {
     },
     desk: walls(c), master: { loud: 0.5, top: -2 },
   }, function* () { yield* sections; });
+}
+
+// The saws in the stone spread apart, then close together. Each growl pushes the
+// other way. A hole before the drop takes the sound away but not its place in the swell.
+function swell(scenes, home) {
+  const line = join(scenes.map((s) => s.hum));
+  const hum = through(line.curve({
+    rock: home ? [0.85, 0.35, -0.5, -0.9] : [-0.9, -0.25, 0.85],
+    bright: home ? [0.35, -0.65, 0.7, -0.8] : [-0.65, 0.2, -0.25, 0.35],
+    force: [-0.15, 0.1, -0.25, 0],
+  }));
+  for (const s of scenes) {
+    s.hum = hum;
+    if (s.low && s.bars >= 5) s.low = s.low.curve({ grit: home ? [-0.35, 0.6, -0.2] : [0.4, -0.45, 0.3], open: [0.15, -0.3, 0.22, 0] });
+  }
 }
