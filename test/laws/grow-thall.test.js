@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
 import { asked } from "../../players/dsp.js";
-import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
+import { REACH, STROKES, reworked, TURNS, dropped, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
 import { random, turns } from "../../music/random.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import thall, { CHARACTERS, material, taken } from "../../songs/thall.js";
@@ -194,7 +194,7 @@ test("the snare stays where one nods", () => {
     const { c, kind } = lived[i], places = (text) => text.split(" ").map((bar) => [...bar].flatMap((x, k) => (x === "X" ? [k] : [])).join()), usual = places(c.snare), broken = places(c.broken?.snare ?? "--------X-------");
     for (const x of all) if (x.heat >= 0.95 && x.name !== "one blow") {
       const wants = ["it breaks", "what is left", "where the tune goes"].includes(x.name) ? broken : usual;
-      x.drums.bars().forEach((bar, b) => assert.equal(at(bar, (e) => e.hit === "snare" && e.vel === 1).join(), wants[b % wants.length], `song ${i + 1}, ${kind}, ${x.name}, bar ${b + 1}`));
+      x.drums.bars(x.meter ?? 4).forEach((bar, b) => assert.equal(at(bar, (e) => e.hit === "snare" && e.vel === 1).join(), wants[b % wants.length], `song ${i + 1}, ${kind}, ${x.name}, bar ${b + 1}`));
     }
   }
 });
@@ -250,4 +250,22 @@ test("the floor does not leap: no root of a bass is more than a fifth over home 
     }
   }
   assert.deepEqual(leaps(played("0---").map((e) => ({ ...e, degree: 7 })), "a minor", 1), [10], "a seventh is heard as one");
+});
+
+test("a bar that is short of its last eighth has all that was in the rest of it, and nobody else's bars are touched", () => {
+  const line = played("0-^^3-__6~0.V--- 0-------------x-").loop(16), short = dropped(line, 1 / 2);
+  assert.ok(short.len.is(14));
+  // (A stroke a sixteenth before the bar ends is gone; what rings over the end of a bar rings for less.)
+  assert.deepEqual(short.events.map((e) => [Number(e.at), Number(e.dur)]), line.events.filter((e) => e.at % 4 < 3.5).map((e) => [e.at - Math.floor(e.at / 4) / 2, Math.min(e.dur, 3.5 - (e.at % 4))]));
+  let some = 0;
+  for (const [i, all] of scenes.entries()) for (const x of all) {
+    const { c, kind } = lived[i], where = `song ${i + 1}, ${kind}, ${x.name}`, both = ["as it was, and as it is", "bar against bar", "it was there all the time"].includes(x.name);
+    assert.equal(x.meter, c.drops && both ? 4 - c.drops : undefined, where);
+    if (!x.meter) continue;
+    some++;
+    assert.ok(x.riff.len.is(28) && x.drums.len.is(28) && x.bars === 8, where);
+    // The one snare of each bar is where it was, and the next bar comes sooner.
+    for (const bar of x.drums.bars(3.5)) assert.ok(bar.events.some((e) => e.hit === "snare" && e.vel === 1), where);
+  }
+  assert.ok(some >= 9, `${some}`);
 });

@@ -9,7 +9,7 @@ import { song, chords, hits, join, stack, rest } from "../music/index.js";
 import { feet, follows, gutted, sour } from "../music/heavy.js";
 import { turns } from "../music/random.js";
 import { saysFirst } from "../music/words.js";
-import { TURNS, body, choked, drummed, lives, nods, parted, played, settled, standing } from "../music/thall.js";
+import { TURNS, body, choked, dropped, drummed, lives, nods, parted, played, settled, standing } from "../music/thall.js";
 import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, strings, sub808, sweeps, tubular, vibraphone, voice } from "../players/index.js";
 
 /** Where a snare may be that one nods to: once a bar, or twice. */
@@ -25,7 +25,7 @@ const riff = (amp, more) => guitar(amp, { level: 4.5, cut: 105, ...more }), wall
  * all of them go where the chords `go`, who is there in every loud scene (`over`), and whether there is no pad under
  * those (`dry`); whether somebody `growls`. `turns` is how many beats a chord has, `sinks` the pace of what is left at the end; `slow` says that a
  * scene without the band is short, and that a bar of nothing comes before the fall. `picked` is how a tune is played that never
- * stops being picked. `forms` are the scenes, one after another. `takes` are the second and the third night, only what is other than on the first:
+ * stops being picked. `drops` is how many beats each bar is short of where the old riff and the new are heard at once. `forms` are the scenes, one after another. `takes` are the second and the third night, only what is other than on the first:
  * the `beat`, with what riffs are born to it, the `way`, a form, and the `voice`, who is over them and beside them. The three go round at
  * paces of their own (`turns` in music/random.js), so each of them has to fit all of the others.
  */
@@ -182,11 +182,12 @@ export const CHARACTERS = {
       ],
     },
   },
-  // One guitar, dry, whose cell never fits the bar; the snare is on the four alone, and bars of metal tick over it. It does not break: it gets sooner.
+  // One guitar, dry, whose cell never fits the bar; the snare is on the four alone, and bars of metal tick over it. It does not break: it gets sooner,
+  // and at last a tooth is gone: where the old riff meets the new each bar has seven eighths.
   "the clockwork": {
     bpm: [114, 122], tonics: ["a#", "b"], keys: ["phrygian", "hijaz"], longs: [7, 11, 13], busy: 0.46, homes: [48], sinks: 0.5,
     signs: ["V", "^ V"],
-    fond: ["goes over the bar line", "eats its own end", "loses its tail", "gives one back"], second: "silent", low: "dry", dry: true, over: ["far"], locks: true,
+    fond: ["goes over the bar line", "eats its own end", "loses its tail", "gives one back"], second: "silent", low: "dry", dry: true, over: ["far"], locks: true, drops: 1 / 2,
     snare: "------------X---", hand: hits({ hat: "x-xxx-x-" }), ghosts: 0, broken: { hand: hits({ foot: "x---" }) },
     forms: ["ticks seed whole asks whole hush whole closes duel lower off", "ticks seed asks whole whole remembers whole rush under lower off"],
     players: { drums: drums("press", { level: -3, press: 0.3, room: -40 }), riff: riff("chug", { level: 6 }), bass: bass({ level: 1 }), far: vibraphone({ level: -6, octave: 4, room: -12, echo: -12 }) },
@@ -390,7 +391,9 @@ export default function thall(rand) {
   const old = seed.line, now = became.line, plainly = old.filter((e) => !(e.semis > 12)), high = plainly.filter((e) => !e.mute);
   const both = (name, line, far) => {
     const learnt = sung(tunes.at(-1).line), lead = c.over?.includes("lead") ? learnt : pads && join(rest(16), learnt.skip(16));
-    return { ...band(became, line, { plate: hits({ crash: "x---" }), accent: "china" }), name, far: lead ? far.loud(0.5) : far, lead, bed: pads && way(), air: boom, mouth: shouts(line) };
+    const scene = { ...band(became, line, { plate: hits({ crash: "x---" }), accent: "china" }), name, far: lead ? far.loud(0.5) : far, lead, bed: pads && way(), air: boom, mouth: shouts(line) };
+    if (!c.drops) return scene;
+    return { ...scene, meter: 4 - c.drops, ...Object.fromEntries(Object.entries(scene).filter(([, x]) => x?.events).map(([who, x]) => [who, dropped(x.loop(32), c.drops)])) };
   };
   /** What has only a few strokes left, in half the time; there all who have a guitar play it together. */
   const heavy = { snare: HALF, plate: hits({ china: "x---" }), accent: "crash", ghosts: Math.min(1, c.ghosts ?? 1), second: c.second === "answers" ? "doubles" : c.second, ...(c.broken && { snare: c.broken.snare ?? HALF, plate: c.broken.hand }) };
