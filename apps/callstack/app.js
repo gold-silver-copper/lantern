@@ -8,7 +8,7 @@ const path = (id) => `apps/callstack/songs/${id}.js`;
 const host = new Host(report, genres.map(path));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let genre, number, code, score, heard, program, section, selected, focus, running = false, bar = 0;
-let cells = [], lit = [], lastBeat = -1;
+let cells = [], lit = [], lastBeat = -1, viewed, position = 0;
 const pad = (n) => String(n).padStart(2, "0");
 const clock = (f) => `${Math.floor(f / RATE / 60)}:${pad(Math.floor(f / RATE) % 60)}`;
 function add(tag, parent, text, click) {
@@ -23,12 +23,21 @@ function add(tag, parent, text, click) {
 // brace at the same indent. Link its literal tokens to the score, not a timer.
 function read() {
   const calls = [...code.matchAll(/^ *(?:yield) (\w+\(.*\));/gm)].map((m) => m[1]);
+  const hooks = /const hook = \[([^\]]+)\]\[take\]/.exec(code)?.[1].split(", ");
+  const hook = hooks?.[(number - 1) % hooks.length];
   const functions = [...code.matchAll(/^( *)function (\w+)(\([^\n]*?\)) \{\n([\s\S]*?)^\1\}/gm)].map(([, indent, name, args, text]) => {
     const body = text.trimEnd().split("\n").map((line) => line.slice(indent.length)).join("\n");
     const literals = [...body.matchAll(/(["`])([^"`\n]+)\1/g)].map((m) => ({ start: m.index + 1, text: m[2], t: score.texts.indexOf(m[2]) })).filter((s) => s.t >= 0);
     return { name, args, body, literals };
   });
   const fn = (name) => functions.find((f) => f.name === name);
+  const pitches = new Map();
+  for (const [f, , p, midi] of score.notes) {
+    if (midi < 0) continue;
+    const key = `${p}:${f}`;
+    if (!pitches.has(key)) pitches.set(key, []);
+    pitches.get(key).push(["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"][Math.round(midi) % 12] + (Math.floor(midi / 12) - 1));
+  }
   return score.sections.map((s, i) => {
     const start = score.at[s.bar], end = score.at[s.bar + s.bars];
     const entries = score.lit.filter(([f]) => f >= start && f < end);
@@ -39,7 +48,15 @@ function read() {
       const bodies = functions.filter((f) => f.literals.some((l) => ids.has(l.t)));
       return [{ who, p, bodies, events }];
     });
-    return { ...s, call: calls[i], i, root: fn(s.name), parts };
+    const voices = parts.filter((lane) => lane.bodies.some((f) => f.name !== s.name));
+    const span = s.heat >= 0.94 ? 1 : 2;
+    const turns = Array.from({ length: Math.ceil(s.bars / span) }, (_, k) => {
+      const a = score.at[s.bar + k * span], b = score.at[s.bar + Math.min(s.bars, (k + 1) * span)];
+      return [...voices.slice(k % voices.length), ...voices.slice(0, k % voices.length)].find((lane) =>
+        lane.events.some(([f, n]) => f < b && f + n > a));
+    });
+    const call = calls[i], bound = hook ? call.replace(/\bhook\b/, hook) : call;
+    return { ...s, call, bound, i, root: fn(s.name), parts, pitches, turns, span };
   });
 }
 function showSection(s) {
@@ -56,8 +73,7 @@ function choosePart(part, frame) {
 }
 function select(part) {
   selected = part;
-  focus = null;
-  lastBeat = -1;
+  draw(position);
 }
 function tokens(parent, text, t, p) {
   const tokens = new Map();
@@ -70,12 +86,13 @@ function tokens(parent, text, t, p) {
   }
   parent.append(text.slice(offset));
 }
-function display(fn, part, frame) {
+function display(fn, part) {
   const page = $("#page"), trail = $("#trail"), parts = $("#parts"), s = section;
   const fall = !focus && s.heat >= 0.94;
+  viewed = part;
   const pace = parseInt(getComputedStyle(document.body).getPropertyValue("--pace"));
   if (focus && !reduced.matches) {
-    const ret = add("span", page, `${focus.name}() ↵`);
+    const ret = add("span", page, `${focus.name}${focus.args} ↵`);
     ret.style.cssText = "position:absolute;top:20%;left:40%;pointer-events:none";
     ret.animate([{ opacity: 0.6 }, { opacity: 0, transform: "translate(-50%,-5em) scale(.6)" }], 380).onfinish = () => ret.remove();
     page.parentNode.insertBefore(ret, page);
@@ -84,22 +101,23 @@ function display(fn, part, frame) {
   cells = [];
   page.replaceChildren(); trail.replaceChildren(); parts.replaceChildren();
   add("button", trail, `${genre.replace(/-(.)/g, (_, x) => x.toUpperCase())}(rand)`, () => seek(0));
-  const parent = add("button", trail, `yield ${s.call}`, () => select(selected === s.root ? null : s.root));
+  const parent = add("button", trail, `yield ${fn === s.root ? s.call : s.bound}`, () => select(selected === s.root ? null : s.root));
   if (part && fn !== s.root) add("output", parent, `→ ${part.who}: ${fn.name}()`);
   const h = add("h1", page);
   add("span", h, "function ");
   h.append(fn.name + fn.args);
   add("span", h, " {");
+  add("output", h);
   const pre = add("pre", page);
   let offset = 0;
   for (const { start, text, t } of fn.literals) {
     pre.append(fn.body.slice(offset, start));
-    tokens(pre, text, t, part?.p);
+    tokens(pre, text, t, part?.p ?? s.parts.find((a) => a.events.some((e) => e[2] === t))?.p);
     offset = start + text.length;
   }
   pre.append(fn.body.slice(offset) + "\n}");
   for (const lane of s.parts) {
-    if (lane === part) continue;
+    if (lane === part && fn !== s.root) continue;
     const b = add("button", parts, "", () => select(lane));
     b.dataset.p = lane.p;
     add("span", b, lane.who);
@@ -109,6 +127,14 @@ function display(fn, part, frame) {
   if (!reduced.matches) {
     page.animate([{ opacity: 0, transform: `translateY(${fall ? 145 : 32}px) scale(${fall ? 0.56 : 0.94})` }, { opacity: 1, transform: "none" }], { duration: pace, easing: "ease-out" });
     if (fall) {
+      const drop = add("div", $("article"), `yield ${s.call};`);
+      drop.className = "drop";
+      drop.animate([
+        { transform: "translateY(-100%) scale(.5)", opacity: 0 },
+        { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.22 },
+        { transform: "scale(1)", opacity: 1, offset: 0.56 },
+        { transform: "translateY(60%) scale(2)", opacity: 0 },
+      ], { duration: Math.min(880, 90000 / score.bpm), easing: "ease-out" }).onfinish = () => drop.remove();
       for (const [i, layer] of [trail, page, parts].entries()) layer.animate([{ transform: `translateY(${-70 * (i + 1)}px)`, opacity: 0.1 }, { transform: "none", opacity: 1 }], { duration: pace + 110 * i, easing: "cubic-bezier(.15,.8,.2,1)" });
       page.querySelector("h1").animate([{ color: "var(--accent)" }, { color: "var(--ink)" }], pace * 3);
     }
@@ -121,15 +147,19 @@ function fit() {
 }
 window.addEventListener("resize", fit);
 function draw(frame) {
+  position = frame;
   const at = Math.min(score.at.length - 1.001, barOf(score.at, frame));
   const s = program.findLast((s) => s.bar <= at);
   if (s !== section) showSection(s);
   const local = at - s.bar;
-  const voices = s.parts.filter((p) => p.bodies.length);
-  const part = selected === s.root ? null : selected ?? voices[Math.floor(local / (s.heat >= 0.94 ? 1 : 2)) % voices.length];
+  const part = selected === s.root ? null : selected ?? s.turns[Math.floor(local / s.span)];
   const fn = choosePart(part, frame);
-  if (fn && fn !== focus) display(fn, part, frame);
-  lit = heard.at(frame, 6400);
+  if (fn && (fn !== focus || part !== viewed)) display(fn, part);
+  lit = heard.at(frame, 4400);
+  const hit = lit.findLast((e) => e.p === part?.p);
+  const value = hit && (hit.what || s.pitches.get(`${hit.p}:${hit.f}`)?.join(" "));
+  const result = $("h1 output");
+  if (result && result.textContent !== (value || "")) result.textContent = value || "";
   for (const b of $("#parts").children) {
     const p = Number(b.dataset.p), lane = s.parts.find((v) => v.p === p);
     const t = lit.findLast((e) => e.p === p)?.t ?? lane.events.find(([f]) => f >= frame)?.[2] ?? lane.events.at(-1)[2];
@@ -143,7 +173,15 @@ function draw(frame) {
       tokens(line, score.texts[t], t, p);
     }
   }
-  for (const c of cells) c.el.classList.toggle("on", lit.some((e) => e.p === c.p && e.t === c.t && e.a === c.a));
+  for (const c of cells) {
+    const active = lit.some((e) => e.p === c.p && e.t === c.t && e.a === c.a);
+    if (active === c.el.classList.contains("on")) continue;
+    c.el.classList.toggle("on", active);
+    const line = c.el.parentElement;
+    if (active && line.tagName === "SPAN" && line.scrollWidth > line.clientWidth) {
+      line.scrollLeft = c.el.offsetLeft - line.clientWidth / 2;
+    }
+  }
   if (lastBeat !== Math.floor(at * 4)) {
     lastBeat = Math.floor(at * 4);
     $("#seek").value = Math.floor(at);
@@ -158,8 +196,8 @@ function seek(to) {
   if (!score) return;
   bar = Math.max(0, Math.min(score.at.length - 2, Math.floor(to)));
   selected = null;
-  heard.forget(); draw(score.at[bar]);
-  if (host.out) open(); else host.coming.bar = bar;
+  heard.forget(); draw(score.at[bar] + 1200);
+  if (host.out || !host.coming) open(); else host.coming.bar = bar;
 }
 function report({ written, playing, ended, fault }) {
   if (fault) { $("#page").textContent = fault; state(false); return; }
@@ -178,7 +216,7 @@ function report({ written, playing, ended, fault }) {
     b.dataset.num = pad(s.bar + 1);
   });
   lastBeat = -1;
-  draw(score.at[bar]);
+  draw(score.at[bar] + 1200);
 }
 function state(on) {
   running = on;
