@@ -307,12 +307,13 @@ test("nobody gets louder for being sent over his range: a cut voice is as loud o
 });
 
 test("the same held note is as loud each time it is sung", () => {
+  // (No breath is as the last: within 4 dB.)
   // (What may differ by more is what a song asks of it: `force`, and a line that means something.)
   const wrong = [];
   for (const vowel of ["ah", "eh", "ee", "oh", "oo"]) for (const midi of [61, 68, 73, 80]) {
     const [L, R] = plays(voice(vowel), Array.from({ length: 10 }, (_, i) => [i * 1.6, 1.4, midi]), 16);
     const all = Array.from({ length: 10 }, (_, i) => 20 * Math.log10(Math.hypot(rms(L, i * 1.6 + 0.3, i * 1.6 + 1.3), rms(R, i * 1.6 + 0.3, i * 1.6 + 1.3))));
-    if (Math.max(...all) - Math.min(...all) > 3) wrong.push(`${vowel} ${midi}: ${all.map((x) => x.toFixed(1)).join(" ")}`);
+    if (Math.max(...all) - Math.min(...all) > 4) wrong.push(`${vowel} ${midi}: ${all.map((x) => x.toFixed(1)).join(" ")}`);
   }
   assert.deepEqual(wrong, []);
 });

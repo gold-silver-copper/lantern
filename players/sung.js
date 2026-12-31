@@ -211,7 +211,7 @@ const PLAIN = {
 };
 
 /** From where on (Hz) a voice is evened by what its mouth does to it just now, within how many octaves it is wholly, and how loud it is then: as a woman's in the middle of her voice. */
-const HIGH = 1110, WITHIN = 0.35, MIDDLE = 2.4;
+const HIGH = 1110, WITHIN = 0.25, MIDDLE = 1.7;
 
 /** One look's worth of what a mouth gives, and of noise. (All sing in turn: they share it.) */
 const [sung, white] = [0, 1].map(() => new Float64Array(LOOK));
@@ -267,6 +267,8 @@ function person(rate, joins, how) {
   const now = { voice: 0, breath: 0, nose: 0, hiss: 0, burst: 0 };
   // How strong he is, the breath under the folds, how far they have caught, how loud they are to be, and how many times as loud he was asked to be.
   let strength = 0, press = 0, caught = 0, loud = 0, push = 1;
+  // How many times as loud he has to be up where the mouth rings with the note (1: anywhere else).
+  let levels = 1;
   // How far under the note he still is, his unrest and slow wandering, two slow turns, the pitch it comes to, the partial he picks.
   let under = 0, unrest = 0, wander = 0, f0 = 0, pick = 0;
   const drift = [own(id, 24), own(id, 25)];
@@ -428,15 +430,17 @@ function person(rate, joins, how) {
     // behind. `evens` knows the vowel but not that: an "ah" on C7 was 15 dB over one on A4, an "ee" 10 under it.
     // (Whoever screams is torn before the mouth, and as loud as he can be.)
     const high = throat ? 0 : clamp(Math.log2(f0 / HIGH) / WITHIN, 0, 1);
-    let levels = 1;
+    levels = 1;
     if (high > 0) {
+      // (By the very numbers the mouth is run with: between two rings that stand close, half a hertz is a decibel.)
       let all = 0;
       for (let k = 1; k <= 8 && k * f0 < rate * 0.42; k++) {
         let p = k ** -2.2 * passes(collar, k * f0, rate);
-        for (const { at, w } of rings) { const x = ((k * f0) / at) ** 2; p /= (1 - x) ** 2 + (x * w * w) / (at * at); }
+        const w = (TAU * k * f0) / rate, [x, y, u, v] = [Math.cos(w), Math.sin(w), Math.cos(2 * w), Math.sin(2 * w)];
+        for (const { g, b, c } of rings) p *= g ** 2 / ((1 - b * x - c * u) ** 2 + (b * y + c * v) ** 2);
         all += p;
       }
-      levels = clamp(MIDDLE / (even * Math.sqrt(all)), 0.02, 4) ** high;
+      levels = clamp(MIDDLE / (even * Math.sqrt(all)), 1e-5, 4) ** high;
     }
     const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
     folds.one = waves[q][reach]; folds.two = waves[q + 1][reach]; folds.part = clamp((rd - SHAPES[q]) / (SHAPES[q + 1] - SHAPES[q]), 0, 1); folds.open = 0.35 + 0.18 * rd;
@@ -496,7 +500,7 @@ function person(rate, joins, how) {
 
   /** `n` frames of the folds and what the mouth makes of them, into `sung`. (One loop, its numbers all at hand: ring after ring took a third longer.) */
   function blows(n) {
-    const { one, two, part, open } = folds, { machine, flaps } = how, tears = how.closes || closes, whisper = whispered(), step = f0 / rate, target = loud * now.voice, evened = evenN;
+    const { one, two, part, open } = folds, { machine, flaps } = how, tears = how.closes || closes, whisper = whispered(), step = f0 / rate, target = loud * now.voice, evened = evenN * levels;
     // (It hisses less the less it is pressed, as the voice does; a whisper is all there is of it.)
     const airy = (0.03 * how.breath * (1.6 - strength) + 0.1 * now.breath + 0.035 * spent + 0.02 * (1 - caught) + 0.8 * up(ask.grit)) * (1 - whisper) + 0.12 * whisper;
     const breath = airy * press * (0.1 + 0.9 * Math.min(1, strength) ** (2.2 - 1.2 * whisper)) * push;
