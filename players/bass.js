@@ -181,6 +181,8 @@ class Becoming {
 
 /** The slowest and the fastest a mouth turns, times a beat, and how far a note glides from where it is written (semitones). */
 const [SLOWEST, FASTEST, FAR] = [1 / 16, 12, 24];
+/** That glide as times its pitch, `x` of the way through. */
+const glides = (glide, x) => (glide ? 2 ** (asks(glide, x) / 12) : 1);
 /**
  * How often a mouth has turned `x` of the way through a gesture of rates, in turns a beat times that way: summed exactly, so that who
  * comes in the middle finds it where it would be. A `rate` goes evenly by octaves from point to point, a `ratio` stands on each for its share.
@@ -253,7 +255,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
     },
     note(e) {
       to = hz(e.midi);
-      if (!tied || left < -HOLE * rate) { f = to; lift = 2 ** (asks(e.how?.glide, 0) / 12); }
+      if (!tied || left < -HOLE * rate) { f = to; lift = glides(e.how?.glide, 0); }
       t = 0;
       [left, long, vel, wob, hot, bend, tied] = [e.n, e.n, e.hard ? Math.min(1, e.vel * 1.1) : e.vel, e.wob ?? 0, e.heat, e.bend ?? 0, !!e.slide];
       way = GOES[e.tone] ?? usual; how = e.how ?? {}; ahead = 0;
@@ -275,7 +277,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
           mouth = wob || own ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (whole / rate) * 0.5));
           eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;
           if (now.heats) hot = warmth(now, start + t);
-          lifts = how.glide ? 2 ** (asks(how.glide, x) / 12) : 1;
+          lifts = glides(how.glide, x);
           if (becomes && (how.into || becomes.at)) { becomes.stands(asks(how.into, x)); for (const side of sides) side.stand(); }
           for (const side of sides) side.shape(eased, hot, asks(how.grit, x));
           seen.mouth = eased;
@@ -307,12 +309,13 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
   const ph = Float64Array.from([0, 0.33, 0.66, 0.2, 0.8]);
   const tune = [1, 1 + detune, 1 - detune, 1 + detune * 0.45, 1 - detune * 0.6], apart = Float64Array.from(tune);
   const slide = keep(0.035, rate);
-  let until = 0;
+  let until = 0, now = null;
   const seen = { pitch: 0 };
   return {
     seen,
     note(e) {
       to = hz(e.midi);
+      now = e.whole ?? e;
       if (!tied || e.f > until + HOLE * rate) f = to;
       until = e.f + e.n;
       // (Its filters move by the song's clock, wherever the song was begun.)
@@ -323,6 +326,7 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       if (left <= 0 && amp < 1e-4) return;
       for (let i = from; i < end; i++, t++) {
         if (!(t & 31)) {
+          if (now.heats) hot = warmth(now, t);
           const at = 1 - left / long, wide = 2 ** (1.5 * leans(how.rock, at)), x = open * (0.35 + hot) * (1 + 0.55 * sine((t / rate) * 0.31)) * 2 ** (1.5 * leans(how.bright, at));
           loud = 2 ** (0.8 * leans(how.force, at));
           // (Further apart they beat faster.)

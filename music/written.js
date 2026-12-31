@@ -62,7 +62,7 @@ const once = (f) => { const known = new WeakMap(); return (x) => { if (!known.ha
 const plain = once((p) => p.plain());
 const said = (e, ...names) => names.map((k) => (e[k] ? `${k}${e[k] === true ? "" : e[k]}` : "")).join("");
 const drawn = (how) => (how ? JSON.stringify(Object.entries(how).sort()) : "");
-const pointsOf = (e) => Object.fromEntries(Object.entries(e.how).map(([name, { points }]) => [name, points]));
+const pointsOf = (e, curved = null) => Object.fromEntries(Object.entries(e.how).filter(([, { smooth = false }]) => curved === null || smooth === curved).map(([name, { points }]) => [name, points]));
 const cents = (e) => Math.round(1200 * Math.log2(e.rate ?? 1));
 const reelOf = once((reel) => mark(`${keyOf(reel.beat)}/${reel.kit ?? `${player("a tape", reel.player)}/${reel.key}/${reel.over && keyOf(harmony(reel.over))}`}/${reel.bpm}/${reel.worn}/${reel.room}`));
 /** What a chord turns of its key, as it is written: `(#7)`. */
@@ -77,7 +77,7 @@ const manner = (e) => (e.tape ? `tape${reelOf(e.tape)}@${e.from}x${cents(e)}${sa
 /** And how it is meant, which can be said of a whole line. */
 const meant = (e) => (e.tape ? "" : `${e.hit ? "" : said(e, "tone", "wob")}${said(e, "means")}${drawn(e.how)}`);
 /** What may be said of all of a line at once: what it means, and the gestures drawn over it. */
-const wordOf = (e) => `${e.means ?? ""} ${e.how ? JSON.stringify(pointsOf(e)) : ""}`;
+const wordOf = (e) => `${e.means ?? ""} ${e.how ? JSON.stringify([pointsOf(e, false), pointsOf(e, true)]) : ""}`;
 const place = (e) => e.degree ?? e.chord?.[0] ?? 0;
 /** An event but for when it is, all of it that can be heard. */
 const told = once((e) => `+${e.dur} ${e.chord || !e.hit && !e.tape ? `${place(e)}^${e.oct ?? 0}` : ""}${manner(e)}${meant(e)}%${hundredths(e.vel)}`);
@@ -363,14 +363,14 @@ class Hand {
   }
   /** Gestures are drawn over a line, perhaps a longer one of which this was a part. */
   gestured(p, line) {
-    const [e] = p.events, how = pointsOf(e), [{ from, to }] = Object.values(e.how);
+    const [e] = p.events, both = [["how", pointsOf(e, false)], ["curve", pointsOf(e, true)]].filter(([, all]) => Object.keys(all).length), draw = (x) => both.reduce((y, [as, all]) => y[as](all), x), [{ from, to }] = Object.values(e.how);
     let long, late;
     try { long = q(Math.round((960 * e.dur) / (to - from)) / 960); late = q(Math.round(960 * (from * long - e.at)) / 960); } catch { return null; }
     // (Drawn over what comes after a silence: the silence first.)
     if (late < 0) { const wait = q(0).minus(late), node = p.events.every((e) => e.at >= wait) && this.say(p.skip(wait)); return node ? this.told(p, join(rest(wait), node.value), [node], (x) => `join(rest(${beats(wait)}), ${x})`) : null; }
-    const node = this.say(line), text = `.how(${literal(how)})`;
-    if (late.is(0) && long.is(p.len)) return this.told(p, node.value.how(how), [node], (x) => x + text);
-    const drawn = join(rest(late), node.value).lasting(long).how(how).slice(late, late.plus(p.len));
+    const node = this.say(line), text = both.map(([as, all]) => `.${as}(${literal(all)})`).join("");
+    if (late.is(0) && long.is(p.len)) return this.told(p, draw(node.value), [node], (x) => x + text);
+    const drawn = draw(join(rest(late), node.value).lasting(long)).slice(late, late.plus(p.len));
     return this.told(p, drawn, [node], (x) => `join(rest(${beats(late)}), ${x}).lasting(${beats(long)})${text}.slice(${beats(late)}, ${beats(late.plus(p.len))})`);
   }
 

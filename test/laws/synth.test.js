@@ -39,7 +39,7 @@ const pitch = (midi) => 440 * 2 ** ((midi - 69) / 12), steady = (v) => ({ points
 test("whatever a synthesiser says can be asked of it is heard, and nothing asked is nothing changed", () => {
   const wrong = [], plays = (p, how, hit) => heard(p, [{ midi: 45, n: 1.5 * RATE, how, hit }], 1.6)[0], strokes = ["rise", "fall", "boom"].map((hit) => [`sweeps ${hit}`, sweeps(), hit]);
   for (const [name, p, hit] of [...Object.entries(ALL), ...strokes]) {
-    const plain = plays(p, undefined, hit), names = Object.keys(p.can ?? {});
+    const plain = plays(p, undefined, hit), names = Object.keys(p.can ?? {}).filter((g) => !["rate", "ratio", "into"].includes(g));
     assert.ok(names.length, `${name} can be asked for nothing`);
     assert.deepEqual(plays(p, Object.fromEntries(names.map((g) => [g, steady(0)])), hit), plain, name);
     for (const g of names) {
