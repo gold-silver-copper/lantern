@@ -70,10 +70,11 @@ async function toggle() {
 function next() { location.hash = url(genre, number >= 9999 ? 1 : number + 1); }
 $("#play").onclick = toggle; $("#next").onclick = next;
 $("#number").onchange = (e) => { location.hash = url(genre, Math.min(9999, Math.max(1, parseInt(e.target.value) || 1))); };
-$("#seek").onchange = (e) => open(+e.target.value);
+$("#seek").onchange = (e) => { open(+e.target.value); e.target.blur(); };
 addEventListener("keydown", (e) => {
-  if (!score || e.target.matches("input") || e.ctrlKey || e.metaKey) return;
+  if (!score || e.ctrlKey || e.metaKey) return;
   if (e.code === "Space") { e.preventDefault(); toggle(); }
+  if (e.target.matches("input")) return;
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") open(Math.max(0, Math.min(score.at.length - 2, +$("#seek").value + (e.key === "ArrowRight" ? 4 : -4))));
   if (e.key === "ArrowUp") next();
 });
