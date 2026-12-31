@@ -67,7 +67,8 @@ export const KINDS = {
 // `boxes` are where they stand, `wide` how wide one is, `rolls` the seconds from string to string of a chord of three or
 // four: one bow lies on two, and the low ones are first; many share them out.
 const ALONE = { unlike: [0, 0, 0.1, 0.03, 0], waits: 0, misses: 2.5, eases: 1, shy: 0.62, opens: 0.35, boxes: [0], wide: 0.45, rolls: 0.016 };
-const AMONG = { unlike: [5, 0.012, 0.35, 0.1, 0.3], waits: 0.014, misses: 4, eases: 1.5, shy: 0.8, opens: 0.6, boxes: [-0.5, 0.5], wide: 0.9, rolls: 0 };
+// (Orchestral string section spread: +-10 cents, ~35 ms onset spread, independent drift and vibrato: Patynen 2011.)
+const AMONG = { unlike: [10, 0.022, 0.35, 0.14, 0.35], waits: 0.036, misses: 5, eases: 1.5, shy: 0.8, opens: 0.6, boxes: [-0.55, 0.55], wide: 0.9, rolls: 0 };
 
 // The ways to play a note, against a plain stroke: how much more it bites, how many octaves duller and how many times
 // louder it is, and, where it says so, in how many seconds the bow gets there, how much of its scratch is heard and how
@@ -114,7 +115,9 @@ class Arm {
     this.body = body;
     if (this.wait < Infinity) this.start();
     this.next = next;
-    this.wait = Math.max(0, Math.round((late + (who.waits && who.waits + this.late + 0.009 * this.noise.next())) * rate));
+    const dur = next.e.n / rate, tight = clamp(dur / 0.3, 0.35, 1) * (1.2 - 0.5 * clamp(next.e.vel ?? 0.7, 0.05, 1));
+    const spread = who.waits ? Math.min(0.18 * dur, Math.max(0, who.waits + this.late + 0.022 * (this.noise.next() + this.noise.next())) * tight) : 0;
+    this.wait = Math.max(0, Math.round((late + spread) * rate));
     if (!this.wait) this.start();
   }
   start() {
@@ -180,7 +183,7 @@ class Arm {
     const rocks = long > 0.28 && tone.sings ? wide * clamp((t + (slurred && long > 0.3 ? 0.1 : 0) - this.waits) / 0.45, 0, 1) * Math.min(0.45 + 0.65 * vel, 1.1) * clamp(1 + 3 * this.lean, 0.5, 1.5) : 0;
     const rock = rocks * (1 + rocking * (rocking > 0 ? 1.7 : 1)) * (1 + this.wide) * (sine(this.turn) + 0.12 * sine(2 * this.turn + 0.2)) * (e.midi > kind.strings.at(-1) + 12 ? 1.15 : 1);
     const bend = e.bend ? e.bend * clamp((t / long - 0.4) / 0.5, 0, 1) : 0;
-    string.hz = hz(this.pitch + bend + (this.off * Math.exp(-t / 0.35) + this.true + rock - 0.12 * rocks + 9 * this.drift) / 100);
+    string.hz = hz(this.pitch + bend + (this.off * Math.exp(-t / 0.35) + this.true + rock - 0.12 * rocks + (who.waits ? 28 : 9) * this.drift) / 100);
     // The arm: in, a swell, and away.
     const loud = this.even * vel ** 1.55, bows = t < this.held || (goes && this.t < e.n + 0.05 * rate);
     let to = 0, takes;
@@ -191,7 +194,7 @@ class Arm {
         // (A soft long note is let in: a third of itself at first, all of it after half a second.)
         const shy = slow ? who.shy * (1 - this.bite) : 0.2;
         to *= 1 - shy + shy * Math.min(1, t / (this.rise * 2.5 + (slow ? who.opens : 0.02)));
-        if (slow) to *= 0.74 + 0.26 * sine(0.02 + 0.42 * Math.min(1, t / long));
+        if (slow) to *= 0.74 + 0.26 * sine(0.02 + (who.waits ? 0.12 * this.wide : 0) + 0.42 * Math.min(1, t / long));
       }
       if (tone.turns) {
         // (An arm goes 10 to 14 times a second to and fro, slower on heavier strings; up is weaker than down.)

@@ -290,3 +290,33 @@ test("whoever breathes or whispers keeps an even level over midi 48 to 76", () =
     assert.ok(Math.max(...dbs) - Math.min(...dbs) <= 8, `${name}: spread ${(Math.max(...dbs) - Math.min(...dbs)).toFixed(1)} dB`);
   }
 });
+
+test("a choir spreads its partials and staggers note transitions across singers", () => {
+  const spread = (x, midi, a, b) => {
+    const f0 = 440 * 2 ** ((midi - 69) / 12), from = Math.round(a * RATE), n = Math.round((b - a) * RATE);
+    let [wSum, m1, m2] = [0, 0, 0];
+    for (const k of [2, 3, 4]) for (let c = -56; c <= 56; c += 4) {
+      const w = (2 * Math.PI * k * f0 * 2 ** (c / 1200)) / RATE;
+      let [p, q] = [0, 0];
+      for (let i = 0; i < n; i++) { const h = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); }
+      const e = p * p + q * q; wSum += e; m1 += e * c; m2 += e * c * c;
+    }
+    return Math.sqrt(Math.max(0, m2 / wSum - (m1 / wSum) ** 2));
+  };
+  const band = (x, f, a, b) => {
+    const from = Math.round(a * RATE), n = Math.round((b - a) * RATE), w = (2 * Math.PI * f) / RATE;
+    let [p, q] = [0, 0];
+    for (let i = 0; i < n; i++) { const h = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); }
+    return p * p + q * q;
+  };
+  const still = asked("rock", -1);
+  const [cL] = plays(choir({ parts: ["alto"], singers: 3 }), [[0, 1.4, 62, still]], 1.5);
+  const [sL] = plays(singer("alto"), [[0, 1.4, 62, still]], 1.5);
+  const [cSpread, sSpread] = [spread(cL, 62, 0.35, 1.25), spread(sL, 62, 0.35, 1.25)];
+  assert.ok(cSpread > 10 && cSpread > sSpread * 1.8, `choir spread ${cSpread.toFixed(1)} c vs solo ${sSpread.toFixed(1)} c`);
+  const hold = (more) => {
+    const [x] = plays(choir({ parts: ["alto"], singers: 3 }), [[0, 0.7, 60, more], [0.7, 0.9, 67, more]], 1.6);
+    return band(x, 261.63, 0.705, 0.755) / (band(x, 392, 0.705, 0.755) + 1e-12);
+  };
+  assert.ok(hold({}) > hold(asked("apart", -1)) * 1.3, `transition not staggered: ${hold({}).toFixed(2)} vs ${hold(asked("apart", -1)).toFixed(2)}`);
+});

@@ -153,3 +153,26 @@ test("a gesture does what it says, and only one of them moves the pitch", () => 
   // (A bag blows as it blows.)
   assert.deepEqual(Object.keys(winds.gaida().can), ["pitch"]);
 });
+
+test("a wind ensemble spreads its partials and decorrelates its sides", () => {
+  const spread = (x, midi, a, b) => {
+    const f0 = 440 * 2 ** ((midi - 69) / 12), from = s(a), n = s(b - a);
+    let [wSum, m1, m2] = [0, 0, 0];
+    for (const k of [2, 3, 4]) for (let c = -56; c <= 56; c += 4) {
+      const w = (2 * Math.PI * k * f0 * 2 ** (c / 1200)) / RATE;
+      let [p, q] = [0, 0];
+      for (let i = 0; i < n; i++) { const h = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); }
+      const e = p * p + q * q; wSum += e; m1 += e * c; m2 += e * c * c;
+    }
+    return Math.sqrt(Math.max(0, m2 / wSum - (m1 / wSum) ** 2));
+  };
+  for (const [name, make, midi] of [["horn", brass.horn, 60], ["flute", winds.flute, 74]]) {
+    const [eL, eR] = sound(make({ ensemble: true }), [[0, 1.8, midi]], 1.9);
+    const [oL] = sound(make(), [[0, 1.8, midi]], 1.9);
+    const [es, os] = [spread(eL, midi, 0.5, 1.5), spread(oL, midi, 0.5, 1.5)];
+    assert.ok(es > os * 1.15 && es > 4, `${name}: ensemble spread ${es.toFixed(1)} c vs solo ${os.toFixed(1)} c`);
+    let [xy, xx, yy] = [0, 0, 0];
+    for (let i = s(0.5); i < s(1.5); i++) { xy += eL[i] * eR[i]; xx += eL[i] ** 2; yy += eR[i] ** 2; }
+    assert.ok(Math.abs(xy / Math.sqrt(xx * yy)) < 0.85, `${name}: ensemble L/R corr ${(xy / Math.sqrt(xx * yy)).toFixed(2)}`);
+  }
+});
