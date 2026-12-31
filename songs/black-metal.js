@@ -120,7 +120,7 @@ snow.stop()` },
     { bars: 4, why: "she says it is always on time. she says it so kindly", change: [["heat = 0.36", "heat = 0.4"], ["const bow =", "const hers = witch({ octave: 3 })\n  .play([[rest, 2], [5, 1], [4, 1],\n         [4, 3], [rest, 3], [4, 1], [3, 1],\n         [2, 4]])\nconst bow ="]], add: "four.stop()" },
     { bars: 2, why: "headlights", change: [["heat = 0.4", "heat = 0.46"], ["const hers = witch({ octave: 3 })\n  .play([[rest, 2], [5, 1], [4, 1],\n         [4, 3], [rest, 3], [4, 1], [3, 1],\n         [2, 4]])\n", "const far = strings(\"viola\")\n  .play([[[-2, 2, 5], 8]])\n  .filter(t => 0.3 + 0.6 * t)\n"], [".kick([0, 6, 10])\n  .snare([8])\n  .ride(n => n % 8 === 0)", ".tom(n => n % 2 === 0)"], ["beat.stop()\n", ""]], add: "bow.stop()" },
     { bars: 1, why: "too many headlights", add: "far.stop()\nbeat.stop()\nhush(2)" },
-    { bars: 4, drop: true, why: "23:30", change: [["heat = 0.46", "heat = 1"], [".tom(n => n % 2 === 0)", ".kick(n => true)\n  .snare([4, 12])\n  .ride(n => n % 2 === 0)\n  .crash((n, bar) => n + bar % 2 === 0)"], [".play(hour()).pick(8)", ".play(up(hour(), 7)).pick(8)"], ["ground(road, 4))", "ground(road, 4)).pick(8)"], ["  .play(ground(road))\n", "  .play(ground(road)).pick(2)\n"], ["left.stop()\nright.stop()\n\n", ""], ["low.stop()\n", ""], ["bow.stop()\n", ""], ["const bow = cello({ octave: 3 })\n  .play(up(hour([2, 4]), -2)).means(\"aches\")\n", ""], ["beat.stop()\nhush(2)", ""]] },
+    { bars: 4, drop: true, why: "23:30", change: [["heat = 0.46", "heat = 1"], [".tom(n => n % 2 === 0)", ".kick(n => true)\n  .snare([4, 12])\n  .ride(n => n % 2 === 0)\n  .crash((n, bar) => n + bar % 2 === 0)"], [".play(hour()).pick(8)", ".play(up(hour(), 7)).pick(8).level(-2)"], ["ground(road, 4))", "ground(road, 4))\n  .pick(8).level(-5)"], ["  .play(ground(road))\n", "  .play(ground(road)).pick(2)\n"], ["left.stop()\nright.stop()\n\n", ""], ["low.stop()\n", ""], ["bow.stop()\n", ""], ["const bow = cello({ octave: 3 })\n  .play(up(hour([2, 4]), -2)).means(\"aches\")\n", ""], ["beat.stop()\nhush(2)", ""]] },
     { bars: 4, why: "everybody i know is on it", change: [["const far = strings(\"viola\")\n  .play([[[-2, 2, 5], 8]])\n  .filter(t => 0.3 + 0.6 * t)", "const all = choir()\n  .play(road.map(root =>\n    [[root, root + 4, root + 9], 4]))"], ["far.stop()", ""]], add: `
 const her = scream("howl", { octave: 4 })
   .play(wave(8), wave(9, -7))` },
@@ -184,7 +184,7 @@ quiet(candle)`]] },
     { bars: 4, why: "a knock. from under", change: [["heat = 0.36", "heat = 0.45"], ["const box = musicbox({ octave: 5 })\n  .play(walk())\nconst elder = monks({ vowel: \"a\" })\n  .play([[5, 6], [6, 6], [4, 6], [5, 6]])\n", ""], [".kick([0, 6, 8])\n  .snare([6])\n  .ride(knock(4))", ".floor(knock(12))"], ["low, beat, cry)\nquiet(box, candle)", "low, cry, candle)"]] },
     { bars: 2, why: "a knock", change: [["knock(12)", "knock(4)"]] },
     { bars: 2, why: "count again, mother", add: "beat.stop()" },
-    { bars: 8, drop: true, why: "thirteen", change: [["heat = 0.45", "heat = 1"], [".play(ice(15)).pick()", ".play(walk()).pick()"], ["up(ice(11), -7)", "up(walk(13), -2)"], [".floor(knock(4))", ".kick(knock(2))\n  .snare((n, bar) => (12 * bar + n) % 13 === 0)\n  .bell(knock(4))"], ["quiet(left, right, wall, low, cry, candle)\nbeat.stop()", "quiet(candle)"]] },
+    { bars: 8, drop: true, why: "thirteen", change: [["heat = 0.45", "heat = 1"], [".play(ice(15)).pick()", ".play(walk()).pick()"], ["up(ice(11), -7)", "up(walk(13), -2)"], [".floor(knock(4))", ".kick(knock(2))\n  .snare((n, bar) => (12 * bar + n) % 13 === 0)\n  .crash(knock(4))"], ["quiet(left, right, wall, low, cry, candle)\nbeat.stop()", "quiet(candle)"]] },
     { bars: 8, why: "she is dry. her hair is still burning", change: [[".play(walk()).pick()", ".play(up(walk(), 7)).pick()"], ["const cry =", "const nuns = choir()\n  .play(house.map(root => chord(root, 3)))\nconst cry ="], ["quiet(candle)", "quiet(candle, cry)"]] },
     { bars: 8, why: "she does not know us. she knows the way", change: [["[12, 2], [11, 1],\n   [11, 1], [10, 1]", "[13, 2], [12, 1],\n   [11, 1], [10, 1]"], ["quiet(candle, cry)", "quiet(candle)"]] },
     { bars: 16, why: "all of us behind her, in three", change: [["[13, 2], [12, 1],\n   [11, 1], [10, 1]", "[12, 2], [11, 1],\n   [11, 1], [10, 1]"], ["up(walk(), 7)", "walk()"], [".kick(knock(2))\n  .snare((n, bar) => (12 * bar + n) % 13 === 0)", ".kick(knock(1))\n  .snare([6])"], ["quiet(candle)", "quiet(candle, cry)"]] },
@@ -226,20 +226,20 @@ const beat = drums("wood")
   .hat([0, 4, 8])
   .rim([4, 8])` },
     { bars: 2, why: "who invited the band", change: [["const fire =", "const quiet = (...all) => all.forEach(x => x.stop())\n\nconst fire ="], [".hat([0, 4, 8])\n  .rim([4, 8])", ".snare([8])"]], add: "quiet(fire, fiddle)" },
-    { bars: 8, drop: true, why: "we did not", change: [["bpm = 144", "bpm = 150"], ["heat = 0.5", "heat = 0.92"], ["const quiet =", "const ground = (over = 0) =>\n  table.map(root => [root + over, 3])\nconst quiet ="], ["const beat =", `const left = guitar("lead", { pan: -0.7, octave: 4 })
+    { bars: 8, drop: true, why: "we did not", change: [["bpm = 144", "bpm = 150"], ["heat = 0.5", "heat = 1"], ["const quiet =", "const ground = (over = 0) =>\n  table.map(root => [root + over, 3])\nconst quiet ="], ["const beat =", `const left = guitar("lead", { pan: -0.7, octave: 4 })
   .play(reel()).pick()
 const right = guitar("crunch", { pan: .7, octave: 2 })
   .play(ground()).and(ground(4)).pick()
 const low = bass().play(ground()).pick(2)
-const beat =`], [".snare([8])", ".kick([0, 8, 10])\n  .snare([4, 8])\n  .hat([0, 4, 8])"]] },
-    { bars: 8, why: "the dead can waltz. it is the stopping they have forgotten", change: [["violin({ octave: 4 })\n  .play(reel())", "violin({ octave: 5 })\n  .play(up(reel(), 2))"], [".kick([0, 8, 10])\n  .snare([4, 8])", ".kick(n => true)\n  .snare((n, bar) => n === 4 + 4 * (bar % 2))"], ["quiet(fire, fiddle)", "quiet(fire)"]] },
+const beat =`], [".snare([8])", ".kick([0, 4, 8, 10])\n  .snare([4, 8])\n  .hat([0, 4, 8])"]] },
+    { bars: 8, why: "the dead can waltz. it is the stopping they have forgotten", change: [["violin({ octave: 4 })\n  .play(reel())", "violin({ octave: 5 })\n  .play(up(reel(), 2))"], [".kick([0, 4, 8, 10])\n  .snare([4, 8])", ".kick(n => true)\n  .snare((n, bar) => n === 4 + 4 * (bar % 2))"], ["quiet(fire, fiddle)", "quiet(fire)"]] },
     { bars: 8, why: "the men's side of the table", change: [["const table = [1, 4, 3, 0, 1, 4, 0, 1]", `const toast = () =>
   [[1, 2], [2, 1], [3, 3], [4, 2], [3, 1],
    [2, 3], [3, 2], [4, 1], [5, 3], [4, 1],
    [3, 1], [2, 1], [1, 3]]
-const table = [1, 1, 0, 0, 3, 3, 0, 1]`], ["const left =", "const men = choir({ vowel: \"o\" })\n  .play(toast())\nconst left ="], [".kick(n => true)\n  .snare((n, bar) => n === 4 + 4 * (bar % 2))", ".kick([0, 8, 10])\n  .snare([4, 8])"], ["quiet(fire)", "quiet(fire, fiddle, left)"]] },
+const table = [1, 1, 0, 0, 3, 3, 0, 1]`], ["const left =", "const men = choir({ vowel: \"o\" })\n  .play(toast())\nconst left ="], [".kick(n => true)\n  .snare((n, bar) => n === 4 + 4 * (bar % 2))", ".kick([0, 4, 8, 10])\n  .snare([4, 8])"], ["quiet(fire)", "quiet(fire, fiddle, left)"]] },
     { bars: 8, why: "the other men's side. they are older", change: [[".play(toast())", ".play(up(toast(), 2))"], [".play(reel()).pick()", ".play(toast()).pick()"], ["quiet(fire, fiddle, left)", "quiet(fire, fiddle)"], ["const beat =", "const elder = scream(\"growl\")\n  .play([[1, 5], [rest, 7], [3, 5], [rest, 7]])\nconst beat ="]] },
-    { bars: 8, why: "faster", change: [["bpm = 150", "bpm = 165"], ["heat = 0.92", "heat = 1"], ["[1, 1, 0, 0, 3, 3, 0, 1]", "[1, 4, 3, 0, 1, 4, 0, 1]"], [".play(toast()).pick()", ".play(reel()).pick()"], [".kick([0, 8, 10])\n  .snare([4, 8])", ".kick(n => n % 2 === 0)\n  .snare(n => n % 2 === 1)"], ["quiet(fire, fiddle)", "quiet(fire, fiddle, men, elder)"]] },
+    { bars: 8, why: "faster", change: [["bpm = 150", "bpm = 165"], ["[1, 1, 0, 0, 3, 3, 0, 1]", "[1, 4, 3, 0, 1, 4, 0, 1]"], [".play(toast()).pick()", ".play(reel()).pick()"], [".kick([0, 4, 8, 10])\n  .snare([4, 8])", ".kick(n => n % 2 === 0)\n  .snare(n => n % 2 === 1)"], ["quiet(fire, fiddle)", "quiet(fire, fiddle, men, elder)"]] },
     { bars: 8, why: "she takes off the veil. put it back", change: [["const elder = scream(\"growl\")\n  .play([[1, 5], [rest, 7], [3, 5], [rest, 7]])", "const cry = scream(\"howl\", { octave: 4 })\n  .play([[5, 6], [7, 5], [rest, 1],\n         [5, 6], [8, 6, bend(-8)]])"], ["men, elder)", "men)"]] },
     { bars: 8, why: "kiss her", change: [["bpm = 165", "bpm = 138"], ["heat = 1", "heat = 0.4"], ["violin({ octave: 5 })\n  .play(up(reel(), 2))", "violin({ octave: 4 })\n  .play(reel(8))"], ["quiet(fire, fiddle, men)", "quiet(men, left, right, low, beat, cry)"]] },
     { bars: 8, why: "there is earth in her mouth. it is only polite not to say", change: [["[1, 4, 3, 0, 1, 4, 0, 1]", "[1, 1, 0, 0, 3, 3, 0, 1]"], [".play(reel(8))", ".play(toast())"], ["const men =", "const pipe = recorder({ octave: 5 })\n  .play(up(toast(), 2))\nconst men ="]] },
@@ -299,17 +299,17 @@ const right = guitar("black", { pan: 0.75 })
 const wall = guitar("wall")
   .play(ground()).and(ground(4)).pick()
 const low = bass().play(ground()).pick(2)
-const beat =`], [".floor(n => n > 6 && n % 2 === 0)", ".kick((n, bar) => n % (bar % 8 > 6 ? 4 : 2) === 0)\n  .snare(n => n % 2 === 1)\n  .ride(n => n % 4 === 0)"], ["\nhush(1)", ""]] },
+const beat =`], [".floor(n => n > 6 && n % 2 === 0)", ".kick((n, bar) => n % (bar % 8 > 6 ? 4 : 2) === 0)\n  .snare(n => n % 2 === 1)\n  .crash(n => n % 4 === 0)"], ["\nhush(1)", ""]] },
     { bars: 8, why: "a hundred mouths, one hymn, wrong words", change: [["kneel(13, 10)", "kneel(15, 12)"], ["tower, nuns)", "tower)"]] },
     { bars: 4, why: "the herald reads out all of the names", change: [["heat = 1", "heat = 0.9"], ["[1, 1, 6, 5, 1, 6, 6, 1]", "[1, 4, 6, 5]"], ["const quiet =", "const names = (who = 1) =>\n  [[who, 3], [rest, 1], [who + 2, 3], [rest, 1]]\nconst quiet ="], ["const beat =", "const herald = scream(\"growl\")\n  .play(names(), names(3))\nconst beat ="], [".play(kneel(), kneel(15, 12))", ".play([[12, 2], [11, 2], [13, 2], [15, 2],\n         [15, 2], [17, 2], [16, 2], [14, 2]])"], [".kick((n, bar) => n % (bar % 8 > 6 ? 4 : 2) === 0)\n  .snare(n => n % 2 === 1)", ".kick(n => true)\n  .snare([8])"], ["quiet(pipes, tower)", "quiet(pipes, tower, nuns)"]] },
     { bars: 4, why: "nobody answers to any of them", change: [["names(), names(3)", "names(5), names(6)"]] },
     { bars: 4, why: "they are kneeling so hard the floor gives", change: [["heat = 0.9", "heat = 0.94"], ["const names = (who = 1) =>\n  [[who, 3], [rest, 1], [who + 2, 3], [rest, 1]]", "const floor = down =>\n  [0, 0, 1, 0, 2, 1, 0, -1].map(n => [down + n, 1/2])"], ["const herald = scream(\"growl\")\n  .play(names(5), names(6))\n", ""], [".play([[12, 2], [11, 2], [13, 2], [15, 2],\n         [15, 2], [17, 2], [16, 2], [14, 2]])", ".play(floor(8), floor(4), floor(6), floor(5))"], [".kick(n => true)\n  .snare([8])", ".kick(n => n % 4 === 0)\n  .snare(n => n % 4 === 2)"]] },
     { bars: 4, why: "a boy counts the empty seats", change: [["heat = 0.94", "heat = 0.38"], ["[1, 4, 6, 5]", "[1, 6, 4, 5]"], ["const left =", "const boy = singer(\"treble\", { octave: 4 })\n  .play([[5, 4], [6, 3], [5, 1], [4, 4], [2, 4]])\n  .means(\"aches\")\nconst left ="], ["quiet(pipes, tower, nuns)", "quiet(pipes, tower, nuns)\nquiet(left, right, wall, low, beat)"]] },
     { bars: 4, why: "one", change: [["[[5, 4], [6, 3], [5, 1], [4, 4], [2, 4]]", "[[8, 4], [10, 3], [9, 1], [8, 4], [7, 4]]"], ["const pipes = organ(\"full\")\n  .play(court.map(root => chord(root)))", "const pipes = organ(\"full\")\n  .play(court.map(root => chord(root))).filter(0.55)"], ["quiet(pipes, tower, nuns)", "quiet(tower, nuns)"]] },
-    { bars: 2, why: "it is the one in the middle", change: [["heat = 0.38", "heat = 0.45"], ["[[8, 4], [10, 3], [9, 1], [8, 4], [7, 4]]", "[[9, 8]]"], [".kick(n => n % 4 === 0)\n  .snare(n => n % 4 === 2)\n  .ride(n => n % 4 === 0)", ".floor(n => n % 4 === 0)"], ["quiet(tower, nuns)", "quiet(tower, nuns, pipes)"], ["wall, low, beat)", "wall, low)"]] },
+    { bars: 2, why: "it is the one in the middle", change: [["heat = 0.38", "heat = 0.45"], ["[[8, 4], [10, 3], [9, 1], [8, 4], [7, 4]]", "[[9, 8]]"], [".kick(n => n % 4 === 0)\n  .snare(n => n % 4 === 2)\n  .crash(n => n % 4 === 0)", ".floor(n => n % 4 === 0)"], ["quiet(tower, nuns)", "quiet(tower, nuns, pipes)"], ["wall, low, beat)", "wall, low)"]] },
     { bars: 1, why: "it", change: [["quiet(tower, nuns, pipes)", "quiet(boy, nuns, pipes, beat)"]] },
     { bars: 1, why: "is", add: "hush(4)" },
-    { bars: 8, drop: true, why: "taken", change: [["heat = 0.45", "heat = 1"], ["[1, 6, 4, 5]", "[1, 1, 6, 5, 1, 6, 6, 1]"], ["const boy = singer(\"treble\", { octave: 4 })\n  .play([[9, 8]])\n  .means(\"aches\")\n", ""], [".play(floor(8), floor(4), floor(6), floor(5))", ".play(kneel(), kneel(13, 10))"], [".filter(0.55)", ""], [".floor(n => n % 4 === 0)", ".kick((n, bar) => n % (bar % 8 > 6 ? 4 : 2) === 0)\n  .snare(n => n % 2 === 1)\n  .bell(n => n % 4 === 0)"], ["quiet(boy, nuns, pipes, beat)\nquiet(left, right, wall, low)\nhush(4)", "quiet(tower)"]] },
+    { bars: 8, drop: true, why: "taken", change: [["heat = 0.45", "heat = 1"], ["[1, 6, 4, 5]", "[1, 1, 6, 5, 1, 6, 6, 1]"], ["const boy = singer(\"treble\", { octave: 4 })\n  .play([[9, 8]])\n  .means(\"aches\")\n", ""], [".play(floor(8), floor(4), floor(6), floor(5))", ".play(kneel(), kneel(13, 10))"], [".filter(0.55)", ""], [".floor(n => n % 4 === 0)", ".kick((n, bar) => n % (bar % 8 > 6 ? 4 : 2) === 0)\n  .snare(n => n % 2 === 1)\n  .crash(n => n % 4 === 0)"], ["quiet(boy, nuns, pipes, beat)\nquiet(left, right, wall, low)\nhush(4)", "quiet(tower)"]] },
     { bars: 8, why: "whoever it is has a voice", change: [["const floor = down =>\n  [0, 0, 1, 0, 2, 1, 0, -1].map(n => [down + n, 1/2])", "const names = who =>\n  [[who, 3], [rest, 1], [who + 2, 3], [rest, 1]]"], ["const beat =", "const herald = scream(\"shriek\")\n  .play(names(4), names(5))\nconst beat ="]] },
     { bars: 8, why: "sing it so that they cannot hear what it says", change: [["kneel(13, 10)", "kneel(15, 12)"], ["   [10, 2], [8, 1], [10, 1]", "   [12, 2], [10, 1], [12, 1]"], [".kick((n, bar) => n % (bar % 8 > 6 ? 4 : 2) === 0)", ".kick(n => true)"], ["quiet(tower)", "quiet(tower, herald)"]] },
     { bars: 8, why: "long live", change: [["bpm = 204", "bpm = 146"], ["kneel(15, 12)", "kneel(13, 10)"], ["   [12, 2], [10, 1], [12, 1]", "   [10, 2], [8, 1], [10, 1]"], [".kick(n => true)\n  .snare(n => n % 2 === 1)", ".kick([0, 6])\n  .snare([8])"], [".pick(2)", ".pick(1)"]] },
@@ -340,7 +340,7 @@ const feet = guitar("black", { pan: -0.5 })
   commits: [
     { bars: 8, why: "it is downhill. you only have to begin" },
     { bars: 4, why: "somebody falls in beside me. he has a limp", change: [["heat = 0.42", "heat = 0.5"]], add: `
-const beat = drums("cellar")
+const beat = drums("metal")
   .kick((n, bar) => (16 * bar + n) % 7 === 0)` },
     { bars: 4, why: "he does not say where he has been", change: [["const feet =", "const ground = (over = 0) =>\n  way.map(at => [at + over, 4])\n\nconst feet ="], ["const beat =", "const low = bass().play(ground()).pick(1)\nconst beat ="], ["% 7 === 0)", "% 7 === 0)\n  .ride(n => n % 4 === 0)"]] },
     { bars: 8, why: "then there are many", change: [["heat = 0.5", "heat = 0.88"], ["\n  .level(-10)", ""], ["const low = bass().play(ground()).pick(1)", "const wall = guitar(\"fuzz\", { pan: 0.5 })\n  .play(ground()).and(ground(4)).pick()\nconst low = bass().play(ground()).pick(2)"], [".kick((n, bar) => (16 * bar + n) % 7 === 0)\n  .ride(n => n % 4 === 0)", ".kick([0, 6, 8, 10])\n  .snare([4, 12])\n  .ride(n => n % 2 === 0)"]] },
@@ -348,14 +348,14 @@ const beat = drums("cellar")
     { bars: 4, why: "we call to it", change: [["const beat =", "const cry = scream(\"howl\", { octave: 4 })\n  .play([[5, 6, bend(-3)], [rest, 2],\n         [7, 6, bend(-5)], [rest, 2]])\nconst beat ="], ["const ground =", "const quiet = (...all) => all.forEach(x => x.stop())\nconst ground ="]], add: "quiet(light)" },
     { bars: 4, why: "it calls back, a little late", change: [["far(), far(8, 4)", "far(8, 4)"], ["quiet(light)", "quiet(cry)"]] },
     { bars: 8, why: "the path is gone. the walking is not", change: [["heat = 0.88", "heat = 0.92"], ["[1, -1, 3, 0]", "[1, -2, -3, -2]"], [".play(far(8, 4))", ".play([[8, 4], [7, 4], [6, 4], [5, 4]])"], [".kick([0, 6, 8, 10])\n  .snare([4, 12])\n  .ride(n => n % 2 === 0)", ".kick(n => true)\n  .snare([8])\n  .ride(n => n % 4 === 0)"]] },
-    { bars: 4, why: "one of us sits down. we let him", change: [["heat = 0.92", "heat = 0.46"], [".pick(2)", ".pick(1)"], ["quiet(cry)", "quiet(cry, wall, light, beat)"]] },
+    { bars: 4, why: "one of us sits down. we let him", change: [["heat = 0.92", "heat = 0.46"], [".pick(2)", ".pick(1).level(-11)"], ["step(at)))", "step(at)))\n  .level(-15)"], ["quiet(cry)", "quiet(cry, wall, light, beat)"]] },
     { bars: 8, why: "he is singing. from down there it sounds like water", change: [["const cry =", "const him = singer(\"tenor\")\n  .play([[5, 3], [4, 1], [5, 4],\n         [4, 3], [3, 1], [2, 4]]).means(\"aches\")\nconst cry ="]] },
     { bars: 4, why: "do not turn round", change: [[".kick(n => true)\n  .snare([8])\n  .ride(n => n % 4 === 0)", ".kick((n, bar) => (16 * bar + n) % 7 === 0)"], ["light, beat)", "light)"]] },
-    { bars: 8, why: "faster now, it is steep", change: [["heat = 0.46", "heat = 1"], ["[1, -2, -3, -2]", "[1, -1, 3, 0]"], ["const him = singer(\"tenor\")\n  .play([[5, 3], [4, 1], [5, 4],\n         [4, 3], [3, 1], [2, 4]]).means(\"aches\")\n", ""], [".pick(1)", ".pick(2)"], [".kick((n, bar) => (16 * bar + n) % 7 === 0)", ".kick(n => n % 2 === 0)\n  .snare(n => n % 2 === 1)\n  .ride(n => n % 4 === 0)"], ["quiet(cry, wall, light)", "quiet(cry, light)"]] },
-    { bars: 8, why: "the light is not a light. it is wide", change: [["bpm = 142", "bpm = 156"], [".play([[8, 4], [7, 4], [6, 4], [5, 4]])", ".play(far(), far(8, 4))"], ["const wall =", "const foam = guitar(\"lead\")\n  .play(up([...far(), ...far(8, 4)], 7))\n  .means(\"sings\")\nconst wall ="], ["quiet(cry, light)", "quiet(cry)"]] },
+    { bars: 4, why: "faster now, it is steep", change: [["heat = 0.46", "heat = 0.7"], ["[1, -2, -3, -2]", "[1, -1, 3, 0]"], ["const him = singer(\"tenor\")\n  .play([[5, 3], [4, 1], [5, 4],\n         [4, 3], [3, 1], [2, 4]]).means(\"aches\")\n", ""], [".pick(1).level(-11)", ".pick(2).level(-9)"], [".level(-15)", ".level(t => 8 * t - 15)"], [".kick((n, bar) => (16 * bar + n) % 7 === 0)", ".kick(n => n % 2 === 0)\n  .snare(n => n % 2 === 1)\n  .ride(n => n % 4 === 0)\n  .filter(t => 0.3 + 0.4 * t)"]] },
+    { bars: 8, drop: true, why: "the light is not a light. it is wide", change: [["bpm = 142", "bpm = 156"], ["heat = 0.7", "heat = 1"], [".level(-9)", ""], ["\n  .level(t => 8 * t - 15)", ""], ["\n  .filter(t => 0.3 + 0.4 * t)", ""], [".ride(n", ".crash(n"], [".play([[8, 4], [7, 4], [6, 4], [5, 4]])", ".play(far(), far(8, 4))"], ["const wall =", "const foam = guitar(\"lead\")\n  .play(up([...far(), ...far(8, 4)], 7))\n  .means(\"sings\")\nconst wall ="], ["quiet(cry, wall, light)", "quiet(cry)"]] },
     { bars: 4, why: "ankles", change: [["\nquiet(cry)", ""]] },
     { bars: 4, why: "knees", change: [["knee = 9", "knee = 11"], ["const foam =", "const under = choir()\n  .play(way.map(at => chord(at)))\nconst foam ="]] },
-    { bars: 8, why: "nobody has slowed down", change: [[".kick(n => n % 2 === 0)", ".kick(n => true)"], [".ride(n => n % 4 === 0)", ".bell(n => n % 4 === 0)"]], add: "quiet(cry)" },
+    { bars: 8, why: "nobody has slowed down", change: [[".kick(n => n % 2 === 0)", ".kick(n => true)"]], add: "quiet(cry)" },
     { bars: 8, why: "it is very loud, and then it is under you", change: [["bpm = 156", "bpm = 120"], ["knee = 11", "knee = 9"], [".kick(n => true)\n  .snare(n => n % 2 === 1)", ".kick([0, 6])\n  .snare([8])"], [".pick(2)", ".pick(1)"], ["quiet(cry)", "quiet(cry, foam)"]] },
     { bars: 4, why: "from below it looks like snow", change: [["heat = 1", "heat = 0.45"], ["quiet(cry, foam)", "quiet(cry, foam, wall, low, beat)"]] },
     { bars: 8, why: "still walking", change: [["bpm = 120", "bpm = 104"], ["heat = 0.45", "heat = 0.36"], [".play(way.flatMap(at => step(at)))", ".play(way.flatMap(at => step(at)))\n  .filter(t => 0.8 - t / 2)"], ["quiet(cry, foam,", "quiet(cry, foam, light, under,"]] },
@@ -379,9 +379,9 @@ const both = (last = 2) =>
 
 const wall = guitar("crunch", { octave: 2 })
   .play(both()).and(up(both(), 4))
-const low = bass({ grit: 0.9 })
+const low = bass({ grit: 0.9, level: -5 })
   .play(both())
-const beat = drums("cellar")
+const beat = drums("break")
   .kick([0, 4, 8, 12, 14])
   .snare([2, 6, 10, 14])
   .china(n => n % 4 === 0)
@@ -507,9 +507,9 @@ const beat = drums("blast")
 export default genre("black metal", [DAM, SHELTER, LUCY, BARROW, THRONE, SEA, CELLAR, TARN], {
   master: { loud: 1.7, top: -2 },
   house: {
-    drums: { level: -5, press: 0.1, room: -24 }, "drums metal": { level: -5, press: 0.15, room: -20 }, "drums hall": { level: -4, press: 0.1, room: -26 }, "drums cellar": { level: -5, press: 0.2, room: -26 }, "drums wood": { level: -4, press: 0.15, room: -20 },
+    drums: { level: -5, press: 0.1, room: -24 }, "drums metal": { level: -5, press: 0.15, room: -20 }, "drums hall": { level: -4, press: 0.1, room: -26 }, "drums break": { level: -4, press: 0.3, room: -26 }, "drums wood": { level: -3, press: 0.15, room: -20 },
     guitar: { level: -5, octave: 3, room: -14, cut: 110 }, "guitar cold": { level: -6, octave: 3, room: -14, cut: 110 }, "guitar wall": { level: -9, octave: 2, room: -18, cut: 90 }, "guitar hollow": { level: -7, octave: 3, room: -14, cut: 100 },
-    "guitar fuzz": { level: -9, octave: 2, room: -22, cut: 90 }, "guitar crunch": { level: -6, octave: 3, room: -20, cut: 90 }, "guitar doom": { level: -8, octave: 2, room: -14, cut: 80 }, "guitar ember": { level: -5, octave: 3, room: -10, cut: 100 }, "guitar lead": { level: -7, octave: 3, room: -8, echo: -14 },
+    "guitar fuzz": { level: -9, octave: 2, room: -22, cut: 90 }, "guitar crunch": { level: -4.5, octave: 3, room: -20, cut: 90 }, "guitar doom": { level: -8, octave: 2, room: -14, cut: 80 }, "guitar ember": { level: -5, octave: 3, room: -10, cut: 100 }, "guitar lead": { level: -7, octave: 3, room: -8, echo: -14 },
     bass: { level: -6, octave: 2, grit: 0.5, duck: { by: "kick", under: 120, much: 0.5 } },
     scream: { level: -6, room: -10, echo: -15 }, haze: { level: -10, room: -7 }, monks: { level: -7, octave: 2, room: -7 }, piano: { level: -4, room: -8, echo: -16 }, strings: { level: -7, octave: 3, room: -7 }, violin: { level: -5, room: -6 }, cello: { level: -4, room: -7 },
     nylon: { level: -3, room: -8, echo: -18 }, steel: { level: -7, room: -10, echo: -20 }, clean: { level: -4, room: -7, echo: -14 }, witch: { level: -5 }, organ: { level: -8, room: -6 }, musicbox: { level: -9, room: -8, echo: -14 }, horn: { level: -5, octave: 3, room: -6 }, recorder: { level: -8, room: -8, echo: -16 },
