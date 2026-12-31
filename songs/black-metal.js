@@ -214,7 +214,7 @@ export default function blackMetal(rand) {
     cut: () => ({ name: "cut off", heat: 0.8, ...ends(1) }),
   };
   /** How loud they stand, the guitars and the organ. */
-  const organs = h.left === "organ", LEFT = organs ? -4 : -5, WOOD = organs ? -6 : place.guitars, RIGHT = -6, VOICE = raw ? -7 : -9;
+  const organs = h.left === "organ", LEFT = organs ? -4 : -5, WOOD = organs ? -10 : place.guitars, RIGHT = -6, VOICE = raw ? -7 : -9;
   /** Who comes nearer or goes away: louder and with less of the wood about him, or softer and with more. */
   const comes = (level, wood) => ({ level: [level - 3, level, level + 1], room: [Math.min(0, wood + 6), wood, wood - 4] });
   const MOVES = {
