@@ -43,7 +43,7 @@ function laid(who, arcs, bars, meter) {
 /** Where one can get on, if nobody has said: where somebody begins, but not twice within six bars. */
 function signposts(lanes, bars) {
   const out = [[0, ""]];
-  for (const [who, { from }] of Object.entries(lanes).flatMap(([who, arcs]) => arcs.map((a) => [who, a])).sort((a, b) => a[1].from - b[1].from)) {
+  for (const [who, { from }] of Object.entries(lanes).flatMap(([who, arcs]) => [arcs].flat().map((a) => [who, a])).sort((a, b) => a[1].from - b[1].from)) {
     const at = Math.round(from);
     if (at - out.at(-1)[0] >= 6 && bars - at >= 4) out.push([at, who]);
   }
@@ -51,7 +51,7 @@ function signposts(lanes, bars) {
 }
 
 /**
- * The sections of a song of arcs. `lanes`: who, and his arcs. `heat`, `moves` (what of whom on the desk, in its own unit) and `sweeps`: curves over the
+ * The sections of a song of arcs. `lanes`: who, and his arcs, or the one he has. `heat`, `moves` (what of whom on the desk, in its own unit) and `sweeps`: curves over the
  * whole song, by the bar. `marks`: `[bar, name, more]`, `more` what a section may say besides (`gap`, `pace`, `key`, `meter` may not: a song of arcs has one).
  */
 export function sail({ bars, meter = 4, heat, over = null, lanes, moves = {}, sweeps = {}, marks = signposts(lanes, bars) }) {

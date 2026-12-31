@@ -12,17 +12,18 @@ const load = async (path) => {
   if (!answer.ok) throw new Error(`${path} did not load (${answer.status})`);
   return answer.text();
 };
-/** Those files and all they need, by their paths; `read` gives a file's text. */
+/** Those files and all they need, by their paths; `read` gives a file's text. (A song that does not load keeps nobody from the others: he who goes to it is told.) */
 export async function sources(read = load) {
   const files = {};
   const fetched = async (path) => {
     if (path in files) return;
     files[path] = "";
-    files[path] = await read(path);
+    try { files[path] = await read(path); } catch (e) { delete files[path]; throw e; }
     const needs = [...files[path].matchAll(/^\s*(?:import|export)\b[^"';]*?\bfrom\s*["'](\.[^"']+)["']/gm)].map((m) => new URL(m[1], `http://x/${path}`).pathname.slice(1));
     await Promise.all(needs.map(fetched));
   };
-  await Promise.all(ROOTS.map(fetched));
+  const songs = new Set(MENU.map(({ file }) => `songs/${file}.js`));
+  await Promise.all(ROOTS.map((path) => fetched(path).catch((e) => { if (!songs.has(path)) throw e; })));
   return files;
 }
 /** Seconds a version may go without a word before it is ended, and those in which it has to be done, however much it says. */

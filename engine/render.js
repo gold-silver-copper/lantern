@@ -109,12 +109,13 @@ function ridden(rides, events, rate) {
 /** One player at the desk: his instrument, what he has yet to play, and how his strip stands. */
 class Strip {
   constructor(name, p, of, { rate, bpm, clock, events, sections, rides = [] }, desk) {
-    Object.assign(this, { name, p, of, perBeat: (60 / bpm) * rate, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, until: 0, quiet: 1e9 });
+    Object.assign(this, { name, p, of, perBeat: (60 / bpm) * rate, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: null, until: 0, quiet: 1e9 });
     const gain = db(of.level + of.trim), filters = (f) => [new Svf(rate, f), new Svf(rate, f)];
     this.left = gain * Math.min(1, 1 - of.pan); this.right = gain * Math.min(1, 1 + of.pan);
     this.sends = desk.sends(name, of); this.faders = desk.faders(name, of);
     this.cuts = of.cut > 20 ? filters(of.cut) : null; this.lids = filters(1000);
-    this.sweeps = sections.filter((s) => name in s.sweep).map((s) => ({ f: s.f, n: s.n, of: s.sweep[name] }));
+    // (What the last section leaves shut is still shut while it rings on.)
+    this.sweeps = sections.flatMap((s, i) => (name in s.sweep ? [{ f: s.f, n: s.n, of: s.sweep[name], last: i === sections.length - 1 }] : []));
     // A line held through sections goes with their heat, and is still in their gaps.
     this.ride = ridden(rides.filter((x) => x.p === p), this.events, rate); this.rode = 0;
     // Who gives way only under a corner: how much of that, what he has there, and whom he hears (from whoever has the desk).
@@ -191,11 +192,15 @@ class Strip {
     }
   }
 
-  /** The strip's lid: how far it is open where a section moves it. */
+  /** The strip's lid: how far it is open where a section moves it, along all of its points. */
   shut(L, R, at) {
-    const w = this.sweeps.find((x) => at >= x.f && at < x.f + x.n);
-    const want = w ? w.of[0] + ((w.of[1] - w.of[0]) * (at - w.f)) / w.n : 1;
-    this.lid += (want - this.lid) * 0.12;
+    const w = this.sweeps.find((x) => at >= x.f && (x.last || at < x.f + x.n));
+    let want = 1;
+    if (w) {
+      const { of } = w, last = of.length - 1, x = Math.min(1, (at - w.f) / w.n) * last, i = Math.min(x | 0, Math.max(0, last - 1));
+      want = last ? of[i] + (of[i + 1] - of[i]) * (x - i) : of[0];
+    }
+    this.lid = this.lid === null ? want : this.lid + (want - this.lid) * 0.12;
     if (this.lid > 0.995) return;
     const f = 90 * 200 ** clamp(this.lid, 0, 1), [l, r] = this.lids;
     l.set(f, 0.9); r.set(f, 0.9);
