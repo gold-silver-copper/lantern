@@ -1,20 +1,32 @@
-// One song played to its end: every sample is one, and it is loud enough. (See loud.test.js.)
+// One song played to its end: every sample is one, and it is as loud as it should be where it is loudest. (See loud.test.js.)
 import { Renderer } from "../../engine/render.js";
 import { perform } from "../../music/song.js";
+import { filters, pass } from "../../players/dsp.js";
 import { of } from "../songs.js";
+
+const RATE = 48000;
+/** What an ear makes of two sides (ITU-R BS.1770: a shelf for the head, no weight on what lies under 38 Hz), one stretch after another: LUFS, nothing left out. */
+function ear() {
+  const sides = [0, 1].map(() => filters(RATE, ["shelf", 1682, 0.707, 4], ["high", 38.1, 0.5]));
+  return (both) => -0.691 + 10 * Math.log10(both.reduce((sum, x, side) => { const y = Float64Array.from(x); pass(sides[side], y, y.length); return sum + y.reduce((s, v) => s + v * v, 0) / y.length; }, 0) + 1e-12);
+}
+/** Between what the loudest section lies (LUFS), how far it stands over the quietest at least (dB), and under what a section is silence. */
+const [LEAST, MOST, OVER, SILENCE] = [-13, -7.5, 2.5, -50];
 
 /** Throws what is wrong with it. `n` is a number, or one with a mood. */
 export async function work([genre, n]) {
-  const made = await of(genre, n), score = perform(made), player = new Renderer(score, made), wrong = (what) => { throw new Error(`${genre} ${n}: ${what}`); };
-  let [sum, heard] = [0, 0];
-  while (!player.over) {
-    const from = player.position, [L, R] = [new Float32Array(48000), new Float32Array(48000)];
-    player.fill(L, R);
-    for (let i = 0; i < L.length; i++) {
-      if (!(Math.abs(L[i]) <= 1 && Math.abs(R[i]) <= 1)) wrong(`at ${((from + i) / 48000).toFixed(2)} s a sample of ${L[i]}, ${R[i]}`);
-      if (from + i < score.sounding) { sum += (L[i] ** 2 + R[i] ** 2) / 2; heard++; }
-    }
-  }
-  const level = 10 * Math.log10(sum / heard + 1e-12);
-  if (!(level > -27 && level < -8)) wrong(`the whole of it is at ${level.toFixed(1)} dB`);
+  const made = await of(genre, n), score = perform(made), player = new Renderer(score, made), hears = ear(), levels = [];
+  const wrong = (what) => { throw new Error(`${genre} ${n}: ${what} (${levels.map(([name, x]) => `${name || "·"} ${x.toFixed(1)}`).join(", ")})`); };
+  const play = (long) => {
+    const from = player.position, both = [new Float32Array(long), new Float32Array(long)];
+    player.fill(...both);
+    for (const x of both) { const i = x.findIndex((v) => !(Math.abs(v) <= 1)); if (i >= 0) wrong(`at ${((from + i) / RATE).toFixed(2)} s a sample of ${x[i]}`); }
+    return both;
+  };
+  // (By what is heard and not by its heat: that is the mean of a curve.)
+  for (const s of score.sections) levels.push([s.name, hears(play(s.n))]);
+  while (!player.over) play(RATE);
+  const heard = levels.map(([, x]) => x).filter((x) => x > SILENCE), [low, high] = [Math.min(...heard), Math.max(...heard)];
+  if (!(high >= LEAST && high <= MOST)) wrong(`where it is loudest it is at ${high.toFixed(1)} LUFS, not between ${LEAST} and ${MOST}`);
+  if (heard.length > 1 && !(high - low >= OVER)) wrong(`its loudest stands only ${(high - low).toFixed(1)} dB over its quietest`);
 }

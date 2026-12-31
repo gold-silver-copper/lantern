@@ -60,7 +60,7 @@ like. A mark is a signpost and not a scene; nothing may be cut or begin anew the
 the whole song. A lane's name is read by a visitor: one plain word. Bars lie where they are said, also for songs in three.
 
 It has to play to its end at the ends of all three moods (`~d0l0w0`, `~d100l100w100`), no sample over one, loud
-enough; no two of 36 alike; and its text, read again, has to give the same events (`music/written.js`). That is all the laws
+enough where it is loudest and softer elsewhere; no two of 36 alike; and its text, read again, has to give the same events (`music/written.js`). That is all the laws
 ask. Whether it is good is asked by ears.
 
 ## Style
