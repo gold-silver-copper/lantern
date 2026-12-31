@@ -1,8 +1,8 @@
-:root { --paper: #f1ede3; --ink: #23201b; --dim: #a39b8b; --tune: #d8431f; --weight: 500; --loud: 750;
+:root { --paper: #f1ede3; --ink: #23201b; --dim: #a39b8b; --tune: #d8431f; --gone: #c5291f; --weight: 500; --loud: 750;
   font: var(--weight) 16px/1.45 ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; grid: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(250px, 25vw, 380px); height: 100dvh; background: var(--paper); color: var(--ink); overflow: hidden; }
+body { display: grid; grid: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(250px, 25vw, 380px); height: var(--tall, 100dvh); background: var(--paper); color: var(--ink); overflow: hidden; }
 button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: none; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--tune); outline-offset: 3px; }
 
@@ -19,6 +19,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #run:hover { background: var(--ink); }
 #run[hidden] { display: none; }
 
+#code { cursor: text; }
+#hand { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; background: none; color: transparent; caret-color: var(--tune); white-space: pre; resize: none; outline: 0; overflow: auto; scrollbar-width: none; font-kerning: none; font-variant-ligatures: none; letter-spacing: 0; tab-size: 2; }
+#hand::selection { background: color-mix(in srgb, var(--tune) 30%, transparent); color: transparent; }
+#hand[hidden], #mine[hidden] { display: none; }
+
 aside { min-height: 0; display: flex; flex-direction: column; padding: .4rem 1.2rem 0 1.4rem; }
 h1 { margin: 0 0 .7rem; font-size: 1.35rem; line-height: 1.2; font-weight: var(--loud); }
 ol { list-style: none; margin: 0; padding: 0 0 2rem; overflow-y: auto; scrollbar-width: none; flex: 1; font-size: .82rem; line-height: 1.4; }
@@ -31,12 +36,21 @@ li.now button span:first-child { color: var(--tune); }
 li.drop button span:last-child::before { content: "+ "; color: var(--tune); font-weight: var(--loud); }
 li button:hover { color: var(--tune); }
 
-footer { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; gap: 1.8rem; align-items: baseline; padding: .8rem 1.6rem 1.2rem; }
+footer { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto; gap: 1.8rem; align-items: baseline; padding: .8rem 1.6rem 1.2rem; }
 footer button { font-weight: var(--loud); min-width: 5ch; text-align: left; padding: .3rem 0; }
 footer button:hover { color: var(--tune); }
 #says { margin: 0; font-size: clamp(1rem, 1.9vw, 1.6rem); line-height: 1.25; min-height: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #git { color: var(--dim); }
 #why { font-weight: var(--loud); }
+
+#says { display: flex; gap: 1ch; align-items: baseline; }
+#git { flex: none; }
+#why { overflow: hidden; text-overflow: ellipsis; }
+#mine { flex: 1; min-width: 0; font: inherit; font-weight: var(--loud); color: inherit; background: none; border: 0; border-bottom: 2px solid var(--dim); border-radius: 0; padding: 0; outline: 0; }
+#mine:focus { border-color: var(--tune); }
+#mine::placeholder { color: var(--dim); opacity: 1; font-weight: var(--weight); }
+.slip #git { color: var(--gone); flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-weight: var(--loud); }
+.slip #mine { display: none; }
 
 @media (max-width: 760px) {
   :root { font-size: 15px; }
@@ -55,8 +69,10 @@ footer button:hover { color: var(--tune); }
   li.past button::after { background: var(--ink); opacity: 1; }
   li.now button::after { background: var(--tune); opacity: 1; height: 12px; top: 8px; }
   li.drop button::after { height: 12px; top: 8px; }
-  footer { grid-row: 4; gap: .4rem 1rem; grid-template-columns: 1fr auto; padding: .1rem .9rem max(.8rem, env(safe-area-inset-bottom)); }
+  footer { grid-row: 4; gap: .4rem 1rem; grid-template-columns: 1fr auto auto; padding: .1rem .9rem max(.8rem, env(safe-area-inset-bottom)); }
   #says { grid-column: 1 / -1; grid-row: 1; white-space: normal; min-height: 2.5em; }
   #git { display: none; }
+  .slip #git { display: block; white-space: normal; }
+  .mine header, .mine aside, .mine #next { display: none; }
   footer button { min-height: 40px; }
 }

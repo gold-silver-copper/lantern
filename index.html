@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Ghost Commit</title>
 <meta name="description" content="Five genres of music, each song a JavaScript file that edits itself while it plays.">
 <link rel="stylesheet" href="style.css">
@@ -14,12 +14,14 @@
 </header>
 <main>
   <canvas id="code" role="img" aria-label="The song's code, edited while it plays"></canvas>
+  <textarea id="hand" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="the song's code"></textarea>
   <button id="run">run</button>
 </main>
 <aside aria-label="commits"><h1 id="title"></h1><ol id="log"></ol></aside>
 <footer>
   <button id="play" aria-label="play">play</button>
-  <p id="says"><span id="git">git commit -m</span> <span id="why"></span></p>
+  <p id="says"><span id="git">git commit -m</span> <span id="why"></span><input id="mine" hidden maxlength="80" spellcheck="false" autocomplete="off" aria-label="commit message"></p>
+  <button id="edit">edit</button>
   <button id="next">next</button>
 </footer>
 <script type="module" src="ghost/app.js"></script>

@@ -50,7 +50,9 @@ export function genre(kind, programs, { master = {}, house = {} } = {}) {
     return { title: it.title + (fork ? `, fork ${fork}` : ""), commits };
   };
   const play = (rand) => told(kind, story(rand.seed), { master, house });
-  return Object.assign(play, { story });
+  /** The same genre's desk under commits that somebody else has had his hand in: `{ title, commits }`. */
+  const from = (what) => () => told(kind, what, { master, house });
+  return Object.assign(play, { story, from });
 }
 
 /** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */

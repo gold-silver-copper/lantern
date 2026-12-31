@@ -1,9 +1,9 @@
 // The code, drawn. Everything here is drawn anew each frame from three things: the texts, the frame that is heard, and what sounds at it.
 
-import { edit, placed } from "./editor.js";
+import { edit, laid, placed } from "./editor.js";
 import { words } from "./tokens.js";
 
-const FACE = `ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+export const FACE = `ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace`;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), eased = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 /** Seconds in which what was struck out closes up, and in which what came is still green. */
 const CLOSES = 0.35, GREEN = 2.2;
@@ -13,6 +13,8 @@ const LARGE = 0.42, GROWS = 0.16;
 const WIDE = 54;
 
 export class Paper {
+  /** What somebody types: `{ text, top, left, slip }`, or nothing. */
+  mine = null;
   constructor(canvas) {
     this.canvas = canvas; this.g = canvas.getContext("2d");
     this.calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -25,6 +27,17 @@ export class Paper {
     this.edits = commits.map((c, i) => edit(commits[i - 1]?.text ?? c.text, c.text, { paste: c.drop }));
     this.light = null; this.slots = new Map(); this.struck = new Map();
     this.fit();
+  }
+  /** Other commits of the same song: one stays where one looks. */
+  follow(commits) {
+    const known = new Map(this.commits.map((c, i) => [c.text, this.places[i]]));
+    this.commits = commits; this.places = commits.map((c) => known.get(c.text) ?? placed(c.text)); this.slots = new Map(); this.warm = null;
+    this.edits = commits.map((c, i) => edit(commits[i - 1]?.text ?? c.text, c.text, { paste: c.drop }));
+  }
+  /** Where somebody has put his finger: the row and the letter of the text that stands there. */
+  spot(x, y) {
+    const d = this.last?.find((d) => (y - this.edge + this.top) / this.step < d.y + d.high) ?? this.last?.at(-1);
+    return d ? { text: d.r.text, row: d.r.is >= 0 ? d.r.is : d.r.was, col: Math.max(0, Math.round((x - this.gutter) / d.wide)) } : null;
   }
   fit() {
     const { canvas, g } = this, { width, height } = canvas.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
@@ -54,13 +67,14 @@ export class Paper {
     while (k + 1 < commits.length && starts[k + 1] <= frame) k++;
     const since = (frame - starts[k]) / rate, room = k + 1 < commits.length ? (starts[k + 1] - starts[k]) / rate : Infinity;
     // The next edit is done just as its bar begins.
-    const next = this.edits[k + 1], long = next ? Math.min(next.long, room * 0.92) : 0, left = next ? (starts[k + 1] - frame) / rate : Infinity;
-    const doing = next && left < long ? clamp(1 - left / long) : 0, closing = k && !doing && since < GREEN ? this.edits[k] : null;
+    const mine = this.mine, next = mine || commits[k + 1]?.by ? null : this.edits[k + 1], long = next ? Math.min(next.long, room * 0.92) : 0, left = next ? (starts[k + 1] - frame) / rate : Infinity;
+    const doing = next && left < long ? clamp(1 - left / long) : 0, closing = k && !mine && !doing && since < GREEN && !commits[k].by ? this.edits[k] : null;
     const it = doing ? next : closing, was = !!doing, heat = score?.sections[k]?.heat ?? this.places[k].heat, hot = heat >= 0.99, c = hot ? look.hot : look.still;
     const calm = this.calm.matches;
 
     // ---- What rows there are, and how high each is ----
-    const rows = it ? it.rows : this.places[k].text.split("\n").map((text, i) => ({ text, was: i, is: i, kind: "same" }));
+    if (mine && (mine.of !== mine.text || mine.k !== k || mine.now !== this.places[k].text)) Object.assign(mine, { of: mine.text, k, now: this.places[k].text, rows: laid(this.places[k].text.split("\n"), mine.text.split("\n")).filter((r) => r.is >= 0).map((r) => ({ ...r, kind: "same", waits: r.was < 0 })) });
+    const rows = mine ? mine.rows : it ? it.rows : this.places[k].text.split("\n").map((text, i) => ({ text, was: i, is: i, kind: "same" }));
     const acts = new Map(), done = it?.paste ? doing * 0.999 : doing;
     let act = null;
     if (was) for (const a of next.acts) { const x = clamp((done - a.from) / (a.to - a.from)); acts.set(a.row, x); if (done >= a.from) act = { ...a, x }; }
@@ -82,13 +96,15 @@ export class Paper {
         else if (it.paste) { high = 0; }
         else { high = eased(x * 6); a = 1; const typed = clamp((x - 0.12) / 0.86) * (r.to - r.from), end = r.text.length - r.to; text = r.text.slice(0, r.from + Math.floor(typed)) + (x > 0 ? r.text.slice(r.to) : ""); shown = r.from + Math.floor(typed); if (!end) shown = text.length; }
       }
+      // (What he who types has written is green until it is heard, and red where it is a slip.)
+      if (mine) { tint = mine.slip === r.is + 1 ? "gone" : r.waits ? "come" : null; a = tint ? 0.8 : 0; }
       // (What is thrown in comes from nearer.)
       let z = large.get(i) ?? 0;
       if (landing) z = it.paste ? (r.kind === "new" ? 0.5 * landing : 0) : i === finished ? LARGE * landing : 0;
       // (And a row that is too long for the screen is smaller.)
-      z = Math.max(0.6, Math.min(1 + z, (width - gutter - 8) / wide / Math.max(8, r.text.length)));
+      z = mine ? 1 : Math.max(0.6, Math.min(1 + z, (width - gutter - 8) / wide / Math.max(8, r.text.length)));
       high *= z;
-      if (high > 0.01) { const d = { r, i, y, high, text, shown, tint, a, z, wide: wide * z, size: size * z }; drawn.push(d); byRow.set(was ? r.was : r.is, d); y += high; }
+      if (high > 0.01) { const d = { r, i, y, high, text, shown, tint, a, z, wide: wide * z, size: size * z }; drawn.push(d); byRow.set(was || mine ? r.was : r.is, d); y += high; }
     });
     const tall = y * step;
 
@@ -110,6 +126,8 @@ export class Paper {
     } else want = over / 2;
     this.top = this.top === null || calm ? want : this.top + (want - this.top) * (1 - Math.exp(-dt * (was ? 7 : 3.5)));
     if (over <= 0) this.top = want;
+    if (mine) { this.top = mine.top; this.eye = mine.top + height * 0.45; }
+    this.last = drawn; this.edge = edge;
 
     // ---- The paper ----
     let kick = 0;
@@ -118,9 +136,9 @@ export class Paper {
     const landed = !was && it?.paste ? clamp(1 - since / 0.28) : 0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = c.paper; g.fillRect(0, 0, width, height);
-    const s = 1 + this.thump + (calm ? 0 : 0.05 * landed ** 2);
+    const s = mine ? 1 : 1 + this.thump + (calm ? 0 : 0.05 * landed ** 2);
     g.translate(0, height * 0.5); g.scale(s, s); g.translate(0, -height * 0.5);
-    g.translate(0, Math.round((edge - this.top) * dpr) / dpr);
+    g.translate(mine ? -mine.left : 0, Math.round((edge - this.top) * dpr) / dpr);
     g.textBaseline = "middle"; g.textAlign = "left"; g.fontKerning = "none";
     const font = (d, heavy, slant) => `${slant ? `${look.slant} ` : ""}${heavy ? look.loud : look.weight} ${d.size}px ${FACE}`, seenY = (d) => d.y * step - this.top > -3 * step && d.y * step - this.top < height + step;
 
@@ -199,7 +217,7 @@ export class Paper {
     for (const d of drawn) {
       if (!seenY(d) || d.high < 0.5) continue;
       const mid = (d.y + d.high / 2) * step + d.size * 0.04, m = marks.get(d.i);
-      if (!narrow) { g.font = font({ size }, false); g.fillStyle = c.dim; g.globalAlpha = 0.6; g.textAlign = "right"; const n = was ? d.r.was : d.r.is; if (n >= 0) g.fillText(n + 1, gutter - 22, mid); g.textAlign = "left"; g.globalAlpha = 1; }
+      if (!narrow) { g.font = font({ size }, false); g.fillStyle = c.dim; g.globalAlpha = 0.6; g.textAlign = "right"; const n = was && !mine ? d.r.was : d.r.is; if (n >= 0) g.fillText(n + 1, gutter - 22, mid); g.textAlign = "left"; g.globalAlpha = 1; }
       if (d.r.kind === "old") g.globalAlpha = was ? 1 - 0.25 * d.a : Math.min(1, d.high);
       for (const w of words(d.text)) {
         const heavy = w.kind === "name" || w.kind === "call";
@@ -254,7 +272,7 @@ export class Paper {
     if (!this.cursor || calm) this.cursor = { ...hand };
     const stands = hand.z ?? 1, quick = 1 - Math.exp(-dt * (was ? 30 : 12)), pastX = this.cursor.x, pastY = this.cursor.y;
     this.cursor.x += (hand.x - pastX) * quick; this.cursor.y += (Math.min(hand.y, y - 1) - pastY) * quick;
-    const blink = was || since < 1 || (frame / rate) % 1 < 0.55 || !score;
+    const blink = mine ? false : was || since < 1 || (frame / rate) % 1 < 0.55 || !score;
     if (blink) {
       const w = Math.max(2, size * 0.16), fast = Math.hypot(this.cursor.x - pastX, this.cursor.y - pastY) > 0.6;
       g.fillStyle = c.tune;

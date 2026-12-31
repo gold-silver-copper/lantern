@@ -2,7 +2,7 @@
 // has typed. All of it follows from the frame alone, so a place that is gone to looks as it would have.
 
 /** Rows of two texts laid over each other: `{ text, was, is }`, the number it has in the one before and in the one after, or -1. */
-function laid(a, b) {
+export function laid(a, b) {
   const n = a.length, m = b.length, best = Array.from({ length: n + 1 }, () => new Int16Array(m + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) best[i][j] = a[i] === b[j] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
   const out = [];
