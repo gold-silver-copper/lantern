@@ -1,6 +1,8 @@
 // Three wheels on one axle: a jaw every three bars, a call every five, the floor every seven.
 // They would meet again after 105 bars. The mouth behind them takes twenty-four to open.
 import { echo, hits, join, notes, rest, room, song, through } from "../music/index.js";
+import { grown, rulebook } from "../music/grow.js";
+import { ownRules } from "../music/rules.js";
 import { turns } from "../music/random.js";
 import { bell, drums, epiano, lead, musicbox, pluck, stab, sub808, sweeps, vibraphone, voice, wobble } from "../players/index.js";
 
@@ -107,11 +109,24 @@ function ground(steps) {
   return notes([...steps.matchAll(/\d-*/g)].map(([s]) => `${s[0]}:${4 * s.length}`).join(" "));
 }
 
+// The second time around only the call has learnt something. Its five bars still fit the wheel.
+const CALLS = [
+  { name: "catches the next tooth", from: "?x", to: ["then", "?x", ["late", "?x", ["one of", 1, 2, 3]]] },
+  { name: "climbs at the end", from: "?x", to: ["then", "?x", ["up", "?x", ["one of", 2, 4]]] },
+  { name: "turns back on itself", from: "?x", to: ["then", "?x", ["back", "?x"]] },
+  { name: "fills the gaps", from: "?x", to: ["answers", "?x", "?x", ["one of", 2, 4, -2]] },
+  { name: "splits a tooth", from: "?x", to: ["dress", "?x"] },
+  { name: "loses a tooth", from: "?x", to: ["breathes", "?x"] },
+];
+
 export default function riddim(rand) {
   const n = Number(/(?:^|\/)(\d+)$/.exec(rand.seed)?.[1]) || rand.int(1, 108), crew = crews[(n - 1) % crews.length];
   const { beat, way, voice } = turns(n), { kit, kick } = crew.takes[beat], { throat, goes } = crew.takes[voice];
   const [call, lift, turn, lock, clear, answer] = crew.takes[way].lengths;
   const floor = ground(crew.floor), jaw = ratchet(crew), hook = crew.hook, open = crew.open;
+  const rules = ownRules(rand, "call", () => rulebook(rand.fork("rules"), CALLS, { lost: 1, bent: 1, born: 0 }));
+  const [, { line: changed }] = grown(rand.fork("call"), "call", { env: { call: hook }, rules, many: 2, reach: 0.38, near: [0.04, 0.7] });
+  const [home, mode] = crew.key.split(" ");
   const foot = hits({ kick, snare: "------X-----" }, 1 / 3);
   const hats = hits({ hat: rand.pick("x-ox-ox--x-o", "--x--x--x--x", "x-ox-ox-ox-o"), open: "--------x---" }, 1 / 3);
   const beatOf = join(foot, foot.and(hats), foot.and(hats.without("open")).and(hits({ snare: "----------o3" }, 1 / 3)));
@@ -129,12 +144,12 @@ export default function riddim(rand) {
     drums: beatOf.loop(4 * bars).and(crash), low: floor.loop(4 * bars),
     tune: notes`1:${4 * bars}`.how({ rate: last ? [3, 3, 6, 1] : [3, 1.5, 3], into: last ? [0, 2, 1, 0] : [1, 0.4, 1.5], open: last ? open.toReversed() : open, grit: last ? grit : grit.toReversed() }),
     jaw: (last ? jaw : jaw.reverse()).loop(4 * bars - 2 / 3).late(2 / 3),
-    call: last ? hook : hook.reverse().short(0.6), air: down.lasting(4 * bars),
+    call: last ? changed : changed.reverse().short(0.6), air: down.lasting(4 * bars),
     move: { jaw: { pan: [swing, -swing, 0] }, tune: { echo: [-35, -22, -12] } },
   });
   return song({
-    title: `${rand.pick("blind", "counterfeit", "two-way", "split", "backwards", "broken", "clockwork")} ${crew.name}`,
-    kind: crew.name, key: crew.key, bpm: crew.bpm + rand.int(-1, 1), master: { loud: 0.5, top: -1 },
+    title: `${rand.pick("blind", "counterfeit", "two-way", "split", "backwards", "broken", "clockwork", "loaded", "sunken", "hissing", "frozen", "twisted", "missing", "borrowed")} ${crew.name}`,
+    kind: crew.name, key: `${rand.pick(home, "e", "f", "f#", "g", "g#")} ${mode}`, bpm: crew.bpm + rand.int(-3, 3), master: { loud: 0.5, top: -1 },
     desk: { room: crew.walls, echo: echo({ beats: crew.delay, dark: crew.walls.dark, again: 0.49, into: "room" }) },
     players: {
       drums: drums(kit, { level: -2, press: 0.42, room: -24 }), low: sub808({ level: -8, drive: 1.4, ring: 10, grit: 0.3, duck: { by: "kick", under: 120, much: 0.72 } }),
@@ -152,7 +167,7 @@ export default function riddim(rand) {
       move: { tune: { pan: [swing, -swing], echo: [-32, -11] }, jaw: { pan: [-swing, swing], level: [bite, bite - 7, bite] } } };
     yield { name: "over the centre", bars: 24 - turn - lock, heat: 1, ...wheels,
       move: { tune: { pan: [-swing, 0], echo: [-11, -24] }, jaw: { pan: [swing, 0] } } };
-    yield { name: "floating free", bars: clear, heat: 0.39, drums: hats.loud(0.5), call: hook, low: floor.loud(0.53),
+    yield { name: "floating free", bars: clear, heat: 0.39, drums: hats.loud(0.5), call: changed, low: floor.loud(0.53),
       move: { call: { echo: [-12, -6, -18] }, echo: { again: [0.49, 0.82, 0.3] } } };
     yield answerTo(turn, false);
     yield { name: "half a tooth", bars: lock, heat: 0.88, drums: beatOf.without("hat").and(hits({ ride: "x-----x-----" }, 1 / 3)),
