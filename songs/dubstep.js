@@ -226,9 +226,113 @@ const ball = wobble("growl", {
   ],
 };
 
-export default genre("dubstep", [LOCK, DIVER, HOUNDS, WRECK], {
+const TOLL = {
+  title: "exact change",
+  code: `
+// exact change
+const bpm = 137
+const key = "f# dorian"
+const heat = 0.62
+const hall = room({ seconds: 1.3, dark: 0.3 })
+const delay = echo({ beats: 3/8, again: 0.4 })
+
+const pair = [[5, 1/2], [5, 1/2]]
+const fare = (last, coin = 6) =>
+  [...pair, [rest, 1], [coin, 2],
+   ...pair, [3, 1], [last, 2]]
+const coins = pluck().play(fare(5), fare(1))
+const till = drums("tight").hat([0, 4, 6, 10, 12])
+`,
+  commits: [
+    { bars: 4, why: "night shift at the toll" },
+    { bars: 2, why: "one car", change: [["fare(5)", "fare(3)"], ["heat = 0.62", "heat = 0.44"]], add: `const gate = drums("dub")
+  .snare(n => n % 2 === 0).level(-8)` },
+    { bars: 2, why: "it slows right down", add: "gate.stop()\ncoins.stop()\ntill.stop()\nhush(2)" },
+    { bars: 2, why: "wrong lane", drop: true, change: [["heat = 0.44", "heat = 1"], ["gate.stop()\ncoins.stop()\ntill.stop()\nhush(2)", "coins.stop()"], [".snare(n => n % 2 === 0).level(-8)", ".kick([0, 10, 13, 16, 21, 26]).snare([8])"], [".hat([0, 4, 6, 10, 12])", "\n  .hat([0, 4, 6, 10, 12]).clap([8])"]], add: `const count = (n, end = 1) =>
+  [[1, 1/2], [1, 1/2], [1, 1, shake(n)],
+   [1, 2, shake(1)], [6, 1, shake(3)],
+   [5, 1, shake(3)], [end, 2, shake(n)]]
+const car = wobble("horn", {
+  into: ["bark", "tear"], level: -1
+}).play(count(4)).grit(0.65)` },
+    { bars: 2, why: "back up", change: [["heat = 1", "heat = 0.5"], ["coins.stop()", "gate.stop()"], ["fare(3)", "fare(5, 8)"], [".clap([8])", ".clap([])"]], add: "car.stop()\nhush(1)" },
+    { bars: 4, why: "try again", drop: true, change: [["heat = 0.5", "heat = 1"], ["car.stop()\nhush(1)", ""], ["gate.stop()", "coins.stop()"], ["count(4)", "count(3, 3)"], [".grit(0.65)", ".grit(0.65)\n  .into([0, 1, 2, 1])"], ["clap([])", "clap([8])"]] },
+    { bars: 4, why: "he pays in pennies", change: [["count(3, 3)", "count(3, 3), count(6)"], [".hat([0, 4, 6, 10, 12]).clap", ".hat(n => n === 2 ? roll(3) : !(n % 2))\n  .clap"]] },
+    { bars: 4, why: "both hands full", change: [["coins.stop()", ""], ["fare(1)", "fare(3, 6)"], ["0, 10, 13, 16, 21, 26", "0, 3, 6, 12, 16, 21, 23, 27"]] },
+    { bars: 4, why: "and a pocket", change: [["count(3, 3)", "count(8)"], ["n === 2", "n % 4 === 2"]] },
+    { bars: 4, why: "a penny short", change: [["heat = 1", "heat = 0.5"], ["fare(5, 8), fare(3, 6)", "fare(5)"]], add: "car.stop()\ngate.stop()\ntill.stop()" },
+    { bars: 4, why: "he turns out the lining", add: `const coat = epiano().play(fare(1, 8))` },
+    { bars: 4, why: "a receipt", change: [["heat = 0.5", "heat = 0.72"], ["gate.stop()", "coins.stop()"], ["fare(1, 8)", "fare(5, 7)"], [".kick([0, 3, 6, 12, 16, 21, 23, 27]).snare([8])", ".kick([0, 12]).level(-3)"]] },
+    { bars: 4, why: "a photograph", change: [["coins.stop()\ntill.stop()", ""], ["fare(5, 7)", "fare(1)"], ["n % 4 === 2 ? roll(3) : !(n % 2)", "n % 4 === 2"], ["clap([8])", "clap([])"]] },
+    { bars: 4, why: "it's me", change: [["heat = 0.72", "heat = 0.46"], ["[...pair, [rest, 1], [coin, 2],\n   ...pair, [3, 1], [last, 2]]", "[[5, 2], [coin, 2], [3, 1], [last, 3]]"]], add: "gate.stop()" },
+    { bars: 2, why: "in my good suit", change: [["gate.stop()", "coat.stop()"], ["fare(5)", "fare(1, 8)"], [".kick([0, 12]).level(-3)", ".snare(n => n > 11 || !(n % 2)).level(-9)"]] },
+    { bars: 2, why: "i wave him through", add: "coins.stop()\ntill.stop()\ngate.stop()\nhush(2)" },
+    { bars: 4, why: "the arm comes off", drop: true, change: [["heat = 0.46", "heat = 1"], ["car.stop()", ""], ["till.stop()\ngate.stop()\nhush(2)", ""], ["clap([])", "clap([8])"], [".snare(n => n > 11 || !(n % 2)).level(-9)", ".kick([0, 3, 10, 14, 16, 22, 26, 28]).snare([8])"], ["count(8), count(6)", "count(6, 5), count(4)"]] },
+    { bars: 4, why: "the rest of the convoy", change: [["[1, 1/2], [1, 1/2], [1, 1, shake(n)]", "[1, 1, shake(n)], [1, 1, shake(3)]"], ["[0, 1, 2, 1]", "[2, 1, 2, 0]"]] },
+    { bars: 4, why: "same number plate", change: [["coat.stop()", ""], ["fare(1)", "fare(1, 8)"], [".hat(n => n % 4 === 2)", ".hat(n => n % 4 === 2 ? roll(3) : !(n % 2))"]] },
+    { bars: 8, why: "same face", change: [["coins.stop()", ""], ["count(4)", "count(8)"], ["pluck().play(fare(1, 8))", "pluck().play(fare(5))"]] },
+    { bars: 4, why: "the next shift finds a penny", change: [["heat = 1", "heat = 0.43"], ["fare(5)", "fare(1)"]], add: "gate.stop()\ntill.stop()\ncoat.stop()\ncar.stop()" },
+    { bars: 4, why: "under my chair", change: [["[5, 2], [coin, 2], [3, 1], [last, 3]", "...pair, [last, 3], [rest, 12]"]] },
+  ],
+};
+
+const RADIO = {
+  title: "dead air prize",
+  code: `
+// dead air prize
+const bpm = 146
+const key = "e minor"
+const heat = 0.72
+const hall = room({ seconds: 1.2, dark: 0.32 })
+const delay = echo({ beats: 1/3, again: 0.36 })
+
+const jingle = (last, top = 10) =>
+  [[3, 1], [5, 1/2], [8, 1/2], [top, 2],
+   [8, 1], [5, 1], [last, 2]]
+const host = lead().play(jingle(5), jingle(1))
+const show = drums("heavy")
+  .kick([0, 4, 11, 16, 27, 30]).level(-4)
+const hiss = drums("tight").hat([0, 2, 4, 6, 10, 14])
+`,
+  commits: [
+    { bars: 4, why: "caller nine wins a car" },
+    { bars: 4, why: "you're eight", add: `const phone = bell("dark").play(jingle(3, 7))
+host.stop()` },
+    { bars: 2, why: "sorry", change: [["jingle(3, 7)", "jingle(1, 5)"], ["heat = 0.72", "heat = 0.44"]], add: "show.stop()" },
+    { bars: 2, why: "stay on the line", add: "hiss.stop()\nphone.stop()\nhush(1)" },
+    { bars: 4, why: "you're on", drop: true, change: [["show.stop()\nhiss.stop()\nphone.stop()\nhush(1)", "phone.stop()"], ["heat = 0.44", "heat = 1"], [".level(-4)", ".snare([8])"], [".hat([0, 2, 4, 6, 10, 14])", "\n  .hat([0, 2, 4, 6, 10, 14]).clap([8])"]], add: `const caller = (how, end = 1) =>
+  [[1, 1, shake(how)], [1, 1/2], [3, 1/2],
+   [1, 2, shake(4)], [5, 1, shake(2)],
+   [3, 1, shake(how)], [end, 2, shake(1)]]
+const line = wobble("radio", {
+  into: ["talk", "grind"], level: -1
+}).play(caller(4)).grit([0.45, 0.85])` },
+    { bars: 4, why: "turn your radio down", change: [["caller(4))", "caller(4), caller(6, 3))\n  "], [".grit([0.45, 0.85])", ".grit([0.45, 0.85]).into([0, 1, 0, 2])"]] },
+    { bars: 4, why: "no, the other way", change: [["caller(4)", "caller(8)"], ["0, 1, 0, 2", "2, 1, 2, 0"], ["host.stop()", ""]] },
+    { bars: 4, why: "hello?", change: [["heat = 1", "heat = 0.46"], ["jingle(5), jingle(1)", "jingle(5, 8)"]], add: "line.stop()\nshow.stop()\nhiss.stop()" },
+    { bars: 4, why: "we've lost him", change: [["phone.stop()", "host.stop()"], ["jingle(1, 5)", "jingle(8, 7)"]] },
+    { bars: 4, why: "back after this", change: [["heat = 0.46", "heat = 0.75"], ["show.stop()\nhiss.stop()", ""], ["host.stop()", ""], ["jingle(5, 8)", "jingle(8)"], [".snare([8])", ".level(-4)"], ["clap([8])", "clap([])"]] },
+    { bars: 4, why: "a word from our sponsor", change: [["[3, 1], [5, 1/2], [8, 1/2], [top, 2]", "[3, 1], [3, 1], [5, 1], [top, 1]"], ["jingle(8, 7)", "jingle(1, 8)"]] },
+    { bars: 2, why: "it's him", change: [[".kick([0, 4, 11, 16, 27, 30]).level(-4)", ".snare(n => n > 11 || !(n % 2)).level(-9)"], ["heat = 0.75", "heat = 0.43"]], add: "phone.stop()" },
+    { bars: 2, why: "he says he can hear us", add: "host.stop()\nshow.stop()\nhiss.stop()\nhush(2)" },
+    { bars: 4, why: "in the car", drop: true, change: [["heat = 0.43", "heat = 1"], ["line.stop()", ""], ["show.stop()\nhiss.stop()\nhush(2)", ""], [".snare(n => n > 11 || !(n % 2)).level(-9)", ".kick([0, 6, 10, 12, 16, 19, 25, 30]).snare([8])"], ["caller(8), caller(6, 3)", "caller(6, 5), caller(3)"], ["clap([])", "clap([8])"]] },
+    { bars: 4, why: "we haven't given it away yet", change: [["[1, 1, shake(how)], [1, 1/2], [3, 1/2]", "[1, 2, shake(how)]"], ["[end, 2, shake(1)]", "[end, 2, shake(how)]"], [".hat([0, 2, 4, 6, 10, 14]).clap", ".hat(n => n === 14 ? roll(6) : !(n % 2))\n  .clap"]] },
+    { bars: 4, why: "check the lot", change: [["caller(3)", "caller(8)"], ["phone.stop()", ""]] },
+    { bars: 4, why: "check the keys", change: [["caller(6, 5)", "caller(2, 3)"], ["host.stop()", "phone.stop()"], ["jingle(8)", "jingle(8), jingle(1)"]] },
+    { bars: 4, why: "check the tape", change: [["caller(2, 3), caller(8)", "[[1, 16]]"], [".grit([0.45, 0.85])", ".rate(t => 8 / (1 + 31 * t))\n  .grit(0.7)"]], add: "host.stop()" },
+    { bars: 4, why: "play it again", change: [["heat = 1", "heat = 0.5"], ["phone.stop()\nhost.stop()", "line.stop()\nshow.stop()\nhiss.stop()"], ["jingle(8)", "jingle(5)"]] },
+    { bars: 4, why: "slower", change: [["[last, 2]", "[last, 10]"]], add: "phone.stop()" },
+    { bars: 2, why: "you're eight", change: [["jingle(5), jingle(1)", "jingle(8)"]], add: "hush(2)" },
+    { bars: 4, why: "you're eight", drop: true, change: [["heat = 0.5", "heat = 1"], ["line.stop()\nshow.stop()\nhiss.stop()", "host.stop()"], ["hush(2)", ""], ["[[1, 16]]", "caller(8)"], ["  .rate(t => 8 / (1 + 31 * t))", ""]] },
+    { bars: 1, why: "you're", change: [["caller(8)", "caller(4, 3)"]], add: "hiss.stop()" },
+  ],
+};
+
+export default genre("dubstep", [LOCK, DIVER, HOUNDS, WRECK, TOLL, RADIO], {
   master: { loud: 2.5, top: 0.5 },
   house: {
+    pluck: { level: -4, octave: 5, echo: -14, room: -12 }, epiano: { octave: 4, level: -3, room: -10 },
+    lead: { level: -5, octave: 4, open: 3200, room: -9, echo: -16 },
     "drums dub": { level: 2.5 }, "wobble bark": { level: -1 }, strings: { octave: 4, level: -5, room: -9 },
     stab: { octave: 4, level: -8, room: -12 }, piano: { octave: 4, level: -4, room: -12, echo: -16 },
     drums: { level: 1, press: 0.45, room: -21 }, "drums tight": { level: -3, press: 0.25, cut: 185, room: -12 },
