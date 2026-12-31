@@ -20,7 +20,7 @@ const GRID = {
   kick: { X: "kick(1)", x: "kick(.8)", o: "kick(.5)" },
   snare: { X: "snare(1)", x: "snare(.75)", o: "snare(.3)", C: "clap(1)", c: "clap(.7)", R: "rim(.7)", T: "tom(.9)", F: "floor(.95)", S: "snap(.8)" },
   hat: { X: "hat(.85)", x: "hat(.6)", o: "hat(.35)", O: "open(.7)", R: "ride(.7)", B: "bell(.7)", C: "crash(1)", H: "china(.9)", P: "foot(.6)", Z: "crash(1).rev()" },
-  perc: { X: "perc(.9)", x: "perc(.6)", o: "perc(.35)", W: "cow(.8)", w: "cow(.5)", R: "rim(.7)", r: "rim(.45)", S: "shaker(.6)", s: "shaker(.35)", T: "tom(.8)", F: "floor(.85)" },
+  perc: { X: "perc(.9)", x: "perc(.6)", o: "perc(.35)", W: "cow(.8)", w: "cow(.5)", R: "rim(.7)", r: "rim(.45)", S: "foot(.7)", s: "foot(.45)", T: "tom(.8)", F: "floor(.85)" },
   stomp: { X: "kick(1)", x: "kick(.8)", o: "kick(.5)" },
 };
 GRID.hands = GRID.snare;
@@ -77,7 +77,7 @@ export function engraved(it) {
   const patterns = all.map((p, i) => {
     const lanes = names.map((name) => { try { return p[name] ? cellsOf(name, p[name], columns[name] ?? {}, chords) : null; } catch (e) { throw new SyntaxError(`${it.name}, pattern ${i} (${p.name}): ${e.message}`); } });
     const bars = p.bars ?? Math.ceil(Math.max(...lanes.map((l) => l?.rows ?? 0)) / bar), rows = bars * bar, cells = Array.from({ length: rows }, () => Array(names.length).fill(""));
-    lanes.forEach((l, c) => { if (l?.rows && !p.free && rows % l.rows) throw new SyntaxError(`${it.name}, pattern ${i} (${p.name}): the lane "${names[c]}" has ${l.rows} rows, and the pattern ${rows}`); });
+    lanes.forEach((l, c) => { if (l?.rows && !p.free && rows % l.rows && !(p.bars && l.rows > rows && l.cells.at(-1).row < rows)) throw new SyntaxError(`${it.name}, pattern ${i} (${p.name}): the lane "${names[c]}" has ${l.rows} rows, and the pattern ${rows}`); });
     lanes.forEach((l, c) => { if (l?.rows) for (let from = 0; from < rows; from += l.rows) for (const x of l.cells) if (from + x.row < rows) cells[from + x.row][c] = x.text; });
     return { ...p, bars, rows, cells };
   });
