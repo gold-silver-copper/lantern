@@ -201,8 +201,8 @@ export default function blackMetal(rand) {
   const luck = rand.fork("lengths"), lengths = stretched(luck, scenes);
   /** A line that comes in one bar after the other, up to so many, too late, and goes round for as long as the scene. */
   const waits = (line, bars, most) => { const n = luck.int(1, most); return join(rest(n * meter), line.loop(bars * meter).skip(n * meter)); };
-  /** A string that is struck dies away under a band: a pianist has the tune at home in octaves, as far up as his keys are long enough to ring. */
-  const octaves = (line, home) => (home && hand?.beside === "piano" ? line.and(line.filter((e) => e.degree <= 9).octave(1)) : line);
+  /** A string that is struck dies away under a slow band: there a pianist has the tune at home in octaves, as far up as his keys are long enough to ring. In a quick one he is heard as he is. */
+  const fades = slow && hand?.beside === "piano", octaves = (line, home) => (home && fades ? line.and(line.filter((e) => e.degree <= 9).octave(1)) : line);
   /** Keep the pulse through every change. The second line comes out of hiding at the turn: until then both hands have the tune, one a side. */
   const band = (passes, word, bars) => {
     const all = (f) => join(passes.map(f)), home = word === "home" || word === "floor", storm = word === "storm" || word === "hack" || home;
@@ -249,10 +249,10 @@ export default function blackMetal(rand) {
     // At home he steps out from among them.
     home: !raw && { voice: { level: [VOICE, VOICE + 2], trees: [place.voice, place.voice - 7] } },
   };
-  /** Who has the tune at home comes out in front of all, low men the furthest and a piano, which dies away, nearly as far; and who has the same in the same place, or an octave under it, makes room after a bar. */
+  /** Who has the tune at home comes out in front of all, low men the furthest and a piano that dies away nearly as far; and who has the same in the same place, or an octave under it, makes room after a bar. */
   const forward = (bars) => {
     const back = (level, by) => ({ level: [level, ...Array(bars).fill(level - by)] }), { level } = solo();
-    return { solo: { level: level + ({ monks: 9, piano: 7 }[hand?.beside] ?? 3.5) }, left: back(LEFT, 2.5), ...(bed && { bed: back(bed().level, 3) }) };
+    return { solo: { level: level + (hand?.beside === "monks" ? 9 : fades ? 7 : 3.5) }, left: back(LEFT, 2.5), ...(bed && { bed: back(bed().level, 3) }) };
   };
   const full = {
     walk: ["the tune", 0.65], dance: ["the tune", 0.78], sworn: ["sworn", 0.82], soar: ["above", 0.86], climb: ["nearer", 0.77],
