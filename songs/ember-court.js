@@ -11,24 +11,67 @@ const at = (scale, d) => scale[mod(d - 1, 7)] + 12 * Math.floor((d - 1) / 7);
 const pitchClass = (scale, d) => mod(at(scale, d), 12);
 const rub = (scale, a, b) => Math.abs(mod(at(scale, a) - at(scale, b) + 6, 12) - 6) === 1;
 
-// A question in two bars and its answer in two. A different shape of the question
-// changes the ground too: who comes back to the tonic, who hangs on the fifth.
-const calls = [
-  { roots: [1, 6, 4, 5], tune: notes`5:3/2 4:1/2 3 | 1:2 3 | 4 6 8 | 7:2 5` },
-  { roots: [1, 4, 3, 1], tune: notes`3:1/2 5:1/2 8:2 | 6:2 4 | 5:3/2 4:1/2 3 | 1:3` },
-  { roots: [1, 3, 6, 5], tune: notes`1 3 5 | 7:2 5 | 6:3/2 5:1/2 3 | 2:2 -` },
-  { roots: [1, 5, 4, 1], tune: notes`5:2 3:1/2 1:1/2 | 2 5:2 | 6 8 6 | 5:2 3` },
-];
-const replies = [
-  { roots: [6, 3], tune: notes`8:2 6 | 5 3:2` },
-  { roots: [4, 1], tune: notes`4:1/2 6:1/2 8:2 | 5:2 3` },
-  { roots: [3, 5], tune: notes`7:3/2 5:1/2 3 | 2 5:2` },
-];
-const home = { roots: [4, 5, 1], tune: notes`6:2 4 | 5 2:3/2 7,:1/2 | 1:3` };
+// Six ways to leave the tonic, six ways to lean back. Read the same square
+// on the slant for the metre, so neither the steps nor the stresses of the
+// question repeat in thirty-six seals. Durations here count half beats.
+const feet = [[3, 1, 2], [1, 1, 4], [2, 2, 2], [4, 1, 1], [1, 3, 2], [2, 1, 3]];
+const sing = (degrees, foot) => notes(degrees.map((d, i) => `${d}:${foot[i]}/2`).join(" "));
+const triad = (root, scale) => [1, 2, 3, 4, 5, 6, 7, 8].filter((d) => {
+  const step = mod(d - root, 7);
+  return step === 0 || step === 2 || (step === 4 && mod(at(scale, d) - at(scale, root), 12) === 7);
+});
 
-function songbook(rand, period) {
-  const parts = [rand.pick(calls), ...rand.shuffle(replies).slice(0, (period - 7) / 2), home];
-  return { roots: parts.flatMap((p) => p.roots), tune: join(parts.map((p) => p.tune)) };
+// A sweep across the chord, a turn on two notes, or a step through
+// the space between them. Prefer to begin where the last breath ended.
+function sweep(rand, chord, from, foot) {
+  const figures = [];
+  for (const a of chord) for (const b of chord) {
+    if (a === b || Math.abs(b - a) > 4) continue;
+    figures.push([a, b, a]);
+    if (foot[1] === 1 && Math.abs(b - a) <= 3) figures.push([a, a + Math.sign(b - a), b]);
+    for (const c of chord) if ((c - b) * (b - a) > 0 && Math.abs(c - b) <= 3) figures.push([a, b, c]);
+  }
+  const near = figures.filter(([a]) => Math.abs(a - from) <= 2);
+  return rand.pick([...figures, ...near, ...near]);
+}
+
+function songbook(rand, n, period, scale) {
+  const seal = mod((n - 1) * 5, 36), i = seal % 6, j = Math.floor(seal / 6);
+  const roots = [1, [6, 4, 3, 5, 4, 6][j]];
+  while (roots.length < period - 3) {
+    const up = rand.pick([4, 3, 6].filter((r) => r !== roots.at(-1)));
+    roots.push(up, rand.pick(1, 5));
+  }
+  roots.push(rand.pick(4, 6), 5, 1);
+  const chords = roots.map((r) => triad(r, scale));
+  const [low, third, fifth, top] = chords[0];
+  const head = [[fifth, 4, third], [third, fifth, top], [low, third, fifth], [fifth, third, low], [top, fifth, third], [third, low, fifth]][i];
+  const lean = chords[1], high = lean.at(-1);
+  const back = [lean.includes(3) ? [1, 3] : [6, 8], [6, 4], [high, lean.at(-2)], [lean[0], lean[1]], [4, 6], [high, 6]][j];
+  const foot = feet[mod(2 * j - i, 6)];
+  const air = [sing(head, foot), sing(back, j < 3 ? [4, 2] : [2, 4])];
+  let from = back[1];
+  for (let bar = 2; bar < period - 3; bar += 2) {
+    const beat = bar === 2 ? feet[[2, 0, 0, 2, 0, 1][j]] : rand.pick(foot, ...feet);
+    const rise = sweep(rand, chords[bar], from, beat), close = chords[bar + 1];
+    air.push(sing(rise, beat));
+    if (bar === 2 && j === 2) {
+      from = close[0];
+      air.push(notes`${from}:2 -`);
+    } else if (rand.chance(0.24)) {
+      from = close[0];
+      air.push(notes`${from}:3`);
+    } else {
+      const a = rand.pick(close);
+      from = rand.pick(close.filter((b) => b !== a && Math.abs(b - a) <= 4));
+      air.push(sing([a, from], rand.pick([4, 2], [2, 4], [3, 3])));
+    }
+  }
+  // The octave outlasts its bass: a fourth over V, falling to the third.
+  const prepare = rand.pick(chords.at(-3).filter((d) => d >= 4 && d < 8));
+  const hold = rand.pick(1, 1.5), lead = chords.at(-2)[0];
+  air.push(notes`${prepare}:${hold} 8:${4 - hold} 7`, rand.pick(notes`5:1/2 ${lead}:1/2 1:3`, notes`${lead} 1:3`, notes`5:1/2 7,:1/2 1:3`));
+  return { roots, tune: join(air) };
 }
 
 // Take the third or fifth away if the tune is holding its neighbour. A narrow
@@ -145,7 +188,7 @@ export default function emberCourt(rand, mood) {
   const bpm = march ? rand.int(94, 103) : rand.int(81, 92), minutes = long < 0.5 ? shade(2 * long, 1.7, 2.95) : shade(2 * long - 1, 2.95, 5.9);
   const rounds = Math.max(4, Math.round((minutes * bpm / meter - 3) / period));
   const end = rounds * period, bars = end + [2, 3, 4, 5, 6, 7].find((k) => [2, 3, 5].every((p) => (end + k) % p));
-  const book = songbook(rand.fork("the seal"), period), crown = Math.min(rounds - 2, Math.round(rounds * rand.pick(0.55, 0.68, 0.78)));
+  const book = songbook(rand.fork("the seal"), n, period, scale), crown = Math.min(rounds - 2, Math.round(rounds * rand.pick(0.55, 0.68, 0.78)));
   const peak = crown * period, silence = peak - 1, fall = peak + period;
   const heat = [[0, 0.24], [period, 0.46], [peak - period, 0.74], [silence, 0.28], [peak, 1], [fall, 0.98], [end - 1, 0.42], [bars, 0.18]];
   const procession = east ? ["oud", "ney", "harp", "viol", "recorder", "keys", "lute"] : ["lute", "viol", "keys", "recorder", "harp", "ney", "oud"];
