@@ -108,12 +108,13 @@ function holler() {
 }
 
 export default function trap(rand) {
-  const take = ((Number(rand.seed.split("/").at(-1)) || 1) - 1) % 8;
+  const index = (Number(rand.seed.split("/").at(-1)) || 1) - 1;
+  const take = index % 8, mix = Math.floor(index / 8);
   const hook = [ransom, velvet, frost, signal, change, ashes, toll, copper][take];
-  const bass = [brake, lean, creep, sway, brake, creep, lean, sway][take];
+  const bass = [brake, lean, creep, sway, brake, creep, lean, sway][(take + mix) % 8];
   const over = bass === brake ? chords`i | VI | III | VII` : bass === lean ? chords`i | iv | VI | v`
     : bass === creep ? chords`i | VI | i | VII` : chords`i | VI | III | v`;
-  const step = take % 3 ? stagger : skip;
+  const step = (take + mix) % 3 ? stagger : skip;
   const light = { octave: 4, level: -1, room: -12, echo: -14 };
   const players = {
     lead: [bell("dark", light), flute(light), piano({ ...light, worn: 0.35 }), pluck(light),
@@ -157,7 +158,7 @@ export default function trap(rand) {
     return { name: "outro", bars: 4, heat: 0.52,
       lead: hook(), kit: step().only("clap"), sweep: { lead: [1, 0.15] } };
   }
-  const title = ["Ransom", "Velvet Rope", "Frost Bite", "Dead Air", "Loose Change", "Ashtray", "Toll Road", "Copper Wire"][take];
+  const title = ["Ransom", "Velvet Rope", "Frost Bite", "Dead Air", "Loose Change", "Ashtray", "Toll Road", "Copper Wire"][take] + (mix ? ` · ${mix + 1}` : "");
   const key = `${rand.pick("e", "f", "f#", "g", "ab")} minor`;
   const desk = { room: room({ seconds: 2.8, dark: 0.56, over: 155 }), echo: echo({ beats: 0.75, again: 0.37, into: "room" }) };
   return song({ title, bpm: rand.int(130, 150), key, swing: 0.55, players, desk, master: { loud: 1 } }, function* () {
