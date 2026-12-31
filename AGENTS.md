@@ -7,8 +7,9 @@ No runtime dependency, no build step, no framework, no WASM.
 
 ## How it hangs together
 
-- `music/` notation, phrases, songs, writers. `players/` instruments.
-  `engine/` renderer, worker, worklet. `studio/` the page. `songs/` one file each.
+- `music/` notation, phrases, arcs, songs, the text writer. `players/` instruments.
+  `engine/` renderer, worker, worklet. `studio/` the page. `songs/` one file each, named in `songs/index.js`,
+  their colours in `studio/land.js`.
 - The renderer works on blocks of 128 frames at 48 kHz, in a worker, seconds
   ahead of what is heard. A block may take long now and then; the mean may not.
 
@@ -50,12 +51,17 @@ What makes one good:
 
 Its laws are in `test/laws/FAMILY.test.js`: invariants, never frozen output.
 
-## A genre's rules
+## A song
 
-A genre that lets lines rewrite themselves shows by what: for each voice it asks for its rules
-once, `ownRules(rand, "tune", () => rulebook(rand.fork("rules"), RULES))` (`music/rules.js`), and
-hands what it gets to `grown`. That is all: the page then has a tab for them. Whoever rewrites
-by himself says what became of a line with `lived(rand, { rule, term, line })`.
+`export default function (rand, mood)` in one file of `songs/`, readable in one sitting, its helpers in it. All
+chance is `rand`, never `Math.random`: the same number is the same song, and `mood` (`dark`, `long`, `wild`, each 0 to 1)
+only sets it. It gives a `song({ ... }, () => sail({ ... }))` (`music/arc.js`): a few long arcs, which begin and end where they
+like. A mark is a signpost and not a scene; nothing may be cut or begin anew there. Faders, lids and heat are curves over
+the whole song. A lane's name is read by a visitor: one plain word. Bars lie where they are said, also for songs in three.
+
+It has to play to its end at the ends of all three moods (`~d0l0w0`, `~d100l100w100`), no sample over one, loud
+enough; no two of 36 alike; and its text, read again, has to give the same events (`music/written.js`). That is all the laws
+ask. Whether it is good is asked by ears.
 
 ## Style
 
@@ -68,4 +74,4 @@ Nothing that computes runs on anybody's desk: no renders, fits, measurements,
 benchmarks or tests, by the owner's order. Locally: read, write, `node --check`.
 Everything else is a job of the Lab (`.github/workflows/lab.yml`), several to a
 batch, on your own branch; its output is in the log and in out/ as an artifact.
-CI (`.github/workflows/ci.yml`) runs the laws and a Firefox on every pull request.
+CI (`.github/workflows/ci.yml`) runs the laws, a Firefox and a telephone's screen on every pull request.
