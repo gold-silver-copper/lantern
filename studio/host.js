@@ -32,6 +32,8 @@ const PATIENCE = 5, AT_MOST = 30;
 const SLOW = 300, BEFORE = { quick: 3, slow: 1 };
 /** The most characters a song may have that is written out. */
 const LONGEST = 400000;
+/** And what it may say of the places in its text. */
+const LONGEST_LIGHT = 12e6;
 /** Seconds before a bar that a version is asked to be ready for it. */
 const MARGIN = 0.6;
 
@@ -46,7 +48,7 @@ function checked(v) {
   const frames = number(v.frames, RATE, RATE * 3600), at = list(v.at, 514);
   if (at.length < 2 || at.length > 513 || at[0] !== 0 || at.some((f, i) => !(typeof f === "number" && f <= frames && (!i || f > at[i - 1])))) throw new TypeError("a score without its bars");
   return {
-    title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 80), frames, at,
+    light: text(v.light, LONGEST_LIGHT), title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 80), frames, at,
     players: list(v.players, 16).map((p) => text(p, 24)), tapes: list(v.tapes, 16).filter(Number.isInteger),
     texts: list(v.texts, 2000).map((t) => text(t, 4000)), by: list(v.by, 2000).map((t) => text(t, 12)), lit: list(v.lit, 400000).filter((r) => Array.isArray(r) && r.length === 8),
     notes: list(v.notes, 200000).filter((r) => Array.isArray(r) && r.length === 6 && r.slice(0, 5).every(Number.isFinite) && Array.isArray(r[5]) && r[5].length <= 1600 && r[5].every((x) => x >= 0 && x <= 1)),

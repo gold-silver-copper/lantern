@@ -62,6 +62,8 @@ export function view(score) {
   }
   lit.sort((a, b) => a[0] - b[0]);
   return {
+    // (What a song says of its own text, for who shows that: a string, and nobody here reads it.)
+    light: score.light ?? "",
     title: score.title, kind: score.kind, bpm: score.bpm, key: score.key, at: score.at,
     frames: score.frames, players: score.players, texts, by, lit,
     // The landscape: frame, frames, player, key (none: a stroke), how hard, and for one that breathes how wide it is on its way.

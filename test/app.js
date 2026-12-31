@@ -7,12 +7,14 @@ import { filters, pass } from "../players/dsp.js";
 import { written } from "../music/written.js";
 
 const RATE = 48000, [app, which = "all", from = 1, to = 6] = process.argv.slice(2);
+/** Ghost Commit is the house itself; the others are guests. */
+const home = app === "ghost" ? "../songs/" : `../apps/${app}/songs/`;
 const ear = () => { const sides = [0, 1].map(() => filters(RATE, ["shelf", 1682, 0.707, 4], ["high", 38.1, 0.5])); return (both) => -0.691 + 10 * Math.log10(both.reduce((sum, x, i) => { const y = Float64Array.from(x); pass(sides[i], y, y.length); return sum + y.reduce((s, v) => s + v * v, 0) / y.length; }, 0) + 1e-12); };
 const BANDS = [["sub", 25, 60], ["bass", 60, 150], ["low mid", 150, 500], ["mid", 500, 2000], ["high mid", 2000, 6000], ["air", 6000, 16000]];
 const level = (x) => 10 * Math.log10(x.reduce((s, v) => s + v * v, 0) / x.length + 1e-12);
 let bad = 0;
-for (const file of readdirSync(new URL(`../apps/${app}/songs/`, import.meta.url)).filter((f) => f.endsWith(".js") && (which === "all" || f === `${which}.js`))) {
-  const genre = file.slice(0, -3), { default: song } = await import(`../apps/${app}/songs/${file}`);
+for (const file of readdirSync(new URL(home, import.meta.url)).filter((f) => f.endsWith(".js") && (which === "all" || f === `${which}.js`))) {
+  const genre = file.slice(0, -3), { default: song } = await import(`${home}${file}`);
   for (let n = Number(from); n <= Number(to); n++) {
     let at = 0;
     try {

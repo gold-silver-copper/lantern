@@ -29,6 +29,8 @@ function alive() {
 /** Tells the page what went wrong, and on which line of the song where the browser says it. */
 function fault(e) {
   player = null;
+  // (A song that runs a text of its own says itself which row it was.)
+  if (e?.row !== undefined) { page.postMessage({ fault: String(e.message), line: e.row }); return; }
   const line = String(e?.stack ?? "").split("\n").find((l) => l.includes(url))?.match(/:(\d+):\d+/)?.[1];
   page.postMessage({ fault: String(e?.message ?? e), line: line ? Number(line) : e?.fileName === url ? e.lineNumber : null });
 }
