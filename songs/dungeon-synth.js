@@ -5,7 +5,7 @@
 // organ or a voice, in a cold room of stone, and nobody is in a hurry; who comes in to
 // him, how many steps his bar has and what lies under it is a matter of character.
 // There are twelve, and twelve songs in a row are twelve rooms of one house.
-import { song, room, echo, hits, inBars, join, rest, beneath } from "../music/index.js";
+import { song, room, echo, hits, inBars, join, rest, beneath, through, phrase } from "../music/index.js";
 import { pitch, readKey } from "../music/song.js";
 import { rows } from "../music/counterpoint.js";
 import { air, bones, counter, every, leading, long, ways } from "../music/old.js";
@@ -445,6 +445,8 @@ export function composed(rand) {
   const c = character(rand), { meter, kind, deep, high, ages, rules, low, hand, beat, sung: { rhythms, ...goes } } = c, bpm = rand.int(...c.bpm), key = `${rand.pick(c.tonics ?? TONICS)} ${rand.pick(c.modes)}`;
   const plan = planned(rand, c.forms, { meter, bpm }), tune = air(rand, { meter, rhythm: rand.pick(rhythms), ...goes }).means(c.means);
   const life = story(rand, { plan, lost: ["lost"], tune, meter, key, to: rand.pick(c.to), ages, rules, low, hand, beat, deep, high });
+  // At the farthest point the telling breaks off a bar short. The two at home are whole.
+  for (const part of plan) if (part.name === "lost" && part.bars === 8) part.bars = 7;
   const own = ways(meter), guest = visitor(rand), comes = (all) => (c.alone ? all : guest.comes(all, { key, beats: meter }));
   const sections = chronicle(rand, { plan, life, meter, comes, scenes: told(rand, c, { tune, life, key }), ways: [own.calls, own.breath, ...(c.roll ? [(from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: c.roll })] : [])] });
   const players = c.alone ? c.players : { ...c.players, ...guest.players }, [, from, to] = guest.seats.guest ?? [], reach = { ...c.reach, ...(to && { guest: [Math.max(48, from), to] }) };
@@ -466,10 +468,37 @@ export function composed(rand) {
       scene.move = { [who]: { room: away ? [-14, -2] : [-5, -20], echo: away ? [-22, -11] : [-16, -34] } };
     }
   }
+  const road = scenes.slice(1, -1).map(({ scene }) => scene);
+  pedal(road.slice(0, -2), c, false);
+  pedal(road.slice(-2), c, true);
   return { c, scenes, about: { title: NAMES.map((all) => rand.pick(all)).join(" "), kind, key: sung(key), bpm, meter, players, desk, master: { loud: 0, top: -2 } } };
 }
 
 export default function dungeonSynth(rand) {
   const { about, scenes } = composed(rand);
   return song(about, function* () { for (const { scene } of scenes) yield scene; });
+}
+
+// The pedal breathes more slowly than the tune. A march leans on the step before
+// a new phrase; in the crypt it is the first note after the breath that swells.
+function pedal(scenes, { meter, kind }, home) {
+  const march = kind === "procession" || kind === "quest", bars = march ? 5 : kind === "hearth" ? 6 : 7;
+  const floor = join(scenes.map((s) => s.low));
+  const held = [];
+  let i = 0, end = scenes[0].bars * meter;
+  for (const e of floor.events) {
+    const last = held.at(-1), before = scenes[i];
+    while (e.at >= end) end += scenes[++i].bars * meter;
+    const same = last && last.degree === e.degree && last.oct === e.oct && (before === scenes[i] || (!before.gap && before.key === scenes[i].key));
+    if (!march && same && last.dur >= meter && e.dur >= meter && last.at.plus(last.dur).is(e.at) && e.at % (bars * meter)) last.dur = last.dur.plus(e.dur);
+    else held.push({ ...e });
+  }
+  const line = phrase(held, floor.len).map((e) => {
+    const edge = march ? e.at.plus(e.dur) : e.at;
+    if (!Number(edge) || edge % (bars * meter) || e.dur < 2) return e;
+    return march ? { ...e, dur: e.dur.minus(1) } : { ...e, at: e.at.plus(1), dur: e.dur.minus(1) };
+  });
+  const force = home ? [-0.25, 0.3, -0.35, 0.2, -0.55] : march ? [0, 0.35, -0.5, -0.25] : [-0.5, -0.1, 0.25, -0.25];
+  const low = through(line.curve({ force }));
+  for (const scene of scenes) scene.low = low;
 }

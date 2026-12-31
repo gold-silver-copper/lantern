@@ -1,7 +1,7 @@
 // Witch house. Each time round the tune is a copy of the last time, and what is
 // lost somebody else has. A hymn, a tape, a spell whose letters are rewritten,
 // a tape whose holes are blows, and a rave. One sign a song, that stands alone.
-import { song, room, echo, hits, tape, join, stack, rest, notes, q, soundsAt, readKey } from "../music/index.js";
+import { song, through, phrase, room, echo, hits, tape, join, stack, rest, notes, q, soundsAt, readKey } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
 import { pitch, seated } from "../music/song.js";
 import { turns } from "../music/random.js";
@@ -240,7 +240,7 @@ function tapeScenes(rand, c, { tune: seed, whole }, under) {
     rush: () => ({ splice: (cut) => join(cut(worn[5].term).take(8), cut(end.term).skip(8)), name: "two copies at once", bars: 4, heat: 0.93, sings: "hook", hook: join(worn[5].line.take(8), end.line.skip(8)), over: way, ...beat(5, 4) }),
     stop: () => ({ splice: (cut) => cut(end.term).take(4).loop(8), name: "it stops", bars: 2, heat: 0.4, hook: end.line.take(4).loop(8), over: way, tape: tape(stack(c.feet, c.top), c.kit, { bpm: 96, worn: 1, room: 0.7 }), pace: [1, 0.3], gap: 2 }),
     eaten: () => ({ splice: pair(5), name: "eaten by its blows", heat: 1, sings: "hook", hook: rounds(worn, 5).line, over: way, ...beat(5), ...hiss(3) }),
-    doors: (n) => ({ name: "the doors", heat: 0.96, sings: "doors", doors: n ? end.line : seed, other: join(rest(16), lost(seed, end.line)), over: way, ...beat(5), ...fall }),
+    doors: (n) => ({ name: "the doors", bars: n ? 7 : 8, heat: 0.96, sings: "doors", doors: n ? end.line : seed, other: join(rest(16), lost(seed, end.line)), over: way, ...beat(5), ...fall }),
     turn: () => ({ splice: (cut) => turn((x) => cut(x.term)).lasting(16), ...turned(turn((x) => x.line), fresh), ...toll(way, 4), ...hiss(3) }),
     born: () => { const { name, line } = rounds(fresh, 1); return { name, heat: 0.9, sings: "born", born: line, over: way, ...beat(noise ? 6 : 0) }; },
     both: () => {
@@ -477,8 +477,45 @@ export default function witchHouse(rand) {
   const home = both.all ? join(both.over.take(8), both.over.skip(24)) : both.over.skip(16);
   const told = sections.map((x) => (x === last ? both : arranged(x, c, key, players, x.name === c.name ? home : undefined)));
   const recorded = copies(told, c, key, players);
+  mouths(recorded, c);
   return song({
     title: DRESSED(rand, SPELLS.map((all) => rand.pick(all)).join(" ")), kind, key, bpm: rand.int(...c.bpm), swing: c.swing, players,
     desk: house(c), master: { loud: 0.5, top: -3 },
   }, function* () { yield* recorded; });
+}
+
+// The mouths that sing the last copy have been there almost from the start. Under the reels
+// they hum the roots at the speed of the tape, breathing in fives and sevens against its fours.
+function mouths(sections, c) {
+  const early = [];
+  let beats = 0;
+  for (const s of sections) {
+    if (beats >= 96 || s.sign) break;
+    early.push(s);
+    beats += 4 * s.bars;
+  }
+  const solo = join(early.map((s) => s.hum?.loop(s.bars * 4) ?? rest(s.bars * 4)));
+  const line = join(early.map((s) => {
+    if (s.hum || !s.low || s.guest || s.born) return rest(s.bars * 4);
+    const semis = s.low.events[0]?.semis ?? 0;
+    const root = s.over.roots();
+    return (semis ? root.with({ semis }) : root).loud(c.kind === "chapel" ? 0.6 : 0.48);
+  }));
+  const held = [];
+  for (const e of line.events) {
+    const last = held.at(-1);
+    if (!e.how && !last?.how && last?.degree === e.degree && last.semis === e.semis && last.at.plus(last.dur).is(e.at)) last.dur = last.dur.plus(e.dur);
+    else held.push({ ...e });
+  }
+  const drone = phrase(held, line.len), breaths = [];
+  for (let at = 0; at < beats;) {
+    const next = Math.min(beats, at + (breaths.length % 2 ? 28 : 20));
+    const wait = at ? 1 : 3;
+    const air = join(rest(wait), drone.slice(at + wait, next)).curve({ air: [0.85, -0.4, 0.2, 0.9] });
+    breaths.push(air);
+    at = next;
+  }
+  const hum = through(join(breaths).and(solo).curve({ bright: [-0.85, -0.5, 0.55, -0.15], rock: [-0.6, 0.15, 0.7, 0] }));
+  for (const s of early) s.hum = hum;
+  for (const s of sections) if (s.hum && s.heat <= 0.4) s.move = { ...s.move, hum: { level: s.tune ? -9 : -14 } };
 }
