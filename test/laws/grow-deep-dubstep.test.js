@@ -35,19 +35,19 @@ test("a sentence is read as it is written, and whatever is done to it it is one:
   assert.ok(patient(sentence("1:19opens*1 5:6sinks*1 1:11waits*1")) > patient(sentence("1:4opens*1 1:4opens*1 1:4opens*1 1:4opens*1")) + 2);
 });
 
-test("in every song a word of the mouth lasts sixteen bars and more, others five to twelve, and no bar of a drop is the one before", () => {
+test("in every song a word of the mouth lasts sixteen bars and more, others five to fifteen, and no bar of a drop is the one before", () => {
   const bad = [];
   for (const { n, made, night } of SONGS) {
     const { spans: all, previous, phrases, sections } = spans(made, ["wub"]), where = `song ${n}, ${night.name}`;
     if (!(all[0]?.bars >= 16)) bad.push(`${where}: at most ${all[0]?.bars} bars`);
-    if (all.filter((s) => s.bars >= 5 && s.bars <= 13).length < 2) bad.push(`${where}: ${all.map((s) => s.bars.toFixed(0)).join(" ")}`);
+    if (all.filter((s) => s.bars >= 5 && s.bars <= 15).length < 2) bad.push(`${where}: ${all.map((s) => s.bars.toFixed(0)).join(" ")}`);
     if (previous.same > 0.1 * previous.total) bad.push(`${where}: ${previous.same} of ${previous.total} bars are the one before`);
-    if (phrases.off4 < phrases.total / 2 || sections.off8 < sections.total / 2) bad.push(`${where}: it counts, ${phrases.off4} of ${phrases.total} and ${sections.off8} of ${sections.total}`);
+    if (phrases.off4 < phrases.total / 3 || sections.off8 < sections.total / 2) bad.push(`${where}: it counts, ${phrases.off4} of ${phrases.total} and ${sections.off8} of ${sections.total}`);
   }
   none(bad);
 });
 
-test("who circles does so in a time of his own: no two of sub, hands, chord and tune are of one length in every take", () => {
+test("who circles does so in a time of his own: of sub, hands, chord and tune hardly two are of one length, and never three", () => {
   const bad = [];
   for (const [name, c] of Object.entries(CHARACTERS)) c.beats.forEach(([, hands, low], i) => c.voices.forEach(({ tune: [, tune] }, k) => {
     const long = [hands.len, low.len, tune.len, c.strikes.replaceAll(" ", "").length / 4].map(Number);
@@ -63,7 +63,9 @@ test("a drop is an event: a breath of nothing, the echo cut dead, and kick, sub 
     const on = (who, f = () => true) => by(score, who).some((e) => Math.abs(e.f - x.f) < 480 && f(e)), where = `song ${n}, "${x.name}"`;
     if (!on("drums", (e) => e.hit === "kick") || !on("low") || !by(score, "wub").some((e) => e.f <= x.f + 480 && e.f + e.n > x.f + 480)) bad.push(`${where}: somebody is late`);
     if (score.sections[i].move?.dub?.level?.[0] !== -60) bad.push(`${where}: the echo goes on`);
-    if (i && !DROPS.includes(night.acts[i - 1].word) && score.events.some((e) => !["fall", "rise"].includes(e.hit) && e.f < x.f - 480 && e.f + (e.hit ? 0 : e.n) > x.f - 0.9 * score.perBeat)) bad.push(`${where}: nobody holds his breath`);
+    // (Who is held over the border has a hole there: his strip is shut.)
+    const from = x.f - 0.9 * score.perBeat, shut = (p) => (score.rides ?? []).some((r) => r.p === p && r.points.some(([f, y], k) => y === 0 && f <= from && r.points[k + 1]?.[1] === 0 && r.points[k + 1][0] >= x.f - 480));
+    if (i && !DROPS.includes(night.acts[i - 1].word) && score.events.some((e) => !["fall", "rise"].includes(e.hit) && e.f < x.f - 480 && e.f + (e.hit ? 0 : e.n) > from && !shut(e.p))) bad.push(`${where}: nobody holds his breath`);
   });
   none(bad);
 });

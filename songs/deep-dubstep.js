@@ -25,7 +25,7 @@ export const CHARACTERS = {
   // One stands with closed eyes. Hands on skins, a flute out of another country, a sub that steps.
   "the meditation": {
     bpm: [139, 141], swing: 0.55, tonics: ["f", "f#", "g"], mode: "phrygian", kit: "dub", way: chords`i:28 | II:4 | i:20`, mouths: ["deep", "yoi"],
-    bed: haze("dark", { level: -14, attack: 1.2, release: 2 }), stab: tonewheels({ level: -11, octave: 3 }), strikes: "--x------------- ---------------- --x-------x-----",
+    bed: haze("dark", { level: -14, attack: 1.2, release: 2 }), stab: tonewheels({ level: -11, octave: 3 }), strikes: "--x------------- ---------------- --x-------x----- ----------------",
     place: { yard: { seconds: 4.2, size: 1.8, dark: 0.5 }, dub: { beats: 3 / 4, again: 0.5, dark: 0.7 } },
     beats: [
       [hits({ kick: "X---------x----- X---------------", snare: "--------X-------", hat: "--x---x---x--xx-" }), hits({ conga: "x--x--x---x----- ------x--x------ x--x-----------x", shaker: "x-o-x-o-x-o-x-o-" }), notes`1:3/2 1:1/2 -:1 5:1 | 1:3 -:1 | 1:3/2 1:1/2 -:1 3:1 | 4:2 3:1 1:1 | 1:3 -:1`],
@@ -42,7 +42,7 @@ export const CHARACTERS = {
   // Almost nothing is there. A snare like a tree that is hit, and a hole one falls into.
   "the goat": {
     bpm: [139, 140], tonics: ["e", "f", "f#"], mode: "minor", kit: "heavy", way: chords`i:44`, mouths: ["hollow", "growl"],
-    bed: haze("air", { level: -15, attack: 1.5, release: 2 }), stab: stab("brass", { level: -13, octave: 3 }), strikes: "---------------- ------------x--- ---------------- ---------------- --x-------------",
+    bed: haze("air", { level: -15, attack: 1.5, release: 2 }), stab: stab("brass", { level: -13, octave: 3 }), strikes: "---------------- ------------x--- ---------------- ---------------- --x------------- ---------------- ---------------- ------x---------",
     place: { yard: { seconds: 2.6, size: 1.2, dark: 0.35 }, dub: { beats: 1, again: 0.42, dark: 0.75 } },
     beats: [
       [hits({ kick: "X--------------- X--x------------", snare: "--------X-------" }), hits({ tek: "------x--------- --------------x- ----------------" }), notes`1:6 -:2 | 1:3 5:1 | 1:5 -:3 | 7:3/2 5:1/2 -:2`],
@@ -59,7 +59,7 @@ export const CHARACTERS = {
   // A night bus in the rain: two steps with a stroke missing, a voice that was somebody's once.
   "the night bus": {
     bpm: [134, 138], swing: 0.6, tonics: ["f#", "g", "g#"], mode: "minor", kit: "dusty", way: chords`i7:20 | VI7:8 | iv7:16`, mouths: ["water", "wub"],
-    bed: haze("warm", { level: -12, attack: 1.4, release: 2.4 }), stab: epiano({ level: -9, octave: 3, tremolo: 0.7 }), strikes: "------x--------- ---------------- --------------x-", rains: true,
+    bed: haze("warm", { level: -12, attack: 1.4, release: 2.4 }), stab: epiano({ level: -9, octave: 3, tremolo: 0.7 }), strikes: "------x--------- ---------------- --------------x- ----------------", rains: true,
     place: { yard: { seconds: 5.5, size: 2.2, dark: 0.6 }, dub: { beats: 3 / 4, again: 0.55, dark: 0.75 } },
     beats: [
       [hits({ kick: "X---------x----- X--x------x-----", snare: "----x-------X---", hat: "x-xx-xx-x-x--xx-", rim: "------x------x--" }), hits({ tek: "-------x---x---- ---x-----------x --------x-------", claps: "----o------- ----" }), notes`1:3/2 -:1/2 5:2 | 1:3 -:1 | 1:3/2 -:1/2 3:1 4:1 | 6:1 5:3 | 1:4`],
@@ -127,7 +127,7 @@ export const CHARACTERS = {
   // A church after everybody has gone. What stands there is large and does not mind one.
   "the crypt": {
     bpm: [140, 141], tonics: ["f", "f#", "g"], mode: "harmonic", kit: "hall", way: chords`i:20 | VI:12 | i:12`, mouths: ["growl", "metal"],
-    bed: choir({ level: -13, octave: 3, singers: 3, vowel: "o" }), stab: bell("dark", { level: -10, octave: 4 }), strikes: "x--------------- ---------------- ---------------- ------------x--- ----------------",
+    bed: choir({ level: -13, octave: 3, singers: 3, vowel: "o" }), stab: bell("dark", { level: -10, octave: 4 }), strikes: "x--------------- ---------------- ---------------- ------------x---",
     place: { yard: { seconds: 8, size: 2.8, dark: 0.45 }, dub: { beats: 3 / 2, again: 0.4, dark: 0.7 } },
     beats: [
       [hits({ kick: "X--------------- X---------x-----", snare: "--------X-------", hat: "----x-------x---" }), hits({ frame: "x--------------- ---------------- ------x---------", tek: "----------x---x-" }), notes`1:7 5:1 | 1:4 | 4:3 3:1 | 1:4`],
@@ -136,7 +136,7 @@ export const CHARACTERS = {
     ],
     ways: ["word:12 floor:31 hole:11 wide:33 drown:9", "echo:9 floor:37 rain:8 turned:27 stop:2 drown:11", "pressure:13 wide:29 word:11 floor:34 smoke:9"],
     voices: [
-      { tune: [voice("ah", { choir: true, level: -7, octave: 4, singers: 2 }), notes`5:4 | 6:2 5:2 | 3:4 | -:4 | 2:3 1:1 | 1:4 | -:4`], says: "1:21opens*1/4 -:1 1:15sinks*1" },
+      { tune: [voice("ah", { choir: true, level: -7, octave: 4, singers: 2 }), notes`5:4 | 6:2 5:2 | 3:4 | -:4 | 2:3 1:1 | 1:4 | -:4`], says: "1:21opens*1/4 -:1 5:6tears*1/2 1:9sinks*1" },
       { tune: [organ("principal", { level: -9, octave: 4 }), notes`1:2 3:2 | 5:4 | 4:2 3:2 | 1:4 | -:4 | -:4`], says: "1:10tears*1/2 1:16breathes*1/2 5:11leans*1/2" },
       { tune: [strings("viola", { players: 4, level: -7, octave: 4 }), notes`5:7 4:1 | 3:4 | 2:3 1:1 | -:4`], says: "1:7waits*1/2 5:5shivers*1 1:25opens*1/2" },
     ],
@@ -144,7 +144,7 @@ export const CHARACTERS = {
   // Many bows and a grievance. A drum on every beat of a march nobody has ordered.
   "the refusal": {
     bpm: [139, 141], swing: 0.54, tonics: ["g", "g#", "a"], mode: "minor", kit: "heavy", way: chords`i:16 | VI:8 | iv:12`, mouths: ["horn", "yoi"],
-    bed: strings("cello", { players: 4, level: -12, octave: 3 }), stab: strings("violin", { players: 4, level: -10, octave: 4 }), strikes: "x--x--x--------- ---------------- ---------------- x--x------------ ---------------- ---------------- ----------------",
+    bed: strings("cello", { players: 4, level: -12, octave: 3 }), stab: strings("violin", { players: 4, level: -10, octave: 4 }), strikes: "x--x--x--------- ---------------- ---------------- x--x------------ ---------------- ---------------- ---------------- ----------------",
     place: { yard: { seconds: 3, size: 1.5, dark: 0.3 }, dub: { beats: 3 / 4, again: 0.45, dark: 0.6 } },
     beats: [
       [hits({ kick: "X-----x---x----- X-----x---------", snare: "--------X-------", tom: "---------------- ------------x-x-" }), hits({ davul: "X---x---X---x---", conga: "--x--x--x-x--x-- ------x---x--x-- x-x-----------x-" }), notes`1:1 1:1 1:1 1:1 | 1:1 1:1 5:1 4:1 | 3:1 3:1 3:1 3:1 | 4:2 5:2 | 1:4`],
@@ -161,7 +161,7 @@ export const CHARACTERS = {
   // Under water something looks for something. Once in seven bars it gets an answer.
   "the sounding": {
     bpm: [136, 140], tonics: ["e", "f", "f#"], mode: "dorian", kit: "wide", way: chords`i9:36 | iv7:20`, mouths: ["water", "deep"],
-    bed: haze("glass", { level: -14, octave: 4, attack: 2, release: 3 }), stab: vibraphone({ level: -8, octave: 5 }), strikes: "x--------------- ---------------- ---------------- ---------------- ---------------- ---------------- --------------x-",
+    bed: haze("glass", { level: -14, octave: 4, attack: 2, release: 3 }), stab: vibraphone({ level: -8, octave: 5 }), strikes: "x--------------- ---------------- ---------------- ---------------- ---------------- ---------------- --------------x- ---------------- ----------------",
     place: { yard: { seconds: 9.5, size: 3, dark: 0.55 }, dub: { beats: 7 / 4, again: 0.6, dark: 0.75 } },
     beats: [
       [hits({ kick: "X---------------", snare: "--------X-------", hat: "--------------x- ----------------" }), hits({ tek: "-----x---------- ---------------- ----------x-----", shaker: "o-------o-------" }), notes`1:10 -:2 | 5:6 -:2 | 4:3 1:5`],
@@ -195,7 +195,7 @@ export const CHARACTERS = {
   // The last train: warm chords, somebody at an electric piano, a sub that walks home.
   "the last train": {
     bpm: [138, 141], swing: 0.58, tonics: ["f", "g", "a"], mode: "dorian", kit: "tight", way: chords`i9:12 | IV7:8 | i9:8 | v7:8`, mouths: ["wub", "colour"],
-    bed: epiano({ level: -11, octave: 3, tremolo: 0.6 }), stab: haze("strings", { level: -14, octave: 4, attack: 0.02, release: 0.5 }), strikes: "--x---x--------- ----------x----- --x-------------",
+    bed: epiano({ level: -11, octave: 3, tremolo: 0.6 }), stab: haze("strings", { level: -14, octave: 4, attack: 0.02, release: 0.5 }), strikes: "--x---x--------- ----------x----- --x------------- ----------------",
     place: { yard: { seconds: 3.4, size: 1.3, dark: 0.4 }, dub: { beats: 3 / 4, again: 0.5, dark: 0.55 } },
     beats: [
       [hits({ kick: "X------x--x----- X---------x---x-", snare: "--------X-------", hat: "x-xxx-xxx-xxx-xx", ghost: "---o--o------o--" }), hits({ conga: "x--x-----x-x---- ---x--x-----x--- x---------x--x--", shaker: "x-x-x-x-x-x-x-x-" }), notes`1:2 5:1 7:1 | 1:2 -:2 | 4:2 5:1 4:1 | 3:2 1:2 | 1:3 -:1`],
@@ -212,7 +212,7 @@ export const CHARACTERS = {
   // Something very heavy turns over in its sleep. It has been there longer than the town.
   "the leviathan": {
     bpm: [136, 139], tonics: ["e", "f", "f#"], mode: "minor", kit: "steel", way: chords`i:36 | iv:8`, mouths: ["deep", "grind"],
-    bed: monks({ level: -13, octave: 2, singers: 2 }), stab: bell("glass", { level: -13, octave: 5 }), strikes: "---------------- ---------------- ------x--------- ---------------- ---------------- ---------------- x---------------",
+    bed: monks({ level: -13, octave: 2, singers: 2 }), stab: bell("glass", { level: -13, octave: 5 }), strikes: "---------------- ---------------- ------x--------- ---------------- ---------------- ---------------- x--------------- ---------------- ----------------",
     place: { yard: { seconds: 6.5, size: 3.4, dark: 0.7 }, dub: { beats: 2, again: 0.45, dark: 0.8 } },
     beats: [
       [hits({ kick: "X--------------- ---------------- X------x--------", snare: "--------X-------" }), hits({ davul: "X--------------- ----------x-----", frame: "------x--------- ----------------" }), notes`1:8 | -:4 | 1:6 5:2 | 4:4 | 1:4`],
@@ -221,8 +221,8 @@ export const CHARACTERS = {
     ],
     ways: ["pressure:15 floor:41 hole:9 turned:32 drown:9", "rain:11 floor:35 under:10 floor:37 stop:3 smoke:7", "hands:12 turned:37 hole:12 wide:35 smoke:10"],
     voices: [
-      { tune: [trombone({ level: -7, octave: 2 }), notes`1:7 -:1 | -:4 | 3:4 | 1:8 | -:8`], says: "1:31opens*1/4 5:10sinks*1/2" },
-      { tune: [cello({ level: -5, octave: 3 }), notes`5:4 | 4:8 | 1:8 | -:8 | -:4`], says: "1:26leans*1/4 1:15tears*1/2" },
+      { tune: [trombone({ level: -7, octave: 2 }), notes`1:7 -:1 | -:4 | 3:4 | 1:8 | -:8`], says: "1:24opens*1/4 5:7sinks*1/2 1:10leans*1/4" },
+      { tune: [cello({ level: -5, octave: 3 }), notes`5:4 | 4:8 | 1:8 | -:8 | -:4`], says: "1:26leans*1/4 5:6tears*1/2 1:9sinks*1/2" },
       { tune: [voice("oh", { choir: true, level: -7, octave: 3, singers: 2 }), notes`1:8 | 3:4 | 2:2 1:6 | -:12`], says: "1:12waits*1/4 1:7shivers*1/4 1:22breathes*1/4" },
     ],
   },
@@ -264,7 +264,7 @@ export default function deepDubstep(rand) {
     all.lay("drums", more.steps ? drummer.without("kick").and(hits({ kick: "X---X---X---X---" }).loop(drummer.len)) : drummer, a, b).lay("low", low, a, b);
     // (His cymbal, and once in a while a bar in which nobody strikes anything and only the floor is there.)
     all.who.set("drums", all.line("drums").and(crash.events.map((e) => ({ ...e, at: e.at.plus(BAR * a) }))));
-    for (let k = a + 11 + first; k < b - 4; k += 11 + second) all.hush("drums", BAR * k + 2, BAR * k + 6);
+    for (let k = a + 11 + first; k < b - 4; k += 11 + second) all.hush("drums", BAR * k, BAR * (k + 1));
     all.lay("hands", hands, a + first, b + (long > 25 ? 3 : 0)).lay("stab", thrown(a + second, b + 2), a + second, b + 2);
     // Its last word goes on into whatever comes.
     all.lay("wub", said.take(BAR * (long + 2)), a, Math.min(b + 2, all.long));
