@@ -1,6 +1,6 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { Clock, HOLE, Half, KNOBS, Svf, asks, bent, blep, chosen, clamp, hz, keep, leans, on, player, saw, sine, soft } from "./dsp.js";
+import { Clock, HOLE, Half, KNOBS, Svf, asks, bent, blep, chosen, clamp, db, glides, hz, keep, leans, on, player, saw, sine, soft, warmth } from "./dsp.js";
 
 /** How far over its pitch a loud 808 begins: some 20 cents. */
 const SIGH = 0.012;
@@ -107,8 +107,10 @@ class Throat {
     this.vowel = [new Svf(rate), new Svf(rate)]; this.shut = [new Svf(rate), new Svf(rate)];
     this.chest = new Svf(rate, 600, 0.6); this.floor = new Svf(rate, 105);
     this.p = 0.13 * k; this.q = 0.37 + 0.2 * k; this.r = 0.71 - 0.3 * k; this.m = 0; this.back = 0;
-    this.tune = 2 ** (((k ? 1 : -1) * w.apart) / 2400);
+    this.times = 1 << w.octave; this.stand();
   }
+  /** How far this side is out of tune. */
+  stand() { this.tune = 2 ** (((this.k ? 1 : -1) * this.w.apart) / 2400); }
   shape(mouth, hot, grit) {
     const { w } = this;
     this.drive = w.drive * 2 ** (1.3 * grit); this.fold = clamp(w.fold + 0.4 * grit, 0, 1);
@@ -125,7 +127,7 @@ class Throat {
   }
   run(f) {
     const { w } = this;
-    const step = (f * this.tune * (1 << w.octave)) / this.over;
+    const step = (f * this.tune * this.times) / this.over;
     let [x, y, body] = [0, 0, 0];
     for (let k = 0; k < 2; k++) {
       this.m = on(this.m, step * w.ratio); this.p = on(this.p, step);
@@ -154,11 +156,55 @@ const GOES = {
   blink: (x) => (x < 0.5 ? 1 : 0.06), bite: (x) => Math.exp(-x * 6),
 };
 
+/** What a kind of wobble is made louder by, dB, so that all are as loud. */
+const TRIMS = { deep: 1.7, pluck: 1.9, growl: 0.7, bark: -0.6, colour: -1.6 };
+/**
+ * A wobble that turns from one kind into another: `is` is what it is made of now, and `stands(1.5)` puts it half way between the second
+ * and the third. What are Hz and times go evenly by octaves. (It stays in the octave of the first.)
+ */
+class Becoming {
+  constructor(names) {
+    this.all = names.map((name) => chosen(WUBS, name, "wobble")); this.trims = names.map((name) => TRIMS[name] ?? 0);
+    this.is = structuredClone(this.all[0]); this.at = 0; this.gain = 1;
+  }
+  stands(x) {
+    const { all, is, trims } = this, i = Math.min(all.length - 2, Math.max(0, x | 0)), part = clamp(x - i, 0, 1), a = all[i], b = all[i + 1];
+    const even = (p, q) => p + (q - p) * part, high = (p, q) => p * (q / p) ** part;
+    for (const k of ["fm", "ratio", "back", "res", "drive", "fold", "talk", "ring", "apart", "open"]) is[k] = even(a[k], b[k]);
+    for (let j = 0; j < 2; j++) {
+      is.push[j] = even(a.push[j], b.push[j]); is.cut[j] = high(a.cut[j], b.cut[j]); is.shut[j] = high(a.shut[j], b.shut[j]);
+      for (let k = 0; k < 2; k++) is.vowel[j][k] = high(a.vowel[j][k], b.vowel[j][k]);
+    }
+    this.at = x; this.gain = db(even(trims[i], trims[i + 1]) - trims[0]);
+  }
+}
+
+/** The slowest and the fastest a mouth turns, times a beat, and how far a note glides from where it is written (semitones). */
+const [SLOWEST, FASTEST, FAR] = [1 / 16, 12, 24];
+/**
+ * How often a mouth has turned `x` of the way through a gesture of rates, in turns a beat times that way: summed exactly, so that who
+ * comes in the middle finds it where it would be. A `rate` goes evenly by octaves from point to point, a `ratio` stands on each for its share.
+ */
+function turned(points, holds, x) {
+  const many = holds ? points.length : points.length - 1, wide = 1 / Math.max(1, many);
+  if (x < 0) return x * points[0];
+  let sum = Math.max(0, x - 1) * points.at(-1);
+  for (let i = 0; i < Math.max(1, many) && x > i * wide; i++) {
+    const a = points[i], b = holds ? a : points[i + 1] ?? a, r = Math.log(b / a), part = Math.min(1, (x - i * wide) / wide);
+    sum += a * wide * (Math.abs(r) < 1e-9 ? part : Math.expm1(r * part) / r);
+  }
+  return sum;
+}
+
 /** What a wobble can be asked for. */
 const CAN = {
   open: "how far its mouth opens, over what its turns do",
   grit: "how hard it is torn",
   turn: "how fast its mouth goes: nearly three times as fast at 1, a third at -1",
+  rate: "how often its mouth turns a beat, 1/16 to 12, gliding from point to point",
+  ratio: "the same, standing on each point for its share of the way",
+  glide: "semitones off its note, two octaves at most",
+  into: "which of its kinds it is: 0 the first, 1 the next, and all that lies between",
   tone: Object.keys(GOES),
 };
 
@@ -166,10 +212,15 @@ const CAN = {
  * The wobble. `*3` on a note is three turns of its mouth a beat; without one it
  * opens once and closes. `goes` is how: `round`, `fall`, `rise`, `blink`, `bite`
  * (a note's `tone` says it for that note). Its sub is a sine of its own.
+ *
+ *   notes`1:80`.how({ rate: [4, 1 / 16, 4], glide: [0, -12, 0], into: [0, 1] })
+ *
+ * A mouth that is given a `rate` or a `ratio` (turns a beat, over the whole of the gesture) never begins anew: a note slid into goes on with it.
+ * `into` are the kinds it can turn into: `wobble("deep", { into: ["yoi", "tear"] })`.
  */
-export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = {}) => player((time) => {
+export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ...strip } = {}) => player((time) => {
   const { rate } = time, clock = new Clock(time);
-  const w = chosen(WUBS, kind, "wobble"), usual = chosen(GOES, goes, "way for a mouth");
+  const becomes = [into].flat().length ? new Becoming([kind, ...[into].flat()]) : null, w = becomes?.is ?? chosen(WUBS, kind, "wobble"), usual = chosen(GOES, goes, "way for a mouth");
   const sides = [new Throat(rate, w, 0), new Throat(rate, w, 1)];
   const low = { turns: 0, amp: 0 };
   const wide = new Svf(rate, 170);
@@ -178,28 +229,54 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
   let start = 0, first = 0;
   const slide = keep(0.022, rate);
   const seen = { pitch: 0, mouth: 0 };
+  // The note that sounds, as it was before anybody came in the middle of it; how much of it is over; how far it is off its pitch (times).
+  let [now, gone, whole, lift, lifts] = [null, 0, 1, 1, 1];
+  /** Where each mouth stands as its note begins, for those that go on: by the note. */
+  const begins = new Map(), rated = (e) => e.how?.rate ?? e.how?.ratio;
+  /** How often the mouth has turned at a beat, in a note. */
+  const turnsAt = (e, beat) => {
+    const first = clock.at(e.f).beat, base = begins.get(e) ?? 0, g = rated(e);
+    if (!g) return base + (beat - first) * (e.wob ?? 0);
+    const long = (clock.at(e.f + e.n).beat - first) / (g.to - g.from), holds = !e.how.rate;
+    return base + long * (turned(g.points, holds, g.from + (beat - first) / long) - turned(g.points, holds, g.from));
+  };
   return {
     seen,
+    ready(events) {
+      const within = (e, name, low, high, what) => { for (const x of e.how?.[name]?.points ?? []) if (!(x >= low && x <= high)) throw new RangeError(`a wobble's ${name} is ${what}, ${low} to ${high}, not ${x}`); };
+      events.forEach((e, i) => {
+        within(e, "rate", SLOWEST, FASTEST, "turns a beat"); within(e, "ratio", SLOWEST, FASTEST, "turns a beat"); within(e, "glide", -FAR, FAR, "semitones");
+        within(e, "into", 0, becomes ? becomes.all.length - 1 : 0, "which of its kinds");
+        const last = events[i - 1];
+        if (last?.slide && e.f - last.f - last.n <= HOLE * rate && (rated(e) || rated(last))) begins.set(e, turnsAt(last, clock.at(e.f).beat) % 1);
+      });
+    },
     note(e) {
       to = hz(e.midi);
-      if (!tied || left < -HOLE * rate) { f = to; }
+      if (!tied || left < -HOLE * rate) { f = to; lift = glides(e.how?.glide, 0); }
       t = 0;
       [left, long, vel, wob, hot, bend, tied] = [e.n, e.n, e.hard ? Math.min(1, e.vel * 1.1) : e.vel, e.wob ?? 0, e.heat, e.bend ?? 0, !!e.slide];
       way = GOES[e.tone] ?? usual; how = e.how ?? {}; ahead = 0;
       start = e.f ?? 0; first = clock.at(e.began ?? start).beat;
       seen.pitch = e.midi;
+      now = e.whole ?? e;
+      [gone, whole] = now.through ? [start - now.f, now.n] : [0, long];
     },
     run(L, R, from, end) {
       if (left <= 0 && amp < 1e-4) { seen.mouth = 0; return; }
       for (let i = from; i < end; i++) {
-        const s = t / rate;
+        const s = (t + gone) / rate;
         if (!(t & 15)) {
-          const x = t / long, open = asks(how.open, x);
+          const x = t / long, own = rated(now), goes = own || begins.has(now), open = asks(how.open, x);
           const beat = clock.at(start + t).beat;
-          if (how.turn) ahead += (clock.at(start + t + 16).beat - beat) * wob * (2 ** (1.4 * asks(how.turn, x)) - 1);
-          const turn = (beat - first) * wob + ahead;
-          mouth = wob ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (long / rate) * 0.5));
+          if (how.turn && own) ahead += (turnsAt(now, clock.at(start + t + 16).beat) - turnsAt(now, beat)) * (2 ** (1.4 * asks(how.turn, x)) - 1);
+          else if (how.turn) ahead += (clock.at(start + t + 16).beat - beat) * wob * (2 ** (1.4 * asks(how.turn, x)) - 1);
+          const turn = (goes ? turnsAt(now, beat) : (beat - first) * wob) + ahead;
+          mouth = wob || own ? way(turn - Math.floor(turn)) : Math.min(1, s / 0.03) * Math.exp(-Math.max(0, s - 0.05) / Math.max(0.08, (whole / rate) * 0.5));
           eased += (mouth + open * (open > 0 ? 0.6 * (1 - mouth) : 0.8 * mouth) - eased) * 0.13;
+          if (now.heats) hot = warmth(now, start + t);
+          lifts = glides(how.glide, x);
+          if (becomes && (how.into || becomes.at)) { becomes.stands(asks(how.into, x)); for (const side of sides) side.stand(); }
           for (const side of sides) side.shape(eased, hot, asks(how.grit, x));
           seen.mouth = eased;
         }
@@ -207,8 +284,9 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
         const want = left-- > 0 ? vel : 0;
         amp += (want - amp) * (want > amp ? 0.012 : 0.007);
         f = to + (f - to) * slide;
-        const g = f * bent(bend, t / long, 0.15, 0.75);
-        const l = sides[0].run(g) * amp, r = sides[1].run(g) * amp;
+        if (lift !== lifts) lift = Math.abs(lift - lifts) < 1e-9 ? lifts : lift + (lifts - lift) * 0.02;
+        const g = f * bent(bend, (t + gone) / whole, 0.15, 0.75) * lift, loud = becomes ? amp * becomes.gain : amp;
+        const l = sides[0].run(g) * loud, r = sides[1].run(g) * loud;
         // (The two sides differ over 170 Hz only: under that a floor is in mono.)
         wide.run((l - r) * 0.5);
         const mid = (l + r) * 0.5, apart = wide.high * 0.72;
@@ -219,8 +297,10 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
       }
     },
   };
-}, { octave: 1, level: -7, trim: { deep: 1.7, pluck: 1.9, growl: 0.7, bark: -0.6, colour: -1.6 }[kind] ?? 0, room: -30, duck: 0.55, ...strip }, CAN);
+}, { octave: 1, level: -7, trim: TRIMS[kind] ?? 0, room: -30, duck: 0.55, ...strip }, CAN);
 
+/** What a reese can be asked for. */
+const REESE = { ...KNOBS.held, glide: CAN.glide };
 /** Three saws that beat against each other under a slow filter. */
 export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...strip } = {}) => player(({ rate }) => {
   const filters = [0, 1].map(() => [new Svf(rate), new Svf(rate)]);
@@ -229,13 +309,14 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
   const ph = Float64Array.from([0, 0.33, 0.66, 0.2, 0.8]);
   const tune = [1, 1 + detune, 1 - detune, 1 + detune * 0.45, 1 - detune * 0.6], apart = Float64Array.from(tune);
   const slide = keep(0.035, rate);
-  let until = 0;
+  let until = 0, now = null, lift = 1, lifts = 1;
   const seen = { pitch: 0 };
   return {
     seen,
     note(e) {
       to = hz(e.midi);
-      if (!tied || e.f > until + HOLE * rate) f = to;
+      now = e.whole ?? e;
+      if (!tied || e.f > until + HOLE * rate) { f = to; lift = glides(e.how?.glide, 0); }
       until = e.f + e.n;
       // (Its filters move by the song's clock, wherever the song was begun.)
       t = e.f;
@@ -245,6 +326,8 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       if (left <= 0 && amp < 1e-4) return;
       for (let i = from; i < end; i++, t++) {
         if (!(t & 31)) {
+          if (now.heats) hot = warmth(now, t);
+          lifts = glides(how.glide, 1 - left / long);
           const at = 1 - left / long, wide = 2 ** (1.5 * leans(how.rock, at)), x = open * (0.35 + hot) * (1 + 0.55 * sine((t / rate) * 0.31)) * 2 ** (1.5 * leans(how.bright, at));
           loud = 2 ** (0.8 * leans(how.force, at));
           // (Further apart they beat faster.)
@@ -253,14 +336,15 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
           notch.forEach((n, k) => n.set(420 * 3 ** (0.5 + 0.5 * sine((t / rate) * 0.17 + 0.3 * k)), 0.9));
         }
         f = to + (f - to) * slide;
-        const want = left-- > 0 ? vel : 0;
+        if (lift !== lifts) lift = Math.abs(lift - lifts) < 1e-9 ? lifts : lift + (lifts - lift) * 0.02;
+        const g = f * lift, want = left-- > 0 ? vel : 0;
         amp += (want - amp) * (want > amp ? 0.01 : 0.004);
         let [l, r] = [0, 0];
         for (let k = 0; k < 5; k++) {
-          const step = (f * apart[k]) / rate, x = saw((ph[k] = on(ph[k], step)), step);
+          const step = (g * apart[k]) / rate, x = saw((ph[k] = on(ph[k], step)), step);
           if (k !== 2 && k !== 4) l += x; if (k !== 1 && k !== 3) r += x;
         }
-        s = on(s, f / rate);
+        s = on(s, g / rate);
         const [a, b] = filters;
         l = soft(a[1].run(a[0].run(l * 0.55)) * drive); r = soft(b[1].run(b[0].run(r * 0.55)) * drive);
         notch[0].run(l); notch[1].run(r); l -= notch[0].band * 0.75; r -= notch[1].band * 0.75;
@@ -270,4 +354,4 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       }
     },
   };
-}, { octave: 1, level: -9, duck: 0.4, ...strip }, KNOBS.held);
+}, { octave: 1, level: -9, duck: 0.4, ...strip }, REESE);

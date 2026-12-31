@@ -92,15 +92,31 @@ class Near {
 const TRACE = 15, THIN = 8;
 const WIDE = TRACE * (BLOCK / THIN);
 
+/** How loud a strip is where lines ran through sections, as `[frame, times]` one after another: as it is before them, and again with the next note after. */
+function ridden(rides, events, rate) {
+  if (!rides.length) return null;
+  const out = [[0, 1]], step = Math.round(0.003 * rate), put = (f, g) => { const [was] = out.at(-1); out.push([Math.max(f, was + 1), g]); };
+  rides.sort((a, b) => a.points[0][0] - b.points[0][0]).forEach(({ points, ends }, i, all) => {
+    put(points[0][0] - step, out.at(-1)[1]);
+    for (const [f, g] of points) put(f, g);
+    // (What still rings of the last note rings as loud as it was.)
+    const next = events.find((e) => e.f >= ends - step)?.f;
+    if (next !== undefined && next !== all[i + 1]?.points[0][0]) { put(next - step, out.at(-1)[1]); put(next, 1); }
+  });
+  return out;
+}
+
 /** One player at the desk: his instrument, what he has yet to play, and how his strip stands. */
 class Strip {
-  constructor(name, p, of, { rate, bpm, clock, events, sections }, desk) {
+  constructor(name, p, of, { rate, bpm, clock, events, sections, rides = [] }, desk) {
     Object.assign(this, { name, p, of, perBeat: (60 / bpm) * rate, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: 1, until: 0, quiet: 1e9 });
     const gain = db(of.level + of.trim), filters = (f) => [new Svf(rate, f), new Svf(rate, f)];
     this.left = gain * Math.min(1, 1 - of.pan); this.right = gain * Math.min(1, 1 + of.pan);
     this.sends = desk.sends(name, of); this.faders = desk.faders(name, of);
     this.cuts = of.cut > 20 ? filters(of.cut) : null; this.lids = filters(1000);
     this.sweeps = sections.filter((s) => name in s.sweep).map((s) => ({ f: s.f, n: s.n, of: s.sweep[name] }));
+    // A line held through sections goes with their heat, and is still in their gaps.
+    this.ride = ridden(rides.filter((x) => x.p === p), this.events, rate); this.rode = 0;
     // Who gives way only under a corner: how much of that, what he has there, and whom he hears (from whoever has the desk).
     const low = of.drums ? null : yields(of.duck);
     this.by = low?.by; this.much = low?.much ?? 0; this.corner = low ? 1 - Math.exp((-2 * Math.PI * low.under) / rate) : 0; this.lowL = this.lowR = 0; this.near = null;
@@ -138,7 +154,7 @@ class Strip {
     }
     for (const e of held) {
       if (e.tape) this.strike(e, at - e.f);
-      else this.strike({ ...part(e, (at - e.f) / e.n, 1), n: e.f + e.n - at, f: at, began: e.f });
+      else this.strike({ ...part(e, (at - e.f) / e.n, 1), n: e.f + e.n - at, f: at, began: e.f, whole: e });
     }
   }
 
@@ -157,9 +173,22 @@ class Strip {
       from = to;
     }
     if (from < BLOCK) inst.run(L, R, from, BLOCK);
+    if (this.ride) this.rides(L, R, begin);
     this.shut(L, R, begin);
     if (this.of.press) this.press(L, R, this.of.press);
     return true;
+  }
+
+  /** As loud as the line that runs through is there: straight from point to point, by the frame. */
+  rides(L, R, begin) {
+    const { ride } = this;
+    while (this.rode && ride[this.rode][0] > begin) this.rode--;
+    for (let i = 0; i < BLOCK; i++) {
+      const f = begin + i;
+      while (ride[this.rode + 1]?.[0] <= f) this.rode++;
+      const [a, g] = ride[this.rode], next = ride[this.rode + 1], k = f <= a || !next ? g : g + ((next[1] - g) * (f - a)) / (next[0] - a);
+      if (k !== 1) { L[i] *= k; R[i] *= k; }
+    }
   }
 
   /** The strip's lid: how far it is open where a section moves it. */

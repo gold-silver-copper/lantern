@@ -17,7 +17,8 @@ const TAUGHT = Object.fromEntries(Object.entries(PLAYERS).filter(([name]) => !["
   .filter(([, { can }], i, all) => can && all.findIndex(([, other]) => other.can === can) === i));
 const GENRES = SONGS.map((x) => x.file);
 const one = (x, line, more = {}) => perform(song({ bpm: 120, players: { x } }, function* () { yield { bars: 2, x: line, ...more }; }));
-const gestures = ({ can }) => Object.keys(can).filter((name) => name !== "tone");
+/** What goes from -1 to 1 and is nothing at nought. (A rate is in turns a beat, and a kind is one of some: they have laws of their own, in long.test.js.) */
+const gestures = ({ can }) => Object.keys(can).filter((name) => !["tone", "rate", "ratio", "into"].includes(name));
 
 test("nobody is asked for what he does not say he can do", () => {
   assert.throws(() => one(violin(), notes`1:4`.how({ open: [1] })), /x cannot be asked for "open" \(there is force, bright, rock\)/);
