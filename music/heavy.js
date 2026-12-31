@@ -165,6 +165,17 @@ export function pedal(way, key, { meter = 4, least: few = 5, most: many = 13, lo
   return notes(words.join(" "));
 }
 
+/** By how many bars each scene of a song is longer or shorter than is written: of each scene's `may` one, so that all of them together are about as long as they were. */
+export function uneven(rand, all) {
+  let more = 0;
+  return all.map((may) => {
+    // (Whoever has taken his time makes it good.)
+    const own = rand.shuffle(may).toSorted((a, b) => (more > 4 ? a - b : more < -2 ? b - a : 0))[0];
+    more += own;
+    return own;
+  });
+}
+
 /** Where one screams in eight bars: `s` a short word, `l` most of a bar, `L` most of two; and seldom. */
 const SELDOM = ["- | - | - | s l | L | - | -", "- | - | L | - | - | L"];
 const CRIES = [

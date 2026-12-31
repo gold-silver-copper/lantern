@@ -5,13 +5,13 @@
 // All else is a matter of character: how fast, on what drums, through which amps, what the other
 // guitar does, who stands over it, how it begins and how it goes. There are twelve, and twelve songs in a row are twelve bands;
 // and each has three nights, on which it plays another beat, another way, and with another in front.
-import { song, chords, hits, join, stack, rest } from "../music/index.js";
-import { feet, follows, gutted, sour } from "../music/heavy.js";
+import { song, chords, hits, join, stack, rest, through } from "../music/index.js";
+import { feet, follows, gutted, pedal, sour, uneven } from "../music/heavy.js";
 import { echo, room } from "../music/desk.js";
 import { turns } from "../music/random.js";
 import { saysFirst } from "../music/words.js";
 import { TURNS, body, choked, drummed, lives, nods, parted, played, settled, standing } from "../music/thall.js";
-import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, strings, sub808, sweeps, tubular, vibraphone, voice } from "../players/index.js";
+import { bass, bell, cello, choir, clean, contrabass, drone, drums, guitar, haze, horn, monks, scream, strings, sub808, sweeps, tubular, vibraphone, voice } from "../players/index.js";
 
 /** Where a snare may be that one nods to: once a bar, or twice. */
 const HALF = "--------X-------", BACK = "----X-------X---";
@@ -312,7 +312,17 @@ const PLACES = {
   "the siege": { room: { seconds: 4.2, size: 1.5 }, endless: { seconds: 12, size: 3.3, dark: 0.5 }, far: -1 },
   "the small room": { room: { seconds: 0.9, size: 0.6, dark: 0.4 }, endless: { seconds: 1.1, size: 0.5 }, far: -10 },
 };
-const STAGE = ["drums", "riff", "wall", "bass", "sub", "far", "lead", "bed", "keys", "mouth", "air"];
+/**
+ * What lies under it all and does not move with the riff: one note for five bars and more, over the borders of scenes, while the riff is chopped to pieces over it.
+ * Where it is dry there is no pad: there an amp howls by itself, twice.
+ */
+const UNDER = {
+  "the colossus": haze("dark", { level: -14, octave: 3, attack: 2.5, release: 4 }), "the stampede": guitar("lead", { level: -19, octave: 4 }), "the cathedral": monks({ level: -13, octave: 2, singers: 2 }),
+  "the wheel": contrabass({ level: -13, octave: 2 }), "the storm": strings("cello", { players: 3, level: -14, octave: 3 }), "the pit": guitar("doom", { level: -20, octave: 3 }),
+  "the ruin": strings("viola", { players: 3, level: -15, octave: 3 }), "the clockwork": guitar("lead", { level: -20, octave: 4 }), "the swamp": guitar("fuzz", { level: -19, octave: 3 }),
+  "the choir": drone({ level: -15, octave: 2, open: 420 }), "the siege": monks({ level: -13, octave: 2, singers: 2 }), "the small room": guitar("lead", { level: -20, octave: 4 }),
+};
+const STAGE = ["drums", "riff", "wall", "bass", "sub", "far", "lead", "bed", "keys", "mouth", "air", "under"];
 
 /** Chords a key has near its home; those without a true fifth are left out. */
 const NEAR = ["II", "VI", "iv", "v", "VII", "III"], DEGREE = ["i", "ii", "iii", "iv", "v", "vi", "vii"];
@@ -462,13 +472,40 @@ export default function thall(rand) {
     off: () => quiet({ name: "far off", bars: 4, heat: 0.3, drums: null, far: echoes[+(after > 0)].at(-1).line, sweep: { bed: [0.7, 0.3], far: [1, 0.5] } }),
     blow: () => { const line = played("0".padEnd(32, "-")); return { bars: 2, over: way(), ...body(line, { second: heavy.second === "drones" ? "doubles" : heavy.second, low: c.low }), drums: stack(feet(line), hits({ crash: "X", china: "X" }, 8)), name: "one blow", heat: 0.95, bed: pads && way(), air: slam }; },
   };
-  const told = form.map((word) => Object.fromEntries(Object.entries({ bars: 4, ...(STEPS.includes(word) ? says(word) : SCENES[word]()) }).filter(([, x]) => x)));
+  const luck = rand.fork("lengths"), plain = form.map((word) => Object.fromEntries(Object.entries({ bars: 4, ...(STEPS.includes(word) ? says(word) : SCENES[word]()) }).filter(([, x]) => x)));
+  // How long each goes on is not what one has counted to: a riff begins once more, or is broken off before it has landed; what is coming, and what stops, stays as it is.
+  const by = uneven(luck, plain.map((s, i) => {
+    const word = form[i];
+    if (s.gap || s.bars < 4 || ["rush", "closes", "fall", "turns", "duel", "blow"].includes(word)) return [0];
+    if (!i) return s.bars > 4 ? [-3, -2, 0] : [0, 1, 2];
+    return word === "seed" ? [0, 2, 3] : s.bars === 4 ? [0, 1, 2] : s.riff ? [-1, 2, 3] : [-3, -2, 1, 2];
+  }));
+  const told = plain.map((s, i) => {
+    const bars = s.bars + by[i], late = 4 * luck.int(1, 3);
+    // (And who sings comes in when he has heard enough of it.)
+    return { ...s, bars, ...(form[i] === "sings" && { lead: join(rest(late), s.lead.loop(4 * bars).skip(late)) }) };
+  });
   const title = `${rand.pick(WHAT)} ${rand.pick(OF)}`, key = `${rand.pick(c.tonics)} ${mode}`;
   const scenes = told.map((s, i) => (c.slow && form[i + 1] === "fall" ? { ...s, bars: s.bars + 1, gap: 4, air: s.air?.lasting(4 * s.bars + 4) } : s));
 
   for (const s of scenes) for (const who of ["bass", "sub"]) if (s[who]) s[who] = settled(s[who], key);
 
-  const cast = { ...USUAL, ...c.players }, place = PLACES[kind], { level, room: wood } = cast.lead;
+  // ---- Under all of that ----
+  const starts = [0];
+  for (const { bars } of scenes) starts.push(starts.at(-1) + bars);
+  const total = starts.at(-1), fall = Math.max(1, form.indexOf("fall")), seeds = form.indexOf("seed"), again = Math.max(fall + 2, form.findLastIndex((word) => ["turns", "duel", "under"].includes(word)));
+  // (It is there a little after the riff, and still there when that has broken; it comes back when nobody thinks of it, and is gone before the end is. A howl is shorter.)
+  const stints = (pads ? [[starts[seeds] + 3, starts[fall] + 3], [starts[fall + 1] + 2, total - 3]] : [[starts[seeds] + 6, starts[seeds] + 21], [starts[again] - 5, starts[again] + 11]]).map(([a, b]) => [a, Math.min(b, total - 1)]).filter(([a, b]) => b - a >= 5);
+  // (Over a riff that stays at home it stays there too.)
+  const grounds = join(scenes.map((s) => (c.go || s.bed ? s.over : chords`i`).loop(4 * s.bars)));
+  let deep = rest(0);
+  for (const [a, b] of stints) if (4 * a >= deep.len) deep = join(deep, rest(4 * a - Number(deep.len)), pedal(grounds.slice(4 * a, 4 * b), key, { low: 1, high: 5 }));
+  const there = scenes.map((_, i) => deep.events.some((e) => e.at < 4 * starts[i + 1] && e.at.plus(e.dur) > 4 * starts[i])), from = there.indexOf(true);
+  // It opens over the whole of the song and not by scenes: from a rumour to something that stands in the room.
+  const under = from < 0 ? null : through(deep.slice(4 * starts[from]).lasting(4 * (total - starts[from])).curve({ bright: [-0.9, -0.5, -0.7, 0.1, 0.6, -0.3] }));
+  scenes.forEach((s, i) => { if (there[i]) { const own = UNDER[kind].level; scenes[i] = { ...s, under, move: { ...s.move, under: { level: [starts[i], starts[i + 1]].map((b) => Math.round(10 * (own - 3 + (6 * b) / total)) / 10) } } }; } });
+
+  const cast = { ...USUAL, under: UNDER[kind], ...c.players }, place = PLACES[kind], { level, room: wood } = cast.lead;
   const moves = (i, who, how) => { scenes[i] = { ...scenes[i], move: { ...scenes[i].move, [who]: { ...scenes[i].move?.[who], ...how } } }; };
   scenes.forEach((s, i) => {
     // Whoever sings comes nearer in his scene: louder, and with less of the room about him.

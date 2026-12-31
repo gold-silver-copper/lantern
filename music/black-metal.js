@@ -10,7 +10,7 @@
 import { best, IN_THREE, RHYTHMS } from "./compose.js";
 import { beneath, harmonise, numbered } from "./counterpoint.js";
 import { grown, unlike } from "./grow.js";
-import { plaint, sour } from "./heavy.js";
+import { plaint, sour, uneven } from "./heavy.js";
 import { Phrase, chordAt, hits, join, noted, onto } from "./phrase.js";
 import { turns } from "./random.js";
 import { forget, lived as wroteDown, ownRules } from "./rules.js";
@@ -410,14 +410,8 @@ const formed = (rand, form) => form.split("/").flatMap((choices, i) => rand.pick
  * into its second time; one that is said twice may be broken off before its end, or begun once more. All of a song is about as long as it was.
  */
 export function stretched(rand, scenes) {
-  let more = 0;
-  return scenes.map(({ word, bars }) => {
-    const by = bars < 4 ? [0] : bars === 4 ? [-1, 1, 2] : bars === 8 ? [0, 1, 2, 3] : ["home", "floor"].includes(word) ? [1, 2, 3] : [-3, -2, 2, 3, 5];
-    // (Whoever has taken his time makes it good.)
-    const own = rand.shuffle(by).toSorted((a, b) => (more > 4 ? a - b : more < -2 ? b - a : 0))[0];
-    more += own;
-    return bars + own;
-  });
+  const by = uneven(rand, scenes.map(({ word, bars }) => (bars < 4 ? [0] : bars === 4 ? [-1, 1, 2] : bars === 8 ? [0, 1, 2, 3] : ["home", "floor"].includes(word) ? [1, 2, 3] : [-3, -2, 2, 3, 5])));
+  return scenes.map(({ bars }, i) => bars + by[i]);
 }
 
 /** Two bars of raw riff that leans on the step over home, the same pushed about, and again. */

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
 import { asked } from "../../players/dsp.js";
 import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
+import { spans } from "../lab/spans.js";
 import { sent } from "../../music/desk.js";
 import { Renderer } from "../../engine/render.js";
 import { random, turns } from "../../music/random.js";
@@ -173,6 +174,21 @@ test("a stop leaves only the trail of the riff, and the stroke after it cuts tha
     heard++;
   }
   assert.ok(heard >= 5, `${heard} songs stop`);
+});
+
+test("under the riff one note lies for many bars, over borders, and scenes are not all of four and eight", () => {
+  const bad = [];
+  let [off, all] = [0, 0];
+  for (let n = 1; n <= MANY; n++) {
+    const made = write(thall, `thall/${n}`), { kind, c } = lived[n - 1], where = `song ${n}, ${kind}`, { spans: long, sections } = spans(made, ["riff", "under"]), score = perform(made);
+    if (!(long[0].bars >= 10)) bad.push(`${where}: at most ${long[0].bars} bars`);
+    const held = score.events.filter((e) => score.players[e.p] === "under");
+    if (held.filter((e) => e.n > 4.9 * 4 * score.perBeat).length < (c.dry ? 2 : 3)) bad.push(`${where}: ${held.length} notes`);
+    if (!held.some((e) => score.sections.some((x) => e.f < x.f - 4800 && e.f + e.n > x.f + 4800))) bad.push(`${where}: it stops at every border`);
+    off += sections.off4; all += sections.total;
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(off > 0.4 * all, `${off} of ${all} scenes begin off the grid`);
 });
 
 test("a song's character goes by its number: neighbours never share one, all are reached, and none is another's band", () => {
