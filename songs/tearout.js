@@ -238,9 +238,10 @@ export default function tearout(rand) {
   const rolls = (L) => { const part = Math.floor(L / 4); return join([["x---", 0.5], ["x-x-", 0.65], ["x", 0.8]].map(([x, loud]) => hits({ snare: x }).loop(part).loud(loud)), hits({ snare: "2" }).loop(L - 3 * part)); };
   /** A fader that is shut till a beat: so somebody comes in where he likes, in the middle of what he has been doing all along. */
   const enters = (L, at, level) => Array.from({ length: 61 }, (_, i) => ((i * L) / 60 < at ? SHUT : level));
+  const quiet = (level) => ({ maw: { level }, bed: { level: k.bed.level - 0.5 }, tune: { level: k.tune.level - 0.5 } });
   const SCENES = {
     // He is asleep, and one hears how large he is.
-    wake: ({ L }) => ({ heat: 0.4, tune: hummed(L, 2, 6), sweep: { maw: [0.3, 0.7] }, move: { maw: { level: [-14, -11] } } }),
+    wake: ({ L }) => ({ heat: 0.4, tune: hummed(L, 2, 6), sweep: { maw: [0.3, 0.7] }, move: quiet([-14.5, -11.5]) }),
     // And the last of it is nothing at all, for him too.
     climb: ({ L }) => ({ heat: 0.72, gap: r.pick(1, 3 / 2, 2), hands: rolls(L), tune: hummed(L, 1).take(L - 4).lasting(L), air: hits({ rise: "x" }, L), sweep: { bed: [0.4, 1], maw: [0.45, 1] } }),
     // It gives way. Hats and chords come when they like.
@@ -249,9 +250,9 @@ export default function tearout(rand) {
     turn: (x) => ({ name: "all at once", heat: 1, drums: feet(x), hands: stack(snares(x.L), hits({ rim: "---x------x-" }).loop(x.L), hits({ tom: "-----------------------x-x--" }).loop(x.L)), tune: hummed(x.L, 2, 7), air: hits({ boom: "x" }, x.L) }),
     // He is gone, and somebody has the last word.
     hole: ({ from, L }) => { const line = settled(life[next % life.length].take(L).lasting(L), { key, way: over.slice(from, from + L), under: under.slice(from, from + L) }); return { heat: 0.6, maw: undefined, ...Object.fromEntries(THROATS.map((who, m) => [who, line.filter((e) => e.m === m)])), drums: hits({ kick: "X" }, 4).lasting(L) }; },
-    calm: ({ L }) => ({ heat: 0.38, tune: hummed(L, 2, 3), sweep: { maw: [0.5, 0.25] }, move: { maw: { level: [-13, -20, -16] } } }),
+    calm: ({ L }) => ({ heat: 0.38, tune: hummed(L, 2, 3), sweep: { maw: [0.5, 0.25] }, move: quiet([-13.5, -20.5, -16.5]) }),
     // He lets it go, and it takes as long as it takes.
-    fall: ({ from, L }) => ({ heat: 0.36, tune: hummed(L, 3, 10).take(L - 2).lasting(L), drums: kicks.slice(from, from + 8).lasting(L), sweep: { maw: [0.8, 0.1] }, move: { maw: { level: [-12.5, -18, -30] } } }),
+    fall: ({ from, L }) => ({ heat: 0.36, tune: hummed(L, 3, 10).take(L - 2).lasting(L), drums: kicks.slice(from, from + 8).lasting(L), sweep: { maw: [0.8, 0.1] }, move: { ...quiet([-13, -18.5, -30.5]), drums: { level: 0 } } }),
   };
   const gone = (L, much) => Array.from({ length: 61 }, (_, i) => ((i * L) / 60 < much ? SHUT : 0));
   return song({
