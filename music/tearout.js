@@ -73,17 +73,21 @@ export function owned(rand, cry) {
 }
 /** In twelfths of a beat: a third of a third of a third nobody hears, and nobody can write it down. */
 const rounded = (x) => phrase(x.events.flatMap((e) => { const at = near(e.at), dur = near(e.at.plus(e.dur)).minus(at); return dur > 0 ? [{ ...e, at, dur, ...(e.wob && { wob: Math.max(1, Math.round(12 * e.wob)) / 12 }) }] : []; }), near(x.len));
-/** A cry and what becomes of it, one rule after another, no two the same; if hardly anything came of it he begins once more, and goes another way. */
+/**
+ * A cry and what becomes of it, one rule after another, no two the same. A life that may take back what it did goes to and fro between the two
+ * that are liked best: so each step is a life of its own here, which has nothing to take back, and what has been said is no way to go. Where no
+ * way is left, or the last has become too long a story, he goes on from one of those before.
+ */
 export function cries(rand, cry, many = 14) {
-  const rules = ownRules(rand, "cry", () => rulebook(rand.fork("manners"), MANNERS, { lost: 2, bent: 3, born: 2 })), grows = growing(rand), all = new Map();
-  for (const which of ["cries", "other cries", "the last cries"]) {
-    if (all.size >= 10) break;
-    for (const { line } of grown(grows.fork(which), "cry", { env: { cry: cry.with({ m: 0 }) }, moves: TONGUE, rules, many, near: [0.12, 1], reach: 0.95, good: cried, apart: misheard, falls: 1.4, tries: 24, most: 18 })) {
-      const own = rounded(line), key = own.events.map((e) => [e.at, e.dur, e.degree, e.m, e.tone, e.bend].join()).join(" ");
-      if (!all.has(key)) all.set(key, own);
-    }
+  const rules = ownRules(rand, "cry", () => rulebook(rand.fork("manners"), MANNERS, { lost: 2, bent: 3, born: 2 })), grows = growing(rand).fork("cries"), env = { cry: cry.with({ m: 0 }) };
+  const told = (x) => rounded(x).events.map((e) => [e.at, e.dur, e.degree, e.m, e.tone, e.bend].join()).join(" "), all = [{ term: "cry", line: env.cry }], been = new Set([told(env.cry)]);
+  let from = all[0];
+  for (let i = 0; all.length < many && i < 3 * many; i++) {
+    const here = told(from.line), good = (x) => { const it = told(x); return cried(x) - (it !== here && been.has(it) ? 9 : 0); };
+    const next = grown(grows.fork(i), from.term, { env, moves: TONGUE, rules, many: 2, near: [0.12, 1], reach: 0.5, good, apart: misheard, falls: 1.4, tries: 24, most: 18 })[1];
+    if (next.by) { all.push(next); been.add(told(next.line)); from = next; } else from = grows.pick(all);
   }
-  return [...all.values()];
+  return all.map((x) => rounded(x.line));
 }
 
 // ---- What is said between ----
