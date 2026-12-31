@@ -292,8 +292,8 @@ const bowed = (kind, many, { mute = false, seed = 1, ...strip }) => player(({ ra
       for (const e of events) who.boxes.forEach((_, side) => box(mute || !!e.mute, side));
     },
     note(e) {
-      // (One that is held into the place a song is begun at has not been read.)
-      const now = read.get(e) ?? { e, line: turn++ % LINES, many: 1 };
+      // (One that is held into the place a song is begun at has been read as all of it: or a chord would be played by everybody on each of its notes.)
+      const all = read.get(e.whole ?? e), now = (e.whole && all ? { ...all, e } : all) ?? { e, line: turn++ % LINES, many: 1 };
       lines[now.line].slice(0, Math.max(2, Math.round(many / now.many))).forEach((arm, k) => arm.note(now, box(mute || !!e.mute, k % who.boxes.length), now.many > 2 ? now.order * who.rolls : 0));
       seen.pitch = e.midi;
     },
