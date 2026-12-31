@@ -43,14 +43,15 @@ export default function breakcore(rand) {
   const drop = { bars: 16, heat: 0.97, drums: first, stomp: feet, low, tune: songbird, sky };
   const desk = { room: room({ seconds: 2.6, dark: 0.47, size: 1.45, over: 220 }), echo: echo({ beats: 0.75, again: 0.44, into: "room" }) };
   return song({ title, key, bpm, players, desk, master: { loud: 0.5, top: -1 } }, function* () {
-    yield { name: "Exposure", bars: 8, heat: 0.74, tune, drums: opening, low, sky };
-    yield { name: "Wind up", bars: 8, heat: 0.85, drums: join(home, whiplash), torn: chopped, low, sky, gap: 1 };
+    const thin = { drums: { level: -8 }, tune: { level: -4 }, sky: { level: -17 }, torn: { level: -5 } };
+    yield { name: "Exposure", bars: 8, heat: 0.59, tune, drums: opening, sky, move: thin };
+    yield { name: "Wind up", bars: 8, heat: 0.85, drums: join(home, whiplash), torn: chopped, sky, gap: 1, move: thin };
     yield { name: "Drop I", ...drop };
     yield { name: "Countercut", bars: 8, heat: 1, drums: second, stomp: feet, torn: chopped, low, stab: notes`5 -:5 7 8`, gap: 0.5 };
     yield { name: "Spin", ...drop, drums: join(first, second), tune: join(high, tune) };
     yield { name: "Still frame", bars: 8, heat: 0.34, tune: tune.fast(0.5), sky, move: { tune: { level: -7, room: -6 } } };
-    yield { name: "Half life", bars: 8, heat: 0.67, drums: half, tune, sky, low: notes`1:8 3:4 5:4` };
-    yield { name: "Rewind", bars: 8, heat: 0.82, drums: join(half.loop(16), home, whiplash), torn: chopped.late(16), low, gap: 1.5 };
+    yield { name: "Half life", bars: 8, heat: 0.67, drums: half, tune, sky, move: thin };
+    yield { name: "Rewind", bars: 8, heat: 0.82, drums: join(half.loop(16), home, whiplash), torn: chopped.late(16), gap: 1.5, move: thin };
     yield { name: "Drop II", ...drop, heat: 1, drums: second, stab: notes`-:3 1 5 - 7 8`, tune: join(high, tune) };
     yield { name: "Shredded", bars: 8, heat: 1, drums: join(rip, answer, rip, rip), stomp: feet, low, torn: chopped, gap: 0.5 };
     yield { name: "Overload", ...drop, heat: 1, drums: join(second, first), tune: songbird };
