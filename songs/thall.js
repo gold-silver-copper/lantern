@@ -5,20 +5,42 @@
 //
 // Four ways to build it: a machine that is worn down, a valley where the light was first, a thing that puts itself together from
 // single strokes, and something very slow that loses all it has.
-import { arc, echo, phrase, readKey, room, sail, shade, song } from "../music/index.js";
+import { arc, best, echo, phrase, readKey, room, sail, shade, song } from "../music/index.js";
 import { onto } from "../music/phrase.js";
 import { pitch, seated } from "../music/song.js";
 import { mod, q } from "../music/time.js";
 import { bass, choir, drums, guitar, haze, horn, monks, scream, singer, strings, sub808, sweeps, theremin, violin } from "../players/index.js";
 
-/** Tunes, `degree:units`, thirty-two units in four breaths: each has one highest note, once, and a way home. */
-const TUNES = [
-  "5:3 6:1 5:4  3:3 4:1 5:2 2:2  5:3 8:1 7:4  5:2 4:2 1:4",
-  "8:3 7:1 5:4  6:3 5:1 3:4  4:2 5:2 10:3 9:1  8:2 7:2 5:4",
-  "3:2 2:2 1:4  3:2 4:2 5:4  8:4 7:2 5:2  4:3 2:1 1:4",
-  "5:6 4:2  3:2 4:2 1:4  5:4 9:4  8:3 7:1 5:4",
-  "1:4 5:4  4:3 3:1 2:4  1:3 3:1 6:4  5:2 2:2 1:4",
-].map((text) => text.split(/\s+/).map((word) => word.split(":").map(Number)));
+/** How long the notes of a breath are, eight units in all: it moves on, and then it stays. */
+function lengths(rand) {
+  const out = [];
+  for (let left = 8; left;) {
+    const goes = left > 4 || (left > 2 && out.length < 3 && rand.chance(0.35)), n = goes ? Math.min(left - 2, rand.pick(...(left > 4 ? [1, 2, 2, 3, 3, 4] : [1, 2]))) : left;
+    out.push(n); left -= n;
+  }
+  return out;
+}
+/**
+ * The light's tune, `[degree, units]`, four breaths: one says it, one says nearly the same and ends elsewhere, one goes up to the only highest
+ * note there is, and the last finds home. Of many the one that a voice would have: steps, a leap or two that are taken back, no note twice.
+ */
+function melody(rand) {
+  const breath = (long, from, to, arch) => long.map((_, i) => { const x = i / (long.length - 1); return i === 0 ? from : x === 1 ? to : Math.round(from + (to - from) * x + arch * Math.sin(Math.PI * x)) + rand.pick(-1, 0, 0, 1); });
+  return best(160, () => {
+    const says = lengths(rand), again = rand.chance(0.6) ? says : lengths(rand), climbs = lengths(rand), falls = lengths(rand), [from, rests] = [rand.pick(1, 3, 5, 5, 8), rand.pick(2, 3, 4, 5)], [late, home] = rand.pick([2, 1], [2, 1], [3, 1], [6, 5], [4, 5]);
+    const first = breath(says, from, rests, rand.pick(-2, 1, 2, 3)), second = again === says && rand.chance(0.7) ? first.map((d, i) => (i > first.length - 3 ? d + rand.pick(-2, -1, 1, 2) : d)) : breath(again, rests + rand.pick(-1, 1, 2), rand.pick(3, 4, 5), rand.pick(-1, 1, 2));
+    const third = breath(climbs, rand.pick(3, 4, 5), rand.pick(5, 6, 7), 2), high = Math.min(10, Math.max(7, ...first, ...second, ...third) + 1), top = climbs.lastIndexOf(Math.max(...climbs.slice(0, -1)), climbs.length - 2);
+    third[Math.max(0, top)] = high;
+    const last = breath(falls, rand.pick(5, 6, 7), home, 0);
+    if (last.length > 1) last[last.length - 2] = late;
+    return [[says, first], [again, second], [climbs, third], [falls, last]].flatMap(([long, line]) => line.map((d, i) => [d, long[i]]));
+  }, (line) => {
+    const all = line.map(([d]) => d), goes = all.slice(1).map((d, i) => d - all[i]), high = Math.max(...all), low = Math.min(...all);
+    return -12 * (all.filter((d) => d === high).length - 1) - 12 * Math.max(0, -low) - 3 * Math.max(0, 6 - (high - low)) - 3 * Math.max(0, line.length - 15) - 3 * Math.max(0, 10 - line.length)
+      + goes.reduce((sum, by, i) => { const far = Math.abs(by), back = goes[i + 1] ?? 0; return sum + (far === 1 ? 1 : far === 0 ? -3 : far === 2 ? 0.6 : far > 5 ? -6 : by * back < 0 ? 0.5 : -1.5); }, 0)
+      - goes.filter((by, i) => i > 2 && [1, 2, 3].every((k) => goes[i - k] === by)).length * 2;
+  });
+}
 
 /** From the lightest to the darkest. */
 const SCALES = ["dorian", "minor", "harmonic", "hijaz", "phrygian"];
@@ -34,27 +56,27 @@ const LIGHTS = {
 };
 
 /**
- * Cells: a word is a stroke, a character a sixteenth. A digit is a fret and rings, `x` lies under the palm, `V` falls an octave, `s` squeals;
- * `^` pulls it up a half step, `_` lets it down a tone, `~` slides into the next.
+ * `longs`: how many sixteenths a cell may have, never as many as the bar; `each` of its strokes so many at least and at most, and so many of a hundred
+ * `under` the palm. `rounds`: after how many bars something happens to it, and `grows`: what.
  */
 const BUILDS = {
   machine: {
-    bpm: [116, 134], scales: [4, 1, 3], cells: [[4, "0--- x- x- 0-- x- 1^ x-"], [7 / 2, "0--- x- 0-- x 1---_"], [4, "0-- x- x- 3-~ 0-"]], lights: ["choir", "guitar", "violin"], each: [7, 5, 11, 9],
+    bpm: [116, 134], scales: [4, 1, 3], meters: [4, 7 / 2, 4], longs: [11, 13, 15, 17, 19], each: [2, 4], under: 0.5, lights: ["choir", "guitar", "violin"], rounds: [7, 5, 11, 9],
     grows: ["shorter", "bends", "loses", "turns", "loses", "climbs", "longer", "loses"], bare: false, from: 0, far: 0.3, hole: 1, after: 0.09, tail: "first",
     kit: "heavy", rig: "thall", lid: [[0, 1]], heat: [[0, 0.82], [0.4, 0.74], [1, 0.84]], signs: ["one string", "a light, very far", "it wears down", "nothing", "they meet", "as if nothing had been"],
   },
   valley: {
-    bpm: [84, 98], scales: [1, 0, 2], cells: [[4, "0----- x- 3--~ 0-- x- x"], [7 / 2, "0---- x- 0-- 1--^ x"], [4, "0--- x- 0--- V----"]], lights: ["boy", "horn", "theremin"], each: [5, 7, 4, 9],
+    bpm: [84, 98], scales: [1, 0, 2], meters: [4, 7 / 2, 4], longs: [13, 15, 17, 19, 21], each: [2, 5], under: 0.3, lights: ["boy", "horn", "theremin"], rounds: [5, 7, 4, 9],
     grows: ["gains", "bends", "shorter", "gains", "climbs", "opens", "longer", "gains"], bare: false, from: 0.24, far: 0, hole: 2, after: 0.16, tail: "light",
-    kit: "hall", rig: "hollow", lid: [[0, 0.55], [0.5, 1]], heat: [[0, 0.3], [0.24, 0.6], [0.7, 0.82]], signs: ["somebody sings over there", "the ground answers", "it grows heavy", "only he is left", "they meet", "he goes on alone"],
+    kit: "hall", rig: "hollow", lid: [[0, 0.62], [0.5, 1]], heat: [[0, 0.3], [0.24, 0.6], [0.7, 0.82]], signs: ["somebody sings over there", "the ground answers", "it grows heavy", "only he is left", "they meet", "he goes on alone"],
   },
   gathering: {
-    bpm: [138, 154], scales: [1, 4, 0], cells: [[4, "0-- x 0-- x- V---"], [4, "0-- x- 1- x--"], [7 / 2, "0-- x- 0-- x- 6-~ 0-- x-"]], lights: ["theremin", "choir", "guitar"], each: [9, 11, 7, 5],
+    bpm: [138, 154], scales: [1, 4, 0], meters: [4, 4, 7 / 2], longs: [9, 10, 11, 13, 15, 17], each: [1, 3], under: 0.45, lights: ["theremin", "choir", "guitar"], rounds: [9, 11, 7, 5],
     grows: ["gains", "gains", "shorter", "gains", "bends", "turns", "gains", "climbs"], bare: true, from: 0, far: 0.18, hole: 1, after: 0.12, tail: "bare",
-    kit: "press", rig: "chug", lid: [[0, 0.5], [0.45, 1]], heat: [[0, 0.45], [0.35, 0.68], [0.95, 0.86]], signs: ["single strokes", "they find each other", "it runs", "it holds its breath", "they meet", "single strokes again"],
+    kit: "press", rig: "chug", lid: [[0, 0.6], [0.45, 1]], heat: [[0, 0.45], [0.35, 0.68], [0.95, 0.86]], signs: ["single strokes", "they find each other", "it runs", "it holds its breath", "they meet", "single strokes again"],
   },
   descent: {
-    bpm: [60, 70], scales: [3, 2, 4], cells: [[4, "0----- x- 0--- 1--_ x--"], [4, "0---- x- x- 0--- V---"], [4, "0---- 1--~ 0--- x- x--"]], lights: ["violin", "boy", "choir"], each: [4, 3, 5, 6],
+    bpm: [60, 70], scales: [3, 2, 4], meters: [4], longs: [17, 18, 19, 21, 22], each: [2, 6], under: 0.35, lights: ["violin", "boy", "choir"], rounds: [4, 3, 5, 6],
     grows: ["loses", "bends", "longer", "loses", "opens", "loses", "climbs", "longer"], bare: false, from: 0.06, far: 0.12, hole: 1, after: 0.13, tail: "bare",
     kit: "heavy", rig: "thall", lid: [[0, 1]], heat: [[0, 0.72], [0.5, 0.8], [1, 0.7]], signs: ["it comes down", "down again", "less and less of it", "it does not come", "they meet", "one stroke"],
   },
@@ -66,11 +88,22 @@ const [WHAT, OF] = [
 const prime = (n) => n > 1 && Array.from({ length: Math.floor(Math.sqrt(n)) - 1 }, (_, i) => i + 2).every((d) => n % d);
 const triad = (root) => [root, root + 2, root + 4];
 const total = (cell) => cell.reduce((sum, s) => sum + s.n, 0);
-/** A cell as strokes: `n` sixteenths each, and one without a `fret` is not struck. */
-const strokes = (text) => text.split(" ").map((word) => {
-  const [k] = word, bend = k === "V" ? -12 : k === "s" ? -2 : word.includes("^") ? 1 : word.includes("_") ? -2 : 0;
-  // (The marks of a hand stand in the place of what goes on, but for the slide's: that is of no length.)
-  return { n: word.replace("~", "").length, fret: k === "s" ? 31 : Number(k) || 0, mute: k === "x", bend, slide: word.endsWith("~"), squeals: k === "s" };
+/**
+ * A cell of so many sixteenths: strokes of `n` each, a `fret` that rings or the open string under the palm (`mute`), some pulled up, let down, let fall
+ * by an octave, or slid into the next. The first is open. (One without a `fret`, later, is not struck.)
+ */
+const forged = (rand, long, [least, most], under) => best(60, () => {
+  const out = [{ n: Math.min(long, rand.int(least + 1, most + 1)), fret: 0 }];
+  for (let left = long - out[0].n; left > 0;) {
+    const mute = rand.chance(under), asks = rand.int(least, mute ? Math.max(least, Math.min(3, most - 1)) : most), n = left - asks < least ? left : asks;
+    const falls = !mute && n > 2 && rand.chance(0.18), away = !mute && !falls && rand.chance(0.45);
+    out.push({ n, fret: away ? rand.pick(1, 1, 3, 6, 8) : 0, mute, bend: falls ? -12 : away && n > 1 ? rand.pick(1, -2, 0, 0) : 0, slide: away && rand.chance(0.25) });
+    left -= n;
+  }
+  return out;
+}, (cell) => {
+  const soft = cell.filter((s) => s.mute).length / cell.length, kinds = new Set(cell.map((s) => s.n)).size;
+  return 2 * Math.min(3, kinds) - 8 * Math.abs(soft - under) - 3 * Math.max(0, 4 - cell.length) + (cell.some((s) => s.bend) ? 1 : 0) + (cell.some((s) => s.fret) ? 1.5 : 0) - 2 * Math.max(0, cell.filter((s) => s.bend === -12).length - 1) - (cell.at(-1).slide ? 1 : 0) - 0.7 * Math.max(0, ...cell.map((s) => s.n - most - 1));
 });
 
 /** What may happen to a cell: each gives another one, or nothing where it cannot be done. */
@@ -102,7 +135,7 @@ export default function thall(rand, mood) {
   // ---- What it is: its number says, so that neighbours are strangers ----
   const number = Number(/\/(\d+)$/.exec(rand.seed)?.[1] ?? rand.int(1, 99)), turn = Math.floor((number - 1) / 4), kind = Object.keys(BUILDS)[mod(number - 1, 4)], it = BUILDS[kind];
   const deal = (all, twist = 0) => all[mod(turn + twist * Math.floor(turn / all.length), all.length)];
-  const { dark, long, wild } = mood, [meter, text] = deal(it.cells), bpm = Math.round(rand.int(...it.bpm) * shade(wild, 0.95, 1.05)), bar16 = 4 * meter;
+  const { dark, long, wild } = mood, meter = deal(it.meters), bpm = Math.round(rand.int(...it.bpm) * shade(wild, 0.95, 1.05)), bar16 = 4 * meter;
   const scale = SCALES[Math.max(0, Math.min(4, deal(it.scales, 1) + Math.round((dark - 0.5) * 3.9)))], tonic = ["a#", "a", "g#", "g", "f#"][Math.max(0, Math.min(4, rand.int(1, 3) + Math.round((dark - 0.5) * 2)))];
   const key = `${tonic} ${scale}`, own = readKey(key), rubs = (a, b) => [1, 11].includes(Math.abs(pitch(own, a, 3) - pitch(own, b, 3)) % 12);
 
@@ -113,7 +146,7 @@ export default function thall(rand, mood) {
   while (!prime(bars)) bars++;
 
   // ---- The light ----
-  const tune = rand.pick(TUNES), high = Math.max(...tune.map(([d]) => d)), who = deal(it.lights, 2), light = LIGHTS[who];
+  const tune = melody(rand.fork("light")), high = Math.max(...tune.map(([d]) => d)), who = deal(it.lights, 2), light = LIGHTS[who];
   /** Notes `[degree, units]` as a line, a unit so many beats: at the end of each breath he takes one. */
   const line = (all, beats) => {
     let at = 0;
@@ -140,7 +173,7 @@ export default function thall(rand, mood) {
   const met = line(passes === 2 ? [...tune, ...crown] : crown, unit * meter);
 
   // ---- The string ----
-  const struck = [], silent = [], begins = [], first = strokes(text), bare = (cell) => { const last = cell.findLastIndex((s) => !s.mute); return cell.map((s, i) => (i === 0 || i === last ? s : { n: s.n, was: s })); };
+  const struck = [], silent = [], begins = [], cast = rand.fork("cell"), first = forged(cast, cast.pick(it.longs.filter((n) => n % bar16)), it.each, it.under), bare = (cell) => { const last = cell.findLastIndex((s) => !s.mute); return cell.map((s, i) => (i === 0 || i === last ? s : { n: s.n, was: s })); };
   /** The cell round and round from a bar on, for so many bars but for `hush` beats at the end: it sets out on a one, and is cut where the next does. */
   const play = (cell, from, many, hush = 0) => {
     const end = many * bar16 - 4 * hush;
@@ -155,7 +188,7 @@ export default function thall(rand, mood) {
   let cell = it.bare ? bare(first) : first;
   const riffs = Math.round(it.from * stop), turnsAt = rand.int(0, 3);
   for (let b = riffs, k = 0, c = 0; b < stop; k++) {
-    const left = stop - b, wants = Math.max(3, Math.round(it.each[(k + turnsAt) % 4] * shade(wild, 1.25, 0.8))), many = left - wants < 3 ? left : wants;
+    const left = stop - b, wants = Math.max(3, Math.round(it.rounds[(k + turnsAt) % 4] * shade(wild, 1.25, 0.8))), many = left - wants < 3 ? left : wants;
     // (Where a silence hits, everybody has it but he who is far off.)
     play(cell, b, many, k && many < left && rand.chance(shade(wild, 0.4, 0.8)) ? rand.pick(1, 1, 2) : 0);
     for (let tries = 0; tries < it.grows.length; tries++) {
@@ -186,6 +219,8 @@ export default function thall(rand, mood) {
   const deep = low.filter((e) => !e.mute && e.dur >= 3 / 4).map(({ slide, ...e }) => e);
 
   // ---- The nod: a foot wherever the string is struck, a hand that knows nothing of the cell, the snare where it always is ----
+  // (What is a drummer's own: a second stroke in every so many bars, how his hand goes, and which plate it is on.)
+  const his = rand.fork("drummer"), every = his.pick(2, 3, 4, 5), second = his.pick(meter === 4 ? [3, 6, 11, 13, 14, 15] : [3, 5, 11, 12, 13]), hand = his.pick("x---", "x---", "x-x-", "x--x--x-", "x---x-x-", "x-----x-"), plates = his.shuffle(["hat", "ride", "china", "bell"]), stays = his.pick(7, 9, 11, 13);
   const beaten = [], hushed = (t) => silent.some(([a, b]) => t >= a && t < b) || (t >= stop * bar16 && t < home * bar16), feet = new Set(struck.map((s) => s.t)), ghosts = shade(wild, 0.02, 0.15);
   const hit = (t, name, vel) => beaten.push({ at: q(t / 4), dur: q(1 / 4), hit: name, vel });
   const [snares, hands] = [riffs + 0.1 * stop, riffs + 0.2 * stop].map(Math.round);
@@ -194,10 +229,10 @@ export default function thall(rand, mood) {
   for (let t = riffs * bar16; t < over * bar16; t++) {
     const at = Math.floor(t / bar16), pos = t % bar16, together = at >= home;
     if (hushed(t)) continue;
-    if (at >= snares && pos === 8) hit(t, "snare", 1);
+    if (at >= snares && (pos === 8 || (pos === second && at % every === every - 1))) hit(t, "snare", pos === 8 ? 1 : 0.86);
     else if (at >= hands && t % 2 && !feet.has(t) && rand.chance(ghosts)) hit(t, "snare", 0.28);
-    // (A quarter is a quarter, also where a bar has three and a half; and every thirteen bars the hand goes to another plate.)
-    if (at >= hands && t % 4 === 0 && !(pos === 0 && begins.includes(at))) hit(t, together ? (t % 8 ? "ride" : "crash") : ["hat", "ride", "china", "bell"][Math.floor(at / 13) % 4], together ? 0.7 : t % 8 ? 0.55 : 0.75);
+    // (A quarter is a quarter, also where a bar has three and a half; and every so many bars the hand goes to another plate.)
+    if (at >= hands && (together ? t % 4 === 0 : hand[t % hand.length] === "x") && !(pos === 0 && begins.includes(at))) hit(t, together ? (t % 8 ? "ride" : "crash") : plates[Math.floor(at / stays) % 4], together ? 0.7 : t % 8 ? 0.55 : 0.75);
   }
   ["tom", "tom", "floor", "floor"].forEach((name, k) => hit(home * bar16 - 4 + k, name, 0.7 + 0.08 * k));
 
@@ -221,22 +256,23 @@ export default function thall(rand, mood) {
 
   // ---- Where they stand: the string nowhere, he in a hall without an end ----
   const dry = { room: -60, echo: -60, endless: -60 }, duck = (much) => ({ by: "kick", under: 120, much }), quiet = kind === "descent" || kind === "valley" ? 2 : 0;
-  const behind = { choir: () => choir({ singers: 2, level: -11, octave: 3, room: -60, endless: -4 }), strings: () => strings("viola", { players: 6, level: -11, octave: 3, room: -60, endless: -4 }) };
+  const behind = { choir: () => choir({ singers: 2, level: -13, octave: 3, room: -60, endless: -4 }), strings: () => strings("viola", { players: 6, level: -13, octave: 3, room: -60, endless: -4 }) };
   const players = {
     [who]: light.plays({ level: light.level, octave: light.octave, room: -60, echo: -18, endless: -8 }),
     riff: guitar(it.rig, { level: -3, octave: 1, ...dry, duck: duck(0.6) }), bass: bass({ level: -4, octave: 1, grit: shade(wild, 0.3, 0.8), ...dry, duck: duck(0.5) }), sub: sub808({ level: -6, octave: 1, drive: 1.3, ring: 2.5, grit: 0.2, ...dry, duck: duck(0.5) }),
-    drums: drums(it.kit, { level: -4, room: -24, echo: -60 }), wall: guitar("wall", { level: -10, octave: 2, room: -12, echo: -60, duck: duck(0.6) }),
+    drums: drums(it.kit, { level: -4, room: -24, echo: -60 }), wall: guitar("wall", { level: -12, octave: 2, room: -12, echo: -60, duck: duck(0.6) }),
     fog: deal([() => haze("dark", { level: -14, octave: 3, attack: 2.5, release: 4, room: -60, endless: -6 }), () => monks({ level: -14, octave: 2, singers: 2, undertone: false, vowel: "a", room: -60, endless: -5 }), () => strings("cello", { players: 4, level: -14, octave: 3, room: -60, endless: -5 })])(),
     [light.behind]: behind[light.behind](), beast: scream("growl", { level: -9, octave: 2, room: -14, echo: -60, endless: -14 }), quake: sweeps({ level: -8, room: -16, echo: -60, endless: -12 }),
   };
   const away = shade(dark, 0, 3), after = Math.min(bars, over + 1);
   const moves = {
     [who]: {
-      level: [[0, light.level - 9 + quiet], [stop - 1, light.level - 6 + quiet], [stop + hole / 2, light.level - 3], [home, light.level + 1], [over, light.level + 1], [bars, light.level - 9]],
+      level: [[0, light.level - 9 + quiet], [stop - 1, light.level - 6 + quiet], [stop + hole / 2, light.level - 3], [home, light.level + 3.5], [over, light.level + 3.5], [bars, light.level - 9]],
       endless: [[0, 3 + away], [stop - 1, 1 + away], [home, -12], [over, -10], [bars, 5 + away]],
     },
     // It is dry until it is struck for the last time: that stroke goes into the hall, and is what one hears while nobody plays.
-    riff: { endless: [[stop - 1, -60], [stop, -8], [home, -15], [over, -15], [after, -60]], level: [[stop, -3], [home, -5], [over, -5], [after, -3]] },
+    riff: { endless: [[stop - 1, -60], [stop, -8], [home, -15], [over, -15], [after, -60]], level: [[stop, -3], [home, -6], [over, -6], [after, -3]] },
+    drums: { level: [[stop, -4], [home, -5.5], [over, -5.5], [after, -4]] },
     fog: { level: [[0, -17], [0.8 * stop, -12], [stop, -11]] },
   };
   const top = shade(dark, 1.04, 0.88), lid = [...it.lid.map(([x, y]) => [x * stop, y]), [home - 0.25, 1], [home, 1.1]].map(([b, y]) => [b, Math.min(1, y * top)]);
