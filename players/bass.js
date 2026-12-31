@@ -108,6 +108,7 @@ class Throat {
     this.cut = [new Svf(this.over), new Svf(this.over)];
     this.half = new Half(); this.clipped = new Half(); this.before = 0;
     this.vowel = [new Svf(rate), new Svf(rate)]; this.shut = [new Svf(rate), new Svf(rate)];
+    this.dip = new Svf(rate); this.depth = 0;
     this.chest = new Svf(rate, 600, 0.6); this.floor = new Svf(rate, 105);
     this.p = 0.13 * k; this.q = 0.37 + 0.2 * k; this.r = 0.71 - 0.3 * k; this.m = 0; this.back = 0;
     this.times = 1 << w.octave; this.stand();
@@ -125,6 +126,9 @@ class Throat {
     const s = Math.min(at(w.shut, mouth) * top, 16000);
     this.shut[0].set(s, 0.6); this.shut[1].set(s, w.ring);
     this.push = (w.push[0] + (w.push[1] - w.push[0]) * mouth) / 6.283;
+    // On the highest vowels a side cavity opens part way through the turn. Its cancellation falls as the vowel climbs.
+    this.depth = clamp((w.vowel[1][1] - 2300) / 200, 0, 1) * mouth * (1 - mouth) * 1.6;
+    if (this.depth) this.dip.set(2600 * 0.14 ** mouth, 2.4);
     this.talk = w.talk * (0.35 + 0.65 * mouth);
     this.loud = (1 + w.open * mouth) / (1 + 0.62 * w.open);
   }
@@ -148,7 +152,9 @@ class Throat {
     this.vowel[0].run(v); this.vowel[1].run(v);
     v = v * (1 - 0.35 * Math.min(1, this.talk)) + (this.vowel[0].band * 0.32 + this.vowel[1].band * 0.3) * this.talk;
     const peak = this.shut[1].run(this.shut[0].run(v)) * 1.1 * this.loud;
-    this.floor.run(this.clipped.run(soft((this.before + peak) * 0.5), soft(peak)));
+    let out = this.clipped.run(soft((this.before + peak) * 0.5), soft(peak));
+    if (this.depth) { this.dip.run(out); out -= this.depth * this.dip.band; }
+    this.floor.run(out);
     this.before = peak;
     return this.floor.high;
   }
