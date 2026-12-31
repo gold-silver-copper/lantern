@@ -283,7 +283,7 @@ export default function vigil(rand, mood) {
 
   lanes.bell.push(arc(darkAt, darkAt + 2, () => notes`5:8`.loud(0.55)), arc(dawn, dawn + 3, () => notes`1:12`.loud(0.88)));
 
-  const title = `${rand.pick("The third watch", "Before first light", "Ash and east", "Lantern in the nave", "Who stays awake", "A candle at four")} ${rand.pick("over the stone", "until daybreak", "in the cold choir", "for the morning", "on the wall")}`;
+  const title = `${rand.pick("The third watch", "A candle", "Ash", "One lamp", "Who stays awake", "Bread and salt", "The long hour", "A coat", "Nobody sleeps", "The last psalm", "Frost", "A key", "Still water", "Her brothers")} ${rand.pick("over the stone", "until daybreak", "in the cold choir", "before the morning", "by the east window", "at four", "behind the door", "under the bells", "for the drowned", "on the stairs", "in the nave", "while it snows")}`;
   return song({
     title, kind: `${cast} · ${sky}`, key, tuning, meter, bpm, players,
     desk: {
