@@ -15,7 +15,7 @@ const SONGS = Array.from({ length: 108 }, (_, i) => {
 });
 /** Nothing is wrong, or all that is. */
 const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
-const nights = (c) => [c, ...c.takes], said = (line) => line.events.map((e) => `${e.at}${e.degree}/${e.dur}`).join();
+const nights = (c) => [c, ...c.takes], told = (line) => line.events.map((e) => `${e.at}${e.degree}/${e.dur} ${e.m}${e.tone}${e.bend}`).join(), said = (line) => line.events.map((e) => `${e.at}${e.degree}/${e.dur}`).join();
 const loud = ({ score }) => score.sections.filter((s) => LOUD.test(s.name));
 
 test("twelve of them on three nights: another cry, other feet, another way, another breath and another tune on each; and each in a space of his own", () => {
@@ -34,7 +34,7 @@ test("a cry becomes others and stays one, and who judges throws out what is none
   const cry = notes`^1:3/2*2 ^1:1/4@bite ^3:1/4@bite ^5:2*3@fall ^4:1`;
   for (let i = 0; i < 20; i++) {
     const life = cries(random(`cry ${i}`), cry);
-    assert.ok(new Set(life.map(said)).size > 7, `it stands still: ${new Set(life.map(said)).size}`);
+    assert.ok(life.length > 7 && new Set(life.map(told)).size === life.length, `it stands still, or goes to and fro: ${new Set(life.map(told)).size} of ${life.length}`);
     assert.ok(life.some((x) => !(Number(x.len) % 4 === 0)));
     for (const { events, len } of life) for (const t of [len, ...events.flatMap((e) => [e.at, e.dur])]) assert.ok(12 % t.d === 0, `${t} beats cannot be written down`);
   }
