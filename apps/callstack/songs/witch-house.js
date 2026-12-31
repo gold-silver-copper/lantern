@@ -136,6 +136,14 @@ export default function witchHouse(rand) {
       ghost: tapeLoop, smoke: hook().fast(0.5),
       tune: join(rest(16), reply()), move: { ghost: { echo: [-19, -6] } } };
   }
+  function afterimage(hook) {
+    return { name: "afterimage", bars: 16, heat: 0.69,
+      ghost: tapeLoop.reverse().loud(0.65),
+      tune: join(rest(32), hook().fast(0.5)),
+      saints: notes`6:6 5:2 4:8 8:6 6:2 5:6 -:2`,
+      floor: join(rest(32), notes`6:8 4:8 1:8 5:8`),
+      beat: step().only("hat", "snare"), sweep: { ghost: [0.1, 1, 0.45] } };
+  }
   function dusk() {
     return { name: "dusk", bars: 4, heat: 0.45,
       ghost: tapeLoop, tune: hook().take(12).lasting(16),
@@ -145,6 +153,34 @@ export default function witchHouse(rand) {
   const key = `${rand.pick("e", "f", "f#", "g")} minor`;
   const desk = { room: room({ seconds: 5.6, size: 2.15, dark: 0.68, over: 180 }), echo: echo({ beats: 1.5, again: 0.45, into: "room" }) };
   return song({ title, bpm: rand.int(106, 125), key, players, desk, master: { loud: 0.6, top: -3 } }, function* () {
+    const shape = (take + mix) % 3;
+    if (shape === 1) {
+      yield chorus(hook, false);
+      yield verse(hook, false);
+      yield pre();
+      yield chorus(hook, false);
+      yield bridge();
+      yield verse(hook, true);
+      yield pre();
+      yield chorus(hook, true);
+      return;
+    }
+    if (shape === 2) {
+      yield intro(hook);
+      yield verse(hook, false);
+      yield verse(hook, true);
+      yield pre();
+      yield chorus(hook, false);
+      yield bridge();
+      yield afterimage(hook);
+      yield verse(hook, true);
+      yield pre();
+      yield chorus(hook, false);
+      yield pre();
+      yield chorus(hook, true);
+      yield dusk();
+      return;
+    }
     yield intro(hook);
     yield verse(hook, false);
     yield pre();

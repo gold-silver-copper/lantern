@@ -22,7 +22,8 @@ function add(tag, parent, text, click) {
 // Song files use one named declaration per musical thought, with the closing
 // brace at the same indent. Link its literal tokens to the score, not a timer.
 function read() {
-  const calls = [...code.matchAll(/^ *(?:yield) (\w+\(.*\));/gm)].map((m) => m[1]);
+  const calls = code.split(/\breturn;/).map((branch) => [...branch.matchAll(/\byield (\w+\(.*?\));/g)].map((m) => m[1]))
+    .find((order) => order.length === score.sections.length && order.every((call, i) => call.startsWith(`${score.sections[i].name}(`)));
   const hooks = /const hook = \[([^\]]+)\]\[take\]/.exec(code)?.[1].split(", ");
   const hook = hooks?.[(number - 1) % hooks.length];
   const functions = [...code.matchAll(/^( *)function (\w+)(\([^\n]*?\)) \{\n([\s\S]*?)^\1\}/gm)].map(([, indent, name, args, text]) => {
