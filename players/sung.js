@@ -202,12 +202,12 @@ const own = (id, which) => { const x = Math.sin(id * 127.1 + which * 311.7) * 43
  * times the usual for much of the rest. `tune`: his mouth opens with the note.
  * `closes`: how far the false folds over the true ones shut; `flaps`: how often
  * in a second, if they do not keep step. `throat`: multi-regime laryngeal rasp
- * before the mouth (screams). `life`: how he screams, see `lives`; `machine`:
+ * before the mouth (screams). `lifts`: how many doublings louder all his breath makes him, beside its colour. `life`: how he screams, see `lives`; `machine`:
  * a saw for his folds.
  */
 const PLAIN = {
   kind: "woman", low: 0, top: 127, pan: 0, slot: null, size: 1, spread: 1, effort: [0.12, 1], tail: 1, catches: 1, vibrato: 1, scoop: 1, glide: 1, loose: 0, late: 0, tune: 1, ring: 1,
-  breath: 1, whisper: 0, rough: 1, old: 0, closes: 0, flaps: 67, overtone: false, drive: 0, throat: null, life: null, machine: false,
+  breath: 1, whisper: 0, rough: 1, old: 0, closes: 0, flaps: 67, overtone: false, drive: 0, lifts: 0.25, throat: null, life: null, machine: false,
 };
 
 /** From where on (Hz) a voice is evened by what its mouth does to it just now, within how many octaves it is wholly, and how loud it is then: as a woman's in the middle of her voice. */
@@ -379,7 +379,7 @@ function person(rate, joins, how) {
     // is than a soft one, and half as much again: from breath to breath of a line that `sings` he went up and down by 15 dB. Who screams has a throat that holds him.)
     // (And what makes him brighter, wider open or less breathy makes him louder too, by some 6 dB where a line asks for all of it at once: of that he takes back what
     // that much is. One who whispers has less of it.)
-    push = throat ? 1 + (force > 0 ? 0.5 : 0.3) * force : 2 ** ((force > 0 ? 0.25 : 0.42) * force + (0.5 * air - 0.33 * open - 0.28 * bright) * (1 - 0.5 * note.whisper));
+    push = throat ? 1 + (force > 0 ? 0.5 : 0.3) * force : 2 ** ((force > 0 ? how.lifts : 0.42) * force + (0.5 * air - 0.33 * open - 0.28 * bright) * (1 - 0.5 * note.whisper));
     stands = near(stands, note.stands, firms);
     // (Less is a share of what there is: who sings softly already would be left with nothing.)
     strength = near(strength, clamp(note.force + 0.3 * force * (force < 0 ? Math.min(1, note.force / 0.8) : 1), 0, 1.15), firms);
@@ -741,10 +741,11 @@ export const shout = (word = "hey", { who = "man", ...rest } = {}) => cast(
 /** What a cut voice says, and its trim alone and as a choir. */
 const CUT = { ah: ["a", -12, -5], eh: ["e", -10, -5], ee: ["i", -9, -4], oh: ["o", -10, -5], oo: ["u", -9, -4] };
 /** `voice(vowel)`: cut out of somewhere, or a small choir (`choir: true`) that holds. */
+// (Cut so short and pressed as this one is, more breath is all edge and no weight: it needs more of a lift to be louder by it at all, some 1.5 dB.)
 export const voice = (said = "ah", { choir: many = false, ...rest } = {}) => {
   const [vowel, alone, together] = chosen(CUT, said, "vowel");
   if (many) return choir({ vowel, octave: 4, level: -8, trim: together, cut: 180, ...rest });
-  return cast(few({ vibrato: 0.6, scoop: 1.6, catches: 0.5, tail: 0.5, effort: [0.3, 1] }), { vowel, joins: 0.01, level: -8, trim: alone, echo: -16, duck: 0.2, cut: 180, ...rest });
+  return cast(few({ vibrato: 0.6, scoop: 1.6, catches: 0.5, tail: 0.5, effort: [0.3, 1], lifts: 0.63 }), { vowel, joins: 0.01, level: -8, trim: alone, echo: -16, duck: 0.2, cut: 180, ...rest });
 };
 
 /** (A synth has no folds to breathe through or to break.) */
