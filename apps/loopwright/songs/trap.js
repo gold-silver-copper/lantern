@@ -112,8 +112,8 @@ const PLANS = [
     step("drop", 8, 1, { kick: t.kick, low: t.low, air: () => hits({ boom: "x" }, 32), gap: GONE }),
     step("answer", 8, 1, { answer: t.answer, hats: t.hats2 }),
     step("verse", 8, 0.86, { hook: OFF, answer: OFF, perc: t.perc, shout: t.shout }),
-    step("pull", 4, 0.6, { low: OFF, kick: OFF, hook: ({ hook }) => lid(hook, 0.3, 1), hats: () => hits({ hat: "x---x---x-x-x-x- x-x-x-x-33333333" }).loop(16), air: () => hits({ rise: "x" }, 16), gap: () => 1 }),
-    step("second drop", 8, 1, { low: t.low2, kick: ON, hook: t.hook2, hats: t.hats2, bed: t.bed, air: () => hits({ boom: "x" }, 32), gap: GONE }),
+    step("pull", 4, 0.4, { low: OFF, kick: OFF, clap: OFF, hook: ({ hook }) => lid(hook, 0.3, 1), hats: () => hits({ hat: "o---o---o-o-o-o- o-o-o-o-oooooooo" }), air: () => hits({ rise: "x" }, 16), gap: () => 1 }),
+    step("second drop", 8, 1, { low: t.low2, kick: ON, clap: ON, hook: t.hook2, hats: t.hats2, bed: t.bed, air: () => hits({ boom: "x" }, 32), gap: GONE }),
     step("ghost", 8, 0.45, { kick: OFF, clap: OFF, hats: OFF, perc: OFF, shout: OFF, low: OFF, hook: t.hook, answer: ON, air: () => hits({ fall: "x" }, 32), gap: () => 2 }),
     step("all of it", 8, 1, { kick: ON, clap: ON, hats: ON, perc: ON, shout: ON, low: ON, air: () => hits({ boom: "x" }, 32), gap: GONE }),
     step("once more", 8, 1, { hook: t.hook2 }),
@@ -156,7 +156,7 @@ export function track(rand) {
   const about = {
     title: t.title, kind: "trap", bpm: t.bpm + (again ? rand.int(-4, 4) : 0), key: t.keys[again % 2], swing: t.kit === "dusty" ? 0.55 : 0.5,
     players: {
-      kick: drums(t.kit, { level: -2.5, press: 0.45 }), clap: drums(t.kit, { level: -3, press: 0.45, room: -19 }), hats: drums(t.kit === "machine" ? "machine" : "tight", { level: -8, room: -24, pan: 0.12 }), perc: drums(t.kit, { level: -9, room: -15, pan: -0.3 }),
+      kick: drums(t.kit, { level: -2.5, press: 0.45 }), clap: drums(t.kit === "dusty" ? "tight" : t.kit, { level: -3, press: 0.45, room: -19 }), hats: drums(t.kit === "dusty" ? "tight" : t.kit, { level: t.kit === "wide" ? -8 : -4, room: -24, pan: 0.12 }), perc: drums(t.kit, { level: -9, room: -15, pan: -0.3 }),
       low: sub808({ level: -4, drive: t.drive, ring: t.ring, grit: 1.15, glide: 0.08, duck: { by: "kick", under: 120, much: 0.4 } }), hook: t.lead(), answer: t.second(), bed: t.pad(),
       shout: shout(t.words, { level: -9, echo: -9, room: -14 }), air: sweeps({ level: -8 }),
     },

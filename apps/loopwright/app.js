@@ -110,6 +110,11 @@ let sizes = [], size = 0;
 function laidOut() {
   if (!set) return;
   rows.clear(); $("program").replaceChildren(); shown = -1;
+  $("steps").replaceChildren(...set.states.map((s, i) => {
+    const b = Object.assign(document.createElement("button"), { title: s.name, onclick: () => seek(i) });
+    b.setAttribute("aria-label", `${s.name}, ${s.bars} bars`); b.style.setProperty("--bars", s.bars); b.classList.toggle("hot", s.heat >= 0.95);
+    return b;
+  }));
   const box = $("program").parentElement.getBoundingClientRect(), style = getComputedStyle(document.documentElement), lead = Number(style.getPropertyValue("--lead")), pads = parseFloat(getComputedStyle(document.body).paddingLeft) * 2;
   const probe = Object.assign(document.createElement("span"), { textContent: "x".repeat(50), style: "position:absolute;visibility:hidden;font-size:100px" });
   $("program").append(probe);
@@ -122,11 +127,6 @@ function laidOut() {
   const long = set.states.map(({ lines }) => new Map(lines.map((x) => [x.who, full(x).length])));
   sizes = long.map((own, i) => { const both = new Map(own); for (const [who, n] of long[i + 1] ?? []) both.set(who, Math.max(n, both.get(who) ?? 0)); return [most([...own.values()]), most([...both.values()])]; });
   size = 0;
-  $("steps").replaceChildren(...set.states.map((s, i) => {
-    const b = Object.assign(document.createElement("button"), { title: s.name, onclick: () => seek(i) });
-    b.setAttribute("aria-label", `${s.name}, ${s.bars} bars`); b.style.setProperty("--bars", s.bars); b.classList.toggle("hot", s.heat >= 0.95);
-    return b;
-  }));
 }
 
 /** Where a literal stands in the program: in the line of who plays it, or in one that he names. */
@@ -188,6 +188,7 @@ function draw() {
   // A knife has no strokes of its own: of what it cuts the piece is lit that is on just now.
   if (live) for (const r of lines) {
     const piece = is.get(r.who)?.off ? null : cutAt(r.from, beat);
+    for (const [a, b] of is.get(r.who)?.off ? [] : numbersAt(r.from, beat)) { if (!lit.has(r)) lit.set(r, new Map()); for (let k = a; k < b; k++) { const c = r.chars[r.at(k)]; if (c) lit.get(r).set(c, "was"); } }
     if (piece) { if (!lit.has(r)) lit.set(r, new Map()); for (let k = piece[0]; k < piece[1]; k++) { const c = r.chars[r.at(k)]; if (c) lit.get(r).set(c, "on"); } }
   }
   for (const r of lines) {
@@ -217,6 +218,18 @@ function cutAt(line, beat) {
   if (!all.length) return null;
   const x = beat % all.at(-1)[2];
   return all.find((p) => x < p[2]) ?? null;
+}
+
+/** One note that goes by a handful of numbers: which of each row it is nearest to at a beat. */
+const rowsOf = new Map();
+function numbersAt(line, beat) {
+  if (!rowsOf.has(line)) {
+    const m = /notes`1:(\d+)`\.how\(/.exec(line), all = [];
+    if (m) for (const row of line.matchAll(/\w+: \[([^\]]*)\]/g)) { let at = row.index + row[0].indexOf("[") + 1; all.push(row[1].split(",").map((x) => { const from = at + x.length - x.trimStart().length; at += x.length + 1; return [from, from + x.trim().length]; })); }
+    rowsOf.set(line, { long: m ? Number(m[1]) : 0, all });
+  }
+  const { long, all } = rowsOf.get(line);
+  return all.map((row) => row[Math.min(row.length - 1, Math.round((beat / long) * (row.length - 1)))]);
 }
 
 /** Behind each line its own sound, a character high. */
