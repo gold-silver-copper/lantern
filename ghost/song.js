@@ -5,6 +5,7 @@ import * as MAKERS from "../players/index.js";
 import { echo, room, song, through } from "../music/index.js";
 import { join } from "../music/phrase.js";
 import { mark } from "../music/random.js";
+import { pitch, readKey, voiced } from "../music/song.js";
 import { history, order } from "./commits.js";
 import { DRAWN, Voice, begin, placed, points, run } from "./kit.js";
 
@@ -13,9 +14,43 @@ function player({ who, args }, house) {
   const own = { ...house[who], ...house[`${who} ${args[0]}`] }, last = args.at(-1), named = last && typeof last === "object" && !Array.isArray(last);
   return MAKERS[who](...(named ? args.slice(0, -1) : args), { ...own, ...(named && last) });
 }
-const TONICS = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"];
-/** The same program, forked: some keys away and a little faster or slower. */
-const forked = (code, by) => (by ? code.replace(/(const key = ")(\S+)/, (_, a, tonic) => a + TONICS[(TONICS.indexOf(tonic) + [0, 3, 10, 5, 8][by % 5]) % 12]).replace(/(const bpm = )(\d+)/, (_, a, n) => a + Math.round(n * [1, 1.04, 0.96, 1.02, 0.98][by % 5])) : code);
+const TONICS = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"], KEY = /^(const key = ")(\S+)/m;
+/** A fork's text: so many times as fast, and so many semitones away. */
+const PACES = [1, 1.04, 0.96, 1.02, 0.98];
+const forked = (text, fork, moves) => (fork ? text.replace(/^(const bpm = )(\d+)/m, (_, a, n) => a + Math.round(n * PACES[fork % 5])).replace(KEY, (all, a, tonic) => (moves ? a + TONICS[readKey(tonic).tonic + moves] : all)) : text);
+
+// ---- Which key a fork may have ----
+/** Who sings, and how high he may (midi); who is a bass, and how low he may: 41 Hz. */
+export const SINGS = new Set(["voice", "singer", "choir", "witch", "monks", "shout", "scream", "talkbox"]), BASSES = new Set(["sub808", "reese", "bass", "wobble", "contrabass"]), HIGHEST = 86, LOWEST = 28;
+/** Semitones a fork may be away, those one hears best first; another fork begins with another. */
+const WAYS = [3, -2, 5, -4, 2, -5, 4, -3, 1, -1];
+/** A chord that lies near the one before may lie so much higher than it would alone. */
+const NEARLY = 3;
+/** How high anybody sings in these texts, and how low a bass goes: by the notes that are written there. */
+export function reach(commits, house) {
+  let high = -Infinity, low = Infinity;
+  for (const c of commits) {
+    if (c.unfinished) continue;
+    begin();
+    const { names } = run(c.text), key = readKey(names.key ?? "a minor");
+    for (const x of Object.values(names)) {
+      if (!(x instanceof Voice) || x.stopped || !x.notes || !(SINGS.has(x.who) || BASSES.has(x.who))) continue;
+      const { octave = 4 } = player(x, house);
+      for (const e of x.notes.events) {
+        const at = octave + (e.oct ?? 0), one = (d) => pitch(key, d, at) + (e.semis ?? 0), all = e.chord ? (e.spelt ? e.chord.map(one) : voiced(e.chord.map(one), null, 12 * (at + 1) + 6)) : [one(e.degree)], off = e.chord && !e.spelt ? NEARLY : 0;
+        if (SINGS.has(x.who)) high = Math.max(high, ...all.map((m) => m + off)); else low = Math.min(low, ...all.map((m) => m - off));
+      }
+    }
+  }
+  return { high, low };
+}
+/** How far away a fork is: the first of the ways on which nobody sings too high and no bass is too low (nor lower than it was, if it was), and on which no key goes round past its b. 0, if there is none. */
+export function away(commits, house, fork) {
+  const { high, low } = reach(commits, house), tonics = commits.filter((c) => !c.unfinished).map((c) => { const m = KEY.exec(c.text); return m && readKey(m[2]).tonic; });
+  if (tonics.includes(null)) return 0;
+  const from = (fork - 1) % WAYS.length;
+  return [...WAYS.slice(from), ...WAYS.slice(0, from)].find((by) => tonics.every((t) => t + by >= 0 && t + by < 12) && (by < 0 || high + by <= HIGHEST) && (by > 0 || low + by >= LOWEST)) ?? 0;
+}
 
 /** What a line comes to, whoever wrote it and wherever: two that sound the same are the same. */
 const print = (line) => JSON.stringify([`${line.len}`, line.events], (name, x) => (name === "src" ? undefined : x));
@@ -41,25 +76,29 @@ function drawn(voice, line, curves) {
 
 /**
  * A genre: its programs, `{ title, code, commits }`, and its desk, `{ master, house }`. `story(seed)` is what a page shows: the commits, each with its whole text; no
- * text is run for it.
+ * text is run for it. A fork's key it learns from its score (`moves` in `light`), and is asked again with that.
  */
 export function genre(kind, programs, { master = {}, house = {} } = {}) {
-  const story = (seed) => {
+  // (How far away a fork is only he can say who runs the texts: until then its key is that of the song it is of.)
+  const story = (seed, moves = 0) => {
     const n = Math.max(1, Number(/\d+/.exec(String(seed).split("/").at(-1))?.[0] ?? 1)) - 1, it = programs[n % programs.length], fork = Math.floor(n / programs.length);
     // (Forked is what the changes have made: they are written for the keys that stand in the program.)
-    const commits = history(it.code, it.commits).map((c) => ({ ...c, text: forked(c.text, fork) })).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") }));
-    return { title: it.title + (fork ? `, fork ${fork}` : ""), commits };
+    const commits = history(it.code, it.commits).map((c) => ({ ...c, text: forked(c.text, fork, moves) })).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") }));
+    return { title: it.title + (fork ? `, fork ${fork}` : ""), commits, fork };
   };
-  const play = (rand) => told(kind, story(rand.seed), { master, house });
+  const play = (rand) => {
+    const as = story(rand.seed), moves = as.fork ? away(as.commits, house, as.fork) : 0;
+    return told(kind, moves ? { ...story(rand.seed, moves), moves } : as, { master, house });
+  };
   /** The same genre's desk under commits that somebody else has had his hand in: `{ title, commits }`. */
   const from = (what) => () => told(kind, what, { master, house });
   /** The number that comes after another: all programs once, no two alike together, and then all of them forked. */
   const round = order(programs), next = (n) => { const many = programs.length, i = round.indexOf((n - 1) % many) + 1, fork = Math.floor((n - 1) / many) + (i === many ? 1 : 0); return fork * many + round[i % many] + 1; };
-  return Object.assign(play, { story, from, next, many: programs.length, programs });
+  return Object.assign(play, { story, from, next, many: programs.length, programs, house });
 }
 
 /** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */
-export function told(kind, { title, commits }, { master, house }) {
+export function told(kind, { title, commits, moves = 0 }, { master, house }) {
   const sounds = begin(), all = [];
   for (const [k, c] of commits.entries()) {
     try { all.push({ ...c, k, ...(c.unfinished ? all.at(-1) && { names: all.at(-1).names, sites: [], hush: 0 } : run(c.text, `commit-${k + 1}`)) }); }
@@ -135,7 +174,7 @@ export function told(kind, { title, commits }, { master, house }) {
     if (delay && again !== undefined && again !== delay.again) (move.echo ??= {}).again = [again];
     sections.push({ name: c.why.slice(0, 40), bars, heat: names.heat ?? 0.7, key: names.key ?? key, pace: (names.bpm ?? bpm) / bpm, gap: c.hush, sweep, move, ...((names.meter ?? 4) !== 4 || meter !== 4 ? { meter: names.meter ?? 4 } : {}), ...scene });
   }
-  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
+  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ moves, marks, at, curves }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
 }
 /** A curve with no more points than an eye needs. */
 const thin = (all) => { const many = Math.min(48, all.length - 1); return Array.from({ length: many + 1 }, (_, i) => Math.round(100 * along(all, many ? i / many : 0)) / 100); };
