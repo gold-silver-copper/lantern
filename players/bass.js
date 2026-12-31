@@ -1,6 +1,6 @@
 // Basses, each one line at a time: the 808, the wobble and its growls, the reese.
 
-import { Clock, HOLE, Half, KNOBS, Svf, asks, bent, blep, chosen, clamp, db, glides, hz, keep, leans, on, player, saw, sine, soft, warmth } from "./dsp.js";
+import { Clock, HOLE, Half, KNOBS, Svf, asks, bent, blep, chosen, clamp, db, hz, keep, leans, on, player, saw, sine, soft, warmth } from "./dsp.js";
 
 /** How far over its pitch a loud 808 begins: some 20 cents. */
 const SIGH = 0.012;
@@ -181,6 +181,8 @@ class Becoming {
 
 /** The slowest and the fastest a mouth turns, times a beat, and how far a note glides from where it is written (semitones). */
 const [SLOWEST, FASTEST, FAR] = [1 / 16, 12, 24];
+/** That glide as times its pitch, `x` of the way through. */
+const glides = (glide, x) => (glide ? 2 ** (asks(glide, x) / 12) : 1);
 /**
  * How often a mouth has turned `x` of the way through a gesture of rates, in turns a beat times that way: summed exactly, so that who
  * comes in the middle finds it where it would be. A `rate` goes evenly by octaves from point to point, a `ratio` stands on each for its share.
@@ -299,8 +301,6 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
   };
 }, { octave: 1, level: -7, trim: TRIMS[kind] ?? 0, room: -30, duck: 0.55, ...strip }, CAN);
 
-/** What a reese can be asked for. */
-const REESE = { ...KNOBS.held, glide: CAN.glide };
 /** Three saws that beat against each other under a slow filter. */
 export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...strip } = {}) => player(({ rate }) => {
   const filters = [0, 1].map(() => [new Svf(rate), new Svf(rate)]);
@@ -309,14 +309,14 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
   const ph = Float64Array.from([0, 0.33, 0.66, 0.2, 0.8]);
   const tune = [1, 1 + detune, 1 - detune, 1 + detune * 0.45, 1 - detune * 0.6], apart = Float64Array.from(tune);
   const slide = keep(0.035, rate);
-  let until = 0, now = null, lift = 1, lifts = 1;
+  let until = 0, now = null;
   const seen = { pitch: 0 };
   return {
     seen,
     note(e) {
       to = hz(e.midi);
       now = e.whole ?? e;
-      if (!tied || e.f > until + HOLE * rate) { f = to; lift = glides(e.how?.glide, 0); }
+      if (!tied || e.f > until + HOLE * rate) f = to;
       until = e.f + e.n;
       // (Its filters move by the song's clock, wherever the song was begun.)
       t = e.f;
@@ -327,7 +327,6 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       for (let i = from; i < end; i++, t++) {
         if (!(t & 31)) {
           if (now.heats) hot = warmth(now, t);
-          lifts = glides(how.glide, 1 - left / long);
           const at = 1 - left / long, wide = 2 ** (1.5 * leans(how.rock, at)), x = open * (0.35 + hot) * (1 + 0.55 * sine((t / rate) * 0.31)) * 2 ** (1.5 * leans(how.bright, at));
           loud = 2 ** (0.8 * leans(how.force, at));
           // (Further apart they beat faster.)
@@ -336,15 +335,14 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
           notch.forEach((n, k) => n.set(420 * 3 ** (0.5 + 0.5 * sine((t / rate) * 0.17 + 0.3 * k)), 0.9));
         }
         f = to + (f - to) * slide;
-        if (lift !== lifts) lift = Math.abs(lift - lifts) < 1e-9 ? lifts : lift + (lifts - lift) * 0.02;
-        const g = f * lift, want = left-- > 0 ? vel : 0;
+        const want = left-- > 0 ? vel : 0;
         amp += (want - amp) * (want > amp ? 0.01 : 0.004);
         let [l, r] = [0, 0];
         for (let k = 0; k < 5; k++) {
-          const step = (g * apart[k]) / rate, x = saw((ph[k] = on(ph[k], step)), step);
+          const step = (f * apart[k]) / rate, x = saw((ph[k] = on(ph[k], step)), step);
           if (k !== 2 && k !== 4) l += x; if (k !== 1 && k !== 3) r += x;
         }
-        s = on(s, g / rate);
+        s = on(s, f / rate);
         const [a, b] = filters;
         l = soft(a[1].run(a[0].run(l * 0.55)) * drive); r = soft(b[1].run(b[0].run(r * 0.55)) * drive);
         notch[0].run(l); notch[1].run(r); l -= notch[0].band * 0.75; r -= notch[1].band * 0.75;
@@ -354,4 +352,4 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       }
     },
   };
-}, { octave: 1, level: -9, duck: 0.4, ...strip }, REESE);
+}, { octave: 1, level: -9, duck: 0.4, ...strip }, KNOBS.held);
