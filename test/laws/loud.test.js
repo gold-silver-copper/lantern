@@ -1,7 +1,7 @@
 // The dearest law there is, on all cores.
 import { test } from "node:test";
-import { SONGS } from "../../songs/index.js";
 import { spread } from "../cores.js";
+import { ENDS, WRITTEN } from "../songs.js";
 
-test("songs are sound, loud enough and not too loud, and every section is heard", () =>
-  spread(new URL("./loud.js", import.meta.url), SONGS.flatMap(({ file }) => [1, 2, 3, 4].map((n) => [file, n]))));
+test("songs play to their end, no sample over one, loud enough and not too loud, at the ends of their moods too", () =>
+  spread(new URL("./loud.js", import.meta.url), WRITTEN.flatMap((file) => ["1", "2", ...ENDS.map((mood, i) => `${i + 3}${mood}`)].map((n) => [file, n]))));

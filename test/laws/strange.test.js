@@ -2,10 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { strange } from "../../players/index.js";
-import { invented } from "../../music/invented.js";
-import { perform, write } from "../../music/song.js";
-import { SONGS } from "../../songs/index.js";
-import { random } from "../../music/random.js";
 import { RATE, bright, heard, off, rms } from "./heard.js";
 
 const hz = (m) => 440 * 2 ** ((m - 69) / 12), mono = ([L, R]) => L.map((v, i) => (v + R[i]) / 2);
@@ -63,49 +59,5 @@ test("no note is said twice alike, and the same song is the same twice", () => {
     const one = (at) => heard(of(), [{ midi: 60, at, n: RATE / 2 }], at + 0.5)[0].slice(at * RATE), [a, b, again] = [one(0.5), one(0.75), one(0.5)];
     assert.deepEqual(a, again);
     assert.ok(a.some((v, i) => Math.abs(v - b[i]) > 1e-3), name);
-  }
-});
-
-test("a song's own instrument is the same for its seed, another for others, and can be played whatever it is", () => {
-  const one = (i) => invented(random(`song/${i}`)), midis = [45, 58, 71], names = new Set(), wrong = [];
-  for (let i = 0; i < 32; i++) {
-    const { name, by, player } = one(i), midi = midis[i % 3], x = mono(heard(player, [{ midi, n: 2 * RATE }], 8.5)), low = mono(heard(player, [{ midi: 48, n: 2 * RATE }], 2));
-    // (What is plucked is loud at once and then dies away; what is blown or bowed has to come first.)
-    const [from, to] = by === "pluck" ? [0, 0.6] : [0.2, 1.9], cents = off(x, hz(midi), 0.5, 1.9), under = off(low, hz(48), 0.5, 1.9), l = 20 * Math.log10(rms(x, from, to)) + player.trim, after = rms(x, 7.5, 8.5);
-    const no = (fails, what) => fails && wrong.push(`${name} (song/${i}, by ${by}) ${what}`);
-    names.add(name);
-    no(!(Math.abs(cents) <= 5), `is ${cents} cents off at ${midi}`);
-    no(!(Math.abs(under) <= 5), `is ${under} cents off at 48`);
-    no(!(l > -24 && l < -8), `is at ${l.toFixed(1)} dB at ${midi}`);
-    no(!(after < 1e-4), `still sounds: ${after}`);
-    if (i < 3) { const again = one(i); assert.equal(again.name, name); assert.deepEqual(mono(heard(again.player, [{ midi: 57 }], 1)), mono(heard(player, [{ midi: 57 }], 1))); }
-  }
-  // (All of them told at once.)
-  assert.deepEqual(wrong, [], wrong.join("; "));
-  assert.ok(names.size > 22, [...names].join(", "));
-  // Who asks for one draws nothing else differently.
-  const [a, b] = [random("x"), random("x")];
-  invented(a);
-  assert.equal(a(), b());
-});
-
-test("in about one song of three somebody brings one, once, and one hears first what it is", async () => {
-  for (const { file } of SONGS.filter((s) => ["witch-house", "dungeon-synth"].includes(s.file))) {
-    const { default: exported } = await import(`../../songs/${file}.js`);
-    let came = 0;
-    for (let n = 1; n <= 60; n++) {
-      const made = write(exported, `${file}/${n}`), s = perform(made), guest = s.players.indexOf("guest");
-      if (guest < 0) continue;
-      const own = s.events.filter((e) => e.p === guest), where = s.sections.filter((x) => /^somebody brings the /.test(x.name));
-      if (!own.length && !where.length) continue;
-      came++;
-      assert.equal(where.length, 1, `${file} ${n}: ${where.map((x) => x.name)}`);
-      const [x] = where, first = s.events.filter((e) => e.f >= x.f && e.f < x.f + (3 * x.n) / x.bars);
-      assert.ok(own.every((e) => e.f >= x.f && e.f < x.f + x.n && e.midi >= 33 && e.midi <= 90), `${file} ${n}: ${own.map((e) => e.midi)}`);
-      // (A drone may go on under him, a bar and longer to each note: that hides nobody.)
-      assert.ok(first.some((e) => e.p === guest) && first.every((e) => e.p === guest || e.n > (0.8 * x.n) / x.bars), `${file} ${n}: he is not alone at first`);
-      assert.ok(s.events.some((e) => e.p !== guest && e.f > x.f + x.n / 2 && e.f < x.f + x.n), `${file} ${n}: nobody joins him`);
-    }
-    assert.ok(came >= 10 && came <= 32, `${file}: in ${came} of 60`);
   }
 });

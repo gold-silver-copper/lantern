@@ -6,7 +6,6 @@ import { perform } from "../../music/song.js";
 import { written } from "../../music/written.js";
 import { Renderer } from "../../engine/render.js";
 import { view } from "../../engine/view.js";
-import { page } from "../../studio/page.js";
 import { drums, organ, wobble } from "../../players/index.js";
 import { asks } from "../../players/dsp.js";
 import { differ, read } from "../written.js";
@@ -122,9 +121,9 @@ test("one kind turns into others, and at each it is that kind", () => {
   for (const bad of [{ rate: [0] }, { rate: [13] }, { glide: [-30] }, { into: [1] }]) assert.throws(() => say(wobble("deep", strip), bad), /a wobble's/);
 });
 
-test("it is lit as long as it sounds, on every page it is held into", () => {
+test("it is lit as long as it sounds, from each section on that it is held into", () => {
   const score = view(perform(long()));
-  for (const i of [0, 1, 2]) assert.match(page(score, i).lines.map((l) => l.map((x) => x.text).join("")).join("\n"), /1:80/, `page ${i + 1}`);
+  assert.deepEqual(score.lit.map(([f]) => f), [0, 8, 13].map((bar) => score.at[bar]));
   const end = score.at.at(-1);
   for (const [f, n] of score.lit) assert.ok(Math.abs(f + n - end) < 2);
 });

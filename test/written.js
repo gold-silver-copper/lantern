@@ -5,12 +5,11 @@ import { pathToFileURL } from "node:url";
 import { named } from "../music/phrase.js";
 import { perform, write } from "../music/song.js";
 import { written } from "../music/written.js";
-import { SONGS } from "../songs/index.js";
+import { WRITTEN, of } from "./songs.js";
 
 const ROOT = new URL("../", import.meta.url).href;
 /** The song a text is, as if it were a file in songs/. */
 export const read = async (text) => write((await import(`data:text/javascript,${encodeURIComponent(text.replaceAll('from "../', `from "${ROOT}`))}`)).default, "no chance");
-export const of = async (genre, n) => write((await import(`../songs/${genre}.js`)).default, `${genre}/${n}`);
 
 const reel = ({ beat, kit, bpm, worn, room, print, player }) => (player ? print : JSON.stringify([kit, bpm, worn, room, String(beat.len), beat.events.map(({ at, dur, hit, vel, rate = 1 }) => [`${at}`, `${dur}`, hit, vel, rate])]));
 const reels = new WeakMap(), known = (tape) => { if (!reels.has(tape)) reels.set(tape, reel(tape)); return reels.get(tape); };
@@ -32,7 +31,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [range = "1-100", ...asked] = process.argv.slice(2), [from, to] = range.split("-").map(Number);
   let failed = 0;
   mkdirSync("out/written", { recursive: true });
-  for (const { file } of SONGS.filter((s) => !asked.length || asked.includes(s.file))) {
+  for (const file of WRITTEN.filter((x) => !asked.length || asked.includes(x))) {
     const spent = [], long = [], wrong = [];
     for (let n = from; n <= to; n++) {
       let text = "";
