@@ -22,7 +22,9 @@ const MOST = { bars: 512, sections: 128, events: 100000, players: 16 };
 /** Seconds the last sounds ring on for. */
 const TAIL = 5;
 
-const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace", "move"]);
+const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace", "move", "meter"]);
+/** Beats a bar may have: whole ones, or a half more. */
+const measured = (meter, where = "") => { if (!(Number.isInteger(2 * meter) && meter >= 2 && meter <= 12)) throw new RangeError(`${where}a bar has 2 to 12 beats, or a half more (7 / 2), not ${meter}`); return meter; };
 
 export function readKey(text) {
   const [tonic, mode = "minor"] = String(text).toLowerCase().split(/\s+/);
@@ -36,7 +38,7 @@ export function song(about, form) {
   const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, meter = 4, seed = 0, players = {}, master = {}, desk = null } = about;
   if (!(bpm >= 40 && bpm <= 320)) throw new RangeError(`${bpm} bpm: a song goes at 40 to 320`);
   if (!(swing >= 0.5 && swing <= 0.75)) throw new RangeError(`swing goes from 0.5 (none) to 0.75, not ${swing}`);
-  if (!Number.isInteger(meter) || meter < 2 || meter > 12) throw new RangeError(`a bar has 2 to 12 beats, not ${meter}`);
+  measured(meter);
   readKey(key);
   if (Object.keys(players).length > MOST.players) throw new RangeError(`at most ${MOST.players} players`);
   for (const [name, p] of Object.entries(players)) {
@@ -134,8 +136,10 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   const events = [];
   const sections = [];
   const before = {}, tempers = Object.fromEntries(names.map((who) => [who, temper(random(`${made.seed}/${who}`))]));
-  const { meter } = made, recorded = recordings(made, rate, { flat, still, on });
-  let bar = 0;
+  const recorded = recordings(made, rate, { flat, still, on });
+  // The frame each bar begins on, and how many beats there have been: a section may have bars of its own.
+  const at = [];
+  let [bar, beat] = [0, 0];
   // Where each section begins in beats and frames, and how its pace goes: 1 is
   // the song's own, and it may change evenly from one to another.
   const map = [];
@@ -156,10 +160,11 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   };
 
   for (const said of made.form({ rand: random(`${made.seed}/form`) })) {
-    const { bars = 4, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said, heat = Math.round(100 * (said.heat ?? 0.7)) / 100;
+    const { bars = 4, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said, meter = said.meter === undefined ? made.meter : measured(said.meter, `section ${sections.length + 1}: `), heat = Math.round(100 * (said.heat ?? 0.7)) / 100;
     const key = readKey(said.key ?? made.key);
     const where = `section ${sections.length + 1}${name && ` (${name})`}`;
     if (!Number.isInteger(bars) || bars < 1) throw new RangeError(`${where}: ${bars} bars`);
+    if (bar + bars > MOST.bars) throw new RangeError(`a song of more than ${MOST.bars} bars`);
     for (const who of Object.keys(said)) {
       if (!OWN.has(who) && !names.includes(who)) {
         throw new ReferenceError(`${where}: nobody is called "${who}" (there are ${names.join(", ")})`);
@@ -169,10 +174,11 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     if (over && !(over instanceof Phrase)) throw new TypeError(`${where}: "over" wants chords`);
     const [paceFrom, paceTo] = [pace].flat().length === 2 ? pace : [pace, pace];
     if (!(paceFrom >= 0.25 && paceFrom <= 4 && paceTo >= 0.25 && paceTo <= 4)) throw new RangeError(`${where}: a pace goes from 0.25 to 4, not ${pace}`);
-    const start = q(meter * bar);
+    const start = q(beat);
     const len = q(meter * bars);
-    map.push({ beat: meter * bar, beats: meter * bars, f: begins, from: paceFrom, to: paceTo });
-    const ends = straight(meter * (bar + bars));
+    map.push({ beat, beats: meter * bars, f: begins, from: paceFrom, to: paceTo });
+    for (let b = 0; b < bars; b++) at.push(Math.round(straight(beat + meter * b)));
+    const ends = straight(beat + meter * bars);
     const ground = (over ?? rest(4)).loop(len);
     const under = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur)), root = (at) => under(at)?.chord?.[0] ?? 1;
 
@@ -189,12 +195,12 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
       const end = player.rings ? len : len.minus(gap);
       const lines = line.loop(len).plain();
       for (const e of lines.events) able(`${where}: ${who}`, player, e);
-      const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still, kept };
+      const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still, kept, bar: said.meter };
       for (const e of grooved(performed(lines, asked), asked).events) {
         if (e.at >= end) continue;
-        const at = start.plus(e.at);
+        const from = start.plus(e.at);
         const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;
-        const f = frame(Number(at)) + loose + Math.round((e.late ?? 0) * rate);
+        const f = frame(Number(from)) + loose + Math.round((e.late ?? 0) * rate);
         const to = Math.min(Number(e.at.plus(e.dur)), Number(end));
         const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
         const { how } = part(e, 0, (to - e.at) / e.dur);
@@ -221,19 +227,18 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
         if (events.length > MOST.events) throw new RangeError(`more than ${MOST.events} events`);
       }
     });
-    sections.push({ name, bar, bars, heat, sweep, ...(move && { move }), f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
+    sections.push({ name, bar, bars, ...(said.meter !== undefined && { meter }), heat, sweep, ...(move && { move }), f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
     begins = ends;
-    bar += bars;
-    if (bar > MOST.bars) throw new RangeError(`a song of more than ${MOST.bars} bars`);
+    bar += bars; beat += meter * bars;
     if (sections.length > MOST.sections) throw new RangeError(`more than ${MOST.sections} sections`);
   }
   if (!bar) throw new RangeError("the form yields no section");
   remembers(made.desk, made.bpm, Math.min(...map.flatMap((m) => [m.from, m.to])));
   events.sort((a, b) => a.f - b.f || a.p - b.p);
-  const at = Array.from({ length: bar + 1 }, (_, b) => Math.round(b === bar ? begins : straight(meter * b)));
+  at.push(Math.round(begins));
   const sounding = at[bar];
   return {
-    title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter,
+    title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter: made.meter,
     clock: map, desk: made.desk ?? null, sounding, frames: sounding + TAIL * rate, players: names, sections, events,
   };
 }

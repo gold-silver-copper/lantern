@@ -62,10 +62,10 @@ const weak = (at) => (at % 2 === 0 ? 0 : at % 1 === 0 ? 0.3 : at % (1 / 2) === 0
 /**
  * A line's strokes as `can` lets them be played: `late`, `vel`, and how far the hats are open.
  * `beat` is the seconds of one, `who` the temper of him who drums (`temper` in play.js),
- * `heat` the section's; `flat` and `still` are as in play.js. Feet, tapes, notes
+ * `heat` the section's, `bar` its beats a bar if it says them; `flat` and `still` are as in play.js. Feet, tapes, notes
  * and what is turned round stay as they are.
  */
-export function grooved(line, { can, beat = 0.5, who, rand, heat = 0.7, flat = false, still = false }) {
+export function grooved(line, { can, beat = 0.5, who, rand, heat = 0.7, flat = false, still = false, bar = Infinity }) {
   const struck = line.events.filter((e) => e.hit && !FEET.has(e.hit) && !e.rev).sort((a, b) => a.at - b.at);
   if (!can || flat || !struck.length) return line;
   const [near, nearTop] = [false, true].map((keeps) => gaps(struck.filter((e) => TOP.has(e.hit) === keeps)));
@@ -74,14 +74,14 @@ export function grooved(line, { can, beat = 0.5, who, rand, heat = 0.7, flat = f
   // (Where his own backbeat lies, and his own right hand.)
   const back = 0.012 * (who.time - 0.8), top = 0.01 * (0.9 - who.colour);
   for (const e of struck) {
-    const means = BEATS[e.means] ?? PLAIN, { own } = means, at = Number(e.at), keeps = TOP.has(e.hit), gap = beat * (keeps ? nearTop : near).get(at);
-    const ghost = !keeps && e.vel < 0.5, backbeat = !ghost && BACKBEAT.has(e.hit) && at % 1 === 0 && alone.get(at) >= 1;
+    const means = BEATS[e.means] ?? PLAIN, { own } = means, at = Number(e.at), count = at % bar, keeps = TOP.has(e.hit), gap = beat * (keeps ? nearTop : near).get(at);
+    const ghost = !keeps && e.vel < 0.5, backbeat = !ghost && BACKBEAT.has(e.hit) && count % 1 === 0 && alone.get(at) >= 1;
     const place = backbeat ? means.back + own * back : keeps ? means.top + own * top : 0;
     // (A section is begun together.)
     // At blast speed there is only a wrist in the stroke. Keep the drift but hold it within 4% of the gap.
     const wrist = Math.max(0, Math.min(1, (0.22 - gap) / 0.07));
     const late = at === 0 ? 0 : within(place + 0.004 * own * strays(at), Math.min(FURTHEST, (OF_THE_WAY - 0.06 * wrist) * gap));
-    const swells = keeps ? 0.08 - means.leans * weak(at) : ghost ? -0.25 : filled.has(e) ? 0.3 * filled.get(e) - 0.22 : 0;
+    const swells = keeps ? 0.08 - means.leans * weak(count) : ghost ? -0.25 : filled.has(e) ? 0.3 * filled.get(e) - 0.22 : 0;
     // The louder it is the looser the foot; but quick strokes on open hats are one wash.
     const open = within(Math.min(2 * (heat - 0.72) + means.opens, 4 * gap - 0.5), 1);
     const how = "open" in can && e.hit === "hat" && { open: { points: [open], from: 0, to: 1 } };

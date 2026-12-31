@@ -45,6 +45,6 @@ export function view(score) {
     title: score.title, kind: score.kind, bpm: score.bpm, key: score.key, at: score.at,
     frames: score.frames, players: score.players, texts, by, lit,
     tapes: [...new Set(score.events.filter((e) => e.tape).map((e) => e.p))],
-    sections: score.sections.map(({ name, bar, bars, heat }) => ({ name, bar, bars, heat })),
+    sections: score.sections.map(({ name, bar, bars, meter, heat }) => ({ name, bar, bars, heat, ...(meter && { meter }) })),
   };
 }
