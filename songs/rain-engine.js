@@ -38,7 +38,7 @@ function course(r, long) {
   const throb = Math.floor(sing * r.between(0.28, 0.43)), ridge = Math.floor(sing * 0.65);
   const clear = sing - (flood ? 3 : 6), after = sing + 8, ebb = Math.floor((after + bars) / 2);
   const heat = [[0, 0.16], [throb, 0.52], [ridge, flood ? 0.68 : 0.97], [clear, 0.42], [sing - 1, 0.22],
-    [sing, 0.8], [sing + 5, 1], [after, flood ? 0.95 : 0.61], [ebb, flood ? 0.84 : 0.37], [bars, 0.12]];
+    [sing, 1], [after, 1], [after + 1, flood ? 0.95 : 0.61], [ebb, flood ? 0.84 : 0.37], [bars, 0.12]];
   return { bars, throb, ridge, clear, sing, after, ebb, heat, flood };
 }
 
@@ -158,7 +158,7 @@ export default function rainEngine(rand, mood) {
     heel: drums("hand", { level: -2, room: -18 }), palm: drums("hand", { level: -7, pan: 0.25, room: -14 }),
     sand: drums("hand", { level: -9, pan: -0.3, room: -17 }),
     bass: reese({ octave: 2, level: -8, open: shade(dark, 490, 235), drive: 1.28, detune: 0.003, sub: 0.48, duck: 0.2 }),
-    song: voice(minor ? "oh" : "ah", { level: -1, octave: 4, room: close ? -14 : -10, echo: -17 }),
+    song: voice(minor ? "oh" : "ah", { level: 0.5, octave: 4, room: close ? -14 : -10, echo: -17 }),
   };
   const lanes = { ...dance(rand.fork("feet"), path, wild), bass: arc(0, bars, bass), song: arc(sing, after, sung(bird)) };
   const moves = {};
@@ -166,7 +166,7 @@ export default function rainEngine(rand, mood) {
   for (const [i, name] of names.entries()) {
     lanes[name] = arc(0, bars, lines[i]);
     const db = players[name].level;
-    moves[name] = { level: [[0, db - 3], [ridge, db], [clear, db - 1], [sing, db - 7], [after - 1, db - 5], [after, db], [bars, db - 5]] };
+    moves[name] = { level: [[0, db + 0.5], [throb, db], [ridge, db], [clear, db - 1], [sing, db - 7], [after - 1, db - 5], [after, db], [bars, db - 5]] };
   }
   // Only the brightest drops strike the glass. One last pair after the singer has gone.
   const glints = lines.reduce((all, line) => all.and(line)).filter((e) => e.vel === 1 &&
@@ -177,6 +177,9 @@ export default function rainEngine(rand, mood) {
     echo: echo({ beats: rand.pick(0.75, 1.25, 1.75), again: close ? 0.27 : 0.43, dark: shade(dark, 0.35, 0.77), into: "room" }),
   };
   const marks = [[0, "on the roof"], [throb, "underfoot"], [ridge, "the gutters run"], [clear, "a breath"], [sing, "somebody knows it"], [after, "through the leaves"], [ebb, "one by one"]];
-  const title = `${rand.pick("Mango", "Copper", "Paper", "Garden", "Tin", "Orchid")} ${rand.pick("roof", "clock", "steps", "weather", "window")}`;
-  return song({ title, kind: "rain-engine", bpm: rand.int(103, 113), meter, swing: rand.between(0.51, 0.56), key, players, desk }, () => sail({ bars, meter, lanes, marks, heat, moves }));
+  const first = rand.pick("Mango", "Copper", "Paper", "Garden", "Tin", "Orchid", "Bamboo", "Honey", "Jade", "Summer", "Clay", "Amber", "Lotus", "Cedar", "Pepper", "Apricot");
+  const last = Number(rand.seed.split("/").at(-1)) % 2 ? rand.pick("roof", "steps", "window", "porch", "bridge", "gate", "eaves", "canopy")
+    : rand.pick("clock", "weather", "chimes", "shower", "mist", "thunder", "drizzle", "song");
+  const title = `${first} ${last}`;
+  return song({ title, kind: "rain-engine", bpm: rand.int(103, 113), meter, swing: rand.between(0.51, 0.56), key, players, desk, master: { loud: 1.9 } }, () => sail({ bars, meter, lanes, marks, heat, moves }));
 }
