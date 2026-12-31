@@ -153,7 +153,7 @@ const rubs = (all) => { let [bad, sum] = [0, 0]; all.forEach((a, i) => { sum += 
 const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
 const by = (x, ...who) => x.events.filter((e) => who.includes(e.who));
 /** Whether a scene is a whole drop: eight bars with kick, snare and hats, the sub, and two mouths and more. */
-const whole = (x, mouths) => x.bars === 8 && [/kick/, /snare/, /hat|open|ride|foot/].every((hit) => by(x, "drums").some((e) => hit.test(e.hit))) && by(x, "low").length > 0 && new Set(by(x, ...mouths).map((e) => e.who)).size > 1;
+const whole = (x, mouths) => x.bars === 8 && [/kick/, /snare/, /hat|open|ride|foot/].every((hit) => by(x, "drums", "hands").some((e) => hit.test(e.hit))) && by(x, "low").length > 0 && new Set(by(x, ...mouths).map((e) => e.who)).size > 1;
 /** What is wrong with how much of a song is drop. (A hundred songs of 2ec0c75 had 40 to 56 bars of it, from 0.58 of a song in brostep to 0.65 in deep on the mean.) */
 function lacks({ kind, scenes, score, mouths }) {
   const out = [], drops = scenes.filter((x) => whole(x, mouths)), [first] = drops, bars = 8 * drops.length;
@@ -161,7 +161,7 @@ function lacks({ kind, scenes, score, mouths }) {
   if (!first) return out;
   if (![8, 12, 16].includes(first.bar)) out.push(`the first is at bar ${first.bar + 1}`);
   if (!["low", "drums"].every((who) => by(first, who).some((e) => e.beat < 0.05)) || !by(first, ...mouths).some((e) => e.beat < 0.05)) out.push("somebody is not there on the first one");
-  for (let b = 0; b < 8; b++) { const has = (who, f = () => true) => by(first, ...who).some((e) => e.beat >= 4 * b - 0.05 && e.beat < 4 * b + 3.95 && f(e)); if (!has(["drums"], (e) => e.hit === "kick") || (b < 7 && !has(["drums"], (e) => e.hit === "snare")) || !has([...mouths, "low"])) out.push(`bar ${b + 1} of the first is broken`); }
+  for (let b = 0; b < 8; b++) { const has = (who, f = () => true) => by(first, ...who).some((e) => e.beat >= 4 * b - 0.05 && e.beat < 4 * b + 3.95 && f(e)); if (!has(["drums"], (e) => e.hit === "kick") || (b < 7 && !has(["hands"], (e) => e.hit === "snare")) || !has([...mouths, "low"])) out.push(`bar ${b + 1} of the first is broken`); }
   if (!drops.slice(1, 3).some((x) => by(x, "tune").length)) out.push("there is no tune over the second or the third");
   for (const x of drops) {
     const own = score.events.filter((e) => !/rise|fall|boom/.test(e.hit ?? "") && e.f < x.f - 10), end = Math.max(...own.map((e) => Math.min(x.f, e.f + (e.hit ? score.perBeat / 4 : e.n)))), gap = (x.f - end) / score.perBeat;
@@ -217,5 +217,23 @@ test("no mouth stays a beat where the sub makes mud of it, and a sub that walks 
     for (const x of song.form()) if (x.low) for (const who of mouths) if (x[who]) for (const e of muddy(x[who], x.low, { key: song.key, way: x.over })) faults.push(`${LIVES[i].kind} ${n}, "${x.name}", ${who} at beat ${e.at}`);
     if (LIVES[i].c.low === "walks") for (const x of SONGS[i].scenes.filter((x) => x.heat === 1)) for (const e of by(x, "low")) if (e.midi > 39 || by(x, ...mouths).some((m) => Math.min(m.f + m.n, e.f + e.n) - Math.max(m.f, e.f) > 0.1 * SONGS[i].score.perBeat && m.midi < e.midi - 0.5)) faults.push(`${LIVES[i].kind} ${n}, "${x.name}": the sub is at ${e.midi} at beat ${e.beat.toFixed(1)}`);
   });
+  none(faults);
+});
+
+test("every character has a space of its own, and the desk is played two or three times a song: the walls go away as it climbs, and are gone as it falls", () => {
+  const spaces = Object.values(CHARACTERS).map(({ space: { room, wall, dub } }) => [room, wall, dub]);
+  for (const k of [0, 1]) assert.equal(new Set(spaces.map((x) => x[k].slice(0, 3).join())).size, spaces.length, "two stand in one place");
+  const faults = [];
+  for (const { n, kind, score, scenes } of SONGS) {
+    const moved = scenes.filter((x) => x.move), falls = moved.filter((x) => x.move.wall), first = scenes.find((x) => x.heat === 1 && x.bars === 8);
+    const no = (what) => faults.push(`${kind} ${n}: ${what}`);
+    if (Object.keys(score.desk).sort().join() !== "dub,echo,room,wall") no("another desk");
+    if (moved.length < 2 || moved.length > 5 || !falls.length || !falls.includes(first)) no(`it is played in ${moved.map((x) => x.name)}`);
+    for (const x of falls) {
+      const up = scenes[scenes.indexOf(x) - 1];
+      if (up.name !== "climb" || !(up.move?.dub.again.at(-1) > 1) || !Object.values(up.move).some((m) => m.dub?.some((dB) => dB > -20))) no(`nothing is thrown before bar ${x.bar + 1}`);
+      if (!["room", "wall", "echo", "dub"].every((who) => x.move[who].level[0] === -60)) no(`something rings on in bar ${x.bar + 1}`);
+    }
+  }
   none(faults);
 });
