@@ -26,6 +26,8 @@ An event: `f` and `n` (its frame and frames), `midi` (may be fractional),
 `vel` 0..1, `heat` 0..1 (how hot the section is), and maybe `hard`, `slide` (it
 goes on to the next note without a new attack), `bend` (semitones by its end),
 `mute`, `tone` (a word: how it is played, `@pizz` in notation), `wob`, `hit`.
+One that is held over a border (`through` in `music/phrase.js`) says `through`, and `heats` where the heat changes
+(`warmth` gives it by the frame); one that is entered in its middle has `began` and `whole`, the event as it was.
 `level` means the same for all: `trim` makes it so (`node test/level.js NAME`
 gives -17 within 1.5). `duck` is how far a strip gives way to the drums, all of it by
 a number, or only its lows to one drum: `{ by: "kick", under: 120, much: 0.6 }`. `Poly` in `players/dsp.js` gives each note a voice.
