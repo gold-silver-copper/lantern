@@ -67,7 +67,8 @@ export const KINDS = {
 // `boxes` are where they stand, `wide` how wide one is, `rolls` the seconds from string to string of a chord of three or
 // four: one bow lies on two, and the low ones are first; many share them out.
 const ALONE = { unlike: [0, 0, 0.1, 0.03, 0], waits: 0, misses: 2.5, eases: 1, shy: 0.62, opens: 0.35, boxes: [0], wide: 0.45, rolls: 0.016 };
-const AMONG = { unlike: [5, 0.012, 0.35, 0.1, 0.3], waits: 0.014, misses: 4, eases: 1.5, shy: 0.8, opens: 0.6, boxes: [-0.5, 0.5], wide: 0.9, rolls: 0 };
+// (Orchestral string section spread: +-10 cents, ~35 ms onset spread, independent drift and vibrato: Patynen 2011.)
+const AMONG = { unlike: [11, 0.024, 0.35, 0.14, 0.35], waits: 0.038, misses: 6, eases: 1.5, shy: 0.8, opens: 0.6, boxes: [-0.68, 0.68], wide: 0.9, rolls: 0 };
 
 // The ways to play a note, against a plain stroke: how much more it bites, how many octaves duller and how many times
 // louder it is, and, where it says so, in how many seconds the bow gets there, how much of its scratch is heard and how
@@ -100,13 +101,21 @@ class Arm {
   // Where the finger is; how far on the rocking hand and the bow of a tremolo are, which way that goes, how hard this time.
   pitch = 60; stroke = 0; up = false; pull = 1;
   // Hands are never quite still: how far off the pitch is, how heavy the arm, how the bow shakes, and where it lies.
-  drift = 0; lean = 0; shake = 0; quake = 0; far = 0;
+  drift = 0; wander = 0; heldOff = 0; lean = 0; shake = 0; quake = 0; far = 0;
 
-  constructor(rate, beat, kind, who, seed) {
+  constructor(rate, beat, kind, who, seed, seat = 0, many = 1) {
     this.rate = rate; this.beat = beat; this.kind = kind; this.who = who; this.noise = new Noise(seed * 31 + 7);
     this.string = new Bowed(rate, seed * 13 + 5); this.finger = new Plucked(rate, hz(kind.strings[0] - 5), seed + 77);
     [this.true, this.late, this.wide, this.fast, this.bright] = who.unlike.map((by) => by && by * this.noise.next());
     this.turn = 0.5 + 0.5 * this.noise.next();
+    if (many > 1) {
+      // (Stratify intonation and entry across both boxes so a section never clusters by draw.)
+      const pSlot = (((seat * 5 + 2) % many) + 0.5) / many - 0.5;
+      const tSlot = (((seat * 3 + 1) % many) + 0.5) / many - 0.5;
+      this.true = who.unlike[0] * (1.8 * pSlot + 0.25 * this.noise.next());
+      this.late = who.unlike[1] * (1.8 * tSlot + 0.3 * this.noise.next());
+      this.wander = 0.015 * this.noise.next();
+    }
   }
   /** A note as `bowings` read it, on that box, so many seconds late. */
   note(next, body, late) {
@@ -114,7 +123,9 @@ class Arm {
     this.body = body;
     if (this.wait < Infinity) this.start();
     this.next = next;
-    this.wait = Math.max(0, Math.round((late + (who.waits && who.waits + this.late + 0.009 * this.noise.next())) * rate));
+    const dur = next.e.n / rate, tight = clamp(dur / 0.3, 0.35, 1) * (1.2 - 0.5 * clamp(next.e.vel ?? 0.7, 0.05, 1));
+    const spread = who.waits ? Math.min(0.18 * dur, Math.max(0, who.waits + this.late + 0.022 * (this.noise.next() + this.noise.next())) * tight) : 0;
+    this.wait = Math.max(0, Math.round((late + spread) * rate));
     if (!this.wait) this.start();
   }
   start() {
@@ -124,6 +135,7 @@ class Arm {
     this.now = now; this.wait = Infinity; this.t = 0; this.tone = tone; this.vel = vel; this.from = this.pitch;
     this.even = this.body.evens(f);
     this.off = this.true + who.misses * r();
+    this.heldOff = who.waits ? who.misses * r() : 0;
     if (tone.plucked) {
       const { ring, dull, where } = kind.pizz, over = clamp((e.midi - kind.strings[0]) / 36, 0, 1.3);
       this.finger.pluck({ hz: hz(e.midi + this.off / 100), vel: 1.1 * this.even * vel ** 1.3 * (1 + 0.08 * r()), ring: ring * 2 ** (-1.4 * over) * (1 + 0.15 * r()), dull: dull * (1 - 0.35 * vel) * (1 - 0.6 * over), tip: 1.2 - 0.8 * vel, where: where * (1 + 0.25 * r()) });
@@ -169,6 +181,7 @@ class Arm {
     const t = this.t / rate, long = e.n / rate, slow = long > 0.7;
     const force = asks(how.force, t / long), edge = asks(how.bright, t / long), rocking = asks(how.rock, t / long);
     this.drift = this.strays(this.drift, 0.004 * part);
+    if (who.waits) this.wander = this.strays(this.wander, 0.0009 * part);
     this.lean = this.strays(this.lean, 0.012 * part);
     this.shake = this.strays(this.shake, 0.05 * part); this.quake += (this.shake - this.quake) * 0.05 * part;
     this.far = this.strays(this.far, 0.006 * part);
@@ -180,7 +193,7 @@ class Arm {
     const rocks = long > 0.28 && tone.sings ? wide * clamp((t + (slurred && long > 0.3 ? 0.1 : 0) - this.waits) / 0.45, 0, 1) * Math.min(0.45 + 0.65 * vel, 1.1) * clamp(1 + 3 * this.lean, 0.5, 1.5) : 0;
     const rock = rocks * (1 + rocking * (rocking > 0 ? 1.7 : 1)) * (1 + this.wide) * (sine(this.turn) + 0.12 * sine(2 * this.turn + 0.2)) * (e.midi > kind.strings.at(-1) + 12 ? 1.15 : 1);
     const bend = e.bend ? e.bend * clamp((t / long - 0.4) / 0.5, 0, 1) : 0;
-    string.hz = hz(this.pitch + bend + (this.off * Math.exp(-t / 0.35) + this.true + rock - 0.12 * rocks + 9 * this.drift) / 100);
+    string.hz = hz(this.pitch + bend + (this.off * Math.exp(-t / 0.35) + this.true + this.heldOff + rock - 0.12 * rocks + 9 * this.drift + 320 * this.wander) / 100);
     // The arm: in, a swell, and away.
     const loud = this.even * vel ** 1.55, bows = t < this.held || (goes && this.t < e.n + 0.05 * rate);
     let to = 0, takes;
@@ -191,7 +204,7 @@ class Arm {
         // (A soft long note is let in: a third of itself at first, all of it after half a second.)
         const shy = slow ? who.shy * (1 - this.bite) : 0.2;
         to *= 1 - shy + shy * Math.min(1, t / (this.rise * 2.5 + (slow ? who.opens : 0.02)));
-        if (slow) to *= 0.74 + 0.26 * sine(0.02 + 0.42 * Math.min(1, t / long));
+        if (slow) to *= 0.74 + 0.26 * sine(0.02 + (who.waits ? 0.12 * this.wide : 0) + 0.42 * Math.min(1, t / long));
       }
       if (tone.turns) {
         // (An arm goes 10 to 14 times a second to and fro, slower on heavier strings; up is weaker than down.)
@@ -269,7 +282,7 @@ const bowed = (kind, many, { mute = false, seed = 1, ...strip }) => player(({ ra
   // The boxes without a mute and with one, which is another box; each made when it is first asked for.
   const boxes = [[], []];
   const box = (muted, side) => (boxes[+muted][side] ??= new Body(rate, kind, seed + 11 * side, { mute: muted, wide: who.wide, pan: who.boxes[side] }));
-  const lines = Array.from({ length: LINES }, (_, l) => Array.from({ length: many }, (_, k) => new Arm(rate, bpm / 60, kind, who, seed * 97 + l * 17 + k * 5 + 1)));
+  const lines = Array.from({ length: LINES }, (_, l) => Array.from({ length: many }, (_, k) => new Arm(rate, bpm / 60, kind, who, seed * 97 + l * 17 + k * 5 + 1, k, many)));
   const seen = { pitch: 0 };
   let read = new Map(), turn = 0;
   return {
