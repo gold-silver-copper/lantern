@@ -8,8 +8,9 @@
 
 import { SPEECH, clear, misheard, notUnder } from "./dubstep.js";
 import { grown, rulebook } from "./grow.js";
-import { join, notes, phrase, rest } from "./phrase.js";
+import { chordAt, join, notes, phrase, rest } from "./phrase.js";
 import { growing, ownRules } from "./rules.js";
+import { pitch, readKey } from "./song.js";
 import { least, mod, q } from "./time.js";
 
 const over = (x, most) => Math.max(0, x - most);
@@ -73,6 +74,8 @@ export function owned(rand, cry) {
 }
 /** In twelfths of a beat: a third of a third of a third nobody hears, and nobody can write it down. */
 const rounded = (x) => phrase(x.events.flatMap((e) => { const at = near(e.at), dur = near(e.at.plus(e.dur)).minus(at); return dur > 0 ? [{ ...e, at, dur, ...(e.wob && { wob: Math.max(1, Math.round(12 * e.wob)) / 12 }) }] : []; }), near(x.len));
+/** What is heard of a cry: when, how long, how high, from whom and in what way. Two that have this in common are one. */
+export const heard = (x) => rounded(x).events.map((e) => [e.at, e.dur, e.degree, e.m, e.tone, e.bend].join()).join(" ");
 /**
  * A cry and what becomes of it, one rule after another, no two the same. A life that may take back what it did goes to and fro between the two
  * that are liked best: so each step is a life of its own here, which has nothing to take back, and what has been said is no way to go. Where no
@@ -80,12 +83,14 @@ const rounded = (x) => phrase(x.events.flatMap((e) => { const at = near(e.at), d
  */
 export function cries(rand, cry, many = 14) {
   const rules = ownRules(rand, "cry", () => rulebook(rand.fork("manners"), MANNERS, { lost: 2, bent: 3, born: 2 })), grows = growing(rand).fork("cries"), env = { cry: cry.with({ m: 0 }) };
-  const told = (x) => rounded(x).events.map((e) => [e.at, e.dur, e.degree, e.m, e.tone, e.bend].join()).join(" "), all = [{ term: "cry", line: env.cry }], been = new Set([told(env.cry)]);
+  const all = [{ term: "cry", line: env.cry }], been = new Set([heard(env.cry)]);
   let from = all[0];
   for (let i = 0; all.length < many && i < 3 * many; i++) {
-    const here = told(from.line), good = (x) => { const it = told(x); return cried(x) - (it !== here && been.has(it) ? 9 : 0); };
+    // (The first that is judged is the one he goes on from; whatever sounds like that is no other, though it may be a hair away.)
+    let asked = 0;
+    const good = (x) => cried(x) - (asked++ && been.has(heard(x)) ? 9 : 0);
     const next = grown(grows.fork(i), from.term, { env, moves: TONGUE, rules, many: 2, near: [0.12, 1], reach: 0.5, good, apart: misheard, falls: 1.4, tries: 24, most: 18 })[1];
-    if (next.by) { all.push(next); been.add(told(next.line)); from = next; } else from = grows.pick(all);
+    if (next.by) { all.push(next); been.add(heard(next.line)); from = next; } else from = grows.pick(all);
   }
   return all.map((x) => rounded(x.line));
 }
@@ -139,8 +144,24 @@ const sinks = (e) => Math.min(0, e.bend ?? 0, ...(e.how?.glide?.points ?? []));
 const lying = (line, f) => { const { events } = f(line.map((e) => ({ ...e, bend: sinks(e) }))); return line.map((e, i) => ({ ...events[i], bend: e.bend })); };
 /** What is held stands on the chord's own notes: a second or a sixth is only for who is quickly gone. */
 const steady = (line) => line.map((e) => (e.dur < 1 ? e : { ...e, degree: e.degree - (mod(e.degree - 1, 7) === 1 || mod(e.degree - 1, 7) === 5 ? 1 : 0) }));
-/** A sentence where throats can say it: from 65 Hz to 370, and what is held is no semitone from who goes on `under` it. */
-export const settled = (line, { key, way, under }) => lying(steady(line), (x) => clear(x, under, 36, { key, way, highest: 66 }));
+/**
+ * What would be said in a bar just as it was in the bar before, somebody else says. It is asked of what is heard, when all have their places: so it is
+ * the same whether a cry came again, a roar began on the same beat, or two notes were moved to one. Each bar is held against the one before as that is by now.
+ */
+export function restless(line, { key, way }) {
+  const own = readKey(key), bar = (e) => Math.floor((Number(e.at) + 0.05) / 4), all = [...line.events];
+  const midi = (e) => { const root = e.over ? chordAt(way, e.at)[0] : 1; return pitch(own, e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0)); };
+  let before = "";
+  for (let b = 0; 4 * b < line.len; b++) {
+    const here = all.map((e, i) => [e, i]).filter(([e]) => bar(e) === b), said = (by) => here.map(([e]) => `${Math.round(8 * (e.at - 4 * b))} ${midi(e)} ${(e.m + by) % 3}`).join();
+    const by = here.length ? [0, 1, 2].find((x) => said(x) !== before) : 0;
+    if (by) for (const [e, i] of here) all[i] = { ...e, m: (e.m + by) % 3 };
+    before = said(by);
+  }
+  return phrase(all, line.len);
+}
+/** A sentence where throats can say it: from 65 Hz to 370, what is held is no semitone from who goes on `under` it, and no bar is the one before. */
+export const settled = (line, { key, way, under }) => restless(lying(steady(line), (x) => clear(x, under, 36, { key, way, highest: 66 })), { key, way });
 
 // ---- The great one ----
 

@@ -1,10 +1,10 @@
 // Tearout: one throat that breathes over all borders, three that talk over him and never say a bar twice, and feet that know where the one is.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { notes, rest } from "../../music/phrase.js";
+import { chords, notes, rest } from "../../music/phrase.js";
 import { random } from "../../music/random.js";
 import { perform, readKey, write } from "../../music/song.js";
-import { MANNERS, TONGUE, cried, cries, owned, sentence } from "../../music/tearout.js";
+import { MANNERS, TONGUE, cried, cries, heard, owned, restless, sentence } from "../../music/tearout.js";
 import tearout, { CHARACTERS, decided } from "../../songs/tearout.js";
 import { spans } from "../lab/spans.js";
 
@@ -15,7 +15,7 @@ const SONGS = Array.from({ length: 108 }, (_, i) => {
 });
 /** Nothing is wrong, or all that is. */
 const none = (faults) => assert.equal(faults.length, 0, `${faults.length}: ${faults.slice(0, 40).join("; ")}`);
-const nights = (c) => [c, ...c.takes], told = (line) => line.events.map((e) => `${e.at}${e.degree}/${e.dur} ${e.m}${e.tone}${e.bend}`).join(), said = (line) => line.events.map((e) => `${e.at}${e.degree}/${e.dur}`).join();
+const nights = (c) => [c, ...c.takes], said = (line) => line.events.map((e) => `${e.at}${e.degree}/${e.dur}`).join();
 const loud = ({ score }) => score.sections.filter((s) => LOUD.test(s.name));
 
 test("twelve of them on three nights: another cry, other feet, another way, another breath and another tune on each; and each in a space of his own", () => {
@@ -34,7 +34,7 @@ test("a cry becomes others and stays one, and who judges throws out what is none
   const cry = notes`^1:3/2*2 ^1:1/4@bite ^3:1/4@bite ^5:2*3@fall ^4:1`;
   for (let i = 0; i < 20; i++) {
     const life = cries(random(`cry ${i}`), cry);
-    assert.ok(life.length > 7 && new Set(life.map(told)).size === life.length, `it stands still, or goes to and fro: ${new Set(life.map(told)).size} of ${life.length}`);
+    assert.ok(life.length > 7 && new Set(life.map(heard)).size === life.length, `it stands still, or goes to and fro: ${new Set(life.map(heard)).size} of ${life.length}`);
     assert.ok(life.some((x) => !(Number(x.len) % 4 === 0)));
     for (const { events, len } of life) for (const t of [len, ...events.flatMap((e) => [e.at, e.dur])]) assert.ok(12 % t.d === 0, `${t} beats cannot be written down`);
   }
@@ -44,6 +44,16 @@ test("a cry becomes others and stays one, and who judges throws out what is none
   const own = Array.from({ length: 60 }, (_, i) => owned(random(`own ${i}`), cry));
   assert.ok(own.every((x) => x.len.is(cry.len) && x.events.length === cry.events.length && x.events[0].at.is(0)));
   assert.ok(new Set(own.map(said)).size > 15, `${new Set(own.map(said)).size} ways to have one cry`);
+});
+
+test("whoever would say a bar as it was said just before, does not: another does", () => {
+  const where = { key: "a minor", way: chords`i` }, bars = (x) => x.bars().map((b) => b.events.map((e) => `${e.at} ${e.degree} ${e.m}`).join());
+  for (const line of [notes`^1:1 -:3`, notes`^1:4`, notes`^5:1/2 ^1:1/2 -:3`, notes`-:2 ^1:2 | ^1:4`]) {
+    const said = bars(restless(line.with({ m: 0 }).loop(48), where));
+    assert.ok(said.every((x, i) => !i || !x || x !== said[i - 1]), said.join(" | "));
+  }
+  // (Two degrees that are one note are one; and who says something else is left alone.)
+  assert.deepEqual(restless(notes`^8:1 -:3 | ^1':1 -:3 | ^5:1 -:3`.with({ m: 0 }), where).events.map((e) => e.m), [0, 1, 0]);
 });
 
 test("a sentence is as long as it is asked to be, and one voice at a time", () => {
