@@ -114,9 +114,9 @@ class Throat {
   }
   /** How far this side is out of tune. */
   stand() { this.tune = 2 ** (((this.k ? 1 : -1) * this.w.apart) / 2400); }
-  shape(mouth, hot, grit) {
+  shape(mouth, hot, grit, other) {
     const { w } = this;
-    this.drive = w.drive * 2 ** (1.3 * grit); this.fold = clamp(w.fold + 0.4 * grit, 0, 1);
+    this.drive = other.drive = w.drive * 2 ** (1.3 * grit); this.fold = other.fold = clamp(w.fold + 0.4 * grit, 0, 1);
     const at = ([a, b], x) => a * (b / a) ** x;
     const top = 0.55 + 0.45 * hot;
     const c = Math.min(at(w.cut, mouth) * (mouth > 0.3 ? top : 1), 15000);
@@ -124,9 +124,13 @@ class Throat {
     this.vowel[0].set(at(w.vowel[0], mouth), 3); this.vowel[1].set(at(w.vowel[1], mouth), 5.5);
     const s = Math.min(at(w.shut, mouth) * top, 16000);
     this.shut[0].set(s, 0.6); this.shut[1].set(s, w.ring);
-    this.push = (w.push[0] + (w.push[1] - w.push[0]) * mouth) / 6.283;
-    this.talk = w.talk * (0.35 + 0.65 * mouth);
-    this.loud = (1 + w.open * mouth) / (1 + 0.62 * w.open);
+    this.push = other.push = (w.push[0] + (w.push[1] - w.push[0]) * mouth) / 6.283;
+    this.talk = other.talk = w.talk * (0.35 + 0.65 * mouth);
+    this.loud = other.loud = (1 + w.open * mouth) / (1 + 0.62 * w.open);
+    // The mouths agree on the resonances, not on what is still ringing in each one.
+    for (let i = 0; i < 2; i++) {
+      other.cut[i].match(this.cut[i]); other.vowel[i].match(this.vowel[i]); other.shut[i].match(this.shut[i]);
+    }
   }
   run(f) {
     const { w } = this;
@@ -283,7 +287,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
           if (now.heats) hot = warmth(now, start + t);
           lifts = glides(how.glide, x);
           if (becomes && (how.into || becomes.at)) { becomes.stands(asks(how.into, x)); for (const side of sides) side.stand(); }
-          for (const side of sides) side.shape(eased, hot, asks(how.grit, x));
+          sides[0].shape(eased, hot, asks(how.grit, x), sides[1]);
           seen.mouth = eased;
         }
         t++;
