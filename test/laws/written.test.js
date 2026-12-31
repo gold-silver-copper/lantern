@@ -48,6 +48,14 @@ test("what no song says yet can be written too", async () => {
   await again(one({ x: tune }, { x: { ...violin({ level: -2 }), pan: 0.3 } }, { bpm: 71, swing: 0.6 }));
 });
 
+test("any cut of a curve that goes over many bars can be written, however short the notes left in it are", async () => {
+  // (32 beats and the note of three quarters at 8: a child of two dubsteps had no text for its sub.)
+  for (const long of [16, 32, 64, 128]) for (const dur of [1 / 8, 1 / 6, 1 / 4, 1 / 3, 3 / 4, 1]) for (const at of [0, 8, long / 2 + 1 / 3, long - 5 / 4]) {
+    const drawn = notes`1:1`.lasting(1).map((e) => ({ ...e, dur: e.dur.times(dur) })).late(at).lasting(long).how({ rock: [-0.2, 0, 0.6] }), from = Math.floor(at);
+    await again(one({ x: drawn.slice(from, from + 1 + (at % 1 ? 1 : 0)).lasting(4) }, { x: violin() }));
+  }
+});
+
 test("a player of a song's own is not made up", () => {
   assert.throws(() => written(one({ x: notes`1` }, { x: player(() => ({ note() {}, run() {} })) })), /x, a player of the song's own, cannot be written down/);
 });

@@ -70,6 +70,14 @@ const turned = ({ turns }) => (turns ? `(${Object.entries(turns).map(([step, by]
 /** Whether some chord of the song that is written turns its key: then a note goes with it, and one on an open string (`semis` nought) does not. */
 let turning = false;
 const stays = (e) => turning && e.semis === 0;
+/**
+ * How many beats a line has of which `dur` are a `part`: that is known to a millionth (`plain` in phrase.js), which for a short note of a long line
+ * leaves room for many. The one on the coarsest grid is meant: 32 beats, not 31.999.
+ */
+function spans(dur, part) {
+  const [least, most] = [1e-6, -1e-6].map((by) => dur / (part + by)), grid = [1, 2, 3, 4, 6, 8, 12, 16, 24, 48, 96].find((n) => Math.ceil(least * n) <= most * n) ?? 960;
+  return Math.round((grid * dur) / part) / grid;
+}
 /** All of an event that can be heard, but for its time, its place in the key and how hard it is. */
 const manner = (e) => (e.tape ? `tape${reelOf(e.tape)}@${e.from}x${cents(e)}${said(e, "rev", "crush")}${e.slow && e.slow !== 1 ? `slow${e.slow}/${e.grain}` : ""}`
   : e.hit ? `${e.hit}x${cents(e)}${said(e, "rev", "tone")}`
@@ -365,7 +373,7 @@ class Hand {
   gestured(p, line) {
     const [e] = p.events, both = [["how", pointsOf(e, false)], ["curve", pointsOf(e, true)]].filter(([, all]) => Object.keys(all).length), draw = (x) => both.reduce((y, [as, all]) => y[as](all), x), [{ from, to }] = Object.values(e.how);
     let long, late;
-    try { long = q(Math.round((960 * e.dur) / (to - from)) / 960); late = q(Math.round(960 * (from * long - e.at)) / 960); } catch { return null; }
+    try { long = q(spans(e.dur, to - from)); late = q(Math.round(960 * (from * long - e.at)) / 960); } catch { return null; }
     // (Drawn over what comes after a silence: the silence first.)
     if (late < 0) { const wait = q(0).minus(late), node = p.events.every((e) => e.at >= wait) && this.say(p.skip(wait)); return node ? this.told(p, join(rest(wait), node.value), [node], (x) => `join(rest(${beats(wait)}), ${x})`) : null; }
     const node = this.say(line), text = both.map(([as, all]) => `.${as}(${literal(all)})`).join("");
