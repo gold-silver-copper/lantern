@@ -5,11 +5,9 @@
 // Who there is, is asked of the players themselves: which kits and drums, which kinds. Who is
 // on no page here stands on the last one.
 import { hits, join, notes, random, rest, riff, song, tape } from "../music/index.js";
-import { write } from "../music/song.js";
 import { asked } from "../players/dsp.js";
 import { KITS } from "../players/drums-kits.js";
 import * as PLAYERS from "../players/index.js";
-import witchstep, { character } from "./witchstep.js";
 
 const { player: _, Poly, ...ALL } = PLAYERS;
 /** How loud each is: `level` is the same for all. */
@@ -98,53 +96,10 @@ function kinds(name) {
 const people = (names) => names.split(" ").flatMap(kinds);
 const kits = (names) => names.flatMap((kit) => { const player = ALL.drums(kit, { level: LEVEL }); return Object.keys(KITS[kit].hits).map((hit) => sound(kit, player, told(`drums ${kit}: ${hit}`, HITS[hit]), strokes(hit))); });
 
-// ---- What witchstep has ----
-
-/** Its twelve characters, and three takes of each, for every bed. */
-const band = (n) => character(random(`witchstep/${n}`));
-const TWELVE = Array.from({ length: 12 }, (_, i) => i + 1);
-/** What a player of a song is called: `organ full`. */
-const calledAs = ({ make }) => { const { name, given: [kind] } = asked.get(make); return typeof kind === "string" ? `${name} ${kind}` : name; };
-/** The first of each kind. */
-const once = (all, key) => [...new Map([...all].reverse().map((x) => [key(x), x])).values()].reverse();
-
-/** Its drums as it has them: at its loudness, in its room, in its rhythm. */
-const itsDrums = () => TWELVE.map(band).flatMap(({ name, kit, drumLevel = 1.5, kick, hat, hand }) => {
-  const player = ALL.drums(kit, { level: drumLevel, room: -6 }), three = (line) => join(line.take(3), rest(1)), single = (hit) => hits({ [hit]: "-XXx" }, 1);
-  const beats = {
-    kick: join(single("kick"), three(hits({ kick }))), snare: join(single("snare"), hits({ snare: "--------S-------" }, 1 / 4, { S: "100 78,5 - -" })), hat: join(single("hat"), three(hits({ hat }, 1 / 3))), crash: strokes("crash"),
-    ...Object.fromEntries(Object.entries(hand).map(([hit, text]) => [hit, join(single(hit), hits({ [hit]: text }, 1 / 3).loop(8).take(7), rest(1))])),
-  };
-  return Object.entries(beats).map(([hit, line]) => sound(kit, player, told(`witchstep ${name}: ${hit}`, HITS[hit]), line));
-});
-const itsBeds = () => once(TWELVE.flatMap((n) => [n, n + 12, n + 24]).map((n) => band(n).bed), calledAs).filter((bed) => calledAs(bed) !== "supersaw");
-function itsDark() {
-  // (Its hiss, its hums and its dead are of whole songs of it: a dull one, a middling one with a dead choir, a bright one.)
-  const [dull, middling, bright] = [5, 3, 11].map((n) => write(witchstep, `witchstep/${n}`)), hiss = [...middling.form()][1].hiss.take(4);
-  const mouths = once(TWELVE.map(band), ({ mouth }) => mouth).map(({ mouth, breath: [slow, quick] }) => sound(`wobble ${mouth}`, ALL.wobble(mouth, { sub: 0.68, level: -9, room: -17 }), `witchstep wobble: ${mouth}`, notes`-:1 1:3*${slow} | 1:1*${quick} 1:1*2@fall 5:1*3@bite -:1`));
-  const hum = notes`-:1 1:3~ | 6,:3 -:1`;
-  return [
-    ...mouths, sound("hiss", middling.players.hiss, "witchstep hiss (empty tape)", join(rest(1), hiss, rest(3))), sound("hum", dull.players.hum, "witchstep hum, dull", hum), sound("hum bright", bright.players.hum, "witchstep hum, bright", hum),
-    sound("dead", middling.players.dead, "witchstep dead choir (oo)", notes`-:1 1:3 | 6,:3 -:1`.how({ open: [-0.8, -0.35], apart: [-0.7, 0.25] })),
-    sound("screw", middling.players.screw, "witchstep screw (a slowed voice)", notes`-:1 1:3/4 -:1/4 1:2>-7 | 1:3/4 -:1/4 1:2>-7 -:1`.how({ grit: [0.5, 0.9], bright: [-0.7] })),
-    ...itsBeds().map((bed) => sound(`bed ${calledAs(bed)}`, bed, `witchstep bed: ${calledAs(bed)}`, notes(CHORDS))),
-  ];
-}
-function itsHooks() {
-  const walls = TWELVE.flatMap((n) => [n, n + 12, n + 24]).map((n) => band(n).bed).filter((bed) => calledAs(bed) === "supersaw"), open = ({ make }) => asked.get(make).given[0].open, by = [...walls].sort((a, b) => open(a) - open(b));
-  return [
-    ...[["dull", by[0]], ["bright", by.at(-1)]].map(([how, wall]) => sound(`wall ${how}`, wall, `witchstep bed: wall of saws, ${how}`, notes(CHORDS))),
-    ...TWELVE.map((n) => band(n).hook).map((hook) => sound(`hook ${calledAs(hook)}`, hook, told(`witchstep tune: ${calledAs(hook)}`, WORDS[calledAs(hook).split(" ")[0]]), notes(TUNE))),
-  ];
-}
-
 // ---- The pages ----
 
 const page = (title, sounds, more = {}) => ({ title, sounds, ...more }), of = (title, names) => page(title, () => people(names), { names: names.split(" ") }), struck = (title, names) => page(title, () => kits(names.split(" ")), { kits: names.split(" ") });
-/** (It goes at witchstep's own pace, by which its wobbles turn and its tape runs, but its sounds come slower.) */
-const WITCH = { bpm: 140, pace: 0.75 };
 export const PAGES = [
-  page("witchstep: drums", itsDrums, WITCH), page("witchstep: mouths, dark, beds", itsDark, WITCH), page("witchstep: walls and tunes", itsHooks, WITCH),
   struck("drums: bands", "studio break metal blast room"), struck("drums: rooms", "hall cellar wood press"), struck("drums: heavy", "heavy tight-heavy dub steel"), struck("drums: machines", "machine tight dusty wide"), struck("drums: gabber, march, hands", "gabber march hand"),
   of("wobbles", "wobble"), of("other basses", "sub808 reese acid bass"), of("guitars", "guitar clean"), of("synths that hold", "lead pad pluck supersaw haze drone"), of("synths that strike", "bell stab siren sweeps"),
   of("singers", "singer choir monks witch scream"), of("cut and made voices", "voice shout talkbox theremin saw"), of("bowed", "violin viola cello contrabass erhu strings"), of("woodwind", "flute clarinet oboe bassoon recorder shakuhachi ney bansuri gaida"), of("brass", BRASS.join(" ")),
