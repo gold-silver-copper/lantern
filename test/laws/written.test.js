@@ -67,6 +67,27 @@ test("a note that lies in lines within lines, each with a curve of its own lengt
   }
 });
 
+test("a cut begins where it begins, and not at the eighth beside it: out of a tape that ran slower before it was cut, and turned round", async () => {
+  // (Slowed first and cut then, what lay at 3/2 lies at 1439/960.)
+  const beat = tape(hits({ kick: "X---x-x-", snare: "--x---x-" }).loop(8), "break");
+  for (const semis of [-0.012, -0.03, -0.24]) for (const slow of [1, 1.0004, 1.17]) {
+    const strip = slow === 1 ? beat.pitch(semis) : beat.pitch(semis).slow(slow, 0.07), piece = (at, long) => strip.slice(at, at + long);
+    for (const x of [piece(3 / 2, 1 / 2), piece(2, 1), piece(3, 1).reverse(), strip.take(2).reverse().take(1), join(piece(3 / 2, 1 / 2), rest(1 / 2), piece(2, 1), piece(3, 1).again(4).reverse(), piece(3, 1).crush(3))]) await again(one({ d: x.lasting(4) }));
+  }
+});
+
+test("a line with a curve that was turned round can be written, whole, going round, cut, and beside the one it was", async () => {
+  const sky = notes`5:13 3:7 7:11 -:3 1:10`.curve({ bright: [-0.6, 0.3, -0.4], force: [-0.45, 0.15, -0.45] }), back = sky.reverse(), say = (x) => again(one({ bars: Math.ceil(x.len / 4), x }, { x: violin() }));
+  assert.ok((await say(back)).includes(".reverse()"));
+  await say(back.loop(100));
+  await say(join(rest(5), sky, rest(3), back.loop(61), rest(3)));
+  for (let at = 0; at < back.len; at += 7) await say(back.slice(at, at + 4));
+  // One way within the other, and both.
+  await say(join(back, sky).how({ rock: [-0.5, 0.8, 0] }));
+  await say(join(back, sky).how({ rock: [-0.5, 0.8, 0] }).reverse());
+  await say(notes`1:4 5:4`.how({ rock: [0, 1] }).reverse().how({ bright: [-0.4, 0.7] }));
+});
+
 test("a player of a song's own is not made up", () => {
   assert.throws(() => written(one({ x: notes`1` }, { x: player(() => ({ note() {}, run() {} })) })), /x, a player of the song's own, cannot be written down/);
 });
