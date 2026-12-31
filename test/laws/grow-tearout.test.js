@@ -36,6 +36,7 @@ test("a cry becomes others and stays one, and who judges throws out what is none
     const life = cries(random(`cry ${i}`), cry);
     assert.ok(new Set(life.map(said)).size > 7, `it stands still: ${new Set(life.map(said)).size}`);
     assert.ok(life.some((x) => !(Number(x.len) % 4 === 0)));
+    for (const { events, len } of life) for (const t of [len, ...events.flatMap((e) => [e.at, e.dur])]) assert.ok(12 % t.d === 0, `${t} beats cannot be written down`);
   }
   for (const bad of [notes`^1:1`, notes`^1:1/4`.loop(16), notes`^1:20`]) assert.ok(cried(bad.with({ m: 0 })) < cried(cry.with({ m: 0 })) - 1);
   assert.ok(MANNERS.length > 8);
