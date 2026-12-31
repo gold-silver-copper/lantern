@@ -6,6 +6,8 @@ const FACE = `ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", "Robot
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), eased = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 /** Seconds in which what was struck out closes up, and in which what came is still green. */
 const CLOSES = 0.35, GREEN = 2.2;
+/** How much larger a row stands while it is worked on, and the seconds it takes to. */
+const LARGE = 0.42, GROWS = 0.16;
 /** Letters a row has at most. */
 const WIDE = 54;
 
@@ -30,7 +32,7 @@ export class Paper {
     Object.assign(this, { width, height, dpr });
     const narrow = width < 620, gutter = narrow ? 12 : 64;
     g.font = `${this.look.weight} 100px ${FACE}`;
-    const one = g.measureText("0").width / 100, size = clamp(Math.min((width - gutter - 14) / WIDE / one, height / 23 / this.look.lead), 10, 24);
+    const one = g.measureText("0").width / 100, size = clamp(Math.min((width - gutter - 14) / WIDE / one, height / (narrow ? 27 : 19) / this.look.lead), 10, 32);
     Object.assign(this, { narrow, gutter, size, step: Math.round(size * this.look.lead), wide: one * size });
   }
 
@@ -64,7 +66,13 @@ export class Paper {
     const acts = new Map(), done = it?.paste ? doing * 0.999 : doing;
     let act = null;
     if (was) for (const a of next.acts) { const x = clamp((done - a.from) / (a.to - a.from)); acts.set(a.row, x); if (done >= a.from) act = { ...a, x }; }
-    const drawn = [], byRow = new Map();
+    const drawn = [], byRow = new Map(), large = new Map();
+    if (was && !it.paste && !calm) for (const a of next.acts) {
+      const from = (done - a.from) * long, to = (done - a.leaves) * long, much = LARGE * clamp((a.leaves - a.from) * long / 0.4);
+      const z = much * eased(from / GROWS) * (1 - eased(to / (1.6 * GROWS)));
+      if (z > 0) large.set(a.row, Math.max(z, large.get(a.row) ?? 0));
+    }
+    const landing = !was && it && !calm ? 1 - eased(since / (it.paste ? 0.34 : 0.4)) : 0, finished = landing && !it.paste ? it.acts.at(-1)?.row : -1;
     let y = 0;
     rows.forEach((r, i) => {
       const x = acts.get(i) ?? 1;
@@ -79,7 +87,12 @@ export class Paper {
         const over = !was || (!it.paste && x > 0.45);
         text = over ? r.next : r.text; tint = over ? (r.next.startsWith("//") ? "gone" : "come") : null; a = was ? 0.9 : 0.9 * (1 - eased((since - 0.4) / 1.2));
       }
-      if (high > 0.01) { const d = { r, i, y, high, text, shown, tint, a }; drawn.push(d); byRow.set(was ? r.was : r.is, d); y += high; }
+      // (What is thrown in comes from nearer.)
+      let z = large.get(i) ?? 0;
+      if (landing) z = it.paste ? (r.kind === "new" || (r.kind === "turned" && tint === "come") ? 0.5 * landing : 0) : i === finished ? LARGE * landing : 0;
+      z = 1 + Math.max(0, Math.min(z, (width - gutter - 8) / wide / Math.max(8, r.text.length) - 1));
+      high *= z;
+      if (high > 0.01) { const d = { r, i, y, high, text, shown, tint, a, z, wide: wide * z, size: size * z }; drawn.push(d); byRow.set(was ? r.was : r.is, d); y += high; }
     });
     const tall = y * step;
 
@@ -105,7 +118,7 @@ export class Paper {
     g.translate(0, height * 0.5); g.scale(s, s); g.translate(0, -height * 0.5);
     g.translate(0, Math.round((edge - this.top) * dpr) / dpr);
     g.textBaseline = "middle"; g.textAlign = "left"; g.fontKerning = "none";
-    const font = (heavy, slant) => `${slant ? `${look.slant} ` : ""}${heavy ? look.loud : look.weight} ${size}px ${FACE}`, seenY = (d) => d.y * step - this.top > -3 * step && d.y * step - this.top < height + step;
+    const font = (d, heavy, slant) => `${slant ? `${look.slant} ` : ""}${heavy ? look.loud : look.weight} ${d.size}px ${FACE}`, seenY = (d) => d.y * step - this.top > -3 * step && d.y * step - this.top < height + step;
 
     for (const d of drawn) {
       if (!seenY(d)) continue;
@@ -114,7 +127,7 @@ export class Paper {
         g.globalAlpha = d.a * (d.r.kind === "turned" ? 0.1 : 0.15); g.fillStyle = c[d.tint]; g.fillRect(0, top, width, high);
         g.globalAlpha = d.a; g.fillRect(0, top, narrow ? 3 : 4, high);
         // (Of a row that is changed the letters that are other.)
-        if (d.r.from !== undefined && d.r.kind !== "turned") { g.globalAlpha = 0.2 * d.a; const to = d.r.kind === "new" ? Math.min(d.shown, d.r.to) : d.r.to; g.fillRect(gutter + d.r.from * wide, top, Math.max(0, to - d.r.from) * wide, high); }
+        if (d.r.from !== undefined && d.r.kind !== "turned") { g.globalAlpha = 0.2 * d.a; const to = d.r.kind === "new" ? Math.min(d.shown, d.r.to) : d.r.to; g.fillRect(gutter + d.r.from * d.wide, top, Math.max(0, to - d.r.from) * d.wide, high); }
         g.globalAlpha = 1;
       }
     }
@@ -124,7 +137,7 @@ export class Paper {
     for (const x of lit) {
       const w = this.where(k, score.players[x.p], score.texts[x.t], x.what, x.a, x.b), d = w && byRow.get(w.row);
       if (!d || d.high < 0.9 || !seenY(d)) continue;
-      const stroke = !!x.what, fade = x.over ? 1 - x.over / 12000 : 1, a = stroke ? Math.max(0, 1 - x.age / 11000) : fade ** 2, X = gutter + w.col * wide, W = w.n * wide, top = d.y * step + step * 0.1, H = step * 0.8;
+      const stroke = !!x.what, fade = x.over ? 1 - x.over / 12000 : 1, a = stroke ? Math.max(0, 1 - x.age / 11000) : fade ** 2, X = gutter + w.col * d.wide, W = w.n * d.wide, top = d.y * step + d.high * step * 0.1, H = d.high * step * 0.8;
       if (a <= 0) continue;
       g.fillStyle = stroke ? c.ink : c.tune;
       if (stroke) { const grow = calm ? 0 : a * a * x.vel * (x.what === "kick" || x.what === "snare" || x.what === "clap" ? 0.28 : 0.1) * wide; g.globalAlpha = a * (0.35 + 0.65 * x.vel); g.fillRect(X - grow, top - grow, W + 2 * grow, H + 2 * grow); }
@@ -142,18 +155,18 @@ export class Paper {
     const colour = { note: c.dim, mark: c.dim, const: c.dim, text: c.ink, string: c.tune, number: c.tune, name: c.ink, call: c.ink, word: c.ink };
     for (const d of drawn) {
       if (!seenY(d) || d.high < 0.5) continue;
-      const mid = (d.y + d.high / 2) * step + size * 0.04, m = marks.get(d.i);
-      if (!narrow) { g.font = font(false); g.fillStyle = c.dim; g.globalAlpha = 0.6; g.textAlign = "right"; const n = was ? d.r.was : d.r.is; if (n >= 0) g.fillText(n + 1, gutter - 22, mid); g.textAlign = "left"; g.globalAlpha = 1; }
-      if (d.r.kind === "old") g.globalAlpha = was ? 1 - 0.45 * d.a : d.high;
+      const mid = (d.y + d.high / 2) * step + d.size * 0.04, m = marks.get(d.i);
+      if (!narrow) { g.font = font({ size }, false); g.fillStyle = c.dim; g.globalAlpha = 0.6; g.textAlign = "right"; const n = was ? d.r.was : d.r.is; if (n >= 0) g.fillText(n + 1, gutter - 22, mid); g.textAlign = "left"; g.globalAlpha = 1; }
+      if (d.r.kind === "old") g.globalAlpha = was ? 1 - 0.25 * d.a : Math.min(1, d.high);
       for (const w of words(d.text)) {
         const heavy = w.kind === "name" || w.kind === "call";
-        g.font = font(heavy, w.kind === "note"); g.fillStyle = d.r.kind === "old" && d.a > 0.5 ? c.gone : colour[w.kind];
-        g.fillText(w.is, gutter + w.at * wide, mid);
+        g.font = font(d, heavy, w.kind === "note"); g.fillStyle = d.r.kind === "old" && d.a > 0.5 ? c.gone : colour[w.kind];
+        g.fillText(w.is, gutter + w.at * d.wide, mid);
       }
-      if (d.r.kind === "old" && d.a > 0) { g.fillStyle = c.gone; g.fillRect(gutter + (d.text.search(/\S/)) * wide, mid - 0.5, (d.text.trim().length) * wide * d.a, Math.max(1, size / 13)); }
+      if (d.r.kind === "old" && d.a > 0) { g.fillStyle = c.gone; g.fillRect(gutter + (d.text.search(/\S/)) * d.wide, mid - 0.5, d.text.trim().length * d.wide * d.a, Math.max(1.5, d.size / 11)); }
       g.globalAlpha = 1;
       // (Over what is lit the letters are paper.)
-      if (m) { g.font = font(false); g.fillStyle = c.paper; for (const [col, a] of m) if (a > 0.45 && d.text[col] && d.text[col] !== " ") g.fillText(d.text[col], gutter + col * wide, mid); }
+      if (m) { g.font = font(d, false); g.fillStyle = c.paper; for (const [col, a] of m) if (a > 0.45 && d.text[col] && d.text[col] !== " ") g.fillText(d.text[col], gutter + col * d.wide, mid); }
     }
 
     // ---- The voices' waves, behind their names ----
@@ -182,12 +195,12 @@ export class Paper {
       hand = { x: 0, y: first.y + (last.y - first.y) * eased(doing * 1.6) };
     } else if (at) {
       const { r } = at, x = act.x;
-      hand = { x: act.does === "types" ? at.shown : act.does === "turns" ? 2 : r.from !== undefined ? r.from + (r.to - r.from) * eased(x) : r.text.length * eased(x), y: at.y };
-      if (act.does === "strikes" && x < 1) { const a = r.from ?? 0; g.globalAlpha = 0.3; g.fillStyle = c.gone; g.fillRect(gutter + a * wide, at.y * step, (hand.x - a) * wide, step); g.globalAlpha = 1; }
-    } else if (it && !was) { const d = drawn.findLast((x) => x.tint && x.r.kind !== "old"); if (d) hand = { x: d.text.length, y: d.y }; }
+      hand = { x: act.does === "types" ? at.shown : act.does === "turns" ? 2 : r.from !== undefined ? r.from + (r.to - r.from) * eased(x) : r.text.length * eased(x), y: at.y, z: at.z };
+      if (act.does === "strikes" && x < 1) { const a = r.from ?? 0; g.globalAlpha = 0.3; g.fillStyle = c.gone; g.fillRect(gutter + a * at.wide, at.y * step, (hand.x - a) * at.wide, at.high * step); g.globalAlpha = 1; }
+    } else if (it && !was) { const d = drawn.findLast((x) => x.tint && x.r.kind !== "old"); if (d) hand = { x: d.text.length, y: d.y, z: d.z }; }
     if (hand) this.rests = hand; else hand = this.rests ?? { x: drawn[0]?.text.length ?? 0, y: 0 };
     if (!this.cursor || calm) this.cursor = { ...hand };
-    const quick = 1 - Math.exp(-dt * (was ? 30 : 12)), pastX = this.cursor.x, pastY = this.cursor.y;
+    const stands = hand.z ?? 1, quick = 1 - Math.exp(-dt * (was ? 30 : 12)), pastX = this.cursor.x, pastY = this.cursor.y;
     this.cursor.x += (hand.x - pastX) * quick; this.cursor.y += (Math.min(hand.y, y - 1) - pastY) * quick;
     const blink = was || since < 1 || (frame / rate) % 1 < 0.55 || !score;
     if (blink) {
@@ -195,7 +208,7 @@ export class Paper {
       g.fillStyle = c.tune;
       // (On its way it draws a line behind it.)
       if (fast && !calm) { g.globalAlpha = 0.3; g.beginPath(); g.moveTo(gutter + pastX * wide, pastY * step + 3); g.lineTo(gutter + this.cursor.x * wide, this.cursor.y * step + 3); g.lineTo(gutter + this.cursor.x * wide, (this.cursor.y + 1) * step - 3); g.lineTo(gutter + pastX * wide, (pastY + 1) * step - 3); g.fill(); g.globalAlpha = 1; }
-      g.fillRect(gutter + this.cursor.x * wide, this.cursor.y * step + step * 0.08, w, step * 0.84);
+      g.fillRect(gutter + this.cursor.x * wide * stands, this.cursor.y * step + step * stands * 0.08, w * stands, step * stands * 0.84);
     }
     return { k, doing, hot };
   }
