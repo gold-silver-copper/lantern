@@ -156,7 +156,7 @@ const PLACES = {
  * Somebody very far off who holds a note over many bars and all that comes and goes meanwhile: `[from, to]` in acts of the song and bars from where they
  * begin, so that he is never there or gone where a scene begins. The raw have a guitar that howls by itself, twice; about the pagan
  * there is a drone; the vast have him nearly always; and with those who sink he rises until he is all there is.
- * While the band has the tune he goes back by so many dB (`YIELDS`), over two bars, and he keeps out of the tune's own register where he can.
+ * While the band has the tune he goes back by so many dB (`YIELDS`), over two bars, but for where it rests; and he keeps out of the tune's own register where he can.
  */
 const YIELDS = 7;
 const FAR = {
@@ -188,7 +188,8 @@ export default function blackMetal(rand) {
   const solo = {
     violin: () => violin({ level: -7, room: -8 }), pipes: () => gaida({ level: -8, room: -10, octave: 4 }), accordion: () => accordion({ level: -8, room: -9, octave: 4 }),
     cello: () => cello({ level: -6, room: -7, octave: 3 }), piano: () => piano({ level: -6, room: -7, octave: 4 }),
-    monks: () => monks({ singers: 2, level: -9, room: -8, octave: 3 }), organ: () => organ("reed", { level: -9, room: -8, octave: 3 }),
+    // (With their false folds shut half of them is an octave under the tune, in the wall; so they sing it, and openly.)
+    monks: () => monks({ singers: 3, undertone: false, vowel: "a", level: -9, room: -8, octave: 3 }), organ: () => organ("reed", { level: -9, room: -8, octave: 3 }),
     wake: () => cello({ level: -5, room: -7, octave: 3 }),
   }[hand?.beside ?? { bridle: "violin", rowan: "pipes", muster: "accordion", glass: "piano", wake: "wake" }[name]] ?? (() => guitar("lead", { level: -7, room: -6 }));
 
@@ -211,7 +212,7 @@ export default function blackMetal(rand) {
       // (Who comes in beside the others does so when he has heard enough.)
       clean: !raw && !home && passes.some((p) => p.lost.events.length) && waits(all(ghosts), bars, 2),
       voice: storm && all((_, i) => cries(rand, { meter, sparse: h.seldom || i > 0 })),
-      solo: folk && waits(all((p, i) => read(i ? (hand ? held(p, scale, long) : p.second) : p.tune).means("sings")), bars, 3),
+      solo: folk && waits(all((p, i) => read(i ? (hand ? held(p, scale, long) : p.second) : p.tune).means("sings")), bars, Math.max(1, Math.min(3, Math.floor(4.5 / ((meter * 60) / bpm))))),
       oath: pagan && home && read(passes[0].tune).octave(-1).means("sings"),
     };
   };
@@ -246,6 +247,11 @@ export default function blackMetal(rand) {
     // At home he steps out from among them.
     home: !raw && { voice: { level: [VOICE, VOICE + 2], trees: [place.voice, place.voice - 7] } },
   };
+  /** Who has the tune at home comes out in front of all, low men the furthest; and who has the same in the same place, or an octave under it, makes room after a bar. */
+  const forward = (bars) => {
+    const back = (level, by) => ({ level: [level, ...Array(bars).fill(level - by)] }), { level } = solo();
+    return { solo: { level: level + (hand?.beside === "monks" ? 9 : 3.5) }, left: back(LEFT, 2.5), ...(bed && { bed: back(bed().level, 3) }) };
+  };
   const full = {
     walk: ["the tune", 0.65], dance: ["the tune", 0.78], sworn: ["sworn", 0.82], soar: ["above", 0.86], climb: ["nearer", 0.77],
     hack: ["hacked", 1], storm: ["all of it", 1], home: ["home", 1], floor: ["the floor", 1],
@@ -264,7 +270,7 @@ export default function blackMetal(rand) {
     // (All of it as long as it is heard: what comes round again rubs like the first time.)
     if (scene.chords) for (const who of ["over", "chords", "left", "right", "solo", "clean"]) if (scene[who]) scene[who] = scene[who].loop(bars * meter);
     if (scene.chords) scene.chords = clear(scene.chords, scene.over, [scene.left, scene.right, scene.solo, scene.clean].filter(Boolean), scale, long);
-    const move = Object.entries(MOVES[word] ?? {}).filter(([who]) => scene[who]);
+    const move = Object.entries({ ...MOVES[word], ...(word === "home" && scene.solo && forward(bars)) }).filter(([who]) => scene[who]);
     return Object.fromEntries(Object.entries({ ...scene, bars, move: move.length && Object.fromEntries(move) }).filter(([, line]) => line));
   });
 
@@ -284,9 +290,20 @@ export default function blackMetal(rand) {
   for (const [a, b] of stints) distance = join(distance, rest(a * meter - Number(distance.len)), pedal(grounds.slice(a * meter, b * meter), key, { meter, ...(raw && { least: 10, most: 19 }), shun: (degree, bar) => 2 * crowded(degree, a + bar) }));
   const from = told.findIndex((_, i) => stints.some(([a, b]) => a < starts[i + 1] && b > starts[i])), veil = from < 0 ? null : through(distance.slice(starts[from] * meter).lasting((total - starts[from]) * meter).means("breathes"));
   const busy = (bar) => Number(told.some((s, i) => bar >= starts[i] && bar < starts[i + 1] && s.chords && (s.left || s.solo)));
+  // (How much of each half of a bar somebody plays the tune.)
+  const tuneful = new Float64Array(2 * total + 2);
+  told.forEach((s, i) => { for (const line of [s.solo, s.hand, s.left]) for (const e of line?.loop(s.bars * meter).events ?? []) {
+    const a = 2 * (starts[i] + e.at / meter), b = a + (2 * e.dur) / meter;
+    for (let k = Math.floor(a + 1e-9); k < b - 1e-9; k++) tuneful[k] += Math.min(b, k + 1) - Math.max(a, k);
+  } });
+  const back = (half) => {
+    if (half > 0 && tuneful[half - 1] < 0.25 && tuneful[half] < 0.25) return 0;
+    const at = (bar) => (busy(bar - 1) + busy(bar)) / 2;
+    return (at(Math.floor(half / 2)) + at(Math.ceil(half / 2))) / 2;
+  };
   const said = told.map((s, i) => {
     if (!veil || !stints.some(([a, b]) => a < starts[i + 1] && b > starts[i])) return s;
-    const level = Array.from({ length: s.bars + 1 }, (_, k) => { const b = starts[i] + k; return Math.round(10 * (distant.level + rises(b / total) - (YIELDS * (busy(b - 1) + busy(b))) / 2)) / 10; });
+    const level = Array.from({ length: 2 * s.bars + 1 }, (_, k) => { const half = 2 * starts[i] + k; return Math.round(10 * (distant.level + rises(half / 2 / total) - YIELDS * back(half))) / 10; });
     return { ...s, veil, move: { ...s.move, veil: { level } } };
   });
 
