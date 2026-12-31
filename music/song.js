@@ -6,6 +6,7 @@ import { desked, moved, remembers } from "./desk.js";
 import { mod, q } from "./time.js";
 import { Phrase, join, named, part, rest } from "./phrase.js";
 import { mark, random } from "./random.js";
+import { mood } from "./arc.js";
 import { inherited, lineage, namedAfter, parentsOf } from "./children.js";
 import { notebook } from "./rules.js";
 import { BEATS, grooved } from "./groove.js";
@@ -340,7 +341,10 @@ export function bred(exported, seed, [first, second], rules = null) {
 }
 /** A genre's song from a seed, all that is thought of written in a book. `body` is the seed that its chance is of, if not its own. */
 function told(exported, seed, book, { body = seed, ...other } = {}) {
-  const made = typeof exported === "function" ? exported(random(body, book)) : exported;
+  // (What a visitor has set the song's mood to stands behind a `~`: it is the same song and the same chance.)
+  let said = "";
+  [seed, said] = seed.split("~"); [body] = body.split("~");
+  const made = typeof exported === "function" ? exported(random(body, book), mood(said)) : exported;
   if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
   if (typeof exported !== "function") return made;
   // (A form may draw from the chance its song was written with, and may take long to think of: it is told once, and remembered.)
