@@ -43,7 +43,7 @@ function open(which, how) {
 function show(s) {
   score = s;
   by("title").textContent = s.title;
-  by("about").textContent = [s.kind || names(at.name), clock(s.at.at(-1) / RATE), `${s.bpm} bpm`, s.key].join("  ·  ");
+  by("about").textContent = [names(s.kind || at.name), clock(s.at.at(-1) / RATE), `${s.bpm} bpm`, s.key].join("  ·  ");
   document.title = `${s.title} · lantern`;
   land.open(s, at.name);
   by("marks").replaceChildren(...s.sections.map((x) => {

@@ -49,10 +49,15 @@ export class Land {
     const thick = (1.2 + 3.4 * vel) * k, y = this.y(Math.min(this.high, Math.max(this.low, midi)), h);
     if (wide.length > 1 && long > 6 * k) {
       // One that breathes is as wide as its mouth.
-      const step = this.x(whole, w) / wide.length, many = Math.max(2, Math.min(wide.length, Math.ceil((wide.length * n) / whole))), most = h * 0.075;
+      // (It fills and empties, and one that is short is slim.)
+      const all = this.x(whole, w), many = Math.max(24, wide.length), part = Math.max(2, Math.ceil((many * n) / whole)), most = Math.min(h * 0.07, all * 0.16);
+      const tall = (i) => {
+        const at = (i / many) * (wide.length - 1), j = Math.floor(at), here = wide[j] + ((wide[j + 1] ?? wide[j]) - wide[j]) * (at - j);
+        return thick / 2 + here * most * Math.sin(Math.PI * Math.min(1, i / many)) ** 0.7;
+      };
       pen.beginPath(); pen.moveTo(x, y);
-      for (let i = 0; i < many; i++) pen.lineTo(x + (i + 0.5) * step, y - wide[i] * most);
-      for (let i = many - 1; i >= 0; i--) pen.lineTo(x + (i + 0.5) * step, y + wide[i] * most);
+      for (let i = 0; i <= part; i++) pen.lineTo(x + (i / many) * all, y - tall(i));
+      for (let i = part; i >= 0; i--) pen.lineTo(x + (i / many) * all, y + tall(i));
       pen.closePath(); pen.fill();
       return;
     }
@@ -67,7 +72,7 @@ export class Land {
       const at = (s) => [this.x(score.at[s.bar], w), this.x(score.at[Math.min(score.at.length - 1, s.bar + s.bars)], w), h * (0.8 - 0.52 * s.heat)];
       const sky = pen.createLinearGradient(0, h * 0.2, 0, h);
       sky.addColorStop(0, glow); sky.addColorStop(1, "transparent");
-      pen.fillStyle = sky; pen.globalAlpha = light ? 0.75 : 0.34;
+      pen.fillStyle = sky; pen.globalAlpha = light ? 0.95 : 0.5;
       pen.beginPath(); pen.moveTo(0, h);
       let last = null;
       for (const s of score.sections) { const [a, b, y] = at(s), mid = (a + b) / 2; if (last) pen.bezierCurveTo((last[0] + mid) / 2, last[1], (last[0] + mid) / 2, y, mid, y); else { pen.lineTo(0, y); pen.lineTo(mid, y); } last = [mid, y]; }

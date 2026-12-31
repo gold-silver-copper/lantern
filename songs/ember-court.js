@@ -195,7 +195,7 @@ export default function emberCourt(rand, mood) {
   const coal = notes`5:1/2 3:1/2 5:1/2 1:3`.fast(1.5 / (bars - end)).loud(0.65);
   lanes.harp.push(arc(end - 0.5, bars - 0.5, () => coal));
   return song({
-    title: `${rand.pick("Ashes", "The seal", "An oath", "The last lamp", "Salt", "A ring")} ${rand.pick("of the heir", "at the threshold", "in the orchard", "under the snow", "on the stair")}`,
+    title: `${rand.pick("Ashes", "The seal", "An oath", "The last lamp", "Salt", "A ring", "One glove", "The falconer", "Bread", "The empty chair", "A letter", "The cupbearer")} ${rand.pick("of the heir", "at the threshold", "in the orchard", "under the snow", "on the stair", "by the well", "in the long gallery", "after the feast", "beyond the river", "in the mint", "before dawn")}`,
     kind: east ? "the eastern gate" : "winter court", key, tuning: east ? null : "meantone", meter, bpm, players,
     desk: { room: room({ seconds: shade(dark, 3.2, 7.5), size: march ? 1.75 : 2.6, dark: shade(dark, 0.28, 0.74), over: 145 }),
       echo: echo({ beats: east ? 5 / 4 : 3 / 4, again: shade(wild, 0.22, 0.49), dark: 0.57, into: "room" }) },
