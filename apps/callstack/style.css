@@ -77,3 +77,5 @@ h1 output { position:absolute; right:1%; font-size:.48em; letter-spacing:-.05em;
   nav a { padding-block:4px }
   pre { line-height:1.48 }
 }
+aside { position:relative; max-height:100%; overflow:auto; scrollbar-width:thin }
+@media(max-width:820px) { aside { scrollbar-width:none } }
