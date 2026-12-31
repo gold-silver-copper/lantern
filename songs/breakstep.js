@@ -29,7 +29,7 @@ const dub = notes`5:3 -:1 | -:4 | -:4 | -:4 | -:4 | -:4 | 5:1 -:1 5:1 -:1 | -:4`
 export const CHARACTERS = [
   // The last one home, and somebody on it who is not well: an electric piano, an organ, and a throat that says yes.
   { name: "last bus", kind: "brawl", bpm: [139, 142], kit: "studio", taped: 124, worn: 0.35, room: 0.2, keys: ["minor", "dorian"], ways: [chords`i7 | iv7 | i7 | v7`, chords`i7 | VII | iv7 | i7`], sings: "holes", means: "speaks", stage: "heavy",
-    space: { room: [1.1, 0.6, 0.4, -12], wall: [0.7, 0.5, 0.2, -8], dub: [3 / 4, 0.55, 0.5], up: "growl", down: "bed" },
+    space: { room: [1.1, 0.6, 0.4, -9], wall: [0.7, 0.5, 0.2, -8], dub: [3 / 4, 0.55, 0.5], up: "growl", down: "bed" },
     mouths: [growl("growl"), growl("yoi"), growl("bark")], says: { teeth: 0.4, wobs: [2, 3, 4, 6] }, sub: deep(), bed: stab("organ", { level: -1, echo: -9 }), other: voice("oh", { level: -10, echo: -8 }),
     tune: epiano({ level: 3 }), play: ["--x-------x-----", 1 / 3], route: "teeth4 rush4 drop drop calm4 rush4 full torn4 drop quiet4 rush4 all full out4",
     beat: two("X-----x---x----- X--x------x---x-", "----X--o----X--o ----X--o-o--X---", { hat: "x-xxx-xxx-xxx-xx" }),
@@ -53,7 +53,7 @@ export const CHARACTERS = [
     ] },
   // A small silver box that squelches until sheet metal answers it.
   { name: "battery acid", kind: "machine", bpm: [143, 146], kit: "break", taped: 134, worn: 0.25, room: 0.1, keys: ["minor"], ways: [chords`i | i | VI | VII`, chords`i | i | iv | i`], sings: "holes", means: "speaks", stage: "tight-heavy",
-    space: { room: [0.6, 0.35, 0.2, -14], wall: [0.3, 0.2, 0.1, -5], dub: [3 / 8, 0.6, 0.3], up: "growl", down: "drums" },
+    space: { room: [0.6, 0.35, 0.2, -8], wall: [0.3, 0.2, 0.1, -5], dub: [3 / 8, 0.6, 0.3], up: "growl", down: "drums" },
     mouths: [acid({ level: 0, octave: 1, res: 0.88, drive: 3, echo: SHUT }), growl("tear", -1), growl("metal", -1)], says: { teeth: 0.8, wobs: [4, 6, 8] }, sub: deep(), bed: supersaw({ level: 1, open: 2600, release: 0.08, echo: -12 }), other: voice("eh", { level: -11, echo: -9 }),
     tune: lead({ level: 2, shape: "square", voices: 1, echo: -11 }), play: ["--x--x----------", 1 / 4], route: "tune4 rush4 drop drop torn4 calm4 rush4 full full quiet4 rush4 drop all out4",
     beat: two("X------x--xx---- X-x----x--x-----", "----X--o----X-oo -o--X--o-o----X-", { ride: "x-x-x-x-x-x-x-x-" }),
@@ -77,7 +77,7 @@ export const CHARACTERS = [
     ] },
   // Relays: everything is short, and every line is crossed.
   { name: "switchboard", kind: "machine", bpm: [143, 146], kit: "press", taped: 136, worn: 0.1, room: 0.05, keys: ["dorian"], ways: [chords`i7 | i7 | IV7 | i7`, chords`i | III | IV | i`], sings: "quick", means: "speaks", stage: "tight-heavy",
-    space: { room: [0.35, 0.2, 0.1, -12], wall: [0.2, 0.15, 0.05, -4], dub: [1 / 4, 0.6, 0.2], up: "bed", down: "drums" },
+    space: { room: [0.35, 0.2, 0.1, -4], wall: [0.2, 0.15, 0.05, -4], dub: [1 / 4, 0.6, 0.2], up: "bed", down: "drums" },
     mouths: [growl("bark", 0, "bite"), growl("metal", -1, "bite"), growl("talk")], says: { teeth: 0.9, wobs: [6, 8] }, sub: deep({ grit: 0.4 }), bed: clean({ level: -6, echo: -12 }), other: vibraphone({ level: -10, octave: 5, echo: -8 }),
     tune: pluck({ level: 4, octave: 4, bright: 0.7, echo: -13 }), play: ["---x------x-----", 1 / 4], route: "cold4 rush4 drop drop calm4 torn4 rush4 full says quiet4 rush4 all full out4",
     beat: two("X-----x-x-x----- X---------x--x--", "----X----o--X--- ----X--o-o--X--o", { hat: "xxx-xxx-xxx-xxx-" }),
@@ -113,7 +113,7 @@ export const CHARACTERS = [
     ] },
   // Yellow light, a tape that has been left in it, a piano with one hand and a mouth without a face.
   { name: "sodium", kind: "brawl", bpm: [140, 143], kit: "dusty", taped: 122, worn: 0.8, room: 0.2, keys: ["dorian"], ways: [chords`i7 | ii7 | III7 | ii7`, chords`i7 | v7 | IV7 | i7`], sings: "sung", means: "speaks", stage: "tight-heavy",
-    space: { room: [0.8, 0.5, 0.6, -10], wall: [0.5, 0.35, 0.5, -7], dub: [2 / 3, 0.55, 0.6], up: "bed", down: "hands" },
+    space: { room: [0.8, 0.5, 0.6, -5], wall: [0.5, 0.35, 0.5, -7], dub: [2 / 3, 0.55, 0.6], up: "bed", down: "hands" },
     mouths: [growl("talk"), growl("growl"), growl("horn")], says: { teeth: 0.5, threes: 0.7, wobs: [3, 6] }, sub: deep(), bed: piano({ level: -5, worn: 0.6, echo: -12 }), other: voice("ah", { level: -11, echo: -8 }),
     tune: clean({ level: 4, echo: -14 }), play: ["--x---x---------", 1 / 3], route: "tune4 rush4 drop says torn4 quiet4 rush4 full drop calm4 rush4 full all out4",
     beat: two("X-----x--x------ X------x--x---x-", "----X--o----X-o- ----X-o--o--X---", { hat: "x-xxx-x-x-xxx-x-" }),
@@ -137,7 +137,7 @@ export const CHARACTERS = [
     ] },
   // A gate that lets one through at a time and takes a piece of him: brass, hard and dry.
   { name: "turnstile", kind: "machine", bpm: [142, 146], kit: "tight-heavy", taped: 138, worn: 0.15, room: 0.05, keys: ["phrygian"], ways: [chords`i | II | VII | i`, chords`i | i | i | II`], sings: "holes", means: "speaks", stage: "tight-heavy",
-    space: { room: [0.9, 0.5, 0.15, -13], wall: [0.25, 0.2, 0.05, -5], dub: [1 / 2, 0.5, 0.25], up: "growl", down: "hands" },
+    space: { room: [0.9, 0.5, 0.15, -9], wall: [0.25, 0.2, 0.05, -5], dub: [1 / 2, 0.5, 0.25], up: "growl", down: "hands" },
     mouths: [growl("bark", 0, "bite"), growl("tear", -1), growl("radio")], says: { teeth: 0.7, threes: 0.5, wobs: [4, 6] }, sub: deep({ grit: 0.5 }), bed: stab("brass", { level: -6, echo: -10 }), other: voice("eh", { level: -10, echo: -9 }),
     tune: lead({ level: 2, shape: "saw", voices: 1, open: 2800, echo: -13 }), play: ["------x--x------", 1 / 4], route: "cold4 rush4 drop full quiet4 rush4 drop torn4 calm4 rush4 says full all out4",
     beat: two("X--x----x-----x- X--x----x-x-----", "----X-------X--- ----X--o----X--o", { hat: "x-xxx-xxx-xxx-xx" }),

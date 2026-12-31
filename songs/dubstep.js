@@ -80,7 +80,7 @@ export const CHARACTERS = {
   "two steps": { kind: "brostep", kit: "tight-heavy", low: "struck", chords: "------x---x---x- ------x---x-x---", begins: "chords climb4",
     beat: hits({ kick: "X---------x----- X-----x---x-----", snare: "--------X-------", ghost: "-------o-------- -------o------o-", hat: "x---x---x---x---", open: "--x---x---x---x-" }),
     bed: piano({ level: -9, octave: 3 }), tune: supersaw({ level: -6, open: 5200 }), line: musicbox({ level: -8, octave: 5, echo: -9 }),
-    space: { room: [0.9, 0.5, 0.3, -9], wall: [0.35, 0.25, 0.15, -6], dub: [3 / 4, 0.45, 0.4], up: "bed", down: "hands" } },
+    space: { room: [0.9, 0.5, 0.3, -4], wall: [0.35, 0.25, 0.15, -6], dub: [3 / 4, 0.45, 0.4], up: "bed", down: "hands" } },
   // Half time as everybody knows it, and a few violins.
   "the usual": { kind: "brostep", kit: "heavy", chords: "x---------x-----", begins: "sleep climb4",
     beat: hits({ kick: "X--x----------x- X--x------x-----", snare: "--------X-------", hat: "x-x-x-x-xox-xox-" }),
@@ -90,7 +90,7 @@ export const CHARACTERS = {
   "the press": { kind: "brostep", kit: "steel", chords: "held", begins: "speaks climb4",
     beat: hits({ kick: "X-----x--------- X--x--x---------", snare: "--------X-------", clap: "--------x-------", hat: "xoxxxoxxxoxxxoxo", china: "---------------- ------------x---" }),
     bed: haze("warm", { level: -11, attack: 0.08 }), tune: lead({ level: -6, shape: "square", drive: 1.2, open: 4200 }), line: pluck({ level: -8, octave: 4, echo: -12 }),
-    space: { room: [1.6, 0.9, 0.15, -14], wall: [0.5, 0.3, 0.05, -5], dub: [1 / 4, 0.6, 0.2], up: "line", down: "hands" } },
+    space: { room: [1.6, 0.9, 0.15, -11], wall: [0.5, 0.3, 0.05, -5], dub: [1 / 4, 0.6, 0.2], up: "line", down: "hands" } },
   // A stadium: a ride in quarters, a choir, and one at a piano whom everybody can hear.
   "the arena": { kind: "brostep", kit: "heavy", low: "walks", chords: "held", begins: "alone climb4",
     beat: hits({ kick: "X------------x-- X------x-----x--", snare: "--------X-------", clap: "--------x-------", ride: "x---x---x---x---" }),
@@ -100,12 +100,12 @@ export const CHARACTERS = {
   "in threes": { kind: "riddim", kit: "tight-heavy", low: "struck", chords: "one", begins: "feet climb4",
     beat: hits({ kick: "X----x---x-- X----x---x-x", snare: "------X-----", hat: "x-xx-xx-xx-x" }, 1 / 3),
     bed: haze("dark", { level: -10, attack: 0.08 }), tune: clean({ level: -4 }), line: bell("glass", { level: -8, echo: -10 }),
-    space: { room: [1.2, 0.6, 0.5, -12], wall: [0.25, 0.2, 0.2, -5], dub: [2 / 3, 0.55, 0.5], up: "tune", down: "growl" } },
+    space: { room: [1.2, 0.6, 0.5, -8], wall: [0.25, 0.2, 0.2, -5], dub: [2 / 3, 0.55, 0.5], up: "tune", down: "growl" } },
   // Four square blows, a bar with a hole in it, and one stab.
   "the stamp": { kind: "riddim", kit: "steel", chords: "x--------------- ----------------", begins: "speaks climb4",
     beat: hits({ kick: "X-----x--------- X---------------", snare: "--------X-------", clap: "--------x-------", hat: "x---x---x---x---" }), fourth: hits({ snare: "X-------", tom: "----x-x-" }),
     bed: haze("warm", { level: -8, attack: 0.01, release: 0.3 }), tune: supersaw({ level: -6, open: 4200 }), line: musicbox({ level: -8, octave: 5, echo: -9 }),
-    space: { room: [0.7, 0.4, 0.2, -10], wall: [1.6, 1, 0.1, -8], dub: [1, 0.5, 0.3], up: "hands", down: "bed" } },
+    space: { room: [0.7, 0.4, 0.2, -4], wall: [1.6, 1, 0.1, -8], dub: [1, 0.5, 0.3], up: "hands", down: "bed" } },
   // People of a chapel over one bark; hats only off the beat.
   "vespers": { kind: "riddim", kit: "heavy", chords: "held", begins: "opens climb",
     beat: hits({ kick: "X--------------- X---------x--x--", snare: "--------X-------", open: "--x---x---x---x-", foot: "x---x---x---x---" }),
@@ -115,12 +115,12 @@ export const CHARACTERS = {
   "smoke": { kind: "deep", kit: "heavy", chords: "------x---x---x-", begins: "under4 climb4",
     beat: hits({ kick: "X----------x---- X---------------", snare: "--------X-------", hat: "x-x-x-x-x-x-x-xo x-x-x-x-x---x---" }),
     bed: haze("dark", { level: -10, attack: 0.08 }), tune: flute({ level: -5, octave: 4, echo: -10 }), line: bell("glass", { level: -8, echo: -10 }),
-    space: { room: [2, 1, 0.7, -9], wall: [1.4, 0.9, 0.6, -9], dub: [3 / 4, 0.62, 0.6], up: "tune", down: "hands" } },
+    space: { room: [2, 1, 0.7, -7], wall: [1.4, 0.9, 0.6, -9], dub: [3 / 4, 0.62, 0.6], up: "tune", down: "hands" } },
   // Late at night, by an electric piano; the kick and the sub are one.
   "the night bus": { kind: "deep", kit: "dub", low: "struck", chords: "broken", begins: "feet climb4",
     beat: hits({ kick: "X---------x----- X--x------x-----", snare: "--------X-------", rim: "------x-------x- ------x-----x---", foot: "x-xxx-x-x-xxx-x-" }),
     bed: epiano({ level: -9, octave: 3, tremolo: 0.7 }), tune: clean({ level: -4, echo: -12 }), line: vibraphone({ level: -8, echo: -12 }),
-    space: { room: [1.1, 0.5, 0.55, -11], wall: [0.6, 0.4, 0.5, -7], dub: [3 / 4, 0.55, 0.7], up: "line", down: "growl" } },
+    space: { room: [1.1, 0.5, 0.55, -7], wall: [0.6, 0.4, 0.5, -7], dub: [3 / 4, 0.55, 0.7], up: "line", down: "growl" } },
   // Toms far down, a pad that holds one note, and somebody who strikes bars of metal.
   "the well": { kind: "deep", kit: "tight-heavy", chords: "one", begins: "feet climb4",
     beat: hits({ kick: "X--------------- X--x----------x-", snare: "--------X-------", tom: "------x---x----- ------x---x--x--", rim: "---x--------x---", foot: "x---x---x---x---" }),
@@ -130,17 +130,17 @@ export const CHARACTERS = {
   "steppers": { kind: "deep", kit: "dub", low: "walks", chords: "--x---x---x---x-", begins: "chords4 climb4",
     beat: hits({ kick: "X---X---X---X---", snare: "--------X-------", rim: "---x------x----- ---x------x--x--", hat: "--x---x---x---x-" }),
     bed: tonewheels({ level: -11, octave: 3, echo: -14 }), tune: voice("oo", { level: -6, echo: -10 }), line: musicbox({ level: -8, octave: 5, echo: -9 }),
-    space: { room: [1.8, 0.8, 0.6, -10], wall: [2.6, 1.3, 0.55, -9], dub: [3 / 4, 0.68, 0.55], up: "bed", down: "bed" } },
+    space: { room: [1.8, 0.8, 0.6, -8], wall: [2.6, 1.3, 0.55, -9], dub: [3 / 4, 0.68, 0.55], up: "bed", down: "bed" } },
   // Nobody asked: it is there at once.
   "the saw": { kind: "tearout", kit: "steel", chords: "x-----x--------- x--x--x---------", begins: "sudden sleep climb4",
     beat: hits({ kick: "X--x--x--------- X--x--x-------x-", snare: "--------X-------", hat: "x-x-x-x-x-x-x-x-", china: "x---------------" }),
     bed: haze("warm", { level: -9, attack: 0.01, release: 0.2 }), tune: epiano({ level: -3 }), line: musicbox({ level: -8, octave: 5, echo: -9 }),
-    space: { room: [1, 0.6, 0.1, -13], wall: [0.9, 0.7, 0.05, -7], dub: [0.5, 0.5, 0.2], up: "hands", down: "growl" } },
+    space: { room: [1, 0.6, 0.1, -8], wall: [0.9, 0.7, 0.05, -7], dub: [0.5, 0.5, 0.2], up: "hands", down: "growl" } },
   // Feet that stutter, the sub in them, and a piano hit with the whole arm.
   "the drill": { kind: "tearout", kit: "tight-heavy", low: "struck", chords: "x--------------- ------------x---", begins: "speaks climb4",
     beat: hits({ kick: "X-xx--x--------- X-xx----------xx", snare: "--------X-------", hat: "x---x---x---x-xx x---x---x-x-x---" }),
     bed: piano({ level: -7, octave: 3 }), tune: lead({ level: -6, shape: "square", drive: 1.2, open: 4200 }), line: bell("glass", { level: -8, echo: -10 }),
-    space: { room: [0.5, 0.3, 0.3, -10], wall: [0.2, 0.15, 0.1, -4], dub: [3 / 8, 0.55, 0.3], up: "bed", down: "bed" } },
+    space: { room: [0.5, 0.3, 0.3, -2], wall: [0.2, 0.15, 0.1, -4], dub: [3 / 8, 0.55, 0.3], up: "bed", down: "bed" } },
   // A sub under every foot, toms where a line ends, and one dark note.
   "the march": { kind: "tearout", kit: "heavy", low: "struck", chords: "one", begins: "feet8 climb4",
     beat: hits({ kick: "X-----X---x----- X-----X---------", snare: "--------X-------", hat: "x---x---x---x---" }), fourth: hits({ snare: "X-------", tom: "----x---", floor: "------x-" }),
@@ -150,17 +150,17 @@ export const CHARACTERS = {
   "the wire": { kind: "tearout", kit: "tight-heavy", chords: "held", begins: "alone climb4",
     beat: hits({ kick: "X----------x--x- X-x--------x----", snare: "--------X-------", ghost: "-----o---------- -----o--------o-", ride: "x-x-x-x-x-x-x-x-" }),
     bed: haze("dark", { level: -10, attack: 0.08 }), tune: piano({ level: -4 }), line: pluck({ level: -8, octave: 4, echo: -12 }),
-    space: { room: [2.2, 1, 0.2, -11], wall: [0.3, 0.2, 0.05, -5], dub: [3 / 4, 0.5, 0.3], up: "tune", down: "line" } },
+    space: { room: [2.2, 1, 0.2, -10], wall: [0.3, 0.2, 0.05, -5], dub: [3 / 4, 0.5, 0.3], up: "tune", down: "line" } },
   // Everything is a chord: feet and growl have the one, and the chords what is left.
   "neon": { kind: "colour", kit: "tight-heavy", low: "struck", chords: "----x--x------x- ----x--x--x-----", begins: "chords4 climb4",
     beat: hits({ kick: "X--x------x----- X-----x-----x---", snare: "--------X-------", clap: "--------x-------", hat: "x-x-x-xox-x-x-xo" }),
     bed: supersaw({ level: -12, octave: 4, open: 4200, release: 0.22 }), tune: pluck({ level: -4, octave: 4, bright: 0.8, echo: -16 }), line: musicbox({ level: -8, octave: 5, echo: -9 }),
-    space: { room: [1.5, 0.8, 0.1, -10], wall: [0.7, 0.5, 0.1, -7], dub: [0.5, 0.5, 0.2], up: "tune", down: "bed" } },
+    space: { room: [1.5, 0.8, 0.1, -7], wall: [0.7, 0.5, 0.1, -7], dub: [0.5, 0.5, 0.2], up: "tune", down: "bed" } },
   // Lighter on its feet: a shuffle of ghosts, an electric piano off the beat, a sub that walks.
   "the garage": { kind: "colour", kit: "dub", low: "walks", chords: "--x---x---x---x-", begins: "feet8 climb4",
     beat: hits({ kick: "X------x--x----- X---------x---x-", snare: "--------X-------", ghost: "---o--o------o-- ---o--o-----o--o", open: "--x---x---x---x-" }),
     bed: epiano({ level: -8, octave: 3 }), tune: voice("oo", { level: -5, echo: -12 }), line: bell("glass", { level: -8, echo: -10 }),
-    space: { room: [0.9, 0.6, 0.4, -9], wall: [0.45, 0.35, 0.3, -7], dub: [3 / 4, 0.55, 0.45], up: "bed", down: "hands" } },
+    space: { room: [0.9, 0.6, 0.4, -4], wall: [0.45, 0.35, 0.3, -7], dub: [3 / 4, 0.55, 0.45], up: "bed", down: "hands" } },
   // Soft hats, a few chords off the beat on bars of metal, and somebody at a guitar.
   "the music box": { kind: "colour", kit: "heavy", chords: "------x--------- --x-------x-----", begins: "alone climb4",
     beat: hits({ kick: "X---------x----- X------------x--", snare: "--------X-------", hat: "o-o-o-o-o-o-o-o-", rim: "-------------x-- ----------x-----" }),
