@@ -156,7 +156,9 @@ const PLACES = {
  * Somebody very far off who holds a note over many bars and all that comes and goes meanwhile: `[from, to]` in acts of the song and bars from where they
  * begin, so that he is never there or gone where a scene begins. The raw have a guitar that howls by itself, twice; about the pagan
  * there is a drone; the vast have him nearly always; and with those who sink he rises until he is all there is.
+ * While the band has the tune he goes back by so many dB (`YIELDS`), over two bars, and he keeps out of the tune's own register where he can.
  */
+const YIELDS = 7;
 const FAR = {
   raw: { is: [[["WEAR", 5], ["RUIN", 3]], [["BACK", -5], ["HOME", 9]]], rises: (x) => 3 * x },
   pagan: { is: [[["WEAR", 6], ["RUIN", 5]], [["BACK", -6], ["HOME", 13]]], rises: (x) => 5 * x - 2 },
@@ -271,12 +273,20 @@ export default function blackMetal(rand) {
   for (const { bars } of told) starts.push(starts.at(-1) + bars);
   const total = starts.at(-1), grounds = join(told.map((s) => s.over.loop(s.bars * meter))), { is, rises } = FAR[kind];
   const stands = ([act, n]) => Math.max(0, Math.min(total, starts[Math.max(0, scenes.findIndex((s) => s.act === act))] + n)), stints = is.map(([a, b]) => [stands(a), stands(b)]).filter(([a, b]) => b - a >= 5);
+  const has = (s) => (s.solo ? ["solo", solo().octave] : s.hand ? ["hand", 3] : s.left ? ["left", 3] : null), sung = Array.from({ length: total }, () => []);
+  told.forEach((s, i) => {
+    const [who, octave] = has(s) ?? [];
+    for (const e of who ? s[who].loop(s.bars * meter).events : []) { const at = starts[i] * meter + Number(e.at); sung[Math.floor(at / meter)].push({ midi: pitch(scale, e.degree, octave + (e.oct ?? 0)), share: e.dur / meter }); }
+  });
+  /** How much of a bar the tune is where that note is: within a third of an octave. */
+  const crowded = (degree, bar) => { const own = pitch(scale, degree, distant.octave); return sung[bar].reduce((sum, e) => sum + (Math.abs(e.midi - own) <= 2 ? e.share : 0), 0); };
   let distance = rest(0);
-  for (const [a, b] of stints) distance = join(distance, rest(a * meter - Number(distance.len)), pedal(grounds.slice(a * meter, b * meter), key, { meter, low: 1, high: kind === "raw" ? 5 : 8 }));
+  for (const [a, b] of stints) distance = join(distance, rest(a * meter - Number(distance.len)), pedal(grounds.slice(a * meter, b * meter), key, { meter, ...(raw && { least: 10, most: 19 }), shun: (degree, bar) => 2 * crowded(degree, a + bar) }));
   const from = told.findIndex((_, i) => stints.some(([a, b]) => a < starts[i + 1] && b > starts[i])), veil = from < 0 ? null : through(distance.slice(starts[from] * meter).lasting((total - starts[from]) * meter).means("breathes"));
+  const busy = (bar) => Number(told.some((s, i) => bar >= starts[i] && bar < starts[i + 1] && s.chords && (s.left || s.solo)));
   const said = told.map((s, i) => {
     if (!veil || !stints.some(([a, b]) => a < starts[i + 1] && b > starts[i])) return s;
-    const level = [starts[i], starts[i + 1]].map((b) => Math.round(10 * (distant.level + rises(b / total))) / 10);
+    const level = Array.from({ length: s.bars + 1 }, (_, k) => { const b = starts[i] + k; return Math.round(10 * (distant.level + rises(b / total) - (YIELDS * (busy(b - 1) + busy(b))) / 2)) / 10; });
     return { ...s, veil, move: { ...s.move, veil: { level } } };
   });
 

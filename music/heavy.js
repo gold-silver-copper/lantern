@@ -139,16 +139,18 @@ export function walks(way, how, { meter = 4 } = {}) {
   }).join(" | "));
 }
 
+/** What half a bar of a semitone costs a held note: more than all that a note can win elsewhere, for in every mode some degree is a semitone from none of a chord. */
+const RUBS = 40;
 /**
- * A voice that hardly ever moves, over chords that do: each note stays for `least` to `most` bars, for as long as it is of the
- * chords under it or at least rubs against none of them, and then it goes a little way. Of all such lines the best, by what is lost at each bar.
- * It shuns the lengths that everybody counts.
+ * A voice that hardly ever moves, over chords that do: each note stays for `least` to `most` bars, for as long as it rubs
+ * against none of the chords under it, and the rather if it is of them, and then it goes a little way. Of all such lines the best, by what is lost at
+ * each bar; `shun(degree, bar)` says what else is lost there. It avoids the lengths that everybody counts.
  */
-export function pedal(way, key, { meter = 4, least: few = 5, most: many = 13, low = 1, high = 8 } = {}) {
+export function pedal(way, key, { meter = 4, least: few = 5, most: many = 13, low = 1, high = 8, shun = () => 0 } = {}) {
   const own = readKey(key), bars = Math.round(way.len / meter), all = Array.from({ length: high - low + 1 }, (_, i) => low + i), sum = all.map(() => [0]);
   all.forEach((d, i) => { for (let b = 0; b < bars; b++) {
-    const bad = [0, 1 / 2].reduce((x, half) => x + chordAt(way, meter * (b + half)).reduce((y, c) => { const off = Math.abs(pitch(own, d, 3) - pitch(own, c, 3)) % 12; return y + (off === 0 ? -0.5 : off === 1 || off === 11 ? 1.5 : 0.15); }, 0), 0);
-    sum[i].push(sum[i][b] + bad);
+    const bad = [0, 1 / 2].reduce((x, half) => x + chordAt(way, meter * (b + half)).reduce((y, c) => { const off = Math.abs(pitch(own, d, 3) - pitch(own, c, 3)) % 12; return y + (off === 0 ? -0.5 : off === 1 || off === 11 ? RUBS : 0.15); }, 0), 0);
+    sum[i].push(sum[i][b] + bad + shun(d, b));
   } });
   // (What it costs to be done at a bar with a note, and where that note began.)
   const done = Array.from({ length: bars + 1 }, () => all.map(() => null));
