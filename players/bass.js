@@ -172,7 +172,7 @@ const GOES = {
 };
 
 /** What a kind of wobble is made louder by, dB, so that all are as loud. */
-const TRIMS = { deep: 1.7, pluck: 1.9, growl: 0.7, bark: -0.6, colour: -1.6 };
+const TRIMS = { deep: 1.7, pluck: 1.9, growl: 0.7, bark: -0.6, colour: -1.6, tear: -0.62, metal: -0.56 };
 /**
  * A wobble that turns from one kind into another: `is` is what it is made of now, and `stands(1.5)` puts it half way between the second
  * and the third. What are Hz and times go evenly by octaves. (It stays in the octave of the first.)
