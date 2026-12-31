@@ -265,8 +265,8 @@ function person(rate, joins, how) {
   // What the mouth will do, is asked to do, and does; how loud its vowel makes it.
   let plan = [], want = SOUND, even = 1, evenN = 1;
   const now = { voice: 0, breath: 0, nose: 0, hiss: 0, burst: 0 };
-  // How strong he is, the breath under the folds, how far they have caught, how loud they are to be, and how many times as loud he was asked to be.
-  let strength = 0, press = 0, caught = 0, loud = 0, push = 1;
+  // How strong he is, and would be if nobody asked him for more or less, the breath under the folds, how far they have caught, how loud they are to be, and how many times as loud he was asked to be.
+  let strength = 0, stands = 0, press = 0, caught = 0, loud = 0, push = 1;
   // How many times as loud he has to be up where the mouth rings with the note (1: anywhere else).
   let levels = 1;
   // How far under the note he still is, his unrest and slow wandering, two slow turns, the pitch it comes to, the partial he picks.
@@ -338,7 +338,7 @@ function person(rate, joins, how) {
     }
     if (fresh) {
       glide.going = 0; folds.phase = own(count, 9); folds.flap = folds.phase / 2; now.hiss = now.burst = 0; folds.low = folds.mid = 0;
-      [strength, gain, peak, look] = [note.force, life ? 0.5 : 1, 0, 0];
+      [strength, stands, gain, peak, look] = [note.force, note.force, life ? 0.5 : 1, 0, 0];
       if (throat) { macroLeft = 0; macroGain = 1; folds.rumble = folds.cut = folds.top = 0; hp2.x = hp2.y = 0; jetBp.a = jetBp.b = 0; }
     }
     plan = plans(e.n / rate, said, then, { begun: joined && begun, fresh });
@@ -373,7 +373,10 @@ function person(rate, joins, how) {
     const { force, rock, grit } = ask, hum = up(-ask.open), cloud = up(ask.apart), close = up(-ask.apart);
     if (note.breaks && t >= note.breaks) { crack = drawn(34, 0.09, 0.1); jump = note.leaps; note.breaks = 0; caught *= 0.5; }
     // (Only `force` says how loud: the others colour what there is, or a soft voice asked for several at once is gone.)
-    push = 1 + (force > 0 ? 0.5 : 0.3) * force;
+    // (Asked for more, one who sings gets another colour, and only a little louder: 3 or 4 dB either way, colour and all. Once it made him as much louder as a hard note
+    // is than a soft one, and half as much again: from breath to breath of a line that `sings` he went up and down by 15 dB. Who screams has a throat that holds him.)
+    push = throat ? 1 + (force > 0 ? 0.5 : 0.3) * force : 2 ** ((force > 0 ? 0.25 : 0.42) * force);
+    stands = near(stands, clamp(note.force, 0, 1.15), firms);
     // (Less is a share of what there is: who sings softly already would be left with nothing.)
     strength = near(strength, clamp(note.force + 0.3 * force * (force < 0 ? Math.min(1, note.force / 0.8) : 1), 0, 1.15), firms);
     closes = grit > 0 ? how.closes + grit * up(0.9 - how.closes) : how.closes * (1 + grit);
@@ -444,7 +447,7 @@ function person(rate, joins, how) {
     }
     const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
     folds.one = waves[q][reach]; folds.two = waves[q + 1][reach]; folds.part = clamp((rd - SHAPES[q]) / (SHAPES[q + 1] - SHAPES[q]), 0, 1); folds.open = 0.35 + 0.18 * rd;
-    loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep)) * push * (1 - 0.35 * thin);
+    loud = press * caught * even * (0.04 + 0.96 * (throat ? firm : Math.min(1, stands)) ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep)) * push * (1 - 0.35 * thin);
     if (how.loose > 0) loud *= 1 + 0.16 * sine(drift[1]) * (1 - 0.8 * close);
     if (high > 0) loud *= levels;
   }
@@ -503,7 +506,7 @@ function person(rate, joins, how) {
     const { one, two, part, open } = folds, { machine, flaps } = how, tears = how.closes || closes, whisper = whispered(), step = f0 / rate, target = loud * now.voice, evened = evenN * levels;
     // (It hisses less the less it is pressed, as the voice does; a whisper is all there is of it.)
     const airy = (0.03 * how.breath * (1.6 - strength) + 0.1 * now.breath + 0.035 * spent + 0.02 * (1 - caught) + 0.8 * up(ask.grit)) * (1 - whisper) + 0.12 * whisper;
-    const breath = airy * press * (0.1 + 0.9 * Math.min(1, strength) ** (2.2 - 1.2 * whisper)) * push;
+    const breath = airy * press * (0.1 + 0.9 * Math.min(1, throat ? strength : stands) ** (2.2 - 1.2 * whisper)) * push;
     const [r0, r1, r2, r3, r4] = rings, { g: g0, b: b0, c: c0 } = r0, { g: g1, b: b1, c: c1 } = r1, { g: g2, b: b2, c: c2 } = r2, { g: g3, b: b3, c: c3 } = r3, { g: g4, b: b4, c: c4 } = r4, { air } = mouth;
     let { y1: p0, y2: q0 } = r0, { y1: p1, y2: q1 } = r1, { y1: p2, y2: q2 } = r2, { y1: p3, y2: q3 } = r3, { y1: p4, y2: q4 } = r4;
     let { phase, level, dull, low, mid } = folds, strong = pulse, long = stray, shut = shuts;
