@@ -50,6 +50,18 @@ test("whatever a synthesiser says can be asked of it is heard, and nothing asked
   assert.deepEqual(wrong, []);
 });
 
+test("a long 808 settles onto the written note even at full level", () => {
+  const [x] = heard(sub808({ ring: 4, grit: 0 }), [{ midi: 33, vel: 1, n: 2 * RATE }], 2);
+  assert.ok(Math.abs(off(x, 55, 0.4, 1.8)) <= 2);
+});
+
+test("the beating of a reese stays above its sub", () => {
+  const [l, r] = heard(reese(), [{ midi: 28, n: 6 * RATE }], 6);
+  const mid = l.map((x, i) => (x + r[i]) / 2);
+  const strength = Array.from({ length: 10 }, (_, i) => sine(mid, pitch(28), 0.4 + i / 2, 0.9 + i / 2));
+  assert.ok(Math.min(...strength) > 0.8 * Math.max(...strength), `${strength}`);
+});
+
 test("the silver box plays its note and nothing else, however far its resonance is turned up", () => {
   for (const f of [250, 700, 2000, 6000]) {
     const ladder = new Diode(2 * RATE), x = new Float32Array(2 * RATE);

@@ -11,7 +11,8 @@ const SIGH = 0.012;
  */
 export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...strip } = {}) => player(({ rate }) => {
   let [turns, f, to, amp, level, left, t, bend, tied] = [0, 50, 50, 0, 0, 0, 1, null, false];
-  const move = keep(glide, rate);
+  const move = keep(glide, rate), leak = keep(0.07, rate);
+  let sigh = 0;
   const [fade, die] = [keep(0.014, rate), keep(ring, rate)];
   const high = new Svf(rate, 105, 0.8), low = new Svf(rate, 1900, 0.6), seen = { pitch: 0 };
   let [tick, long, how, push] = [0, 1, {}, drive];
@@ -20,7 +21,7 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
     note(e) {
       const target = hz(e.midi);
       // (A note that ends just now is not over yet: the next is slid into. Only after a hole is it struck.)
-      if (!tied || left < -HOLE * rate) { f = target; level = e.vel; t = 0; if (amp < 0.02) turns = 0; }
+      if (!tied || left < -HOLE * rate) { f = target; level = e.vel; t = 0; sigh = SIGH; if (amp < 0.02) turns = 0; }
       to = target; left = long = e.n; tied = !!e.slide; how = e.how ?? {};
       bend = e.bend ? { from: target, to: target * 2 ** (e.bend / 12), n: e.n, i: 0 } : null;
     },
@@ -37,7 +38,9 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
         // As the circuit has it: over an octave up for some 6 ms, not a slide; and its pitch
         // sinks with its strength, a sigh (Werner, Abel & Smith, DAFx 2014, on the TR-808).
         const up = s < 0.0055 ? 1.35 : 1.35 * Math.exp(-(s - 0.0055) / 0.0022);
-        turns += (f * (1 + up + SIGH * amp * amp)) / rate;
+        // The transistor stops leaking even when the note is held (bridged in drums-machine.js).
+        turns += (f * (1 + up + sigh * amp * amp)) / rate;
+        sigh *= leak;
         if (turns > 1) turns -= 1;
         level *= die;
         const want = left-- > 0 ? level : 0;
@@ -224,7 +227,7 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", ...strip } = 
 /** Three saws that beat against each other under a slow filter. */
 export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...strip } = {}) => player(({ rate }) => {
   const filters = [0, 1].map(() => [new Svf(rate), new Svf(rate)]);
-  const notch = [new Svf(rate), new Svf(rate)], floor = new Svf(rate, 150);
+  const notch = [new Svf(rate), new Svf(rate)], floor = new Svf(rate, 150), centre = new Svf(rate, 150);
   let [f, to, left, amp, vel, t, s, tied, hot, long, how, loud] = [50, 50, 0, 0, 0, 0, 0, false, 0.7, 1, {}, 1];
   const ph = Float64Array.from([0, 0.33, 0.66, 0.2, 0.8]);
   const tune = [1, 1 + detune, 1 - detune, 1 + detune * 0.45, 1 - detune * 0.6], apart = Float64Array.from(tune);
@@ -265,7 +268,10 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
         l = soft(a[1].run(a[0].run(l * 0.55)) * drive); r = soft(b[1].run(b[0].run(r * 0.55)) * drive);
         notch[0].run(l); notch[1].run(r); l -= notch[0].band * 0.75; r -= notch[1].band * 0.75;
         floor.run((l - r) * 0.5);
-        const mid = (l + r) * 0.3, side = floor.high * 0.75, under = sine(s) * sub;
+        // Keep the detuned oscillators from beating against the sub. Without a sub they carry the whole note.
+        const sum = (l + r) * 0.3, side = floor.high * 0.75, under = sine(s) * sub;
+        centre.run(sum);
+        const mid = sum + Math.min(1, sub / 0.6) * (centre.high - sum);
         L[i] += (mid + side + under) * amp * loud; R[i] += (mid - side + under) * amp * loud;
       }
     },
