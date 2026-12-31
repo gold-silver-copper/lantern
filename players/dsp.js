@@ -304,6 +304,16 @@ export function asks(gesture, x) {
   return last ? points[i] + (points[i + 1] - points[i]) * (at - i) : points[0];
 }
 
+/** How hot it is at a frame for a note that is held from section to section: `heats` are its frames and heats, `heat` where it began. */
+export function warmth({ heat, heats }, frame) {
+  let was = null;
+  for (const at of heats ?? []) {
+    if (frame < at[0]) return was ? was[1] + ((at[1] - was[1]) * (frame - was[0])) / (at[0] - was[0]) : at[1];
+    was = at;
+  }
+  return was ? was[1] : heat;
+}
+
 /** What a strip that gives way under a corner asks for, `{ by, under, much }`; nothing, if its `duck` is a number. */
 export function yields(duck) {
   if (typeof duck === "number") return null;

@@ -25,11 +25,12 @@ const plain = (e) => ({
 export const part = (e, a, b) => (e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).map(([name, { points, from, to }]) => [name, { points, from: from + (to - from) * a, to: from + (to - from) * b }])) } : e);
 
 export class Phrase {
-  constructor(events, len) {
+  constructor(events, len, runs = false) {
     this.len = q(len);
     if (!(this.len >= 0)) throw new RangeError(`a phrase cannot last ${this.len} beats`);
     if (events.length > MOST) throw new RangeError(`a phrase of ${events.length} events is too long`);
     this.events = Object.freeze(events.map(Object.freeze));
+    if (runs) this.runs = true;
     Object.freeze(this);
   }
 
@@ -161,6 +162,13 @@ export const phrase = (events, len) => new Phrase(events, len);
 export const rest = (beats) => new Phrase([], beats);
 
 const all = (parts) => parts.flat(2).filter(Boolean);
+
+/**
+ * A line that runs through sections: it begins where it is first named and goes on by the song's beat, round after round of its
+ * own length, through every section that names this very line; its notes are whole over the borders. Said last: what is changed
+ * after it is a line like any other. `const low = through(notes`1:52 5:28`)`, and then `low` in each section.
+ */
+export const through = (line) => new Phrase(line.events, line.len, true);
 
 /** One after another. */
 export function join(...parts) {
