@@ -6,6 +6,7 @@
 // him, how many steps his bar has and what lies under it is a matter of character.
 // There are twelve, and twelve songs in a row are twelve rooms of one house.
 import { song, hits, inBars, join, rest, beneath } from "../music/index.js";
+import { pitch, readKey } from "../music/song.js";
 import { rows } from "../music/counterpoint.js";
 import { air, bones, counter, every, leading, long, ways } from "../music/old.js";
 import { chronicle, housed, leaning, met, newest, placed, planned, roots, story, struck } from "../music/dungeon-synth.js";
@@ -37,6 +38,11 @@ const shut = (line) => line.how({ open: [-0.9] }), opening = (line, meter) => li
 const BAYATI = { minor: "bayati", dorian: "husayni", hijaz: "hicaz" };
 /** Chords without what would lie under or over the second step as a fifth, or is that step: only their root then. */
 const hollow = (way) => way.map((e) => ({ ...e, chord: e.chord.filter((d, i) => !i || ((d - 1) % 7 !== 1 && (e.chord[0] - 1) % 7 !== 1)) }));
+/** Held chords without what is no whole fifth, or fourth, from a note under it in the key they are sung in: over the sixth step of Husayni there is none, nor over the third of hijaz. */
+const whole = (way, key) => {
+  const own = readKey(key), apart = (a, b) => (((pitch(own, b, 4) - pitch(own, a, 4)) % 12) + 12) % 12, sour = (a, b) => apart(a, b) > 5 && apart(a, b) < 7;
+  return way.map((e) => (e.chord ? { ...e, chord: e.chord.reduce((kept, d) => (kept.some((a) => sour(a, d)) ? kept : [...kept, d]), []) } : e));
+};
 
 /**
  * Whole characters. `beat`, `low` and `hand` are its ostinato, what the song goes on rewriting; `turn` is what ends every fourth bar of
@@ -432,8 +438,9 @@ export function composed(rand) {
   const own = ways(meter), guest = visitor(rand), comes = (all) => (c.alone ? all : guest.comes(all, { key, beats: meter }));
   const sections = chronicle(rand, { plan, life, meter, comes, scenes: told(rand, c, { tune, life, key }), ways: [own.calls, own.breath, ...(c.roll ? [(from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: c.roll })] : [])] });
   const players = c.alone ? c.players : { ...c.players, ...guest.players }, [, from, to] = guest.seats.guest ?? [], reach = { ...c.reach, ...(to && { guest: [Math.max(48, from), to] }) };
-  const scenes = sections.map((scene) => ({ tells: scene.guest ? "guest" : scene.tells ?? "first", scene: housed(Object.fromEntries(Object.entries(scene).filter(([, x]) => x).map(([who, x]) => [who, scene.heat <= 0.4 && c.quiet?.[who] ? c.quiet[who](x) : x])), { key, meter, players, reach, yields: c.yields }) }));
   const sung = (name) => { const [tonic, mode] = name.split(" "); return `${tonic} ${c.maqam?.[mode] ?? mode}`; };
+  if (c.maqam) for (const scene of sections) if (scene.bed) scene.bed = whole(scene.bed, sung(scene.key ?? key));
+  const scenes = sections.map((scene) => ({ tells: scene.guest ? "guest" : scene.tells ?? "first", scene: housed(Object.fromEntries(Object.entries(scene).filter(([, x]) => x).map(([who, x]) => [who, scene.heat <= 0.4 && c.quiet?.[who] ? c.quiet[who](x) : x])), { key, meter, players, reach, yields: c.yields }) }));
   for (const x of scenes) if (x.scene.key) x.scene.key = sung(x.scene.key);
   return { c, scenes, about: { title: NAMES.map((all) => rand.pick(all)).join(" "), kind, key: sung(key), bpm, meter, players, master: { loud: 0, room: 4.2, dark: 0.45, size: 1.7, top: -2, ...c.master } } };
 }
