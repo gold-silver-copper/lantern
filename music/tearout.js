@@ -24,7 +24,7 @@ const slower = (e) => {
   const n = Math.min(9, Math.max(3, Math.round(2.5 * e.dur))), at = Array.from({ length: n + 1 }, (_, i) => near(e.dur * (i / n) ** 1.5));
   return at.slice(0, -1).map((t, i) => ({ ...e, at: e.at.plus(t), dur: q(Math.min(1 / 4, at[i + 1] - t)), tone: "bite", wob: undefined, bend: undefined })).filter((o) => o.dur > 0);
 };
-export const TONGUE = {
+const SAID = {
   // The same word, and more time for it.
   stretched: { terms: 1, make: (_, x, by) => x.fast(q(1).over(by)) },
   // He does not let go of the last note, and it sinks.
@@ -39,6 +39,8 @@ export const TONGUE = {
   headless: { terms: 1, make: (_, x) => (x.events.length > 3 ? x.skip(x.events[1].at) : x) },
   asks: { terms: 1, make: (_, x) => last(x, (e) => ({ ...e, tone: "rise", wob: 1 / Number(e.dur), bend: 7 })) },
 };
+/** (Who has nothing to say has nothing done to it.) */
+export const TONGUE = Object.fromEntries(Object.entries(SAID).map(([name, { terms, make }]) => [name, { terms, make: (ctx, x, ...how) => (x.events.length ? make(ctx, x, ...how) : x) }]));
 const any = (...all) => ["one of", ...all];
 export const MANNERS = [
   { name: "takes its time", from: "?x", to: ["stretched", "?x", any(3 / 2, 2)], weight: 1.4 },
@@ -58,6 +60,16 @@ export function cried(x) {
   if (!n) return -9;
   return -0.6 * over(x.len, 13) - 1.5 * over(3, x.len) - 0.35 * over(n, 14) - 1.2 * over(3, n) + (long >= 3 / 2 ? 0.7 : -0.5) + 0.3 * Math.min(3, new Set(x.events.map((e) => String(e.dur))).size) + 0.2 * new Set(x.events.map((e) => e.m)).size
     - 0.4 * over(Math.max(...x.events.map((e) => e.degree)), 11) - 0.4 * over(-3, Math.min(...x.events.map((e) => e.degree)));
+}
+/** How a song has the cry it is given: it begins with another word of it, and may go down where that went up. So two songs with one cry are two. */
+export function owned(rand, cry) {
+  const { events } = cry, first = rand.int(0, events.length - 1), goes = rand.pick((d) => d, (d) => 9 - d, (d) => ({ 1: 5, 5: 1 })[d] ?? d, (d) => ({ 1: 8, 8: 1, 3: 4, 4: 3 })[d] ?? d);
+  let at = q(0);
+  return phrase(events.map((_, i) => {
+    const k = (first + i) % events.length, e = events[k], next = events[k + 1]?.at ?? cry.len, now = { ...e, at, degree: goes(e.degree) };
+    at = at.plus(next.minus(e.at));
+    return now;
+  }), at);
 }
 /** A cry and what becomes of it, one rule after another. */
 export function cries(rand, cry, many = 14) {
