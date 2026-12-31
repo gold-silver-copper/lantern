@@ -106,7 +106,9 @@ class Throat {
   constructor(rate, w, k) {
     this.w = w; this.k = k; this.over = 2 * rate;
     this.cut = [new Svf(this.over), new Svf(this.over)];
-    this.half = new Half();
+    this.half = new Half(); this.folded = new Half(); this.clipped = new Half();
+    this.last = this.before = this.tongue = 0;
+    this.follows = 1 - keep(0.02, rate / 16);
     this.vowel = [new Svf(rate), new Svf(rate)]; this.shut = [new Svf(rate), new Svf(rate)];
     this.chest = new Svf(rate, 600, 0.6); this.floor = new Svf(rate, 105);
     this.p = 0.13 * k; this.q = 0.37 + 0.2 * k; this.r = 0.71 - 0.3 * k; this.m = 0; this.back = 0;
@@ -121,11 +123,13 @@ class Throat {
     const top = 0.55 + 0.45 * hot;
     const c = Math.min(at(w.cut, mouth) * (mouth > 0.3 ? top : 1), 15000);
     this.cut[0].set(c, 0.6); this.cut[1].set(c, w.res);
-    this.vowel[0].set(at(w.vowel[0], mouth), 3); this.vowel[1].set(at(w.vowel[1], mouth), 5.5);
+    // The tongue follows the jaw by 20 ms. The two resonances take different paths back.
+    this.tongue += (mouth - this.tongue) * this.follows;
+    this.vowel[0].set(at(w.vowel[0], mouth), 3.5); this.vowel[1].set(at(w.vowel[1], this.tongue), 6);
     const s = Math.min(at(w.shut, mouth) * top, 16000);
     this.shut[0].set(s, 0.6); this.shut[1].set(s, w.ring);
     this.push = (w.push[0] + (w.push[1] - w.push[0]) * mouth) / 6.283;
-    this.talk = w.talk * (0.35 + 0.65 * mouth);
+    this.talk = w.talk * (0.15 + 1.1 * mouth);
     this.loud = (1 + w.open * mouth) / (1 + 0.62 * w.open);
   }
   run(f) {
@@ -140,15 +144,19 @@ class Throat {
       const saws = (2 * (this.p + this.q + this.r) - 3 - blep(this.p, step) - blep(this.q, step * 1.0064) - blep(this.r, step * 0.9937)) * 0.42;
       const z = this.cut[1].run(this.cut[0].run(saws + (pushed - saws) * w.fm));
       body = z;
-      const v = torn(z * this.drive, this.fold);
+      // Fold at four times the desk rate without changing the feedback oscillator's clock.
+      const hot = z * this.drive;
+      const v = this.folded.run(torn((this.last + hot) * 0.5, this.fold), torn(hot, this.fold));
+      this.last = hot;
       k ? (y = v) : (x = v);
     }
     let v = this.half.run(x, y) * 0.72 + this.chest.run(body) * 0.35;
     // The throat comes after what tears it, or it says nothing.
     this.vowel[0].run(v); this.vowel[1].run(v);
     v = v * (1 - 0.35 * Math.min(1, this.talk)) + (this.vowel[0].band * 0.32 + this.vowel[1].band * 0.3) * this.talk;
-    v = soft(this.shut[1].run(this.shut[0].run(v)) * 1.1 * this.loud);
-    this.floor.run(v);
+    const peak = this.shut[1].run(this.shut[0].run(v)) * 1.1 * this.loud;
+    this.floor.run(this.clipped.run(soft((this.before + peak) * 0.5), soft(peak)));
+    this.before = peak;
     return this.floor.high;
   }
 }
