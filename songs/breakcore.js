@@ -143,11 +143,11 @@ export default function breakcore(rand, mood) {
   const print = tape(opening.line.take(8), players.tune, { bpm, key, worn: 0.25, room: 0.05 });
   const all = reels(rand.fork("reels"), kind, bpm, plan.eats);
   const bass = notes`1:4 -:2 1:2 5:5 -:1 3:2 1:7 -:1 7:3 5:1`;
-  const sky = notes`5:13 3:7 7:11 -:3 1:10`.curve({ bright: [-0.6, 0.3, -0.4], force: [-0.45, 0.15, -0.45] });
+  const sky = notes`5:13 3:7 7:11 -:3 1:10`, bright = [-0.6, 0.3, -0.4], force = [-0.45, 0.15, -0.45];
   const lanes = {
     ...knife(rand.fork("knife"), all, print, plan, wild),
     tune: [opening, arc(free, free + 10, melody.flight), melody.sing(free + 10, bars - 5, heat), arc(bars - 5, bars, melody.end)],
-    air: [arc(1.75, caught - 0.5, sky), arc(free + 1.5, bars - 2.25, sky.reverse())],
+    air: [arc(1.75, caught - 0.5, sky.curve({ bright, force })), arc(free + 1.5, bars - 2.25, sky.reverse().curve({ bright: bright.toReversed(), force: force.toReversed() }))],
     low: falls ? [arc(launch + 0.5, middle - 0.25, bass), arc(middle + 3.5, shore + 0.5, bass)] : arc(launch + 0.5, shore + 0.5, bass),
   };
   const moves = {
@@ -158,6 +158,8 @@ export default function breakcore(rand, mood) {
     room: room({ seconds: rand.between(2.4, 5.1), dark: shade(dark, 0.23, 0.82), size: rand.between(0.65, 2), over: 210 }),
     echo: echo({ beats: rand.pick(3 / 4, 5 / 4, 3 / 2), again: 0.32 + wild * 0.22, dark: 0.3 + dark * 0.45, into: "room" }),
   };
-  const title = `${rand.pick("White", "Low", "Violet", "Silver", "Paper")} ${rand.pick("kite", "thread", "wings", "parachute", "comet")}`;
+  const colours = ["White", "Low", "Violet", "Silver", "Paper", "Torn", "Scarlet", "Distant", "Silk", "Falling", "Copper", "Frozen", "Velvet", "Silent", "Broken", "Golden", "Lost"];
+  const things = ["kite", "thread", "wings", "parachute", "comet", "needle", "ribbon", "feather", "wire", "halo", "sail", "ladder", "swallow", "carousel", "satellite"];
+  const title = `${colours[n % colours.length]} ${things[n % things.length]}`;
   return song({ title, kind: "breakcore", bpm, key, players, desk }, () => sail({ bars, marks, heat, lanes, moves }));
 }
