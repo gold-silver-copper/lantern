@@ -11,7 +11,7 @@ function orbit() {
   return notes`5:2 4 3 | 1:3 - | - 3 5 8 | 7:3 5`;
 }
 function current() {
-  return notes`1:3/2 3:1/2 5:2 | 6 8:3 | 5:3 3 | 2:2 - 7,`;
+  return notes`1:1/2 3:1/2 5:2 3 | 4:2 -:2 | 1:1/2 3:1/2 5:2 8 | 7 5 2:2`;
 }
 function wire() {
   return notes`5 - 8 5 | 6 - 8 6 | 5 - 10 8 | 7:2 5:2`;
@@ -115,9 +115,10 @@ export default function dubstep(rand) {
     air: sweeps({ level: -6 }), voice: shout("go", { level: -5, echo: -9 }),
   };
   function intro(hook) {
-    return { name: "intro", bars: 8, heat: 0.72,
+    return { name: "intro", bars: 8, heat: 0.6,
       tune: hook(), chords: over, kick: step(), snare: iron(),
-      sub: over.roots(), call: join(rest(8), question().take(8)),
+      call: join(rest(8), question().take(8)),
+      move: { snare: { level: -4 }, kick: { level: -3.5 } },
       sweep: { call: [0.25, 0.69] } };
   }
   function build() {
@@ -133,8 +134,8 @@ export default function dubstep(rand) {
       sub: bedrock(), kick: step(), snare: iron(),
       flare: join(rest(16), hook()), air: hits({ boom: "X---" }, 16),
       tune: harder ? join(hook().octave(1), rest(16)) : rest(4),
-      move: { call: { level: players.call.level + 3 }, reply: { level: -1.5 },
-        snare: { level: 0 }, kick: { level: 0 }, sub: { level: -5.5 } } };
+      move: { call: { level: players.call.level + 4.5 }, reply: { level: 0 },
+        snare: { level: 1.5 }, kick: { level: 1.5 }, sub: { level: -4.25 } } };
   }
   function bridge(hook) {
     return { name: "bridge", bars: 8, heat: 0.42,

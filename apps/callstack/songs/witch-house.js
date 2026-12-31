@@ -27,8 +27,8 @@ function fever() {
 }
 function river() {
   return join(
-    notes`3:2 - 5 | 8:3 6`,
-    notes`5:2 - 3 | 2:3 -`
+    notes`3:2 1:1/2 3:3/2 | 6:3 -`,
+    notes`3:2 1:1/2 3:3/2 | 2:3 1`
   );
 }
 function hollow() {

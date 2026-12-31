@@ -27,8 +27,8 @@ function signal() {
 }
 function change() {
   return join(
-    notes`3:3/2 2:1/2 1 - | 1 3 5:2`,
-    notes`- 7:1/2 8:1/2 7 5 | 4:3/2 3:1/2 2:2`
+    notes`-:1/2 5:1/2 5:1/2 3:3/2 1 | 3:2 - 1`,
+    notes`-:1/2 5:1/2 5:1/2 3:3/2 8 | 7:2 5:1/2 4:1/2 2`
   );
 }
 function ashes() {
@@ -135,7 +135,9 @@ export default function trap(rand) {
     return { name: "verse", bars: 12, heat: 0.8, over,
       kit: step(), low: bass(), hats: double ? rattle() : needles(),
       lead: join(hook(), hook().take(8), rest(8)), adlib: holler(),
-      answer: double ? reply() : rest(4), gap: 0.5 };
+      answer: double ? reply() : rest(4), gap: 0.5,
+      move: { kit: { level: -4.5 }, low: { level: -5.5 }, hats: { level: players.hats.level - 2 },
+        lead: { level: -3 }, adlib: { level: -9 }, answer: { level: -8 } } };
   }
   function pre() {
     return { name: "pre", bars: 4, heat: 0.63, over,
