@@ -137,3 +137,31 @@ export function placed(scene, { key, mouths, octaves }) {
   }
   return out;
 }
+/**
+ * One long wub under some scenes, from one beat of them to another: it stays where it is as long as that is no semitone from anything held over it, and then slides to the
+ * nearest place that is none. Between 65 Hz and 165. Where everything would rub it is silent for two beats. It begins at 0 and lasts from `from` to `to`.
+ */
+export function longest(scenes, { key, octaves, from, to }) {
+  const own = readKey(key), held = [];
+  let start = 0;
+  for (const { bars, over, ...lines } of scenes) {
+    for (const [who, line] of Object.entries(lines)) for (const e of line?.events ?? []) {
+      if ((e.degree === undefined && !e.chord) || e.dur < 3 / 4) continue;
+      const root = e.over ? chordAt(over, e.at)[0] : 1;
+      held.push({ who, at: start + e.at, end: start + e.at + e.dur, notes: (e.chord ?? [e.degree + root - 1]).map((d) => mod(pitch(own, d, octaves[who] ?? 1), 12)) });
+    }
+    start += 4 * bars;
+  }
+  const places = Array.from({ length: 21 }, (_, i) => i - 9).map((degree) => ({ degree, midi: pitch(own, degree, 2) })).filter(({ midi }) => midi >= 36 && midi <= 52), out = [];
+  let last = places.find((x) => x.degree === 1);
+  for (let at = from; at < to; at += 2) {
+    const dur = Math.min(2, to - at), near = held.filter((e) => e.at < at + dur - 1e-6 && at < e.end - 1e-6);
+    const cost = (x) => near.reduce((sum, { who, notes: all }) => sum + (all.some((n) => [1, 11].includes(mod(x.midi - n, 12))) ? 100 : who === "low" && all.some((n) => mod(x.midi - n, 12) === 6) ? 3 : who === "bed" && !all.includes(mod(x.midi, 12)) ? 0.5 : 0), 0) + (x === last ? 0 : 1 + 0.3 * Math.abs(x.midi - last.midi));
+    const best = places.reduce((a, b) => (cost(b) < cost(a) ? b : a)), before = out.at(-1);
+    if (cost(best) >= 100) continue;
+    if (before && best === last && before.at + before.dur === at - from) before.dur += dur; else out.push({ at: at - from, dur, degree: best.degree });
+    last = best;
+  }
+  const { src } = scenes[0].over.events[0];
+  return phrase(out.map((e, i) => ({ degree: e.degree, at: q(e.at), dur: q(e.dur), vel: 0.8, src, ...(out[i + 1]?.at === e.at + e.dur && { slide: true }) })), to - from);
+}

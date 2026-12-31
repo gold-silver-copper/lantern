@@ -15,8 +15,9 @@
 import { best } from "./compose.js";
 import { holes } from "./club.js";
 import { LEADS, MOVES, joined, made, rewritten, size, undone, unlike } from "./grow.js";
-import { Phrase, join, noted, notes, onto, rest } from "./phrase.js";
+import { Phrase, join, noted, notes, onto, rest, soundsAt } from "./phrase.js";
 import { lived, ownRules } from "./rules.js";
+import { pitch, readKey } from "./song.js";
 import { least, mod, q } from "./time.js";
 
 // ---- Moves ----
@@ -412,4 +413,38 @@ export function together(tune, line, scale) {
   const all = [0, 2, 1].flatMap((late) => [0, -7, 2, -2].map((up) => ({ line: TRAP.late.make(null, line, late).up(up), cost: (late ? 0.4 : 0) + (up % 7 ? 0.8 : up ? 0.15 : 0) })));
   const placed = best(all.length, (i) => all[i], (x) => -rub(x.line) - x.cost).line;
   return placed.filter((b) => !tune.events.some((a) => both(a, b) > 0 && HURT[mod(semis(a.degree) - semis(b.degree), 12)] === 1));
+}
+
+/** How many bars a note may be held. */
+const HELD = [5, 6, 7, 9, 11, 13];
+/**
+ * One line over many scenes, of notes that are held for five bars to thirteen: each is where it rubs least against all the chords that go by under it and against
+ * what the tune holds, and if it can one of the three that the tune is made of (`hum`). It may be held from one key into another. It begins within the first
+ * seven bars and ends with the last scene.
+ */
+export function sustained(rand, scenes, { key, octave, hum }) {
+  const beats = scenes.flatMap((s) => {
+    const own = readKey(s.key ?? key), len = 4 * s.bars, way = s.over.loop(len), tune = (s.hook ?? s.box ?? rest(4)).loop(len);
+    return Array.from({ length: len }, (_, b) => {
+      const { chord = [], turns } = soundsAt(way, b) ?? {}, sung = soundsAt(tune, b), high = (d) => pitch(own, d, octave, turns);
+      return { high, chord: chord.map(high), sung: sung?.dur >= 1 ? [high(sung.degree)] : [] };
+    });
+  });
+  const total = beats.length, own = new Set(hum.events.map((e) => mod(e.degree, 7))), out = [];
+  const rubs = (midi) => { const near = (x) => [1, 11].includes(mod(midi - x, 12)); return ({ chord, sung }) => (chord.some(near) ? 1 : 0) + (sung.some(near) ? 0.4 : 0); };
+  let at = rand.int(3, 27), last = null;
+  while (at < total) {
+    // (Who would leave less than five bars stays to the end.)
+    const left = total - at, longs = left < 40 ? [left] : HELD.map((x) => 4 * x), all = [];
+    for (const dur of longs) for (let degree = 1; degree < 10; degree++) {
+      const midi = beats[at].high(degree), rub = beats.slice(at, at + dur).reduce((sum, b) => sum + rubs(midi)(b), 0) / dur, far = last ? Math.abs(midi - last.midi) : 0;
+      all.push({ dur, degree, midi, good: rand() - 8 * rub + (own.has(mod(degree, 7)) ? 0.6 : 0) + 0.03 * (dur / 4) - (last && !far ? 1.2 : 0) - 0.3 * Math.max(0, far - 5) - (last?.dur === dur ? 0.6 : 0) });
+    }
+    last = all.reduce((a, b) => (b.good > a.good ? b : a));
+    // (Now and then he takes a breath.)
+    const breath = last.dur < left ? rand.pick(0, 1, 2, 3) : 0;
+    out.push({ at: q(at), dur: q(last.dur), degree: last.degree, vel: 0.75, src: hum.events[0].src });
+    at += last.dur + breath;
+  }
+  return rest(total).and(out);
 }

@@ -1,9 +1,10 @@
 // Breakstep. Within ten seconds a break is cut to pieces and something growls. Then a kick comes down on the one and a snare like a wall on
 // three, and between them those two have it out, two beats each: one knife cuts them both, so what is stuttered, turned round and
-// pitched in the one is done to the other, and who speaks second takes up how the first one went. A tune goes on through all of it as if nothing were the matter.
-import { chords, echo, hits, join, notes, q, rest, room, song } from "../music/index.js";
+// pitched in the one is done to the other, and who speaks second takes up how the first one went. A tune goes on through all of it as if nothing were the matter,
+// and under it one long wub that turns slower and faster and does not let go for ten or twenty bars, until the tape is stopped.
+import { chords, echo, hits, join, notes, q, rest, room, song, through } from "../music/index.js";
 import { rush } from "../music/breakcore.js";
-import { dialogue, lives, placed, sliced, stopped } from "../music/breakstep.js";
+import { dialogue, lives, longest, placed, sliced, stopped } from "../music/breakstep.js";
 import { cut, drawn } from "../music/cut.js";
 import { SPEECH, stamped } from "../music/dubstep.js";
 import { turns } from "../music/random.js";
@@ -175,8 +176,19 @@ export const CHARACTERS = [
 
 /** How loud each is in the echo that catches him (dB). */
 const CAUGHT = { tune: -3, bed: -2, drums: -8, hands: -9, growl: -6 }, THROATS = ["throat", "mouth", "jaw"];
-/** Who is not there in a drop, the first time (then it is all of them), the second, and so on round. */
+/** The long one, by the kind of song: what he turns into, and how often he turns in a beat. */
+const LONG = { level: -11, sub: 0, octave: 2, duck: 0.75, room: SHUT };
+const WUBS = {
+  brawl: [wobble("growl", { ...LONG, into: ["yoi", "tear"] }), 3],
+  dread: [wobble("deep", { ...LONG, into: ["hollow", "grind"] }), 1],
+  machine: [wobble("radio", { ...LONG, into: ["metal", "talk"] }), 4],
+};
+/** How long a scene is; the first of all drops is there for eight bars and more. Whatever is not here is as long as its route says. */
+const LASTS = { drop: [8, 10, 12], says: [8, 10], full: [6, 7, 9, 10], all: [9, 10], torn: [3, 5], calm: [3, 5, 6], quiet: [3, 5] };
+/** Who comes late in a drop, the first time (then it is all of them), the second, and so on round. */
 const AWAY = [[], ["tune", "bed"], ["bed"], ["tune"]];
+/** Who of a scene comes so many bars after the others. */
+const late = (scene, bars, who) => ({ ...scene, ...Object.fromEntries(who.map((x) => [x, join(rest(4 * bars), scene[x].loop(4 * bars + 48).skip(4 * bars))])) });
 const without = (scene, ...who) => Object.fromEntries(Object.entries(scene).filter(([name]) => !who.includes(name)));
 
 /** What a song is before it is written: who, on which night in which part, and in which key. */
@@ -188,24 +200,31 @@ export function decided(rand) {
 }
 
 export default function breakstep(rand) {
-  const { k, key, bpm, way } = decided(rand), { desk, knives, cuts, loops, snares, talks, tunes } = lives(rand.fork("lives"), { ...k, way }), r = rand.fork("form");
-  const { room: [deep, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn], up, down, through } = k.space;
+  const { k, key, bpm, way } = decided(rand), { desk, knives, cuts, loops, snares, talks, tunes } = lives(rand.fork("lives"), { ...k, way }), r = rand.fork("form"), luck = rand.fork("long");
+  const { room: [deep, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn], up, down, through: goesOn } = k.space;
   const players = {
     drums: drums(k.kit, { level: -3, press: 0.35 }), stomp: drums(k.stage, { level: -2, press: 0.4 }), hands: drums(k.stage, { level: -2, press: 0.4, room: SHUT, wall: hands }), low: k.sub, throat: k.mouths[0], mouth: k.mouths[1], jaw: k.mouths[2],
-    bed: { ...k.bed, room: bed }, tune: k.tune, other: k.other, plate: drums(k.stage, { level: -8 }), air: sweeps({ level: -6 }),
+    bed: { ...k.bed, room: bed }, tune: k.tune, other: k.other, wub: WUBS[k.kind][0], plate: drums(k.stage, { level: -8 }), air: sweeps({ level: -6 }),
   };
   const octaves = Object.fromEntries(Object.entries(players).map(([who, p]) => [who, p.octave])), [rhythm, long] = k.play, at = (all, i) => all[Math.min(i, all.length - 1)];
   const struck = way.struck(rhythm).map((e) => ({ ...e, dur: q(long) })), [s] = snares;
   /** Both have a word: where one of them hardly has, they change places every other time that somebody growls. */
   const both = (line) => { const lasts = (m) => line.events.reduce((sum, e) => sum + (e.m === m ? Number(e.dur) : 0), 0), [a, b] = [0, 1].map(lasts), turn = (e) => Math.floor(e.at / 2), spoken = [...new Set(line.events.map(turn))]; return Math.min(a, b) > 0.2 * (a + b) ? line : line.map((e) => (spoken.indexOf(turn(e)) % 2 && e.m < 2 ? { ...e, m: 1 - e.m } : e)); };
   const throats = (line) => Object.fromEntries(["throat", "mouth", "jaw"].map((who, m) => [who, line.filter((e) => e.m === m)]));
-  /** Two beats of the same hand, quicker and quicker: how eight bars end. */
+  /** The beats of the scene that is told just now. */
+  let L = 32;
+  /** So many beats of what comes in pieces of four bars, `make(j, of)` the `j`th `of` them: of the last one its end. Each is a line, or some by name. */
+  const pieces = (make) => {
+    const many = Math.ceil(L / 16), ends = (x) => (x.events ? x.skip(16 * many - L) : Object.fromEntries(Object.entries(x).map(([who, line]) => [who, ends(line)])));
+    return Array.from({ length: many }, (_, j) => (j < many - 1 ? make(j, many) : ends(make(j, many))));
+  };
+  /** Two beats of the same hand, quicker and quicker: how a scene ends. */
   const lasts = [0, 1].map(() => cut(loops[0], r.pick(`${s}4_ ${s}8/_`, `${s}3_ ${s}6^_`, `a ${s} ${s}4/ ${s}6/`, `${s}2_ ${s}12\\_`), loops[1]));
-  const crash = hits({ crash: "X" }, 32), feet = hits({ kick: k.stomp, snare: "--------X-------", clap: "--------x-------" }), backs = hits({ kick: "X---------------", snare: "----X-------X---" });
-  /** Four bars and four bars of the two having it out: where one is in his life by now, and where he is next. */
+  const crash = () => hits({ crash: "X" }, L), feet = hits({ kick: k.stomp, snare: "--------X-------", clap: "--------x-------" }), backs = hits({ kick: "X---------------", snare: "----X-------X---" });
+  /** The two having it out, four bars and four bars: where one is in his life by now, and where he is next. */
   const quarrel = (i, said = (j) => at(talks, j)) => {
-    const [a, b] = [0, 1].map((j) => dialogue(desk, at(knives, i + j), said(i + j), k.talk.slice(8 * j, 8 * j + 8)));
-    return { drums: join(a.drums, b.drums.take(14), lasts[i % 2]), ...throats(both(join(a.line, b.line))) };
+    const all = pieces((j, many) => dialogue(desk, at(knives, i + j), said(i + j), (many - j) % 2 ? k.talk.slice(8) : k.talk.slice(0, 8)));
+    return { drums: join(join(all.map((x) => x.drums)).take(L - 2), lasts[i % 2]), ...throats(both(join(all.map((x) => x.line)))) };
   };
   const been = new Set(), OTHERWISE = [(x) => x, (x) => SPEECH.mouth.make({}, x), (x) => SPEECH.swap.make({}, x), (x) => SPEECH.back.make({}, x)];
   /** A quarrel nobody has heard yet in this song. */
@@ -214,11 +233,11 @@ export default function breakstep(rand) {
     for (const make of all) { const one = make(), text = told(one); if (!been.has(text)) { been.add(text); return one; } }
     return all[0]();
   };
-  const drop = (i, said, words = anew) => ({ heat: 0.95, ...words(i, said), stomp: feet.loop(32).and(crash), low: stamped(feet, false), bed: struck, tune: at(tunes, i >> 1), air: hits({ boom: "x", fall: "x" }, 32) });
+  const drop = (i, said, words = anew) => ({ heat: 0.95, ...words(i, said), stomp: feet.loop(L).and(crash()), low: stamped(feet, false), bed: struck, tune: at(tunes, i >> 1), air: hits({ boom: "x", fall: "x" }, L) });
   /** At full time the break does not stop for anybody: a growl has to speak through it. */
   const full = (i) => {
-    const line = join([0, 1].map((j) => sliced(at(talks, i + j), at(knives, i + j)))), own = [...k.talk];
-    return { name: "full time", heat: 0.95, drums: join(at(cuts, i), at(cuts, i + 1).take(14), lasts[i % 2]), stomp: backs.loop(32).and(crash), low: k.low, ...throats(both(line.filter((e) => own[Math.floor(e.at / 2)] === "g"))), bed: struck };
+    const line = join(pieces((j) => sliced(at(talks, i + j), at(knives, i + j)))), own = [...k.talk];
+    return { name: "full time", heat: 0.95, drums: join(join(pieces((j) => at(cuts, i + j))).take(L - 2), lasts[i % 2]), stomp: backs.loop(L).and(crash()), low: k.low, ...throats(both(line.filter((e) => own[Math.floor(e.at / 2) % own.length] === "g"))), bed: struck };
   };
   /** Of the chords the first in every so many beats, and its echo. */
   const seldom = (beats) => struck.filter((e, i, all) => all.findIndex((o) => Math.floor(o.at / beats) === Math.floor(e.at / beats)) === i);
@@ -239,7 +258,7 @@ export default function breakstep(rand) {
       };
     },
     // ---- And it gives way ----
-    drop: () => without(drop(++n), ...AWAY[drops++ % AWAY.length]),
+    drop: () => late(drop(++n), luck.pick(3, 5, 6), AWAY[drops++ % AWAY.length]),
     // What it had been growling all along.
     says: () => ({ ...without(drop(++n, (j) => SPEECH.hears.make({}, at(talks, j), j > n ? tunes[0].skip(16) : tunes[0].take(16))), "tune"), name: "it growls the tune" }),
     full: () => full(++n),
@@ -247,12 +266,37 @@ export default function breakstep(rand) {
     torn: () => { const i = Math.max(0, n); return { name: "torn", heat: 0.9, drums: join(at(cuts, i + 1).take(4), cut(loops[0], rush(r, snares), loops[1]), at(cuts, i + 1).slice(8, 12), cut(loops[0], rush(r, snares), loops[1])), ...throats(sliced(SPEECH.chop.make({}, at(talks, i), 1 / 2), at(knives, i + 1))), low: k.low }; },
     calm: () => ({ name: "as if nothing were the matter", heat: 0.5, tune: tunes[0], bed: way, low: notes`^1:3 -:1`, drums: drawn(loops[0]).loud(0.5) }),
     quiet: () => ({ heat: 0.36, bed: seldom(8), other: k.calls ?? tunes[0] }),
-    all: () => ({ ...full(++n), name: "all of it", heat: 1, tune: tunes[0], other: k.calls ?? tunes[0].octave(octaves.other > 4 ? 0 : 1).loud(0.7), plate: hits({ ride: "x-x-x-x-" }).loop(32), air: hits({ boom: "x", fall: "x" }, 32) }),
+    all: () => ({ ...full(++n), name: "all of it", heat: 1, tune: tunes[0], other: k.calls ?? tunes[0].octave(octaves.other > 4 ? 0 : 1).loud(0.7), plate: hits({ ride: "x-x-x-x-" }).loop(L), air: hits({ boom: "x", fall: "x" }, L) }),
     // One blow more, and the finger again.
     out: () => ({ heat: 0.36, drums: join(cuts[0].take(2), stopped(loops[0], 2)).lasting(16), stomp: hits({ kick: "X" }, 4).lasting(16), low: notes`^1:2`.lasting(16), bed: seldom(16) }),
   };
   // ---- The desk ----
-  const scenes = () => k.route.split(" ").map((token) => { const [, name, bars] = /^(\D+)(\d*)$/.exec(token); return apart(placed({ name, over: way, ...SCENES[name](), bars: Number(bars) || 8 }, { key, mouths: THROATS, octaves }), "stomp"); });
+  const scenes = () => under(k.route.split(" ").map((token) => {
+    const [, name, said] = /^(\D+)(\d*)$/.exec(token), all = LASTS[name], bars = !all ? Number(said) || 8 : name === "drop" && !drops ? luck.pick(8, 10) : luck.pick(all);
+    L = 4 * bars;
+    return placed({ name, over: way, ...SCENES[name](), bars }, { key, mouths: THROATS, octaves });
+  })).map((x) => apart(x, "stomp"));
+  /**
+   * With the long wub under it: he comes a bar or three after a drop has begun, and goes on over whatever follows till the hands rush and the tape
+   * is stopped, or till it is quiet. If that is more than 22 bars he takes a breath somewhere in it.
+   */
+  function under(all) {
+    const [, often] = WUBS[k.kind], out = [...all];
+    for (let i = all.findIndex((x) => x.name === "rush") + 1; i < all.length;) {
+      const end = all.findIndex((x, j) => j >= i && /^(rush|quiet)$/.test(x.name)), rushes = all[end]?.name === "rush", till = end < 0 ? all.length : end + (rushes ? 1 : 0), some = all.slice(i, till), beats = some.reduce((sum, x) => sum + 4 * x.bars, 0);
+      if (beats >= 24) {
+        const from = Math.min(luck.int(3, 13), Math.floor(beats / 6)), to = beats - (rushes ? 4 : end < 0 ? luck.int(9, 13) : luck.int(1, 4)), half = to - from > 88 ? from + Math.round((to - from) * luck.between(0.35, 0.65)) : to;
+        const breath = (a, b) => {
+          const goes = luck.pick([1, 1 / 4, 2], [1 / 2, 1, 1 / 8, 2], [2, 1 / 2, 1 / 2, 1], [1 / 8, 1 / 2, 2]).map((x) => often * x);
+          return longest(some, { key, octaves, from: a, to: b }).how({ rate: goes, into: luck.pick([0, 1, 0], [0, 1, 2], [1, 0, 2], [2, 0, 1]), grit: luck.pick([-0.5, 0.6], [0.3, -0.5, 0.8]), open: luck.pick([-0.6, 0.4], [-0.2, -0.7, 0.5], [0.2, -0.6, 0.1, 0.6]) });
+        };
+        const wub = through(join(rest(from), breath(from, half), ...(half < to ? [rest(2), breath(half + 2, to)] : [])).lasting(beats));
+        some.forEach((x, j) => { out[i + j] = { ...x, wub, ...(x.heat < 0.6 && { sweep: { ...x.sweep, wub: [0.5, 0.3, 0.45] } }) }; });
+      }
+      i = rushes || end < 0 ? till : till + 1;
+    }
+    return out;
+  }
   const catches = (scene, who, before) => caught(scene, who === "growl" ? THROATS : [who], before, CAUGHT[who]);
   /**
    * What is moved: at the first rush and at the last the walls go away, one word is said again louder and louder, and in the hole there
@@ -261,7 +305,7 @@ export default function breakstep(rand) {
   const moved = (all) => {
     const falls = all.flatMap((x, i) => (x.name === "rush" ? [i + 1] : [])), hard = new Set([falls[0], falls.at(-1)]), thrown = all.findIndex((x, i) => x.heat >= 0.95 && i > falls[0] && !hard.has(i)), names = ["room", "wall", "echo", "dub"];
     return all.map((x, i) => {
-      const move = hard.has(i + 1) ? merged({ bed: { room: [bed, Math.min(0, bed + 10)] }, drums: { room: [-26, -9] }, dub: { again: [again, again, 0.95, 1.2] } }, catches(x, up, 12) ?? catches(x, "tune", 12), ...names.filter((name) => !through || name !== "dub").map((name) => ({ [name]: { level: cutAt(x, 15) } })))
+      const move = hard.has(i + 1) ? merged({ bed: { room: [bed, Math.min(0, bed + 10)] }, drums: { room: [-26, -9] }, dub: { again: [again, again, 0.95, 1.2] } }, catches(x, up, 12) ?? catches(x, "tune", 12), ...names.filter((name) => !goesOn || name !== "dub").map((name) => ({ [name]: { level: cutAt(x, 15) } })))
         : hard.has(i) ? Object.fromEntries(names.map((name, j) => [name, { level: gone(x, [2, 1, 4, 16][j]) }])) : i === thrown ? catches(x, down, 29) : null;
       return move ? { ...x, move } : x;
     });

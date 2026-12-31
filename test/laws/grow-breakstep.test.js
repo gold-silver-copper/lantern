@@ -129,7 +129,7 @@ test("at full time a break has its hands on two and four again, and is cut more 
 test("from bar nine all of them play for eight bars: break, feet, sub, growl, chords and tune", () => {
   none(SONGS.flatMap(({ n, k, scenes }) => {
     const x = scenes.find((x) => x.bar === 8), who = new Set(x.events.map((e) => e.who)), lack = [...["drums", "stomp", "low", "bed", "tune"].filter((w) => !who.has(w)), ...(MOUTHS.filter((w) => who.has(w)).length > 1 ? [] : ["a second mouth"])];
-    return x.name === "drop" && x.bars === 8 && !lack.length ? [] : [`${k.name} ${n}: "${x.name}" without ${lack}`];
+    return x.name === "drop" && x.bars >= 8 && !lack.length ? [] : [`${k.name} ${n}: "${x.name}" without ${lack}`];
   }));
 });
 
@@ -137,7 +137,7 @@ test("from bar nine all of them play for eight bars: break, feet, sub, growl, ch
 test("one sub from 41 Hz up, growls over 65 Hz, one at a time, and everybody in reach", () => {
   const faults = [];
   for (const { n, k, score: { events, players } } of SONGS) {
-    for (const [who, low, high] of [["low", 28, 47], ...MOUTHS.map((x) => [x, 36, 67]), ["bed", 40, 104], ["tune", 44, 108], ["other", 40, 108]]) for (const e of events) if (players[e.p] === who && e.midi !== undefined && (e.midi + Math.min(0, e.bend ?? 0) < low || e.midi > high)) faults.push(`${k.name} ${n}, ${who}: ${e.midi} bent by ${e.bend ?? 0}`);
+    for (const [who, low, high] of [["low", 28, 47], ["wub", 36, 52], ...MOUTHS.map((x) => [x, 36, 67]), ["bed", 40, 104], ["tune", 44, 108], ["other", 40, 108]]) for (const e of events) if (players[e.p] === who && e.midi !== undefined && (e.midi + Math.min(0, e.bend ?? 0) < low || e.midi > high)) faults.push(`${k.name} ${n}, ${who}: ${e.midi} bent by ${e.bend ?? 0}`);
     for (const some of [["low"], MOUTHS]) { const own = events.filter((e) => some.includes(players[e.p])); own.forEach((e, i) => { if (i && e.f < own[i - 1].f + own[i - 1].n - 0.03 * RATE) faults.push(`${k.name} ${n}: two of ${some} at ${(e.f / RATE).toFixed(1)} s`); }); }
   }
   none(faults);
@@ -156,8 +156,21 @@ test("nobody holds a note a semitone from another's for a beat", () => {
   assert.deepEqual([scene.tune.events[0].degree, scene.bed.events[0].chord], [5, [8, 10]]);
 });
 
+test("under it one wub does not let go: over borders, for ten bars and more, slower and faster; and scenes are of many lengths", () => {
+  const faults = [], lengths = [];
+  for (const { n, k, made, scenes } of SONGS) {
+    const form = [...made.form()], lines = new Set(form.map((x) => x.wub).filter(Boolean)), breaths = [...lines].flatMap((line) => line.events.reduce((all, e, i) => { if (!i || e.how.rate.from < line.events[i - 1].how.rate.from) all.push([e]); else all.at(-1).push(e); return all; }, [])).map((all) => (all.at(-1).at.plus(all.at(-1).dur) - all[0].at) / 4);
+    if (!(Math.max(...breaths) >= 10) || breaths.length < 3) faults.push(`${k.name} ${n}: breaths of ${breaths.map((x) => x.toFixed(1)).join(" ")} bars`);
+    for (const line of lines) if (line.events.reduce((sum, e) => sum + Number(e.dur), 0) < 0.5 * line.len) faults.push(`${k.name} ${n}: he is silent for the better part of ${line.len} beats`);
+    if (![...lines].some((line) => form.filter((x) => x.wub === line).length > 2)) faults.push(`${k.name} ${n}: he goes over no two borders`);
+    lengths.push(...scenes.filter((x) => x.name !== "rush").map((x) => x.bars));
+  }
+  none(faults);
+  assert.ok(new Set(lengths).size >= 8 && lengths.filter((x) => x % 4).length > 0.4 * lengths.length, `${[...new Set(lengths)]}, ${lengths.filter((x) => x % 4).length} of ${lengths.length} not of four`);
+});
+
 test("a song lasts two minutes and more, and has a quiet place in which there is a chord and somebody far off", () => {
-  none(SONGS.filter(({ score }) => score.sounding < 115 * RATE || score.sounding > 180 * RATE).map(({ n, k, score }) => `${k.name} ${n}: ${(score.sounding / RATE).toFixed(0)} s`));
+  none(SONGS.filter(({ score }) => score.sounding < 115 * RATE || score.sounding > 200 * RATE).map(({ n, k, score }) => `${k.name} ${n}: ${(score.sounding / RATE).toFixed(0)} s`));
   none(SONGS.flatMap(({ n, k, scenes }) => { const x = scenes.find((x) => x.name === "quiet"), who = x && [...new Set(x.events.map((e) => e.who))].filter((w) => !["bed", "other"].includes(w)); return !x ? [`${k.name} ${n} has none`] : who.length ? [`${k.name} ${n}: ${who}`] : []; }));
   none(SONGS.filter(({ scenes }) => { const size = (x) => new Set(x.events.map((e) => (MOUTHS.includes(e.who) ? "growl" : e.who))).size, great = scenes.find((x) => x.name === "all of it"); return scenes.some((x) => x !== great && size(x) >= size(great)); }).map(({ n, k }) => `${k.name} ${n}: all of it is not all of it`));
 });
