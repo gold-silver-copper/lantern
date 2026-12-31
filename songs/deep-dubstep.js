@@ -251,7 +251,7 @@ export default function deepDubstep(rand) {
   const { c, name, drummer, hands, low, acts, voice: { tune: [singer, tune], says } } = taken(rand), long = acts.reduce((n, x) => n + x.bars, 0);
   const drops = acts.filter((x) => DROPS.includes(x.word)).length, way = c.way.loop(BAR * long), { mouth, tunes } = lives(rand, { says, tune, way: c.way, drops, times: 4 });
   const all = new Ground(long), luck = rand.fork("stage"), odd = luck.shuffle([3, 5, 6, 7, 9]);
-  const crash = hits({ crash: "X" }, BAR), harmony = (from, to) => way.slice(BAR * from, BAR * to);
+  const grounded = drummer.events.some((e) => e.hit === "kick" && e.at.is(0)), harmony = (from, to) => way.slice(BAR * from, BAR * to);
   // (Rain, or a record that has been played too often: hardly struck, and never where one would think.)
   const crackle = hits({ shaker: Array.from({ length: 104 }, () => luck.pick("-", "-", "o")).join(""), ka: Array.from({ length: 104 }, () => (luck.chance(0.06) ? "o" : "-")).join("") }, 1 / 8);
   let [heard, dropped, begins] = [0, 0, 0];
@@ -262,8 +262,8 @@ export default function deepDubstep(rand) {
     const long = b - a, words = mouth[dropped].line, said = spoken((more.back ? MOVES.backs.make(null, words) : words).loop(BAR * 64)), first = odd[dropped % 5], second = odd[(dropped + 2) % 5];
     dropped++;
     all.lay("drums", more.steps ? drummer.without("kick").and(hits({ kick: "X---X---X---X---" }).loop(drummer.len)) : drummer, a, b).lay("low", low, a, b);
-    // (His cymbal, and once in a while a bar in which nobody strikes anything and only the floor is there.)
-    all.who.set("drums", all.line("drums").and(crash.events.map((e) => ({ ...e, at: e.at.plus(BAR * a) }))));
+    // (His cymbal, and a foot under it even where the foot is else on three alone, as in a one drop; and once in a while a bar in which nobody strikes anything and only the floor is there.)
+    all.who.set("drums", all.line("drums").and(hits({ crash: "X", ...(!grounded && !more.steps && { kick: "X" }) }, BAR).events.map((e) => ({ ...e, at: e.at.plus(BAR * a) }))));
     for (let k = a + 11 + first; k < b - 4; k += 11 + second) all.hush("drums", BAR * k, BAR * (k + 1));
     all.lay("hands", hands, a + first, b + (long > 25 ? 3 : 0)).lay("stab", thrown(a + second, b + 2), a + second, b + 2);
     // Its last word goes on into whatever comes.
@@ -310,13 +310,14 @@ export default function deepDubstep(rand) {
     const [wet, said] = SENDS[who] ?? [-60, -60];
     return { ...seats[who], yard: wet, dub: said, ...(YIELDS[who] && { duck: { by: "kick", under: 120, much: YIELDS[who] } }) };
   };
+  // (A breath before each drop; and a longer one after somebody who sings, for he lingers.)
   const scenes = told.map(({ word, a, b, ...scene }, i) => {
     const next = told[i + 1], falls = next && DROPS.includes(next.word), here = Object.keys(seats).filter((who) => all.has(who, a, b)), drops = DROPS.includes(word), move = {};
     // Before a drop somebody leans on the echo: what was thrown is said again, louder and louder. The drop cuts it dead, and after a bar it is there again.
     if (falls && !drops) { move.dub = { again: [dub.again, dub.again, dub.again + 0.15, 0.98] }; if (here.includes("stab")) move.stab = { dub: [SENDS.stab[1] - 4, SENDS.stab[1], 0] }; if (here.includes("tune")) move.tune = { dub: [SENDS.tune[1], SENDS.tune[1], -2] }; }
     if (drops) { move.dub = { level: [-60, ...Array(scene.bars).fill(0)] }; move.wub = { yard: [-34, -26, -16] }; }
     if (word === "drown") move.dub = { again: [dub.again, 0.9, 0.95, 0.6] };
-    return { ...scene, over, ...Object.fromEntries(here.map((who) => [who, line(who)])), ...(Object.keys(move).length && { move }), ...(falls && !drops && { gap: 1 + (i % 2) }) };
+    return { ...scene, over, ...Object.fromEntries(here.map((who) => [who, line(who)])), ...(Object.keys(move).length && { move }), ...(falls && !drops && { gap: here.includes("tune") ? 2 : 1 + (i % 2) }) };
   });
   const cast = Object.fromEntries(Object.keys(seats).filter((who) => scenes.some((x) => x[who])).map((who) => [who, seated(who)]));
   return song({
