@@ -77,7 +77,7 @@ export function engraved(it) {
   const patterns = all.map((p, i) => {
     const lanes = names.map((name) => { try { return p[name] ? cellsOf(name, p[name], columns[name] ?? {}, chords) : null; } catch (e) { throw new SyntaxError(`${it.name}, pattern ${i} (${p.name}): ${e.message}`); } });
     const bars = p.bars ?? Math.ceil(Math.max(...lanes.map((l) => l?.rows ?? 0)) / bar), rows = bars * bar, cells = Array.from({ length: rows }, () => Array(names.length).fill(""));
-    lanes.forEach((l, c) => { if (l?.rows && !p.free && rows % l.rows) throw new SyntaxError(`${it.name}, pattern ${i} (${p.name}): the lane "${names[c]}" has ${l.rows} rows, and the pattern ${rows}`); });
+    lanes.forEach((l, c) => { if (l?.rows && !p.free && rows % l.rows && !(p.bars && l.rows > rows && l.cells.at(-1).row < rows)) throw new SyntaxError(`${it.name}, pattern ${i} (${p.name}): the lane "${names[c]}" has ${l.rows} rows, and the pattern ${rows}`); });
     lanes.forEach((l, c) => { if (l?.rows) for (let from = 0; from < rows; from += l.rows) for (const x of l.cells) if (from + x.row < rows) cells[from + x.row][c] = x.text; });
     return { ...p, bars, rows, cells };
   });

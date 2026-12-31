@@ -20,7 +20,7 @@ const under = { by: "kick", under: 120, much: 0.5 }, PICK = { pick: 16 }, LOW = 
 /** Who is always there: a guitar on either hand, a bass between them, the kit, the throat. */
 const band = ({ kit = "blast", left = "black", right = "cold", throat = "shriek", grit = 0.5, ...more } = {}) => () => ({
   drums: drums(kit, { level: -6, press: 0.1, room: -24, echo: -60 }), left: guitar(left, { level: -4, octave: 3, pan: -0.7, room: -14, echo: -60, cut: 110 }), right: guitar(right, { level: -7, octave: 3, pan: 0.7, room: -15, echo: -60, cut: 110 }),
-  bass: bass({ level: -7, octave: 2, grit, duck: under }), cry: scream(throat, { level: -8, room: -11, echo: -16 }), ...more,
+  bass: bass({ level: -5, octave: 2, grit, duck: under }), cry: scream(throat, { level: -8, room: -11, echo: -16 }), ...more,
 });
 const cold = (seconds = 1.6, size = 1, dark = 0.3) => () => ({ room: room({ seconds, size, dark, over: 220 }), echo: echo({ beats: 3 / 4, again: 0.35, dark: 0.6, into: { room: -12 } }) });
 const COLUMNS = { bass: LOW, left: { ...PICK, means: "storms" }, right: PICK, wall: PICK, tune: { means: "sings" }, cry: { means: "rages", vel: 0.95 }, clean: { vel: 0.7 } };
@@ -29,12 +29,12 @@ const master = { loud: 1.5, top: -3 };
 // ---- 1. The old way: E minor, four chords, and a tune that goes up a step each time it is asked ----
 const moonL = "b4:8 g4:4 a4 b4:12 e5:4 | e5:8 d5:4 c5 b4:8 g4 | d5:8 b4:4 c5 d5:12 g5:4", moonR = "e3+g3:16 e3+a3 | c3+g3 c3+e3 | g3+b3 g3+d4";
 const moon = {
-  name: "Moon over the Black Tarn", key: "e minor", bpm: 186, columns: COLUMNS, master, desk: cold(1.6), players: band({ choir: choir({ level: -14, octave: 3, singers: 2, room: -5 }), clean: clean({ level: -4, octave: 3, room: -6, echo: -14 }) }),
+  name: "Moon over the Black Tarn", key: "e minor", bpm: 186, columns: COLUMNS, master: { loud: 0.5, top: -3 }, desk: cold(1.6), players: band({ choir: choir({ level: -14, octave: 3, singers: 2, room: -5 }), clean: clean({ level: -4, octave: 3, room: -6, echo: -14 }) }),
   patterns: [
-    { name: "one guitar", heat: 0.62, left: `${moonL} | fs5:8 e5:4 d5 fs5:8 d5`, sweep: { left: [0.45, 0.95] }, hat: "[----]*31 xxxx" },
+    { name: "one guitar", heat: 0.62, left: `${moonL} | fs5:8 e5:4 d5 fs5:8 d5`, sweep: { left: [0.45, 0.95] }, move: { left: { level: [-11, -8] } }, hat: "[----]*31 xxxx" },
     { name: "the tune", heat: 0.95, ...blast(), left: `${moonL} | fs5:8 e5:4 d5 fs5:8 d5`, right: `${moonR} | fs3+a3 d3+a3`, bass: "e2:32 c2 g2 d2" },
     { name: "the tune, home", heat: 0.96, ...blast(8, "x-x-x-x-XxXxTTFF"), left: `${moonL} | fs5:8 e5:4 d5 e5:16`, right: `${moonR} | fs3+a3 e3+b3`, bass: "e2:32 c2 g2 d2:16 e2", cry: "-:16 e5:14 -:18 d5:12 -:4 e5:24 -:40" },
-    { name: "half a step", heat: 0.9, ...skank(), left: "[b4:6 c5:2 b4:4 g4 c5:8 a4 b4:6 c5:2 b4:4 e4 as4:16]*2", right: "[e3+b3:16 f3+c4 e3+b3 ds3+as3]*2", bass: "[e2:16 f2 e2 ds2]*2", cry: "e5:12 -:4 f5:12 -:4 e5:8 -:24 e5:12 -:4 c5:12 -:4 b4:28 -:4" },
+    { name: "half a step", heat: 0.72, ...skank(), move: { drums: { level: -9 }, right: { level: -10 } }, left: "[b4:6 c5:2 b4:4 g4 c5:8 a4 b4:6 c5:2 b4:4 e4 as4:16]*2", right: "[e3+b3:16 f3+c4 e3+b3 ds3+as3]*2", bass: "[e2:16 f2 e2 ds2]*2", cry: "e5:12 -:4 f5:12 -:4 e5:8 -:24 e5:12 -:4 c5:12 -:4 b4:28 -:4" },
     { name: "what it wanted", heat: 1, ...bomb(), left: "e5:12 d5:4 b4:16 | a4:8 c5 b4:16 | e5:12 fs5:4 g5:16 | fs5:8 e5 ds5:16", right: "c3+g3:16 g3+b3 | a3+c4 e3+g3 | c3+g3 g3+d4 | d3+a3 b2+fs3", bass: "c2:16 g2 a2 e2 c2 g2 d2 b1", cry: "-:32 e5:28 -:4 -:32 b5:30 -:2" },
     { name: "nobody for miles", heat: 0.34, clean: "e3:2 b3 e4 g4 b4 g4 e4 b3 | e3 b3 e4 fs4 a4 fs4 e4 b3 | c3 g3 c4 e4 g4 e4 c4 g3 | c3 g3 c4 d4 b4 g4 d4 g3 | a2 e3 a3 c4 e4 c4 a3 e3 | a2 e3 a3 b3 d4 b3 a3 e3 | b2 fs3 b3 ds4 fs4 ds4 b3 fs3 | b2 fs3 a3 ds4 fs4 a4 b4 ds5", choir: "-:64 a3+c4+e4:32 b3+ds4+fs4" },
     { name: "it comes nearer", heat: 0.7, ...roll(), left: "b4:32 c5 e5:16 d5 fs5:16 ds5", right: "e3+b3:32 c3+g3 a3+c4 b3+ds4", bass: "e2:32 c2 a1 b1", choir: "g3+b3+e4:32 g3+c4+e4 a3+c4+e4 b3+ds4+fs4", sweep: { left: [0.4, 1], right: [0.4, 1] }, clean: "e4:4 b4 e5 b4 e4 b4 e5 b4 c4 g4 e5 g4 c4 g4 e5 g4 a3 e4 c5 e4 a3 e4 c5 e4 b3 fs4 ds5 fs4 b3 fs4 ds5 b4" },
@@ -68,7 +68,7 @@ const frost = {
   name: "The Long Way Down to the Sea", key: "a minor", bpm: 150, columns: { ...COLUMNS, left: { vel: 0.85 }, far: { means: "breathes" } }, master: { loud: 2, top: -3.5 }, desk: cold(2.6, 1.5, 0.4),
   players: band({ kit: "cellar", left: "black", right: "fuzz", throat: "howl", far: organ("reed", { level: -6, octave: 4, room: -5 }), low: haze("dark", { level: -12, octave: 3, attack: 1.2, release: 2, room: -5 }) }),
   patterns: [
-    { name: "one riff", heat: 0.6, left: frostA, sweep: { left: [0.5, 0.9] } },
+    { name: "one riff", heat: 0.5, left: frostA, sweep: { left: [0.5, 0.9] }, move: { left: { level: [-10, -8] } } },
     { name: "somebody walks", heat: 0.86, ...march(), left: frostA, right: "a2+e3:32 f2+c3 c3+g3 g2+d3", bass: "a1:32 f2 c2 g1" },
     { name: "the far organ", heat: 0.88, ...march(), left: frostA, right: "a2+e3:32 f2+c3 c3+g3 g2+d3", bass: "a1:32 f2 c2 g1", far: "e5:24 d5:8 c5:24 a4:8 | c5:16 d5 b4:32" },
     { name: "and it answers", heat: 0.88, ...march(), left: frostA, right: "a2+e3:32 f2+c3 c3+g3 g2+d3", bass: "a1:32 f2 c2 g1", far: "e5:24 g5:8 a5:24 f5:8 | g5:16 e5 d5:32", cry: "a4:40 -:24 c5:44 -:20" },
@@ -101,16 +101,16 @@ const throne = {
 // ---- 5. From the forest: a dance in three, a fiddle, men at a fire ----
 const windA = "d5:4 g5 f5:2 d5 e5:8 c5:4 | bb4:4 d5 c5:2 bb4 a4:12 | bb4:4 c5:2 d5 f5:4 e5:6 d5:2 c5:4 | bb4:4 a4 f4 g4:12", windC = "g3+bb3:12 c4+e4 bb3+d4 f3+c4 g3+bb3 c4+e4 f3+a3 g3+d4", windB = "g2:12 c2 bb1 f2 g2 c2 f2 g2";
 const wind = {
-  name: "Barrow Wind", key: "g dorian", bpm: 164, meter: 3, columns: { ...COLUMNS, violin: { means: "sings" }, men: { means: "sings" } }, master, desk: cold(2.2, 1.3, 0.45),
-  players: band({ kit: "wood", left: "lead", right: "crunch", throat: "howl", violin: violin({ level: -2, octave: 5, room: -9 }), steel: steel({ level: -5, octave: 3, room: -10 }), men: choir({ parts: ["tenor", "bass"], singers: 3, vowel: "o", level: -5, octave: 3, room: -7 }) }),
+  name: "Barrow Wind", key: "g dorian", bpm: 164, meter: 3, columns: { ...COLUMNS, violin: { means: "sings" }, men: { means: "sings" } }, master: { loud: 3, top: -3 }, desk: cold(2.2, 1.3, 0.45),
+  players: band({ kit: "wood", left: "lead", right: "crunch", throat: "howl", violin: violin({ level: -2, octave: 5, room: -9 }), steel: steel({ level: -9, octave: 3, room: -10 }), men: choir({ parts: ["tenor", "bass"], singers: 3, vowel: "o", level: -5, octave: 3, room: -7 }) }),
   patterns: [
     { name: "by the fire", heat: 0.38, steel: "[g2+d3:4 g3+bb3:2 d4 g3+bb3:4 | c3+g3 c4+e4:2 g4 c4+e4:4 | bb2+f3 bb3+d4:2 f4 bb3+d4:4 | f2+c3 a3+c4:2 f4 a3+c4:4]*2" },
-    { name: "the old air", heat: 0.45, violin: windA, steel: "[g2+d3:4 g3+bb3:2 d4 g3+bb3:4 | c3+g3 c4+e4:2 g4 c4+e4:4 | bb2+f3 bb3+d4:2 f4 bb3+d4:4 | f2+c3 a3+c4:2 f4 a3+c4:4]*1 g2+d3:4 g3+bb3:2 d4 g3+bb3:4 c3+g3 c4+e4:2 g4 c4+e4:4 f2+c3 a3+c4:2 f4 a3+c4:4 g2+d3:4 g3+bb3:2 d4 g3+bb3:4" },
+    { name: "the old air", heat: 0.45, move: { violin: { level: -7 } }, violin: windA, steel: "[g2+d3:4 g3+bb3:2 d4 g3+bb3:4 | c3+g3 c4+e4:2 g4 c4+e4:4 | bb2+f3 bb3+d4:2 f4 bb3+d4:4 | f2+c3 a3+c4:2 f4 a3+c4:4]*1 g2+d3:4 g3+bb3:2 d4 g3+bb3:4 c3+g3 c4+e4:2 g4 c4+e4:4 f2+c3 a3+c4:2 f4 a3+c4:4 g2+d3:4 g3+bb3:2 d4 g3+bb3:4" },
     { name: "in armour", heat: 0.95, ...gallop3(), left: windA, right: windC, bass: windB },
     { name: "a race home", heat: 0.98, ...blast3(), left: windA, right: windC, bass: windB, cry: "g4:20 -:4 f4:18 -:6 g4:20 -:4 g4:22 -:2", violin: "-:48 d6:12 c6 a5 bb5" },
     { name: "the men", heat: 0.92, ...waltz(), men: "g3:8 a3:4 bb3:12 | c4:8 bb3:4 a3:12 | bb3:8 c4:4 d4:12 | c4:4 bb3 a3 g3:12", left: "g4:12 bb4 c5 a4 bb4 d5 c5 g4", right: "g3+d4:24 f3+c4 bb3+d4 f3+c4:12 g3+d4", bass: "g2:24 f2 bb1 f2:12 g2" },
     { name: "the men, higher", heat: 1, ...gallop3(), men: "d4:8 c4:4 d4:12 | f4:8 e4:4 c4:12 | d4:8 e4:4 f4:12 | e4:4 d4 c4 d4:12", left: "g5:12 d5 c5 e5 f5 bb5 a5:8 f5:4 g5:12", right: "g3+bb3:24 c4+e4 bb3+d4 c4+e4:12 g3+d4", bass: "g2:24 c2 bb1 c2:12 g2", cry: "-:72 g4:22 -:2" },
-    { name: "wet leaves", heat: 0.36, violin: "g5:12 f5:8 d5:4 | e5:12 c5 | d5:12 bb4:8 c5:4 | a4:24", steel: "[g2:2 d3 g3 bb3 d4 bb3]*2 [c3 g3 c4 e4 g4 e4]*2 [bb2 f3 bb3 d4 f4 d4]*2 [f2 c3 f3 a3 c4 a3]*2" },
+    { name: "wet leaves", heat: 0.36, move: { violin: { level: -7 } }, violin: "g5:12 f5:8 d5:4 | e5:12 c5 | d5:12 bb4:8 c5:4 | a4:24", steel: "[g2:2 d3 g3 bb3 d4 bb3]*2 [c3 g3 c4 e4 g4 e4]*2 [bb2 f3 bb3 d4 f4 d4]*2 [f2 c3 f3 a3 c4 a3]*2" },
     { name: "all of it at once", heat: 1, ...blast3(8, "X-X-X-X-X-X-"), left: windA, violin: "bb5:4 d6 c6:2 bb5 c6:8 g5:4 | d5:4 f5 e5:2 d5 c5:12 | d5:4 e5:2 f5 a5:4 g5:6 f5:2 e5:4 | d5:4 c5 a4 bb4:12", right: windC, bass: windB, men: "g3:24 bb3:12 a3 g3 c4 a3 g3" },
     { name: "embers", heat: 0.4, bars: 4, steel: "g2+d3+g3+bb3+d4:48", violin: "g5:44 -:4", men: "g3+d4:44 -:4", kick: "X" + "-".repeat(47), hat: "C" + "-".repeat(47) },
   ],
@@ -119,7 +119,7 @@ const wind = {
 
 // ---- 6. Three people in a cellar, two chords, no patience ----
 const rust = {
-  name: "Rust and Candles", key: "f# phrygian", bpm: 206, columns: { ...COLUMNS, right: { vel: 0.95 }, bass: { vel: 0.95 } }, master: { loud: 2, top: -2 }, desk: cold(0.7, 0.5, 0.5),
+  name: "Rust and Candles", key: "f# phrygian", bpm: 206, columns: { ...COLUMNS, right: { vel: 0.95 }, bass: { vel: 0.95 } }, master: { loud: 2, top: 0 }, desk: cold(0.7, 0.5, 0.5),
   chords: { F: "fs2+cs3+fs3", G: "g2+d3+g3", E: "e2+b2+e3", A: "a2+e3+a3", B: "b2+fs3+b3", C: "c3+g3+c4" },
   players: band({ kit: "cellar", left: "fuzz", right: "crunch", throat: "fry", grit: 0.9 }),
   patterns: [
