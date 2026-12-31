@@ -6,6 +6,7 @@ import { hits } from "../../music/phrase.js";
 import { temper } from "../../music/play.js";
 import { random } from "../../music/random.js";
 import * as PLAYERS from "../../players/index.js";
+import { Half } from "../../players/dsp.js";
 import { Diode } from "../../players/synth.js";
 import { RATE, bright, heard, off, rms, sine } from "./heard.js";
 
@@ -48,6 +49,21 @@ test("whatever a synthesiser says can be asked of it is heard, and nothing asked
     }
   }
   assert.deepEqual(wrong, []);
+});
+
+test("only radio lifts the top as it opens and takes it back as it closes", (t) => {
+  // Give each mouth the same high tone out of the clip, so detuning and vowels cannot colour it.
+  const phase = new WeakMap();
+  const tone = t.mock.method(Half.prototype, "run", function () {
+    const i = (phase.get(this) ?? 0) + 1; phase.set(this, i);
+    return Math.sin(i * Math.PI / 3);
+  });
+  for (const kind of "deep wub yoi growl bark talk horn hollow metal radio water grind pluck colour tear".split(" ")) {
+    const [x] = heard(PLAYERS.wobble(kind, { sub: 0 }), [{ midi: 36, wob: 5 }], 0.1);
+    const up = rms(x, 0.025, 0.035), down = rms(x, 0.075, 0.085);
+    assert.ok(kind === "radio" ? up > 3 * down : Math.abs(up - down) < 1e-4, `${kind}: ${up} and ${down}`);
+    tone.mock.resetCalls();
+  }
 });
 
 test("a long 808 settles onto the written note even at full level", () => {
