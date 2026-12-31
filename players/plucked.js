@@ -97,7 +97,7 @@ const strung = (row, strip = {}) => {
       ready(events) {
         // Strings nobody plays, tuned to what is played: they answer it.
         if (!k.sympathy) return;
-        const kinds = [...new Set(events.filter((e) => e.midi !== undefined).map((e) => Math.round(e.midi) % 12))].slice(0, 7);
+        const kinds = [...new Set(events.filter((e) => e.midi !== undefined).map((e) => (Math.round(100 * e.midi) / 100) % 12))].slice(0, 7);
         others = kinds.map((c, i) => {
           const s = new String_(rate, 900 + i);
           s.pluck({ f: hz(k.others + ((c - k.others) % 12 + 12) % 12) * (1 + 0.0006 * hand.next()), vel: 0, ring: k.ring * 1.6, wear: k.wear, pickup: 0 });

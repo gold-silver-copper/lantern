@@ -123,7 +123,7 @@ function numeral({ chord, src }) {
   const own = /^[ivIV]+/.exec(src?.text.slice(src.from, src.to) ?? "")?.[0];
   return `${own?.toLowerCase() === root ? own : root}${kind}`;
 }
-const head = (e) => (e.chord ? numeral(e) + turned(e) : `${e.over ? "^" : ""}${e.degree}${stays(e) ? "#0" : ""}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : Math.abs(e.semis)}` : ""}`);
+const head = (e) => (e.chord ? numeral(e) + turned(e) : `${e.over ? "^" : ""}${e.degree}${stays(e) ? "#0" : ""}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : String(Math.abs(e.semis)).replace(/^0/, "")}` : ""}`);
 
 /** Bars in rows: four to one, or two, or one, so that no row is longer than a page is wide. */
 function rowed(bars) {
@@ -394,7 +394,7 @@ class Hand {
   /** `riff` or `strokes`, for what stays on the lowest string; and that on the roots of chords. */
   fretted(p) {
     const { events } = p, struck = events.some((e) => e.mute || Math.abs(e.semis ?? 0) > 1);
-    if (events.some((e) => e.chord || e.over || !whole(e.at * 4) || !whole(e.dur * 4) || e.wob)) return null;
+    if (events.some((e) => e.chord || e.over || !whole(e.at * 4) || !whole(e.dur * 4) || !whole(e.semis ?? 0) || e.wob)) return null;
     if (!same(events.map((e) => e.degree))) {
       if (!struck) return null;
       const line = p.map((e) => ({ ...e, degree: 1 })), way = this.ways.find(({ value }) => alike(follows(line, value), p));
@@ -685,8 +685,8 @@ export function written(song) {
     for (const x of all) { if (rows.at(-1).length && (x.includes("\n") || rows.at(-1).join(", ").length + x.length > 100 || rows.at(-1).at(-1).includes("\n"))) rows.push([]); rows.at(-1).push(x); }
     return rows.length === 1 ? `  yield { ${rows[0].join(", ")} };` : `  yield {\n${rows.map((row) => `    ${row.join(", ").replaceAll("\n", "\n    ")},\n`).join("")}  };`;
   });
-  const { title, kind, bpm, key, swing, seed, master, desk } = song;
-  const about = [`title: ${JSON.stringify(title)}`, kind && `kind: ${JSON.stringify(kind)}`, `bpm: ${literal(bpm)}`, `key: ${JSON.stringify(key)}`, meter !== 4 && `meter: ${beats(meter)}`, swing !== 0.5 && `swing: ${literal(swing)}`, `seed: ${literal(seed)}`].filter(Boolean).join(", ");
+  const { title, kind, bpm, key, swing, seed, master, desk, tuning } = song;
+  const about = [`title: ${JSON.stringify(title)}`, kind && `kind: ${JSON.stringify(kind)}`, `bpm: ${literal(bpm)}`, `key: ${JSON.stringify(key)}`, tuning && `tuning: ${literal(tuning)}`, meter !== 4 && `meter: ${beats(meter)}`, swing !== 0.5 && `swing: ${literal(swing)}`, `seed: ${literal(seed)}`].filter(Boolean).join(", ");
   const body = [
     ...named.map((node) => node.said), "",
     "export default song({", `  ${about},`, "  players: {", ...cast.map(([who, call]) => `    ${field(who, call)},`), "  },", ...(Object.keys(master).length ? [`  master: ${literal(master)},`] : []), ...(desk ? ["  desk: {", ...Object.entries(desk).map(([name, { kind, said }]) => `    ${name}: ${kind}(${Object.keys(said).length ? literal(said) : ""}),`), "  },"] : []), "}, function* () {", ...told, "});", "",
