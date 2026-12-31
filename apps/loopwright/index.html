@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loopwright</title>
+<meta name="description" content="Somebody codes the track live. What is on the screen is the program that makes the sound.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1 id="title">&nbsp;</h1><p id="where"></p></header>
+<main id="program" aria-label="The program that is playing"></main>
+<div id="steps" role="group" aria-label="Go to a step"></div>
+<nav>
+  <div id="genres"></div>
+  <div id="controls">
+    <button id="play">play</button>
+    <button id="before" aria-label="Song before">&larr;</button>
+    <label><span class="hidden">Song number</span><input id="number" inputmode="numeric" size="3" value="1"></label>
+    <button id="next" aria-label="Next song">&rarr;</button>
+  </div>
+</nav>
+<script type="module" src="app.js"></script>
+</body>
+</html>
