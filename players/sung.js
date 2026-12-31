@@ -1,6 +1,6 @@
 // Whoever sings: folds that give a pulse a period, and a mouth that is never still.
 
-import { Biquad, Noise, Svf, TAU, asks, chosen, clamp, hz, keep, on, player, sine, soft } from "./dsp.js";
+import { Biquad, Noise, Svf, TAU, asks, chosen, clamp, hz, keep, on, player, sine, soft, sown } from "./dsp.js";
 
 /** Frames between two looks at where everything is going. */
 const LOOK = 32;
@@ -254,6 +254,9 @@ function person(rate, joins, how) {
   let note = null, count = 0, last = { f: -1, n: -1e9, midi: 0 }, begun = false, busy = false;
   // Frames: since it began, that it has left, until he begins, until the next look.
   let t = 0, left = 0, wait = 0, look = 0, aimHz = 0, aimAt = 0;
+  // And the frame of the song he is at. Who sings with others is moved by that, and by the note: so it is the same for who jumps to it.
+  let when = 0;
+  const together = how.loose > 0;
   // What the mouth will do, is asked to do, and does; how loud its vowel makes it.
   let plan = [], want = SOUND, even = 1, evenN = 1;
   const now = { voice: 0, breath: 0, nose: 0, hiss: 0, burst: 0 };
@@ -301,8 +304,10 @@ function person(rate, joins, how) {
   function sing(e, said, then) {
     const joined = follows(e), tied = joined && (last.slide || Math.abs(last.midi - e.midi) >= 0.05), fresh = !busy;
     count++;
-    // (`today` goes by how many notes he has sung, `here` by the note itself: the same for who jumps to it.)
-    const today = (which) => 2 * own(id * 17 + count, which) - 1, here = (which) => own(id * 17 + ((e.f + e.n) % 9973), which);
+    when = e.f;
+    if (together) { luck.s = sown(e, id); noise.s = sown(e, id + 1000); }
+    // (`today` goes by how many notes he has sung, unless he sings with others; `here` by the note itself: the same for who jumps to it.)
+    const by = together ? (e.f + e.n) % 9973 : count, today = (which) => 2 * own(id * 17 + by, which) - 1, here = (which) => own(id * 17 + ((e.f + e.n) % 9973), which);
     const noteOff = how.loose > 0 ? (how.loose * 0.45 * today(6)) / 100 : 0;
     const goal = hz(e.midi + off + noteOff);
     note = {
@@ -324,10 +329,11 @@ function person(rate, joins, how) {
     caught *= holds; press *= breathes; glide.deep *= swings;
     if (!tied) {
       under = scoop * (1 + 0.6 * today(5)) * (fresh ? 1 : 0.3) * (1.2 - 0.6 * e.vel);
+      if (together) glide.turn = here(23);
       if (fresh || how.machine || Math.abs(glide.hz / glide.goal - 1) < 0.02) glide.hz = glide.goal;
     }
     if (fresh) {
-      glide.going = 0; folds.phase = own(count, 9); folds.flap = folds.phase / 2; now.hiss = now.burst = 0; folds.low = folds.mid = 0;
+      glide.going = 0; folds.phase = own(by, 9); folds.flap = folds.phase / 2; now.hiss = now.burst = 0; folds.low = folds.mid = 0;
       [strength, gain, peak, look] = [note.force, life ? 0.5 : 1, 0, 0];
       if (throat) { macroLeft = 0; macroGain = 1; folds.rumble = folds.cut = folds.top = 0; hp2.x = hp2.y = 0; jetBp.a = jetBp.b = 0; }
     }
@@ -377,7 +383,7 @@ function person(rate, joins, how) {
     glide.moves(seconds, stiff * heeds * heeds, 2 * moves * heeds);
     under *= rises;
     unrest = near(unrest, luck.next(), 0.09); wander = near(wander, luck.next(), 0.006);
-    drift[0] = on(drift[0], drifts[0]); drift[1] = on(drift[1], drifts[1]);
+    for (const j of [0, 1]) drift[j] = together ? own(id, 24 + j) + (drifts[j] * when) / LOOK : on(drift[j], drifts[j]);
     if (t > note.waits * (1 - 0.6 * up(rock))) glide.deep = near(glide.deep, (rock > 0 ? note.deep + rock * (0.25 + 0.5 * note.deep) : note.deep * (1 + rock)) * (1 + 3 * wander) * (1 - 0.8 * close), grows);
     const sway = glide.sways(often * (1 + uneven * 4 * unrest) * seconds);
     const restless = shakes * (1 - 0.8 * close);
@@ -560,10 +566,10 @@ function person(rate, joins, how) {
   }
 
   return {
-    sing,
+    sing, follows, get last() { return last; },
     get busy() { return busy; },
     /** How ill a note suits him: best is one in his range that goes on from his last, and near it. */
-    cost: (e) => (last.f === e.f ? Infinity : (last.f + last.n > e.f + joins ? 400 : 0) + 6 * Math.max(0, how.low - e.midi, e.midi - how.top) + 0.35 * Math.abs(e.midi - (how.low + how.top) / 2) + (follows(e) ? 0.6 * Math.abs(last.midi - e.midi) - 12 : 0)),
+    cost: (e, last, follows) => (last.f === e.f ? Infinity : (last.f + last.n > e.f + joins ? 400 : 0) + 6 * Math.max(0, how.low - e.midi, e.midi - how.top) + 0.35 * Math.abs(e.midi - (how.low + how.top) / 2) + (follows ? 0.6 * Math.abs(last.midi - e.midi) - 12 : 0)),
     /** Adds himself, so many times as loud; says how far his mouth is open, 0 to 1. */
     run(L, R, from, to, times) {
       for (let i = from; i < to;) {
@@ -573,7 +579,7 @@ function person(rate, joins, how) {
         let high = peak;
         for (let k = 0; k < n; k++, i++) { const z = sung[k], y = Math.fround(z) * times; if (z > high) high = z; else if (-z > high) high = -z; L[i] += y * leftward; R[i] += y * rightward; }
         peak = high * 0.995;
-        look -= n; t += n;
+        look -= n; t += n; when += n;
         if (wait > 0) { wait -= n; t = 0; } else if (left > 0) left -= n;
       }
       if (left <= 0 && press < 0.002 && peak < 1e-4) busy = false;
@@ -593,8 +599,10 @@ const STRIP = { room: -13, echo: -20, duck: 0.15, cut: 90 };
 const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, scoop = 1, breath = 1, effort, can = each ? SEVERAL : ALONE, ...strip }) => player(({ rate }) => {
   const touch = joins * rate, all = (words ?? [vowel]).map(read), times = 1 / Math.sqrt(each ?? 1);
   const singers = people.map((his) => ({ ...PLAIN, ...his })).map((his) => person(rate, touch, { ...his, vibrato: vibrato * his.vibrato, scoop: scoop * his.scoop, breath: breath * his.breath, effort: effort ?? his.effort }));
-  const score = new Map(), seen = { pitch: 0, mouth: 0 };
+  const score = new Map(), seats = new Map(), seen = { pitch: 0, mouth: 0 };
   let count = 0;
+  /** The singers a note suits best, by their places, from what each sang last (`was`) and whether it goes on from that. */
+  const suited = (e, was, goes) => singers.map((who, i) => ({ i, cost: who.cost(e, was(who, i), goes(who, i)) })).filter(({ cost }) => cost < Infinity).sort((a, b) => a.cost - b.cost).slice(0, each ?? 1).map(({ i }) => i);
   /** A note by its end and its pitch: so it is known again when one jumps into it. */
   const key = (e) => `${e.f + e.n} ${e.midi}`;
   const word = (e, i) => (e.tone && e.tone !== "whisper" && says(e.tone)) || all[i % all.length];
@@ -603,7 +611,11 @@ const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, sco
     ready(events) {
       // Notes of one moment say the same; a note slid into goes on with what was said, unless it has a word of its own.
       let last = null;
+      const were = singers.map(() => ({ f: -1, n: -1e9, midi: 0 }));
       for (const e of events) {
+        // (Who takes it, by what each has sung before it.)
+        const who = suited(e, (_, i) => were[i], (_, i) => Math.abs(were[i].f + were[i].n - e.f) <= touch);
+        seats.set(key(e), who); for (const i of who) were[i] = e;
         if (last?.f === e.f) { score.set(key(e), last); continue; }
         const held = !!last?.slide && last.f + last.n >= e.f - touch;
         const goes = held && !e.tone, now = { ...e, held, goes, said: goes ? last.said : word(e, held ? 0 : count++) };
@@ -618,8 +630,8 @@ const cast = (people, { words, vowel = "a", each, joins = 0.06, vibrato = 1, sco
       const sung = [...(goes ? [] : said.slice(0, -1)), next?.goes ? { ...last, off: [] } : last];
       const then = next && !next.held && next.f - (e.f + e.n) < touch ? next.said : null;
       seen.pitch = e.midi;
-      const suited = singers.map((who) => ({ who, cost: who.cost(e) })).filter(({ cost }) => cost < Infinity).sort((a, b) => a.cost - b.cost);
-      for (const { who } of suited.slice(0, each ?? 1)) who.sing(e, sung, then);
+      // (Many are seated beforehand, and so is who holds a note one jumps into: by the song, and not by what has been heard of it.)
+      for (const i of each || e.whole ? seats.get(key(e)) : suited(e, (who) => who.last, (who) => who.follows(e))) singers[i].sing(e, sung, then);
     },
     run(L, R, from, to) { for (const who of singers) if (who.busy) seen.mouth = who.run(L, R, from, to, times); },
   };

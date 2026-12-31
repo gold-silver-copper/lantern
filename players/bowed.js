@@ -12,7 +12,7 @@
 
 import { Body } from "./bowed-body.js";
 import { Bowed, Plucked } from "./bowed-string.js";
-import { Noise, asks, chosen, clamp, hz, keep, player, sine } from "./dsp.js";
+import { Noise, Wander, asks, chosen, clamp, hz, keep, player, sine, sown } from "./dsp.js";
 
 /** Samples from one look at the hands to the next. */
 const LOOK = 32;
@@ -108,13 +108,15 @@ class Arm {
     this.string = new Bowed(rate, seed * 13 + 5); this.finger = new Plucked(rate, hz(kind.strings[0] - 5), seed + 77);
     [this.true, this.late, this.wide, this.fast, this.bright] = who.unlike.map((by) => by && by * this.noise.next());
     this.turn = 0.5 + 0.5 * this.noise.next();
+    // The frame of the song he is at; of the note that sounds how much was over (seconds) when he came to it, and how long all of it is.
+    this.at = 0; this.seed = seed; this.past = 0; this.whole = 1;
     if (many > 1) {
       // (Stratify intonation and entry across both boxes so a section never clusters by draw.)
       const pSlot = (((seat * 5 + 2) % many) + 0.5) / many - 0.5;
       const tSlot = (((seat * 3 + 1) % many) + 0.5) / many - 0.5;
       this.true = who.unlike[0] * (1.8 * pSlot + 0.25 * this.noise.next());
       this.late = who.unlike[1] * (1.8 * tSlot + 0.3 * this.noise.next());
-      this.wander = 0.015 * this.noise.next();
+      this.drifts = new Wander(rate, seed, 0.167, 0.0258); this.wanders = new Wander(rate, seed + 1e6, 0.74, 0.0122);
     }
   }
   /** A note as `bowings` read it, on that box, so many seconds late. */
@@ -122,16 +124,20 @@ class Arm {
     const { rate, who } = this;
     this.body = body;
     if (this.wait < Infinity) this.start();
-    this.next = next;
-    const dur = next.e.n / rate, tight = clamp(dur / 0.3, 0.35, 1) * (1.2 - 0.5 * clamp(next.e.vel ?? 0.7, 0.05, 1));
+    this.next = next; this.at = next.e.f ?? 0;
+    // (Among many, what he does to a note he does to it wherever one has come from.)
+    if (who.waits) this.noise.s = sown(next.e, this.seed);
+    const dur = (next.e.whole ?? next.e).n / rate, tight = clamp(dur / 0.3, 0.35, 1) * (1.2 - 0.5 * clamp(next.e.vel ?? 0.7, 0.05, 1));
     const spread = who.waits ? Math.min(0.18 * dur, Math.max(0, who.waits + this.late + 0.022 * (this.noise.next() + this.noise.next())) * tight) : 0;
     this.wait = Math.max(0, Math.round((late + spread) * rate));
     if (!this.wait) this.start();
   }
   start() {
     const { rate, kind, who, noise, string, now: before, next: now } = this, { e } = now, r = () => noise.next();
-    const long = e.n / rate, f = hz(e.midi), tone = TONES[e.tone ?? "long"] ?? STROKE, vel = clamp(e.vel * (e.hard ? 1.12 : 1), 0.05, 1);
+    const all = e.whole ?? e, long = (this.whole = all.n / rate), f = hz(e.midi), tone = TONES[e.tone ?? "long"] ?? STROKE, vel = clamp(e.vel * (e.hard ? 1.12 : 1), 0.05, 1);
     const was = this.on && this.amp > 0.02 && this.t < before.e.n + 0.06 * rate, slides = before?.e.slide;
+    this.past = (e.f - all.f) / rate || 0;
+    if (who.waits) { noise.s = sown(e, this.seed + 1e6); string.noise.s = sown(e, this.seed + 2e6); }
     this.now = now; this.wait = Infinity; this.t = 0; this.tone = tone; this.vel = vel; this.from = this.pitch;
     this.even = this.body.evens(f);
     this.off = this.true + who.misses * r();
@@ -146,7 +152,7 @@ class Arm {
     // Which string: the highest that is not over the note. The further up it is stopped, the duller.
     const s = Math.max(0, kind.strings.findLastIndex((open) => open <= e.midi));
     this.sharp = kind.apart * (s - (kind.strings.length - 1) / 2) - 0.018 * Math.min(e.midi - kind.strings[s], 24) + this.bright;
-    this.held = tone.bounces ? Math.min(long, 0.05 + 0.035 * (1 - vel) + 2.5 / f) : long;
+    this.held = tone.bounces ? Math.min(long, 0.05 + 0.035 * (1 - vel) + 2.5 / f) : e.n / rate;
     this.slurred = was && (now.slur || slides) && tone.sings && !e.hard;
     if (this.slurred) {
       // (A finger falls, or slides: the bow knows nothing of it but a breath less weight.)
@@ -157,10 +163,12 @@ class Arm {
     // How long the string takes to come: a hard or a short stroke bites, a soft long one is let in.
     const bite = (this.bite = clamp(1.25 * vel - 0.15 + (e.hard ? 0.3 : 0) + (long < 0.3 ? 0.3 : 0) + tone.bites, 0, 1));
     this.from = e.midi; this.glide = 0.004;
+    if (who.waits) this.turn = 0.5 + 0.5 * r();
     if (was) this.dip = 0.72;
     else {
       this.from -= 0.12 * Math.abs(r()); this.glide = 0.035;
-      if (this.amp < 0.003) this.amp = 0;
+      // (A string that is still begins at one place, whatever it last did.)
+      if (this.amp < 0.003) { this.amp = 0; if (who.waits) { string.phase = 0.5; string.next = 1; string.early = string.gone = 0; } }
       // (Under a bow that bites the top is there first, under a soft one last.)
       string.corner = 300 + 1.3 * bite * kind.corner;
     }
@@ -178,10 +186,10 @@ class Arm {
   look(n) {
     const { rate, kind, who, string, vel, tone, slurred, now: { e, goes } } = this, { how = {} } = e, often = rate / n, part = n / LOOK;
     this.t += n;
-    const t = this.t / rate, long = e.n / rate, slow = long > 0.7;
+    const t = this.t / rate, long = e.n / rate, slow = this.whole > 0.7, over = (t + this.past) / this.whole;
     const force = asks(how.force, t / long), edge = asks(how.bright, t / long), rocking = asks(how.rock, t / long);
-    this.drift = this.strays(this.drift, 0.004 * part);
-    if (who.waits) this.wander = this.strays(this.wander, 0.0009 * part);
+    if (who.waits) { this.drift = this.drifts.at(this.at); this.wander = this.wanders.at(this.at); }
+    else this.drift = this.strays(this.drift, 0.004 * part);
     this.lean = this.strays(this.lean, 0.012 * part);
     this.shake = this.strays(this.shake, 0.05 * part); this.quake += (this.shake - this.quake) * 0.05 * part;
     this.far = this.strays(this.far, 0.006 * part);
@@ -190,9 +198,9 @@ class Arm {
     const g = clamp(t / this.glide, 0, 1), [usual, wide] = kind.rock;
     this.pitch = this.from + (e.midi - this.from) * g * g * (3 - 2 * g);
     this.turn += (e.wob ? e.wob * this.beat : usual * (1 + 0.12 * rocking) * (1 + this.fast) * (0.92 + 0.12 * vel + 0.9 * this.drift)) / often;
-    const rocks = long > 0.28 && tone.sings ? wide * clamp((t + (slurred && long > 0.3 ? 0.1 : 0) - this.waits) / 0.45, 0, 1) * Math.min(0.45 + 0.65 * vel, 1.1) * clamp(1 + 3 * this.lean, 0.5, 1.5) : 0;
+    const rocks = this.whole > 0.28 && tone.sings ? wide * clamp((t + (slurred && this.whole > 0.3 ? 0.1 : 0) - this.waits) / 0.45, 0, 1) * Math.min(0.45 + 0.65 * vel, 1.1) * clamp(1 + 3 * this.lean, 0.5, 1.5) : 0;
     const rock = rocks * (1 + rocking * (rocking > 0 ? 1.7 : 1)) * (1 + this.wide) * (sine(this.turn) + 0.12 * sine(2 * this.turn + 0.2)) * (e.midi > kind.strings.at(-1) + 12 ? 1.15 : 1);
-    const bend = e.bend ? e.bend * clamp((t / long - 0.4) / 0.5, 0, 1) : 0;
+    const bend = e.bend ? e.bend * clamp((over - 0.4) / 0.5, 0, 1) : 0;
     string.hz = hz(this.pitch + bend + (this.off * Math.exp(-t / 0.35) + this.true + this.heldOff + rock - 0.12 * rocks + 9 * this.drift + 320 * this.wander) / 100);
     // The arm: in, a swell, and away.
     const loud = this.even * vel ** 1.55, bows = t < this.held || (goes && this.t < e.n + 0.05 * rate);
@@ -204,7 +212,7 @@ class Arm {
         // (A soft long note is let in: a third of itself at first, all of it after half a second.)
         const shy = slow ? who.shy * (1 - this.bite) : 0.2;
         to *= 1 - shy + shy * Math.min(1, t / (this.rise * 2.5 + (slow ? who.opens : 0.02)));
-        if (slow) to *= 0.74 + 0.26 * sine(0.02 + (who.waits ? 0.12 * this.wide : 0) + 0.42 * Math.min(1, t / long));
+        if (slow) to *= 0.74 + 0.26 * sine(0.02 + (who.waits ? 0.12 * this.wide : 0) + 0.42 * Math.min(1, over));
       }
       if (tone.turns) {
         // (An arm goes 10 to 14 times a second to and fro, slower on heavier strings; up is weaker than down.)
@@ -238,7 +246,7 @@ class Arm {
     for (let i = 0; i < n;) {
       if (!this.wait) this.start();
       const to = i + Math.min(LOOK, n - i, this.wait);
-      this.wait -= to - i;
+      this.wait -= to - i; this.at += to - i;
       if (this.on) { this.look(to - i); string.run(x, i, to); }
       if (finger.on) finger.run(x, i, to);
       i = to;
@@ -292,8 +300,8 @@ const bowed = (kind, many, { mute = false, seed = 1, ...strip }) => player(({ ra
       for (const e of events) who.boxes.forEach((_, side) => box(mute || !!e.mute, side));
     },
     note(e) {
-      // (One that is held into the place a song is begun at has not been read.)
-      const now = read.get(e) ?? { e, line: turn++ % LINES, many: 1 };
+      // (One that is held into the place a song is begun at has been read as all of it.)
+      const all = read.get(e.whole ?? e), now = (e.whole && all ? { ...all, e } : all) ?? { e, line: turn++ % LINES, many: 1 };
       lines[now.line].slice(0, Math.max(2, Math.round(many / now.many))).forEach((arm, k) => arm.note(now, box(mute || !!e.mute, k % who.boxes.length), now.many > 2 ? now.order * who.rolls : 0));
       seen.pitch = e.midi;
     },

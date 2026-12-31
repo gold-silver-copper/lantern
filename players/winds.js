@@ -23,7 +23,7 @@
 // is to be in time. `strays`, `wavers`, `lets` and `vibrato` are set so that a
 // note moves and ends as those do.
 
-import { Noise, Poly, Svf, TAU, asks, clamp, hz, on, player } from "./dsp.js";
+import { Noise, Poly, Svf, TAU, asks, clamp, hz, on, player, sown } from "./dsp.js";
 
 /** Breaths a note is worked out for, and how far apart they are (0.6 is mezzoforte). */
 const BREATHS = 10, APART = 1.2 / (BREATHS - 1);
@@ -151,7 +151,7 @@ class Blower {
   hand = null; open = 0; opens = 0;
   // The note that sounds, and the one that is asked for.
   now = null; next = null;
-  constructor(kind, rate, { seed, gain = 1, pan = 0, off = 0, late = 0, slot = 0 }) {
+  constructor(kind, rate, { seed = 1, gain = 1, pan = 0, off = 0, late = 0, slot = 0, first = null }) {
     this.kind = kind; this.rate = rate; this.off = off; this.noteOff = 0; this.late = late; this.slot = slot;
     if (slot) {
       const theta = (clamp(pan, -1, 1) + 1) * (Math.PI / 4);
@@ -159,13 +159,16 @@ class Blower {
     } else {
       this.left = gain * Math.min(1, 1 - pan); this.right = gain * Math.min(1, 1 + pan);
     }
-    this.noise = new Noise(seed); this.rocked = 0.25 * (1 + this.noise.next());
+    this.noise = new Noise(seed); if (slot) this.noise.s = sown(first, slot);
+    this.rocked = 0.25 * (1 + this.noise.next());
     this.rush = kept(`${kind.name}/${rate}`, () => rush(kind, rate)); this.at = Math.floor((this.noise.next() + 1) * 0.5 * ROUND);
     this.pipe = kind.pipe ? new Float32Array(4096) : null;
   }
   /** The next note; before it the tongue is shut for `shut` seconds, if it says so. */
   play(e) {
-    const dur = e.n / this.rate;
+    // (Among many, what he does to a note he does to it wherever one has come from.)
+    if (this.slot) this.noise.s = sown(e, 100 + this.slot);
+    const dur = (e.whole ?? e).n / this.rate;
     const extra = this.slot ? Math.min(0.16 * dur, Math.max(0, this.late * (1 + 0.55 * this.noise.next()) + 0.01 * this.noise.next())) : this.late * (1 + 0.4 * this.noise.next());
     this.next = { e, wait: Math.round(((e.shut ?? 0) + extra) * this.rate) };
   }
@@ -182,7 +185,7 @@ class Blower {
     const rise = quick * (440 / f) ** low * 2 ** ((0.75 - force) * soft) * (1 + 0.15 * noise.next()) * (e.hard || stac ? 0.65 : 1);
     if (last) this.grown *= 0.7;
     this.now = {
-      e, f, force, n: 0, turns: kept(`${kind.name}/${rate}/${key}/${this.slot}`, () => turns(kind, key, rate, this.slot)), from: last?.turns,
+      e, f, force, n: 0, past: (e.f - (e.whole ?? e).f) / rate || 0, turns: kept(`${kind.name}/${rate}/${key}/${this.slot}`, () => turns(kind, key, rate, this.slot)), from: last?.turns,
       long: stac ? Math.min(e.n, Math.round((0.105 + 8 / f) * rate)) : e.n, lets: stac ? 0.022 : kind.lets,
       // (Who has little time says it quicker.)
       rise: Math.min(rise, (0.14 * e.n) / rate + 0.003),
@@ -203,7 +206,7 @@ class Blower {
     const force = clamp(now.force + 0.3 * asks(how.force, x), 0.05, 1.12), airs = asks(how.air, x), rasp = asks(how.grit, x);
     // The breath behind the tongue comes all at once, and the last of it slowly; between slurred notes it gives way a little.
     const short = tied ? kind.dips * Math.exp(-(((s - 0.012) / 0.014) ** 2)) : kind.opens * Math.exp(-s / (3.5 * rise));
-    const want = held ? (1 + 0.12 * kind.swell * (Math.exp(-s / 0.25) - 0.4 * clamp(s / 3, 0, 1))) * (1 - short) : 0;
+    const want = held ? (1 + 0.12 * kind.swell * (Math.exp(-s / 0.25) - 0.4 * clamp((s + now.past) / 3, 0, 1))) * (1 - short) : 0;
     const goes = !held ? now.lets : tied ? 0.008 : rise;
     // (It gathers before it is let go, so a note creeps in and then opens: a real one is 20 dB down for a hundredth of a second or more.)
     if (held && !tied) { this.gathers = nearer(this.gathers, want, dt, goes); this.breath = nearer(this.breath, this.gathers, dt, 0.8 * goes); }
@@ -298,7 +301,7 @@ const blown = (kind, ensemble = false) => ({ rate }) => {
       // (In an ensemble each player has his own bore colour, pitch, entry and slow sway.)
       const pos = many > 1 ? (2 * k) / (many - 1) - 1 : 0;
       const apart = many > 1 ? { slot: k + 1, pan: 0.85 * pos, off: 11 * pos + 3 * lot(k, 3), late: 0.004 + 0.042 * ((k + 0.35 * Math.abs(lot(k, 9))) / many) } : {};
-      return new Blower(kind, rate, { seed: 1000 + ++seat * 7919, gain: many ** -0.5, ...apart });
+      return new Blower(kind, rate, { seed: 1000 + ++seat * 7919, gain: many ** -0.5, first, ...apart });
     });
     const part = {
       who,

@@ -57,6 +57,35 @@ export class Noise {
   }
 }
 
+/** Whole numbers stirred into one that looks like chance and is always the same. */
+function stirred(a, b, c = 0) {
+  let h = Math.imul(a + 1, 2654435761) ^ Math.imul(b + 1, 1597334677) ^ Math.imul(c + 1, 3266489909);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+/**
+ * Where a `Noise` begins (its `s`) for one note and who plays it: what he does to that note is drawn from there, and so the same
+ * for who comes to it from the beginning of a song and for who jumps to it, or into it.
+ */
+export const sown = (e, seat = 0) => { const { f = 0, midi = 0 } = e.whole ?? e; return stirred(f, Math.round(100 * midi), seat) || 1; };
+/**
+ * What wanders in somebody by the song's clock and not by his own: `at(frame)` strays by `far` in the mean and is as good as elsewhere after so many
+ * `seconds`. At a frame it is where it is, whoever comes there and from where.
+ */
+export class Wander {
+  constructor(rate, seed, seconds, far) {
+    this.seed = seed; this.k = -Infinity; this.x = this.was = 0;
+    this.stays = Math.exp(-256 / (seconds * rate)); this.push = far * Math.sqrt(3 * (1 - this.stays ** 2)); this.back = Math.ceil((8 * seconds * rate) / 256);
+  }
+  at(frame) {
+    const k = Math.floor(frame / 256);
+    // (What lies eight times so long ago nobody remembers: from there on it is the same.)
+    if (k < this.k || k > this.k + this.back) { this.k = k - this.back; this.x = 0; }
+    while (this.k < k) { this.was = this.x; this.x = this.x * this.stays + this.push * (stirred(++this.k, this.seed) / 2147483648 - 1); }
+    return this.was + (this.x - this.was) * (frame / 256 - k);
+  }
+}
+
 /** The step of a saw or square made round, so that it does not alias much. */
 export function blep(phase, step) {
   if (phase < step) { const t = phase / step; return t + t - t * t - 1; }
