@@ -70,6 +70,24 @@ test("only a low string that reaches the fret clanks, and the fret cannot give i
   assert.ok(rms(grazes, 0, 0.02) < rms(clear, 0, 0.02));
 });
 
+test("the bass thumb reaches the fret, a light finger clears it, and a slide is not struck twice", (t) => {
+  const note = (vel, tone) => mono(play(bass({ grit: 0 }), [{ midi: 28, vel, tone, slide: true, long: 0.2 }, { midi: 31, at: 0.2 }], 0.5));
+  const thumb = note(1, "slap"), soft = note(0.3);
+  const pluck = String_.prototype.pluck;
+  const stopped = t.mock.method(String_.prototype, "pluck", function (how) { pluck.call(this, { ...how, travel: 0 }); });
+  const clear = note(1, "slap");
+  assert.equal(stopped.mock.callCount(), 1);
+  assert.deepEqual(soft, note(0.3));
+  assert.ok(rms(thumb.map((v, i) => v - clear[i]), 0, 0.04) > 0.01);
+  assert.ok(bright(thumb, 0, 0.04) > bright(soft, 0, 0.04));
+});
+
+test("a trace of grit keeps the full direct bass", () => {
+  const hear = (grit) => mono(play(bass({ grit, pick: true }), [{ midi: 33 }], 0.4));
+  const clean = hear(0), almost = hear(1e-5);
+  assert.ok(rms(almost.map((v, i) => v - clean[i]), 0, 0.4) < 1e-4);
+});
+
 test("a close chord uses two different wires and a stopped string stiffens with the square of shortening", (t) => {
   const heard = [], pluck = String_.prototype.pluck;
   t.mock.method(String_.prototype, "pluck", function (how) { heard.push([this, how]); pluck.call(this, how); });
