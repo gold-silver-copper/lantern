@@ -215,11 +215,16 @@ test("somebody far off holds a note over many bars and all that goes on meanwhil
     if (!veil.some((e) => s.sections.some((x) => e.f < x.f - 4800 && e.f + e.n > x.f + 4800))) bad.push(`${where}: he stops at every border`);
     const beside = veil.reduce((sum, a) => sum + wall.filter((b) => b.f < a.f + a.n && b.f + b.n > a.f && [1, 11].includes(Math.abs(a.midi - b.midi) % 12)).reduce((x, b) => x + Math.min(a.f + a.n, b.f + b.n) - Math.max(a.f, b.f), 0), 0);
     if (beside > 0.03 * veil.reduce((sum, e) => sum + e.n, 0)) bad.push(`${where}: sour for ${(beside / s.rate).toFixed(0)} s`);
+    // (Who has the tune at home is nearer than ever before, and the guitar that has it too is not.)
+    for (const x of made.form()) if (x.name === "home" && x.solo) {
+      const [solo, left] = ["solo", "left"].map((who) => [x.move?.[who]?.level].flat().at(-1) - made.players[who].level);
+      if (!(solo >= 3 && left <= -2)) bad.push(`${where}: at home the tune stands at ${solo} dB and the guitar at ${left}`);
+    }
     // (And where the band comes in with the tune he goes back.)
     const scenes = [...made.form()];
     scenes.forEach((x, i) => {
       const next = scenes[i + 1], [a, b] = [x, next].map((y) => y?.move?.veil?.level);
-      if (a && b && !x.chords && next.chords && (next.left || next.solo) && x.bars >= 3 && next.bars >= 3 && !(b[2] <= a.at(-3) - 4)) bad.push(`${where}, ${next.name}: he stays at ${b[2]} from ${a.at(-3)}`);
+      if (a && b && !x.chords && next.chords && (next.left || next.solo) && x.bars >= 3 && next.bars >= 3 && !(Math.min(...b) <= a.at(-3) - 4)) bad.push(`${where}, ${next.name}: he stays at ${Math.min(...b)} from ${a.at(-3)}`);
     });
   }
   none(bad, "not long enough");
