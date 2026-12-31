@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Call Stack</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header><strong>Call Stack</strong><nav aria-label="Choose genre"></nav></header>
+  <main>
+    <aside><div id="label">Contents</div><ol></ol></aside>
+    <article>
+      <div id="trail"></div>
+      <div id="page" aria-label="JavaScript currently playing">Opening…</div>
+      <div id="parts"></div>
+    </article>
+  </main>
+  <footer>
+    <div id="controls"><button id="play" aria-label="Play">▶ Play</button><button id="next" aria-label="Next song">Next →</button></div>
+    <label>№ <input id="number" type="number" min="1" max="9999" value="1" aria-label="Song number"></label>
+    <b id="title"></b><span id="key"></span>
+    <input id="seek" type="range" value="0" aria-label="Seek by bar"><time></time>
+  </footer>
+</body>
+</html>
