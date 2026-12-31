@@ -50,9 +50,12 @@ export class Land {
     if (wide.length > 1 && long > 6 * k) {
       // One that breathes is as wide as its mouth.
       const step = this.x(whole, w) / wide.length, many = Math.max(2, Math.min(wide.length, Math.ceil((wide.length * n) / whole))), most = h * 0.075;
+      // (It fills and empties: at its ends it is as thin as any other.)
+      const tall = (i) => Math.max(thick / 2, wide[i] * most * Math.min(1, Math.sin((Math.PI * (i + 0.5)) / wide.length) * 1.7));
       pen.beginPath(); pen.moveTo(x, y);
-      for (let i = 0; i < many; i++) pen.lineTo(x + (i + 0.5) * step, y - wide[i] * most);
-      for (let i = many - 1; i >= 0; i--) pen.lineTo(x + (i + 0.5) * step, y + wide[i] * most);
+      for (let i = 0; i < many; i++) pen.lineTo(x + (i + 0.5) * step, y - tall(i));
+      pen.lineTo(x + many * step, y);
+      for (let i = many - 1; i >= 0; i--) pen.lineTo(x + (i + 0.5) * step, y + tall(i));
       pen.closePath(); pen.fill();
       return;
     }
