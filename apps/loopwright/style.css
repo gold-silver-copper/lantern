@@ -28,7 +28,7 @@ main::-webkit-scrollbar { display: none; }
 .line.off i { color: var(--quiet); }
 .line i.on { background: var(--acid); color: #000; }
 .line i.was { color: var(--acid); }
-.line canvas { display: inline-block; width: 9ch; height: 1em; vertical-align: -0.12em; margin-left: 1ch; text-indent: 0; }
+.line canvas { display: inline-block; width: 9ch; height: 1.16em; vertical-align: -0.24em; margin-left: 1ch; text-indent: 0; }
 .line.off canvas { display: none; }
 .caret { display: inline-block; width: 1ch; margin-right: -1ch; height: 1.12em; vertical-align: -0.2em; background: var(--ink); text-indent: 0; }
 /* It is run: the whole line is lit once. */
