@@ -5,18 +5,27 @@ import { bell, bonang, drums, marimba, pluck, reese, saron, vibraphone, voice } 
 
 const meter = 7 / 2;
 
-// In eighths, two bars to a line. He gets as far as the octave and loses his nerve.
-// At the second try the little catch in his voice carries him up over it.
+// Two bars to a line, counted in eighths. The catch jumps away and comes one
+// step back. Keep its rhythm and intervals when it returns higher up the ladder.
 function songbird(r, minor) {
-  const low = minor ? 3 : 2, high = minor ? 7 : 6, step = minor ? 4 : 3;
-  const take = r.pick(1, low), leap = r.pick(5, high), turn = leap === 5 ? step : 5;
-  const catchAt = r.pick(2, 3, 5), held = catchAt + 1;
-  const ask = [[0, take], [catchAt, leap], [held, turn], [7, low], [10, 5]];
-  const wait = r.chance(0.5) ? [[0, high], [3, 8], [5, high], [7, 5], [9, turn]]
-    : [[0, 8], [4, high], [6, 5], [9, step], [11, low]];
-  const rise = [[0, take], [catchAt, leap], [held, turn], [7, 5], [9, 8], [10, 10]];
-  const home = [[0, 8], [2, high], [3, 5], [5, step], [6, low], [7, 1]];
-  return { ask, wait, rise, home, scale: [1, low, step, 5, high, 8] };
+  const scale = minor ? [1, 3, 4, 5, 7, 8] : [1, 2, 3, 5, 6, 8];
+  const falling = r.chance(0.4), foot = r.int(0, 1), span = r.int(2, 3);
+  const from = falling ? foot + span : foot, to = falling ? foot : foot + span;
+  const turn = to + (falling ? 1 : -1), lift = r.int(1, 5 - foot - span);
+  const catchAt = r.int(1, 4), linger = r.int(1, Math.min(2, 5 - catchAt));
+  const hook = (up) => [[0, scale[from + up]], [catchAt, scale[to + up]], [catchAt + linger, scale[turn + up]]];
+  const land = r.int(6, 8), answer = r.pick([1, 2, 3].filter((x) => x !== turn));
+  const ask = [...hook(0), [land, scale[answer]], [r.int(land + 2, 12), scale[r.pick(answer - 1, answer + 1)]]];
+  // The answer hangs on the octave. Only the second climb clears it.
+  const high = r.int(3, 4), back = r.int(2, 3), last = r.pick([1, 2, 4].filter((x) => x !== back));
+  const wait = [[0, scale[high]], [r.int(1, 3), 8], [r.int(4, 6), scale[4]], [r.int(7, 8), scale[back]], [r.int(9, 11), scale[last]]];
+  const ledge = turn + lift === 3 ? 2 : 3;
+  const rise = [...hook(lift), [land, scale[ledge]], [land + 1, scale[r.int(4, 5)]], [r.int(land + 2, 11), 10]];
+  const steps = r.shuffle([1, 1, 1, 2, 2]), way = [8, scale[4], 5, scale[2], scale[1], 1];
+  if (r.chance(0.5)) [way[2], way[3]] = [way[3], way[2]];
+  let at = 0;
+  const home = way.map((degree, i) => { const note = [at, degree]; at += steps[i] ?? 0; return note; });
+  return { ask, wait, rise, home, scale };
 }
 
 // Leave room for a breath at the comma, none at the top of the climb.
@@ -112,8 +121,12 @@ function wheels(r, path, bird, drops, wild) {
     if (near < Infinity) wheels[who].delete(tick + near);
     wheels[who].set(tick, { degree, vel: 1 });
   }
-  // Once, all four hammers fall together under the first syllable.
-  for (const taps of wheels) taps.set(sing * 14, { degree: bird.ask[0][1], vel: 0.88 });
+  // All four hammers come down with the bass on the singer's last tonic.
+  const cadence = (after - 1) * 14;
+  for (const taps of wheels) {
+    for (let t = cadence - 2; t < cadence + 5; t++) taps.delete(t);
+    taps.set(cadence, { degree: 1, vel: 1 });
+  }
   return wheels.map((taps) => {
     const notes = [...taps].sort(([a], [b]) => a - b);
     return phrase(notes.map(([t, e], i) => ({ ...e, at: q(t / 4), dur: q(Math.min(e.vel === 1 ? 5 : 2, (notes[i + 1]?.[0] ?? bars * 14) - t) / 4) })), bars * meter);
