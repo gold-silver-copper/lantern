@@ -290,19 +290,19 @@ export default function dubstep(chance) {
 
   // ---- The desk ----
   const { room: [long, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn], up, down } = c.space, throat = [one, two, three];
-  /** One word of somebody, the last that begins `before` so many beats are over, sent into the echo: `{ who: { dub: [...] } }`. */
+  /** One word of somebody, the last that begins `before` so many beats are over, sent into the echo: `{ who: { dub: [...] } }`, or nothing where he says nothing. */
   const caught = (scene, who, before) => {
-    const own = who === "growl" ? throat : who === "hands" ? ["drums"] : [who], all = own.flatMap((x) => (scene[x]?.loop(4 * scene.bars).events ?? []).filter((e) => e.at < before && (who !== "hands" || e.hit === "snare")).map((e) => [x === "drums" ? "hands" : x, e]));
-    if (!all.length) return {};
+    const own = who === "growl" ? throat : who === "hands" ? ["drums"] : [who], all = own.flatMap((x) => (scene[x]?.loop(4 * scene.bars).events ?? []).filter((e) => e.at < before && (who !== "hands" || HANDS.includes(e.hit))).map((e) => [x === "drums" ? "hands" : x, e]));
+    if (!all.length) return null;
     const [player, { at, dur }] = all.reduce((a, b) => (b[1].at >= a[1].at ? b : a)), from = Math.floor(at), to = Math.min(from + 2, Math.ceil(at.plus(dur)));
-    return { [player]: { dub: Array.from({ length: 4 * scene.bars + 1 }, (_, b) => (b >= from && (b < to || b === from) ? CAUGHT[who] : SHUT)) } };
+    return { [player]: { dub: Array.from({ length: 4 * scene.bars + 1 }, (_, b) => (b >= from && b <= to ? CAUGHT[who] : SHUT)) } };
   };
   const gone = (scene, beats) => Array.from({ length: 4 * scene.bars + 1 }, (_, b) => (b < beats ? SHUT : 0));
   const joined = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((who) => [who, { ...a[who], ...b[who] }]));
   // Twice in a song, at the first climb and at the last, the walls go away while it climbs, and one word is said again louder and louder;
   // and as the floor comes down there is no room and no echo. In another drop one word more is caught, and let go.
   const falls = scenes.flatMap((s, i) => (s.name === "climb" && scenes[i + 1]?.heat === 1 ? [i + 1] : [])), hard = new Set([falls[0], falls.at(-1)]), thrown = scenes.findIndex((s, i) => s.heat === 1 && s.bars === 8 && i > falls[0] && !hard.has(i));
-  const moves = (s, i) => (hard.has(i + 1) ? joined({ bed: { room: [bed, Math.min(0, bed + 10)] }, hands: { wall: [hands, hands - 8], room: [-30, -8] }, dub: { again: [again, again, 0.95, 1.2] } }, caught(s, up, 4 * s.bars - 5))
+  const moves = (s, i) => (hard.has(i + 1) ? joined({ bed: { room: [bed, Math.min(0, bed + 10)] }, hands: { wall: [hands, hands - 8], room: [-30, -8] }, dub: { again: [again, again, 0.95, 1.2] } }, caught(s, up, 4 * s.bars - 5) ?? caught(s, "tune", 4 * s.bars - 5))
     : hard.has(i) ? { room: { level: gone(s, 2) }, wall: { level: gone(s, 1) }, echo: { level: gone(s, 4) }, dub: { level: gone(s, 16) } }
       : i === thrown ? caught(s, down, 4 * s.bars - 3) : null);
   const mixed = scenes.map((s, i) => {
