@@ -114,7 +114,7 @@ export class Phrase {
   /** A tape heard through too few numbers: every so many samples one. */
   crush(n) { return this.map((e) => (e.tape ? { ...e, crush: n } : e)); }
   /** A tape so many times slower and as high as it was, by grains of so many seconds. */
-  slow(k, grain = 0.05) { return this.map((e) => (e.tape ? { ...e, slow: (e.slow ?? 1) * k, grain } : e)); }
+  slow(k, grain = 0.05) { return this.map(({ slow = 1, grain: was, ...e }) => (e.tape && slow * k !== 1 ? { ...e, slow: slow * k, grain } : e)); }
   /** Each note cut to so much of itself. */
   short(k) { return this.map((e) => ({ ...part(e, 0, k), dur: e.dur.times(k) })); }
   /** These events too. */

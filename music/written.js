@@ -546,7 +546,8 @@ class Hand {
     const wait = (to) => { while (at < to) { const left = to.minus(at), half = whole(at * 2) && left >= 1 / 2; const dur = half ? q(1 / 2) : left < q(1).minus(at.minus(Math.floor(at))) ? left : q(1).minus(at.minus(Math.floor(at))); add(half ? "." : `.:${dur}`, dur); } };
     for (const { at: from, dur, word } of words) { wait(from); add(word, dur); }
     wait(p.len);
-    const text = rowed(bars), quote = text.includes("\\") ? "String.raw`" : text.includes("\n") ? "`" : "\"";
+    // (A roll that goes down may be the last of all: a space after its `\\`, or that would take the quote with it.)
+    const text = rowed(bars).replace(/\\$/, "\\ "), quote = text.includes("\\") ? "String.raw`" : text.includes("\n") ? "`" : "\"";
     return this.told(p, cut(values[0], text, values[1]), loops, (...names) => `cut(${names[0]}, ${quote}${text}${quote.at(-1)}${names[1] ? `, ${names[1]}` : ""})`);
   }
   reel(reel) {
