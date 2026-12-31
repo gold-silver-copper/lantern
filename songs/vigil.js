@@ -315,7 +315,7 @@ export default function vigil(rand, mood) {
 
   const title = `${rand.pick("The third watch", "A candle", "Ash", "One lamp", "Who stays awake", "Bread and salt", "The long hour", "A coat", "Nobody sleeps", "The last psalm", "Frost", "A key", "Still water", "Her brothers")} ${rand.pick("over the stone", "until daybreak", "in the cold choir", "before the morning", "by the east window", "at four", "behind the door", "under the bells", "for the drowned", "on the stairs", "in the nave", "while it snows")}`;
   return song({
-    title, kind: `${cast} · ${sky} · ${shape}`, key, tuning, meter, bpm, players,
+    title, kind: `${cast} · ${sky}`, key, tuning, meter, bpm, players,
     desk: { room: room({ seconds: shade(dark, 4.4, 8.6), size: shade(dark, 2.0, 3.1), dark: shade(dark, 0.22, 0.68), over: 130 }),
       echo: echo({ beats: 3 / 2, again: shade(wild, 0.26, 0.56), dark: 0.55, into: "room" }) },
     master: { loud: 0.15, top: -2 },

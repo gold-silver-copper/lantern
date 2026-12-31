@@ -267,11 +267,11 @@ export default function thall(rand, mood) {
   const away = shade(dark, 0, 3), after = Math.min(bars, over + 1);
   const moves = {
     [who]: {
-      level: [[0, light.level - 9 + quiet], [stop - 1, light.level - 6 + quiet], [stop + hole / 2, light.level - 3], [home, light.level + 3.5], [over, light.level + 3.5], [bars, light.level - 9]],
+      level: [[0, light.level - 9 + quiet], [stop - 1, light.level - 6 + quiet], [stop + hole / 2, light.level - 3], [home, light.level + 1], [over, light.level + 1], [bars, light.level - 9]],
       endless: [[0, 3 + away], [stop - 1, 1 + away], [home, -12], [over, -10], [bars, 5 + away]],
     },
     // It is dry until it is struck for the last time: that stroke goes into the hall, and is what one hears while nobody plays.
-    riff: { endless: [[stop - 1, -60], [stop, -8], [home, -15], [over, -15], [after, -60]], level: [[stop, -3], [home, -6], [over, -6], [after, -3]] },
+    riff: { endless: [[stop - 1, -60], [stop, -8], [home, -15], [over, -15], [after, -60]], level: [[stop, -3], [home, -3.5], [over, -3.5], [after, -3]] },
     drums: { level: [[stop, -4], [home, -5.5], [over, -5.5], [after, -4]] },
     fog: { level: [[0, -17], [0.8 * stop, -12], [stop, -11]] },
   };
