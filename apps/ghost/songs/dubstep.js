@@ -317,8 +317,8 @@ const GLUTTON = {
   title: "glutton",
   code: file("glutton", [140, "g harmonic", 0.55, "i | i | iv | V"], [2, 0.4], ["1/2", 0.45], `
 const waltz = harpsichord({ octave: 4 })
-  .plays\`1:1/2 3:1/2 5:1/2 8:1/2 7:1/2 5:1/2 3:1 | 2:1/2 5:1/2 7:1/2 9:1/2 8:2\`
-  .then\`4:1/2 6:1/2 8:1/2 11:1/2 10:1/2 8:1/2 6:1 | 5:1/2 7:1/2 9:1/2 11:1/2 7:2\`
+  .plays\`5:1 8:1 7:1/2 8:1/2 5:1 | 6:1 5:1/2 4:1/2 5:2\`
+  .then\`4:1 8:1 7:1/2 8:1/2 6:1 | 5:1/2 7:1/2 9:1 7:2\`
 
 const table = strings("cello")
   .plays\`1:4 | 5:4 | 4:4 | 5:4\`
@@ -359,11 +359,11 @@ const low = sub808({ ring: 8 })
 };
 
 export default genre("dubstep", [JAW, LONG, TIN, WASP, UNDERTOW, LIFT, NORTHERN, GLUTTON], {
-  master: { loud: 1, top: 0 },
+  master: { loud: 2.5, top: 0 },
   house: {
-    drums: { level: -2, press: 0.4, room: -60 }, "drums tight": { level: -11, press: 0, room: -30 }, "drums dub": { level: -1, press: 0.4, room: -22 },
-    sub808: { level: -8, drive: 1.2, grit: 0.35, duck: 0.7 },
-    wobble: { level: -5, sub: 0, duck: 0.55, room: -60 }, "wobble deep": { level: -3, sub: 0, duck: 0.55, room: -60 }, "wobble wub": { level: -3.5, sub: 0, duck: 0.55, room: -60 }, "wobble tear": { level: -7, sub: 0, duck: 0.55, room: -60 }, "wobble metal": { level: -7, sub: 0, duck: 0.5, room: -60 },
+    drums: { level: 0, press: 0.4, room: -60 }, "drums tight": { level: -10, press: 0, room: -30 }, "drums dub": { level: 1, press: 0.4, room: -22 },
+    sub808: { level: -6.5, drive: 1.2, grit: 0.35, duck: 0.7 },
+    wobble: { level: -2, sub: 0, duck: 0.55, room: -60 }, "wobble deep": { level: 0, sub: 0, duck: 0.55, room: -60 }, "wobble wub": { level: -0.5, sub: 0, duck: 0.55, room: -60 }, "wobble tear": { level: -4, sub: 0, duck: 0.55, room: -60 }, "wobble metal": { level: -4, sub: 0, duck: 0.5, room: -60 },
     pluck: { level: -4, bright: 0.8, echo: -14, room: -12 }, haze: { level: -10, attack: 0.08, cut: 200, room: -12 }, strings: { level: -7, octave: 3, room: -9 }, piano: { level: -4, room: -12, echo: -16 },
     "voice ah": { level: -9, room: -8 }, "voice oh": { level: -11, room: -9 }, "voice oo": { level: -7, room: -7, echo: -12 }, tubular: { level: -5, room: -7 }, singer: { level: -5, room: -8, echo: -14 },
     supersaw: { level: -8, open: 5200, room: -14, echo: -18 }, lead: { level: -9, open: 3000, room: -10, echo: -12 }, bell: { level: -6, echo: -12, room: -9 }, epiano: { level: -3, echo: -14, room: -10 },

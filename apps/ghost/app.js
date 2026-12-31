@@ -81,7 +81,7 @@ function follow({ k, doing, hot }) {
     if (log.scrollHeight > log.clientHeight + 4) log.scrollTo({ top: li.offsetTop - log.offsetTop - log.clientHeight * 0.45, behavior: paper.calm.matches ? "auto" : "smooth" });
   }
   const says = host.playing ? "pause" : "play";
-  if ($("play").textContent !== says) $("play").textContent = says;
+  if ($("play").textContent !== says) { $("play").textContent = says; $("play").ariaLabel = says; }
 }
 
 let last = 0;

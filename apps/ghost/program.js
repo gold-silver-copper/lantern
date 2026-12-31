@@ -7,7 +7,7 @@ import { mark } from "../../music/random.js";
 import { history, read } from "./code.js";
 
 /** What changes a line, by the names a phrase has for it. */
-const SHAPES = new Set(["up", "octave", "loud", "short", "fast", "late", "reverse", "again", "pitch", "crush", "means", "mirror", "take", "skip", "slow", "arp"]);
+const SHAPES = new Set(["up", "octave", "loud", "short", "fast", "late", "reverse", "again", "pitch", "crush", "means", "mirror", "take", "skip", "slow", "arp", "roots"]);
 /** What is drawn over a whole line. */
 const DRAWN = new Set(["open", "grit", "turn", "rate", "ratio", "glide", "into", "bright", "force", "rock", "air", "rings"]);
 /** What is done at the desk: it changes no note. */
