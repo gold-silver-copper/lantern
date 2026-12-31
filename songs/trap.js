@@ -5,13 +5,14 @@
 // as it was and half as it came to be, and once the two sides are heard together.
 // First one hears the three notes alone; at bar 5 the whole beat is there, and it is
 // never gone for more than eight bars.
-import { best, chords, hits, join, kicked, made, notes, random, readKey, rest, song, stack, tape } from "../music/index.js";
+import { best, chords, echo, hits, join, kicked, made, notes, random, readKey, rest, room, song, stack, tape } from "../music/index.js";
 import { ROLL, back, closing, into, leave, staged, swell, under808 } from "../music/club.js";
 import { chordAt, onto } from "../music/phrase.js";
 import { pitch } from "../music/song.js";
 import { JUDGES, TRAP, band, beaten, deep, faced, handed, hummed, onTheOne, quoting, rubs, standing, struck, together } from "../music/trap.js";
 import { saysFirst } from "../music/words.js";
 import { growing, ownSeed } from "../music/rules.js";
+import { caught, gone, merged } from "../music/space.js";
 import { mod, q } from "../music/time.js";
 import { asked } from "../players/dsp.js";
 import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, talkbox, tonewheels, vibraphone, voice } from "../players/index.js";
@@ -103,88 +104,108 @@ const SAYS = {
 /**
  * Whole characters, each one thing that works: `low` the 808, its kick wherever it is hard; `back` the backbeat and
  * what stands beside it; `hats`; the `kit`; how the chords are `played` (held, if it does not say); how the hook `says`
- * its three notes, and how many beats after the one it `starts`; and who has the hook and the bed.
+ * its three notes, and how many beats after the one it `starts`; and who has the hook and the bed. `space`: the `room` they are in (seconds, size, how
+ * dark, how loud the bed is in it), a `dub` echo (beats, how much again, how dark), and whose word goes into that before all of them come.
  */
 const CHARACTERS = {
   atlanta: [
     // Two are slow. Of the second every line of the beat is drawn for the song, and so are its sounds.
     { name: "after hours", slow: true, kit: "wide", says: "long", played: broken(1 / 2, [0, 2, 1, 2]),
+      space: { room: [3.4, 1.5, 0.6, -9], dub: [3 / 2, 0.5, 0.6], up: "hook" },
       low: "^1:5/2! ^1:3/2! | ^1:3/2! ^8:1/2 ^5:2",
       back: hits({ snare: "--------X-------", rim: "---------------- ------x---x-----" }), hats: hits({ hat: "x---x---x---x-x- x---x---x---x-3-" }),
       hook: piano({ level: -3, octave: 5 }), bed: clean({ level: -8, octave: 3 }) },
     { name: "half asleep", slow: true, kit: "machine", says: "one",
+      space: { room: [6, 2, 0.65, -9], dub: [1, 0.55, 0.65], up: "hook" },
       hook: [bell("dark", { level: -2, echo: -12 }), epiano({ level: -2 }), clean({ level: -3 }), flute({ level: -4, octave: 4, echo: -12 }), harp({ level: -3, octave: 4, echo: -14 }), piano({ level: -3 })],
       bed: [voice("oh", { choir: true, octave: 3, level: -13 }), haze("dark", { level: -12 }), haze("air", { level: -12 })] },
     { name: "cold bells", kit: "machine", says: "one", played: stabs("----x-----------", 3),
+      space: { room: [4.6, 1.9, 0.2, -10], dub: [3 / 4, 0.5, 0.3], up: "hook" },
       low: "^1:7/4! ^1:3/4! ^1:3/2 | ^1:5/2! ^5:1/2! ^8:1",
       back: hits({ clap: "--------X-------", rim: "---x--x----x--x- ---x--x---x--x--" }), hats: hits({ hat: "x---x-x-x---x-x- x---x-3-x---x-6-" }),
       hook: bell("dark", { level: -2, octave: 4, echo: -12 }), bed: epiano({ level: -8, octave: 3, room: -10 }) },
     { name: "back stairs", kit: "tight", says: "four", played: broken(1 / 2, [0, 2, 1, 2]),
+      space: { room: [1.3, 0.9, 0.3, -12], dub: [1 / 2, 0.5, 0.4], up: "other" },
       low: "^1:3/4! ^1:7/4! ^3:1/2 ^5:1 | ^1:3/2! ^1:1! ^8:1/2 ^5:1",
       back: hits({ clap: "--------X-------", snare: "--------X------- --------X-----o-" }), hats: hits({ hat: "x-xxx-x-x-xxx-x- x-xxx-x-x-x-x-33" }),
       hook: flute({ level: -4, octave: 5, echo: -14 }), bed: piano({ level: -8, octave: 3 }) },
     { name: "the vault", kit: "wide", says: "asks", starts: 1 / 2, played: parallel("x-----x---x-----", 1),
+      space: { room: [5.4, 2.3, 0.45, -11], dub: [2 / 3, 0.55, 0.5], up: "word" },
       low: "^1:3! ^1:1! | ^1:1/2! ^1:5/2! ^8:1",
       back: hits({ clap: "--------X-------", perc: "x-----x--------- ------------x-x-" }), hats: hits({ hat: "x-xx-xx-xx-x x-xx-xxxxxxx" }, 1 / 3),
       hook: clean({ level: -2, octave: 4 }), bed: strings("cello", { level: -11, octave: 3 }) },
   ],
   rage: [
     { name: "the wall", kit: "machine", says: "one",
+      space: { room: [0.8, 0.5, 0.15, -14], dub: [1 / 2, 0.55, 0.2], up: "word" },
       low: "^1:1! ^1:1/2! ^1:3/2! ^8:1 | ^1:1! ^1:1/2! ^1:3/2! ^5:1/2 ^8:1/2",
       back: hits({ clap: "--------X-------", snare: "--------X-------" }), hats: hits({ hat: "xoxoxoxoxoxoxoxo xoxoxoxoxoxo3-3-" }),
       hook: supersaw({ level: -6, open: 8000, detune: 0.42 }), bed: haze("strings", { level: -12, attack: 0.05 }) },
     { name: "double time", kit: "tight", says: "long", played: broken(1 / 4, [0, 1, 2, 1]),
+      space: { room: [0.4, 0.25, 0.2, -12], dub: [1 / 4, 0.65, 0.3], up: "bed" },
       low: "^1:3/2! ^1:5/2! | ^1:3/2! ^1:1! ^8:3/2",
       back: hits({ clap: "----X-------X---" }), hats: hits({ hat: "xx-xxx-xxx-xxx-x", open: "--x---x---x---x-" }),
       hook: lead({ level: -5, octave: 4, shape: "square", drive: 1.6, open: 5200, echo: -18 }), bed: pluck({ level: -9, octave: 3 }) },
     { name: "strobe", kit: "wide", says: "one", starts: -1, played: stabs("x--x--x---x--x--", 1 / 2),
+      space: { room: [2.2, 1.2, 0.05, -11], dub: [3 / 8, 0.6, 0.15], up: "hook" },
       low: "^1:3/4! ^1:3/4! ^1:5/2! | ^1:3/4! ^1:3/4! ^1:3/2! ^8:1",
       back: hits({ snare: "--------X-------", perc: "---x------x-----" }), hats: hits({ hat: "x-x-x-x-x-x-x-44 x-x-x-xxx-x-x-x-" }),
       hook: bell("glass", { level: -3, octave: 5, echo: -14 }), bed: supersaw({ level: -12, octave: 3, open: 4500, detune: 0.5 }) },
   ],
   drill: [
     { name: "corner", kit: "machine", says: "one",
+      space: { room: [1.1, 0.7, 0.5, -13], dub: [3 / 4, 0.5, 0.5], up: "word" },
       low: "^1:3/2! ^1:3/2!~ ^3:1 | ^1:5/2! ^8:1/2~ ^5:1",
       back: hits({ clap: "--------X------- ------------X---", rim: "---x--x--------- ---x--x---x-----" }), hats: hits({ hat: "x--x--x-x--x--x- x--x--x-x--x-33-" }),
       hook: pluck({ level: -4, octave: 4, bright: 0.5 }), bed: haze("dark", { level: -12 }) },
     { name: "church hall", kit: "tight", says: "long", starts: -1, played: stabs("x-----x-----x---", 1),
+      space: { room: [7, 2.4, 0.35, -9], dub: [1, 0.45, 0.5], up: "hook" },
       low: "^1:3/4! ^1:7/4!~ ^5:3/2 | ^1:5/2! ^1:1/2!~ ^8:1",
       back: hits({ snare: "--------X------- -----------X----", perc: "----------x---x- x-----x---------" }), hats: hits({ hat: "x-xx--x-xx--x-x- x-xx--x-xx--3-x-" }),
       hook: voice("oo", { level: -5, echo: -12 }), bed: piano({ level: -9, octave: 3 }) },
     { name: "night bus", kit: "wide", says: "four", played: broken(1 / 2, [0, 1, 2, 3, 2, 1]),
+      space: { room: [1.7, 0.8, 0.7, -11], dub: [2 / 3, 0.55, 0.7], up: "other" },
       low: "^1:7/4!~ ^5:9/4 | ^1:3/2! ^1:3/2!~ ^3:1 | ^1:7/4!~ ^8:9/4 | ^1:3/2! ^5:3/2 ^1:1!",
       back: hits({ clap: "--------X------- ----------X-----" }), hats: hits({ hat: "xxx---xxx--- xxx---xxxxxx" }, 1 / 3),
       hook: strings("violin", { level: -5, octave: 4 }), bed: harp({ level: -7, octave: 3 }) },
   ],
   phonk: [
     { name: "cassette", kit: "dusty", says: "one",
+      space: { room: [1.9, 0.7, 0.8, -11], dub: [3 / 4, 0.55, 0.8], up: "word" },
       low: "^1:3/2! ^1:1! ^3:1/2 ^1:1! | ^1:3/2! ^1:3/2! ^5:1",
       back: hits({ clap: "--------X-------" }), hats: hits({ hat: "x-o-x-o-x-o-x-o-" }),
       hook: bell("cow", { level: -4, octave: 4, echo: -22, wide: 0.15 }), bed: voice("ah", { choir: true, octave: 3, level: -14 }) },
     { name: "back seat", kit: "tight", says: "asks", played: parallel("x--x--x---x----- x--x--x---x----- x--x--x---x----- x--x--x---x-x-x-", 1 / 2),
+      space: { room: [0.55, 0.3, 0.55, -12], dub: [1 / 2, 0.6, 0.6], up: "hook" },
       low: "^1:3/2! ^1:3/2! ^5:1/2 ^1:1/2! | ^1:3/2! ^1:2! ^5:1/2",
       back: hits({ snare: "----X-------X---", rim: "---------------- -------x-x------" }), hats: hits({ hat: "xoxxxoxoxoxxxoxo" }),
       hook: bell("cow", { level: -4, octave: 4, echo: -22, wide: 0.15 }), bed: tonewheels({ level: -13, octave: 3 }) },
     { name: "sideways", kit: "wide", says: "long", played: line(0),
+      space: { room: [3, 1.7, 0.55, -10], dub: [1, 0.55, 0.6], up: "hook" },
       low: "^1:1! ^1:1! ^1:1! ^3:1! | ^1:1! ^1:1! ^5:1! ^1:1/2! ^1:1/2",
       back: hits({ clap: "----X-------X---" }), hats: hits({ hat: "x---x---x---x---", open: "--x---x---x---x-" }),
       hook: bell("cow", { level: -6, octave: 5, echo: -18, wide: 0.3 }), bed: monks({ octave: 2, level: -11 }) },
   ],
   plugg: [
     { name: "music box", kit: "machine", says: "one",
+      space: { room: [5, 1.6, 0.25, -8], dub: [3 / 2, 0.5, 0.3], up: "other" },
       low: "^1:5/2! ^1:3/2! | ^1:4!",
       back: hits({ snap: "--------X-------" }), hats: hits({ hat: "x-x-x-x-x-x-x-3-" }),
       hook: bell("glass", { level: -4, octave: 5, echo: -12 }), bed: epiano({ level: -10, octave: 3, room: -8 }) },
     { name: "late lunch", kit: "tight", says: "asks", starts: 1 / 2, played: stabs("x--x--x---------", 3 / 4),
+      space: { room: [0.9, 0.55, 0.4, -10], dub: [3 / 4, 0.5, 0.45], up: "hook" },
       low: "^1:3/4! ^1:7/4! ^5:3/2 | ^1:5/2! ^8:3/2",
       back: hits({ clap: "--------X-------", perc: "------x----x---- ---x------x-----" }), hats: hits({ hat: "x-x-xx--x-x-xx-3" }),
       hook: vibraphone({ level: -2, echo: -14 }), bed: epiano({ level: -8, octave: 3, room: -10 }) },
     { name: "rain", kit: "dusty", says: "long", played: broken(1 / 2, [0, 1, 2, 3, 2, 1]),
+      space: { room: [4, 1.3, 0.5, -9], dub: [1, 0.6, 0.5], up: "bed" },
       low: "^1:7/2! ^1:1/2! | ^1:3! ^5:1",
       back: hits({ rim: "--------X-------", snare: "---------------- --------------o-" }), hats: hits({ hat: "x---x-x-x---x-x-" }),
       hook: clean({ level: -2, octave: 4 }), bed: harp({ level: -8, octave: 3 }) },
   ],
 };
+/** How loud each is in the echo that catches him (dB). */
+const CAUGHT = { hook: -5, other: -2, word: -2, bed: -3 };
 /** Who answers. */
 const OTHERS = [voice("oo", { level: -9, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 }), clean({ level: -9, echo: -10 }), vibraphone({ level: -8, echo: -12 })];
 /** Somewhere else for the other half of a song. */
@@ -393,6 +414,12 @@ export default function trap(rand) {
   const worn = tape(hits({ kick: "X-x-------x-----", snare: "----X--o-o--X--o", hat: "x-x-x-x-x-x-x-x-" }), "break", { bpm: 104, worn: 0.9 });
   const runs = join(worn, worn, worn, worn.take(3), worn.slice(1, 3 / 2).again(2), worn.take(1 / 2));
   const taped = (s) => (/alone|nothing/.test(s.name) ? s : { ...s, tape: s.heat < 0.5 ? runs.loud(0.6) : runs });
+  // The desk is touched twice: a word goes round louder and louder into the first scene in which all of them are, and is cut as that begins; and where the beat
+  // switches one more is thrown over to the other side, and left to itself.
+  const { room: [long, size, dark, bed], dub: [beats, much, worse], up: whom } = c.space, great = placed.findIndex((s, i) => i > 1 && s.name === "all of it"), over = placed.findIndex((s) => s.name === "other side") - 1;
+  const word = (s, before) => [whom, "hook", "other", "word", "bed"].reduce((got, who) => got ?? caught(s, [who], before, CAUGHT[who]), null);
+  const move = (s, i) => (i === great - 1 ? merged({ dub: { again: [much, much, 0.9, 1.15] } }, word(s, 4 * s.bars - 3)) : i === great ? { room: { level: gone(s, 1) }, echo: { level: gone(s, 2) }, dub: { level: gone(s, 16) } } : i === over ? word(s, 4 * s.bars) : null);
+  const moved = placed.map((s, i) => { const what = move(s, i); return what ? { ...s, move: what } : s; });
   return song({
     title: rand.pick("cold", "glass", "seven", "no", "black", "pale", "late", "velvet", "chrome", "empty", "quiet", "nine", "wrong", "foreign", "marble", "double", "stolen", "neon") + " " + rand.pick("phones", "exits", "winters", "halos", "receipts", "lobby", "saints", "teeth", "pagers", "balcony", "motel", "alibi", "diamonds", "elevator", "curtains", "witness", "passports", "swimming pool", "sirens"),
     kind, bpm, swing: Math.min(rand.pick(k.swing), thirds ? 0.5 : 1), key: `${tonic} ${mode}`,
@@ -403,11 +430,12 @@ export default function trap(rand) {
       hook: rand.pick([c.hook].flat()),
       ...(box && { box: talkbox({ level: -1, octave: 4, echo: -16 }) }),
       other: answers(rand.pick(OTHERS)),
-      bed: rand.pick([c.bed].flat()),
+      bed: { ...rand.pick([c.bed].flat()), room: bed },
       far: guitar("lead", { level: -14, room: -8, echo: -10 }),
       word: k.words ? shout(k.words, { level: -9, echo: -9 }) : voice(rand.pick("ah", "oh"), { level: -9, echo: -9 }),
       air: sweeps({ level: -7 }),
     },
-    master: { loud: 0.5, top: 1.5, room: k.words ? 2.8 : 4, dark: 0.42, echo: 0.75, again: 0.36 },
-  }, function* () { for (const s of k.tape ? placed.map(taped) : placed) yield s; });
+    desk: { room: room({ seconds: long, size, dark }), echo: echo({ beats: 3 / 4, again: 0.36, into: "room" }), dub: echo({ beats, again: much, dark: worse, into: "room" }) },
+    master: { loud: 0.5, top: 1.5 },
+  }, function* () { yield* k.tape ? moved.map(taped) : moved; });
 }
