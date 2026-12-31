@@ -134,9 +134,9 @@ export const strung = (row, strip = {}) => {
         if (!k.sympathy && !k.answers) return;
         const kinds = [...new Set(events.filter((e) => e.midi !== undefined).map((e) => Math.round(e.midi) % 12))].slice(0, 7);
         if (k.answers) {
-          // (All seven of an octave, each by its first two partials.)
-          const all = [];
-          for (let midi = k.lowest; midi <= k.highest; midi++) if (kinds.includes(midi % 12)) for (const h of [1, 2]) {
+          // (Seven of an octave, whatever is played: the scale that has most of it. Each string by its first two partials.)
+          const scales = Array.from({ length: 12 }, (_, i) => [0, 2, 4, 5, 7, 9, 11].map((x) => (x + i) % 12)), has = (scale) => kinds.filter((c) => scale.includes(c)).length, tuned = scales.reduce((a, b) => (has(b) > has(a) ? b : a)), all = [];
+          for (let midi = k.lowest; midi <= k.highest; midi++) if (tuned.includes(midi % 12)) for (const h of [1, 2]) {
             const f = hz(midi + 0.02 * own(midi, 3)) * h, t60 = Math.min(6, k.ring * 2 ** (-k.fades * Math.log2(f / 220)));
             all.push([f, t60, 1, (13.8 / t60 / rate) * (k.answers / h), 0]);
           }
@@ -195,21 +195,21 @@ export const strung = (row, strip = {}) => {
 };
 
 export const ROWS = {
-  // Fitted to two: VSCO 2's concert harp and VCSL's folk harp (CC0).
-  harp: { ring: 3.27, fades: 0.576, long: 2.45, share: 0.155, wear: 4.07, wears: 0.184, stiff: 0.000193, at: 0.212, ats: 0.386, slip: [0.000381, 6.44e-5], nail: 0.00548, knock: 0.123, knocks: 577, under: 145, over: 14000, tilt: -0.69, direct: 0.489, scrape: 0.0309, even: 4.5, stiffs: 0.8, crowd: { from: 300, to: 5000, many: 0.016, holds: 50, much: 0.5, straight: 0.5 }, pulls: 1, glides: 0.003, answers: 0.3, lowest: 24, highest: 103, body: [[109, 5.68, 0.386], [241, 10.6, 0.523], [287, 4.6, 1.28], [649, 7.66, 0.439], [1180, 9.42, 0.169]], lifted: 6, neck: false, strum: 0.02, most: 14, wide: 0.5, trim: -2 },
+  // Fitted to two: VSCO 2's concert harp and VCSL's folk harp (CC0); how loud the strings nobody plays are is reckoned.
+  harp: { ring: 2.59, fades: 0.576, long: 3.65, share: 0.377, wear: 2.97, wears: 0.152, stiff: 0.000193, at: 0.343, ats: 0.386, slip: [0.00065, 6.44e-5], nail: 0.00368, knock: 0.153, knocks: 577, under: 145, over: 9630, tilt: -0.69, direct: 0.569, scrape: 0.0309, even: 4.5, stiffs: 0.8, crowd: { from: 300, to: 5000, many: 0.0135, holds: 59.6, much: 0.562, straight: 0.443 }, pulls: 0.844, glides: 0.003, answers: 0.6, lowest: 24, highest: 103, body: [[116, 17.3, 0.18], [218, 30, 0.674], [274, 10.2, 1.14], [679, 4, 0.39], [1220, 11.5, 0.188]], lifted: 6, neck: false, strum: 0.02, most: 14, wide: 0.5, trim: -2 },
   // Fitted to two: FreePats' Spanish guitar (CC0) and the University of Iowa's.
-  nylon: { ring: 3.21, fades: 0.401, long: 3.95, share: 0.46, wear: 5.4, wears: 0.655, stiff: 5.57e-5, at: 0.206, ats: 0.246, slip: [0.000399, 0.000113], nail: 0.0522, knock: 0.228, knocks: 123, under: 128, over: 5590, tilt: 3.52, direct: 0.358, scrape: 0.0722, crowd: { from: 300, to: 5000, many: 0.016, holds: 50, much: 0.5, straight: 0.5 }, body: [[85.5, 7, 0.793], [218, 7, 1.21], [252, 7, 0.451], [436, 7, 0.271], [573, 7, 0.243], [1050, 4.69, 0.172]], trim: 4 },
+  nylon: { ring: 3.92, fades: 0.401, long: 2.49, share: 0.312, wear: 3.84, wears: 0.655, stiff: 5.57e-5, at: 0.206, ats: 0.246, slip: [0.0001, 1e-5], nail: 0.0126, knock: 0.231, knocks: 123, under: 128, over: 7890, tilt: 3.52, direct: 0.298, scrape: 0.0722, crowd: { from: 300, to: 5000, many: 0.0164, holds: 72.8, much: 0.516, straight: 0.402 }, body: [[77.3, 6.35, 1.03], [201, 16.2, 4], [270, 11.5, 0.355], [472, 13.4, 0.631], [547, 28.5, 1.29], [945, 7.08, 0.106]], trim: 4 },
   // Fitted to FSS (FreePats, GPL with an exception), a Seagull played with a pick.
-  steel: { ring: 3.08, fades: 0.555, long: 1.9, share: 0.7, wear: 1.52, wears: -0.053, stiff: 0.000169, at: 0.0953, ats: -0.31, slip: [0.000101, 1.10e-5], nail: 0.266, knock: 0.259, knocks: 144, under: 95.5, over: 13200, tilt: -1.33, direct: 0.318, scrape: 0.0555, crowd: { from: 300, to: 5000, many: 0.016, holds: 50, much: 0.5, straight: 0.5 }, body: [[93.3, 6, 1.7], [202, 6, 1.62], [277, 6, 0.335], [429, 6, 0.101], [773, 4.72, 0.253], [1430, 6, 0.075]], trim: 10.5 },
+  steel: { ring: 2.69, fades: 0.555, long: 4.1, share: 0.261, wear: 0.994, wears: -0.053, stiff: 0.000169, at: 0.0953, ats: -0.31, slip: [0.0001, 1e-5], nail: 0.6, knock: 0.8, knocks: 144, under: 95.5, over: 14700, tilt: -1.33, direct: 0.265, scrape: 0.0555, crowd: { from: 300, to: 5000, many: 0.0204, holds: 90, much: 0.327, straight: 1.11 }, body: [[103, 52.8, 1.96], [190, 21.3, 2.06], [249, 4, 0.478], [472, 4.95, 0.0455], [767, 8.65, 0.0668], [1290, 10.1, 0.0638]], trim: 10.5 },
   // Fitted to its near relative the dan tranh (VCSL, CC0): no koto was to be had.
   koto: { ring: 1.81, fades: 0.341, long: 1.49, share: 0.7, wear: 4.37, wears: 0.289, stiff: 6.82e-5, at: 0.0418, ats: -0.112, slip: [5.29e-5, 2.04e-5], nail: 0.102, knock: 0.271, knocks: 176, under: 333, over: 10900, tilt: -7.04, direct: 0.822, scrape: 0.0335, even: 5, body: [[124, 7.83, 0.223], [312, 9, 0.709], [586, 5.51, 1.1], [1130, 9, 0.327]], lifted: 5, neck: false, strum: 0.02, trim: 11 },
 
   // No recording of these was to be had. Their strings are what they are made of
   // (length, gut, nylon or steel); their boxes are guesses (what is measured of them: docs/research/plucked.md).
   // Lute: gut in pairs, plucked with flesh.
-  lute: { ring: 1.7, long: 2.6, courses: 2, cents: 2.5, wear: 13, stiff: 6e-5, at: 0.15, slip: [3.6e-4, 1.5e-4], nail: 0.03, knock: 0.2, knocks: 120, crowd: { from: 300, to: 5000, many: 0.016, holds: 50, much: 0.5, straight: 0.5 }, body: [[118, 9, 0.5], [182, 11, 0.6], [282, 11, 0.5], [425, 9, 0.4], [640, 8, 0.3], [1050, 6, 0.2]], under: 120, over: 4200, trim: 5.5 },
+  lute: { ring: 1.7, long: 2.6, courses: 2, cents: 2.5, wear: 13, stiff: 6e-5, at: 0.15, slip: [3.6e-4, 1.1e-4], nail: 0.03, knock: 0.2, knocks: 120, crowd: { from: 300, to: 5000, many: 0.016, holds: 55, much: 0.4, straight: 0.75 }, body: [[118, 9, 0.5], [182, 11, 0.6], [282, 11, 0.5], [425, 9, 0.4], [640, 8, 0.3], [1050, 6, 0.2]], under: 120, over: 4200, trim: 5.5 },
   // Oud: a finger on bare wood ends the string (it rings half as long), a long quill.
-  oud: { ring: 1.0, long: 3.2, courses: 2, cents: 3, wear: 17, stiff: 5e-5, at: 0.125, slip: [2.2e-4, 9e-5], nail: 0.1, knock: 0.35, knocks: 110, crowd: { from: 300, to: 5000, many: 0.016, holds: 50, much: 0.5, straight: 0.5 }, body: [[112, 10, 0.8], [196, 11, 0.8], [325, 10, 0.5], [540, 8, 0.3], [900, 6, 0.2]], under: 90, over: 2600, lifted: 0.09, bend: 0.004, trim: 4.5, octave: 3 },
+  oud: { ring: 1.0, long: 3.2, courses: 2, cents: 3, wear: 17, stiff: 5e-5, at: 0.125, slip: [2.2e-4, 9e-5], nail: 0.1, knock: 0.35, knocks: 110, crowd: { from: 300, to: 5000, many: 0.016, holds: 45, much: 0.4, straight: 0.75 }, body: [[112, 10, 0.8], [196, 11, 0.8], [325, 10, 0.5], [540, 8, 0.3], [900, 6, 0.2]], under: 90, over: 2600, lifted: 0.09, bend: 0.004, trim: 4.5, octave: 3 },
   // Kora: nylon over a high bridge on a skin on half a gourd, thumbs and forefingers, nothing stops it.
   kora: { ring: 1.6, long: 2.2, wear: 14, stiff: 1.5e-4, at: 0.22, slip: [2.4e-4, 1e-4], nail: 0.06, knock: 0.4, knocks: 140, body: [[140, 6, 0.7], [330, 7, 0.5], [620, 6, 0.4], [1150, 5, 0.3], [2100, 4, 0.2]], under: 100, over: 4600, lifted: 3, neck: false, strum: 0.015, most: 11, wide: 0.4, sympathy: 0.0006, others: 53, trim: 4 },
   // Kanun: three strings of nylon a note, ring picks, skins under the bridge.

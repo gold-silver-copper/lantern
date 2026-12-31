@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { distance, pitchOf, plays, real, unfolds } from "../like.js";
 
-const RATE = 48000, N = 16384, BANDS = Array.from({ length: 9 }, (_, i) => 80 * 2 ** (0.75 * i)), dB = (p) => 10 * Math.log10(p + 1e-16), mean = (all) => (all.length ? all.reduce((a, b) => a + b, 0) / all.length : NaN);
+const RATE = 48000, N = 16384, BANDS = Array.from({ length: 9 }, (_, i) => 80 * 2 ** (0.75 * i)), dB = (p) => 10 * Math.log10(p + 1e-16), known = (all) => all.filter(Number.isFinite), mean = (all) => (all.length ? all.reduce((a, b) => a + b, 0) / all.length : NaN);
 /** The powers of `n` samples (a power of two) from `from` on. */
 function powers(x, from, n) {
   const re = new Float64Array(n), im = new Float64Array(n);
@@ -77,9 +77,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const kin = (n) => /-([a-z]+[0-9]?)-[^/]*$/.exec(n.path.replace(row.name.replaceAll(" ", "-"), ""))?.[1], pairs = all.map((n) => all.filter((o) => kin(o) !== kin(n) && Math.abs(o.midi - n.midi) <= 5).sort((a, b) => Math.abs(a.midi - n.midi) - Math.abs(b.midi - n.midi))[0]);
     console.log(`${row.name}, ${all.length} notes     theirs   was   now`);
     console.log(`  like             ${told(mean(pairs.flatMap((o, i) => (o ? [distance(all[i].unfolds, o.unfolds)] : []))))} ${sides.map((s) => told(mean(s.map((y) => y.far)))).join(" ")}`);
-    for (const name of LISTS) console.log(`  ${name.padEnd(16)} ${told(mean(pairs.flatMap((o, i) => (o ? [gap(all[i].seen[name], o.seen[name])] : []))))} ${sides.map((s) => told(mean(s.map((y, i) => gap(y.seen[name], all[i].seen[name]))))).join(" ")}`);
+    for (const name of LISTS) console.log(`  ${name.padEnd(16)} ${told(mean(known(pairs.flatMap((o, i) => (o ? [gap(all[i].seen[name], o.seen[name])] : [])))))} ${sides.map((s) => told(mean(known(s.map((y, i) => gap(y.seen[name], all[i].seen[name])))))).join(" ")}`);
     for (const name of ["beats", "uneven"]) console.log(`  ${name.padEnd(16)} ${told(mean(all.map((n) => n.seen[name])))} ${sides.map((s) => told(mean(s.map((y) => y.seen[name])))).join(" ")}`);
-    const by = (of) => BANDS.slice(1).map((_, k) => told(mean(of.map((s) => s.between[k]).filter(Number.isFinite)))).join("");
-    console.log(`  between, by band   real ${by(all.map((n) => n.seen))}\n                     was  ${by(sides[0].map((y) => y.seen))}\n                     now  ${by(sides[1].map((y) => y.seen))}`);
+    // (`dies` is what is lost in a third of a second: less is a longer ring.)
+    for (const name of ["between", "dies"]) for (const [who, of] of [["real", all], ["was", sides[0]], ["now", sides[1]]]) console.log(`  ${name.padEnd(8)} ${who.padEnd(5)}${BANDS.slice(1).map((_, k) => told(mean(known(of.map((n) => n.seen[name][k])))).padStart(7)).join("")}`);
   }
 }
