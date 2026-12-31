@@ -228,7 +228,8 @@ export default function tearout(rand) {
   // Kicks go round in three bars or in five, hats in whatever they are, from the first bar of the song to the last, heard or not; the snare stands on three.
   const [kicks, hats] = [hits({ kick: k.kick }), hits({ hat: k.hat })].map((x) => x.loop(sum));
   const feet = ({ from, L }, late = 0) => stack(kicks.slice(from, from + L), join(rest(late), hats.slice(from + late, from + L)));
-  const snares = (L) => hits({ snare: "--------X-------", clap: "--------x-------" }).loop(L).and(hits({ crash: "X" }, L));
+  // (At the press nobody claps: that kit is a drummer alone.)
+  const snares = (L) => hits({ snare: "--------X-------", ...(k.kit !== "press" && { clap: "--------x-------" }) }).loop(L).and(hits({ crash: "X" }, L));
 
   /** The cry as one hums it, so many times slower, and again when it likes. */
   const cry = life[0].map(({ m, tone, wob, bend, ...e }) => ({ ...e, vel: 0.85 }));
