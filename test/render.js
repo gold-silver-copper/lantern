@@ -1,11 +1,11 @@
-// node test/render.js SONG [NUMBER] [OUT.wav]: a song as a file, and its numbers. The number may have a mood: 5~d80l20w50.
+// node test/render.js SONG [NUMBER] [OUT.wav]: a song as a file, and its numbers.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { perform, write } from "../music/song.js";
 import { Renderer } from "../engine/render.js";
 import { wav } from "../engine/wav.js";
 
-const [name = "undertow", number = "1", out = `out/${name}-${number}.wav`] = process.argv.slice(2);
+const [name = "trap", number = "1", out = `out/${name}-${number}.wav`] = process.argv.slice(2);
 const { default: exported } = await import(`../songs/${name}.js`);
 const song = write(exported, `${name}/${number}`);
 let t = performance.now();

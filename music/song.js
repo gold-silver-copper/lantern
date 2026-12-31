@@ -6,7 +6,6 @@ import { desked, moved, remembers } from "./desk.js";
 import { mod, q } from "./time.js";
 import { Phrase, join, named, part, rest } from "./phrase.js";
 import { mark, random } from "./random.js";
-import { mood } from "./arc.js";
 import { BEATS, grooved } from "./groove.js";
 import { MEANS, performed, temper } from "./play.js";
 
@@ -324,11 +323,10 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   };
 }
 
-/** What a song's file exports, made a song: a function of chance and a mood, or a song. */
-export function write(exported, address) {
+/** What a song's file exports, made a song: a function of chance, or a song. `seed` is its address, `trap/3`. */
+export function write(exported, seed) {
   if (typeof exported !== "function") return formed(exported);
-  // (What a visitor has set the song's mood to stands behind a `~`: it is the same song and the same chance.)
-  const [seed, said] = address.split("~"), made = formed(exported(random(seed), mood(said)));
+  const made = formed(exported(random(seed)));
   // (A form may draw from the chance its song was written with, and may take long to think of: it is told once, and remembered.)
   const sections = [];
   let telling = null;

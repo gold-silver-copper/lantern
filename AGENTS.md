@@ -1,4 +1,4 @@
-# Working on lantern
+# Working on Ghost Commit
 
 Songs are JavaScript, played by JavaScript. **Every sound is mathematics**: no
 recording is ever in this repository or in a song. Recordings are only measured
@@ -7,9 +7,9 @@ No runtime dependency, no build step, no framework, no WASM.
 
 ## How it hangs together
 
-- `music/` notation, phrases, arcs, songs, the text writer. `players/` instruments.
-  `engine/` renderer, worker, worklet. `studio/` the page. `songs/` one file each, named in `songs/index.js`,
-  their colours in `studio/land.js`.
+- `songs/` the programs, a file a genre. `ghost/` what runs them and shows them: `kit.js` what a program finds, `song.js` from commits to a song,
+  `tokens.js` marks and colours, `commits.js` history and order, `timeline.js` the visitor's hand, `paper.js` the drawing, `app.js` the page.
+- `music/` phrases, songs, the desk. `players/` instruments. `engine/` renderer, worker, worklet. `studio/` the sandbox and the page's side of the sound.
 - The renderer works on blocks of 128 frames at 48 kHz, in a worker, seconds
   ahead of what is heard. A block may take long now and then; the mean may not.
 
@@ -53,15 +53,15 @@ Its laws are in `test/laws/FAMILY.test.js`: invariants, never frozen output.
 
 ## A song
 
-`export default function (rand, mood)` in one file of `songs/`, readable in one sitting, its helpers in it. All
-chance is `rand`, never `Math.random`: the same number is the same song, and `mood` (`dark`, `long`, `wild`, each 0 to 1)
-only sets it. It gives a `song({ ... }, () => sail({ ... }))` (`music/arc.js`): a few long arcs, which begin and end where they
-like. A mark is a signpost and not a scene; nothing may be cut or begin anew there. Faders, lids and heat are curves over
-the whole song. A lane's name is read by a visitor: one plain word. Bars lie where they are said, also for songs in three.
+A program is JavaScript and nothing else, run as it stands: no notation in strings, no parser that decides what is heard. Its form is in README.md, its
+models are `voicemail` in `songs/trap.js` and `paper cuts` in `songs/breakcore.js`.
 
-It has to play to its end at the ends of all three moods (`~d0l0w0`, `~d100l100w100`), no sample over one, loud
-enough where it is loudest and softer elsewhere; no two of 36 alike; and its text, read again, has to give the same events (`music/written.js`). That is all the laws
-ask. Whether it is good is asked by ears.
+- 15 to 30 commits, which tell a small story in a human voice, dry and short. Each is heard. Rows have 54 letters at most.
+- Motifs are functions whose inputs mean something one hears; several players share them, and most commits turn an input or a body.
+- A hook one can sing, a form of its own, and no two alike in tempo, key, kit and lead.
+- The loudest at -9 to -8.5 LUFS, verses 2 to 3 dB under it, before a drop -15 or less and a hole. One bass, not under 41 Hz. Nobody sings over midi 86.
+
+The laws ask what can be asked (`test/laws/programs.test.js`). Whether it is good is asked by ears. Nothing on the page is explained: at most one hint.
 
 ## Style
 

@@ -30,8 +30,6 @@ export async function sources(songs = [], read = load) {
 const PATIENCE = 5, AT_MOST = 30;
 /** How many ms of work a second of sound may cost before a machine is slow; and the seconds played unheard before a place that is gone to, on a quick one and on that. */
 const SLOW = 300, BEFORE = { quick: 3, slow: 1 };
-/** The most characters a song may have that is written out. */
-const LONGEST = 400000;
 /** And what it may say of the places in its text. */
 const LONGEST_LIGHT = 12e6;
 /** Seconds before a bar that a version is asked to be ready for it. */
@@ -39,8 +37,6 @@ const MARGIN = 0.6;
 
 const text = (x, most) => String(x ?? "").slice(0, most);
 const number = (x, a, b) => (typeof x === "number" && x >= a && x <= b ? x : a);
-/** Whether something may be shown as it is: a text with nothing in it that cannot be seen. */
-const readable = (x) => typeof x === "string" && x.length <= LONGEST && !/[^\n -~\u00a0-\u{10ffff}]/u.test(x);
 const list = (x, most) => (Array.isArray(x) ? x : []).slice(0, most);
 
 /** A score as it came out of the sandbox, held to what a page can bear. */
@@ -109,33 +105,16 @@ export class Host {
     if (this.coming?.score) this.begin(this.coming);
   }
 
-  /** A song in a worker of its own: `on` hears what it says until it is closed. It plays, or `writes` its text. */
-  run(name, code, seed, on, { writes = false } = {}) {
+  /** A song in a worker of its own: `on` hears what it says until it is closed. */
+  run(name, code, seed, on) {
     const id = this.next++, { port1: port, port2 } = new MessageChannel();
     port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed, writes }, "*", [port2]);
+    this.sandbox.postMessage({ id, name, code, seed }, "*", [port2]);
     return {
       id,
       begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
       close: () => { port.onmessage = null; port.close(); this.sandbox.postMessage({ close: id }, "*"); },
     };
-  }
-
-  /** The song that a program writes for a seed, as the text of a file of its own. It comes out of the sandbox: it is shown, and runs there like any other. */
-  async write(name, code, seed) {
-    let song, timer;
-    try {
-      return await new Promise((done, no) => {
-        song = this.run(name, code, seed, (m) => {
-          if (m.alive) return;
-          if (m.fault !== undefined) no(Object.assign(new Error(text(m.fault, 500)), { line: Number.isInteger(m.line) ? m.line : null }));
-          else if (!readable(m.text)) no(new Error("what it wrote is no text of a song"));
-          else done(m.text);
-        }, { writes: true });
-        // (Nobody waits for it: the song plays meanwhile.)
-        timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
-      });
-    } finally { clearTimeout(timer); song?.close(); }
   }
 
   /** What a page is told of a song, without a sound of it. */
@@ -256,33 +235,5 @@ export class Host {
   loud(x) {
     this.volume = x;
     if (this.playing) this.fade(x);
-  }
-
-  /** The whole song as fast as it can be made: `{ chunks, score }`. */
-  async whole(name, code, seed, progress) {
-    const { port1: sound, port2 } = new MessageChannel();
-    const chunks = [];
-    const watch = new Watch();
-    let got = 0, score, song;
-    try {
-      return await new Promise((done, no) => {
-        const wait = () => watch.begin(() => no(new Error("the song stopped before its end")), 2);
-        song = this.run(name, code, seed, (m) => {
-          if (m.alive) watch.word();
-          else if (m.fault !== undefined) no(new Error(text(m.fault, 500)));
-          else if (m.score) try { score = checked(m.score); song.begin(0, port2, false); } catch (e) { no(e); }
-        });
-        sound.onmessage = ({ data }) => {
-          wait();
-          if (data?.end) { done({ chunks, score }); return; }
-          if (!(data?.l instanceof Float32Array && data.r instanceof Float32Array) || data.l.length !== data.r.length || got > RATE * 3600) { no(new Error("the song writes what is no sound")); return; }
-          chunks.push([data.l, data.r]);
-          got += data.l.length;
-          sound.postMessage(data.l.length);
-          progress?.(Math.min(1, got / score.frames));
-        };
-        wait();
-      });
-    } finally { watch.rest(); sound.close(); song.close(); }
   }
 }

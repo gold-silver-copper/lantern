@@ -3,15 +3,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Renderer } from "../../engine/render.js";
 import { view } from "../../engine/view.js";
-import { cut } from "../../music/cut.js";
+import { cut } from "../cut.js";
 import { chords, hits, join, notes, rest, tape } from "../../music/phrase.js";
 import { perform, song } from "../../music/song.js";
 import { q } from "../../music/time.js";
-import { written } from "../../music/written.js";
 import { Clock } from "../../players/dsp.js";
 import { cello, choir, deck, drums, lead, organ, piano, player } from "../../players/index.js";
 import { Front, Tapes } from "../../players/tape.js";
-import { differ, read } from "../written.js";
 
 const RATE = 48000, THEME = notes`5:3/2 6:1/2 8:2 | 7:1/2 6:1/2 5:1 3:2`, BEAT = hits({ kick: "X-----x-X-x-----", snare: "----X--o-o--X--o" });
 /** A tone with nothing in it that jumps. */
@@ -163,16 +161,6 @@ test("nobody is asked for more than a block, and what is too long is told", () =
   assert.throws(() => heard(of(THEME)), /a deck plays tapes/);
 });
 
-test("written out and read again it is the same score and the same sound", async () => {
-  const way = chords`i VI | iv v7`, loop = tape(THEME, { ...cello({ level: -4 }), pan: 0.2 }, { over: way, worn: 0.7, room: 0.1 }), long = tape(notes`1:3 5:1 | 4:4 | 3:4 | 2:4`, piano(), { key: "d dorian", bpm: 90 });
-  for (const line of [cut(loop, "ab c4/. d<_ g~_"), long.loop(32), join(cut(long, "a_ c_"), long.slice(10, 14), rest(2)), cut(loop, "aB c_ .D e_", tape(BEAT, "break"))]) {
-    const made = of(line, { over: way }), text = written(made), back = await read(text);
-    assert.equal(differ(perform(made), perform(back)), "", text);
-    const [a, b] = [made, back].map((x) => { const L = new Float32Array(3 * RATE); new Renderer(perform(x), x).fill(L, new Float32Array(L.length)); return L; });
-    assert.equal(apart(a, b), 0, text);
-  }
-});
-
 test("a copy by a machine that nothing is wrong with is what it was made of", () => {
   for (const loop of [tape(THEME, cello()), tape(HELD, tone()), tape(BEAT, "break").loop(8)]) {
     const [a, b] = [loop, copies(loop, 2, { worn: 0, room: 0 })].map((x) => heard(of(x)));
@@ -214,17 +202,3 @@ test("the eighth copy goes round without a step", () => {
   assert.ok(seam < 1.3 * others + 0.01 * peak(x), `a step of ${seam} at the seam, where others are ${others}`);
 });
 
-test("a copy goes as its section does, can be gone to anywhere, and is written out", async () => {
-  const line = copies(cut(tape(THEME, cello()), "ab cd e< f. g3/_ .h ij_ kl"), 2, { worn: 0.8, room: 0.1 }), twice = join(cut(line, "a_ c<"), tape(line, deck()).slice(2, 4), line.slice(3, 9 / 2), rest(1)), short = twice.lasting(8);
-  for (const pace of [1, [1, 0.45]]) {
-    const made = of(line, { pace }), all = heard(made);
-    assert.ok(peak(all[0].subarray(-4800)) > 0.02 * peak(all[0]));
-    for (const from of [9001, Math.round(all[0].length * 0.6)]) { const some = heard(made, { from }); for (const side of [0, 1]) assert.equal(apart(all[side].subarray(from), some[side], 1e-6), 0, `pace ${pace}, from ${from}`); }
-  }
-  for (const x of [line, short, copies(line, 6)]) {
-    const made = of(x), text = written(made), back = await read(text);
-    assert.equal(differ(perform(made), perform(back)), "", text);
-    assert.ok(text.length < 6000, `${text.length} characters`);
-    assert.ok(view(perform(made)).lit.length > 0);
-  }
-});

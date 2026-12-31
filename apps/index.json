@@ -1,7 +1,0 @@
-[
-  { "id": "loopwright", "name": "Loopwright", "says": "somebody codes the track live: one line comes in, another is changed, a third is commented out" },
-  { "id": "ghost", "name": "Ghost Commit", "says": "the program rewrites itself while it plays: every change you hear is an edit you see" },
-  { "id": "tracker", "name": "Hexen Tracker", "says": "columns of code scroll through one bright row, every song written by hand" },
-  { "id": "slam", "name": "Slamscript", "says": "code as poster type: each hit throws its own line across the screen" },
-  { "id": "callstack", "name": "Call Stack", "says": "a song is a function that calls functions: one falls through them as they sound" }
-]

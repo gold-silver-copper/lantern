@@ -5,7 +5,7 @@ import * as MAKERS from "../players/index.js";
 import { echo, room, song, through } from "../music/index.js";
 import { join } from "../music/phrase.js";
 import { mark } from "../music/random.js";
-import { history } from "./commits.js";
+import { history, order } from "./commits.js";
 import { DRAWN, Voice, begin, placed, points, run } from "./kit.js";
 
 /** An instrument as its code names it, on the desk its genre has. */
@@ -52,7 +52,9 @@ export function genre(kind, programs, { master = {}, house = {} } = {}) {
   const play = (rand) => told(kind, story(rand.seed), { master, house });
   /** The same genre's desk under commits that somebody else has had his hand in: `{ title, commits }`. */
   const from = (what) => () => told(kind, what, { master, house });
-  return Object.assign(play, { story, from });
+  /** The number that comes after another: all programs once, no two alike together, and then all of them forked. */
+  const round = order(programs), next = (n) => { const many = programs.length, i = round.indexOf((n - 1) % many) + 1, fork = Math.floor((n - 1) / many) + (i === many ? 1 : 0); return fork * many + round[i % many] + 1; };
+  return Object.assign(play, { story, from, next, many: programs.length, programs });
 }
 
 /** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */

@@ -16,11 +16,11 @@ let ready = false, broken = null;
 const host = new Host((m) => {
   if (m.playing) playing(m.playing);
   else if (m.fault !== undefined) fault(m.fault, m.line);
-  else if (m.ended) { if (hand) again(); else go(at.genre, at.n + 1); }
+  else if (m.ended) { if (hand) again(); else go(at.genre, at.after ?? 1); }
 }, GENRES.map(path));
 
 /** Watched without a sound (`?mute=SECONDS`): the frame goes by the clock, from so many seconds in. */
-const mute = new URLSearchParams(location.search).get("mute"), clock = { from: 0 };
+const mute = new URLSearchParams(location.search).get("mute"), clock = { from: 0, still: null };
 async function watch(genre, n) {
   try { playing(await host.look(path(genre), host.files[path(genre)], `${genre}/${n}`)); } catch (e) { broken = e.message; $("why").textContent = broken; return; }
   $("run").hidden = true; clock.from = performance.now() - 1000 * Number(mute);
@@ -63,11 +63,11 @@ function log() {
 let turn = 0;
 async function go(genre, n, { keep = false } = {}) {
   const mine = ++turn;
-  let title, commits;
-  try { ({ title, commits } = (await import(`../songs/${genre}.js`)).default.story(`${genre}/${n}`)); } catch (e) { $("why").textContent = e.message; return; }
+  let title, commits, after;
+  try { const { default: song } = await import(`../songs/${genre}.js`); ({ title, commits } = song.story(`${genre}/${n}`)); after = song.next(n); } catch (e) { $("why").textContent = e.message; return; }
   if (mine !== turn) return;
   if (hand) leave();
-  Object.assign(at, { genre, n, title, commits, story: commits, next: null, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
+  Object.assign(at, { genre, n, after, title, commits, story: commits, next: null, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
   const look = LOOKS[genre.replace("-", " ")];
   root.style.setProperty("--weight", look.weight); root.style.setProperty("--loud", look.loud);
   paper.open(commits, look); paper.rests = null; paper.eye = undefined;
@@ -201,7 +201,7 @@ let last = 0;
 function draw(now) {
   requestAnimationFrame(draw);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  const frame = !at.score ? 0 : mute !== null ? (now - clock.from) * 48 : host.frame;
+  const frame = !at.score ? 0 : mute !== null ? clock.still ?? (now - clock.from) * 48 : host.frame;
   const seen = paper.draw({ frame, starts: at.starts, lit: at.heard?.at(frame) ?? [], score: at.score, trace: at.score && host.playing ? host.trace(frame) : null, dt });
   if (seen) follow(seen);
   // (Whoever takes his time has more of it.)
@@ -209,13 +209,13 @@ function draw(now) {
 }
 
 $("files").append(...GENRES.map((genre) => { const a = Object.assign(document.createElement("a"), { href: `#${genre}/1`, textContent: `${genre}.js` }); a.dataset.genre = genre; return a; }));
-$("run").onclick = sound; $("play").onclick = toggle; $("next").onclick = () => go(at.genre, at.n + 1);
+$("run").onclick = sound; $("play").onclick = toggle; $("next").onclick = () => go(at.genre, at.after ?? 1);
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target === typed || e.target === mine) return;
   if (e.key === " ") { e.preventDefault(); toggle(); }
   else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); if (at.shown + 1 < at.commits.length) seek(at.shown + 1); }
   else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); seek(Math.max(0, at.shown - 1)); }
-  else if (e.key === "n") go(at.genre, at.n + 1);
+  else if (e.key === "n") go(at.genre, at.after ?? 1);
   else if (e.key === "e") { e.preventDefault(); enter(); }
   else if (e.key === "Escape") release();
 });
@@ -223,6 +223,7 @@ const address = () => { const [, genre, n] = /^#([a-z-]+)(?:\/(\d+))?/.exec(loca
 addEventListener("hashchange", () => { const [genre, n] = address(); if (genre !== at.genre || n !== at.n) go(genre, n, { keep: true }); });
 new ResizeObserver(() => paper.fit()).observe($("code"));
 
+globalThis.ghost = { host, at, paper, seek, enter, release, typed: $("hand"), still: (seconds) => { clock.still = seconds * 48000; } };
 await go(...address(), { keep: true });
 requestAnimationFrame(draw);
 try { await host.start(); ready = true; go(at.genre, at.n, { keep: true }); } catch (e) { broken = e.message; $("why").textContent = e.message; }

@@ -1,18 +1,16 @@
 // What has to be true of every song and player, whatever it sounds like.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { q } from "../../music/time.js";
 import { chords, hits, inBars, join, notes, rest, stack, tape, through } from "../../music/phrase.js";
 import { perform, song } from "../../music/song.js";
 import { random } from "../../music/random.js";
-import { SONGS } from "../../songs/index.js";
 import { bass, clean, drums, epiano, gaida, guitar, lead, organ, pad, pluck, reese, strings, sub808, voice, wobble } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
 import { sources } from "../../studio/host.js";
 import { view } from "../../engine/view.js";
-import { ENDS, WRITTEN, of } from "../songs.js";
+import { WRITTEN, genre, of } from "../songs.js";
 
 const RATE = 48000;
 const played = (made, seconds, start = 0, score = perform(made)) => {
@@ -72,26 +70,17 @@ test("the same seed is the same song, and another is another", async () => {
   }
 });
 
-test("no two of thirty-six songs of a genre are alike, and all of each is there and lit where it was written", async () => {
+test("no two songs of a genre are alike, nor their forks, and all of each is there", async () => {
   for (const g of WRITTEN) {
     const all = new Map();
-    for (let n = 1; n <= 36; n++) {
+    for (let n = 1; n <= 2 * (await genre(g)).many; n++) {
       const s = perform(await of(g, n)), v = view(s), notes = JSON.stringify(s.events.map(({ f, n, p, midi, hit }) => [f, n, p, midi, hit]));
       assert.ok(!all.has(notes), `${g}: ${n} is ${all.get(notes)} again`);
       all.set(notes, n);
       for (const { f, n: long, midi } of s.events) assert.ok(Number.isInteger(f) && f >= 0 && long > 0 && f < s.frames && (midi === undefined || Number.isFinite(midi)), `${g} ${n}: a note of ${long} at ${f}`);
-      for (const [, , t, a, b] of v.lit) assert.ok(v.texts[t].slice(a, b).trim().length > 0, `${g} ${n}`);
       // (A page leaves out what it cannot bear: so nothing may be that.)
       assert.ok(v.notes.every((r) => r.slice(0, 5).every(Number.isFinite) && r[5].every((x) => x >= 0 && x <= 1)), `${g} ${n}: a note no page would draw`);
     }
-  }
-});
-
-test("a mood changes a song and not its number: it is written at both ends of all three", async () => {
-  for (const g of WRITTEN) for (const n of [1, 2, 3, 4]) {
-    const [usual, ...ends] = await Promise.all(["", ...ENDS].map((mood) => of(g, `${n}${mood}`))), [short, long] = ends.map((x) => perform(x));
-    assert.ok(ends.every((x) => x.seed === usual.seed), g);
-    assert.ok(short.sounding < long.sounding, `${g} ${n}: ${short.sounding / RATE} s at its shortest, ${long.sounding / RATE} at its longest`);
   }
 });
 
@@ -132,20 +121,16 @@ test("a wobble's mouth turns as often as it is asked", () => {
   }
 });
 
-test("every song that the menu names is there", () => {
-  assert.deepEqual(SONGS.map(({ file }) => file).filter((file) => !existsSync(new URL(`../../songs/${file}.js`, import.meta.url))), []);
-});
-
 test("the page has every file a song imports, and a song that is missing keeps nobody from the others", async () => {
-  const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8"), files = await sources(read);
+  const read = (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8"), songs = WRITTEN.map((file) => `songs/${file}.js`), files = await sources(songs, read);
   for (const file of WRITTEN) for (const [, path] of (await read(`songs/${file}.js`)).matchAll(/\bfrom\s*["']\.\.\/([^"']+)["']/g)) assert.ok(path in files, `${file} imports ${path}`);
-  const without = await sources((path) => { if (path === "songs/undertow.js") throw new Error("gone"); return read(path); });
-  assert.ok(!("songs/undertow.js" in without) && "songs/ember-court.js" in without && "engine/render.js" in without);
-  await assert.rejects(sources((path) => { if (path === "music/song.js") throw new Error("gone"); return read(path); }), /gone/);
+  const [gone, other] = songs, without = await sources(songs, (path) => { if (path === gone) throw new Error("gone"); return read(path); });
+  assert.ok(!(gone in without) && other in without && "engine/render.js" in without);
+  await assert.rejects(sources(songs, (path) => { if (path === "music/song.js") throw new Error("gone"); return read(path); }), /gone/);
 });
 
 test("no file needs itself by way of others: the page makes each from those it needs, and would never begin", async () => {
-  const files = await sources((path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8")), done = new Set();
+  const files = await sources(WRITTEN.map((file) => `songs/${file}.js`), (path) => readFile(new URL(`../../${path}`, import.meta.url), "utf8")), done = new Set();
   const made = (path, way = []) => {
     assert.ok(!way.includes(path), [...way, path].join(" needs "));
     if (done.has(path)) return;
@@ -233,7 +218,7 @@ test("a note held where one goes to is heard at once, and the next goes on from 
 test("every player can play what its songs ask of it", async () => {
   const L = new Float32Array(128), R = new Float32Array(128);
   const wrong = [];
-  for (const file of WRITTEN) for (const n of [...Array.from({ length: 24 }, (_, i) => i + 1), ...ENDS.map((mood) => `1${mood}`)]) {
+  for (const file of WRITTEN) for (let n = 1; n <= (await genre(file)).many; n++) {
     const made = await of(file, n), score = perform(made);
     score.players.forEach((name, p) => {
       // One of each thing it is ever asked for; of a tape, what is on it, and of a copy what is on the tape it is made from.

@@ -1,24 +1,11 @@
-// node test/preview.js [SONG [HOW-FAR]]: the picture that stands beside a link to lantern, 1200 by 630: its name over the landscape of a song, lit as far
-// as it would have been heard (0 to 1). It is left in out/preview.png; the one that is shown is preview.png.
+// node test/preview.js [SONG [SECONDS]]: the picture that stands beside a link, 1200 by 630: the page itself, so many seconds into a song. It is left in
+// out/preview.png; the one that is shown is preview.png.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { crc32, deflateSync } from "node:zlib";
-import { view } from "../engine/view.js";
+import { serve } from "../serve.js";
 import { firefox } from "./firefox.js";
-import { of } from "./songs.js";
-import { perform } from "../music/song.js";
-import { look } from "../studio/land.js";
 
-const [WIDTH, HEIGHT] = [1200, 630], COLOURS = 256, [SONG = "undertow/1", FAR = "0.62"] = process.argv.slice(2);
-
-/** The page the picture is taken of, in pixels of which each is two dots. */
-const PAGE = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/style.css"><style>
-  body { display: block; height: 315px; overflow: hidden; transition: none; position: relative; }
-  canvas { position: absolute; inset: 0; width: 600px; height: 315px; }
-  h1 { position: absolute; left: 24px; top: 14px; font-size: 64px; } p { position: absolute; left: 27px; top: 86px; font-size: 19px; color: var(--ink); text-shadow: 0 0 1rem var(--ground); }
-</style><canvas></canvas><h1>lantern</h1><p>Endless songs, written and played by mathematics.</p>
-<script type="module">import { Land } from "/studio/land.js"; globalThis.Land = Land;</script>`;
+const [WIDTH, HEIGHT] = [1200, 630], COLOURS = 256, [SONG = "breakcore/1", SECONDS = "14.2"] = process.argv.slice(2);
 
 /** A picture of few colours as a PNG: the commonest there are, and for each other the nearest of those. */
 function png(rgba) {
@@ -34,29 +21,14 @@ function png(rgba) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("PLTE", Buffer.from(palette.flat())), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
 }
 
-const [genre, number] = SONG.split("/"), score = view(perform(await of(genre, number))), { ground, glow, inks } = look(genre);
-
-const server = createServer(async ({ url }, response) => {
-  if (url === "/") { response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(PAGE); return; }
-  if (!/^\/(style\.css|studio\/\w+\.js)$/.test(url)) { response.writeHead(404).end(); return; }
-  response.writeHead(200, { "content-type": url.endsWith(".css") ? "text/css" : "text/javascript" }).end(await readFile(new URL(`..${url}`, import.meta.url)));
-});
-await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const f = await firefox();
+const server = await serve(0), f = await firefox();
 try {
-  await f.viewport(WIDTH / 2, HEIGHT / 2, 2);
+  await f.viewport(WIDTH, HEIGHT, 1);
   mkdirSync("out", { recursive: true });
-  await f.go(`http://127.0.0.1:${server.address().port}/`);
-  await f.run(async (score, name, far, colours) => {
-    for (let i = 0; i < 200 && !globalThis.Land; i++) await new Promise((r) => setTimeout(r, 50));
-    await document.fonts.ready;
-    for (const [name, x] of Object.entries(colours)) document.documentElement.style.setProperty(name, x);
-    const land = new Land(document.querySelector("canvas"));
-    land.open(score, name);
-    await new Promise(requestAnimationFrame);
-    land.draw(far * score.at.at(-1), true);
-    await new Promise(requestAnimationFrame);
-  }, { at: score.at, notes: score.notes, sections: score.sections }, genre, Number(FAR), { "--ground": ground, "--glow": glow, "--hot": inks[0] });
+  await f.go(`http://localhost:${server.address().port}/?mute=0#${SONG}`);
+  for (let i = 0; i < 300 && !await f.run(() => !!globalThis.ghost?.at.score); i++) await new Promise((r) => setTimeout(r, 100));
+  // (It is let run up to that place, so that all is where it would be.)
+  await f.run(async (seconds) => { globalThis.ghost.still(seconds - 2); for (let i = 0; i <= 40; i++) { globalThis.ghost.still(seconds - 2 + i / 20); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } }, Number(SECONDS));
   const seen = await f.run(async (shot, width, height) => {
     const picture = new Image();
     picture.src = `data:image/png;base64,${shot}`;
@@ -66,11 +38,11 @@ try {
     const { data } = pen.getImageData(0, 0, width, height);
     let text = "";
     for (let i = 0; i < data.length; i += 30000) text += String.fromCharCode(...data.subarray(i, i + 30000));
-    return { data: btoa(text), size: `${picture.width} by ${picture.height}` };
+    return btoa(text);
   }, await f.shot(), WIDTH, HEIGHT);
-  const file = png(Buffer.from(seen.data, "base64"));
+  const file = png(Buffer.from(seen, "base64"));
   writeFileSync("out/preview.png", file);
-  console.log(`${SONG}, ${score.title}, ${FAR} of the way, taken at ${seen.size}; ${(file.length / 1024).toFixed(0)} KB`);
+  console.log(`${SONG}, ${SECONDS} s in; ${(file.length / 1024).toFixed(0)} KB`);
   // (Who shows a link will not wait for more.)
   if (file.length > 300 * 1024) process.exitCode = 1;
 } catch (e) { console.log(e.stack, f.log.slice(-5).join("\n")); process.exitCode = 1; }

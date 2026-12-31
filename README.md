@@ -1,51 +1,42 @@
-# lantern
+# Ghost Commit
 
-Endless songs, written in JavaScript and played by it, while you listen. Every sound is worked out as it is
-needed: there is no recording in any song. There is nothing to install and nothing is built.
+A song is a JavaScript file, and a ghost edits it while it plays. Every change you hear is a commit you see. Every sound is worked out as it is
+needed: there is no recording in it. There is nothing to install and nothing is built.
 
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
-Nine kinds of music, a file each in `songs/`: undertow, black metal, ember court, breakcore, witch house, trap, thall,
-rain engine and vigil. Each writes a song for every number, and for the mood one sets: darker, longer, wilder. The address
-says all of it: `#undertow/5~d80l20w50` is song 5, dark and short. `sounds`, the last in the menu, is no music: it has
-every sound there is, one at a time and by its name.
+Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, breakcore. `#trap/3` is the third song of trap; after the last the
+same come round again, forked.
 
-## The page
+**Take the keyboard.** Click into the code, or press `e`: the ghost lifts his hands and waits. What you type is heard from the next bar. A slip is told
+in one line and the music goes on. `git commit -m` is yours too (Ctrl+Enter). Escape gives the file back, and he goes on where he was. Space plays,
+the arrows go from commit to commit, `n` is another song.
 
-A song lies there whole, as a landscape: as high as it is pitched, as long as it lasts, what breathes as wide as its
-breath, and what has been heard is lit. Click anywhere to go there; the marks below are its signposts. Space plays,
-`n` is another song, the arrows go eight bars, `c` opens the text.
+## A song
 
-`This song` is the song of that number written out as a file of its own: change it and you hear it from the next
-bar. `What writes it` is the program behind all of them. What sounds is lit where it is written.
+What is on the screen is what runs:
 
-## Writing
+    const bpm = 142
+    const key = "f minor"
 
-A song is a few long arcs over one another. Nobody waits for a scene to begin:
+    const ask = (end = 3) =>
+      [[5, 3/2], [6, 1/2], [5, 1], [end, 1]]     // [degree of the key, beats]
 
-    const way = chords`i VI | iv v7`;                    // the bar shared among its chords
-    const tune = notes`5:3 4:1 | 3:2 1:2`;               // degrees and beats; bars are checked
-    const feet = hits({ kick: "x---x---" });             // a sixteenth a character
+    const hook = bell("dark")
+      .play(ask(), ask(8))                       // one after another, round and round
+      .filter(t => 0.5 + t / 2)                  // t from 0 to 1 for as long as it stands there
 
-    export default (rand, mood) => song({ title: "tide", bpm: rand.int(80, 96), key: "d dorian",
-      players: { low: wobble("deep"), tune: cello({ hall: -9 }), feet: drums("dub") },
-      desk: { hall: room({ seconds: shade(mood.dark, 2, 6) }) },          // rooms and echoes of its own
-    }, () => sail({
-      bars: 97, over: way, heat: [[0, 0.2], [40, 0.9], [97, 0.3]],
-      lanes: {                                                            // from a bar to a bar, or between two
-        low: arc(0, 97, (beats) => notes(`1:${beats}`).curve({ rate: [1 / 8, 4, 1 / 8], open: [-0.8, 0.6, -0.8] })),
-        tune: [arc(9.5, 41, tune), arc(52, 90, tune.mirror(3))], feet: arc(21, 88, feet),
-      },
-      moves: { tune: { hall: [[0, -20], [60, -6]] } }, sweeps: { low: [[0, 0.2], [70, 1]] },
-      marks: [[0, "far off"], [40, "it is here"], [88, "and gone"]],
-    }));
+    const beat = drums("tight")
+      .kick([0, 10])
+      .hat((n, bar) => n % 2 === 0)              // n the sixteenth: true, false, or how hard
 
-A line goes round until its arc is over; edits give new lines (`tune.up(2).late(1 / 2).fast(2)`). `riff` writes the
-frets of the lowest string; any player's line can be a `tape`, and `cut(tape, "ab cd a2b g8/_")` cuts it, an eighth a
-letter. Arcs are in `music/arc.js`, notation and curves in `music/phrase.js`, keys and tunings (quarter tones,
-meantone) in `music/song.js`, the desk in `music/desk.js`. `songs/undertow.js` is a good one to read. A player of your own is
-`player(({ rate, bpm }) => ({ note(event), run(L, R, from, to) }), strip)`.
+A program in `songs/` is its first text and its commits, each a piece of text for another:
+
+    { bars: 4, why: "she was not asking", change: [["ask(8)", "ask(10)"]] }
+
+A line that a commit leaves alone goes on through it. The kit is in `ghost/kit.js`: every player by its name, `chord up slice roll rest hush room echo`, and
+what may stand behind a note's beats: `hard slide mute sharp flat bend shake soft say pick`. All else is JavaScript.
 
 ## The players
 
@@ -72,27 +63,21 @@ in the player's file says what its numbers rest on.
 
     page ── sandboxed frame ── a worker for each version ──(its own port)── worklet
 
-- A song runs in a frame without an origin that may not use the network, and in
-  it in a worker that can be ended. What it sends out is checked.
-- The worker renders six seconds ahead and sends them straight to the sound
-  card's thread, so a page that is stuck does not stop the music.
-- An edit or another mood is a new worker. It takes over on a bar once it has sound in hand; one
-  that fails or never answers is ended, and the version before goes on.
-- What is heard, what is saved as WAV and what the tests measure come out of one
-  `Renderer`.
+- A program runs in a frame without an origin that may not use the network, and in it in a worker that can be ended. What it sends out is checked. The page
+  itself runs nothing of it: it only shows the text.
+- Before a text is run a tokenizer puts marks into it (`ghost/tokens.js`): so the page knows which note, which call and which input one hears just now. They
+  change nothing of what is computed, and a text that cannot be marked is run without.
+- The worker renders six seconds ahead and sends them straight to the sound card's thread, so a page that is stuck does not stop the music.
+- An edit is a new worker. It takes over on a bar once it has sound in hand; one that fails or never answers is ended, and the version before goes on.
 
-The same number and mood are the same score everywhere. The samples are the same within
-one browser; `Math.sin` and its kin may differ between two.
+The same number is the same score everywhere. The samples are the same within one browser; `Math.sin` and its kin may differ between two.
 
 ## Checking
 
-    npm test                         # what has to be true of every song and player
-    node test/whole.js trap 1 36 d0l0w0  # songs played to their end, here at one end of their moods
-    node test/written.js 1-36 trap   # songs written out as text are the same songs
-    npm run like bowed               # how near an instrument is to recordings of real ones
+    npm test                         # what has to be true of every program and player
+    node test/app.js trap 1 8        # songs played to their end: how loud each commit is
     npm run test:browser             # the page in a Firefox without a window
+    npm run like bowed               # how near an instrument is to recordings of real ones
     npm run bench                    # work for each second of music, in Node
     npm run render trap 3            # out/trap-3.wav
-    node test/preview.js             # the picture beside a link, drawn anew into out/preview.png
-
-`bench.html` measures the device it is opened on.
+    node test/preview.js             # the picture beside a link, into out/preview.png

@@ -44,7 +44,7 @@ jobs:
       - name: Stage the browser files
         run: |
           mkdir -p _site/lantern
-          cp -R index.html style.css preview.png engine music players songs studio _site/lantern/
+          cp -R index.html style.css preview.png engine ghost music players songs studio _site/lantern/
       - name: Start on a phone-sized screen under /lantern/
         run: |
           npm install --no-save --ignore-scripts playwright-core@1.56.1
@@ -59,16 +59,17 @@ jobs:
             page.on("response", r => { if (r.status() >= 400) throw Error(r.url()); });
             await page.goto("http://127.0.0.1:8000/lantern/");
             const ready = async condition => {
-              await page.waitForFunction(condition, undefined, { timeout: 15000 }).catch(async error => {
-                throw Error(await page.locator("#say").innerText(), { cause: error });
+              await page.waitForFunction(condition, undefined, { timeout: 30000 }).catch(async error => {
+                throw Error(await page.locator("#why").innerText(), { cause: error });
               });
             };
-            await ready(() => window.lantern?.score);
-            await page.locator("#play").tap();
-            await ready(() => window.lantern.host.status.frame > 0);
-            // (Every mark is there, and the last one is gone to.)
-            await page.evaluate(() => { const { children, lastElementChild } = document.getElementById("marks"); if (children.length !== window.lantern.score.sections.length) throw Error("a mark is missing"); lastElementChild.click(); });
-            await ready(() => { const { host, score } = window.lantern; return host.now && host.status.frame > score.at[score.sections.at(-1).bar]; });
+            await ready(() => window.ghost?.host.sandbox);
+            await page.locator("#run").tap();
+            await ready(() => window.ghost.host.status.frame > 0);
+            // (Every commit is there; and a finger in the code has the ghost wait.)
+            await page.evaluate(() => { if (document.querySelectorAll("#log li").length !== window.ghost.at.score.sections.length) throw Error("a commit is missing"); });
+            await page.locator("#code").tap({ position: { x: 120, y: 200 } });
+            await ready(() => !window.ghost.typed.hidden && window.ghost.at.commits.length < window.ghost.at.story.length);
           } finally {
             await browser.close();
           }

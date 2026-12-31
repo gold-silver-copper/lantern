@@ -3,12 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, hits, notes, rest, song, through } from "../../music/index.js";
 import { perform } from "../../music/song.js";
-import { written } from "../../music/written.js";
 import { Renderer } from "../../engine/render.js";
 import { view } from "../../engine/view.js";
 import { drums, organ, wobble } from "../../players/index.js";
 import { asks } from "../../players/dsp.js";
-import { differ, read } from "../written.js";
 
 const RATE = 48000, BEAT = RATE / 2;
 const of = (players, sections, more = {}) => song({ bpm: 120, key: "e minor", players, seed: 5, ...more }, function* () { yield* sections; });
@@ -128,10 +126,3 @@ test("it is lit as long as it sounds, from each section on that it is held into"
   for (const [f, n] of score.lit) assert.ok(Math.abs(f + n - end) < 2);
 });
 
-test("written out and read again it is the same song, and runs on", async () => {
-  const low = breath(), d = through(hits({ kick: "X----", rim: "--x--" })), over = through(chords`i | iv | v`);
-  const made = of({ low: wobble("deep", { into: "yoi" }), x: organ("flute"), d: drums() }, [{ bars: 8, low, over, x: over }, { bars: 5, low, d, over, heat: 1 }, { bars: 1 }, { bars: 7, low, d, x: rest(4) }]);
-  const text = written(made);
-  assert.match(text, /const low = through\(notes`1:80`/);
-  assert.equal(differ(perform(made), perform(await read(text))), "", text);
-});

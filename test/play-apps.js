@@ -1,5 +1,5 @@
-// node test/play-apps.js [APP ...]: the apps in a real Firefox, PLAYED, as by a hand: real clicks and real keys. Needs a sound card, or one that is none:
-//   sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink && node test/play-apps.js slam
+// node test/play-apps.js: the page in a real Firefox, PLAYED, as by a hand: real clicks and real keys. Needs a sound card, or one that is none:
+//   sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink && node test/play-apps.js
 // For each genre an app has a song file of: song 1 is opened, played, gone to its first drop by the app's own timeline, and left alone for eight seconds: what sound was
 // missing, how often the page drew, how long it was stuck. Then the next song, another genre, pause, and the space bar. Pictures: out/play/APP/GENRE.png and APP/phone.png.
 // (How often it draws is that of a machine without a graphics card: it is told, and a fault only where it is very little.)
@@ -13,11 +13,7 @@ const RATE = 48000, SECONDS = 8, GENRES = ["trap", "witch-house", "dubstep", "bl
 const PATIENCE = 40, FEWEST = 24, STUCK = 250;
 /** Where each has its controls. `to`: how one goes to the `i`th place of its timeline; `all`: all of those; `slider`: it has one by the bar instead. */
 const APPS = {
-  loopwright: { genres: "#genres", all: "#steps button", ready: () => !!document.querySelector("#title b") },
   ghost: { genres: "#files", all: "#log button", ready: () => !!document.querySelector("#title").textContent, places: async (song, seed) => song.story(seed).commits.map((c) => c.bar) },
-  tracker: { genres: "#genres", all: "#order button", ready: () => !!document.querySelector("#title").textContent },
-  slam: { genres: "nav", slider: "#seek", ready: () => !document.querySelector("#play").disabled },
-  callstack: { genres: "nav", all: "ol button", ready: () => !!document.querySelector("#title").textContent },
 };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,7 +49,7 @@ const watch = () => {
 
 /** One app, all of it. */
 async function played(id) {
-  const app = APPS[id], own = readdirSync(new URL(`../apps/${id}/songs/`, import.meta.url)), genres = GENRES.filter((g) => own.includes(`${g}.js`)), out = `out/play/${id}`;
+  const app = APPS[id], own = readdirSync(new URL("../songs/", import.meta.url)), genres = GENRES.filter((g) => own.includes(`${g}.js`)), out = `out/play/${id}`;
   const missing = GENRES.filter((g) => !genres.includes(g));
   console.log(`\n== ${id}: ${genres.join(", ") || "no song"}${missing.length ? `; not there yet: ${missing.join(", ")}` : ""}`);
   const f = await firefox();
@@ -106,11 +102,11 @@ async function played(id) {
       const complaints = f.log.length;
       try {
         // What the song is, reckoned here: where its first drop lies, and in which place of the timeline.
-        const { default: song } = await import(`../apps/${id}/songs/${genre}.js`), { sections, at } = perform(write(song, where));
+        const { default: song } = await import(`../songs/${genre}.js`), { sections, at } = perform(write(song, where));
         const drop = sections.findIndex((s, i) => i && s.heat >= 0.95), i = drop < 0 ? sections.indexOf(sections.reduce((a, b) => (b.heat > a.heat ? b : a))) : drop, { bar, bars, name } = sections[i];
 
         await f.viewport(1280, 800);
-        await f.go(`${site}apps/${id}/?${k}#${where}`);
+        await f.go(`${site}?${k}#${where}`);
         const enabled = async () => { for (let n = 0; n < 250; n++) { if (await f.run(() => { const p = document.getElementById("play"); return !!p && !p.disabled; })) return true; await wait(80); } return false; };
         const ready = async () => { for (let n = 0; n < 250; n++) { if (await f.run(app.ready)) return true; await wait(80); } return false; };
         if (!check("its play control is there", await enabled())) continue;

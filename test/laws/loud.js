@@ -11,9 +11,9 @@ function ear() {
   return (both) => -0.691 + 10 * Math.log10(both.reduce((sum, x, side) => { const y = Float64Array.from(x); pass(sides[side], y, y.length); return sum + y.reduce((s, v) => s + v * v, 0) / y.length; }, 0) + 1e-12);
 }
 /** Between what the loudest section lies (LUFS), how far it stands over the quietest at least (dB), and under what a section is silence. */
-const [LEAST, MOST, OVER, SILENCE] = [-13, -7.5, 2.5, -50];
+const [LEAST, MOST, OVER, SILENCE] = [-11, -7.5, 5, -50];
 
-/** Throws what is wrong with it. `n` is a number, or one with a mood. */
+/** Throws what is wrong with it. `n` is its number. */
 export async function work([genre, n]) {
   const made = await of(genre, n), score = perform(made), player = new Renderer(score, made), hears = ear(), levels = [];
   const wrong = (what) => { throw new Error(`${genre} ${n}: ${what} (${levels.map(([name, x]) => `${name || "·"} ${x.toFixed(1)}`).join(", ")})`); };
@@ -23,7 +23,6 @@ export async function work([genre, n]) {
     for (const x of both) { const i = x.findIndex((v) => !(Math.abs(v) <= 1)); if (i >= 0) wrong(`at ${((from + i) / RATE).toFixed(2)} s a sample of ${x[i]}`); }
     return both;
   };
-  // (By what is heard and not by its heat: that is the mean of a curve.)
   for (const s of score.sections) levels.push([s.name, hears(play(s.n))]);
   while (!player.over) play(RATE);
   const heard = levels.map(([, x]) => x).filter((x) => x > SILENCE), [low, high] = [Math.min(...heard), Math.max(...heard)];

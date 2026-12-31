@@ -5,9 +5,7 @@ import { Renderer } from "../../engine/render.js";
 import { perform, song } from "../../music/song.js";
 import { hits, join, notes, rest, stack, tape } from "../../music/phrase.js";
 import { echo, room } from "../../music/desk.js";
-import { written } from "../../music/written.js";
 import { Dub } from "../../engine/desk.js";
-import { differ, read } from "../written.js";
 import { Clock, Poly, player } from "../../players/dsp.js";
 import { reese, wobble } from "../../players/bass.js";
 import { cello, choir, drums, sweeps } from "../../players/index.js";
@@ -287,17 +285,3 @@ test("gone to in the middle of a move it is where it would be", () => {
   }
 });
 
-test("a song with a desk is written out, and read again it is the same", async () => {
-  const made = on({ tune: cello({ hall: -9, room: -60 }), beat: { ...drums("break"), closet: -4 } }, [
-    { bars: 2, tune: notes`5:3 4:1 | 3:4`, beat: hits({ snare: "----X---" }), move: { tune: { level: [-12, 0], dub: [-40, -6] }, dub: { again: [0.4, 0.9], hall: -20 }, hall: { level: -3 } } },
-    { bars: 1, pace: [1, 0.8], tune: notes`1:4`, move: { dub: { level: -60 } } },
-  ], { desk: { hall: room({ seconds: 5 }), dub: echo({ beats: 3 / 4, again: 0.6, into: "hall" }), closet: room({ seconds: 0.3, size: 0.25, into: { hall: -20 } }), plain: echo() }, master: { loud: 1 } });
-  const text = written(made), back = await read(text);
-  assert.equal(differ(perform(made), perform(back)), "", text);
-  const [a, b] = [made, back].map((x) => bare(x)[0]);
-  assert.ok(peak(a.map((y, i) => y - b[i])) === 0, text);
-  // Today's desk can be moved too, and is written with nothing more.
-  const old = on({ tune: cello({ echo: -12 }) }, [{ bars: 1, tune: join(notes`1:1`, rest(3)), move: { tune: { room: [-60, -6] }, echo: { again: [0.4, 1.1] } } }]);
-  assert.equal(differ(perform(old), perform(await read(written(old)))), "");
-  assert.ok(peak(bare(old)[0]) > 0.01);
-});

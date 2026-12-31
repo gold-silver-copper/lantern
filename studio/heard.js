@@ -1,11 +1,10 @@
 // What of a song's text sounds at a frame: the one thing every page that shows code has to know.
 //
-//   const heard = new Heard(score);            // the score a Host tells of: { written } or { playing }
+//   const heard = new Heard(score);            // the score a Host tells of: { playing }
 //   for (const s of heard.at(host.frame)) …    // each frame: all that sounds, or has just
 //
-// `score.texts[s.t]` is the literal it is written in (what stands between the backticks or quotes of `notes`, `hits`, `chords`, a riff or a cut), and `s.a` to
-// `s.b` are the very characters in it. Where that literal stands in a file: `file.indexOf(score.texts[s.t])`. A song whose notes are made by functions has no
-// characters of its own; written out by `host.write(path, code, seed)` it has them all, and plays the same.
+// `score.texts[s.t]` is what it is written in and `s.a` to `s.b` the characters there; of a program that is run, `s.a` is the number of the sound,
+// and what that lights stands in `score.light` (ghost/song.js).
 
 /** Frames a stroke counts as sounding at least. */
 const LEAST = 3000;
