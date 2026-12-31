@@ -28,19 +28,28 @@ export class Land {
   }
   /** Where a frame is across, and a key from above. */
   x(f, w) { return (f / this.long) * w; }
-  y(midi, h) { const top = h * 0.14, floor = h * 0.8; return floor - ((midi - this.low) / (this.high - this.low)) * (floor - top); }
+  y(midi, h) { const top = h * 0.27, floor = h * 0.74; return floor - ((midi - this.low) / (this.high - this.low)) * (floor - top); }
 
   /** One note as a stroke of light. */
-  note(pen, [f, n, p, midi, vel], w, h, k) {
+  note(pen, [f, n, p, midi, vel, wide = []], w, h, k, whole = n) {
     const x = this.x(f, w), long = Math.max(1.2 * k, this.x(n, w));
     pen.fillStyle = this.look.inks[p % this.look.inks.length];
     if (midi < 0) {
-      const row = this.struck.indexOf(p), y = h * (0.85 + (0.1 * (row + 0.5)) / Math.max(1, this.struck.length));
+      const row = this.struck.indexOf(p), y = h * (0.8 + (0.08 * (row + 0.5)) / Math.max(1, this.struck.length));
       const high = (3 + 11 * vel) * k;
       pen.fillRect(x, y - high / 2, Math.max(k, 0.0006 * w), high);
       return;
     }
     const thick = (1.2 + 3.4 * vel) * k, y = this.y(Math.min(this.high, Math.max(this.low, midi)), h);
+    if (wide.length > 1 && long > 6 * k) {
+      // One that breathes is as wide as its mouth.
+      const step = this.x(whole, w) / wide.length, many = Math.max(2, Math.min(wide.length, Math.ceil((wide.length * n) / whole))), most = h * 0.075;
+      pen.beginPath(); pen.moveTo(x, y);
+      for (let i = 0; i < many; i++) pen.lineTo(x + (i + 0.5) * step, y - wide[i] * most);
+      for (let i = many - 1; i >= 0; i--) pen.lineTo(x + (i + 0.5) * step, y + wide[i] * most);
+      pen.closePath(); pen.fill();
+      return;
+    }
     pen.beginPath(); pen.roundRect(x, y - thick / 2, long, thick, thick / 2); pen.fill();
   }
 
@@ -52,12 +61,12 @@ export class Land {
       const at = (s) => [this.x(score.at[s.bar], w), this.x(score.at[Math.min(score.at.length - 1, s.bar + s.bars)], w), h * (0.8 - 0.52 * s.heat)];
       const sky = pen.createLinearGradient(0, h * 0.2, 0, h);
       sky.addColorStop(0, glow); sky.addColorStop(1, "transparent");
-      pen.fillStyle = sky; pen.globalAlpha = light ? 0.5 : 0.2;
+      pen.fillStyle = sky; pen.globalAlpha = light ? 0.75 : 0.34;
       pen.beginPath(); pen.moveTo(0, h);
       let last = null;
       for (const s of score.sections) { const [a, b, y] = at(s), mid = (a + b) / 2; if (last) pen.bezierCurveTo((last[0] + mid) / 2, last[1], (last[0] + mid) / 2, y, mid, y); else { pen.lineTo(0, y); pen.lineTo(mid, y); } last = [mid, y]; }
       pen.lineTo(w, last?.[1] ?? h); pen.lineTo(w, h); pen.fill();
-      for (const r of this.byStart) { pen.globalAlpha = (light ? 0.85 : 0.26) * (0.35 + 0.65 * r[4]); this.note(pen, r, w, h, k); }
+      for (const r of this.byStart) { pen.globalAlpha = (light ? 0.9 : 0.38) * (0.35 + 0.65 * r[4]); this.note(pen, r, w, h, k); }
       return c;
     };
     this.dim = layer(false); this.lit = layer(true);
@@ -82,12 +91,12 @@ export class Land {
       const r = this.byStart[i], over = frame - r[0] - r[1];
       if (over > GOING) continue;
       const age = frame - r[0], light = over <= 0 ? 0.55 + 0.45 * Math.exp(-age / 9000) : 0.55 * (1 - over / GOING) ** 2;
-      const ink = this.look.inks[r[2] % this.look.inks.length], y = r[3] < 0 ? h * (0.85 + (0.1 * (this.struck.indexOf(r[2]) + 0.5)) / Math.max(1, this.struck.length)) : this.y(Math.min(this.high, Math.max(this.low, r[3])), h);
+      const ink = this.look.inks[r[2] % this.look.inks.length], y = r[3] < 0 ? h * (0.8 + (0.08 * (this.struck.indexOf(r[2]) + 0.5)) / Math.max(1, this.struck.length)) : this.y(Math.min(this.high, Math.max(this.low, r[3])), h);
       const size = (r[3] < 0 ? 16 : 34) * k * (0.5 + r[4]) * (this.calm.matches ? 0.8 : 0.8 + 0.5 * Math.exp(-age / 5000));
       const halo = pen.createRadialGradient(x, y, 0, x, y, size);
       halo.addColorStop(0, ink); halo.addColorStop(1, "transparent");
       pen.globalAlpha = 0.7 * light; pen.fillStyle = halo; pen.fillRect(x - size, y - size, 2 * size, 2 * size);
-      if (r[3] >= 0) { pen.globalAlpha = light; this.note(pen, [r[0], Math.min(r[1], age), r[2], r[3], Math.min(1, r[4] + 0.4)], w, h, k); }
+      if (r[3] >= 0) { pen.globalAlpha = light; this.note(pen, [r[0], Math.min(r[1], age), r[2], r[3], Math.min(1, r[4] + 0.4), r[5]], w, h, k, r[1]); }
     }
     pen.globalCompositeOperation = "source-over";
     pen.globalAlpha = playing ? 0.75 : 0.4; pen.fillStyle = "#fff"; pen.fillRect(x - 0.5 * k, h * 0.08, k, h * 0.88);

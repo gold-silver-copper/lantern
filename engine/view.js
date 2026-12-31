@@ -4,6 +4,19 @@
 
 import { Clock } from "../players/dsp.js";
 
+/** How wide a held note is, from 0 to 1, four times a beat: how far it is open, and the turns of its mouth. Nothing, for one that only stands there. */
+function breathing({ how, wob }, beats) {
+  if (beats < 6 || !(how?.rate || how?.open || how?.force || how?.bright || wob)) return [];
+  const at = (g, x, none) => { if (!g) return none; const u = (g.from + (g.to - g.from) * x) * (g.points.length - 1), i = Math.min(g.points.length - 1, Math.floor(u)); return g.points[i] + ((g.points[i + 1] ?? g.points[i]) - g.points[i]) * (u - i); };
+  const many = Math.min(1600, Math.ceil(beats * 4));
+  let turn = 0;
+  return Array.from({ length: many }, (_, i) => {
+    const x = i / many, rate = at(how?.rate, x, wob ?? 0), wide = 0.5 + 0.45 * at(how?.open ?? how?.force ?? how?.bright, x, 0);
+    turn += (rate * beats) / many;
+    return Math.round(100 * Math.max(0.05, wide * (!rate ? 1 : rate > 1.6 ? (i % 2 ? 1 : 0.45) : 0.62 - 0.38 * Math.cos(2 * Math.PI * turn)))) / 100;
+  });
+}
+
 export function view(score) {
   const texts = [], by = [];
   const known = new Map();
@@ -49,8 +62,8 @@ export function view(score) {
   return {
     title: score.title, kind: score.kind, bpm: score.bpm, key: score.key, at: score.at,
     frames: score.frames, players: score.players, texts, by, lit,
-    // The landscape: frame, frames, player, key (none: a stroke), how hard.
-    notes: score.events.map((e) => [e.f, e.n, e.p, e.midi ?? -1, e.vel]),
+    // The landscape: frame, frames, player, key (none: a stroke), how hard, and for one that breathes how wide it is on its way.
+    notes: score.events.map((e) => [e.f, e.n, e.p, e.midi ?? -1, e.vel, breathing(e, e.n / perBeat)]),
     tapes: [...new Set(score.events.filter((e) => e.tape).map((e) => e.p))],
     sections: score.sections.map(({ name, bar, bars, meter, heat }) => ({ name, bar, bars, heat, ...(meter && { meter }) })),
   };
