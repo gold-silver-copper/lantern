@@ -106,7 +106,7 @@ class Throat {
   constructor(rate, w, k) {
     this.w = w; this.k = k; this.over = 2 * rate;
     this.cut = [new Svf(this.over), new Svf(this.over)];
-    this.half = new Half();
+    this.half = new Half(); this.clipped = new Half(); this.before = 0;
     this.vowel = [new Svf(rate), new Svf(rate)]; this.shut = [new Svf(rate), new Svf(rate)];
     this.chest = new Svf(rate, 600, 0.6); this.floor = new Svf(rate, 105);
     this.p = 0.13 * k; this.q = 0.37 + 0.2 * k; this.r = 0.71 - 0.3 * k; this.m = 0; this.back = 0;
@@ -147,8 +147,9 @@ class Throat {
     // The throat comes after what tears it, or it says nothing.
     this.vowel[0].run(v); this.vowel[1].run(v);
     v = v * (1 - 0.35 * Math.min(1, this.talk)) + (this.vowel[0].band * 0.32 + this.vowel[1].band * 0.3) * this.talk;
-    v = soft(this.shut[1].run(this.shut[0].run(v)) * 1.1 * this.loud);
-    this.floor.run(v);
+    const peak = this.shut[1].run(this.shut[0].run(v)) * 1.1 * this.loud;
+    this.floor.run(this.clipped.run(soft((this.before + peak) * 0.5), soft(peak)));
+    this.before = peak;
     return this.floor.high;
   }
 }
