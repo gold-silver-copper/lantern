@@ -1,7 +1,7 @@
 // A monster in a cathedral: the kick sucks the hiss and the hum out of the walls.
 // A throat under the floor answers a screwed voice; on three the snare comes back twice.
 // Just before the drop the noise goes dead, then everything does.
-import { hits, join, notes, q, readKey, rest, song, soundsAt, stack, tape } from "../music/index.js";
+import { echo, room, hits, join, notes, q, readKey, rest, song, soundsAt, stack, tape } from "../music/index.js";
 import { notUnder, SPEECH, word } from "../music/dubstep.js";
 import { ground, omen } from "../music/old.js";
 import { onto } from "../music/phrase.js";
@@ -130,12 +130,30 @@ function answer(c, key, way, tune, say) {
 // A blank recording at half speed. The hiss itself, unlike a drum, gives way to the kick.
 const dust = tape(rest(4), "break", { bpm: 272, worn: 1, room: 0 }).crush(12);
 
+// The cathedral darkens with the hum. The echo counts either with the feet or the hands.
+function walls({ mouth, dark }) {
+  const beats = { growl: 4 / 3, grind: 3 / 4, bark: 2 / 3, tear: 1 / 2, talk: 1 }[mouth];
+  return {
+    room: room({ seconds: 8, dark: 0.9 - dark.open / 1000, size: 2.5 }),
+    cellar: room({ seconds: dark.dead ? 1.6 : 1, size: 0.55, dark: 0.42 }),
+    echo: echo({ beats, again: dark.dead ? 0.52 : 0.4, dark: 0.64, into: "room" }),
+  };
+}
+
+// Cut the returns and the long notes together. Leave the next kick its attack.
+function shut(scene, beats, c) {
+  const points = Math.min(64, beats * 2 + 1);
+  const close = (level) => ({ level: [...Array(points - 3).fill(level), -60, -60, -60] });
+  return { room: close(0), echo: close(0), cellar: close(0), ...(scene.hook && { hook: close(c.hook.level) }), ...(scene.bed && { bed: close(c.bed.level) }) };
+}
+
 /** The building hums the root. Every four bars a word falls out of the choir. */
 function nave(scene, key, before, c) {
   const beats = 4 * scene.bars, end = before ? beats - 2 : beats, gap = before ? 1 : 0;
   const roots = scene.over.roots(), hum = seated(roots, key, { octave: 3 }, [44, 55]).with({ slide: true });
   const rising = scene.name === c.name || scene.name === "the water rises";
   const room = { gap, hiss: dust.loop(end).lasting(beats).loud(rising ? 1 : 0.7), hum: hum.take(end).lasting(beats).loud(rising ? 1.4 : 1) };
+  if (before) room.move = shut(scene, beats, c);
   if (!scene.drums) return { ...scene, ...room, hiss: room.hiss.loud(0.07), hum: room.hum.loud(0.1) };
   if (!scene.hook) return { ...scene, ...room };
   const dead = c.dark.dead != null && roots.filter((e) => e.at % 8 === 0).how({ open: [-0.8, -0.35], apart: [-0.7, 0.25] });
@@ -199,12 +217,12 @@ export default function witchstep(rand) {
     title: `${rand.pick("ashen", "hollow", "lost", "white", "last", "sunless", "silver", "drowned", "cold")} ${rand.pick("vow", "road", "waters", "garden", "wreath", "chapel", "shore", "window", "hours")}`,
     kind: c.name, bpm: rand.int(...c.bpm), key,
     players: {
-      drums: drums(c.kit, { level: c.drumLevel ?? 1.5, room: -6 }), low: wobble(c.mouth, { sub: 0.68, level: -9, duck: 0.95, room: -17 }), bed: c.bed, hook: c.hook,
+      drums: drums(c.kit, { level: c.drumLevel ?? 1.5, room: -60, cellar: -5 }), low: wobble(c.mouth, { sub: 0.68, level: -9, duck: 0.95, room: -17 }), bed: c.bed, hook: c.hook,
       hiss: drums("break", { drums: false, level: c.dark.hiss, press: 0, duck: 1, cut: 110, room: -60 }),
       hum: reese({ octave: 3, drive: 5.5, open: c.dark.open, detune: c.dark.detune, sub: 0, level: c.dark.hum, duck: 1, cut: 80 }),
       ...(c.dark.dead != null && { dead: choir({ parts: ["tenor", "bass"], singers: 2, vowel: "u", octave: 3, vibrato: 0, level: c.dark.dead, room: -5, duck: 1 }) }),
       screw: witch({ voiced: 0.75, words: ["down"], octave: 3, level: -4, room: -8, echo: -10, duck: 0.5 }),
     },
-    master: { loud: 0.5, room: 5, size: 1.9, dark: 0.5, echo: 1, again: 0.45, top: -2 },
+    desk: walls(c), master: { loud: 0.5, top: -2 },
   }, function* () { yield* sections; });
 }

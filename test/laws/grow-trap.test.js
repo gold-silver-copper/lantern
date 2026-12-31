@@ -227,3 +227,17 @@ test("a written character's hook closes on a note of the chord it is over, someb
   }
   assert.equal(faults.length, 0, `${faults.length}: ${faults.join("; ")}`);
 });
+
+test("each stands in a room of his own; a word swells into the first scene in which all of them are and is cut there, and one goes over to the other side", () => {
+  const rooms = new Set(), faults = [];
+  for (let n = 1; n <= 100; n++) {
+    const { desk, sections } = perform(write(trap, `trap/${n}`)), moved = sections.filter((x) => x.move), great = sections.findIndex((x, i) => i > 1 && x.name === "all of it"), [up, falls] = [sections[great - 1], sections[great]];
+    rooms.add(JSON.stringify(desk.room.said));
+    const thrown = (x) => Object.values(x?.move ?? {}).some((m) => m.dub?.some((dB) => dB > -20));
+    if (great < 0) { if (moved.length > 1) faults.push(`song ${n}: it is played in ${moved.map((x) => x.name)}`); continue; }
+    if (moved.length < 2 || moved.length > 3) faults.push(`song ${n}: it is played in ${moved.map((x) => x.name)}`);
+    if (!thrown(up) || !(up.move.dub.again.at(-1) > 1) || !["room", "echo", "dub"].every((who) => falls.move?.[who]?.level[0] === -60)) faults.push(`song ${n}: nothing is thrown into "${falls.name}", or it rings on`);
+  }
+  assert.equal(faults.length, 0, faults.join("; "));
+  assert.ok(rooms.size > 14, `${rooms.size} rooms`);
+});

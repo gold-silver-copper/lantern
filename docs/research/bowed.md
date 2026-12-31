@@ -84,6 +84,10 @@ Sanders 1967, as told there). *Tried:* the strings that are not played answer.
 Players of a quartet are 40 ms apart in notes of 0.6 to 0.9 s and 90 to 120 ms in notes of 4 to 6 s.
 *Tried:* how far a section's players are apart. (They were 15 ms apart whatever they played.)
 
+**J. Pätynen.** *A Virtual Symphony Orchestra for Studies on Concert Hall Acoustics* (thesis, Aalto, 2011), chapter 7.
+Simulating orchestral string sections requires independent players with ~±10 cents pitch dispersion, ~35 to 45 ms onset spread (tighter on short/loud strokes), independent vibrato rates/phases and slow drift, and distinct radiation; a chorus/delay effect on one player fails listening tests.
+*Used:* widened `AMONG` pitch dispersion (`±10` c), duration/velocity-scaled onset spread, stronger independent slow pitch drift, and staggered swell phase in `strings()`.
+
 Not read, because their sites ask that no machine does: Demoucron's thesis and other papers on HAL and at UPF's repository.
 
 ## Recordings

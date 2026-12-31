@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { rewritten } from "../../music/grow.js";
 import { asked } from "../../players/dsp.js";
 import { REACH, STROKES, reworked, TURNS, heard, kin, nods, played, seeded, strange } from "../../music/thall.js";
+import { sent } from "../../music/desk.js";
+import { Renderer } from "../../engine/render.js";
 import { random, turns } from "../../music/random.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import thall, { CHARACTERS, material, taken } from "../../songs/thall.js";
@@ -133,6 +135,44 @@ test("the bass is no more than five decibels under the riff, and all who are dow
     assert.ok(riff.level - bass.level <= 5, `song ${n}: ${riff.level} and ${bass.level}`);
     for (const who of ["riff", "wall", "bass", "sub"]) if (players[who]) assert.ok(players[who].duck.by === "kick" && players[who].duck.under <= 150, `song ${n}: ${who}`);
   }
+});
+
+test("the riff is dead dry, who is far off is only in the endless, and no two bands have the same behind them", () => {
+  const seen = new Set();
+  for (let n = 1; n <= MANY; n++) {
+    const { players, desk, kind } = write(thall, `thall/${n}`), where = `song ${n}, ${kind}`;
+    for (const who of ["riff", "bass", "sub"]) if (players[who]) for (const name of Object.keys(desk)) assert.ok((sent(players[who], name) ?? -60) <= -50, `${where}: ${who} is in the ${name}`);
+    if (players.far) assert.ok(sent(players.far, "endless") >= -10 && sent(players.far, "room") <= -50, where);
+    assert.ok(desk.endless.over === 500 && desk.endless.under === 3000, where);
+    if (n <= 12) seen.add(JSON.stringify([desk.endless, desk.room]));
+    if (!lived[n - 1].c.dry) assert.ok(desk.endless.seconds >= 7, `${where}: ${desk.endless.seconds} s is an end`);
+  }
+  assert.equal(seen.size, 12);
+});
+
+test("nobody is dry who is not meant to be: whoever asks for a room or an echo of his own has it", () => {
+  for (let n = 1; n <= 36; n++) {
+    const { players, desk } = write(thall, `thall/${n}`);
+    assert.ok(desk.room && desk.echo, `song ${n}`);
+    for (const [who, p] of Object.entries(players)) if (!["riff", "bass", "sub"].includes(who)) assert.ok(Object.keys(desk).some((name) => (sent(p, name) ?? -60) > -50), `song ${n}: ${who} is bone dry`);
+  }
+});
+
+test("a stop leaves only the trail of the riff, and the stroke after it cuts that dead", () => {
+  let heard = 0;
+  for (let n = 1; n <= 12; n++) {
+    const made = write(thall, `thall/${n}`), score = perform(made), i = scenes[n - 1].findIndex((x, k, all) => x.gap && x.riff && !x.far && all[k + 1] && !all[k + 1].far);
+    if (i < 0) continue;
+    const s = score.sections[i], next = score.sections[i + 1], long = ((s.f + s.n - score.at[s.bar + s.bars - 1]) / 4) * scenes[n - 1][i].gap, stops = Math.round(next.f - long), d = new Renderer(score, made, stops - 48000);
+    d.master = { run() {} };
+    const [L, R] = [new Float32Array(48000 + Math.round(long)), new Float32Array(48000 + Math.round(long))], power = (a, b) => { let sum = 0; for (let k = Math.round(a); k < b; k++) sum += L[k] ** 2 + R[k] ** 2; return 10 * Math.log10(sum / (b - a) + 1e-15); };
+    d.fill(L, R);
+    const left = power(48000 + long / 2, L.length - 200) - power(0, 40000);
+    assert.ok(left > -45 && left < -6, `song ${n}: ${left} dB are left`);
+    assert.deepEqual(score.sections[i + 1].move.endless.level, [-60], `song ${n}`);
+    heard++;
+  }
+  assert.ok(heard >= 5, `${heard} songs stop`);
 });
 
 test("a song's character goes by its number: neighbours never share one, all are reached, and none is another's band", () => {

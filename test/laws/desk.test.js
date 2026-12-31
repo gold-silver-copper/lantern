@@ -207,6 +207,19 @@ test("who sends by a name is heard there, and in no other place", () => {
   assert.ok(hall > 0.9 && empty === 0);
 });
 
+test("a room that hears only what lies over one corner and under another keeps the rest out", () => {
+  const wet = (hz, said) => {
+    const d = desk(on({ x: struck(sine(hz), { hall: 0 }) }, [{ bars: 1, x: notes`1:4` }], { desk: { hall: room({ seconds: 1, dark: 0, ...said }) } }));
+    let power = 0;
+    d.master = { run() {} };
+    while (d.at < 2 * rate) { d.block(); if (d.at > rate / 2) power += d.desk.by.hall.l.reduce((s, x) => s + x * x, 0); }
+    return 10 * Math.log10(power);
+  };
+  const cut = { over: 500, under: 3000 };
+  for (const [hz, least, most] of [[100, -40, -20], [1200, -2, 0.5], [9000, -40, -14]]) { const is = wet(hz, cut) - wet(hz); assert.ok(is > least && is < most, `${hz} Hz: ${is} dB`); }
+  for (const said of [{ over: 5 }, { over: 800, under: 900 }, { under: 100 }]) assert.throws(() => room(said), RangeError);
+});
+
 test("what a desk cannot be is told", () => {
   const with_ = (all, more) => () => on({ x: cello() }, [], { desk: all, ...more });
   assert.throws(with_({ a: room({ into: "b" }), b: echo({ into: "a" }) }), /a and b go into each other/);

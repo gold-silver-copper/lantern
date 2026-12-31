@@ -83,6 +83,9 @@ zenodo.org/records/1193957, CC BY 4.0), the shriek and the growl to EMVD (CC BY
   *Used:* one way of the blade, that goes on when the bow has left.
 - **J. Wolfe and others, Voice acoustics**, UNSW. [phys.unsw.edu.au/jw/voice.html](https://www.phys.unsw.edu.au/jw/voice.html).
   A whisper is wide noise at the folds through the same mouth. *Used:* that is how we whisper.
+- **P. Chandna, H. Cuesta, E. Gómez (2020), A deep learning based analysis-synthesis framework for unison singing**, ISMIR. [arXiv:2009.09875](https://arxiv.org/abs/2009.09875).
+  Across the Choral Singing Dataset, singers in a section differ by 0 to 50 cents (mean ~20 cents) and span ~93 to 134 ms across voiced/unvoiced transitions (~30 to 40 ms SD); listening tests confirm both pitch and timing dispersion together are needed for unison perception.
+  *Used:* staggered mid-phrase pitch and vowel transitions (`aimHz`/`aimAt` and shifted `plan`), wider per-singer vibrato rate spread (4.6 to 6.1 Hz), slow independent dynamic walk (~±1 dB), and wider formant/pan dispersion in `choir`.
 
 ## Not to be had
 

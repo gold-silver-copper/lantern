@@ -81,11 +81,14 @@ function harmonic(kind, k, f, breath) {
 }
 
 /** One turn of a note's wave for each breath, one after the other, and one of what goes astray in it. */
-function turns(kind, midi, rate) {
+function turns(kind, midi, rate, slot = 0) {
   const f = hz(midi), size = f < 180 ? 4096 : 2048, many = Math.min(size / 8, Math.floor(Math.min(16000, rate * 0.4) / f)), at = Math.round(midi);
   const line = new Float32Array((size + 1) * (BREATHS + 1)), re = new Float64Array(size), im = new Float64Array(size);
-  // The holes a finger leaves open are not the same for two notes: each has a colour a little its own.
-  const levels = (breath) => Float64Array.from({ length: many + 1 }, (_, k) => harmonic(kind, k, f, breath) + 1.2 * lot(at, k) + (kind.mute?.(k * f) ?? 0));
+  // The holes a finger leaves open are not the same for two notes: each has a colour a little its own, and in an ensemble each bore does too.
+  const levels = (breath) => Float64Array.from({ length: many + 1 }, (_, k) => {
+    const bore = slot && k ? 2.2 * lot(slot, 1) * clamp(Math.log2((k * f) / 800) / 3, -1, 1) + 1.8 * lot(slot, 2 + (k & 3)) : 0;
+    return harmonic(kind, k, f, breath) + 1.2 * lot(at, k) + bore + (kind.mute?.(k * f) ?? 0);
+  });
   // The phases are those of a tube that rings after each puff: of the least delay for its spectrum.
   const spectrum = levels(0.7);
   for (let k = 0; k < size; k++) re[k] = (Math.LN10 / 20) * spectrum[clamp(Math.min(k, size - k), 1, many)];
@@ -148,15 +151,24 @@ class Blower {
   hand = null; open = 0; opens = 0;
   // The note that sounds, and the one that is asked for.
   now = null; next = null;
-  constructor(kind, rate, { seed, gain = 1, pan = 0, off = 0, late = 0 }) {
-    this.kind = kind; this.rate = rate; this.off = off; this.late = late;
-    this.left = gain * Math.min(1, 1 - pan); this.right = gain * Math.min(1, 1 + pan);
+  constructor(kind, rate, { seed, gain = 1, pan = 0, off = 0, late = 0, slot = 0 }) {
+    this.kind = kind; this.rate = rate; this.off = off; this.noteOff = 0; this.late = late; this.slot = slot;
+    if (slot) {
+      const theta = (clamp(pan, -1, 1) + 1) * (Math.PI / 4);
+      this.left = gain * 1.26 * Math.cos(theta); this.right = gain * 1.26 * Math.sin(theta);
+    } else {
+      this.left = gain * Math.min(1, 1 - pan); this.right = gain * Math.min(1, 1 + pan);
+    }
     this.noise = new Noise(seed); this.rocked = 0.25 * (1 + this.noise.next());
     this.rush = kept(`${kind.name}/${rate}`, () => rush(kind, rate)); this.at = Math.floor((this.noise.next() + 1) * 0.5 * ROUND);
     this.pipe = kind.pipe ? new Float32Array(4096) : null;
   }
   /** The next note; before it the tongue is shut for `shut` seconds, if it says so. */
-  play(e) { this.next = { e, wait: Math.round(((e.shut ?? 0) + this.late * (1 + 0.4 * this.noise.next())) * this.rate) }; }
+  play(e) {
+    const dur = e.n / this.rate;
+    const extra = this.slot ? Math.min(0.16 * dur, Math.max(0, this.late * (1 + 0.55 * this.noise.next()) + 0.01 * this.noise.next())) : this.late * (1 + 0.4 * this.noise.next());
+    this.next = { e, wait: Math.round(((e.shut ?? 0) + extra) * this.rate) };
+  }
   /** Lets go of what sounds, in so many seconds. */
   stop(lets) { const { now } = this; if (now) { now.long = Math.min(now.long, now.n); now.lets = lets; } }
   get done() { const { now } = this; return !this.next && now.n >= now.long && this.breath < 5e-5 && this.air < 5e-5; }
@@ -170,14 +182,15 @@ class Blower {
     const rise = quick * (440 / f) ** low * 2 ** ((0.75 - force) * soft) * (1 + 0.15 * noise.next()) * (e.hard || stac ? 0.65 : 1);
     if (last) this.grown *= 0.7;
     this.now = {
-      e, f, force, n: 0, turns: kept(`${kind.name}/${rate}/${key}`, () => turns(kind, key, rate)), from: last?.turns,
+      e, f, force, n: 0, turns: kept(`${kind.name}/${rate}/${key}/${this.slot}`, () => turns(kind, key, rate, this.slot)), from: last?.turns,
       long: stac ? Math.min(e.n, Math.round((0.105 + 8 / f) * rate)) : e.n, lets: stac ? 0.022 : kind.lets,
       // (Who has little time says it quicker.)
       rise: Math.min(rise, (0.14 * e.n) / rate + 0.003),
       // Semitones from the note where it begins, slurred, and where it begins, tongued; whether a finger says it anew.
       apart: last ? Math.log2(last.f / f) * 12 : 0, under: last ? 0 : -kind.scoop * (1 + 0.5 * noise.next()) * (e.hard ? 0.5 : 1), flick: kind.flicks && last?.e.midi === e.midi,
-      rocks: kind.vibrato[0] * (1 + 0.05 * noise.next()), waits: kind.vibrato[3] * (1 + 0.25 * noise.next()),
+      rocks: kind.vibrato[0] * (1 + (this.slot ? 0.14 : 0.05) * noise.next()), waits: kind.vibrato[3] * (1 + 0.25 * noise.next()),
     };
+    this.noteOff = this.slot ? 4 * noise.next() : 0;
     if (e.how?.open) this.hand ??= new Svf(rate);
     this.next = null;
   }
@@ -200,8 +213,8 @@ class Blower {
     this.rocked += now.rocks * (1 + 0.09 * sway[1]) * dt;
     this.grown += (clamp((s - now.waits) / 0.5, 0, 1) - this.grown) * (dt * 8);
     const rock = Math.sin(6.2832 * this.rocked) * this.grown * (1 + 0.25 * sway[0]);
-    const cents = this.off + kind.vibrato[2] * rock + kind.wavers[1] * (0.7 * sway[1] + 0.5 * sway[2]) + now.under * Math.exp(-s / (0.35 * kind.nods));
-    let blown = force * this.breath * (1 + kind.vibrato[1] * rock + kind.wavers[0] * (sway[0] + 0.6 * sway[2]));
+    const cents = this.off + this.noteOff + kind.vibrato[2] * rock + kind.wavers[1] * (0.7 * sway[1] + 0.5 * sway[2]) + now.under * Math.exp(-s / (0.35 * kind.nods));
+    let blown = force * this.breath * (1 + kind.vibrato[1] * rock + kind.wavers[0] * (sway[0] + 0.6 * sway[2])) * (this.slot ? 1 + 0.09 * sway[0] : 1);
     let rough = tied ? 0 : kind.chiff * (0.6 + 0.8 * force) * (e.hard ? 1.6 : 1) * Math.exp(-s / (rise * 1.2));
     let bent = now.apart * Math.exp(-(s + dt) / kind.glides) + (e.bend ?? 0) * clamp((x - 0.3) / 0.6, 0, 1) + kind.slides * asks(how.pitch, x);
     if (rasp > 0) {
@@ -282,8 +295,9 @@ const blown = (kind, ensemble = false) => ({ rate }) => {
   let seat = 0;
   const parts = new Poly((first) => {
     const who = Array.from({ length: many }, (_, k) => {
-      // (The first of them leads; the others are up to 20 ms behind and some cents off.)
-      const apart = many > 1 ? { pan: 0.75 * ((2 * k) / (many - 1) - 1), off: 7 * lot(k, 3), late: k ? 0.004 + 0.016 * Math.abs(lot(k, 9)) : 0 } : {};
+      // (In an ensemble each player has his own bore colour, pitch, entry and slow sway.)
+      const pos = many > 1 ? (2 * k) / (many - 1) - 1 : 0;
+      const apart = many > 1 ? { slot: k + 1, pan: 0.85 * pos, off: 11 * pos + 3 * lot(k, 3), late: 0.004 + 0.042 * ((k + 0.35 * Math.abs(lot(k, 9))) / many) } : {};
       return new Blower(kind, rate, { seed: 1000 + ++seat * 7919, gain: many ** -0.5, ...apart });
     });
     const part = {

@@ -8,6 +8,7 @@ import { WEAR, backwards, blows, born, chanted, copied, follows, haunts, heals, 
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { heard, rms } from "./heard.js";
+import { returns } from "./space.js";
 import witchHouse, { character } from "../../songs/witch-house.js";
 
 const seed = notes`1:1 2:1 1:2 | 2:1 3:1 5:2 | 1:1 2:1 1:2 | 1:3 -:1`, wear = (term) => made(term, { env: { tune: seed }, moves: WEAR });
@@ -381,4 +382,27 @@ test("three nights of each band, then the feet, route and voices turn separately
     }
     seen.push({ n, name: c.name, drums, way, voices });
   }
+});
+
+test("tape recedes into the cathedral, the new voice is close and the drums have a cellar", (t) => {
+  const cellars = new Set(), contrasts = [];
+  for (const { n, players, score } of SONGS) {
+    const copies = score.sections.filter((s) => s.move?.tune), child = score.sections.find((s) => s.move?.born || s.move?.guest);
+    assert.equal(score.desk.room.seconds, 8);
+    assert.ok(child && copies.length >= 3, `song ${n}`);
+    let last = -Infinity;
+    for (const s of copies) {
+      const [a, b] = s.move.tune.room;
+      assert.ok(last <= a && a < b && s.sweep.tune[1] < s.sweep.tune[0], `song ${n}: ${s.name}`);
+      last = b;
+    }
+    if (n > 12) continue;
+    const knock = (who, s) => returns(score, players, who, s, 0.32);
+    const near = knock("tune", copies[0]), far = knock("tune", copies.at(-1)), live = knock(child.move.born ? "born" : "guest", child);
+    assert.ok(far > near + 3 && near > live + 8, `song ${n}: ${near}, ${far}, ${live}`);
+    contrasts.push(far - live);
+    cellars.add(returns(score, players, "drums", copies[0]).toFixed(1));
+  }
+  assert.ok(cellars.size >= 6);
+  t.diagnostic(`${cellars.size} drum returns to 0.1 dB; last tape returns at least ${Math.min(...contrasts).toFixed(1)} dB above the live birth`);
 });
