@@ -29,7 +29,7 @@ const TRACKS = [
     tune: () => notes`1 5 8:3/2 7:1/2 | 6 4 8:2 | 6 8 10:3/2 8:1/2 | 7 5 9:2`, tune2: () => notes`8:1/2 5:1/2 8:1/2 10:1/2 12:3/2 10:1/2 | 11:1/2 8:1/2 6:1/2 8:1/2 11:2 | 13:1/2 10:1/2 8:1/2 10:1/2 13:3/2 12:1/2 | 11:1/2 9:1/2 7:1/2 9:1/2 12:2`,
     low: () => notes`1 1:1/2 1:1/2 8 1 | 4 4:1/2 4:1/2 1 4 | 6 6:1/2 6:1/2 3 6 | 5 5:1/2 5:1/2 2 5`, riff: () => notes`-:2 5+8+10:1/2 -:3/2 | -:2 6+8+11:1/2 -:3/2 | -:2 6+8+10:1/2 -:3/2 | -:2 5+7+9:1/2 5+7+9:1/2 -`,
     cuts: [({ amen }) => cut(amen, "abcdefgh ijklmnop abcdefgh mnopm4n4o4p4"), ({ amen }) => cut(amen, "ab#c#defgh ijc4c4m<nop a3a3cda3a3gh e6/_e6\\_m4o4p4p4"), ({ amen }) => cut(amen, "a_~c_~e4e4g4h4 i_~k_~m8/_o8\\_ abcdm4m4m4m4 a16/____e4e8.")] },
-  { title: "cathedral dial-up", bpm: 168, keys: ["d minor", "c minor"], kit: "hall", plan: 0, room: [4.5, 1.9, 0.5], word: ["hey"],
+  { title: "cathedral dial-up", loud: 0, bpm: 168, keys: ["d minor", "c minor"], kit: "hall", plan: 0, room: [4.5, 1.9, 0.5], word: ["hey"],
     lead: () => voice("ah", { level: 1, octave: 4, echo: -12 }), other: () => musicbox({ level: -7, octave: 5 }), pads: () => haze("glass", { level: -10, octave: 4 }), bass: () => sub808({ octave: 2, level: -5, drive: 2, ring: 2.4 }), stabs: () => stab("brass", { level: -11, octave: 3 }),
     way: () => chords`VI | VII | i | i`,
     amen: () => tape(hits({ kick: "X--x--x---x----- X-x---x--x------", snare: "----X--o----X--o ----X--o-o--X-oo", hat: "x-xxx-x-x-xxx-x-", open: "---------------- --------------x-" }), "break", { bpm: 144 }),
@@ -110,7 +110,7 @@ export function track(rand) {
       shout: shout(t.word, { level: -8, room: -12, echo: -9 }), air: sweeps({ level: -9 }),
     },
     desk: { room: room({ seconds: t.room[0], size: t.room[1], dark: t.room[2], over: 200 }), echo: echo({ beats: 3 / 4, again: 0.38, into: "room" }) },
-    master: { loud: 0.5 },
+    master: { loud: t.loud ?? 0.5 },
   };
   return set(about, PLANS[(t.plan + again) % PLANS.length](t), ORDER);
 }

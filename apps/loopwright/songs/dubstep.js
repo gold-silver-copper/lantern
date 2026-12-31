@@ -85,7 +85,7 @@ const TRACKS = [
     long: () => notes`1:64`.how({ rate: [1, 2, 2, 4, 3, 3, 1 / 2, 6, 6, 8, 2], glide: [0, 0, 3, 7, 7, 0, 0, 3, 12, 0], into: [0.15, 1.4, 0.15, 1.4, 2, 0.15], grit: [-0.3, 0.3, 0.6, 1], open: [-0.05, 0.55, 0.25, 0.75] }),
     low: () => notes`6:4 | 7:4 | 1:4 | 3:4`,
     kick: () => hits({ kick: "X--------------- X--x------x-----" }), hats: () => hits({ hat: "x-x-x-x-x-x-x-x-", open: "--------------x- ----------------" }) },
-  { title: "dead channel", bpm: 145, keys: ["f# phrygian", "f phrygian"], kit: "steel", plan: 3, one: mouth("radio", -5), two: mouth("tear", -7), third: ["radio", ["metal", "tear"]], room: [1.1, 0.6, 0.15],
+  { title: "dead channel", bpm: 145, keys: ["f# phrygian", "f phrygian"], kit: "steel", plan: 3, one: mouth("radio", -5), two: mouth("tear", -7), third: ["radio", ["metal", "tear"], -0.5], room: [1.1, 0.6, 0.15],
     lead: () => bell("dark", { level: -3, echo: -10 }), pad: () => voice("oh", { choir: true, octave: 3, level: -14 }), word: ["what"],
     way: () => chords`i | II | i | VII`,
     tune: () => notes`1:1/2 2:1/2 5 4:1/2 2:1/2 1 | 2:3 -:1 | 1:1/2 2:1/2 5 8:1/2 6:1/2 5 | 4 2:3`,
@@ -145,13 +145,13 @@ const PLANS = [
 ];
 
 export function track(rand) {
-  const n = Number(/(\d+)$/.exec(rand.seed)?.[1] ?? 1) - 1, t = { ...TRACKS[n % TRACKS.length] }, again = Math.floor(n / TRACKS.length), [kind, into] = t.third;
+  const n = Number(/(\d+)$/.exec(rand.seed)?.[1] ?? 1) - 1, t = { ...TRACKS[n % TRACKS.length] }, again = Math.floor(n / TRACKS.length), [kind, into, level = 0.5] = t.third;
   t.bed = again % 2 ? ({ way }) => way.struck("--x---x-------x-").short(0.5) : ({ way }) => way.loud(0.9);
   const about = {
     title: t.title, kind: "dubstep", bpm: t.bpm + (again ? rand.int(-3, 3) : 0), key: t.keys[again % 2],
     players: {
       kick: drums(t.kit, { level: -2, press: 0.4 }), snare: drums(t.kit, { level: 0.5, press: 0.4, room: -12 }), hats: drums("tight", { level: -10, room: -22, pan: 0.1 }),
-      low: sub808({ level: -8, drive: 1.2, ring: 8, grit: 0.35, duck: { by: "kick", under: 120, much: 0.6 } }), call: t.one(), reply: t.two(), long: wobble(kind, { into, level: 0.5, sub: 0.42, duck: 0.6, room: -30 }),
+      low: sub808({ level: -8, drive: 1.2, ring: 8, grit: 0.35, duck: { by: "kick", under: 120, much: 0.6 } }), call: t.one(), reply: t.two(), long: wobble(kind, { into, level, sub: 0.42, duck: 0.6, room: -30 }),
       tune: t.lead(), bed: t.pad(), shout: shout(t.word, { level: -6, room: -10, echo: -10 }), air: sweeps({ level: -6 }),
     },
     desk: { room: room({ seconds: t.room[0], size: t.room[1], dark: t.room[2], over: 200 }), echo: echo({ beats: 3 / 4, again: 0.42, into: "room" }) },
