@@ -104,8 +104,9 @@ test("and so is a curve of which each section has its own piece, cut where its b
   const within = join(...[0, 13, 26, 39].map((at) => tune.slice(at, Math.min(46, at + 13)).curve({ force: [0.8, -0.4, 0.5] }))).lasting(46).how({ rock: [-0.5, 1] });
   for (const line of [drawn, within]) for (const meters of [[undefined, 7 / 2, undefined], [7 / 2, 5, 3]]) {
     const made = cut((from, to) => line.slice(from, to), violin(), meters), text = written(made);
-    assert.match(text, /notes7_2/, text);
     assert.equal(differ(perform(made), perform(await read(text))), "", text);
+    // (A breath within is told whole, from its own beginning, and may be told in fours wherever it is cut.)
+    if (line === drawn) assert.match(text, /notes7_2/, text);
   }
 });
 
