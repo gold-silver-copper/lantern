@@ -5,6 +5,8 @@ import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { KITS } from "../../players/drums-kits.js";
+import { Renderer } from "../../engine/render.js";
+import { returns } from "./space.js";
 import witchstep, { character } from "../../songs/witchstep.js";
 
 const SONGS = Array.from({ length: 108 }, (_, i) => {
@@ -109,4 +111,35 @@ test("the room pumps and cuts out; on the drop a repeated growl answers the voic
       assert.ok(calls.length >= 2 && calls[0] && new Set(calls).size === 1, `${where}: lost the call`);
     }
   }
+});
+
+test("even the nave goes dead for the last beat before each drop", (t) => {
+  const voices = new Set(), gaps = [];
+  for (const [i, { made, score, seed }] of SONGS.entries()) {
+    const { sections, perBeat } = score;
+    for (const [k, s] of sections.entries()) {
+      if (s.heat !== 1) continue;
+      for (const name of Object.keys(score.desk)) {
+        const level = sections[k - 1].move[name].level;
+        assert.ok(level[0] === 0 && level.slice(-3).every((x) => x === -60), `${seed}: ${name}`);
+      }
+    }
+    if (i >= 12) continue;
+    const [start, drop] = sections, hole = 1 - 0.95 * perBeat / start.n;
+    const open = returns(score, made.players, "bed", start, 0.35);
+    assert.ok(Number.isFinite(open) && open > -60 && returns(score, made.players, "bed", start, 0.35, hole) < -100, seed);
+    voices.add(open.toFixed(1));
+    const n = Math.floor(perBeat), l = new Float32Array(2 * n), r = new Float32Array(l.length);
+    new Renderer(score, made, drop.f - n).fill(l, r);
+    const energy = (at) => {
+      let sum = 0;
+      for (let f = at + Math.floor(n / 4); f < at + 3 * n / 4; f++) sum += l[f] ** 2 + r[f] ** 2;
+      return sum;
+    };
+    const down = 10 * Math.log10(energy(n) / (energy(0) + 1e-12));
+    assert.ok(down > 10, `${seed}: only ${down.toFixed(1)} dB between the hole and the drop`);
+    gaps.push(down);
+  }
+  assert.ok(voices.size >= 6);
+  t.diagnostic(`${voices.size} distinct early returns; the drop is at least ${Math.min(...gaps).toFixed(1)} dB above the hole`);
 });
