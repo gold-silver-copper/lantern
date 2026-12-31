@@ -73,9 +73,10 @@ function tokens(parent, text, t, p) {
 function display(fn, part, frame) {
   const page = $("#page"), trail = $("#trail"), parts = $("#parts"), s = section;
   const fall = !focus && s.heat >= 0.94;
+  const pace = parseInt(getComputedStyle(document.body).getPropertyValue("--pace"));
   if (focus && !reduced.matches) {
-    const ret = add("span", page, `return ${focus.name}()`);
-    ret.style.cssText = "position:absolute;left:50%;pointer-events:none";
+    const ret = add("span", page, `${focus.name}() ↵`);
+    ret.style.cssText = "position:absolute;top:20%;left:40%;pointer-events:none";
     ret.animate([{ opacity: 0.6 }, { opacity: 0, transform: "translate(-50%,-5em) scale(.6)" }], 380).onfinish = () => ret.remove();
     page.parentNode.insertBefore(ret, page);
   }
@@ -83,7 +84,8 @@ function display(fn, part, frame) {
   cells = [];
   page.replaceChildren(); trail.replaceChildren(); parts.replaceChildren();
   add("button", trail, `${genre.replace(/-(.)/g, (_, x) => x.toUpperCase())}(rand)`, () => seek(0));
-  add("button", trail, `yield ${s.call}`, () => select(selected === s.root ? null : s.root));
+  const parent = add("button", trail, `yield ${s.call}`, () => select(selected === s.root ? null : s.root));
+  if (part && fn !== s.root) add("output", parent, `→ ${part.who}: ${fn.name}()`);
   const h = add("h1", page);
   add("span", h, "function ");
   h.append(fn.name + fn.args);
@@ -103,15 +105,28 @@ function display(fn, part, frame) {
     add("span", b, lane.who);
     add("span", b);
   }
-  if (!reduced.matches) page.animate([{ opacity: 0, transform: `translateY(${fall ? 110 : 26}px)` }, { opacity: 1, transform: "none" }], { duration: parseInt(getComputedStyle(document.body).getPropertyValue("--pace")), easing: "ease-out" });
+  fit();
+  if (!reduced.matches) {
+    page.animate([{ opacity: 0, transform: `translateY(${fall ? 145 : 32}px) scale(${fall ? 0.56 : 0.94})` }, { opacity: 1, transform: "none" }], { duration: pace, easing: "ease-out" });
+    if (fall) {
+      for (const [i, layer] of [trail, page, parts].entries()) layer.animate([{ transform: `translateY(${-70 * (i + 1)}px)`, opacity: 0.1 }, { transform: "none", opacity: 1 }], { duration: pace + 110 * i, easing: "cubic-bezier(.15,.8,.2,1)" });
+      page.querySelector("h1").animate([{ color: "var(--accent)" }, { color: "var(--ink)" }], pace * 3);
+    }
+  }
 }
+function fit() {
+  const page = $("#page");
+  page.style.fontSize = "15px";
+  for (let size = 14; size >= 10 && page.scrollHeight > page.clientHeight; size--) page.style.fontSize = `${size}px`;
+}
+window.addEventListener("resize", fit);
 function draw(frame) {
   const at = Math.min(score.at.length - 1.001, barOf(score.at, frame));
   const s = program.findLast((s) => s.bar <= at);
   if (s !== section) showSection(s);
   const local = at - s.bar;
   const voices = s.parts.filter((p) => p.bodies.length);
-  const part = selected === s.root ? null : selected ?? voices[Math.floor(local / 2) % voices.length];
+  const part = selected === s.root ? null : selected ?? voices[Math.floor(local / (s.heat >= 0.94 ? 1 : 2)) % voices.length];
   const fn = choosePart(part, frame);
   if (fn && fn !== focus) display(fn, part, frame);
   lit = heard.at(frame, 6400);
@@ -124,7 +139,7 @@ function draw(frame) {
       const line = b.lastChild;
       line.replaceChildren();
       const child = lane.bodies.find((f) => f.literals.some((l) => l.t === t));
-      line.append(`${child && child !== s.root ? child.name + "() → " : ""}`);
+      if (child && child !== s.root) add("i", line, `${child.name}() → `);
       tokens(line, score.texts[t], t, p);
     }
   }
