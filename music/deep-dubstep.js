@@ -67,7 +67,7 @@ export function spoken(line) {
   const said = notes(text + (at < line.len ? `-:${line.len.minus(at)}` : ""));
   return said.map((e, i) => {
     const drawn = Object.entries(WAYS[line.events[i].goes]).map(([name, points]) => [name, name === "rate" ? points.map((x) => Math.min(RATE[1], Math.max(RATE[0], x * e.wob))) : points]);
-    return { ...e, how: Object.fromEntries(drawn.map(([name, points]) => [name, { points, from: 0, to: 1 }])) };
+    return { ...e, how: Object.fromEntries(drawn.map(([name, points]) => [name, { points, from: 0, to: 1, ...(name !== "rate" && { smooth: true }) }])) };
   });
 }
 

@@ -77,7 +77,7 @@ test("one can nod: the snare is where it belongs in most bars of a drop, and the
   });
 });
 
-test("the floor is deep and clean: the sub under eighty-five hertz, never a semitone beside the mouth for longer than a beat", () => {
+test("the floor is deep and clean: the sub never over a hundred hertz or so, never a semitone beside the mouth for longer than a beat", () => {
   const bad = [];
   for (const { n, score, night } of SONGS) {
     const low = by(score, "low"), wub = by(score, "wub");
