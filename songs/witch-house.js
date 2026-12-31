@@ -455,7 +455,7 @@ export default function witchHouse(rand) {
     ...(c.bell && { bell: c.bell, all: choir({ level: -5, octave: 4, room: -7 }) }),
     ...(kind === "drag" && { she: singer("soprano", { level: -1, octave: 4, room: -14 }), tape: drums(c.kit, { level: -8 }) }),
     ...(kind === "static" && { hiss: drums("break", { level: -12 }) }), ...(c.doors && { doors: c.doors }), ...(c.air && { air: sweeps({ level: -8 }) }),
-    hum: choir({ singers: 1, level: -6, octave: 4, room: -5 }), sign: sign.who, ...guest.players,
+    hum: choir({ level: -6, octave: 4, room: -5 }), sign: sign.who, ...guest.players,
   };
   // A visitor can have a later copy, never the first eight bars of the beat.
   const sections = journey(rand, c.route, scenes, [], { bars: 8 }, (all) => {
