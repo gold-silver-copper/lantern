@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { notes } from "../../music/phrase.js";
 import { perform, song } from "../../music/song.js";
-import { Svf } from "../../players/dsp.js";
+import { Svf, filters, pass } from "../../players/dsp.js";
 import { SHAPES, choir, monks, pulses, saw, says, scream, shout, singer, talkbox, theremin, voice, witch } from "../../players/sung.js";
 import { iaccHi, partialSpread } from "../lab/ensemble.js";
 
@@ -311,11 +311,13 @@ test("nobody gets louder for being sent over his range: a cut voice is as loud o
 test("who is asked for all his breath, or for hardly any, stays within 4 dB of himself, and within 8 from the calmest of a line to its height", () => {
   const steady = (all) => Object.fromEntries(Object.entries(all).map(([name, v]) => [name, { points: [v], from: 0, to: 1 }])), wrong = [];
   for (const [name, of, midi] of [["voice", voice("eh"), 68], ["soprano", singer("soprano"), 72], ["treble", singer("treble"), 74], ["tenor", singer("tenor"), 60], ["witch", witch(), 64]]) {
-    const loud = (vel, how, leans) => { const [L, R] = plays(of, [[0, 1.6, midi, { vel, how: steady(how), ...(leans && { leans }) }]], 1.6); return 20 * Math.log10(Math.hypot(rms(L, 0.5, 1.5), rms(R, 0.5, 1.5))); };
+    /** (As an ear weighs it, EBU R 128: a pressed voice has less weight than a plain one and more edge, and is the louder.) */
+    const loud = (vel, how, leans) => { const [L, R] = plays(of, [[0, 1.6, midi, { vel, how: steady(how), ...(leans && { leans }) }]], 1.6).map((x) => { const y = Float64Array.from(x); pass(filters(RATE, ["shelf", 1682, 0.707, 4], ["high", 38.1, 0.5]), y, y.length); return y; }); return 20 * Math.log10(Math.hypot(rms(L, 0.5, 1.5), rms(R, 0.5, 1.5))); };
     const plain = loud(0.6, {}), [less, more] = [-1, 1].map((force) => loud(0.6, { force }) - plain);
-    if (!(more > 0 && more < 4.5 && less < -0.5 && less > -5.5)) wrong.push(`${name}: ${less.toFixed(1)} and ${more.toFixed(1)} dB`);
+    if (!(more > 0 && more < 4.5 && less < -0.5 && less > -5.5)) wrong.push(`${name}: ${less.toFixed(1)} dB with hardly any breath, ${more.toFixed(1)} with all of it`);
     // (What a line that `sings` asks at its calmest and at its highest: play.js.)
     const calm = loud(0.6 * 0.8, { force: -0.35, bright: -0.35, open: -0.3, air: 0.35 }, 0.8), high = loud(0.6 * 1.2, { force: 1, bright: 0.6, open: 0.6, air: -0.5 }, 1.2);
+    console.log(`# ${name}: hardly any breath ${less.toFixed(1)} dB, all of it ${more.toFixed(1)}; a line that sings, from calm to its height ${(high - calm).toFixed(1)}`);
     if (!(high - calm > 1 && high - calm < 8)) wrong.push(`${name}, from calm to its height: ${(high - calm).toFixed(1)} dB`);
   }
   assert.deepEqual(wrong, []);
