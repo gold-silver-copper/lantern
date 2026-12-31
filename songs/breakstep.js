@@ -201,7 +201,7 @@ export function decided(rand) {
 
 export default function breakstep(rand) {
   const { k, key, bpm, way } = decided(rand), { desk, knives, cuts, loops, snares, talks, tunes } = lives(rand.fork("lives"), { ...k, way }), r = rand.fork("form"), luck = rand.fork("long");
-  const { room: [deep, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn], up, down, through } = k.space;
+  const { room: [deep, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn], up, down, through: goesOn } = k.space;
   const players = {
     drums: drums(k.kit, { level: -3, press: 0.35 }), stomp: drums(k.stage, { level: -2, press: 0.4 }), hands: drums(k.stage, { level: -2, press: 0.4, room: SHUT, wall: hands }), low: k.sub, throat: k.mouths[0], mouth: k.mouths[1], jaw: k.mouths[2],
     bed: { ...k.bed, room: bed }, tune: k.tune, other: k.other, wub: WUBS[k.kind][0], plate: drums(k.stage, { level: -8 }), air: sweeps({ level: -6 }),
@@ -305,7 +305,7 @@ export default function breakstep(rand) {
   const moved = (all) => {
     const falls = all.flatMap((x, i) => (x.name === "rush" ? [i + 1] : [])), hard = new Set([falls[0], falls.at(-1)]), thrown = all.findIndex((x, i) => x.heat >= 0.95 && i > falls[0] && !hard.has(i)), names = ["room", "wall", "echo", "dub"];
     return all.map((x, i) => {
-      const move = hard.has(i + 1) ? merged({ bed: { room: [bed, Math.min(0, bed + 10)] }, drums: { room: [-26, -9] }, dub: { again: [again, again, 0.95, 1.2] } }, catches(x, up, 12) ?? catches(x, "tune", 12), ...names.filter((name) => !through || name !== "dub").map((name) => ({ [name]: { level: cutAt(x, 15) } })))
+      const move = hard.has(i + 1) ? merged({ bed: { room: [bed, Math.min(0, bed + 10)] }, drums: { room: [-26, -9] }, dub: { again: [again, again, 0.95, 1.2] } }, catches(x, up, 12) ?? catches(x, "tune", 12), ...names.filter((name) => !goesOn || name !== "dub").map((name) => ({ [name]: { level: cutAt(x, 15) } })))
         : hard.has(i) ? Object.fromEntries(names.map((name, j) => [name, { level: gone(x, [2, 1, 4, 16][j]) }])) : i === thrown ? catches(x, down, 29) : null;
       return move ? { ...x, move } : x;
     });
