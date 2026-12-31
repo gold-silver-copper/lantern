@@ -54,7 +54,7 @@ export default function dubstep(rand) {
   const rise = (again) => ({ name: again ? "Fuse II" : "Fuse", bars: 4, heat: 0.72, gap: 1,
     build: join(quiet.loop(8), hits({ snare: "X---X---X---X--- X-X-X-X-XXXX2---" })), jaw: under.take(8).lasting(16), air: hits({ rise: "x" }, 14).lasting(16),
     yell: notes`-:13 5:2`, move: { build: { level: [-11, -8, -4] }, jaw: { level: [-15, -18, -30] }, room: { level: [0, 0, -60] }, echo: { level: [0, 0, -60] } } });
-  const drop = (name, jaw, second, bars = 8) => ({ name, heat: second ? 1 : 0.97, bars, jaw, crack: hands, air, move: { jaw: { level: second ? -2.5 : -3.5 } },
+  const drop = (name, jaw, second, bars = 8) => ({ name, heat: second ? 1 : 0.97, bars, jaw, crack: hands, air, move: { jaw: { level: (second ? -2.5 : -3.5) + (i === 4 ? 1 : 0) } },
     drums: join((second ? half : beat).loop(bars * 4 - 4), fill), stab: notes`-:7 5 -:6 3 1`.loud(1.16) });
   const far = { jaw: { level: -15 }, hook: { level: -6 }, drums: { level: -7 }, mist: { level: -16 } };
   const signal = { name: "Signal", bars: 8, heat: 0.58, jaw: under, hook, drums: quiet, mist, move: far };
