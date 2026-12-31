@@ -10,6 +10,7 @@ import { notebook } from "../../music/rules.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { returns } from "./space.js";
+import { spans } from "../lab/spans.js";
 import { recorder, haze, cello } from "../../players/index.js";
 import dungeonSynth, { CHARACTERS, character, composed } from "../../songs/dungeon-synth.js";
 
@@ -391,4 +392,13 @@ test("stone carries farther than the fireside, and the last telling changes dist
   assert.ok(near.length && far.length && distance > 6, `brass ${far}; strings ${near}`);
   assert.ok(halls.size >= 8 && Math.min(...moves) < 0 && Math.max(...moves) > 0);
   t.diagnostic(`${halls.size} different hall returns to 0.1 dB; brass returns at least ${distance.toFixed(1)} dB above the plucked strings`);
+});
+
+test("the pedal approaches home through the last change of scene", () => {
+  for (const { n, made, sections } of SONGS.slice(0, 36)) {
+    const home = sections.at(-2), before = sections.at(-3);
+    assert.ok(home.low.runs && home.low === before.low, `${n}: the pedal starts over`);
+    const { spans: gestures } = spans(made, ["low"]);
+    assert.ok(gestures.some((g) => g.what === "force" && g.bars >= 12 && g.bars <= 40), `${n}: the swell is lost`);
+  }
 });
