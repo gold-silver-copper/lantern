@@ -231,3 +231,12 @@ test("in the first 36, no two breaks have the same strokes and chord rhythm", ()
 test("the break comes in within ten seconds", () => {
   for (const { seed, score } of SONGS) assert.ok(score.events.some((e) => e.tape && e.f < 10 * score.rate), seed);
 });
+
+test("one rising and falling pad sails over the change of tape", () => {
+  for (const { seed, score } of SONGS) {
+    const pad = score.events.filter((e) => score.players[e.p] === "sail");
+    assert.ok(pad[0].through && pad[0].how.bright.from === 0 && pad.at(-1).how.bright.to === 1, seed);
+    assert.ok(pad.every((e, i) => !i || e.f === pad[i - 1].f + pad[i - 1].n), seed);
+    assert.ok(!score.at.includes(pad[0].f), seed);
+  }
+});

@@ -77,11 +77,16 @@ test("the three takes never repeat a break and chord rhythm, and the parts turn 
 });
 
 test("the room hums and hisses throughout, with no undertone below 80 Hz", () => {
-  for (const { seed, score, scenes } of songs) {
-    for (const scene of scenes) for (const who of ["hum", "hiss"]) {
-      const line = scene[who];
-      assert.ok(line?.events.length && line.events.every((e) => e.vel > 0), `${seed}: no ${who} in ${scene.name}`);
-      assert.ok(line.events.reduce((n, e) => n + Number(e.dur), 0) === scene.bars * 4, `${seed}: gap in ${who}`);
+  for (const { seed, score } of songs) {
+    for (const who of ["hum", "hiss"]) {
+      const sound = score.events.filter((e) => score.players[e.p] === who);
+      let end = 0;
+      for (const e of sound) {
+        assert.ok(e.vel > 0 && Math.abs(e.f - end) <= 1, `${seed}: gap in ${who} at ${end}`);
+        end = e.f + e.n;
+      }
+      assert.equal(end, score.sounding, `${seed}: ${who} stops early`);
+      if (who === "hum") assert.ok(sound.some((e) => e.through), `${seed}: motor resets at each border`);
     }
     for (const e of score.events) if (score.players[e.p] === "hum") assert.ok(e.midi - 12 >= 40, `${seed}: ${e.midi} has a low undertone`);
   }

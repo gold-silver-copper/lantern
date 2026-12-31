@@ -3,12 +3,13 @@
 // or slips away under it, and comes home at the end. The one idea it is made of goes along and is changed
 // by it. Five kinds: a fugue, a concerto, a passacaglia on eight bars of bass, an invention for two
 // hands, and an air.
-import { song, room, best, chords, inBars, notes, phrase, stack, parallels, subject, against, harmonise } from "../music/index.js";
+import { song, room, best, chords, inBars, notes, phrase, join, through, stack, parallels, subject, against, harmonise } from "../music/index.js";
 import { CLOSES, DIMINUTIONS, ENDING, SOONER, TRANSFORMATIONS, aged, bridged, chained, lineage, voyage } from "../music/baroque.js";
 import { around, atRest, ends, free, friction, later, lined, loom, meeting, numbered, ornate, rows, spelt, stepped, suspended, unlocked, until } from "../music/counterpoint.js";
 import { air, routed, transposed } from "../music/old.js";
 import { saysLast } from "../music/words.js";
 import { mod } from "../music/time.js";
+import { asked } from "../players/dsp.js";
 import { bassoon, cello, contrabass, flute, harpsichord, horn, lute, oboe, organ, recorder, singer, strings, trombone, trumpet, viola, violin } from "../players/index.js";
 
 const KEYS = ["c", "d", "eb", "e", "f", "g", "a", "bb", "b"];
@@ -421,9 +422,10 @@ function concerto(rand, key, compass) {
       tutti("all", home, "head spun close", 0.88);
       journey(home, true);
       solo(`alone, in ${far.key}`, far, home, 0.6, { under: beneath[0], quotes: false });
-      const { low } = parts.said(home, { low: [{ at: 0, long: 16, midi: deep(home, 5) }] }, 16);
+      const fifth = parts.said(home, { low: [{ at: 0, long: 20, midi: deep(home, 5) }] }, 20).low;
+      const low = through(fifth.curve({ force: [-0.2, 0.12, 0, -0.4, -0.9] }).lasting(32));
       stretch("over a held fifth", home, [5, 1, 4, 5], alone(home, [4, 0, 3, 4].map((up, b) => by(aged(life, 0.7 + 0.1 * b), up))), 0.76, { under: "shakes", low });
-      stretch("he takes his time", home, [5, 1, 2, 5], alone(home, [...[4, 0, 1].map((up, b) => by(aged(life, 0.8 + 0.1 * b), up)), spelt(TURNS.shake, 1 / 4)]), 0.4, { under: "bare", pace: [0.95, 0.66], keys: hand(home, chords`v`, ONCE).lasting(16) });
+      stretch("he takes his time", home, [5, 1, 2, 5], alone(home, [...[4, 0, 1].map((up, b) => by(aged(life, 0.8 + 0.1 * b), up)), spelt(TURNS.shake, 1 / 4)]), 0.4, { under: "bare", low, pace: [0.95, 0.66], keys: hand(home, chords`v`, ONCE).lasting(16) });
       tutti("all, and nobody stops them", home, "head spun ends", 1, { how: { pace: [1, 0.8] } });
     },
     // Two of them, by turns; and at home he has what he made of it over all they say.
@@ -738,15 +740,40 @@ const KINDS = {
   },
 };
 
+// The bass comes home a bar before the upper parts. Tie that last beat into the next
+// statement of the ground if the octave is the same. One swell lasts several statements.
+function grounds(scenes) {
+  for (let i = 0; i < scenes.length;) {
+    const first = scenes[i++];
+    if (!first.pedal || first.bars !== 8) continue;
+    const turns = [first];
+    while (turns.length < 4 && scenes[i]?.pedal && scenes[i].bars === 8 && scenes[i].key === first.key) turns.push(scenes[i++]);
+    if (turns.length < 2) continue;
+    const line = join(turns.map((s) => s.pedal)), notes = [];
+    for (const e of line.events) {
+      const last = notes.at(-1);
+      if (last && e.at % 24 === 0 && e.degree === last.degree && e.oct === last.oct && e.semis === last.semis) {
+        notes[notes.length - 1] = { ...last, dur: last.dur.plus(e.dur) };
+      } else notes.push(e);
+    }
+    const pedal = through(phrase(notes, line.len).curve({ force: [-0.32, 0, 0.15, -0.08] }));
+    for (const s of turns) s.pedal = pedal;
+  }
+}
+
+/** Whoever tunes his own keys, does so before a piece: with the thirds of its key pure, and all others after him. */
+const KEYED = new Set(["harpsichord", "organ"]);
 export default function baroque(rand) {
   const kind = rand.pick("fugue", "fugue", "concerto", "concerto", "passacaglia", "invention", "air"), key = `${rand.pick(KEYS)} ${rand.chance(0.7) ? "minor" : "major"}`;
   const { plan, ...made } = KINDS[kind](rand, key);
   // (A concerto's band is meant to go along with itself.)
   const said = kind === "concerto" ? plan : reheard(plan, made.players, made.meter ?? 4);
+  if (kind === "passacaglia") grounds(said);
   // A lone subject or a last half-air is farther away. A plucked key barely softens with the hand.
   const back = { invention: 4, fugue: 2, air: 2 }[kind];
   if (back) for (const scene of said) if (scene.heat <= 0.4) {
     scene.move = Object.fromEntries(Object.entries(made.players).filter(([who]) => scene[who]).map(([who, p]) => [who, { level: p.level - back, room: p.room + back / 2 }]));
   }
-  return song({ kind, key, ...made }, function* () { yield* said; });
+  const tuning = Object.values(made.players).some(({ make }) => KEYED.has(asked.get(make)?.name)) ? "meantone" : null;
+  return song({ kind, key, tuning, ...made }, function* () { yield* said; });
 }

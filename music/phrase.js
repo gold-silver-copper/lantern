@@ -17,9 +17,12 @@ const MOST = 50000;
 const near = (x, parts) => Math.round(x * parts) / parts;
 /** An event no finer than it can be written down. */
 const plain = (e) => ({
-  ...e, vel: near(e.vel, 100), ...(e.rate !== undefined && { rate: 2 ** (Math.round(1200 * Math.log2(e.rate)) / 1200) }), ...(e.tape && { from: near(e.from, 960) }),
+  ...e, vel: near(e.vel, 100), ...(e.semis !== undefined && { semis: near(e.semis, 100) }), ...(e.rate !== undefined && { rate: 2 ** (Math.round(1200 * Math.log2(e.rate)) / 1200) }), ...(e.tape && { from: near(e.from, 960) }),
   ...(e.how && { how: Object.fromEntries(Object.entries(e.how).map(([name, g]) => [name, { ...g, from: near(g.from, 1e6), to: near(g.to, 1e6) }])) }),
 });
+
+/** Gestures by their names: in what order they were drawn nobody hears, and so two that differ in nothing else are the same. */
+export const named = (how) => Object.fromEntries(Object.entries(how).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 /** An event from `a` to `b` of the way through it, its gestures with it: what is cut in two is played as it would have been. */
 export const part = (e, a, b) => (e.how ? { ...e, how: Object.fromEntries(Object.entries(e.how).map(([name, { from, to, ...g }]) => [name, { points: g.points, from: from + (to - from) * a, to: from + (to - from) * b, ...(g.smooth && { smooth: true }) }])) } : e);
@@ -133,7 +136,7 @@ export class Phrase {
   roots() {
     return this.map(({ chord, turns, ...e }) => (chord ? { ...e, degree: chord[0] } : e));
   }
-  /** Each chord one note at a time. */
+  /** Each chord one note at a time; past its highest it goes on an octave up, in a scale of seven steps. */
   arp(step = 1 / 2, order = [0, 1, 2, 3, 2, 1]) {
     step = q(step);
     const events = [];
@@ -209,7 +212,7 @@ const whole = (at, text, word, beats) => {
 const AFTER = /('+|,+)?(?::([\d./]+))?((?:[!~_]|%\d+|>-?[\d.]+|\*[\d./]+|@[a-z]+)*)$/.source;
 /** Steps of the key that a chord turns, for all who play over it: `(#7)`, `(b2b6)`. */
 const TURNS = /(?:\(((?:[#b][1-7])+)\))?/.source;
-const NOTE = new RegExp(`^(\\^)?(-?\\d+(?:\\+-?\\d+)*)([#b]\\d*)?${TURNS}${AFTER}`), CHORD = new RegExp(`^([ivIV]+)(7|9|sus2|sus4|5)?${TURNS}${AFTER}`);
+const NOTE = new RegExp(`^(\\^)?(-?\\d+(?:\\+-?\\d+)*)([#b](?:\\d+(?:\\.\\d+)?|\\.\\d+)?)?${TURNS}${AFTER}`), CHORD = new RegExp(`^([ivIV]+)(7|9|sus2|sus4|5)?${TURNS}${AFTER}`);
 const REST = /^[-.](?::([\d./]+))?$/;
 
 const NUMERALS = ["i", "ii", "iii", "iv", "v", "vi", "vii"];
@@ -246,7 +249,7 @@ function sounded(word) {
 /**
  * Degrees of the key: `5:3/2` lasts three halves of a beat (one if it says
  * nothing), `'` and `,` are an octave up and down, `#` and `b` a semitone (`#7`
- * seven), `1+3+5` a chord, `5+7+9(#7)` one that turns a step of the key for all who play over it. `!` is struck hard, `%40` so hard of a hundred, `~`
+ * seven, `b.5` a quarter tone), `1+3+5` a chord, `5+7+9(#7)` one that turns a step of the key for all who play over it. `!` is struck hard, `%40` so hard of a hundred, `~`
  * slides into the next note, `_` is muted, `>-12` bends by so many semitones, `*3`
  * wobbles three times a beat, `@bite` says how a mouth goes, `^1` counts from the chord.
  * `-` is a rest; `|` has to stand on a bar.

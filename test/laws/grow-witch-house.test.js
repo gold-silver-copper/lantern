@@ -9,6 +9,7 @@ import { perform, pitch, readKey, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { heard, rms } from "./heard.js";
 import { returns } from "./space.js";
+import { spans } from "../lab/spans.js";
 import witchHouse, { character } from "../../songs/witch-house.js";
 
 const seed = notes`1:1 2:1 1:2 | 2:1 3:1 5:2 | 1:1 2:1 1:2 | 1:3 -:1`, wear = (term) => made(term, { env: { tune: seed }, moves: WEAR });
@@ -342,7 +343,8 @@ test("a note held for two beats belongs to its chord or is its sixth, seventh or
       if (!s.over) continue;
       for (const who of ["hook", "other", "born", "hum", "she", "all", "doors", "guest"]) {
         if (!s[who]) continue;
-        for (const e of s[who].loop(s.bars * 4).events.filter((x) => x.dur >= 2)) {
+        const line = s[who], start = line.runs ? sections.slice(0, sections.indexOf(s)).filter((part) => part[who] === line).reduce((n, part) => n + 4 * part.bars, 0) : 0;
+        for (const e of line.loop(start + s.bars * 4).skip(start).events.filter((x) => x.dur >= 2)) {
           for (const c of s.over.events) {
             if (Math.min(c.at + c.dur, e.at + e.dur) - Math.max(c.at, e.at) < 2) continue;
             const interval = (step(e.degree) - step(c.chord[0]) + 12) % 12;
@@ -405,4 +407,14 @@ test("tape recedes into the cathedral, the new voice is close and the drums have
   }
   assert.ok(cellars.size >= 6);
   t.diagnostic(`${cellars.size} drum returns to 0.1 dB; last tape returns at least ${Math.min(...contrasts).toFixed(1)} dB above the live birth`);
+});
+
+test("the choir breathes across the copies before it sings alone", () => {
+  for (let i = 1; i <= 36; i++) {
+    const seed = `witch-house/${i}`, made = write(witchHouse, seed), [first, copy] = made.form();
+    assert.ok(first.hum.runs && first.hum === copy.hum, seed);
+    const { spans: heard, phrases } = spans(made, ["hum"]);
+    assert.ok(heard.some((g) => g.bars >= 11 && g.bars <= 32), seed);
+    assert.ok(phrases.off4, seed);
+  }
 });

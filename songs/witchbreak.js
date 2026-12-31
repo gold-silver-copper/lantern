@@ -1,7 +1,7 @@
 // An old break crawls at half speed through hiss and a humming floor.
 // A procession tune wears through, taking pieces of the break with it.
 // Each time the reel slips it runs longer, cutting even the mouths and pipes to ribbons.
-import { join, phrase, q, readKey, rest, room, echo, song, soundsAt, tape } from "../music/index.js";
+import { join, notes, phrase, q, readKey, rest, room, echo, song, soundsAt, tape, through } from "../music/index.js";
 import { seated } from "../music/song.js";
 import { asked } from "../players/dsp.js";
 import { turns } from "../music/random.js";
@@ -126,6 +126,14 @@ function sung(line, key, player) {
   return seated(phrase(notes, line.len), key, player, [50, 71]);
 }
 
+// The motor turns even when the tape catches. Its drones have no semitone neighbours in the mode.
+function motor(c, key, player) {
+  const [root, other] = { minor: [1, 4], phrygian: [4, 3], harmonic: [4, 4], hijaz: [7, 7] }[c.mode];
+  const last = c.grain < 40 ? 22 : c.grain < 70 ? 30 : 38;
+  const line = notes`${root}:22 ${other}:28 ${root}:${last}`;
+  return through(seated(line, key, player, [53, 64]).curve({ bright: [-0.45, 0.15, 0.35, -0.45], force: [-0.4, 0.1, -0.55, -0.4], rock: [-0.5, 0.1, -0.5] }));
+}
+
 export default function witchbreak(rand) {
   const c = character(rand), key = `${rand.pick("c#", "d", "e", "f", "g", "a")} ${c.mode}`, { scale } = readKey(key);
   const whole = (c.rhythm ? air(rand, { rhythm: rows(c.rhythm), leap: 0.4, top: 8 }) : omen(rand)).means("aches");
@@ -200,17 +208,23 @@ export default function witchbreak(rand) {
       const dust = faded(two, seed, end.line, 6).loud(0.22);
       const last = c.rhythm ? end.line.events.some((e) => e.at >= 8) : !end.line.events.some((e) => e.at < 8);
       const drums = c.route.includes("alone") ? dust : last ? join(dust.take(8), rest(8)) : join(rest(8), dust.skip(8));
-      return { name: "only the scar", bars: 4, heat: 0.34, tune: lead(end.line).loud(0.48), drums };
+      const bars = c.rhythm ? 5 : 6;
+      return { name: "only the scar", bars, heat: 0.34, tune: lead(end.line).loud(0.48).lasting(bars * 4), drums: drums.lasting(bars * 4) };
     },
     new: () => play(fresh.at(-1).by ?? "out of the holes", 0.92, join(fresh[1].line, fresh.at(-1).line), join(two.reverse(), two).loop(32)),
     return: () => play("the first print", 1, join(fresh[0].line, seed), join(faded(two, seed, end.line, 4), two.loop(16))),
   };
+  const motorLine = motor(c, key, players.hum);
+  let caught = false;
   const form = c.route.split(" ").flatMap((name) => scenes[name]()).map((scene) => {
     const way = scene.over ?? roomFor(under(scene.tune), [scene.tune], scale);
     // The drone has a half-frequency saw. Even that one stays above the sub.
     const roots = seated(way.roots(), key, players.hum, [53, 64]);
-    const room = (line, torn) => line.loud(scene[head] ? torn : scene.low ? 1 : 0.18);
-    return { ...scene, hum: room(roots, 0.3), hiss: room(roots.octave(1), 0.5) };
+    const hum = caught ? motorLine : roots, move = { ...scene.move };
+    if (scene === first) caught = true;
+    if (scene[head] || !scene.low) move.hum = { level: c.hum - (scene[head] ? 10.5 : 15) };
+    const hiss = roots.octave(1).loud(scene[head] ? 0.5 : scene.low ? 1 : 0.18);
+    return { ...scene, hum, hiss, ...(Object.keys(move).length && { move }) };
   });
   return song({
     title, kind: c.name, key, bpm, players,

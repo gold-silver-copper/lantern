@@ -152,6 +152,31 @@ test("at bar 5 drums, 808, tune and chords are there, for eight bars; they have 
   assert.ok(mean(shares) > 0.55, `${mean(shares)} in the mean`);
 });
 
+test("somebody holds a note through scenes and over their borders, and it is no wrong one; an 808 goes one way over several scenes; scenes are of many lengths", () => {
+  const faults = [], rubbed = [], lengths = [], off = [];
+  for (let n = 1; n <= 100; n++) {
+    const made = write(trap, `trap/${n}`), { events, players, sections, at, perBeat } = perform(made, 48000, { flat: true, still: true }), said = [...made.form()], [held, low, bed] = ["long", "low", "bed"].map((who) => events.filter((e) => players[e.p] === who));
+    const bar = (f) => { const b = at.findLastIndex((x) => x <= f + 200); return b + (f - at[b]) / ((at[b + 1] ?? at[b] + 4 * perBeat) - at[b]); }, long = held.map((e) => bar(e.f + e.n) - bar(e.f));
+    const over = held.filter((e) => sections.some((s) => s.f > e.f + 200 && s.f < e.f + e.n - 200)).length;
+    if (Math.max(...long) < 9 || long.filter((x) => x >= 4.9).length < 5 || over < 4) faults.push(`${n}: held for ${long.map((x) => x.toFixed(1)).join(" ")} bars, ${over} over a border`);
+    if (held.some((e, i) => i && e.f < held[i - 1].f + held[i - 1].n - 200)) faults.push(`${n}: two at once`);
+    held.forEach((e) => { const x = bar(e.f) / 4; off.push(Math.abs(x - Math.round(x)) > 0.02 ? 1 : 0); });
+    // Against the chords as they are struck.
+    const time = (a, b) => Math.max(0, Math.min(a.f + a.n, b.f + b.n) - Math.max(a.f, b.f)), near = (a, b) => [1, 11].includes((((a.midi - b.midi) % 12) + 12) % 12);
+    const bad = held.reduce((sum, a) => sum + bed.reduce((x, b) => x + (near(a, b) ? time(a, b) : 0), 0), 0) / held.reduce((sum, e) => sum + e.n, 0);
+    rubbed.push(bad);
+    if (bad > 0.3) faults.push(`${n}: a semitone off for ${bad.toFixed(2)} of the time`);
+    // (By its line: one that is named in several scenes.)
+    const runs = Map.groupBy(said.filter((s) => s.low?.runs), (s) => s.low), most = Math.max(0, ...[...runs.values()].map((all) => all.reduce((sum, s) => sum + s.bars, 0)));
+    if (most < 14 || !low.length) faults.push(`${n}: an 808 goes on for ${most} bars`);
+    lengths.push(...sections.slice(1, -1).map((s) => s.bars).filter((x) => x > 1));
+  }
+  assert.equal(faults.length, 0, `${faults.length}: ${faults.join("; ")}`);
+  assert.ok(mean(rubbed) < 0.08, `${mean(rubbed)} of the time a semitone off`);
+  assert.ok(mean(off) > 0.7, `${mean(off)} begin off the grid of four bars`);
+  assert.ok(new Set(lengths).size >= 7 && mean(lengths.map((x) => (x % 4 ? 1 : 0))) > 0.35, `${new Set(lengths).size} lengths, ${mean(lengths.map((x) => (x % 4 ? 1 : 0)))} of them not of four`);
+});
+
 test("an 808 is struck with every foot and on the one, no blow is carried far, and it stays in its octave", () => {
   const line = struck(notes`1:1!~ 3:1~ 5:1~ 3:1~ | 1:1~ 1:1~ 5:1!~ 3:1/2~ 1:1/2`);
   assert.deepEqual(line.events.map((e) => !!e.slide), [true, false, true, false, false, false, true, true, false]);

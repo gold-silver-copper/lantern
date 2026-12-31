@@ -2,7 +2,7 @@
 // that goes somewhere, screams in phrases.
 
 import { best, RHYTHMS, steps } from "./compose.js";
-import { chordAt, inBars, join, noted, onto, riff } from "./phrase.js";
+import { chordAt, inBars, join, noted, notes, onto, riff } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
 import { least, q } from "./time.js";
 
@@ -137,6 +137,47 @@ export function walks(way, how, { meter = 4 } = {}) {
     const to = gap === 0 ? root + (b % 2 ? 4 : -1) : root + (Math.abs(gap) === 1 ? 2 * side : gap - side);
     return WALKS[meter][how].replace(/(\w+)(?=:)/g, (step) => (step === "to" ? to : root + Number(step)));
   }).join(" | "));
+}
+
+/** What half a bar of a semitone costs a held note: more than all that a note can win elsewhere, for in every mode some degree is a semitone from none of a chord. */
+const RUBS = 40;
+/**
+ * A voice that hardly ever moves, over chords that do: each note stays for `least` to `most` bars, for as long as it rubs
+ * against none of the chords under it, and the rather if it is of them, and then it goes a little way. Of all such lines the best, by what is lost at
+ * each bar; `shun(degree, bar)` says what else is lost there. Bars that are not all alike are given by the beats they begin on, and the last ends on (`lines`). It avoids the lengths that everybody counts.
+ */
+export function pedal(way, key, { meter = 4, lines = null, least: few = 5, most: many = 13, low = 1, high = 8, shun = () => 0 } = {}) {
+  const own = readKey(key), bars = lines ? lines.length - 1 : Math.round(way.len / meter), all = Array.from({ length: high - low + 1 }, (_, i) => low + i), sum = all.map(() => [0]);
+  /** The beat a bar begins on, or so much of the way through it. */
+  const on = (bar) => { const b = Math.floor(bar); return lines ? lines[b] + (bar > b ? (bar - b) * (lines[b + 1] - lines[b]) : 0) : meter * bar; };
+  all.forEach((d, i) => { for (let b = 0; b < bars; b++) {
+    const bad = [0, 1 / 2].reduce((x, half) => x + chordAt(way, on(b + half)).reduce((y, c) => { const off = Math.abs(pitch(own, d, 3) - pitch(own, c, 3)) % 12; return y + (off === 0 ? -0.5 : off === 1 || off === 11 ? RUBS : 0.15); }, 0), 0);
+    sum[i].push(sum[i][b] + bad + shun(d, b));
+  } });
+  // (What it costs to be done at a bar with a note, and where that note began.)
+  const done = Array.from({ length: bars + 1 }, () => all.map(() => null));
+  for (let b = 1; b <= bars; b++) all.forEach((d, i) => {
+    for (let long = Math.min(b, few); long <= Math.min(b, many); long++) {
+      const from = b - long, own = sum[i][b] - sum[i][from] + (long % 4 ? 0 : 1.5);
+      if (from && from < few) continue;
+      const before = from ? done[from].reduce((x, y, j) => (y && j !== i && (!x || y.cost + 0.3 * Math.abs(all[j] - d) < x.cost) ? { cost: y.cost + 0.3 * Math.abs(all[j] - d), was: j } : x), null) : { cost: 0, was: null };
+      if (before && (!done[b][i] || before.cost + own < done[b][i].cost)) done[b][i] = { cost: before.cost + own, was: before.was, from };
+    }
+  });
+  const words = [];
+  for (let b = bars, i = done[bars].reduce((x, y, j) => (y && (x < 0 || y.cost < done[bars][x].cost) ? j : x), -1); b > 0;) { const { was, from } = done[b][i]; words.unshift(`${all[i]}:${on(b) - on(from)}`); b = from; i = was; }
+  return notes(words.join(" "));
+}
+
+/** By how many bars each scene of a song is longer or shorter than is written: of each scene's `may` one, so that all of them together are about as long as they were, and never by more than `most` longer (where a scene leaves the choice). */
+export function uneven(rand, all, most = Infinity) {
+  let more = 0;
+  return all.map((may) => {
+    // (Whoever has taken his time makes it good.)
+    const by = rand.shuffle(may).toSorted((a, b) => (more > 4 ? a - b : more < -2 ? b - a : 0)), own = by.find((x) => more + x <= most) ?? Math.min(...may);
+    more += own;
+    return own;
+  });
 }
 
 /** Where one screams in eight bars: `s` a short word, `l` most of a bar, `L` most of two; and seldom. */

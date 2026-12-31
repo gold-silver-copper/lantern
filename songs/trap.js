@@ -4,12 +4,13 @@
 // stay, and what they are about is another thing. Then all comes home: half of it is
 // as it was and half as it came to be, and once the two sides are heard together.
 // First one hears the three notes alone; at bar 5 the whole beat is there, and it is
-// never gone for more than eight bars.
-import { best, chords, echo, hits, join, kicked, made, notes, random, readKey, rest, room, song, stack, tape } from "../music/index.js";
+// never gone for more than eight bars. Over all of it somebody holds one note for
+// five bars or for thirteen, and does not care where a scene ends.
+import { best, chords, echo, hits, join, kicked, made, notes, random, readKey, rest, room, song, stack, tape, through } from "../music/index.js";
 import { ROLL, back, closing, into, leave, staged, swell, under808 } from "../music/club.js";
 import { chordAt, onto } from "../music/phrase.js";
 import { pitch } from "../music/song.js";
-import { JUDGES, TRAP, band, beaten, deep, faced, handed, hummed, onTheOne, quoting, rubs, standing, struck, together } from "../music/trap.js";
+import { JUDGES, TRAP, band, beaten, deep, faced, handed, hummed, onTheOne, quoting, rubs, standing, struck, sustained, together } from "../music/trap.js";
 import { saysFirst } from "../music/words.js";
 import { growing, ownSeed } from "../music/rules.js";
 import { caught, gone, merged } from "../music/space.js";
@@ -30,6 +31,11 @@ const FORM = {
 };
 /** Scenes that are no eight bars. */
 const BARS = { cold: 4, climb: 4, false: 4, stop: 1, gone: 4 };
+/** How long a scene is in the end, by what it was thought of as: what is loud goes on for longer, what is quiet is over sooner, and few are twice as long as another. */
+const LASTS = {
+  hook8: [8, 9, 10, 12], hook4: [5, 6], all8: [7, 9, 10, 12], all4: [5, 6], other8: [7, 9, 10], other4: [5, 6], both8: [9, 10, 12],
+  verse8: [6, 7, 8], verse4: [3, 4], float8: [6, 7, 8], float4: [3, 4], alone8: [6, 7, 8], alone4: [3, 4], climb4: [3, 4],
+};
 /** How far all goes in a scene. It is slow, it rushes, it holds its breath. */
 const MUCH = { hook: 0.12, verse: 0.16, all: 0.2, climb: 0.1, rush: [0.2, 0.24, 0.28, 0.32], float: 0.16, alone: 0.16, other: 0.22, both: 0.2 };
 
@@ -209,6 +215,18 @@ const CHARACTERS = {
 const CAUGHT = { hook: -5, other: -2, word: -2, bed: -3 };
 /** Who answers. */
 const OTHERS = [voice("oo", { level: -9, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 }), clean({ level: -9, echo: -10 }), vibraphone({ level: -8, echo: -12 })];
+/** Who holds a note over all of it: of his kind the first who is not there already. */
+const HOLDS = {
+  atlanta: [strings("cello", { level: -13, octave: 3 }), voice("oo", { choir: true, octave: 4, level: -15 })],
+  rage: [haze("air", { level: -14, octave: 4 }), voice("ah", { choir: true, octave: 4, level: -15 })],
+  drill: [voice("oh", { choir: true, octave: 3, level: -14 }), strings("cello", { level: -13, octave: 3 })],
+  phonk: [monks({ level: -13, octave: 2 }), haze("dark", { level: -14, octave: 3 })],
+  plugg: [haze("glass", { level: -15, octave: 4 }), strings("cello", { level: -14, octave: 3 })],
+};
+/** Of so many bars somebody who answers has the first few, whatever scene it is. */
+const TURNS = [[5, 3], [7, 4], [6, 3], [5, 2], [7, 3]];
+/** What an 808 goes through while it is there: how far it is open, and how hard it is driven. */
+const GOES = [{ open: [-0.35, 0.3], grit: [-0.5, 0.6] }, { open: [0.2, -0.35, 0.3], grit: [0.4, -0.5, 0.6] }, { open: [-0.2, 0.2, -0.3, 0.35], grit: [-0.3, 0.3, -0.4, 0.7] }];
 /** Somewhere else for the other half of a song. */
 const AWAY = { "c#": "e", d: "c", e: "c#", f: "d", "f#": "d#", g: "e" };
 
@@ -281,17 +299,18 @@ export function life(rand) {
 }
 
 /** A life as it is told, `{ name, bars, ages }`: the three notes, at once the whole beat, and only then a verse; what stands between two whole ones is eight bars at most. */
-function told({ order, ages }) {
+function told({ order, ages }, rand) {
   const all = order.map((x) => ({ name: sceneOf(x), bars: Number(/\d+$/.exec(x)[0]) }));
   all[0] = { name: "first", bars: 4 };
   if (all[1].name === "verse") [all[1], all[2]] = [all[2], all[1]];
   return all.map((x, i) => ({ ...x, ages: ages[i] }))
     .filter(({ name }, i) => name !== "false" && !(name === "stop" && all[i - 1].name === "climb"))
-    .map((x, i, left) => (left[i + 1]?.name === "stop" || (x.name === "verse" && [left[i - 1], left[i + 1]].some((y) => /climb|float|alone/.test(y?.name))) ? { ...x, bars: 4 } : x));
+    .map((x, i, left) => (left[i + 1]?.name === "stop" || (x.name === "verse" && [left[i - 1], left[i + 1]].some((y) => /climb|float|alone/.test(y?.name))) ? { ...x, bars: 4 } : x))
+    .map((x) => ({ ...x, bars: rand.pick(LASTS[x.name + x.bars] ?? [x.bars]) }));
 }
 
 export default function trap(rand) {
-  const own = life(rand.fork("life")), { kind, k, c, mode, scale, bpm } = own, tale = told(own), tonic = rand.pick(Object.keys(AWAY)), seed = tale[0].ages[0].tune.line;
+  const own = life(rand.fork("life")), luck = rand.fork("long"), { kind, k, c, mode, scale, bpm } = own, tale = told(own, luck), tonic = rand.pick(Object.keys(AWAY)), seed = tale[0].ages[0].tune.line;
   const chorded = (roots) => roots.map(({ degree, ...e }) => ({ ...e, vel: 0.7, chord: k.shape.map((d) => degree + d) }));
   // (A hand leans on the beat; a roll goes its own way.)
   const leant = (line) => line.map((e) => (e.dur < 1 / 4 ? e : { ...e, vel: Math.min(1, e.vel * (e.at % 1 === 0 ? 1.08 : 0.9)) }));
@@ -309,16 +328,21 @@ export default function trap(rand) {
   const sign = clap.loop(16).events.some((e) => /clap|snare|snap/.test(e.hit) && e.at > 14) ? rest(16) : join(rest(15), hits({ snare: "o-x-" }));
   /** Who knocks: in a groove that somebody wrote nobody, but where all of them are, and then not on the one nor on its own strokes. */
   const knocks = ({ talk }) => (own.back ? [] : [talk]);
-  /** Eight bars of a beat, the feet where the 808 strikes. A few soft strokes say that four are over; at the end the snare says the last that the tune has said, twice as fast. */
-  const beat = ({ tune }, feet, ...tops) => join(stack(kicked(feet).loop(32), clap.loop(32), ...tops.map((x) => x.loop(32)), sign).take(28), stack(hits({ kick: "X---------------" }), beaten(tune.bars().findLast((bar) => bar.events.length).fast(2).loop(4), "snare")));
+  /** The scene that is told just now: its beats, and the bar it begins at. */
+  let L = 32, from = 0;
+  /** Who has some bars and is silent for some, through the whole song. */
+  const taking = ([every, has], first) => (line) => line.loop(L).filter((e) => (from + Math.floor(e.at / 4) + first) % every < has);
+  const [others, words] = [0, 1].map(() => taking(luck.pick(TURNS), luck.int(0, 6)));
+  /** A scene of a beat, the feet where the 808 strikes. A few soft strokes say that four are over; at the end the snare says the last that the tune has said, twice as fast. */
+  const beat = ({ tune }, feet, ...tops) => join(stack(...[kicked(feet), clap, ...tops, sign].map((x) => x.loop(L))).take(L - 4), stack(hits({ kick: "X---------------" }), beaten(tune.bars().findLast((bar) => bar.events.length).fast(2).loop(4), "snare")));
   const sings = ({ low, tune }) => struck(deep(TRAP.quotes.make(null, low, tune, 1234)));
   const cry = k.words ? notes(`1:1@${rand.pick(k.words)}`) : notes`8:1>-5`;
 
   // Two remember while the tune breathes: one what it was at first and just before, one shouts it. Each has every other breath.
   const turn = rand.pick(0, 1), up = rand.pick(7, 7, 0);
   const within = (line) => line.map((e) => (e.degree > 12 ? { ...e, degree: e.degree - 7 } : e));
-  const recalls = (tune, past) => within(quoting(tune, [seed, past], { up, from: turn })).means("speaks");
-  const shouts = (tune, past) => quoting(tune, [past, seed], { words: k.words, from: 1 - turn }).map((e) => ({ ...e, degree: mod(e.degree - 1, 7) + 1 }));
+  const recalls = (tune, past) => others(within(quoting(tune, [seed, past], { up, from: turn }))).means("speaks");
+  const shouts = (tune, past) => words(quoting(tune, [past, seed], { words: k.words, from: 1 - turn })).map((e) => ({ ...e, degree: mod(e.degree - 1, 7) + 1 }));
 
   /** The chord a semitone over home, two beats of it, to lean on what comes. */
   const leaning = () => {
@@ -326,20 +350,20 @@ export default function trap(rand) {
     return chords(`II${k.shape.length > 3 ? 7 : ""}${turns && `(${turns})`}:2`);
   };
 
-  const loud = ({ tune, low, bed }) => ({ hook: tune.means("sings"), low, bed, air: hits({ boom: "x" }, 32) });
+  const loud = ({ tune, low, bed }) => ({ hook: tune.means("sings"), low, bed, air: hits({ boom: "x" }, L) });
   /** Each scene of an age: `now`, the tune as it was before (`past`), how often it has been, and all the ages of a rush. */
   const SCENES = {
     // The three notes, and nobody else.
     first: () => ({ name: "three notes", heat: 0.4, hook: seed.means("aches") }),
     hook: (now, past, times) => ({ ...loud(now), heat: 0.92, drums: beat(now, now.low, now.hats, ...knocks(now)), other: times("hook", "all") ? recalls(now.tune, past) : undefined }),
     // With all of them; and each time somebody else goes with the tune.
-    all: (now, past, times) => ({ ...loud(now), name: "all of it", heat: 1, drums: beat(now, now.low, now.hats, now.talk), other: recalls(now.tune, past), word: shouts(now.tune, past), far: times("all") ? now.tune.octave(1).loud(0.7).means("sings") : now.way.roots().octave(1), air: hits({ boom: "x", fall: "x" }, 32) }),
-    // The tune says only its first half, and who talks has the room; the second time one asks and another answers, bar by bar.
+    all: (now, past, times) => ({ ...loud(now), name: "all of it", heat: 1, drums: beat(now, now.low, now.hats, now.talk), other: recalls(now.tune, past), word: shouts(now.tune, past), far: times("all") ? now.tune.octave(1).loud(0.7).means("sings") : now.way.roots().octave(1), air: hits({ boom: "x", fall: "x" }, L) }),
+    // The tune says only its first half, and who talks has the room, and two bars before it is over the chords are back; the second time one asks and another answers, bar by bar.
     verse: (now, past, times) => {
       const n = times("verse"), few = k.limp ? now.low : now.low.filter((e) => e.hard && e.at % 4 < 2), begins = now.tune.filter((e) => e.at < 8), [a, b, c, d] = now.tune.bars(), it = { heat: 0.74 + 0.06 * Math.min(2, n), word: shouts(begins, past) };
       return n % 2
         ? { ...loud(now), name: "one asks, one answers", heat: 0.86, hook: join(a, rest(4), c, rest(4)).means("speaks"), other: within(join(rest(4), b, rest(4), d)).loud(1.3).means("speaks"), drums: beat(now, now.low, now.hats, ...knocks(now)) }
-        : { ...it, low: few, hook: begins.means("speaks"), other: join(rest(8), begins.take(4).up(-2), rest(4)).means("speaks"), drums: beat(now, few, now.hats) };
+        : { ...it, low: few, bed: join(rest(L - 8), now.bed.loop(L).skip(L - 8)), hook: begins.means("speaks"), other: join(rest(8), begins.take(4).up(-2), rest(4)).means("speaks"), drums: beat(now, few, now.hats) };
     },
     // It cannot stop: every two bars are rewritten.
     rush: (now, past, times, ages) => {
@@ -347,19 +371,20 @@ export default function trap(rand) {
       return { ...loud(all), over: all.way, heat: 0.94, drums: beat({ tune: now.tune }, all.low, all.hats, ...knocks(all)), word: shouts(all.tune, seed) };
     },
     // Nobody hits anything.
-    float: (now, past) => ({ heat: 0.4, hook: now.tune.means("aches"), bed: now.bed, other: recalls(now.tune, past), far: join(rest(16), now.way.roots().octave(1)), drums: join(rest(28), back), sweep: { bed: [0.6, 1] } }),
+    float: (now, past) => ({ heat: 0.4, hook: now.tune.means("aches"), bed: now.bed, other: recalls(now.tune, past), far: join(rest(16), now.way.roots().octave(1)), drums: join(rest(L - 4), back), sweep: { bed: [0.6, 1] } }),
     climb: ({ tune, way }) => {
-      const over = k.borrows ? join(way.take(14), leaning()) : way;
-      return { heat: 0.56, over, hook: (rand.chance(0.5) ? closing(tune) : tune).take(14).lasting(16).means("sings"), bed: over, drums: stack(swell(ROLL, 0.57, 40, rand.pick(0.8, 1)), join(rest(12), back)), air: hits({ rise: "x" }, 16), sweep: { drums: [0.45, 1], hook: [0.9, 0.5] } };
+      // (It is four bars, of which one hears the last three or all.)
+      const ends = (line) => line.skip(16 - L), over = ends(k.borrows ? join(way.take(14), leaning()) : way);
+      return { heat: 0.56, over, hook: ends((rand.chance(0.5) ? closing(tune) : tune).take(14).lasting(16)).means("sings"), bed: over, drums: ends(stack(swell(ROLL, 0.57, 40, rand.pick(0.8, 1)), join(rest(12), back))), air: hits({ rise: "x" }, L), sweep: { drums: [0.45, 1], hook: [0.9, 0.5] } };
     },
     // The 808 has the tune, and slides from each note of it to the next.
-    alone: (now, past) => ({ heat: 0.62, low: sings(now), drums: join(hits({ snap: "--------x-------", hat: "x---------------" }).loop(16), stack(clap.loop(12), ...knocks(now).map((x) => x.take(12))), rest(4)), bed: join(rest(16), now.bed), other: join(rest(16), recalls(now.tune, past)) }),
+    alone: (now, past) => ({ heat: 0.62, low: sings(now), drums: join(hits({ snap: "--------x-------", hat: "x---------------" }).loop(16), stack(...[clap, ...knocks(now)].map((x) => x.loop(Math.max(0, L - 20)))), rest(4)), bed: join(rest(16), now.bed), other: join(rest(16), recalls(now.tune, past)) }),
     // One bar, and a word.
     stop: () => ({ name: "nothing", heat: 0.6, word: join(rest(3), cry) }),
     // The same programs about another thing, somewhere else, at another pace.
     other: (now, past, times) => ({ ...loud(now), name: "other side", heat: 0.94, pace: k.other ?? 1, drums: beat(now, now.low, now.hats, ...knocks(now)), ...(times("other") && { other: recalls(now.tune, past), word: shouts(now.tune, past) }) }),
     // The tune as it was, over the chords it had; then as it came home, and with it what it was on the other side.
-    both: (now) => ({ ...loud(now), name: "both", over: join(home.way, now.way), bed: join(home.bed, now.bed), heat: 1, hook: join(seed, now.tune).means("sings"), other: join(rest(16), within(together(now.tune, wild, scale)).loud(1.2)).means("sings"), drums: beat(now, now.low, now.hats, ...knocks(now)).and(hits({ crash: "x" })) }),
+    both: (now) => ({ ...loud(now), name: "both", ...Object.fromEntries([["over", home.way, now.way], ["bed", home.bed, now.bed], ["hook", seed, now.tune], ["other", rest(16), within(together(now.tune, wild, scale)).loud(1.2)]].map(([who, was, is]) => { const both = join(was, is.loop(L - 16)); return [who, /hook|other/.test(who) ? both.means("sings") : both]; })), heat: 1, drums: beat(now, now.low, now.hats, ...knocks(now)).and(hits({ crash: "x" })) }),
     // From hand to hand, and the 808 has its last note.
     gone: () => {
       const [hook, other, end] = handed(seed);
@@ -369,6 +394,7 @@ export default function trap(rand) {
   let at = 0;
   const aged = (scene) => (times) => {
     const all = tale[at].ages.map(played), now = all.at(-1), past = tale.slice(0, at).flatMap((x) => x.ages).map((x) => x.tune.line).findLast((x) => x !== now.tune) ?? seed;
+    [from, L] = [tale.slice(0, at).reduce((n, x) => n + x.bars, 0), 4 * tale[at].bars];
     at++;
     return { over: now.way, ...scene(now, past, times, all) };
   };
@@ -414,6 +440,18 @@ export default function trap(rand) {
   const answer = box ? placed.findIndex((s) => s.name === "both") : -1;
   if (answer >= 0) placed[answer] = { ...placed[answer], word: join(notes`1:2@me`, (placed[answer].word ?? rest(32)).skip(2)) };
 
+  // What goes on whatever scene it is. An 808 opens and is driven harder over all the scenes that have one, one after another; but for the one in which it is alone.
+  const whole = (all, who) => join(all.map((s) => s[who].loop(4 * s.bars)));
+  for (let i = 0; i < placed.length;) {
+    const rolls = (s) => s?.low && !/alone|hand to hand/.test(s.name) && s.key === placed[i].key, end = placed.findIndex((s, j) => j >= i && !rolls(s)), till = end < 0 ? placed.length : end, all = placed.slice(i, till);
+    if (all.length > 1) { const low = through(whole(all, "low").curve(luck.pick(GOES))); all.forEach((s, j) => { placed[i + j] = { ...s, low }; }); }
+    i = Math.max(till, i + 1);
+  }
+  // And one holds a note over what comes and goes, from some bar of the first beat to the end.
+  const names = [c.hook, c.bed].flat().map((x) => asked.get(x.make).name), holds = HOLDS[kind].find((x) => !names.includes(asked.get(x.make).name)) ?? HOLDS[kind][0];
+  const held = through(sustained(luck, placed.slice(1), { key: `${tonic} ${mode}`, octave: holds.octave, hum: seed }).curve({ bright: luck.pick([-0.7, 0.4], [-0.6, 0.2, -0.5, 0.6], [0.3, -0.7, 0.5]) }));
+  placed.forEach((s, i) => { if (i) placed[i] = { ...s, long: held }; });
+
   // (Nobody answers himself.)
   const answers = (who) => (c.low && asked.get(who.make).name === asked.get(c.hook.make).name ? OTHERS[(OTHERS.indexOf(who) + 1) % OTHERS.length] : who);
   const worn = tape(hits({ kick: "X-x-------x-----", snare: "----X--o-o--X--o", hat: "x-x-x-x-x-x-x-x-" }), "break", { bpm: 104, worn: 0.9 });
@@ -438,7 +476,7 @@ export default function trap(rand) {
       bed: { ...rand.pick([c.bed].flat()), room: bed },
       far: guitar("lead", { level: -14, room: -8, echo: -10 }),
       word: k.words ? shout(k.words, { level: -9, echo: -9 }) : voice(rand.pick("ah", "oh"), { level: -9, echo: -9 }),
-      air: sweeps({ level: -7 }),
+      air: sweeps({ level: -7 }), long: holds,
     },
     desk: { room: room({ seconds: long, size, dark }), echo: echo({ beats: 3 / 4, again: 0.36, into: "room" }), dub: echo({ beats, again: much, dark: worse, into: "room" }) },
     master: { loud: 0.5, top: 1.5 },

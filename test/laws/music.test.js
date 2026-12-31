@@ -110,7 +110,7 @@ test("baroque's voices go their own ways", async () => {
     const s = perform(await of("baroque", n));
     if (s.kind === "concerto") continue;
     const beat = (f) => { let b = 0; while (b + 1 < s.at.length - 1 && s.at[b + 1] <= f + 400) b++; return Math.round(12 * s.meter * (b + (f - s.at[b]) / (s.at[b + 1] - s.at[b]))) / 12; };
-    const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: e.midi })));
+    const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: Math.round(e.midi) })));
     seen.songs++;
     for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
       seen.parallels += parallels(lines[i], lines[j]).length;

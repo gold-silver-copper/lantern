@@ -7,6 +7,7 @@ import { asked } from "../../players/dsp.js";
 import { KITS } from "../../players/drums-kits.js";
 import { Renderer } from "../../engine/render.js";
 import { returns } from "./space.js";
+import { spans } from "../lab/spans.js";
 import witchstep, { character } from "../../songs/witchstep.js";
 
 const SONGS = Array.from({ length: 108 }, (_, i) => {
@@ -92,12 +93,13 @@ test("the room pumps and cuts out; on the drop a repeated growl answers the voic
     assert.ok(drops.length >= 2, `${seed}: no second drop`);
     for (const drop of drops) {
       const i = score.sections.indexOf(drop), before = sections[i - 1], here = sections[i], where = `${seed}: ${drop.name}`;
-      const end = before.bars * 4;
       assert.ok(before.gap >= 1, `${where}: no hole`);
       for (const who of ["hiss", "hum"]) {
-        const cut = before[who].events.at(-1);
-        assert.ok(cut.at.plus(cut.dur).is(end - 2), `${where}: ${who} did not stop before the band`);
-        assert.ok(here[who].events.reduce((n, e) => n + Number(e.dur), 0) >= here.bars * 4 - 2, `${where}: no bed of ${who}`);
+        const events = score.events.filter((e) => score.players[e.p] === who);
+        const cut = events.findLast((e) => e.f < drop.f);
+        assert.ok(Math.abs(cut.f + cut.n - drop.f + 2 * score.perBeat) <= 1, `${where}: ${who} did not stop before the band`);
+        const bed = events.filter((e) => e.f >= drop.f && e.f < drop.f + drop.n);
+        assert.ok(bed.reduce((n, e) => n + e.n, 0) >= drop.n - 2 * score.perBeat - 1, `${where}: no bed of ${who}`);
       }
       assert.ok(here.hiss.events.every((e) => e.tape?.worn === 1 && e.crush), `${where}: clean tape`);
       assert.equal(Boolean(here.dead?.events.length), c.dark.dead != null, `${where}: wrong choir`);
@@ -142,4 +144,16 @@ test("even the nave goes dead for the last beat before each drop", (t) => {
   }
   assert.ok(voices.size >= 6);
   t.diagnostic(`${voices.size} distinct early returns; the drop is at least ${Math.min(...gaps).toFixed(1)} dB above the hole`);
+});
+
+test("the hum spreads through the first drop and closes up at home", () => {
+  for (const { seed, made } of SONGS.slice(0, 36)) {
+    const { spans: gestures } = spans(made, ["hum"]);
+    const arcs = gestures.filter((g) => g.bars >= 12);
+    assert.equal(arcs.length, 2, seed);
+    assert.ok(arcs.every((g) => g.bars <= 40), seed);
+    const scenes = [...made.form()];
+    assert.equal(scenes[0].hum, scenes[1].hum, seed);
+    assert.equal(scenes.at(-2).hum, scenes.at(-1).hum, seed);
+  }
 });

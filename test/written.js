@@ -2,6 +2,7 @@
 // same score, event for event? The texts are left in out/written, and how long they are and take is said.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { named } from "../music/phrase.js";
 import { perform, write } from "../music/song.js";
 import { written } from "../music/written.js";
 import { SONGS } from "../songs/index.js";
@@ -13,8 +14,8 @@ export const of = async (genre, n) => write((await import(`../songs/${genre}.js`
 
 const reel = ({ beat, kit, bpm, worn, room, print, player }) => (player ? print : JSON.stringify([kit, bpm, worn, room, String(beat.len), beat.events.map(({ at, dur, hit, vel, rate = 1 }) => [`${at}`, `${dur}`, hit, vel, rate])]));
 const reels = new WeakMap(), known = (tape) => { if (!reels.has(tape)) reels.set(tape, reel(tape)); return reels.get(tape); };
-/** An event as it is heard: who plays by name, no place in a text, and nothing that says no. */
-const heard = (score, { p, src, tape, ...e }) => JSON.stringify(Object.entries({ ...e, who: score.players[p], tape: tape && known(tape), rate: e.rate ?? 1 }).filter(([, x]) => x !== undefined && x !== false && x !== 0).sort(([a], [b]) => (a < b ? -1 : 1)));
+/** An event as it is heard: who plays by name, no place in a text, nothing that says no, and its gestures in no order, for no player asks which was drawn first. */
+const heard = (score, { p, src, tape, how, ...e }) => JSON.stringify(Object.entries({ ...e, how: how && named(how), who: score.players[p], tape: tape && known(tape), rate: e.rate ?? 1 }).filter(([, x]) => x !== undefined && x !== false && x !== 0).sort(([a], [b]) => (a < b ? -1 : 1)));
 /** Where two scores first differ, or nothing. */
 export function differ(a, b) {
   const [x, y] = [a, b].map((s) => s.events.map((e) => heard(s, e)));

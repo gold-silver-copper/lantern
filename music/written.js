@@ -131,7 +131,7 @@ function numeral({ chord, src }) {
   const own = /^[ivIV]+/.exec(src?.text.slice(src.from, src.to) ?? "")?.[0];
   return `${own?.toLowerCase() === root ? own : root}${kind}`;
 }
-const head = (e) => (e.chord ? numeral(e) + turned(e) : `${e.over ? "^" : ""}${e.degree}${stays(e) ? "#0" : ""}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : Math.abs(e.semis)}` : ""}`);
+const head = (e) => (e.chord ? numeral(e) + turned(e) : `${e.over ? "^" : ""}${e.degree}${stays(e) ? "#0" : ""}${e.semis ? `${e.semis > 0 ? "#" : "b"}${Math.abs(e.semis) === 1 ? "" : String(Math.abs(e.semis)).replace(/^0/, "")}` : ""}`);
 
 /** Bars in rows: four to one, or two, or one, so that no row is longer than a page is wide. */
 function rowed(bars) {
@@ -159,16 +159,18 @@ const FIRST = ["hat", "clap", "snare", "kick"];
 /** What is no longer than this is said again rather than given a name; if it is only a part of a line, than that. */
 const SHORT = 14, PART = 40;
 
-/** Writes lines of so many beats a bar down, and knows what it has written. */
+/** Writes lines of so many beats a bar down, and knows what it has written. Where a section has bars of its own a hand of its own writes them, beside the `first`. */
 class Hand {
-  constructor(meter) {
-    this.meter = meter; this.read = inBars(meter);
+  constructor(meter, first = null) {
+    this.meter = meter; this.read = inBars(meter); this.first = first;
+    /** What its `notes` and `chords` are called: `notes7_2`, where they are not the song's. */
+    this.own = first ? beats(meter).replace(" / ", "_") : "";
     /** Everything written, by what it sounds like. */
-    this.known = new Map(); this.bars = new Map(); this.barred = new WeakMap(); this.touches = new Map();
+    this.known = first?.known ?? new Map(); this.bars = new Map(); this.barred = new WeakMap(); this.touches = first?.touches ?? new Map();
     /** What others are said by: whole lines, their bars, and by shape what is made of them. */
     this.lines = []; this.shapes = new Map(); this.ways = [];
     /** Who is on tapes only, by the names they are asked for. */
-    this.guests = new Set();
+    this.guests = first?.guests ?? new Set();
   }
 
   /** `code` gives the text from the texts of `kids`; `cost` is how long it is to read. */
@@ -403,13 +405,13 @@ class Hand {
     const text = barred(events.map((e) => ({ ...e, word: word(e) })), p.len, meter, (dur) => (chord && dur.is(meter) ? "-" : `-:${dur}`)), loud = k === 1 ? "" : `.loud(${k})`;
     let value;
     try { value = this.read[tag](text); } catch { return null; }
-    return this.told(p, loud ? value.loud(k) : value, [], () => `${tag}\`${text}\`${loud}`);
+    return this.told(p, loud ? value.loud(k) : value, [], () => `${tag}${this.own}\`${text}\`${loud}`);
   }
 
   /** `riff` or `strokes`, for what stays on the lowest string; and that on the roots of chords. */
   fretted(p) {
     const { events } = p, struck = events.some((e) => e.mute || Math.abs(e.semis ?? 0) > 1);
-    if (events.some((e) => e.chord || e.over || !whole(e.at * 4) || !whole(e.dur * 4) || e.wob)) return null;
+    if (events.some((e) => e.chord || e.over || !whole(e.at * 4) || !whole(e.dur * 4) || !whole(e.semis ?? 0) || e.wob)) return null;
     if (!same(events.map((e) => e.degree))) {
       if (!struck) return null;
       const line = p.map((e) => ({ ...e, degree: 1 })), way = this.ways.find(({ value }) => alike(follows(line, value), p));
@@ -545,6 +547,7 @@ class Hand {
     return this.told(p, cut(values[0], text, values[1]), loops, (...names) => `cut(${names[0]}, ${quote}${text}${quote.at(-1)}${names[1] ? `, ${names[1]}` : ""})`);
   }
   reel(reel) {
+    if (this.first) return this.first.reel(reel);
     const { beat, kit, player: who, over, key: own, bpm, worn, room } = reel, value = tape(beat, kit ?? who, { bpm, worn, room, ...(who && { over, key: own }) }), key = keyOf(value);
     if (!this.known.has(key)) {
       const said = who ? player("a tape", who) : `"${kit}"`, way = over && this.say(harmony(over));
@@ -642,9 +645,10 @@ const harmony = (way) => way.map(({ at, dur, chord, turns, src }) => chord && { 
 export function written(song) {
   const sections = [...song.form({ rand: random(`${song.seed}/form`) })].map((s) => ({ bars: 4, ...s }));
   turning = sections.some((s) => s.over?.events.some((e) => e.turns));
-  const { meter } = song, hand = new Hand(meter), names = Object.keys(song.players);
+  const { meter } = song, first = new Hand(meter), hands = new Map([[meter, first]]), names = Object.keys(song.players);
+  for (const s of sections) { s.beats = s.meter ?? meter; if (!hands.has(s.beats)) hands.set(s.beats, new Hand(s.beats, first)); }
   // Who plays what: a line as long as it is ever heard.
-  const jobs = sections.flatMap((s, i) => ["over", ...names].filter((who) => s[who]?.events.length).map((who) => ({ i, who, runs: s[who].runs ? s[who] : null, line: who === "over" && !s[who].runs ? harmony(s[who]) : s[who].plain(), beats: meter * s.bars }))).filter(({ runs, line, beats: long }) => runs || line.loop(long).events.length);
+  const jobs = sections.flatMap((s, i) => ["over", ...names].filter((who) => s[who]?.events.length).map((who) => ({ i, who, runs: s[who].runs ? s[who] : null, line: who === "over" && !s[who].runs ? harmony(s[who]) : s[who].plain(), beats: s.beats * s.bars, hand: hands.get(s.beats) }))).filter(({ runs, line, beats: long }) => runs || line.loop(long).events.length);
   const longest = new Map();
   for (const { line, beats: long } of jobs) { const key = keyOf(line); longest.set(key, Math.max(longest.get(key) ?? 0, long)); }
   const often = Map.groupBy(jobs, ({ line }) => keyOf(line));
@@ -655,13 +659,14 @@ export function written(song) {
   const through = new Map();
   // Chords first, then what is played most often, then the longest: the others are said by them.
   for (const job of [...jobs].sort((a, b) => (b.who === "over") - (a.who === "over") || b.often - a.often || b.line.len - a.line.len)) {
+    const { hand } = job, { meter } = hand;
     if (job.runs) {
       if (!through.has(job.runs)) through.set(job.runs, Object.assign(hand.node(null, [hand.keep(hand.say(job.line))], (x) => `through(${x})`), { runs: true }));
       job.node = through.get(job.runs);
       continue;
     }
-    const all = loop(job.line, job.beats), [first] = hand.barsOf(all);
-    job.node = hand.lines.find(({ node, bars }) => bars[0] === first && alike(loop(node.value, job.beats), all))?.node;
+    const all = loop(job.line, job.beats), [begins] = hand.barsOf(all);
+    job.node = hand.lines.find(({ node, bars }) => bars[0] === begins && alike(loop(node.value, job.beats), all))?.node;
     if (job.node) continue;
     let { line } = job;
     for (let n = meter; 2 * n <= line.len; n += meter) if (whole(line.len / n) && alike(line.take(n).loop(line.len), line)) { line = line.take(n); break; }
@@ -683,7 +688,7 @@ export function written(song) {
   };
   for (const { node, who, i } of jobs) { node.whole = true; visit(node, who === "over" ? "way" : song.players[who].drums ? (/^(drums|beat)$/.test(who) ? "beat" : `${who}Beat`) : who); }
   const playing = names.filter((who) => jobs.some((job) => job.who === who)), cast = playing.map((who) => [who, player(who, song.players[who])]);
-  const called = [...new Set([...cast.map(([, text]) => /(\w+)\(/.exec(text)[1]), ...hand.guests])], fixed = new Set([...TAKEN, ...called]), taken = new Set(fixed);
+  const called = [...new Set([...cast.map(([, text]) => /(\w+)\(/.exec(text)[1]), ...first.guests])], fixed = new Set([...TAKEN, ...called, ...[...hands.values()].flatMap(({ own }) => (own ? [`notes${own}`, `chords${own}`] : []))]), taken = new Set(fixed);
   // How a line came to be what it is, where the song knows it: the rule that did it, and the whole of what was done.
   const grown = new Map((song.book?.lives ?? []).map((x) => ({ ...x, line: x.line.events ? x.line : x.line.line })).filter(({ line }) => line?.events.length).map(({ rule, term, line }) => { const tree = spelled(term); return [shapeOf(line), `${rule.name}${rule.name.length + tree.length < 80 ? `: ${tree}` : ""}`]; }));
   const text = (node) => node.name ?? node.code(...node.kids.map(text)), named = [];
@@ -699,19 +704,21 @@ export function written(song) {
   const told = sections.map((s, i) => {
     const { name = "", bars, heat = 0.7, key, sweep, gap, pace, move } = s, own = jobs.filter((job) => job.i === i);
     const moves = Object.entries(sweep ?? {}).filter(([who]) => playing.includes(who)), rides = Object.entries(move ?? {}).filter(([who]) => playing.includes(who) || !names.includes(who));
-    const all = [`name: ${JSON.stringify(name)}`, `bars: ${bars}`, `heat: ${hundredths(heat) / 100}`, key && key !== song.key && `key: ${JSON.stringify(key)}`, pace !== undefined && `pace: ${literal(pace)}`, gap && `gap: ${beats(gap)}`, moves.length && `sweep: ${literal(Object.fromEntries(moves))}`, rides.length && `move: ${literal(Object.fromEntries(rides))}`, ...own.map(({ who, node }) => field(who, text(node)))].filter(Boolean);
+    const all = [`name: ${JSON.stringify(name)}`, `bars: ${bars}`, s.meter !== undefined && `meter: ${beats(s.meter)}`, `heat: ${hundredths(heat) / 100}`, key && key !== song.key && `key: ${JSON.stringify(key)}`, pace !== undefined && `pace: ${literal(pace)}`, gap && `gap: ${beats(gap)}`, moves.length && `sweep: ${literal(Object.fromEntries(moves))}`, rides.length && `move: ${literal(Object.fromEntries(rides))}`, ...own.map(({ who, node }) => field(who, text(node)))].filter(Boolean);
     // As much in a row as one takes in at a glance.
     const rows = [[]];
     for (const x of all) { if (rows.at(-1).length && (x.includes("\n") || rows.at(-1).join(", ").length + x.length > 100 || rows.at(-1).at(-1).includes("\n"))) rows.push([]); rows.at(-1).push(x); }
     return rows.length === 1 ? `  yield { ${rows[0].join(", ")} };` : `  yield {\n${rows.map((row) => `    ${row.join(", ").replaceAll("\n", "\n    ")},\n`).join("")}  };`;
   });
-  const { title, kind, bpm, key, swing, seed, master, desk } = song;
-  const about = [`title: ${JSON.stringify(title)}`, kind && `kind: ${JSON.stringify(kind)}`, `bpm: ${literal(bpm)}`, `key: ${JSON.stringify(key)}`, meter !== 4 && `meter: ${meter}`, swing !== 0.5 && `swing: ${literal(swing)}`, `seed: ${literal(seed)}`].filter(Boolean).join(", ");
+  const { title, kind, bpm, key, swing, seed, master, desk, tuning } = song;
+  const about = [`title: ${JSON.stringify(title)}`, kind && `kind: ${JSON.stringify(kind)}`, `bpm: ${literal(bpm)}`, `key: ${JSON.stringify(key)}`, tuning && `tuning: ${literal(tuning)}`, meter !== 4 && `meter: ${beats(meter)}`, swing !== 0.5 && `swing: ${literal(swing)}`, `seed: ${literal(seed)}`].filter(Boolean).join(", ");
   const body = [
     ...named.map((node) => node.said), "",
     "export default song({", `  ${about},`, "  players: {", ...cast.map(([who, call]) => `    ${field(who, call)},`), "  },", ...(Object.keys(master).length ? [`  master: ${literal(master)},`] : []), ...(desk ? ["  desk: {", ...Object.entries(desk).map(([name, { kind, said }]) => `    ${name}: ${kind}(${Object.keys(said).length ? literal(said) : ""}),`), "  },"] : []), "}, function* () {", ...told, "});", "",
   ].join("\n");
   const calls = (name) => new RegExp(`(?<![.\\w"])${name}[(\`]`).test(body), bars = meter === 4 ? [] : ["notes", "chords"].filter(calls);
-  const imports = [...Object.entries(FROM).map(([path, all]) => [path, all.filter((name) => (name === "inBars" ? bars.length : !bars.includes(name) && calls(name)))]), ["../players/index.js", called.sort()]];
-  return `${[`${title}, written out.`, "Change a character: it is heard from the next bar.", song.book?.parents?.told].filter(Boolean).flatMap((x) => remark(x.replace(/\s+/g, " "))).join("\n")}\n${imports.filter(([, all]) => all.length).map(([path, all]) => `import { ${all.join(", ")} } from "${path}";\n`).join("")}\n${bars.length ? `const { ${bars.join(", ")} } = inBars(${meter});\n` : ""}${body}`;
+  // What reads bars of another length than a program reads by itself.
+  const readers = [[meter, bars], ...[...hands.values()].filter((x) => x.first).map((x) => [x.meter, ["notes", "chords"].filter((name) => calls(name + x.own)).map((name) => `${name}: ${name}${x.own}`)])].filter(([, all]) => all.length);
+  const imports = [...Object.entries(FROM).map(([path, all]) => [path, all.filter((name) => (name === "inBars" ? readers.length : !bars.includes(name) && calls(name)))]), ["../players/index.js", called.sort()]];
+  return `${[`${title}, written out.`, "Change a character: it is heard from the next bar.", song.book?.parents?.told].filter(Boolean).flatMap((x) => remark(x.replace(/\s+/g, " "))).join("\n")}\n${imports.filter(([, all]) => all.length).map(([path, all]) => `import { ${all.join(", ")} } from "${path}";\n`).join("")}\n${readers.map(([long, all]) => `const { ${all.join(", ")} } = inBars(${beats(long)});\n`).join("")}${body}`;
 }

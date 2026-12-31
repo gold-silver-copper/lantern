@@ -5,7 +5,7 @@ import { chords, hits, join, notes, rest, riff, stack, tape } from "../../music/
 import { cut } from "../../music/cut.js";
 import { perform, song } from "../../music/song.js";
 import { written } from "../../music/written.js";
-import { cello, drums, piano, player, violin } from "../../players/index.js";
+import { cello, deck, drums, piano, player, violin } from "../../players/index.js";
 import { Renderer } from "../../engine/render.js";
 import { SONGS } from "../../songs/index.js";
 import { differ, of, read } from "../written.js";
@@ -69,4 +69,18 @@ test("a note that lies in lines within lines, each with a curve of its own lengt
 
 test("a player of a song's own is not made up", () => {
   assert.throws(() => written(one({ x: notes`1` }, { x: player(() => ({ note() {}, run() {} })) })), /x, a player of the song's own, cannot be written down/);
+});
+
+test("in what order gestures were drawn is no difference, and any other is", () => {
+  const line = notes`1:2 3:2`, lifts = { force: [0, 1, -0.2] }, opens = { bright: [-0.9, 0.6] }, score = (x, player = violin()) => perform(one({ x }, { x: player }));
+  const is = line.how(lifts).curve(opens), others = {
+    "a point": line.how({ force: [0, 1, -0.3] }).curve(opens), "a corner": line.how(lifts).how(opens), "one gesture less": line.how(lifts), "each the other's": line.how({ bright: lifts.force }).curve({ force: opens.bright }),
+    "how far it goes": line.how(lifts).lasting(8).curve(opens).lasting(4), "one note only": line.how(lifts).curve(opens).map((e, i) => (i ? { ...e, how: { ...e.how, force: { ...e.how.force, points: [0, 1, 0] } } } : e)),
+  };
+  assert.equal(differ(score(is), score(line.curve(opens).how(lifts))), "");
+  for (const [what, x] of Object.entries(others)) assert.notEqual(differ(score(is), score(x)), "", what);
+  // Nor is it for a tape of such a line: it has the print of any that sounds as it does, and is made once.
+  const print = (x) => score(tape(x, violin()), deck()).events[0].tape.print;
+  assert.equal(print(is), print(line.curve(opens).how(lifts)));
+  for (const [what, x] of Object.entries(others)) assert.notEqual(print(is), print(x), `${what}, on a tape`);
 });

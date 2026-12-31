@@ -10,6 +10,7 @@ import { notebook } from "../../music/rules.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { returns } from "./space.js";
+import { spans } from "../lab/spans.js";
 import { recorder, haze, cello } from "../../players/index.js";
 import dungeonSynth, { CHARACTERS, character, composed } from "../../songs/dungeon-synth.js";
 
@@ -288,7 +289,8 @@ test("who has the tune is on top, or alone in his octave", () => {
   const wrong = [];
   for (const { n, c, made: { key, players }, scenes } of SONGS) for (const { tells, scene } of scenes) {
     if (!scene[tells]) continue;
-    const own = readKey(scene.key ?? key), midi = (who, e) => pitch(own, e.degree, players[who].octave + (e.oct ?? 0)), line = scene[tells].events, long = line.reduce((x, e) => x + Number(e.dur), 0);
+    // (In a maqam a fifth over a step between two keys is a quarter tone narrow: it is judged as it was written, on the keys.)
+    const [tonic, mode] = (scene.key ?? key).split(" "), own = readKey(`${tonic} ${Object.entries(c.maqam ?? {}).find(([, sung]) => sung === mode)?.[0] ?? mode}`), midi = (who, e) => pitch(own, e.degree, players[who].octave + (e.oct ?? 0)), line = scene[tells].events, long = line.reduce((x, e) => x + Number(e.dur), 0);
     let over = 0;
     for (const who of ["first", "second"]) if (who !== tells && scene[who]) for (const o of scene[who].events) for (const e of line) {
       const both = Math.min(e.at.plus(e.dur), o.at.plus(o.dur)) - Math.max(e.at, o.at), up = midi(who, o) - midi(tells, e);
@@ -344,10 +346,27 @@ test("everybody is in his reach, one alone is low, and nobody under 41 Hz", () =
   for (const { n, c, score: { events, players } } of SONGS) for (const e of events) {
     if (e.midi === undefined || e.hit) continue;
     const who = players[e.p], [low, high] = who === "guest" ? [48, 86] : { ...REACH, ...c.reach }[who];
-    if (e.midi < low || e.midi > high) wrong.add(`${n}, ${c.name}: ${who} at ${e.midi}`);
+    // (A step between two keys was written on one of them.)
+    if (Math.round(e.midi) < low || Math.round(e.midi) > high) wrong.add(`${n}, ${c.name}: ${who} at ${e.midi}`);
     if (e.midi < 28 || (who !== "low" && e.midi < 48)) wrong.add(`${n}, ${c.name}: ${who} is down there, at ${e.midi}`);
   }
   assert.deepEqual([...wrong], []);
+});
+
+test("who comes from the south sings between the keys, and what is held under him has no fifth that is not one", () => {
+  const own = SONGS.filter(({ c }) => c.maqam), wrong = [];
+  assert.equal(own.length, 9);
+  assert.deepEqual(readKey("d bayati").scale.slice(0, 3), [0, 1.5, 3]);
+  for (const { n, made, score, scenes } of own) {
+    assert.match(made.key, / bayati$/, `${n}`);
+    // Who has the tune comes to the step between the keys, and more than once.
+    const steps = scenes.flatMap(({ tells, scene }) => (scene[tells]?.events ?? []).filter((e) => mod(e.degree - 1, 7) === 1)).length;
+    if (steps < 4) wrong.push(`${n}: the tune comes to its second step ${steps} times`);
+    const held = score.events.filter((e) => ["bed", "low"].includes(score.players[e.p]));
+    for (const a of held) for (const b of held) if (a.p === b.p && a.f === b.f && b.midi > a.midi && mod(b.midi - a.midi, 12) > 5 && mod(b.midi - a.midi, 12) < 7 && !Number.isInteger(b.midi - a.midi)) wrong.push(`${n}: ${a.midi} and ${b.midi} held together`);
+  }
+  for (const { n, c, score } of SONGS) if (!c.maqam && !score.events.every((e) => e.midi === undefined || Number.isInteger(e.midi))) wrong.push(`${n}: between the keys, and from nowhere`);
+  assert.deepEqual(wrong, []);
 });
 
 test("stone carries farther than the fireside, and the last telling changes distance", (t) => {
@@ -373,4 +392,13 @@ test("stone carries farther than the fireside, and the last telling changes dist
   assert.ok(near.length && far.length && distance > 6, `brass ${far}; strings ${near}`);
   assert.ok(halls.size >= 8 && Math.min(...moves) < 0 && Math.max(...moves) > 0);
   t.diagnostic(`${halls.size} different hall returns to 0.1 dB; brass returns at least ${distance.toFixed(1)} dB above the plucked strings`);
+});
+
+test("the pedal approaches home through the last change of scene", () => {
+  for (const { n, made, sections } of SONGS.slice(0, 36)) {
+    const home = sections.at(-2), before = sections.at(-3);
+    assert.ok(home.low.runs && home.low === before.low, `${n}: the pedal starts over`);
+    const { spans: gestures } = spans(made, ["low"]);
+    assert.ok(gestures.some((g) => g.what === "force" && g.bars >= 12 && g.bars <= 40), `${n}: the swell is lost`);
+  }
 });

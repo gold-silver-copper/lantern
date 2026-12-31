@@ -14,7 +14,14 @@ export function spans(made, voices) {
   const mouths = players.filter((p) => asked.get(made.players[p].make)?.name === "wobble");
   const names = voices ?? (mouths.length ? mouths : players.filter((p) => ["low", "bass", "sub", "tune", "hook", "lead"].includes(p)));
   if (!names.length || names.some((p) => !players.includes(p))) throw new Error(`choose voices from ${players.join(",")}`);
-  const bar = (frame) => Math.round(clock.at(frame).beat * 96) / (96 * meter);
+  // (Where a section has bars of its own a bar is as long as it says: `begins` are the beats they begin on.)
+  const begins = sections.some((s) => s.meter) ? [...sections.flatMap((s, i) => Array.from({ length: s.bars }, (_, b) => score.clock[i].beat + b * (s.meter ?? meter))), score.clock.at(-1).beat + score.clock.at(-1).beats] : null;
+  const bar = (frame) => {
+    const beat = Math.round(clock.at(frame).beat * 96) / 96;
+    if (!begins) return beat / meter;
+    const k = Math.max(0, Math.min(begins.length - 2, begins.findLastIndex((x) => x <= beat)));
+    return k + (beat - begins[k]) / (begins[k + 1] - begins[k]);
+  };
   const lines = Array.from({ length: bars }, () => []), gestures = [], starts = new Set();
   for (const who of names) {
     const p = players.indexOf(who), curves = new Map();

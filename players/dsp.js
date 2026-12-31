@@ -80,6 +80,8 @@ export class Svf {
     this.k = 1 / q;
     this.d = 1 / (1 + this.g * (this.g + this.k));
   }
+  /** The same cutoff and resonance on a second channel. */
+  match(other) { this.g = other.g; this.k = other.k; this.d = other.d; }
   run(x) {
     const high = (x - (this.g + this.k) * this.a - this.b) * this.d;
     const band = this.g * high + this.a;

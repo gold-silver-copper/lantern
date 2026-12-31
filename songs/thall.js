@@ -5,13 +5,15 @@
 // All else is a matter of character: how fast, on what drums, through which amps, what the other
 // guitar does, who stands over it, how it begins and how it goes. There are twelve, and twelve songs in a row are twelve bands;
 // and each has three nights, on which it plays another beat, another way, and with another in front.
-import { song, chords, hits, join, stack, rest } from "../music/index.js";
-import { feet, follows, gutted, sour } from "../music/heavy.js";
+import { song, chords, hits, join, stack, rest, through } from "../music/index.js";
+import { feet, follows, gutted, pedal, sour, uneven } from "../music/heavy.js";
+import { chordAt, soundsAt } from "../music/phrase.js";
+import { pitch, readKey } from "../music/song.js";
 import { echo, room } from "../music/desk.js";
 import { turns } from "../music/random.js";
 import { saysFirst } from "../music/words.js";
-import { TURNS, body, choked, drummed, lives, nods, parted, played, settled, standing } from "../music/thall.js";
-import { bass, bell, cello, clean, drums, guitar, haze, horn, scream, strings, sub808, sweeps, tubular, vibraphone, voice } from "../players/index.js";
+import { TURNS, body, choked, dropped, drummed, lives, nods, parted, played, settled, standing } from "../music/thall.js";
+import { bass, bell, cello, choir, clean, contrabass, drone, drums, guitar, haze, horn, monks, scream, strings, sub808, sweeps, tubular, vibraphone, voice } from "../players/index.js";
 
 /** Where a snare may be that one nods to: once a bar, or twice. */
 const HALF = "--------X-------", BACK = "----X-------X---";
@@ -26,7 +28,7 @@ const riff = (amp, more) => guitar(amp, { level: 4.5, cut: 105, ...more }), wall
  * all of them go where the chords `go`, who is there in every loud scene (`over`), and whether there is no pad under
  * those (`dry`); whether somebody `growls`. `turns` is how many beats a chord has, `sinks` the pace of what is left at the end; `slow` says that a
  * scene without the band is short, and that a bar of nothing comes before the fall. `picked` is how a tune is played that never
- * stops being picked. `forms` are the scenes, one after another. `takes` are the second and the third night, only what is other than on the first:
+ * stops being picked. `drops` is how many beats each bar is short of where the old riff and the new are heard at once. `forms` are the scenes, one after another. `takes` are the second and the third night, only what is other than on the first:
  * the `beat`, with what riffs are born to it, the `way`, a form, and the `voice`, who is over them and beside them. The three go round at
  * paces of their own (`turns` in music/random.js), so each of them has to fit all of the others.
  */
@@ -179,11 +181,12 @@ export const CHARACTERS = {
       ],
     },
   },
-  // One guitar, dry, whose cell never fits the bar; the snare is on the four alone, and bars of metal tick over it. It does not break: it gets sooner.
+  // One guitar, dry, whose cell never fits the bar; the snare is on the four alone, and bars of metal tick over it. It does not break: it gets sooner,
+  // and at last a tooth is gone: where the old riff meets the new each bar has seven eighths.
   "the clockwork": {
     bpm: [114, 122], tonics: ["a#", "b"], keys: ["phrygian", "hijaz"], longs: [7, 11, 13], busy: 0.46, homes: [48], sinks: 0.5,
     signs: ["V", "^ V"],
-    fond: ["goes over the bar line", "eats its own end", "loses its tail", "gives one back"], second: "silent", low: "dry", dry: true, over: ["far"], locks: true,
+    fond: ["goes over the bar line", "eats its own end", "loses its tail", "gives one back"], second: "silent", low: "dry", dry: true, over: ["far"], locks: true, drops: 1 / 2,
     snare: "------------X---", hand: hits({ hat: "x-xxx-x-" }), ghosts: 0, broken: { hand: hits({ foot: "x---" }) },
     forms: ["ticks seed whole asks whole hush whole closes duel lower off", "ticks seed asks whole whole remembers whole rush under lower off"],
     players: { drums: drums("press", { level: -3, press: 0.3, room: -40 }), riff: riff("chug", { level: 6 }), bass: bass({ level: 1 }), far: vibraphone({ level: -6, octave: 4, room: -12, echo: -12 }) },
@@ -312,7 +315,27 @@ const PLACES = {
   "the siege": { room: { seconds: 4.2, size: 1.5 }, endless: { seconds: 12, size: 3.3, dark: 0.5 }, far: -1 },
   "the small room": { room: { seconds: 0.9, size: 0.6, dark: 0.4 }, endless: { seconds: 1.1, size: 0.5 }, far: -10 },
 };
-const STAGE = ["drums", "riff", "wall", "bass", "sub", "far", "lead", "bed", "keys", "mouth", "air"];
+/**
+ * What lies under it all and does not move with the riff: one note for five bars and more, over the borders of scenes, while the riff is chopped to pieces over it.
+ * Where it is dry there is no pad: there an amp howls by itself, twice.
+ */
+const UNDER = {
+  "the colossus": haze("dark", { level: -14, octave: 3, attack: 2.5, release: 4 }), "the stampede": guitar("lead", { level: -19, octave: 4 }), "the cathedral": monks({ level: -13, octave: 2, singers: 2 }),
+  "the wheel": contrabass({ level: -13, octave: 2 }), "the storm": strings("cello", { players: 3, level: -14, octave: 3 }), "the pit": guitar("doom", { level: -20, octave: 3 }),
+  "the ruin": strings("viola", { players: 3, level: -15, octave: 3 }), "the clockwork": guitar("lead", { level: -20, octave: 4 }), "the swamp": guitar("fuzz", { level: -19, octave: 3 }),
+  "the choir": drone({ level: -15, octave: 2, open: 420 }), "the siege": monks({ level: -13, octave: 2, singers: 2 }), "the small room": guitar("lead", { level: -20, octave: 4 }),
+};
+/** Whether a held line lies a semitone from a note of a chord it lies on, looked at as each bar of `lines` begins and in its middle. */
+const rubs = (line, way, key, lines) => {
+  const own = readKey(key), off = (a, b) => (((pitch(own, a, 3) - pitch(own, b, 3)) % 12) + 12) % 12;
+  return lines.slice(1).some((end, b) => [lines[b], (lines[b] + end) / 2].some((at) => { const note = soundsAt(line, at); return note && chordAt(way, at).some((d) => [1, 11].includes(off(note.degree, d))); }));
+};
+/**
+ * How far what lies under it all may go from home, the first that will do. In hijaz each of its first five steps has a neighbour a semitone off, and
+ * four chords in a round nearly always have that; the seventh has none, under home or over it, and in the harmonic scale the fourth.
+ */
+const REACHES = [{ low: 1, high: 5 }, { low: 0, high: 7 }, { low: -3, high: 7 }];
+const STAGE = ["drums", "riff", "wall", "bass", "sub", "far", "lead", "bed", "keys", "mouth", "air", "under"];
 
 /** Chords a key has near its home; those without a true fifth are left out. */
 const NEAR = ["II", "VI", "iv", "v", "VII", "III"], DEGREE = ["i", "ii", "iii", "iv", "v", "vi", "vii"];
@@ -402,7 +425,9 @@ export default function thall(rand) {
   const old = seed.line, now = became.line, plainly = old.filter((e) => !(e.semis > 12)), high = plainly.filter((e) => !e.mute);
   const both = (name, line, far) => {
     const learnt = sung(tunes.at(-1).line), lead = c.over?.includes("lead") ? learnt : pads && join(rest(16), learnt.skip(16));
-    return { ...band(became, line, { plate: hits({ crash: "x---" }), accent: "china" }), name, far: lead ? far.loud(0.5) : far, lead, bed: pads && way(), air: boom, mouth: shouts(line) };
+    const scene = { ...band(became, line, { plate: hits({ crash: "x---" }), accent: "china" }), name, far: lead ? far.loud(0.5) : far, lead, bed: pads && way(), air: boom, mouth: shouts(line) };
+    if (!c.drops) return scene;
+    return { ...scene, meter: 4 - c.drops, ...Object.fromEntries(Object.entries(scene).filter(([, x]) => x?.events).map(([who, x]) => [who, dropped(x.loop(32), c.drops)])) };
   };
   /** What has only a few strokes left, in half the time; there all who have a guitar play it together. */
   const heavy = { snare: HALF, plate: hits({ china: "x---" }), accent: "crash", ghosts: Math.min(1, c.ghosts ?? 1), second: c.second === "answers" ? "doubles" : c.second, ...(c.broken && { snare: c.broken.snare ?? HALF, plate: c.broken.hand }) };
@@ -462,20 +487,53 @@ export default function thall(rand) {
     off: () => quiet({ name: "far off", bars: 4, heat: 0.3, drums: null, far: echoes[+(after > 0)].at(-1).line, sweep: { bed: [0.7, 0.3], far: [1, 0.5] } }),
     blow: () => { const line = played("0".padEnd(32, "-")); return { bars: 2, over: way(), ...body(line, { second: heavy.second === "drones" ? "doubles" : heavy.second, low: c.low }), drums: stack(feet(line), hits({ crash: "X", china: "X" }, 8)), name: "one blow", heat: 0.95, bed: pads && way(), air: slam }; },
   };
-  const told = form.map((word) => Object.fromEntries(Object.entries({ bars: 4, ...(STEPS.includes(word) ? says(word) : SCENES[word]()) }).filter(([, x]) => x)));
+  const luck = rand.fork("lengths"), plain = form.map((word) => Object.fromEntries(Object.entries({ bars: 4, ...(STEPS.includes(word) ? says(word) : SCENES[word]()) }).filter(([, x]) => x)));
+  // How long each goes on is not what one has counted to: a riff begins once more, or is broken off before it has landed; what is coming, and what stops, stays as it is.
+  // (Where a bar takes four seconds there is little to give away: with all that is added a song stays under four minutes.)
+  const bar = 240 / bpm, lasts = plain.reduce((sum, s) => sum + (s.bars * bar * ((s.meter ?? 4) / 4)) / (s.pace ?? 1), c.slow ? bar : 0), most = Math.max(0, Math.floor((225 - lasts) / bar));
+  const by = uneven(luck, plain.map((s, i) => {
+    const word = form[i];
+    if (s.gap || s.bars < 4 || ["rush", "closes", "fall", "turns", "duel", "blow"].includes(word)) return [0];
+    if (!i) return s.bars > 4 ? [-3, -2, 0] : [0, 1, 2];
+    return word === "seed" ? [0, 2, 3] : s.bars === 4 ? [0, 1, 2] : s.riff ? [-1, 2, 3] : [-3, -2, 1, 2];
+  }), most);
+  const told = plain.map((s, i) => {
+    const bars = s.bars + by[i], late = 4 * luck.int(1, 3);
+    // (And who sings comes in when he has heard enough of it.)
+    return { ...s, bars, ...(form[i] === "sings" && { lead: join(rest(late), s.lead.loop(4 * bars).skip(late)) }) };
+  });
   const title = `${rand.pick(WHAT)} ${rand.pick(OF)}`, key = `${rand.pick(c.tonics)} ${mode}`;
   const scenes = told.map((s, i) => (c.slow && form[i + 1] === "fall" ? { ...s, bars: s.bars + 1, gap: 4, air: s.air?.lasting(4 * s.bars + 4) } : s));
 
   for (const s of scenes) for (const who of ["bass", "sub"]) if (s[who]) s[who] = settled(s[who], key);
 
-  const cast = { ...USUAL, ...c.players }, place = PLACES[kind], { level, room: wood } = cast.lead;
+  // ---- Under all of that ----
+  // (`starts` counts bars, and `beat` is where each of them lies: not all have four.)
+  const starts = [0], beat = [0];
+  for (const { bars, meter = 4 } of scenes) { starts.push(starts.at(-1) + bars); for (let b = 0; b < bars; b++) beat.push(beat.at(-1) + meter); }
+  const total = starts.at(-1), fall = Math.max(1, form.indexOf("fall")), seeds = form.indexOf("seed"), again = Math.max(fall + 2, form.findLastIndex((word) => ["turns", "duel", "under"].includes(word)));
+  // (It is there a little after the riff, and still there when that has broken; it comes back when nobody thinks of it, and is gone before the end is. A howl is shorter.)
+  const stints = (pads ? [[starts[seeds] + 3, starts[fall] + 3], [starts[fall + 1] + 2, total - 3]] : [[starts[seeds] + 6, starts[seeds] + 21], [starts[again] - 5, starts[again] + 11]]).map(([a, b]) => [a, Math.min(b, total - 1)]).filter(([a, b]) => b - a >= 5);
+  // (Over a riff that stays at home it stays there too.)
+  const grounds = join(scenes.map((s) => (c.go || s.bed ? s.over : chords`i`).loop((s.meter ?? 4) * s.bars)));
+  let deep = rest(0);
+  for (const [a, b] of stints) if (beat[a] >= deep.len) {
+    const under = grounds.slice(beat[a], beat[b]), lines = beat.slice(a, b + 1).map((x) => x - beat[a]), all = REACHES.map((reach) => pedal(under, key, { ...reach, lines }));
+    deep = join(deep, rest(beat[a] - Number(deep.len)), all.find((line) => !rubs(line, under, key, lines)) ?? all[0]);
+  }
+  const there = scenes.map((_, i) => deep.events.some((e) => e.at < beat[starts[i + 1]] && e.at.plus(e.dur) > beat[starts[i]])), from = there.indexOf(true);
+  // It opens over the whole of the song and not by scenes: from a rumour to something that stands in the room.
+  const under = from < 0 ? null : through(deep.slice(beat[starts[from]]).lasting(beat[total] - beat[starts[from]]).curve({ bright: [-0.9, -0.5, -0.7, 0.1, 0.6, -0.3] }));
+  scenes.forEach((s, i) => { if (there[i]) { const own = UNDER[kind].level; scenes[i] = { ...s, under, move: { ...s.move, under: { level: [starts[i], starts[i + 1]].map((b) => Math.round(10 * (own - 3 + (6 * b) / total)) / 10) } } }; } });
+
+  const cast = { ...USUAL, under: UNDER[kind], ...c.players }, place = PLACES[kind], { level, room: wood } = cast.lead;
   const moves = (i, who, how) => { scenes[i] = { ...scenes[i], move: { ...scenes[i].move, [who]: { ...scenes[i].move?.[who], ...how } } }; };
   scenes.forEach((s, i) => {
     // Whoever sings comes nearer in his scene: louder, and with less of the room about him.
     if (s.lead && ["sings", "slower"].includes(form[i])) moves(i, "lead", { level: [level - 3, level, level + 1, level + 1], room: [Math.min(0, wood + 6), wood, wood - 4, wood - 4] });
     // Where all stop at once the last of the riff has gone into the endless, and that is all that is left; on the stroke after it that is cut dead, and opens again only for one who is there.
     if (!s.gap || !s.riff || !scenes[i + 1]) return;
-    const long = 4 * s.bars;
+    const long = (s.meter ?? 4) * s.bars;
     moves(i, "riff", { endless: Array.from({ length: long + 1 }, (_, beat) => (beat >= long - s.gap - 1 ? -6 : -60)) });
     moves(i + 1, "endless", { level: scenes[i + 1].far ? [-60, -12, 0, 0] : -60 });
   });
