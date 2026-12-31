@@ -9,7 +9,7 @@ const ORDER = ["way", "amen", "drums", "stomp", "low", "stab", "tune", "second",
 
 const TRACKS = [
   { title: "paper planes home", bpm: 174, keys: ["a minor", "g minor"], kit: "break", plan: 0, room: [2.6, 1.2, 0.45], word: ["go"],
-    lead: () => piano({ level: 1, octave: 4, echo: -15 }), other: () => voice("ah", { level: -5, octave: 5, echo: -10 }), pads: () => strings("violin", { level: -12, octave: 4 }), bass: () => reese({ level: -7, open: 420, duck: 0.35 }), stabs: () => stab("rave", { level: -10, octave: 3 }),
+    lead: () => piano({ level: 1, octave: 4, echo: -15 }), other: () => voice("ah", { level: -5, octave: 4, echo: -10 }), pads: () => strings("violin", { level: -12, octave: 4 }), bass: () => reese({ level: -7, open: 420, duck: 0.35 }), stabs: () => stab("rave", { level: -10, octave: 3 }),
     way: () => chords`i | VI | III | VII`,
     amen: () => tape(hits({ kick: "X-X-------xx---- X-X-------x-----", snare: "----X--o-o--X--o -o--X--o-o----X-", ride: "x-x-x-x-x-x-x-x-", crash: "---------------- ----------x-----" }), "break", { bpm: 138 }),
     tune: () => notes`5:3/2 3:1/2 5 8 | 6:3 5 | 5:3/2 3:1/2 7 5 | 4:2 2:2`, tune2: () => notes`8:3/2 7:1/2 8 10 | 13:3 12 | 10:3/2 9:1/2 7 10 | 9:4`,
@@ -23,7 +23,7 @@ const TRACKS = [
     low: () => notes`1:3/4! 1:3/4! 1:1/2! 1:2 | 1:3/4! 1:3/4! 3:1/2! 1:2 | 6:3/4! 6:3/4! 6:1/2! 6:2 | 7:3/4! 7:3/4! 7:1/2! 5:2`, riff: () => notes`1+5+8:1/4 -:3/4 1+5+8:1/4 -:11/4 | -:4 | 6+10+13:1/4 -:3/4 6+10+13:1/4 -:11/4 | 7+11+14:1/2 -:7/2`,
     cuts: [({ amen }) => cut(amen, "abcdefgh abcdefgh ijklmnop ijkle4e4m4p"), ({ amen }) => cut(amen, "aac4daac4d ijmnijm8/_ abc<dabc<d e3e3e3e3m4m6o8p"), ({ amen }) => cut(amen, "a8/_e4e4 a8\\_m4m4 abcdefgh mnom16/____ ijklm4n4o6p8")] },
   { title: "box of teeth", bpm: 190, keys: ["e minor", "d minor"], kit: "steel", plan: 2, room: [3, 1.5, 0.3], word: ["no"],
-    lead: () => musicbox({ level: 0, octave: 5, echo: -13 }), other: () => violin({ level: -6, octave: 4 }), pads: () => voice("oo", { choir: true, octave: 4, level: -13 }), bass: () => reese({ level: -6, open: 520, drive: 3.4 }), stabs: () => stab("organ", { level: -11, octave: 3 }),
+    lead: () => musicbox({ level: -5, octave: 5, echo: -13 }), other: () => violin({ level: -6, octave: 4 }), pads: () => voice("oo", { choir: true, octave: 4, level: -13 }), bass: () => reese({ level: -6, open: 520, drive: 3.4 }), stabs: () => stab("organ", { level: -11, octave: 3 }),
     way: () => chords`i | iv | VI | v`,
     amen: () => tape(hits({ kick: "X-----x--xx----- X--x--x---x-----", snare: "----X--x-o--X--- ----X--o-x--X-o-", hat: "x-x-x-x-x-x-x-x-", bell: "x---x---x---x---" }), "break", { bpm: 134 }),
     tune: () => notes`1 5 8:3/2 7:1/2 | 6 4 8:2 | 6 8 10:3/2 8:1/2 | 7 5 9:2`, tune2: () => notes`8:1/2 5:1/2 8:1/2 10:1/2 12:3/2 10:1/2 | 11:1/2 8:1/2 6:1/2 8:1/2 11:2 | 13:1/2 10:1/2 8:1/2 10:1/2 13:3/2 12:1/2 | 11:1/2 9:1/2 7:1/2 9:1/2 12:2`,
@@ -101,7 +101,8 @@ const PLANS = [
 
 export function track(rand) {
   const n = Number(/(\d+)$/.exec(rand.seed)?.[1] ?? 1) - 1, t = { ...TRACKS[n % TRACKS.length] }, again = Math.floor(n / TRACKS.length);
-  t.pad = ({ way }) => way.loud(0.9); t.second = again % 2 ? ({ tune }) => tune.late(2).take(16).up(-2) : ({ tune }) => tune.filter((e) => e.dur >= 1).up(2);
+  // (Under the tune and never over it: a voice sent up over 1500 Hz has all its mouth ring on one note, and screams.)
+  t.pad = ({ way }) => way.loud(0.9); t.second = again % 2 ? ({ tune }) => tune.late(2).take(16).up(-2) : ({ tune }) => tune.filter((e) => e.dur >= 1).up(-2);
   const about = {
     title: t.title, kind: "breakcore", bpm: t.bpm + (again ? rand.int(-6, 6) : 0), key: t.keys[again % 2],
     players: {
