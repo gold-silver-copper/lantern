@@ -36,7 +36,7 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 #play { width: 4rem; height: 4rem; padding: 0; border-radius: 50%; background: var(--hot); color: var(--ground); display: grid; place-items: center; } #play:hover { filter: brightness(1.12); }
 #play svg { width: 1.9rem; fill: currentColor; } #play .hold, #play.on .go { display: none; } #play.on .hold { display: block; }
 .number { color: var(--soft); } .number input { width: 4rem; appearance: textfield; padding: .4rem .5rem; min-height: 2.75rem; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); }
-.moods { flex: 1; display: flex; min-width: 34rem; gap: .4rem 1.2rem; justify-content: center; } .moods label { display: flex; align-items: center; gap: .5rem; flex: 0 1 15rem; white-space: nowrap; color: var(--soft); font-size: .9rem; } .moods input { flex: 1; }
+.moods { flex: 1; display: flex; gap: .4rem 1.2rem; justify-content: center; } .moods label { display: flex; align-items: center; gap: .5rem; flex: 0 1 auto; white-space: nowrap; color: var(--soft); font-size: .9rem; } .moods input { flex: 1; width: 4rem; min-width: 4rem; }
 .volume { display: flex; align-items: center; gap: .5rem; color: var(--soft); font-size: .9rem; } .volume input { width: 5rem; } .volume span { position: absolute; clip-path: inset(50%); } .volume::before { content: "♪"; }
 
 aside { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: color-mix(in srgb, var(--ground) 82%, #000); }
@@ -51,7 +51,6 @@ aside { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; b
 
 @media (max-width: 1100px) { .moods { order: 3; flex: 1 0 100%; } }
 @media (max-width: 760px) {
-  .moods { min-width: 0; }
   header { gap: .6rem; padding: .4rem .8rem; } .brand { display: none; } #genres button { padding-inline: .8rem; }
   .name { left: .9rem; } #say { top: auto; bottom: 3.2rem; right: .9rem; left: .9rem; }
   footer { padding: .6rem .9rem .9rem; gap: .6rem; } .deck { flex: 1; } .volume, #save { display: none; }
