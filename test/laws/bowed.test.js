@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bowings, cello, contrabass, erhu, strings, viola, violin } from "../../players/bowed.js";
+import { iaccHi, partialSpread } from "../lab/ensemble.js";
 
 const RATE = 48000;
 const ONE = { violin: [violin, 55, 96], viola: [viola, 48, 86], cello: [cello, 36, 79], contrabass: [contrabass, 28, 62], erhu: [erhu, 62, 93] };
@@ -158,29 +159,12 @@ test("it does not matter in what pieces they are asked", () => {
 });
 
 test("a string section spreads its partials and decorrelates its highs between sides", () => {
-  const spread = (x, midi, a, b) => {
-    const f0 = 440 * 2 ** ((midi - 69) / 12), from = Math.round(a * RATE), n = Math.round((b - a) * RATE);
-    let [wSum, m1, m2] = [0, 0, 0];
-    for (const k of [2, 3, 4]) for (let c = -56; c <= 56; c += 4) {
-      const w = (2 * Math.PI * k * f0 * 2 ** (c / 1200)) / RATE;
-      let [p, q] = [0, 0];
-      for (let i = 0; i < n; i++) { const h = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); }
-      const e = p * p + q * q; wSum += e; m1 += e * c; m2 += e * c * c;
-    }
-    return Math.sqrt(Math.max(0, m2 / wSum - (m1 / wSum) ** 2));
-  };
-  const still = { how: { rock: { points: [-1], from: 0, to: 1 } } };
-  const [sL, sR] = plays(strings("violin"), [[0, 1.8, 67, still]], 1.9);
-  const [oL] = plays(violin(), [[0, 1.8, 67, still]], 1.9);
+  const f0 = 440 * 2 ** ((67 - 69) / 12);
+  const [sL, sR] = plays(strings("violin"), [[0, 1.8, 67]], 1.9);
+  const [oL] = plays(violin(), [[0, 1.8, 67]], 1.9);
   const sM = Float32Array.from(sL, (v, i) => 0.5 * (v + sR[i]));
-  const [sec, one] = [spread(sM, 67, 0.5, 1.5), spread(oL, 67, 0.5, 1.5)];
-  assert.ok(sec > 7 && sec > one * 1.4, `section spread ${sec.toFixed(1)} c vs solo ${one.toFixed(1)} c`);
-  const a = 1 - Math.exp((-2 * Math.PI * 1000) / RATE);
-  let [lpL, lpR, xy, xx, yy] = [0, 0, 0, 0, 0];
-  for (let i = Math.round(0.4 * RATE); i < Math.round(1.6 * RATE); i++) {
-    lpL += (sL[i] - lpL) * a; lpR += (sR[i] - lpR) * a;
-    const hL = sL[i] - lpL, hR = sR[i] - lpR; xy += hL * hR; xx += hL * hL; yy += hR * hR;
-  }
-  const corr = Math.abs(xy / Math.sqrt(xx * yy));
+  const [sec, one] = [partialSpread(sM, f0, Math.round(0.6 * RATE), RATE, RATE), partialSpread(oL, f0, Math.round(0.6 * RATE), RATE, RATE)];
+  assert.ok(sec > 6.5 && sec > one * 1.8, `section spread ${sec.toFixed(1)} c vs solo ${one.toFixed(1)} c`);
+  const corr = iaccHi(sL, sR, Math.round(0.4 * RATE), Math.round(1.2 * RATE), RATE);
   assert.ok(corr < 0.65, `section high-frequency side correlation is ${corr.toFixed(2)}`);
 });

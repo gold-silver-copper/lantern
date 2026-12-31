@@ -72,7 +72,16 @@ async function packed(name, file) {
   await (opened[name] ??= (async () => {
     const { url, as, open: [how, ...flags], only } = ARCHIVES[name], archive = join(dir, as);
     mkdirSync(dir, { recursive: true });
-    if (!existsSync(archive)) { const answer = await fetch(url, { headers: { "User-Agent": "curl/8.7.1" } }); if (!answer.ok) throw new OutOfReach(`${url}: ${answer.status}`); writeFileSync(archive, new Uint8Array(await answer.arrayBuffer())); }
+    if (!existsSync(archive)) {
+      let answer = await fetch(url, { headers: { "User-Agent": "curl/8.7.1" } });
+      if (answer.status === 429) {
+        const seconds = Math.min(60, Number(answer.headers.get("retry-after")) || 15);
+        await new Promise((done) => setTimeout(done, seconds * 1000));
+        answer = await fetch(url, { headers: { "User-Agent": "curl/8.7.1" } });
+      }
+      if (!answer.ok) throw new OutOfReach(`${url}: ${answer.status}`);
+      writeFileSync(archive, new Uint8Array(await answer.arrayBuffer()));
+    }
     spawnSync(how, [...flags, archive, ...only], { cwd: dir });
   })());
   if (!existsSync(path)) throw new Error(`${name} has no ${file}`);

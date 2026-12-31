@@ -381,7 +381,7 @@ function person(rate, joins, how) {
     if (t > note.waits * (1 - 0.6 * up(rock))) glide.deep = near(glide.deep, (rock > 0 ? note.deep + rock * (0.25 + 0.5 * note.deep) : note.deep * (1 + rock)) * (1 + 3 * wander) * (1 - 0.8 * close), grows);
     const sway = glide.sways(often * (1 + uneven * 4 * unrest) * seconds);
     const restless = shakes * (1 - 0.8 * close);
-    const choirDrift = how.loose > 0 ? (0.08 * sine(drift[0]) + 0.05 * sine(drift[1])) * (1 - 0.8 * close) : 0;
+    const choirDrift = how.loose > 0 ? (0.06 * sine(drift[0]) + 0.04 * sine(drift[1])) * (1 - 0.8 * close) : 0;
     let semis = glide.deep * sway - under + restless * 3 * unrest + restless * 1.2 * (sine(drift[0]) + sine(drift[1])) + choirDrift + note.bend * clamp((t / note.n - 0.3) / 0.6, 0, 1) + 2 * ask.pitch + cloud * (place + 0.5 * sine(drift[0])) - close * (off + note.noteOff);
     // (Broken into its upper register a voice is thin: the folds only touch.)
     const thin = !life && crack > 0 ? 1 : 0;
@@ -645,10 +645,10 @@ export const choir = ({ parts = ["soprano", "alto", "tenor", "bass"], singers = 
   const his = chosen(TYPES, name, "part");
   // (With all that moves them, those of a part are 23 to 31 cents apart; real ones 16 to 30: Cuesta and others 2018.)
   return Array.from({ length: singers }, (_, k) => ({
-    ...his, id: 40 + 10 * p + k, slot: ((k + 0.5) / singers - 0.5) * 2, scoop: 0.35, loose: 24, late: 0.008 + 0.056 * ((k + 0.25 + 0.5 * own(p * 9 + k, 3)) / singers), catches: 1.8, spread: 1.8,
+    ...his, id: 40 + 10 * p + k, slot: ((k + 0.5) / singers - 0.5) * 2, scoop: 0.35, loose: 19, late: 0.008 + 0.056 * ((k + 0.25 + 0.5 * own(p * 9 + k, 3)) / singers), catches: 1.8, spread: 1.8,
     pan: clamp(((p + 0.5) / parts.length - 0.5) * 0.65 + ((k + 0.5) / singers - 0.5) * 1.9, -0.92, 0.92),
   }));
-}), { each: singers, vibrato: 0.22, effort: [0.12, 0.85], level: -9, trim: -3.5, octave: 3, room: -8, ...rest });
+}), { each: singers, vibrato: 0.2, effort: [0.12, 0.85], level: -9, trim: -3.5, octave: 3, room: -8, ...rest });
 
 /** Low men on one note; with `undertone` the false folds sing along an octave under it, with `overtone` one partial whistles over it. */
 export const monks = ({ singers = 4, undertone = true, overtone = false, ...rest } = {}) => cast(Array.from({ length: singers * 2 }, (_, k) => ({

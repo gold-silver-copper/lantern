@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Svf } from "../../players/dsp.js";
 import { SHAPES, choir, monks, pulses, saw, says, scream, shout, singer, talkbox, theremin, voice, witch } from "../../players/sung.js";
+import { iaccHi, partialSpread } from "../lab/ensemble.js";
 
 const RATE = 48000;
 /** `events` of `[seconds, seconds long, midi, more]`, played dry. */
@@ -292,28 +293,19 @@ test("whoever breathes or whispers keeps an even level over midi 48 to 76", () =
 });
 
 test("a choir spreads its partials and staggers note transitions across singers", () => {
-  const spread = (x, midi, a, b) => {
-    const f0 = 440 * 2 ** ((midi - 69) / 12), from = Math.round(a * RATE), n = Math.round((b - a) * RATE);
-    let [wSum, m1, m2] = [0, 0, 0];
-    for (const k of [2, 3, 4]) for (let c = -56; c <= 56; c += 4) {
-      const w = (2 * Math.PI * k * f0 * 2 ** (c / 1200)) / RATE;
-      let [p, q] = [0, 0];
-      for (let i = 0; i < n; i++) { const h = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); }
-      const e = p * p + q * q; wSum += e; m1 += e * c; m2 += e * c * c;
-    }
-    return Math.sqrt(Math.max(0, m2 / wSum - (m1 / wSum) ** 2));
-  };
   const band = (x, f, a, b) => {
     const from = Math.round(a * RATE), n = Math.round((b - a) * RATE), w = (2 * Math.PI * f) / RATE;
     let [p, q] = [0, 0];
     for (let i = 0; i < n; i++) { const h = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)); p += h * Math.cos(w * i); q += h * Math.sin(w * i); }
     return p * p + q * q;
   };
-  const still = asked("rock", -1);
-  const [cL] = plays(choir({ parts: ["alto"], singers: 3 }), [[0, 1.4, 62, still]], 1.5);
-  const [sL] = plays(singer("alto"), [[0, 1.4, 62, still]], 1.5);
-  const [cSpread, sSpread] = [spread(cL, 62, 0.35, 1.25), spread(sL, 62, 0.35, 1.25)];
-  assert.ok(cSpread > 10 && cSpread > sSpread * 1.8, `choir spread ${cSpread.toFixed(1)} c vs solo ${sSpread.toFixed(1)} c`);
+  const f0 = 440 * 2 ** ((62 - 69) / 12);
+  const [cL, cR] = plays(choir({ parts: ["alto"], singers: 3 }), [[0, 1.8, 62]], 1.9);
+  const [sL] = plays(singer("alto"), [[0, 1.8, 62]], 1.9);
+  const cM = Float32Array.from(cL, (v, i) => 0.5 * (v + cR[i]));
+  const [cSpread, sSpread] = [partialSpread(cM, f0, Math.round(0.6 * RATE), RATE, RATE), partialSpread(sL, f0, Math.round(0.6 * RATE), RATE, RATE)];
+  assert.ok(cSpread > 10 && cSpread > sSpread * 2.5, `choir spread ${cSpread.toFixed(1)} c vs solo ${sSpread.toFixed(1)} c`);
+  assert.ok(iaccHi(cL, cR, Math.round(0.6 * RATE), RATE, RATE) < 0.78, `choir iacc ${iaccHi(cL, cR, Math.round(0.6 * RATE), RATE, RATE).toFixed(2)}`);
   const hold = (more) => {
     const [x] = plays(choir({ parts: ["alto"], singers: 3 }), [[0, 0.7, 60, more], [0.7, 0.9, 67, more]], 1.6);
     return band(x, 261.63, 0.705, 0.755) / (band(x, 392, 0.705, 0.755) + 1e-12);
