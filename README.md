@@ -47,7 +47,7 @@ in the player's file says what its numbers rest on.
     theme.mirror(3).late(1 / 2)                    // edits give new phrases
     join(loop.slices(8).map((cut, i) => (i % 3 ? cut : cut.reverse())))
 
-    song({ ..., desk: { hall: room({ seconds: 5 }), dub: echo({ beats: 3 / 4, again: 0.6, into: "hall" }) },
+    song({ ..., desk: { hall: room({ seconds: 5, over: 200 }), dub: echo({ beats: 3 / 4, again: 0.6, into: "hall" }) },
       players: { tune: cello({ hall: -9, dub: -20 }) } }, ...)                      // rooms and echoes of its own
     yield { ..., move: { tune: { level: [-12, 0], dub: [-40, -6] }, dub: { again: [0.4, 1.1] } } }  // faders that move
 
