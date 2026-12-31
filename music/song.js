@@ -4,7 +4,7 @@
 import { asked } from "../players/dsp.js";
 import { desked, moved, remembers } from "./desk.js";
 import { q } from "./time.js";
-import { Phrase, part, rest } from "./phrase.js";
+import { Phrase, join, part, rest } from "./phrase.js";
 import { mark, random } from "./random.js";
 import { inherited, lineage, namedAfter, parentsOf } from "./children.js";
 import { notebook } from "./rules.js";
@@ -155,6 +155,75 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     return Math.round(straight(pair + bent / 2));
   };
 
+  /** How loud a note is at a heat. */
+  const force = (heat) => 0.46 + 0.54 * heat;
+  /** An event of a line that begins at beat `start` and is over `end` beats later, as sound; `hot` is the heat it is struck at, if not its section's. */
+  const sound = (e, { p, player, start, end, key, called, heat, hot = heat, under, root, rand, lines = {} }) => {
+    const octave = player.octave ?? 4, at = start.plus(e.at);
+    const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;
+    const f = frame(Number(at)) + loose + Math.round((e.late ?? 0) * rate);
+    const to = Math.min(Number(e.at.plus(e.dur)), Number(end));
+    const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
+    const { how } = part(e, 0, (to - e.at) / e.dur);
+    const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * force(hot)), heat, src: e.src, ...lines };
+    for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
+    if (e.hit) events.push({ ...common, hit: e.hit });
+    else if (e.tape) events.push({ ...common, tape: recorded(e.tape, called), from: e.from, rate: e.rate });
+    else if (e.chord) {
+      const who = names[p], oct = octave + (e.oct ?? 0);
+      const turns = e.turns ?? under(e.at)?.turns, raw = e.chord.map((d) => pitch(key, d, oct, turns));
+      const v = voiced(raw, before[who], 12 * (oct + 1) + 6);
+      before[who] = v;
+      for (const midi of v) events.push({ ...common, midi });
+    } else {
+      const degree = e.over ? e.degree + root(e.at) - 1 : e.degree;
+      // (A bass over a chord stays in its own octave.)
+      const low = e.over && root(e.at) > 5 ? -1 : 0;
+      // (Who says himself how many semitones up he is, on a fret or by a sharp, is not turned.)
+      let midi = pitch(key, degree, octave + (e.oct ?? 0) + low, e.semis === undefined ? under(e.at)?.turns : null) + (e.semis ?? 0);
+      // (Under 30 Hz nobody hears a note, only the money it costs.)
+      while (e.over && midi < 23) midi += 12;
+      events.push({ ...common, midi });
+    }
+    if (events.length > MOST.events) throw new RangeError(`more than ${MOST.events} events`);
+  };
+  /** Who finds the chord under a beat, and its root. */
+  const standing = (ground) => { const under = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur)); return { under, root: (at) => under(at)?.chord?.[0] ?? 1 }; };
+
+  // Lines that run through sections (`through`): the beat each began at, and by player the sections one after another that name it.
+  const origins = new Map(), runs = [], rides = [];
+  const from = (line, start, len) => { if (!origins.has(line)) origins.set(line, start); const gone = start.minus(origins.get(line)); return line.loop(gone.plus(len)).skip(gone); };
+  /** A run told: each note in the key, over the chord and at the heat it begins in, and what is held goes on whatever comes. */
+  function told({ who, p, line, spans }) {
+    const player = made.players[who], [first] = spans, last = spans.at(-1), { start } = first, len = last.start.plus(last.len).minus(start), end = player.rings ? len : len.minus(last.gap);
+    const ground = join(spans.map((s) => s.ground)), over = first.over && ground, chord = standing(ground), rand = random(`${made.seed}/through/${first.i}/${who}`);
+    const inside = spans.slice(1).map((s) => Number(s.start.minus(start))), span = (at) => spans[inside.findLastIndex((b) => b <= at + 1e-9) + 1];
+    const lines = from(line, start, len).plain();
+    for (const e of lines.events) able(`${first.where}: ${who}`, player, e);
+    const asked = { can: player.can, over, beat: 60 / made.bpm / first.pace, who: tempers[who], rand, heat: (at) => span(at).heat, flat, still, kept: spans.some((s) => s.kept) };
+    const all = grooved(performed(lines, asked), asked).events.filter((e) => { const s = span(e.at), of = Number(s.start.minus(start)); return e.at < end && (player.rings || e.at < of + s.len - s.gap); });
+    const crosses = (b) => all.some((e) => e.at < b - 1e-9 && e.at.plus(e.dur) > b + 1e-9), beat = (at) => Math.round(straight(Number(start) + at));
+    // Where somebody is held over a border the whole line is struck as in its hottest section, and its strip rides with the heat; a gap is a hole in it.
+    const holes = !player.rings && spans.slice(0, -1).some((s) => s.gap > 0), rises = inside.some((b, i) => crosses(b) && spans[i].heat !== spans[i + 1].heat), hot = Math.max(...spans.map((s) => s.heat));
+    const rests = Math.round(0.003 * rate), goes = (s) => (rises ? force(s.heat) / force(hot) : 1);
+    if (rises || holes) {
+      const points = [[beat(0), goes(first)]];
+      inside.forEach((b, i) => {
+        const [was, is] = [spans[i], spans[i + 1]], f = beat(b), hole = !player.rings && was.gap > 0;
+        // (What is struck on a border is there at once; what is held into it takes a beat.)
+        if (hole) { const shut = beat(b - was.gap); points.push([shut, goes(was)], [Math.min(f - 1, shut + rests), 0], [f, 0], [f + rests, goes(is)]); }
+        else points.push([f, goes(was)], [crosses(b) && !all.some((e) => Math.abs(e.at - b) < 1e-9) ? beat(b + 1) : f + rests, goes(is)]);
+      });
+      rides.push({ p, points, ends: beat(Number(len)) });
+    }
+    /** The heats a note goes through, each at its frame. */
+    const heats = (e) => { const out = []; inside.forEach((b, i) => { if (e.at < b && e.at.plus(e.dur) > b && spans[i].heat !== spans[i + 1].heat) out.push([beat(b), spans[i].heat], [beat(b + 1), spans[i + 1].heat]); }); return out.length ? { heats: out } : {}; };
+    for (const e of all) {
+      const { key, called, heat } = span(e.at), over = inside.some((b) => e.at < b && Math.min(e.at.plus(e.dur), end) > b);
+      sound(e, { p, player, start, end, key, called, heat, hot: rises ? hot : heat, ...chord, rand, lines: { ...(over && { through: true }), ...(rises && heats(e)) } });
+    }
+  }
+
   for (const said of made.form({ rand: random(`${made.seed}/form`) })) {
     const { bars = 4, name = "", over = null, sweep = {}, gap = 0, pace = 1 } = said, heat = Math.round(100 * (said.heat ?? 0.7)) / 100;
     const key = readKey(said.key ?? made.key);
@@ -173,8 +242,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     const len = q(meter * bars);
     map.push({ beat: meter * bar, beats: meter * bars, f: begins, from: paceFrom, to: paceTo });
     const ends = straight(meter * (bar + bars));
-    const ground = (over ?? rest(4)).loop(len);
-    const under = (at) => ground.events.find((c) => c.at <= at && at < c.at.plus(c.dur)), root = (at) => under(at)?.chord?.[0] ?? 1;
+    const ground = over?.runs ? from(over, start, len) : (over ?? rest(4)).loop(len), { under, root } = standing(ground);
 
     // (Whoever plays over drums keeps to them.)
     const kept = names.some((who) => made.players[who].drums && said[who] instanceof Phrase && said[who].loop(len).plain().events.some((e) => e.hit || e.tape));
@@ -184,7 +252,12 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
       if (!line) return;
       if (!(line instanceof Phrase)) throw new TypeError(`${where}: ${who} is given ${typeof line}, not a phrase`);
       const player = made.players[who];
-      const octave = player.octave ?? 4;
+      if (line.runs) {
+        if (!origins.has(line)) origins.set(line, start);
+        const i = sections.length, span = { i, where, start, len, key, called: said.key ?? made.key, heat, over, ground, gap, pace: paceFrom, kept }, run = runs.findLast((x) => x.p === p);
+        if (run?.line === line && run.spans.at(-1).i === i - 1) run.spans.push(span); else runs.push({ who, p, line, spans: [span] });
+        return;
+      }
       // (A gap is everyone silent before the section ends.)
       const end = player.rings ? len : len.minus(gap);
       const lines = line.loop(len).plain();
@@ -192,33 +265,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
       const asked = { can: player.can, over: over && ground, beat: 60 / made.bpm / paceFrom, who: tempers[who], rand: random(`${made.seed}/${sections.length}/${who}`), heat, flat, still, kept };
       for (const e of grooved(performed(lines, asked), asked).events) {
         if (e.at >= end) continue;
-        const at = start.plus(e.at);
-        const loose = player.loose ? Math.round(rand.between(0, player.loose) * rate) : 0;
-        const f = frame(Number(at)) + loose + Math.round((e.late ?? 0) * rate);
-        const to = Math.min(Number(e.at.plus(e.dur)), Number(end));
-        const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
-        const { how } = part(e, 0, (to - e.at) / e.dur);
-        const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * (0.46 + 0.54 * heat)), heat, src: e.src };
-        for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
-        if (e.hit) events.push({ ...common, hit: e.hit });
-        else if (e.tape) events.push({ ...common, tape: recorded(e.tape, said.key ?? made.key), from: e.from, rate: e.rate });
-        else if (e.chord) {
-          const oct = octave + (e.oct ?? 0);
-          const turns = e.turns ?? under(e.at)?.turns, raw = e.chord.map((d) => pitch(key, d, oct, turns));
-          const v = voiced(raw, before[who], 12 * (oct + 1) + 6);
-          before[who] = v;
-          for (const midi of v) events.push({ ...common, midi });
-        } else {
-          const degree = e.over ? e.degree + root(e.at) - 1 : e.degree;
-          // (A bass over a chord stays in its own octave.)
-          const low = e.over && root(e.at) > 5 ? -1 : 0;
-          // (Who says himself how many semitones up he is, on a fret or by a sharp, is not turned.)
-          let midi = pitch(key, degree, octave + (e.oct ?? 0) + low, e.semis === undefined ? under(e.at)?.turns : null) + (e.semis ?? 0);
-          // (Under 30 Hz nobody hears a note, only the money it costs.)
-          while (e.over && midi < 23) midi += 12;
-          events.push({ ...common, midi });
-        }
-        if (events.length > MOST.events) throw new RangeError(`more than ${MOST.events} events`);
+        sound(e, { p, player, start, end, key, called: said.key ?? made.key, heat, under, root, rand });
       }
     });
     sections.push({ name, bar, bars, heat, sweep, ...(move && { move }), f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
@@ -229,12 +276,13 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   }
   if (!bar) throw new RangeError("the form yields no section");
   remembers(made.desk, made.bpm, Math.min(...map.flatMap((m) => [m.from, m.to])));
+  for (const run of runs) told(run);
   events.sort((a, b) => a.f - b.f || a.p - b.p);
   const at = Array.from({ length: bar + 1 }, (_, b) => Math.round(b === bar ? begins : straight(meter * b)));
   const sounding = at[bar];
   return {
     title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter,
-    clock: map, desk: made.desk ?? null, sounding, frames: sounding + TAIL * rate, players: names, sections, events,
+    clock: map, desk: made.desk ?? null, sounding, frames: sounding + TAIL * rate, players: names, sections, events, ...(rides.length && { rides }),
   };
 }
 

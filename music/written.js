@@ -615,7 +615,7 @@ function layered(events) {
 
 // ---- The file ----
 
-const FROM = { "../music/index.js": ["song", "inBars", "notes", "chords", "hits", "riff", "tape", "join", "stack", "rest", "room", "echo"], "../music/cut.js": ["cut"], "../music/club.js": ["swell"], "../music/heavy.js": ["strokes", "follows"] };
+const FROM = { "../music/index.js": ["song", "inBars", "notes", "chords", "hits", "riff", "tape", "join", "stack", "rest", "through", "room", "echo"], "../music/cut.js": ["cut"], "../music/club.js": ["swell"], "../music/heavy.js": ["strokes", "follows"] };
 const TAKEN = new Set([...Object.values(FROM).flat(), ..."break case catch class const continue default delete do else enum export extends false finally for function if import in new null return static super switch this throw true try typeof var void while with yield let await".split(" ")]);
 
 /** What chords are to those who play over them: how hard they were struck is nothing to that. */
@@ -627,15 +627,22 @@ export function written(song) {
   turning = sections.some((s) => s.over?.events.some((e) => e.turns));
   const { meter } = song, hand = new Hand(meter), names = Object.keys(song.players);
   // Who plays what: a line as long as it is ever heard.
-  const jobs = sections.flatMap((s, i) => ["over", ...names].filter((who) => s[who]?.events.length).map((who) => ({ i, who, line: who === "over" ? harmony(s[who]) : s[who].plain(), beats: meter * s.bars }))).filter(({ line, beats: long }) => line.loop(long).events.length);
+  const jobs = sections.flatMap((s, i) => ["over", ...names].filter((who) => s[who]?.events.length).map((who) => ({ i, who, runs: s[who].runs ? s[who] : null, line: who === "over" && !s[who].runs ? harmony(s[who]) : s[who].plain(), beats: meter * s.bars }))).filter(({ runs, line, beats: long }) => runs || line.loop(long).events.length);
   const longest = new Map();
   for (const { line, beats: long } of jobs) { const key = keyOf(line); longest.set(key, Math.max(longest.get(key) ?? 0, long)); }
   const often = Map.groupBy(jobs, ({ line }) => keyOf(line));
   const heard = (line, long) => (line.len > long ? line.take(long) : line), looped = new Map();
   const loop = (line, long) => { const key = `${long} ${keyOf(line)}`; if (!looped.has(key)) looped.set(key, line.loop(long)); return looped.get(key); };
-  for (const job of jobs) { job.often = often.get(keyOf(job.line)).length; job.all = job.line; job.line = heard(job.line, longest.get(keyOf(job.line))); }
+  for (const job of jobs) { job.often = often.get(keyOf(job.line)).length; job.all = job.line; if (!job.runs) job.line = heard(job.line, longest.get(keyOf(job.line))); }
+  // (What runs through sections is one line wherever it is named, and all of it is written.)
+  const through = new Map();
   // Chords first, then what is played most often, then the longest: the others are said by them.
   for (const job of [...jobs].sort((a, b) => (b.who === "over") - (a.who === "over") || b.often - a.often || b.line.len - a.line.len)) {
+    if (job.runs) {
+      if (!through.has(job.runs)) through.set(job.runs, Object.assign(hand.node(null, [hand.keep(hand.say(job.line))], (x) => `through(${x})`), { runs: true }));
+      job.node = through.get(job.runs);
+      continue;
+    }
     const all = loop(job.line, job.beats), [first] = hand.barsOf(all);
     job.node = hand.lines.find(({ node, bars }) => bars[0] === first && alike(loop(node.value, job.beats), all))?.node;
     if (job.node) continue;
@@ -649,7 +656,7 @@ export function written(song) {
   const uses = new Map(), order = [];
   /** How long it is to read where it stands. */
   const size = (node) => (node.size ??= node.code(...node.kids.map((k) => "x".repeat(stands(k) ? 6 : size(k)))).length);
-  const stands = (node) => (node.stands ??= !!node.reel || (uses.get(node) > 1 && node.bare > (node.whole ? SHORT : PART)) || (!!node.whole && size(node) > 70));
+  const stands = (node) => (node.stands ??= !!node.reel || (!!node.runs && uses.get(node) > 1) || (uses.get(node) > 1 && node.bare > (node.whole ? SHORT : PART)) || (!!node.whole && size(node) > 70));
   const visit = (node, who) => {
     uses.set(node, (uses.get(node) ?? 0) + 1);
     if (uses.get(node) > 1) return;
