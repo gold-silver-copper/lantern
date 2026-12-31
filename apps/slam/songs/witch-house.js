@@ -35,17 +35,22 @@ export default function witchHouse(rand) {
   const desk = { room: room(roomTone), echo: echo({ beats: i % 2 ? 1.5 : 0.75, again: 0.53, dark: 0.68, into: "room" }) };
   const crush = { bars: 8, heat: 0.95, drums: join(drumsLine, turn), wall, low, hook };
   const far = { drums: { level: -9 }, hook: { level: -8 }, wall: { level: -18 } };
-  return song({ title, key, bpm, players, desk, master: { loud: 0.5, top: -3 } }, function* () {
-    yield { name: "Omen", bars: 8, heat: 0.61, drums: drumsLine, hook, wall, move: far };
-    yield { name: "Seance", bars: 4, heat: 0.62, ghost, drums: turn, move: far, gap: 1 };
-    yield { name: "Procession", ...crush };
-    yield { name: "Under glass", ...crush, ghost: ghost.late(16), drums: drumsLine };
-    yield { name: "Backwards", ...crush, hook: sign.late(8), ghost, gap: 0.5 };
-    yield { name: "Alone", bars: 8, heat: 0.31, veil, hook: sign.late(24), move: { veil: { level: -10 } } };
-    yield { name: "Calling", bars: 4, heat: 0.65, ghost, drums: turn, wall, gap: 1, move: far };
-    yield { name: "Possession", ...crush, drums: turn, ghost, heat: 1 };
-    yield { name: "Flood", ...crush, heat: 1, veil, hook: sign.octave(-1), move: { wall: { room: -6 } } };
-    yield { name: "Afterlife", ...crush, ghost: ghost.late(16), gap: 1 };
-    yield { name: "Remains", bars: 4, heat: 0.4, veil, hook: sign.lasting(16) };
-  });
+  const omen = { name: "Omen", bars: 8, heat: 0.61, drums: drumsLine, hook, wall, move: far };
+  const seance = { name: "Seance", bars: 4, heat: 0.62, ghost, drums: turn, move: far, gap: 1 };
+  const walk = { name: "Procession", ...crush };
+  const glass = { name: "Under glass", ...crush, ghost: ghost.late(16), drums: drumsLine };
+  const backwards = { name: "Backwards", ...crush, hook: sign.late(8), ghost, gap: 0.5 };
+  const alone = { name: "Alone", bars: 8, heat: 0.31, veil, hook: sign.late(24), move: { veil: { level: -10 } } };
+  const call = { name: "Calling", bars: 4, heat: 0.65, ghost, drums: turn, wall, gap: 1, move: far };
+  const haunt = { name: "Possession", ...crush, drums: turn, ghost, heat: 1 };
+  const flood = { name: "Flood", ...crush, heat: 1, veil, hook: sign.octave(-1), move: { wall: { room: -6 } } };
+  const after = { name: "Afterlife", ...crush, ghost: ghost.late(16), gap: 1 };
+  const end = { name: "Remains", bars: 4, heat: 0.4, veil, hook: sign.lasting(16) };
+  const plans = [
+    [omen, seance, walk, glass, backwards, alone, call, haunt, flood, after, end],
+    [walk, backwards, alone, omen, seance, glass, haunt, call, flood, after, end],
+    [omen, { ...walk, bars: 2 }, seance, glass, backwards, alone, call, walk, haunt, flood, end, alone],
+    [seance, omen, { ...call, bars: 8 }, walk, glass, alone, backwards, call, flood, haunt, after, end],
+  ];
+  return song({ title, key, bpm, players, desk, master: { loud: 0.5, top: -3 } }, function* () { yield* plans[i % 4]; });
 }

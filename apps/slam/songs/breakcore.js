@@ -42,19 +42,24 @@ export default function breakcore(rand) {
   const half = hits({ kick: "X-----x------x--", snare: "--------X-------", hat: "--x---o---x---o-" });
   const drop = { bars: 16, heat: 0.97, drums: first, stomp: feet, low, tune: songbird, sky };
   const desk = { room: room({ seconds: 2.6, dark: 0.47, size: 1.45, over: 220 }), echo: echo({ beats: 0.75, again: 0.44, into: "room" }) };
-  return song({ title, key, bpm, players, desk, master: { loud: 0.5, top: -1 } }, function* () {
-    const thin = { drums: { level: -8 }, tune: { level: -4 }, sky: { level: -17 }, torn: { level: -5 } };
-    yield { name: "Exposure", bars: 8, heat: 0.59, tune, drums: opening, sky, move: thin };
-    yield { name: "Wind up", bars: 8, heat: 0.85, drums: join(home, whiplash), torn: chopped, sky, gap: 1, move: thin };
-    yield { name: "Drop I", ...drop };
-    yield { name: "Countercut", bars: 8, heat: 1, drums: second, stomp: feet, torn: chopped, low, stab: notes`5 -:5 7 8`, gap: 0.5 };
-    yield { name: "Spin", ...drop, drums: join(first, second), tune: join(high, tune) };
-    yield { name: "Still frame", bars: 8, heat: 0.34, tune: tune.fast(0.5), sky, move: { tune: { level: -7, room: -6 } } };
-    yield { name: "Half life", bars: 8, heat: 0.67, drums: half, tune, sky, move: thin };
-    yield { name: "Rewind", bars: 8, heat: 0.82, drums: join(half.loop(16), home, whiplash), torn: chopped.late(16), gap: 1.5, move: thin };
-    yield { name: "Drop II", ...drop, heat: 1, drums: second, stab: notes`-:3 1 5 - 7 8`, tune: join(high, tune) };
-    yield { name: "Shredded", bars: 8, heat: 1, drums: join(rip, answer, rip, rip), stomp: feet, low, torn: chopped, gap: 0.5 };
-    yield { name: "Overload", ...drop, heat: 1, drums: join(second, first), tune: songbird };
-    yield { name: "Print", bars: 8, heat: 0.54, drums: drag.lasting(32), tune, sky };
-  });
+  const thin = { drums: { level: -8 }, tune: { level: -4 }, sky: { level: -17 }, torn: { level: -5 } };
+  const expose = { name: "Exposure", bars: 8, heat: 0.59, tune, drums: opening, sky, move: thin };
+  const wind = { name: "Wind up", bars: 8, heat: 0.85, drums: join(home, whiplash), torn: chopped, sky, gap: 1, move: thin };
+  const blow = { name: "Drop I", ...drop };
+  const counter = { name: "Countercut", bars: 8, heat: 1, drums: second, stomp: feet, torn: chopped, low, stab: notes`5 -:5 7 8`, gap: 0.5 };
+  const spin = { name: "Spin", ...drop, drums: join(first, second), tune: join(high, tune) };
+  const still = { name: "Still frame", bars: 8, heat: 0.34, tune: tune.fast(0.5), sky, move: { tune: { level: -7, room: -6 } } };
+  const breath = { name: "Half life", bars: 8, heat: 0.67, drums: half, tune, sky, move: thin };
+  const rewind = { name: "Rewind", bars: 8, heat: 0.82, drums: join(half.loop(16), home, whiplash), torn: chopped.late(16), gap: 1.5, move: thin };
+  const strike = { name: "Drop II", ...drop, heat: 1, drums: second, stab: notes`-:3 1 5 - 7 8`, tune: join(high, tune) };
+  const shred = { name: "Shredded", bars: 8, heat: 1, drums: join(rip, answer, rip, rip), stomp: feet, low, torn: chopped, gap: 0.5 };
+  const over = { name: "Overload", ...drop, heat: 1, drums: join(second, first), tune: songbird };
+  const print = { name: "Print", bars: 8, heat: 0.54, drums: drag.lasting(32), tune, sky };
+  const plans = [
+    [expose, wind, blow, counter, spin, still, breath, rewind, strike, shred, over, print],
+    [expose, breath, wind, blow, spin, counter, still, rewind, strike, over, { ...breath, bars: 16 }, print],
+    [blow, counter, expose, wind, spin, shred, still, rewind, strike, counter, over, shred],
+    [expose, wind, { ...blow, bars: 2 }, still, rewind, blow, shred, spin, breath, wind, strike, over, print],
+  ];
+  return song({ title, key, bpm, players, desk, master: { loud: 0.5, top: -1 } }, function* () { yield* plans[i % 4]; });
 }
