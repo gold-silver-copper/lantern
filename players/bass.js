@@ -85,7 +85,7 @@ const WUBS = {
   // Sheet metal: a ratio that is none.
   metal: { fm: 0.95, ratio: 3.53, back: 0.7, push: [0.6, 5.5], cut: [500, 11000], res: 0.8, drive: 3.6, fold: 0.6, talk: 0.35, vowel: [[900, 1500], [2300, 3600]], shut: [420, 15000], ring: 1.4, octave: 0, apart: 13, open: 1.4 },
   // A station that is nearly in tune.
-  radio: { fm: 0.5, ratio: 1.01, back: 1.2, push: [0.8, 3.5], cut: [700, 3600], res: 1.8, drive: 5, fold: 0.4, talk: 0.9, vowel: [[800, 1100], [1900, 2500]], shut: [900, 3400], ring: 1.8, octave: 1, apart: 5, open: 0.8 },
+  radio: { tilt: 1, fm: 0.5, ratio: 1.01, back: 1.2, push: [0.8, 3.5], cut: [700, 3600], res: 1.8, drive: 5, fold: 0.4, talk: 0.9, vowel: [[800, 1100], [1900, 2500]], shut: [900, 3400], ring: 1.8, octave: 1, apart: 5, open: 0.8 },
   // Heard from under a lake.
   water: { fm: 0.3, ratio: 2, back: 0.1, push: [0, 2.4], cut: [180, 1300], res: 5, drive: 1.6, fold: 0, talk: 0.5, vowel: [[240, 420], [500, 800]], shut: [260, 2000], ring: 3, octave: 1, apart: 12, open: 0.9 },
   // A grinder that has met something hard.
@@ -108,6 +108,8 @@ class Throat {
     this.cut = [new Svf(this.over), new Svf(this.over)];
     this.half = new Half(); this.clipped = new Half(); this.before = 0;
     this.vowel = [new Svf(rate), new Svf(rate)]; this.shut = [new Svf(rate), new Svf(rate)];
+    const corner = Math.tan(Math.PI * 950 / rate);
+    this.warm = 0; this.split = corner / (1 + corner);
     this.chest = new Svf(rate, 600, 0.6); this.floor = new Svf(rate, 105);
     this.p = 0.13 * k; this.q = 0.37 + 0.2 * k; this.r = 0.71 - 0.3 * k; this.m = 0; this.back = 0;
     this.times = 1 << w.octave; this.stand();
@@ -132,7 +134,7 @@ class Throat {
       other.cut[i].match(this.cut[i]); other.vowel[i].match(this.vowel[i]); other.shut[i].match(this.shut[i]);
     }
   }
-  run(f) {
+  run(f, tilt) {
     const { w } = this;
     const step = (f * this.tune * this.times) / this.over;
     let [x, y, body] = [0, 0, 0];
@@ -152,7 +154,14 @@ class Throat {
     this.vowel[0].run(v); this.vowel[1].run(v);
     v = v * (1 - 0.35 * Math.min(1, this.talk)) + (this.vowel[0].band * 0.32 + this.vowel[1].band * 0.3) * this.talk;
     const peak = this.shut[1].run(this.shut[0].run(v)) * 1.1 * this.loud;
-    this.floor.run(this.clipped.run(soft((this.before + peak) * 0.5), soft(peak)));
+    let out = this.clipped.run(soft((this.before + peak) * 0.5), soft(peak));
+    if (tilt !== null) {
+      // Complementary shelves meet at 950 Hz. At the extremes the gains are 1.4 and 0.2, equal power over the pair.
+      const low = this.warm + (out - this.warm) * this.split;
+      this.warm = 2 * low - this.warm;
+      out += tilt * (0.6 * (out - 2 * low) - 0.2 * tilt * out);
+    }
+    this.floor.run(out);
     this.before = peak;
     return this.floor.high;
   }
@@ -179,6 +188,7 @@ class Becoming {
     const { all, is, trims } = this, i = Math.min(all.length - 2, Math.max(0, x | 0)), part = clamp(x - i, 0, 1), a = all[i], b = all[i + 1];
     const even = (p, q) => p + (q - p) * part, high = (p, q) => p * (q / p) ** part;
     for (const k of ["fm", "ratio", "back", "res", "drive", "fold", "talk", "ring", "apart", "open"]) is[k] = even(a[k], b[k]);
+    is.tilt = even(a.tilt ?? 0, b.tilt ?? 0);
     for (let j = 0; j < 2; j++) {
       is.push[j] = even(a.push[j], b.push[j]); is.cut[j] = high(a.cut[j], b.cut[j]); is.shut[j] = high(a.shut[j], b.shut[j]);
       for (let k = 0; k < 2; k++) is.vowel[j][k] = high(a.vowel[j][k], b.vowel[j][k]);
@@ -232,6 +242,8 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
   const { rate } = time, clock = new Clock(time);
   const becomes = [into].flat().length ? new Becoming([kind, ...[into].flat()]) : null, w = becomes?.is ?? chosen(WUBS, kind, "wobble"), usual = chosen(GOES, goes, "way for a mouth");
   const sides = [new Throat(rate, w, 0), new Throat(rate, w, 1)];
+  const follow = 1 - keep(0.03, rate / 16);
+  let jaw = 0, edge = 0, tilt = w.tilt || becomes?.all.some((x) => x.tilt) ? 0 : null;
   const low = { turns: 0, amp: 0 };
   const wide = new Svf(rate, 170);
   let [f, to, left, long, amp, vel, t, wob, hot, bend, tied, way] = [50, 50, 0, 1, 0, 0, 0, 0, 0.7, 0, false, usual];
@@ -291,6 +303,11 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
           lifts = glides(how.glide, x);
           if (becomes && (how.into || becomes.at)) { becomes.stands(asks(how.into, x)); for (const side of sides) side.stand(); }
           sides[0].shape(eased, hot, asks(how.grit, x), sides[1]);
+          if (tilt !== null) {
+            // The jaw follows 30 ms behind. Radio brightens as the mouth opens, darkens as it shuts.
+            jaw += (eased - jaw) * follow;
+            edge = clamp((eased - jaw) * 16, -1, 1) * (w.tilt ?? 0);
+          }
           seen.mouth = eased;
         }
         t++;
@@ -299,7 +316,8 @@ export const wobble = (kind = "yoi", { sub = 0.75, goes = "round", into = [], ..
         f = to + (f - to) * slide;
         if (lift !== lifts) lift = Math.abs(lift - lifts) < 1e-9 ? lifts : lift + (lifts - lift) * 0.02;
         const g = f * bent(bend, (t + gone) / whole, 0.15, 0.75) * lift, loud = becomes ? amp * becomes.gain : amp;
-        const l = sides[0].run(g) * loud, r = sides[1].run(g) * loud;
+        if (tilt !== null) tilt += (edge - tilt) * 0.03;
+        const l = sides[0].run(g, tilt) * loud, r = sides[1].run(g, tilt) * loud;
         // (The two sides differ over 170 Hz only: under that a floor is in mono.)
         wide.run((l - r) * 0.5);
         const mid = (l + r) * 0.5, apart = wide.high * 0.72;
