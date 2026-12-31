@@ -109,7 +109,7 @@ test("a concerto's keys and basses stand on the same chord", async () => {
     for (const x of s.sections) for (let b = x.bar; b < x.bar + x.bars; b++) {
       const near = (e) => Math.abs(e.f - s.at[b]) < 1500, [chord, bass] = [keys.filter(near), low.find(near)];
       if (!chord.length || !bass) continue;
-      all++; if (chord.some((e) => mod(e.midi - bass.midi, 12) === 0)) good++;
+      all++; if (chord.some((e) => mod(Math.round(e.midi) - Math.round(bass.midi), 12) === 0)) good++;
     }
   }
   assert.ok(all > 50 && good / all > 0.95, `${good} of ${all} bars`);

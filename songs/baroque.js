@@ -9,6 +9,7 @@ import { around, atRest, ends, free, friction, later, lined, loom, meeting, numb
 import { air, routed, transposed } from "../music/old.js";
 import { saysLast } from "../music/words.js";
 import { mod } from "../music/time.js";
+import { asked } from "../players/dsp.js";
 import { bassoon, cello, contrabass, flute, harpsichord, horn, lute, oboe, organ, recorder, singer, strings, trombone, trumpet, viola, violin } from "../players/index.js";
 
 const KEYS = ["c", "d", "eb", "e", "f", "g", "a", "bb", "b"];
@@ -735,10 +736,13 @@ const KINDS = {
   },
 };
 
+/** Whoever tunes his own keys, does so before a piece: with the thirds of its key pure, and all others after him. */
+const KEYED = new Set(["harpsichord", "organ"]);
 export default function baroque(rand) {
   const kind = rand.pick("fugue", "fugue", "concerto", "concerto", "passacaglia", "invention", "air"), key = `${rand.pick(KEYS)} ${rand.chance(0.7) ? "minor" : "major"}`;
   const { plan, ...made } = KINDS[kind](rand, key);
   // (A concerto's band is meant to go along with itself.)
   const said = kind === "concerto" ? plan : reheard(plan, made.players, made.meter ?? 4);
-  return song({ kind, key, ...made }, function* () { yield* said; });
+  const tuning = Object.values(made.players).some(({ make }) => KEYED.has(asked.get(make)?.name)) ? "meantone" : null;
+  return song({ kind, key, tuning, ...made }, function* () { yield* said; });
 }

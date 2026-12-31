@@ -6,6 +6,7 @@ import { CLOSES, DIMINUTIONS, ENDING, FIGURES, SOONER, TRANSFORMATIONS, TURNED, 
 import { around, ends, friction, lined, meeting, mended, parallels, phrased, sounding, spelt, subject, unlocked } from "../../music/counterpoint.js";
 import { made, spelled } from "../../music/grow.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
+import { asked } from "../../players/dsp.js";
 import baroque from "../../songs/baroque.js";
 
 const idea = notes`1:1 5:1 3:3/2 2:1/2 | 4:1/2 3:1/2 2:1/2 4:1/2 3:2`;
@@ -219,7 +220,7 @@ test("where two go in parallel the freest gives way by a note, and who has the t
 /** Parallels as they are heard in a song, and not the one sixteenth off the beat that goes by within a run or a shake. */
 function locked({ n, score: s }) {
   const beat = (f) => { let b = 0; while (b + 1 < s.at.length - 1 && s.at[b + 1] <= f + 400) b++; return Math.round(12 * s.meter * (b + (f - s.at[b]) / (s.at[b + 1] - s.at[b]))) / 12; };
-  const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: e.midi })));
+  const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: Math.round(e.midi) })));
   return lines.flatMap((a, i) => lines.slice(i + 1).flatMap((b, k) => {
     const all = parallels(a, b), passes = (t) => Math.abs(t - Math.round(t)) > 1e-6 && Math.min(sounding(a, t).long, sounding(b, t).long) <= 0.26 && all.every((o) => o === t || Math.abs(o - t) > 1);
     return all.filter((t) => !passes(t)).map((t) => `${n}, ${s.kind}, "${s.sections.findLast((x) => x.bar * s.meter <= t + 1e-6).name}", beat ${(t + 1).toFixed(2)}: ${s.players[i]} and ${s.players[i + 1 + k]}, ${sounding(a, t).midi}/${sounding(b, t).midi}`);
@@ -240,7 +241,7 @@ test("a hundred songs end in a hundred places, clean, and are written soon", () 
     ways.add(own.map((e) => `${e.p}:${e.midi}`).join(" "));
     if (s.kind === "concerto") continue;
     const beat = (f) => { let b = 0; while (b + 1 < s.at.length - 1 && s.at[b + 1] <= f + 400) b++; return Math.round(12 * s.meter * (b + (f - s.at[b]) / (s.at[b + 1] - s.at[b]))) / 12; };
-    const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: e.midi })));
+    const lines = s.players.map((_, p) => s.events.filter((e) => e.p === p).map((e) => ({ at: beat(e.f), long: beat(e.f + e.n) - beat(e.f), midi: Math.round(e.midi) })));
     seen.songs++;
     lines.forEach((a, i) => lines.slice(i + 1).forEach((b) => {
       seen.parallels += parallels(a, b).length;
@@ -256,4 +257,21 @@ test("a hundred songs end in a hundred places, clean, and are written soon", () 
   assert.ok(seen.parallels / seen.songs < 1.5, `${seen.parallels} parallels in ${seen.songs} songs`);
   // (On a machine that others work on too: what is caught is one who has lost his way.)
   assert.ok(times[95] < 1500, `${times[50].toFixed(0)} ms to write one, ${times[95].toFixed(0)} for the slow ones`);
+});
+
+test("where a harpsichord or an organ plays all are tuned after it, and nobody howls: each chord's thirds are pure", () => {
+  const wrong = [];
+  let [tuned, plain, thirds] = [0, 0, 0];
+  for (const { n, made, score } of HUNDRED) {
+    const keyed = Object.values(made.players).some(({ make }) => ["harpsichord", "organ"].includes(asked.get(make)?.name));
+    assert.equal(made.tuning, keyed ? "meantone" : null, `song ${n}`);
+    if (!keyed) { plain++; if (!score.events.every((e) => Number.isInteger(e.midi))) wrong.push(`${n}: out of tune with nobody`); continue; }
+    tuned++;
+    // Of what sounds together a beat or longer, four semitones are a major third wherever they are not a fourth, lowered: 386 cents, or 427.
+    const at = new Map();
+    for (const e of score.events) if (e.midi !== undefined) at.set(e.f, [...(at.get(e.f) ?? []), e.midi]);
+    for (const all of at.values()) for (const a of all) for (const b of all) if (Math.round(b) - Math.round(a) === 4) { thirds++; if (Math.abs(b - a - 3.8631) > 0.01) wrong.push(`${n}: a third of ${(100 * (b - a)).toFixed(0)} cents`); }
+  }
+  assert.ok(tuned > 30 && plain > 10 && thirds > 1000, `${tuned} and ${plain} songs, ${thirds} thirds`);
+  assert.ok(wrong.length < 0.02 * thirds, `${wrong.length} of ${thirds}: ${wrong.slice(0, 20).join("; ")}`);
 });
