@@ -21,13 +21,28 @@ function tides(r, long) {
   return { edges, bars: end, peak, first, ebb, fall, heat };
 }
 
-// A little leap, a catch, then the long way down. Only the last answer clears the octave.
+// The mouth below takes the two stressed notes. The singer can get from one to
+// the other in a leap or on little syllables, sometimes coming in a beat late.
 function call(r) {
-  const take = r.pick(1, 3, 5), reach = take === 5 ? 7 : r.pick(5, 7), catchAt = r.pick(3, 5);
-  const head = r.chance(0.5) ? notes`${take}:3/2 ${reach}:1/2 ${catchAt}:3 -:1` : notes`${take}:1/2 -:1/2 ${reach}:3 ${catchAt}:1 -:1`;
-  const question = join(head, notes`${take} ${reach}:2 5:2 -:1`);
-  const reply = join(head, notes`${reach}:1/2 5:1/2 3:2 1:5`);
-  const sun = join(head, notes`${reach} 8:3 10:4 8:3/2 7:1/2 5:2 3:3/2 2:1/2 1:5`);
+  const steps = [1, 3, 5, 7, 8], take = r.pick(1, 3, 5), reach = r.pick(steps.filter((d) => d > take && d >= 5));
+  const between = steps.filter((d) => d > take && d < reach), climbs = between.length && r.chance(0.6);
+  const late = r.pick(0, 0, 0.5, 1), first = climbs ? r.pick(0.5, 1) : r.pick(0.5, 1, 1.5, 2.5);
+  const start = notes`${take}:${first}`.late(late), climb = climbs ? notes`${r.pick(between)}:${r.pick(0.5, 1)}` : null;
+  const up = join(start, climb), head = join(up, notes`${reach}:${4 - up.len}`);
+
+  // Catch on a lower note and turn back. The answer keeps the inflection
+  // but takes the fall all the way home.
+  const catchAt = r.pick(steps.filter((d) => d < reach)), turn = r.pick(steps.filter((d) => d > catchAt && d >= 5 && d <= reach));
+  const hang = r.pick(0.5, 1, 1.5, 2), quick = r.pick(0.5, 1);
+  const bend = notes`${catchAt}:${hang} ${turn}:${quick}`;
+  const fall = (to) => join(bend, notes`${to}:${4 - bend.len}`);
+  const open = turn > 5 ? r.pick(3, 5) : 3, bars = r.int(2, 5);
+  const echo = notes`${reach}:${first} ${catchAt}:${4 - first}`;
+  const question = join(head, bars >= 4 && fall(open), bars >= 3 && echo, bars === 5 && head, fall(open));
+  const home = r.chance(0.5) ? notes`${open === 5 ? 7 : 5}:${hang} 3:${3.5 - hang} 2:1/2 1:3 -:1`
+    : notes`${reach}:${quick} 5:${2 - quick} 3:3/2 1:7/2 -:1`;
+  const reply = join(head, fall(open), home);
+  const sun = join(head, bend, notes`8:${4 - bend.len} 10:3 8:1`, fall(3), notes`1:4`);
   return { take, reach, question, reply, sun };
 }
 
@@ -96,8 +111,9 @@ function sky(r, tide, air, mouth, players, lanes, dark) {
   players.tune = r.pick(() => bell(dark > 0.5 ? "dark" : "glass", strip), () => voice(r.pick("ah", "eh", "oh"), strip),
     () => pluck({ ...strip, ring: 2.8 }), () => lead({ ...strip, voices: 3, open: shade(dark, 5200, 1400) }))();
   const early = first ?? Math.max(3, Math.floor(ebb / 2)), after = Math.min(fall + 0.75, bars - 6);
-  lanes.tune = [arc(early - 2.25, early + 0.75, question), arc(peak - 4.5, peak - 1, reply), arc(peak, peak + 6.25, sun.loud(1.22)), arc(after, after + 3.5, reply)];
-  if (first && ebb - first > 12) lanes.tune.push(arc(first + 4.25, first + 7.75, reply));
+  const sing = (at, line) => arc(at, at + line.len / 4, line);
+  lanes.tune = [sing(first ?? early - 1, question), sing(peak - 4, reply), sing(peak, sun.loud(1.22)), sing(after, reply)];
+  if (first && ebb - first > 12) lanes.tune.push(sing(first + 5.25, reply));
   if (air > 0.4) {
     players.choir = voice(r.pick("ah", "ee", "oh"), { choir: true, level: -13, cut: 300, room: -6, duck: 0.45 });
     const cloud = notes`1:13 3:7 -:5 5:11 -:8`;
