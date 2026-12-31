@@ -2,11 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, notes, random, unlike } from "../../music/index.js";
-import { CHARACTERS, FOLLOWED, GROWS, WEARS, aching, concord, drummed, footing, groundMoves, life, lost, missed, moves, pounding, spelt } from "../../music/black-metal.js";
+import { CHARACTERS, FOLLOWED, GROWS, WEARS, aching, concord, drumming, footing, groundMoves, life, lost, missed, moves, pounding, sentences, spelt } from "../../music/black-metal.js";
 import { hits, inBars } from "../../music/phrase.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import { KITS } from "../../players/drums-kits.js";
 import { sent } from "../../music/desk.js";
+import { spans } from "../lab/spans.js";
 import blackMetal from "../../songs/black-metal.js";
 
 const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
@@ -201,6 +202,28 @@ test("wall and bass give way under the feet of their own drummer, and under a co
   }
 });
 
+test("somebody far off holds a note over many bars and all that goes on meanwhile, and scenes are not cut to four and eight", () => {
+  const bad = [];
+  let [off, all] = [0, 0];
+  for (const { n, s, it } of SONGS.slice(0, 108)) {
+    const made = write(blackMetal, `black-metal/${n}`), { spans: long, sections } = spans(made, ["left", "veil"]), where = `song ${n}, ${it.character.name}`;
+    if (!(long[0].bars >= 10)) bad.push(`${where}: at most ${long[0].bars} bars`);
+    if (long.filter((x) => x.bars >= 5).length < 3) bad.push(`${where}: ${long.slice(0, 4).map((x) => x.bars.toFixed(1)).join(" ")}`);
+    off += sections.off4; all += sections.total;
+    // (He goes over a border at least once, and he is not sour.)
+    const veil = s.events.filter((e) => s.players[e.p] === "veil"), wall = s.events.filter((e) => s.players[e.p] === "chords");
+    if (!veil.some((e) => s.sections.some((x) => e.f < x.f - 4800 && e.f + e.n > x.f + 4800))) bad.push(`${where}: he stops at every border`);
+    const beside = veil.reduce((sum, a) => sum + wall.filter((b) => b.f < a.f + a.n && b.f + b.n > a.f && [1, 11].includes(Math.abs(a.midi - b.midi) % 12)).reduce((x, b) => x + Math.min(a.f + a.n, b.f + b.n) - Math.max(a.f, b.f), 0), 0);
+    if (beside > 0.15 * veil.reduce((sum, e) => sum + e.n, 0)) bad.push(`${where}: sour for ${(beside / s.rate).toFixed(0)} s`);
+  }
+  none(bad, "not long enough");
+  assert.ok(off > 0.5 * all, `${off} of ${all} scenes begin off the grid`);
+});
+
+test("a drummer's sentences are as long as the scene, and none is a scrap", () => {
+  for (let n = 1; n <= 300; n++) { const bars = 3 + (n % 20), all = sentences(random(`sentences/${n}`), bars); assert.equal(all.reduce((a, b) => a + b, 0), bars); assert.ok(all.every((x) => x >= Math.min(3, bars)), `${bars}: ${all}`); }
+});
+
 test("each band stands in a place of its own: the raw in next to none, those who sink deepest; the drums nearest, who screams furthest", () => {
   const all = Array.from({ length: 12 }, (_, i) => write(blackMetal, `black-metal/${i + 1}`)), deep = {};
   for (const [i, { desk, players, kind }] of all.entries()) {
@@ -233,7 +256,7 @@ test("the second guitar holds chord tones clear of the tune, and slow ghosts res
       // (Until there is a second line he has the tune itself.)
       if (["walk", "dance", "climb"].includes(scene.word)) continue;
       if (scene.act === "LEAVE" || e.n + 1 < perBeat(s, bar) * long) continue;
-      const at = bar - s.sections[i].bar, chord = scene.passes[Math.floor(at / 8)].way.events[at % 8].chord;
+      const at = bar - s.sections[i].bar, chord = scene.passes[Math.floor(at / 8) % scene.passes.length].way.events[at % 8].chord;
       assert.ok(chord.some((d) => (pitch(k, d, 3) - e.midi) % 12 === 0), `song ${n}, bar ${bar + 1}: ${e.midi} outside ${chord}`);
     }
   }
@@ -278,7 +301,7 @@ function broken(x) {
 /** Who is by a pagan fire, or alone, that cannot be soft: only strings that are plucked, a bed, a bell and a guitar far off are. */
 const loudBy = ({ it, n, s }) => (it.kind !== "pagan" ? [] : s.sections.filter((x) => x.heat <= 0.4 && x.name !== "wind").flatMap((x) => {
   const who = new Set(s.events.filter((e) => e.f > x.f + 0.1 * s.rate && e.f < x.f + x.n - 0.1 * s.rate).map((e) => s.players[e.p]));
-  return [...who].filter((w) => !["hand", "clean", "strum", "bed", "bell"].includes(w)).map((w) => `song ${n}, ${x.name}: ${w}`);
+  return [...who].filter((w) => !["hand", "clean", "strum", "bed", "bell", "veil"].includes(w)).map((w) => `song ${n}, ${x.name}: ${w}`);
 }));
 
 test("the whole band plays, early, for most of a song, and where it comes home", () => none(SONGS.flatMap(broken), "it is not whole"));
@@ -332,7 +355,7 @@ test("nobody leaves his range, no hand lies on a sour chord, and the drummer has
   LIVES.forEach((it, i) => it.scenes.forEach(({ act, word, passes }) => passes.forEach((p) => {
     const says = (what) => bad.push(`song ${i + 1}, ${it.kind}, ${act} ${word}: ${what}`), past = (line, low) => line.events.filter((e) => e.degree < low || e.degree > 16).map((e) => e.degree);
     for (const [who, line, low] of [["the tune", p.tune, 0], ["the second", p.second, -6]]) if (past(line, low).length) says(`${who} goes to ${past(line, low)}`);
-    const all = drummed(p.beat, p.tune, it.meter, 2), at = new Map();
+    const all = drumming([p], 8, it.meter, 2), at = new Map();
     if (!all.len.is(8 * it.meter)) says(`the drummer has ${all.len} beats`);
     for (const e of all.events) if (e.hit !== "kick") at.set(String(e.at), (at.get(String(e.at)) ?? 0) + 1);
     if (Math.max(...at.values()) > 2) says(`${Math.max(...at.values())} hands`);

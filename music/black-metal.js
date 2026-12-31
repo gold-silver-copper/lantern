@@ -11,7 +11,7 @@ import { best, IN_THREE, RHYTHMS } from "./compose.js";
 import { beneath, harmonise, numbered } from "./counterpoint.js";
 import { grown, unlike } from "./grow.js";
 import { plaint, sour } from "./heavy.js";
-import { Phrase, chordAt, hits, noted, onto } from "./phrase.js";
+import { Phrase, chordAt, hits, join, noted, onto } from "./phrase.js";
 import { turns } from "./random.js";
 import { forget, lived as wroteDown, ownRules } from "./rules.js";
 import { mod, q } from "./time.js";
@@ -405,6 +405,21 @@ const formed = (rand, form) => form.split("/").flatMap((choices, i) => rand.pick
   return { word, act: ACTS[i], bars: Number(bars) };
 }));
 
+/**
+ * How long each scene of a life is played for, in bars: near what its form says, and mostly not that. A tune that is said once goes on a little
+ * into its second time; one that is said twice may be broken off before its end, or begun once more. All of a song is about as long as it was.
+ */
+export function stretched(rand, scenes) {
+  let more = 0;
+  return scenes.map(({ word, bars }) => {
+    const by = bars < 4 ? [0] : bars === 4 ? [-1, 1, 2] : bars === 8 ? [0, 1, 2, 3] : ["home", "floor"].includes(word) ? [1, 2, 3] : [-3, -2, 2, 3, 5];
+    // (Whoever has taken his time makes it good.)
+    const own = rand.shuffle(by).toSorted((a, b) => (more > 4 ? a - b : more < -2 ? b - a : 0))[0];
+    more += own;
+    return bars + own;
+  });
+}
+
 /** Two bars of raw riff that leans on the step over home, the same pushed about, and again. */
 function riff(rand, meter) {
   const bar = (home) => {
@@ -577,20 +592,38 @@ export function life(rand) {
   return it;
 }
 
-/** Eight bars of a beat under a tune: a crash where it sets out, a china at the tune's height, and the tune's last bar said on the skins at the end. */
-export function drummed(beat, tune, meter, runs = 1) {
-  const len = BARS * meter, high = Math.max(...tune.events.map((e) => e.degree)), low = Math.min(...tune.events.map((e) => e.degree)), top = tune.events.find((e) => e.degree === high);
-  const from = len - runs, third = (high - low) / 3 || 1, on = beats(tune.fast(1 / 4)), marks = [{ at: q(0), dur: q(meter), hit: "crash", vel: 1 }];
-  if (top.at >= meter && top.at < from) marks.push({ at: top.at, dur: q(1 / 4), hit: "china", vel: 0.8 });
-  let was = high;
-  const run = every(runs, 1 / 4).map((at) => {
-    // (What the tune said in its last bar, as fast as hands go: high on the snare, low on the floor.)
-    const d = (was = on[4 * (len - meter) + Math.round((16 * at * meter) / (4 * runs))] ?? was), begins = at % 1 === 0;
-    return { at: q(from + at), dur: q(1 / 4), hit: d >= high - third ? "snare" : d >= low + third ? "tom" : "floor", vel: begins ? 1 : 0.72 };
-  });
-  const feet = every(runs, 1 / 2).map((at) => ({ at: q(from + at), dur: q(1 / 4), hit: "kick", vel: 0.8 }));
+/** How many bars a drummer says one thing for, sentence after sentence, until so many are over: hardly ever as many as the tune has. */
+export function sentences(rand, bars) {
+  const out = [];
+  for (let left = bars; left > 0;) { const n = rand.pick([5, 6, 7, 9, 10, 11, 13].filter((x) => left === x || left - x >= 3).concat(left < 8 ? left : [])); out.push(n); left -= n; }
+  return out;
+}
+/**
+ * So many bars of the beats of these `passes`, each under its tune and round again. The drummer has sentences of his own, `says`, so many bars
+ * each: a crash where one sets out, and at its end what the tune said in that very bar, on the skins. A china is at each tune's height.
+ */
+export function drumming(passes, bars, meter, runs = 1, says = [bars]) {
+  const each = BARS * meter, len = bars * meter, marks = [], runsOut = [], shut = [];
+  const tunes = passes.map(({ tune }) => { const d = tune.events.map((e) => e.degree), high = Math.max(...d), low = Math.min(...d); return { high, low, third: (high - low) / 3 || 1, on: beats(tune.fast(1 / 4)), top: tune.events.find((e) => e.degree === high) }; });
+  let end = 0;
+  for (const n of says) {
+    marks.push({ at: q(end), dur: q(meter), hit: "crash", vel: 1 });
+    end += n * meter;
+    const from = end - runs, bar = end / meter - 1, { high, low, third, on } = tunes[Math.floor(bar / BARS) % tunes.length];
+    let was = high;
+    shut.push([from, end]);
+    // (As fast as hands go: what is high on the snare, what is low on the floor.)
+    for (const at of every(runs, 1 / 4)) {
+      const d = (was = on[4 * meter * (bar % BARS) + Math.round((4 * at * meter) / runs)] ?? was);
+      runsOut.push({ at: q(from + at), dur: q(1 / 4), hit: d >= high - third ? "snare" : d >= low + third ? "tom" : "floor", vel: at % 1 === 0 ? 1 : 0.72 });
+      if (at % (1 / 2) === 0) runsOut.push({ at: q(from + at), dur: q(1 / 4), hit: "kick", vel: 0.8 });
+    }
+  }
+  const filled = (at) => shut.some(([a, b]) => at >= a && at < b);
+  for (let k = 0; k * each < len; k++) { const { top } = tunes[k % tunes.length], at = top.at.plus(k * each); if (top.at >= meter && at < len && !filled(at) && !marks.some((m) => m.at.is(at))) marks.push({ at, dur: q(1 / 4), hit: "china", vel: 0.8 }); }
   // (Two hands: the one that strikes a crash is not on the ride.)
-  return drawn(beat).loop(len).filter((e) => e.at < from && !(PLATES.includes(e.hit) && marks.some((m) => m.at.is(e.at)))).and([...marks, ...run, ...feet]);
+  return join(Array.from({ length: Math.ceil(bars / BARS) }, (_, k) => drawn(passes[k % passes.length].beat).loop(each))).take(len)
+    .filter((e) => !filled(e.at) && !(PLATES.includes(e.hit) && marks.some((m) => m.at.is(e.at)))).and([...marks, ...runsOut]);
 }
 /** A tune on the skins alone: what is high in it on a tom, what is low on the floor, and a foot on each bar. */
 export function skins(tune, meter) {

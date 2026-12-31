@@ -2,7 +2,7 @@
 // that goes somewhere, screams in phrases.
 
 import { best, RHYTHMS, steps } from "./compose.js";
-import { chordAt, inBars, join, noted, onto, riff } from "./phrase.js";
+import { chordAt, inBars, join, noted, notes, onto, riff } from "./phrase.js";
 import { pitch, readKey } from "./song.js";
 import { least, q } from "./time.js";
 
@@ -137,6 +137,32 @@ export function walks(way, how, { meter = 4 } = {}) {
     const to = gap === 0 ? root + (b % 2 ? 4 : -1) : root + (Math.abs(gap) === 1 ? 2 * side : gap - side);
     return WALKS[meter][how].replace(/(\w+)(?=:)/g, (step) => (step === "to" ? to : root + Number(step)));
   }).join(" | "));
+}
+
+/**
+ * A voice that hardly ever moves, over chords that do: each note stays for `least` to `most` bars, for as long as it is of the
+ * chords under it or at least rubs against none of them, and then it goes a little way. Of all such lines the best, by what is lost at each bar.
+ * It shuns the lengths that everybody counts.
+ */
+export function pedal(way, key, { meter = 4, least: few = 5, most: many = 13, low = 1, high = 8 } = {}) {
+  const own = readKey(key), bars = Math.round(way.len / meter), all = Array.from({ length: high - low + 1 }, (_, i) => low + i), sum = all.map(() => [0]);
+  all.forEach((d, i) => { for (let b = 0; b < bars; b++) {
+    const bad = [0, 1 / 2].reduce((x, half) => x + chordAt(way, meter * (b + half)).reduce((y, c) => { const off = Math.abs(pitch(own, d, 3) - pitch(own, c, 3)) % 12; return y + (off === 0 ? -0.5 : off === 1 || off === 11 ? 1.5 : 0.15); }, 0), 0);
+    sum[i].push(sum[i][b] + bad);
+  } });
+  // (What it costs to be done at a bar with a note, and where that note began.)
+  const done = Array.from({ length: bars + 1 }, () => all.map(() => null));
+  for (let b = 1; b <= bars; b++) all.forEach((d, i) => {
+    for (let long = Math.min(b, few); long <= Math.min(b, many); long++) {
+      const from = b - long, own = sum[i][b] - sum[i][from] + (long % 4 ? 0 : 1.5);
+      if (from && from < few) continue;
+      const before = from ? done[from].reduce((x, y, j) => (y && j !== i && (!x || y.cost + 0.3 * Math.abs(all[j] - d) < x.cost) ? { cost: y.cost + 0.3 * Math.abs(all[j] - d), was: j } : x), null) : { cost: 0, was: null };
+      if (before && (!done[b][i] || before.cost + own < done[b][i].cost)) done[b][i] = { cost: before.cost + own, was: before.was, from };
+    }
+  });
+  const words = [];
+  for (let b = bars, i = done[bars].reduce((x, y, j) => (y && (x < 0 || y.cost < done[bars][x].cost) ? j : x), -1); b > 0;) { const { was, from } = done[b][i]; words.unshift(`${all[i]}:${meter * (b - from)}`); b = from; i = was; }
+  return notes(words.join(" "));
 }
 
 /** Where one screams in eight bars: `s` a short word, `l` most of a bar, `L` most of two; and seldom. */
