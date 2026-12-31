@@ -201,7 +201,7 @@ const own = (id, which) => { const x = Math.sin(id * 127.1 + which * 311.7) * 43
  * a saw for his folds.
  */
 const PLAIN = {
-  kind: "woman", low: 0, top: 127, pan: 0, size: 1, spread: 1, effort: [0.12, 1], tail: 1, catches: 1, vibrato: 1, scoop: 1, glide: 1, loose: 0, late: 0, tune: 1, ring: 1,
+  kind: "woman", low: 0, top: 127, pan: 0, slot: null, size: 1, spread: 1, effort: [0.12, 1], tail: 1, catches: 1, vibrato: 1, scoop: 1, glide: 1, loose: 0, late: 0, tune: 1, ring: 1,
   breath: 1, whisper: 0, rough: 1, old: 0, closes: 0, flaps: 67, overtone: false, drive: 0, throat: null, life: null, machine: false,
 };
 
@@ -221,12 +221,15 @@ function person(rate, joins, how) {
   // ---- Who he is ----
   // (Measured: men's pulses are the less even.)
   const drawn = (which, least, more) => least + more * own(id, which);
-  const rough = how.rough * mouth.uneven, off = (how.loose * 2 * (own(id, 2) - 0.5)) / 100;
+  const rough = how.rough * mouth.uneven;
+  const off = how.slot === null ? (how.loose * 2 * (own(id, 2) - 0.5)) / 100 : (how.loose * (0.9 * how.slot + 0.3 * (own(id, 2) - 0.5))) / 100;
   const often = (how.loose > 0 ? drawn(3, 4.6, 1.5) : drawn(3, 4.9, 0.7)) - 0.8 * how.old, deep = mouth.sway * drawn(4, 0.85, 0.3) * how.vibrato, waits = drawn(5, 0.16, 0.2), uneven = drawn(6, 0.05, 0.06) + 0.15 * how.old;
   const scoop = how.scoop * drawn(7, 0.3, 0.8), rises = Math.exp(-seconds / drawn(8, 0.035, 0.04)), moves = drawn(9, 30, 12) / how.glide, stiff = (moves / drawn(20, 0.7, 0.3)) ** 2;
   const catches = drawn(21, 0.028, 0.02) * how.catches, shakes = drawn(22, 0.03, 0.03) * rough * (1 + 3 * how.old);
   const drifts = [0, 1].map((j) => drawn(26 + j, 0.19 + 0.17 * j, 0.05) * seconds);
-  const [leftward, rightward] = [Math.min(1, 1 - how.pan), Math.min(1, 1 + how.pan)];
+  const [leftward, rightward] = how.loose > 0
+    ? [1.26 * Math.cos((clamp(how.pan, -1, 1) + 1) * (Math.PI / 4)), 1.26 * Math.sin((clamp(how.pan, -1, 1) + 1) * (Math.PI / 4))]
+    : [Math.min(1, 1 - how.pan), Math.min(1, 1 + how.pan)];
   // (A vowel beside an m or an n is nasal too, for a moment: `leaves`.)
   const [firms, soon, swift, evenly, leaves, grows] = [part(0.07), part(0.009), part(0.015), part(0.03), part(0.035), part(0.22)];
   const over = 1 - Math.exp((-TAU * mouth.top) / how.size / rate), [steady, dies] = [1 / (0.004 * rate), 1 / (0.003 * rate)];
@@ -300,9 +303,10 @@ function person(rate, joins, how) {
     count++;
     // (`today` goes by how many notes he has sung, `here` by the note itself: the same for who jumps to it.)
     const today = (which) => 2 * own(id * 17 + count, which) - 1, here = (which) => own(id * 17 + ((e.f + e.n) % 9973), which);
-    const goal = hz(e.midi + off);
+    const noteOff = how.loose > 0 ? (how.loose * 0.45 * today(6)) / 100 : 0;
+    const goal = hz(e.midi + off + noteOff);
     note = {
-      n: e.n, bend: e.bend ?? 0, how: e.how ?? {}, breaks: 0, leaps: 0, whisper: e.tone === "whisper" ? 1 : how.whisper,
+      n: e.n, bend: e.bend ?? 0, how: e.how ?? {}, breaks: 0, leaps: 0, noteOff, whisper: e.tone === "whisper" ? 1 : how.whisper,
       force: clamp(near(...how.effort, e.vel * (1 + 0.05 * today(1))), 0, 1.15), deep: deep * (1 + 0.15 * today(2)), waits: waits * (1 + 0.3 * today(3)) * rate,
     };
     [t, left, live, spent, crack] = [0, e.n, 1, 0, 0];
@@ -377,7 +381,8 @@ function person(rate, joins, how) {
     if (t > note.waits * (1 - 0.6 * up(rock))) glide.deep = near(glide.deep, (rock > 0 ? note.deep + rock * (0.25 + 0.5 * note.deep) : note.deep * (1 + rock)) * (1 + 3 * wander) * (1 - 0.8 * close), grows);
     const sway = glide.sways(often * (1 + uneven * 4 * unrest) * seconds);
     const restless = shakes * (1 - 0.8 * close);
-    let semis = glide.deep * sway - under + restless * 3 * unrest + restless * 1.2 * (sine(drift[0]) + sine(drift[1])) + note.bend * clamp((t / note.n - 0.3) / 0.6, 0, 1) + 2 * ask.pitch + cloud * (place + 0.5 * sine(drift[0])) - close * off;
+    const choirDrift = how.loose > 0 ? (0.08 * sine(drift[0]) + 0.05 * sine(drift[1])) * (1 - 0.8 * close) : 0;
+    let semis = glide.deep * sway - under + restless * 3 * unrest + restless * 1.2 * (sine(drift[0]) + sine(drift[1])) + choirDrift + note.bend * clamp((t / note.n - 0.3) / 0.6, 0, 1) + 2 * ask.pitch + cloud * (place + 0.5 * sine(drift[0])) - close * (off + note.noteOff);
     // (Broken into its upper register a voice is thin: the folds only touch.)
     const thin = !life && crack > 0 ? 1 : 0;
     if (life) semis += lives(); else if (thin) { crack -= seconds; semis += jump; }
@@ -414,7 +419,7 @@ function person(rate, joins, how) {
     const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
     folds.one = waves[q][reach]; folds.two = waves[q + 1][reach]; folds.part = clamp((rd - SHAPES[q]) / (SHAPES[q + 1] - SHAPES[q]), 0, 1); folds.open = 0.35 + 0.18 * rd;
     loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep)) * push * (1 - 0.35 * thin);
-    if (how.loose > 0) loud *= 1 + 0.12 * sine(drift[1]) * (1 - 0.8 * close);
+    if (how.loose > 0) loud *= 1 + 0.16 * sine(drift[1]) * (1 - 0.8 * close);
   }
 
   /** The mouth: it sets off gently and arrives gently. Sung high, it opens until it rings no lower than the note (Garnier and others 2010; Henrich and others 2011). */
@@ -640,10 +645,10 @@ export const choir = ({ parts = ["soprano", "alto", "tenor", "bass"], singers = 
   const his = chosen(TYPES, name, "part");
   // (With all that moves them, those of a part are 23 to 31 cents apart; real ones 16 to 30: Cuesta and others 2018.)
   return Array.from({ length: singers }, (_, k) => ({
-    ...his, id: 40 + 10 * p + k, scoop: 0.35, loose: 22, late: 0.008 + 0.048 * own(p * 9 + k, 3), catches: 1.8, spread: 1.8,
-    pan: clamp(((p + 0.5) / parts.length - 0.5) * 0.9 + ((k + 0.5) / singers - 0.5) * 1.1, -0.88, 0.88),
+    ...his, id: 40 + 10 * p + k, slot: ((k + 0.5) / singers - 0.5) * 2, scoop: 0.35, loose: 24, late: 0.008 + 0.056 * ((k + 0.25 + 0.5 * own(p * 9 + k, 3)) / singers), catches: 1.8, spread: 1.8,
+    pan: clamp(((p + 0.5) / parts.length - 0.5) * 0.65 + ((k + 0.5) / singers - 0.5) * 1.9, -0.92, 0.92),
   }));
-}), { each: singers, vibrato: 0.4, effort: [0.12, 0.85], level: -9, trim: -3.5, octave: 3, room: -8, ...rest });
+}), { each: singers, vibrato: 0.22, effort: [0.12, 0.85], level: -9, trim: -3.5, octave: 3, room: -8, ...rest });
 
 /** Low men on one note; with `undertone` the false folds sing along an octave under it, with `overtone` one partial whistles over it. */
 export const monks = ({ singers = 4, undertone = true, overtone = false, ...rest } = {}) => cast(Array.from({ length: singers * 2 }, (_, k) => ({

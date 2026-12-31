@@ -172,7 +172,8 @@ test("a string section spreads its partials and decorrelates its highs between s
   const still = { how: { rock: { points: [-1], from: 0, to: 1 } } };
   const [sL, sR] = plays(strings("violin"), [[0, 1.8, 67, still]], 1.9);
   const [oL] = plays(violin(), [[0, 1.8, 67, still]], 1.9);
-  const [sec, one] = [spread(sL, 67, 0.5, 1.5), spread(oL, 67, 0.5, 1.5)];
+  const sM = Float32Array.from(sL, (v, i) => 0.5 * (v + sR[i]));
+  const [sec, one] = [spread(sM, 67, 0.5, 1.5), spread(oL, 67, 0.5, 1.5)];
   assert.ok(sec > 7 && sec > one * 1.4, `section spread ${sec.toFixed(1)} c vs solo ${one.toFixed(1)} c`);
   const a = 1 - Math.exp((-2 * Math.PI * 1000) / RATE);
   let [lpL, lpR, xy, xx, yy] = [0, 0, 0, 0, 0];

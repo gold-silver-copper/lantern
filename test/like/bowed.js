@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cello, contrabass, erhu, strings, viola, violin } from "../../players/bowed.js";
 import { wav } from "../../engine/wav.js";
+import { OutOfReach } from "../like.js";
 
 const here = fileURLToPath(new URL("../../refs/iowa/", import.meta.url));
 const RATE = 48000;
@@ -71,7 +72,7 @@ async function packed(name, file) {
   await (opened[name] ??= (async () => {
     const { url, as, open: [how, ...flags], only } = ARCHIVES[name], archive = join(dir, as);
     mkdirSync(dir, { recursive: true });
-    if (!existsSync(archive)) { const answer = await fetch(url); if (!answer.ok) throw new Error(`${url}: ${answer.status}`); writeFileSync(archive, new Uint8Array(await answer.arrayBuffer())); }
+    if (!existsSync(archive)) { const answer = await fetch(url, { headers: { "User-Agent": "curl/8.7.1" } }); if (!answer.ok) throw new OutOfReach(`${url}: ${answer.status}`); writeFileSync(archive, new Uint8Array(await answer.arrayBuffer())); }
     spawnSync(how, [...flags, archive, ...only], { cwd: dir });
   })());
   if (!existsSync(path)) throw new Error(`${name} has no ${file}`);
@@ -97,18 +98,18 @@ const violins = (d) => [[`Violin.arco.${d}.sulG.G3B3`, 55], [d === "pp" ? "Violi
 const violas = (d) => [[`Viola.arco.sulC.${d}.C3B3`, 48], [`Viola.arco.sulC.${d}.C3B3`, 53], [`Viola.arco.sulG.${d}.G3B3`, 57], [d === "pp" ? "Viola.arco.sulG.pp.Db4B4" : `Viola.arco.sulG.${d}.C4B4`, 62], [`Viola.arco.sulD.${d}.D4B4`, 67], [`Viola.arco.sulA.${d}.C5B5`, 74], [`Viola.arco.sulA.${d}.C5B5`, 81]];
 const cellos = (d) => [[`Cello.arco.${d}.sulC.C2${{ pp: "Gb2", mf: "Ab2", ff: "A2" }[d]}`, 37], [`Cello.arco.${d}.sulC.C2${{ pp: "Gb2", mf: "Ab2", ff: "A2" }[d]}`, 42], [d === "ff" ? "Cello.arco.ff.sulG.B2Bb3" : `Cello.arco.${d}.sulG.B2A3`, 48], [`Cello.arco.${d}.sulD.D3B3`, 53], [`Cello.arco.${d}.sulA.A3B3`, 58], [`Cello.arco.${d}.sulA.C4${{ pp: "Bb4", mf: "C5", ff: "B4" }[d]}`, 65]];
 const basses = (d) => [[`Bass.arco.${d}.sulE.E1B1`, 29], [`Bass.arco.${d}.sulA.A1B1`, 34], [`Bass.arco.${d}.sulA.C2B2`, 39], [`Bass.arco.${d}.sulD.D2B2`, 44], [`Bass.arco.${d}.sulG.C3B3`, 51]];
-const row = async (name, player, struck, ...refs) => ({ name, player, struck, refs: (await Promise.all(refs)).flat() });
+const row = (name, player, struck, ...refs) => ({ name, player, struck, refs: async () => (await Promise.all(refs.map((r) => (typeof r === "function" ? r() : r)))).flat() });
 const [VL, VA, VC, CB] = ["Violin", "Viola", "Cello", "Double Bass"];
 
-export default await Promise.all([
-  row("violin-soft", violin(), false, vsco("Solo Violin/Arco Vib/LLVln_ArcoVib_", ["G3_p", "C4_p", "E4_p", "A4_p", "E5_p", "C6_p", "G6_p"], 0.4, 0), runs("violin", violins("pp"), 0.25)),
-  row("violin-loud", violin(), false, vsco("Solo Violin/Arco Vib/LLVln_ArcoVib_", ["G3_f", "C4_f", "E4_f", "A4_f", "E5_f", "C6_f", "G6_f"], 0.85, 0), runs("violin", violins("ff"), 0.95), singles(VL, ["G.G3", "G.C4", "D.F4", "A.Bb4", "E.F5", "E.C6", "E.G6"].map((n) => `Violin.arco.ff.sul${n}`), 0.95)),
-  row("viola-loud", viola(), false, runs("viola", violas("ff"), 0.95), singles(VA, ["C.C3", "C.F3", "G.A3", "G.D4", "D.G4", "A.D5", "A.A5"].map((n) => `Viola.arco.ff.sul${n}`), 0.95)),
-  row("cello-loud", cello(), false, runs("cello", cellos("ff"), 0.95), singles(VC, ["C.Db2", "C.Gb2", "G.C3", "D.F3", "A.Bb3", "A.F4"].map((n) => `Cello.arco.ff.sul${n}`), 0.95)),
-  row("bass-soft", contrabass(), false, vsco("Solo Contrabass/SusVib/BKCtbss_SusVib_", ["F#0_v1_rr1", "A#0_v1_rr1", "D1_v1_rr1", "A1_v1_rr1", "E2_v1_rr1"], 0.4), runs("doublebass", basses("pp"), 0.3)),
-  row("bass-loud", contrabass(), false, vsco("Solo Contrabass/SusVib/BKCtbss_SusVib_", ["F#0_v3_rr1", "A#0_v3_rr1", "D1_v3_rr1", "A1_v3_rr1", "E2_v3_rr1"], 0.85), runs("doublebass", basses("ff"), 0.95), singles(CB, ["E.F1", "A.Bb1", "A.Eb2", "D.Ab2", "G.Eb3"].map((n) => `Bass.arco.ff.sul${n}`), 0.95)),
-  row("violin-pizz", violin(), true, vsco("Solo Violin/Pizz/LLVln_Pizz_", ["G3_f_RR1", "C4_f_RR1", "E4_f_RR1", "A4_f_RR1", "E5_f_RR1", "A5_f_RR1"], 0.85, 0).map((r) => ({ ...r, tone: "pizz" })), singles(VL, ["G.G3", "G.C4", "D.F4", "A.Bb4", "E.F5"].map((n) => `Violin.pizz.ff.sul${n}`), 0.95).then((all) => all.map((r) => ({ ...r, tone: "pizz" })))),
-  row("bass-pizz", contrabass(), true, vsco("Solo Contrabass/Pizz/BKCtbss_Pizz_", ["F#0_v3_rr1", "A#0_v3_rr1", "D1_v1_rr1", "A1_v1_rr1"], 0.8).map((r) => ({ ...r, tone: "pizz" })), singles(CB, ["E.F1", "A.Bb1", "A.Eb2", "D.Ab2"].map((n) => `Bass.pizz.ff.sul${n}`), 0.95).then((all) => all.map((r) => ({ ...r, tone: "pizz" })))),
+export default [
+  row("violin-soft", violin(), false, vsco("Solo Violin/Arco Vib/LLVln_ArcoVib_", ["G3_p", "C4_p", "E4_p", "A4_p", "E5_p", "C6_p", "G6_p"], 0.4, 0), () => runs("violin", violins("pp"), 0.25)),
+  row("violin-loud", violin(), false, vsco("Solo Violin/Arco Vib/LLVln_ArcoVib_", ["G3_f", "C4_f", "E4_f", "A4_f", "E5_f", "C6_f", "G6_f"], 0.85, 0), () => runs("violin", violins("ff"), 0.95), () => singles(VL, ["G.G3", "G.C4", "D.F4", "A.Bb4", "E.F5", "E.C6", "E.G6"].map((n) => `Violin.arco.ff.sul${n}`), 0.95)),
+  row("viola-loud", viola(), false, () => runs("viola", violas("ff"), 0.95), () => singles(VA, ["C.C3", "C.F3", "G.A3", "G.D4", "D.G4", "A.D5", "A.A5"].map((n) => `Viola.arco.ff.sul${n}`), 0.95)),
+  row("cello-loud", cello(), false, () => runs("cello", cellos("ff"), 0.95), () => singles(VC, ["C.Db2", "C.Gb2", "G.C3", "D.F3", "A.Bb3", "A.F4"].map((n) => `Cello.arco.ff.sul${n}`), 0.95)),
+  row("bass-soft", contrabass(), false, vsco("Solo Contrabass/SusVib/BKCtbss_SusVib_", ["F#0_v1_rr1", "A#0_v1_rr1", "D1_v1_rr1", "A1_v1_rr1", "E2_v1_rr1"], 0.4), () => runs("doublebass", basses("pp"), 0.3)),
+  row("bass-loud", contrabass(), false, vsco("Solo Contrabass/SusVib/BKCtbss_SusVib_", ["F#0_v3_rr1", "A#0_v3_rr1", "D1_v3_rr1", "A1_v3_rr1", "E2_v3_rr1"], 0.85), () => runs("doublebass", basses("ff"), 0.95), () => singles(CB, ["E.F1", "A.Bb1", "A.Eb2", "D.Ab2", "G.Eb3"].map((n) => `Bass.arco.ff.sul${n}`), 0.95)),
+  row("violin-pizz", violin(), true, vsco("Solo Violin/Pizz/LLVln_Pizz_", ["G3_f_RR1", "C4_f_RR1", "E4_f_RR1", "A4_f_RR1", "E5_f_RR1", "A5_f_RR1"], 0.85, 0).map((r) => ({ ...r, tone: "pizz" })), () => singles(VL, ["G.G3", "G.C4", "D.F4", "A.Bb4", "E.F5"].map((n) => `Violin.pizz.ff.sul${n}`), 0.95).then((all) => all.map((r) => ({ ...r, tone: "pizz" })))),
+  row("bass-pizz", contrabass(), true, vsco("Solo Contrabass/Pizz/BKCtbss_Pizz_", ["F#0_v3_rr1", "A#0_v3_rr1", "D1_v1_rr1", "A1_v1_rr1"], 0.8).map((r) => ({ ...r, tone: "pizz" })), () => singles(CB, ["E.F1", "A.Bb1", "A.Eb2", "D.Ab2"].map((n) => `Bass.pizz.ff.sul${n}`), 0.95).then((all) => all.map((r) => ({ ...r, tone: "pizz" })))),
   row("violin-spic", violin(), false, vsco("Solo Violin/spic/LLVln_spic_", ["G2_v2_rr1", "G2_v2_rr2", "C3_v2_rr1", "C3_v2_rr2", "A3_v2_rr1", "A3_v2_rr2", "E4_v2_rr1", "E4_v2_rr2"], 0.85).map((r) => ({ ...r, tone: "spic" }))),
   row("violins", strings("violin"), false, vsco("Violin Section/susVib/VlnEns_susVib_", ["G2_v1", "B2_v1", "D3_v1", "F#3_v1", "A3_v1", "C4_v1", "E4_v1", "G4_v1", "B4_v1"], 0.5)),
   row("violas", strings("viola"), false, vsco("Viola Section/susvib/ViolaEns_susvib_", ["C2_v2_1", "E2_v2_1", "G2_v2_1", "B2_v2_1", "D3_v2_1", "F3_v2_1", "A3_v2_1", "C4_v2_1"], 0.85)),
@@ -116,9 +117,9 @@ export default await Promise.all([
   // Kept back: nothing is fitted to these, and what is tuned is not tuned by them. TinySOL's instruments and
   // players (IRCAM, CC BY), at three degrees of force, against Iowa's; and the test half of a dataset of erhu
   // playing (ErhuPT, CC BY): another player and a darker erhu than the half the box is fitted to.
-  row("kept-violin", violin(), false, sol("Violin", "Vn", { pp: ["G3", "D4", "A#4", "F5", "C6"], mf: ["A3", "E4", "B4", "F#5", "D6"], ff: ["G3", "D4", "A#4", "F5", "C6"] })),
-  row("kept-viola", viola(), false, sol("Viola", "Va", { pp: ["C3", "G3", "D4", "A4", "E5"], mf: ["D3", "A3", "E4", "B4", "F#5"], ff: ["C3", "G3", "D4", "A4", "E5"] })),
-  row("kept-cello", cello(), false, sol("Violoncello", "Vc", { pp: ["C2", "G2", "D3", "A3", "E4"], mf: ["D2", "A2", "E3", "B3", "F#4"], ff: ["C2", "G2", "D3", "A3", "E4"] })),
-  row("kept-bass", contrabass(), false, sol("Contrabass", "Cb", { pp: ["E1", "A1", "D2", "G2", "D3"], mf: ["F#1", "B1", "E2", "A2", "E3"], ff: ["E1", "A1", "D2", "G2", "D3"] })),
-  row("kept-erhu", erhu(), false, Promise.all([["detache_02", 63.7], ["detache_04", 66.6], ["detache_05", 69], ["detache_07", 72.5], ["detache_15", 75.4], ["detache_10", 66.9], ["detache_14", 73.7], ["detache_19", 70.8]].map(async ([n, midi]) => ({ path: await packed("erhupt", `test_data/11 classes/detache/${n}.wav`), vel: 0.7, midi })))),
-]);
+  row("kept-violin", violin(), false, () => sol("Violin", "Vn", { pp: ["G3", "D4", "A#4", "F5", "C6"], mf: ["A3", "E4", "B4", "F#5", "D6"], ff: ["G3", "D4", "A#4", "F5", "C6"] })),
+  row("kept-viola", viola(), false, () => sol("Viola", "Va", { pp: ["C3", "G3", "D4", "A4", "E5"], mf: ["D3", "A3", "E4", "B4", "F#5"], ff: ["C3", "G3", "D4", "A4", "E5"] })),
+  row("kept-cello", cello(), false, () => sol("Violoncello", "Vc", { pp: ["C2", "G2", "D3", "A3", "E4"], mf: ["D2", "A2", "E3", "B3", "F#4"], ff: ["C2", "G2", "D3", "A3", "E4"] })),
+  row("kept-bass", contrabass(), false, () => sol("Contrabass", "Cb", { pp: ["E1", "A1", "D2", "G2", "D3"], mf: ["F#1", "B1", "E2", "A2", "E3"], ff: ["E1", "A1", "D2", "G2", "D3"] })),
+  row("kept-erhu", erhu(), false, () => Promise.all([["detache_02", 63.7], ["detache_04", 66.6], ["detache_05", 69], ["detache_07", 72.5], ["detache_15", 75.4], ["detache_10", 66.9], ["detache_14", 73.7], ["detache_19", 70.8]].map(async ([n, midi]) => ({ path: await packed("erhupt", `test_data/11 classes/detache/${n}.wav`), vel: 0.7, midi })))),
+];

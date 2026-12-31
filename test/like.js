@@ -153,7 +153,7 @@ export async function compare(row, how = {}) {
 }
 async function compared({ name, player, refs, struck = false, ...how }, { save = false }) {
   const notes = [];
-  for (const r of refs) {
+  for (const r of typeof refs === "function" ? await refs() : refs) {
     const { path, ...said } = typeof r === "string" ? { path: r } : r;
     const x = await real(path);
     const hz = said.hit ? null : said.midi ? 440 * 2 ** ((said.midi - 69) / 12) : pitchOf(x);

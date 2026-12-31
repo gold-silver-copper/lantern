@@ -152,8 +152,13 @@ class Blower {
   // The note that sounds, and the one that is asked for.
   now = null; next = null;
   constructor(kind, rate, { seed, gain = 1, pan = 0, off = 0, late = 0, slot = 0 }) {
-    this.kind = kind; this.rate = rate; this.off = off; this.late = late; this.slot = slot;
-    this.left = gain * Math.min(1, 1 - pan); this.right = gain * Math.min(1, 1 + pan);
+    this.kind = kind; this.rate = rate; this.off = off; this.noteOff = 0; this.late = late; this.slot = slot;
+    if (slot) {
+      const theta = (clamp(pan, -1, 1) + 1) * (Math.PI / 4);
+      this.left = gain * 1.26 * Math.cos(theta); this.right = gain * 1.26 * Math.sin(theta);
+    } else {
+      this.left = gain * Math.min(1, 1 - pan); this.right = gain * Math.min(1, 1 + pan);
+    }
     this.noise = new Noise(seed); this.rocked = 0.25 * (1 + this.noise.next());
     this.rush = kept(`${kind.name}/${rate}`, () => rush(kind, rate)); this.at = Math.floor((this.noise.next() + 1) * 0.5 * ROUND);
     this.pipe = kind.pipe ? new Float32Array(4096) : null;
@@ -185,6 +190,7 @@ class Blower {
       apart: last ? Math.log2(last.f / f) * 12 : 0, under: last ? 0 : -kind.scoop * (1 + 0.5 * noise.next()) * (e.hard ? 0.5 : 1), flick: kind.flicks && last?.e.midi === e.midi,
       rocks: kind.vibrato[0] * (1 + (this.slot ? 0.14 : 0.05) * noise.next()), waits: kind.vibrato[3] * (1 + 0.25 * noise.next()),
     };
+    this.noteOff = this.slot ? 4 * noise.next() : 0;
     if (e.how?.open) this.hand ??= new Svf(rate);
     this.next = null;
   }
@@ -207,7 +213,7 @@ class Blower {
     this.rocked += now.rocks * (1 + 0.09 * sway[1]) * dt;
     this.grown += (clamp((s - now.waits) / 0.5, 0, 1) - this.grown) * (dt * 8);
     const rock = Math.sin(6.2832 * this.rocked) * this.grown * (1 + 0.25 * sway[0]);
-    const cents = this.off + kind.vibrato[2] * rock + kind.wavers[1] * (0.7 * sway[1] + 0.5 * sway[2]) + now.under * Math.exp(-s / (0.35 * kind.nods));
+    const cents = this.off + this.noteOff + kind.vibrato[2] * rock + kind.wavers[1] * (0.7 * sway[1] + 0.5 * sway[2]) + now.under * Math.exp(-s / (0.35 * kind.nods));
     let blown = force * this.breath * (1 + kind.vibrato[1] * rock + kind.wavers[0] * (sway[0] + 0.6 * sway[2])) * (this.slot ? 1 + 0.09 * sway[0] : 1);
     let rough = tied ? 0 : kind.chiff * (0.6 + 0.8 * force) * (e.hard ? 1.6 : 1) * Math.exp(-s / (rise * 1.2));
     let bent = now.apart * Math.exp(-(s + dt) / kind.glides) + (e.bend ?? 0) * clamp((x - 0.3) / 0.6, 0, 1) + kind.slides * asks(how.pitch, x);
@@ -290,7 +296,8 @@ const blown = (kind, ensemble = false) => ({ rate }) => {
   const parts = new Poly((first) => {
     const who = Array.from({ length: many }, (_, k) => {
       // (In an ensemble each player has his own bore colour, pitch, entry and slow sway.)
-      const apart = many > 1 ? { slot: k + 1, pan: 0.75 * ((2 * k) / (many - 1) - 1), off: 9 * lot(k, 3), late: k ? 0.008 + 0.036 * Math.abs(lot(k, 9)) : 0.006 * Math.abs(lot(k, 9)) } : {};
+      const pos = many > 1 ? (2 * k) / (many - 1) - 1 : 0;
+      const apart = many > 1 ? { slot: k + 1, pan: 0.85 * pos, off: 11 * pos + 3 * lot(k, 3), late: 0.004 + 0.042 * ((k + 0.35 * Math.abs(lot(k, 9))) / many) } : {};
       return new Blower(kind, rate, { seed: 1000 + ++seat * 7919, gain: many ** -0.5, ...apart });
     });
     const part = {
