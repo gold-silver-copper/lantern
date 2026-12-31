@@ -70,6 +70,8 @@ let sounds = [];
 const lit = (mark) => { if (!mark) return undefined; const n = sounds.push(mark) - 1; return { by: "mark", text: "", from: n, to: n }; };
 const fail = (why) => { throw new TypeError(why); };
 const shown = (x) => { try { const t = JSON.stringify(x); return t && t.length > 40 ? `${t.slice(0, 40)}…` : t; } catch { return String(x); } };
+/** Chords that are only named, by their root: they may lie wherever is nearest to the one before. Any other sounds as it is written. */
+const NEAR = new WeakSet(), near = (degrees) => { NEAR.add(degrees); return degrees; };
 /** A line of notes as the engine has it, each with its mark. */
 function line(notes) {
   const events = [];
@@ -79,7 +81,7 @@ function line(notes) {
     const [first, beats, ...more] = note, { valueOf: _, degree = first, ...own } = first !== null && typeof first === "object" && !Array.isArray(first) ? first : {}, dur = q(beats);
     if (!(beats >= 0)) fail(`a note cannot last ${beats} beats`);
     if (degree !== null && !(Array.isArray(degree) ? degree.length && degree.every(Number.isFinite) : Number.isFinite(degree))) fail(`${shown(degree)} is no degree of a key`);
-    if (degree !== null) events.push({ at, dur, ...(Array.isArray(degree) ? { chord: degree, vel: 0.7 } : { degree, vel: 0.75 }), ...own, ...Object.assign({}, ...more.map((x) => x?.is ?? x)), src: lit(MARKS.get(note)) });
+    if (degree !== null) events.push({ at, dur, ...(Array.isArray(degree) ? { chord: degree, vel: 0.7, ...(!NEAR.has(degree) && { spelt: true }) } : { degree, vel: 0.75 }), ...own, ...Object.assign({}, ...more.map((x) => x?.is ?? x)), src: lit(MARKS.get(note)) });
     at = at.plus(dur);
   }
   return phrase(events, at);
@@ -198,12 +200,12 @@ export function points(how, many) {
 // ---- The kit ----
 
 let hushed = 0;
-const up = (notes, by) => { const one = (note) => { const more = [note[0] === null ? null : Array.isArray(note[0]) ? note[0].map((d) => d + by) : note[0] + by, ...note.slice(1)]; if (MARKS.has(note)) MARKS.set(more, MARKS.get(note)); return more; }; return isNote(notes) ? one(notes) : notes.map(one); };
+const up = (notes, by) => { const one = (note) => { const more = [note[0] === null ? null : Array.isArray(note[0]) ? (NEAR.has(note[0]) ? near : (x) => x)(note[0].map((d) => d + by)) : note[0] + by, ...note.slice(1)]; if (MARKS.has(note)) MARKS.set(more, MARKS.get(note)); return more; }; return isNote(notes) ? one(notes) : notes.map(one); };
 export const KIT = {
   ...makers, ...HOW,
   rest: null,
-  /** Three steps of the key that stand on `root`. */
-  chord: (root, beats = 4, ...more) => [[root, root + 2, root + 4], beats, ...more],
+  /** Three steps of the key that stand on `root`, wherever they lie nearest to the chord before. (`[[1, 5, 8], 4]` lies where it is written.) */
+  chord: (root, beats = 4, ...more) => [near([root, root + 2, root + 4]), beats, ...more],
   up, slice,
   /** So many strokes in the time of one. */
   roll: (times, vel = 0.75) => ({ [ROLL]: true, times, vel }),
