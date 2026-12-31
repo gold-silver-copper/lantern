@@ -1,484 +1,734 @@
-// Trap. Three notes one hums an hour later, and what becomes of them. They, the
-// 808, the hats, a knock and the chords are programs that rewrite each other from
-// scene to scene (music/trap.js). In the middle the beat switches: the programs
-// stay, and what they are about is another thing. Then all comes home: half of it is
-// as it was and half as it came to be, and once the two sides are heard together.
-// First one hears the three notes alone; at bar 5 the whole beat is there, and it is
-// never gone for more than eight bars. Over all of it somebody holds one note for
-// five bars or for thirteen, and does not care where a scene ends.
-import { best, chords, echo, hits, join, kicked, made, notes, random, readKey, rest, room, song, stack, tape, through } from "../music/index.js";
-import { ROLL, back, closing, into, leave, staged, swell, under808 } from "../music/club.js";
-import { chordAt, onto } from "../music/phrase.js";
-import { pitch } from "../music/song.js";
-import { JUDGES, TRAP, band, beaten, deep, faced, handed, hummed, onTheOne, quoting, rubs, standing, struck, sustained, together } from "../music/trap.js";
-import { saysFirst } from "../music/words.js";
-import { growing, ownSeed } from "../music/rules.js";
-import { caught, gone, merged } from "../music/space.js";
-import { mod, q } from "../music/time.js";
-import { KNOBS, asked } from "../players/dsp.js";
-import { turning } from "../music/play.js";
-import { bell, clean, drums, epiano, flute, guitar, harp, haze, lead, monks, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, talkbox, tonewheels, vibraphone, voice } from "../players/index.js";
+// Trap: programs, each with what somebody does to it while it plays.
+import { genre } from "../ghost/song.js";
 
-/** How a song may go: a word that is written here is what it may be, any other is a scene; a number is its bars. */
-const FORM = {
-  song: ["opens says rises breaks switch returns gone"],
-  opens: ["door hook", "cold hook", "cold verse hook", "door4 hook", "door verse hook"],
-  says: ["verse hook", "hook4 verse", "verse all", "verse4 all verse4", "hook verse4"],
-  rises: ["climb rush all", "rush climb all", "rush all", "climb false rush all"],
-  breaks: ["alone", "float", "alone4", "float4", "alone4 climb"],
-  switch: ["stop other other", "stop other4 other", "other other", "stop other other4"],
-  returns: ["both all", "all both", "climb both all", "float4 both all"],
-};
-/** Scenes that are no eight bars. */
-const BARS = { cold: 4, climb: 4, false: 4, stop: 1, gone: 4 };
-/** How long a scene is in the end, by what it was thought of as: what is loud goes on for longer, what is quiet is over sooner, and few are twice as long as another. */
-const LASTS = {
-  hook8: [8, 9, 10, 12], hook4: [5, 6], all8: [7, 9, 10, 12], all4: [5, 6], other8: [7, 9, 10], other4: [5, 6], both8: [9, 10, 12],
-  verse8: [6, 7, 8], verse4: [3, 4], float8: [6, 7, 8], float4: [3, 4], alone8: [6, 7, 8], alone4: [3, 4], climb4: [3, 4],
-};
-/** How far all goes in a scene. It is slow, it rushes, it holds its breath. */
-const MUCH = { hook: 0.12, verse: 0.16, all: 0.2, climb: 0.1, rush: [0.2, 0.24, 0.28, 0.32], float: 0.16, alone: 0.16, other: 0.22, both: 0.2 };
+const VOICEMAIL = {
+  title: "voicemail",
+  code: `
+// voicemail
+const bpm = 142
+const key = "f minor"
+const heat = 0.45
+const hall = room({ seconds: 3.4, dark: 0.6 })
+const delay = echo({ beats: 3/4, again: 0.42 })
 
-/**
- * `hum`: what its three notes may be like. `much` and `air`: how many notes a beat has and how
- * much is silence; `ticks` and `counts`: strokes of the hats a beat, and how many of the eighths
- * are always there. `leans`: which rules are its own. `box`: how many of its songs have a talkbox, and
- * how it is torn. `other`: at what pace the other side goes. `borrows`: whether what leads up ends on a chord
- * from outside the key.
- */
-const KINDS = {
-  // Cold: a bell, a flat second, much air.
-  atlanta: {
-    borrows: true, bpm: [134, 146], keys: ["phrygian", "harmonic", "minor"], swing: [0.5, 0.53, 0.56], drive: 2.2, ring: [0.9, 1.7], words: ["yeah", "ay", "what"],
-    middle: 5, much: 0.8, air: 0.35, ticks: 2.6, counts: 0.7, knock: "rim", shape: [0, 2, 4],
-    hum: { longs: [1 / 2, 3 / 4, 1, 3 / 2], strokes: [3, 4, 4], off: 1 }, ways: ["1 1 6 5", "1 2 1 7", "1 4 6 5", "6 6 1 1"], low: { busy: 0.4, slide: 0.12, leaves: 0.7 },
-    leans: { rolls: 1.8, "holds its breath before the clap": 1.8, "leaves a word out": 1.5 },
-  },
-  // Bright and torn: a chant over a wall, everything in the red.
-  rage: {
-    bpm: [150, 160], keys: ["minor", "major", "lydian"], swing: [0.5], drive: 4.6, ring: [0.8, 1.2], grit: 1.7, words: ["what", "go", "yeah"], other: 0.75, box: { chance: 0.4, grit: [-0.3, 0, 0.4, 1] },
-    middle: 5, much: 1.25, air: 0.12, ticks: 4, counts: 0.8, knock: "perc", shape: [0, 2, 4],
-    hum: { longs: [1 / 2, 1 / 2, 3 / 4, 1], strokes: [4, 5, 5], off: 2 }, ways: ["6 7 1 1", "1 6 3 7", "4 5 6 1", "1 1 6 7", "6 1 7 1"], low: { busy: 0.75, slide: 0.05, leaves: 0.2 },
-    form: { says: ["verse4 all", "all verse4", "verse4 hook"], rises: ["climb rush all", "climb rush climb all", "climb false rush all"], breaks: ["float4 climb", "alone4 climb", "alone4"] },
-    leans: { "says it from elsewhere": 2, leaps: 2, runs: 1.8 },
-  },
-  // The 808 is the singer: it slides, the hats go in threes, the second clap is late.
-  drill: {
-    borrows: true, bpm: [140, 145], keys: ["minor", "harmonic", "phrygian"], swing: [0.5], drive: 2.6, ring: [1.3, 2], words: ["ay", "uh", "bow"], limp: true,
-    middle: 5, much: 0.7, air: 0.35, ticks: 2, counts: 0.3, knock: "perc", shape: [0, 2, 4],
-    hum: { longs: [1 / 2, 1, 1, 3 / 2], strokes: [3, 3, 4], off: 1 }, ways: ["1 1 6 5", "1 6 4 5", "1 5 6 4", "6 5 1 1", "1 2 1 5"], low: { busy: 0.6, slide: 0.45, leaves: 0.2 },
-    form: { says: ["verse hook", "verse verse4 all", "alone4 verse hook"], rises: ["rush all", "climb rush all", "rush verse4 all"], breaks: ["alone", "float4", "alone4"] },
-    leans: { slides: 2.5, "sings the tune": 2.2, "goes in threes": 2.2, falls: 1.5 },
-  },
-  // A cowbell off a worn cassette, and the cassette.
-  phonk: {
-    bpm: [126, 136], keys: ["minor", "phrygian"], swing: [0.56, 0.6], drive: 6, ring: [0.8, 1.2], grit: 1.7, words: ["hey", "yo"], tape: true, other: 1.12,
-    middle: 4, much: 1.35, air: 0.08, ticks: 2.6, counts: 0.7, knock: "rim", shape: [0, 2, 4],
-    hum: { longs: [1 / 2, 1 / 2, 3 / 4, 1], strokes: [4, 5, 5], off: 2 }, ways: ["1 1 6 7", "1 1 4 5", "1 2 1 1", "1 1 1 1"], low: { busy: 0.6, slide: 0.1, leaves: 0.3 },
-    form: { says: ["verse hook", "verse all", "hook verse4"], rises: ["rush all", "all rush", "rush all4"], breaks: ["float", "float4", "alone4"], returns: ["both all", "all both", "float4 both all"] },
-    leans: { "changes its end": 2.4, "changes places": 1.6, leaps: 1.5 },
-  },
-  // A lullaby in a big room; the 808 is held, and takes its time to fall.
-  plugg: {
-    borrows: true, bpm: [128, 140], keys: ["minor", "dorian", "major"], swing: [0.54, 0.57], drive: 1.7, ring: [1.8, 2.6], other: 0.84, box: { chance: 1 / 3, grit: [-0.6, -0.3] },
-    middle: 5, much: 0.65, air: 0.4, ticks: 2, counts: 0.7, knock: "snap", shape: [0, 2, 4, 6],
-    hum: { longs: [1 / 2, 3 / 4, 1, 1], strokes: [3, 3, 4], off: 1 }, ways: ["6 5 1 1", "4 5 1 6", "1 4 6 5", "6 7 1 3", "4 3 6 1"], low: { busy: 0.15, slide: 0.25, leaves: 0.4 },
-    form: { says: ["verse hook", "float4 verse hook", "hook verse"], rises: ["rush all", "rush float4 all"], breaks: ["float", "float4", "alone"], returns: ["both all", "all both", "float4 both all"] },
-    leans: { "is dressed": 1.8, "runs up to it": 1.5, "holds its breath": 1.6, falls: 1.8 },
-  },
-};
-// ---- Who a song is ----
-/** The chords of a song, played: struck in a rhythm, for so many beats each; a riff of roots and fifths; broken; or one line that goes with them. */
-const stabs = (rhythm, long) => (way) => way.struck(rhythm).map((e) => ({ ...e, dur: q(long) }));
-const parallel = (rhythm, long) => (way, scale) => {
-  // (In the last beat of its fourth bar it turns, a third down. It stays low: what is over the fourth step is an octave down.)
-  const line = stabs(rhythm, long)(way).roots().map((e) => (e.at % 16 >= 15 ? { ...e, degree: mod(e.degree - 3, 7) + 1 } : e)), low = standing(line, scale).map((e) => (e.degree > 4 ? { ...e, degree: e.degree - 7 } : e));
-  return stack(low, low.up(4));
-};
-const broken = (step, order) => (way) => way.arp(step, order);
-const line = (up) => (way) => way.roots().up(up);
-/** The same notes in the same order, but from the first that is of the chord on `root`; as they are if none is. */
-const from = (bar, root) => { const d = bar.events.map((e) => e.degree), i = d.findIndex((x) => [0, 2, 4].includes(mod(x - root, 7))); return i > 0 ? bar.map((e, k) => ({ ...e, degree: d[(k + i) % d.length] })) : bar; };
-/** Its beginning again, out of place. */
-const again = (bar) => join(rest(3 / 2), bar.take(2).filter((e) => e.dur >= 1 / 2), rest(1 / 2));
-/** How a hook is made of its bar: that one alone; over two bars, twice as slow; it asks, and says its beginning again out of place; or four, the last of them one long word. */
-const SAYS = {
-  one: (bar) => bar.loop(16),
-  long: (bar) => bar.fast(1 / 2).loop(16),
-  asks: (bar, roots) => join([1, 3].map((b) => [bar, again(from(bar, roots.events[b].degree))])),
-  four: (bar) => join(bar, again(bar), bar, rest(4).and([{ ...bar.events.at(-1), at: q(0), dur: q(3) }])),
-};
-/**
- * Whole characters, each one thing that works: `low` the 808, its kick wherever it is hard; `back` the backbeat and
- * what stands beside it; `hats`; the `kit`; how the chords are `played` (held, if it does not say); how the hook `says`
- * its three notes, and how many beats after the one it `starts`; and who has the hook and the bed. `space`: the `room` they are in (seconds, size, how
- * dark, how loud the bed is in it), a `dub` echo (beats, how much again, how dark), and whose word goes into that before all of them come.
- */
-const CHARACTERS = {
-  atlanta: [
-    // Two are slow. Of the second every line of the beat is drawn for the song, and so are its sounds.
-    { name: "after hours", slow: true, kit: "wide", says: "long", played: broken(1 / 2, [0, 2, 1, 2]),
-      space: { room: [3.4, 1.5, 0.6, -9], dub: [3 / 2, 0.5, 0.6], up: "hook" },
-      low: "^1:5/2! ^1:3/2! | ^1:3/2! ^8:1/2 ^5:2",
-      back: hits({ snare: "--------X-------", rim: "---------------- ------x---x-----" }), hats: hits({ hat: "x---x---x---x-x- x---x---x---x-3-" }),
-      hook: piano({ level: -3, octave: 5 }), bed: clean({ level: -8, octave: 3 }) },
-    { name: "half asleep", slow: true, kit: "machine", says: "one",
-      space: { room: [6, 2, 0.65, -9], dub: [1, 0.55, 0.65], up: "hook" },
-      hook: [bell("dark", { level: -2, echo: -12 }), epiano({ level: -2 }), clean({ level: -3 }), flute({ level: -4, octave: 4, echo: -12 }), harp({ level: -3, octave: 4, echo: -14 }), piano({ level: -3 })],
-      bed: [voice("oh", { choir: true, octave: 3, level: -13 }), haze("dark", { level: -12 }), haze("air", { level: -12 })] },
-    { name: "cold bells", kit: "machine", says: "one", played: stabs("----x-----------", 3),
-      space: { room: [4.6, 1.9, 0.2, -10], dub: [3 / 4, 0.5, 0.3], up: "hook" },
-      low: "^1:7/4! ^1:3/4! ^1:3/2 | ^1:5/2! ^5:1/2! ^8:1",
-      back: hits({ clap: "--------X-------", rim: "---x--x----x--x- ---x--x---x--x--" }), hats: hits({ hat: "x---x-x-x---x-x- x---x-3-x---x-6-" }),
-      hook: bell("dark", { level: -2, octave: 4, echo: -12 }), bed: epiano({ level: -8, octave: 3, room: -10 }) },
-    { name: "back stairs", kit: "tight", says: "four", played: broken(1 / 2, [0, 2, 1, 2]),
-      space: { room: [1.3, 0.9, 0.3, -9], dub: [1 / 2, 0.5, 0.4], up: "other" },
-      low: "^1:3/4! ^1:7/4! ^3:1/2 ^5:1 | ^1:3/2! ^1:1! ^8:1/2 ^5:1",
-      back: hits({ clap: "--------X-------", snare: "--------X------- --------X-----o-" }), hats: hits({ hat: "x-xxx-x-x-xxx-x- x-xxx-x-x-x-x-33" }),
-      hook: flute({ level: -4, octave: 5, echo: -14 }), bed: piano({ level: -8, octave: 3 }) },
-    { name: "the vault", kit: "wide", says: "asks", starts: 1 / 2, played: parallel("x-----x---x-----", 1),
-      space: { room: [5.4, 2.3, 0.45, -11], dub: [2 / 3, 0.55, 0.5], up: "word" },
-      low: "^1:3! ^1:1! | ^1:1/2! ^1:5/2! ^8:1",
-      back: hits({ clap: "--------X-------", perc: "x-----x--------- ------------x-x-" }), hats: hits({ hat: "x-xx-xx-xx-x x-xx-xxxxxxx" }, 1 / 3),
-      hook: clean({ level: -2, octave: 4 }), bed: strings("cello", { level: -11, octave: 3 }) },
-  ],
-  rage: [
-    { name: "the wall", kit: "machine", says: "one",
-      space: { room: [0.8, 0.5, 0.15, -9], dub: [1 / 2, 0.55, 0.2], up: "word" },
-      low: "^1:1! ^1:1/2! ^1:3/2! ^8:1 | ^1:1! ^1:1/2! ^1:3/2! ^5:1/2 ^8:1/2",
-      back: hits({ clap: "--------X-------", snare: "--------X-------" }), hats: hits({ hat: "xoxoxoxoxoxoxoxo xoxoxoxoxoxo3-3-" }),
-      hook: supersaw({ level: -6, open: 8000, detune: 0.42 }), bed: haze("strings", { level: -12, attack: 0.05 }) },
-    { name: "double time", kit: "tight", says: "long", played: broken(1 / 4, [0, 1, 2, 1]),
-      space: { room: [0.4, 0.25, 0.2, -4], dub: [1 / 4, 0.65, 0.3], up: "bed" },
-      low: "^1:3/2! ^1:5/2! | ^1:3/2! ^1:1! ^8:3/2",
-      back: hits({ clap: "----X-------X---" }), hats: hits({ hat: "xx-xxx-xxx-xxx-x", open: "--x---x---x---x-" }),
-      hook: lead({ level: -5, octave: 4, shape: "square", drive: 1.6, open: 5200, echo: -18 }), bed: pluck({ level: -9, octave: 3 }) },
-    { name: "strobe", kit: "wide", says: "one", starts: -1, played: stabs("x--x--x---x--x--", 1 / 2),
-      space: { room: [2.2, 1.2, 0.05, -11], dub: [3 / 8, 0.6, 0.15], up: "hook" },
-      low: "^1:3/4! ^1:3/4! ^1:5/2! | ^1:3/4! ^1:3/4! ^1:3/2! ^8:1",
-      back: hits({ snare: "--------X-------", perc: "---x------x-----" }), hats: hits({ hat: "x-x-x-x-x-x-x-44 x-x-x-xxx-x-x-x-" }),
-      hook: bell("glass", { level: -3, octave: 5, echo: -14 }), bed: supersaw({ level: -12, octave: 3, open: 4500, detune: 0.5 }) },
-  ],
-  drill: [
-    { name: "corner", kit: "machine", says: "one",
-      space: { room: [1.1, 0.7, 0.5, -9], dub: [3 / 4, 0.5, 0.5], up: "word" },
-      low: "^1:3/2! ^1:3/2!~ ^3:1 | ^1:5/2! ^8:1/2~ ^5:1",
-      back: hits({ clap: "--------X------- ------------X---", rim: "---x--x--------- ---x--x---x-----" }), hats: hits({ hat: "x--x--x-x--x--x- x--x--x-x--x-33-" }),
-      hook: pluck({ level: -4, octave: 4, bright: 0.5 }), bed: haze("dark", { level: -12 }) },
-    { name: "church hall", kit: "tight", says: "long", starts: -1, played: stabs("x-----x-----x---", 1),
-      space: { room: [7, 2.4, 0.35, -9], dub: [1, 0.45, 0.5], up: "hook" },
-      low: "^1:3/4! ^1:7/4!~ ^5:3/2 | ^1:5/2! ^1:1/2!~ ^8:1",
-      back: hits({ snare: "--------X------- -----------X----", perc: "----------x---x- x-----x---------" }), hats: hits({ hat: "x-xx--x-xx--x-x- x-xx--x-xx--3-x-" }),
-      hook: voice("oo", { level: -5, echo: -12 }), bed: piano({ level: -9, octave: 3 }) },
-    { name: "night bus", kit: "wide", says: "four", played: broken(1 / 2, [0, 1, 2, 3, 2, 1]),
-      space: { room: [1.7, 0.8, 0.7, -9], dub: [2 / 3, 0.55, 0.7], up: "other" },
-      low: "^1:7/4!~ ^5:9/4 | ^1:3/2! ^1:3/2!~ ^3:1 | ^1:7/4!~ ^8:9/4 | ^1:3/2! ^5:3/2 ^1:1!",
-      back: hits({ clap: "--------X------- ----------X-----" }), hats: hits({ hat: "xxx---xxx--- xxx---xxxxxx" }, 1 / 3),
-      hook: strings("violin", { level: -5, octave: 4 }), bed: harp({ level: -7, octave: 3 }) },
-  ],
-  phonk: [
-    { name: "cassette", kit: "dusty", says: "one",
-      space: { room: [1.9, 0.7, 0.8, -9], dub: [3 / 4, 0.55, 0.8], up: "word" },
-      low: "^1:3/2! ^1:1! ^3:1/2 ^1:1! | ^1:3/2! ^1:3/2! ^5:1",
-      back: hits({ clap: "--------X-------" }), hats: hits({ hat: "x-o-x-o-x-o-x-o-" }),
-      hook: bell("cow", { level: -4, octave: 4, echo: -22, wide: 0.15 }), bed: voice("ah", { choir: true, octave: 3, level: -14 }) },
-    { name: "back seat", kit: "tight", says: "asks", played: parallel("x--x--x---x----- x--x--x---x----- x--x--x---x----- x--x--x---x-x-x-", 1 / 2),
-      space: { room: [0.55, 0.3, 0.55, -5], dub: [1 / 2, 0.6, 0.6], up: "hook" },
-      low: "^1:3/2! ^1:3/2! ^5:1/2 ^1:1/2! | ^1:3/2! ^1:2! ^5:1/2",
-      back: hits({ snare: "----X-------X---", rim: "---------------- -------x-x------" }), hats: hits({ hat: "xoxxxoxoxoxxxoxo" }),
-      hook: bell("cow", { level: -4, octave: 4, echo: -22, wide: 0.15 }), bed: tonewheels({ level: -13, octave: 3 }) },
-    { name: "sideways", kit: "wide", says: "long", played: line(0),
-      space: { room: [3, 1.7, 0.55, -10], dub: [1, 0.55, 0.6], up: "hook" },
-      low: "^1:1! ^1:1! ^1:1! ^3:1! | ^1:1! ^1:1! ^5:1! ^1:1/2! ^1:1/2",
-      back: hits({ clap: "----X-------X---" }), hats: hits({ hat: "x---x---x---x---", open: "--x---x---x---x-" }),
-      hook: bell("cow", { level: -6, octave: 5, echo: -18, wide: 0.3 }), bed: monks({ octave: 2, level: -11 }) },
-  ],
-  plugg: [
-    { name: "music box", kit: "machine", says: "one",
-      space: { room: [5, 1.6, 0.25, -8], dub: [3 / 2, 0.5, 0.3], up: "other" },
-      low: "^1:5/2! ^1:3/2! | ^1:4!",
-      back: hits({ snap: "--------X-------" }), hats: hits({ hat: "x-x-x-x-x-x-x-3-" }),
-      hook: bell("glass", { level: -4, octave: 5, echo: -12 }), bed: epiano({ level: -10, octave: 3, room: -8 }) },
-    { name: "late lunch", kit: "tight", says: "asks", starts: 1 / 2, played: stabs("x--x--x---------", 3 / 4),
-      space: { room: [0.9, 0.55, 0.4, -5], dub: [3 / 4, 0.5, 0.45], up: "hook" },
-      low: "^1:3/4! ^1:7/4! ^5:3/2 | ^1:5/2! ^8:3/2",
-      back: hits({ clap: "--------X-------", perc: "------x----x---- ---x------x-----" }), hats: hits({ hat: "x-x-xx--x-x-xx-3" }),
-      hook: vibraphone({ level: -2, echo: -14 }), bed: epiano({ level: -8, octave: 3, room: -10 }) },
-    { name: "rain", kit: "dusty", says: "long", played: broken(1 / 2, [0, 1, 2, 3, 2, 1]),
-      space: { room: [4, 1.3, 0.5, -9], dub: [1, 0.6, 0.5], up: "bed" },
-      low: "^1:7/2! ^1:1/2! | ^1:3! ^5:1",
-      back: hits({ rim: "--------X-------", snare: "---------------- --------------o-" }), hats: hits({ hat: "x---x-x-x---x-x-" }),
-      hook: clean({ level: -2, octave: 4 }), bed: harp({ level: -8, octave: 3 }) },
+// four notes that somebody left after the tone
+const ask = (end = 3) =>
+  [[5, 3/2], [6, 1/2], [5, 1], [end, 1]]
+const fall = (from = 3) =>
+  [[from, 3/2], [from - 1, 1/2], [from - 2, 2]]
+
+const hook = bell("dark")
+  .play(ask(), fall(), ask(8), fall(7))
+  .filter(t => 0.5 + t / 2)
+`,
+  commits: [
+    { bars: 4, why: "you have one new message" },
+    { bars: 4, drop: true, why: "and the 808 was not asleep", change: [["heat = 0.45", "heat = 0.93"], ["  .filter(t => 0.5 + t / 2)", ""]], add: `
+const step = (root, jump = 7) =>
+  [[root, 5/2, hard], [root, 1, hard],
+   [root + jump, 1/2, slide]]
+const low = sub808({ drive: 2.6, ring: 1.7 })
+  .play([1, 6, 1, 5].flatMap(root => step(root)))
+
+const tick = (every = 2, rolls = 3) => (n, bar) =>
+  bar % 2 && n > 13 ? roll(rolls) : n % every === 0
+const beat = drums("tight")
+  .kick([0, 10, 16, 22])
+  .clap([8])
+  .hat(tick())` },
+    { bars: 4, why: "count the seconds", change: [["hat(tick())", "hat(tick(2, 6))"]] },
+    { bars: 4, why: "bass leans in before the one", change: [["step(root))", "step(root, 4))"]] },
+    { bars: 4, why: "hang up. let the 808 think about it", change: [["heat = 0.93", "heat = 0.5"]], add: `
+const pad = haze("dark")
+  .play([1, 6, 1, 5].map(root => chord(root)))
+  .filter(t => 0.3 + 0.4 * t)
+
+hook.stop()` },
+    { bars: 4, why: "somebody plays it back on another floor", change: [["hook.stop()", ""], ["const hook =", `const slow = (line, times = 2) =>
+  line.map(([n, beats]) => [n, beats * times])
+
+const hook =`]], add: `
+const upstairs = flute({ octave: 5 })
+  .play(slow(ask(8)), slow(fall(7)))
+
+hook.stop()` },
+    { bars: 2, why: "the bell again. only the question", change: [["hook.stop()", ""], ["heat = 0.5", "heat = 0.42"], [", ask(8), fall(7))", ")"]], add: "low.stop()" },
+    { bars: 1, why: "no kick", change: [[".kick([0, 10, 16, 22])", ".kick([])"]], add: "pad.stop()" },
+    { bars: 1, why: "no nothing", add: "beat.stop()\nupstairs.stop()\nhush(3/2)" },
+    { bars: 4, drop: true, why: "message received", change: [["low.stop()\npad.stop()\nbeat.stop()\nupstairs.stop()\nhush(3/2)", ""], ["heat = 0.42", "heat = 1"], [".play(ask(), fall())", ".play(ask(), fall(), ask(8), fall(7))"], [".kick([])", ".kick([0, 10, 16, 22])"], ["t => 0.3 + 0.4 * t", "1"]], add: `
+const yell = shout(["yeah", "ay"])
+  .play([[rest, 7], [1, 1, say("yeah")]])` },
+    { bars: 4, why: "she says the end twice as fast", change: [["fall(), ask(8), fall(7)", "fall(), slow(ask(8), 1/2),\n        slow(ask(10), 1/2), fall(7)"]] },
+    { bars: 4, why: "the kick trips over the cable", change: [[".kick([0, 10, 16, 22])", ".kick([0, 6, 10, 16, 19, 26])"]] },
+    { bars: 4, why: "bass walks down instead of up", change: [["step(root, 4))", "step(root, -3))"], ["tick(2, 6)", "tick(1, 4)"]] },
+    { bars: 4, why: "wait. play that again without the music", change: [["heat = 1", "heat = 0.4"], ["[1, 1, say(\"yeah\")]", "[rest, 1]"]], add: "low.stop()\nbeat.stop()\nupstairs.stop()" },
+    { bars: 4, why: "a piano reads it out, slowly, like a letter", add: `
+const letter = piano({ octave: 4 })
+  .play(slow(ask(1)), slow(fall()))
+
+hook.stop()` },
+    { bars: 2, why: "a stadium next door claps for somebody else", change: [["low.stop()\nbeat.stop()\nupstairs.stop()", "low.stop()\nupstairs.stop()"], [".kick([0, 6, 10, 16, 19, 26])", ".kick([])"], ["tick(1, 4)", "n => n === 14"], ["filter(1)", "filter(t => 0.6 - t / 3)"]] },
+    { bars: 1, why: "to delete this message, press three", change: [["n => n === 14", "n => n > 7 && roll(3)"]], add: "pad.stop()" },
+    { bars: 1, why: "...", add: "beat.stop()\nletter.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "saved", change: [["low.stop()\nupstairs.stop()", ""], ["hook.stop()", ""], ["pad.stop()\nbeat.stop()\nletter.stop()\nhush(3)", ""], ["heat = 0.4", "heat = 1"], ["n => n > 7 && roll(3)", "tick(2, 6)"], [".kick([])", ".kick([0, 10, 16, 22])"], ["filter(t => 0.6 - t / 3)", "filter(1)"], ["[rest, 1]", "[1, 1, say(\"ay\")]"], ["bell(\"dark\")", "bell(\"glass\", { octave: 5 })"], ["step(root, -3)))", "step(root, 4)))\n  .grit(0.6)"]] },
+    { bars: 4, why: "she was not asking", change: [["[[5, 3/2], [6, 1/2], [5, 1], [end, 1]]", "[[8, 3/2], [9, 1/2], [8, 1], [end, 1]]"]] },
+    { bars: 4, why: "the 808 has learned it by heart", change: [["[1, 6, 1, 5].flatMap(root => step(root, 4))", "up(ask(8), -7), step(6),\n        up(ask(5), -7), step(5)"]] },
+    { bars: 4, why: "half the kicks. twice the size", change: [[".kick([0, 10, 16, 22])", ".kick([0, 22])"], ["tick(2, 6)", "tick(2, 8)"]] },
+    { bars: 4, why: "enough. one thing after the other", change: [["heat = 1", "heat = 0.5"]], add: "upstairs.stop()\nyell.stop()\nletter.stop()" },
+    { bars: 4, why: "the beat goes first, as they do", change: [["heat = 0.5", "heat = 0.4"]], add: "beat.stop()\nlow.stop()" },
+    { bars: 4, unfinished: true, why: "to hear it again, pr", change: [["fall(), slow(ask(8), 1/2),\n        slow(ask(10), 1/2), fall(7))", "fall(), ask("]] },
   ],
 };
-/** How loud each is in the echo that catches him (dB). */
-const CAUGHT = { hook: -5, other: -2, word: -2, bed: -3 };
-/** Who answers. */
-const OTHERS = [voice("oo", { level: -9, echo: -10 }), musicbox({ level: -8, octave: 5, echo: -10 }), pluck({ level: -8, octave: 4, echo: -12 }), clean({ level: -9, echo: -10 }), vibraphone({ level: -8, echo: -12 })];
-/** Who holds a note over all of it: of his kind the first who is not there already. */
-const HOLDS = {
-  atlanta: [strings("cello", { level: -13, octave: 3 }), voice("oo", { choir: true, octave: 4, level: -15 })],
-  rage: [haze("air", { level: -14, octave: 4 }), voice("ah", { choir: true, octave: 4, level: -15 })],
-  drill: [voice("oh", { choir: true, octave: 3, level: -14 }), strings("cello", { level: -13, octave: 3 })],
-  phonk: [monks({ level: -13, octave: 2 }), haze("dark", { level: -14, octave: 3 })],
-  plugg: [haze("glass", { level: -15, octave: 4 }), strings("cello", { level: -14, octave: 3 })],
+
+const HOLD = {
+  title: "please stay on the line",
+  code: `
+// please stay on the line
+const bpm = 137
+const key = "a dorian"
+const heat = 0.45
+const wire = room({ seconds: 1.1, dark: 0.7 })
+const delay = echo({ beats: 3/4, again: 0.3 })
+
+// you are caller number
+const caller = 9
+const queue = (line) => up(line, caller - 9)
+
+const hold = (end = 10) =>
+  [[8, 3/2], [6, 1/2], [8, 1], [end, 1]]
+const sorry = (end = 5) =>
+  [[9, 3/2], [7, 1/2], [end, 2]]
+
+const music = epiano({ octave: 4 })
+  .play(queue(hold()), queue(sorry()),
+        queue(hold(12)), queue(sorry(8)))
+`,
+  commits: [
+    { bars: 4, why: "thank you for calling. you are number nine" },
+    { bars: 4, drop: true, why: "your call is important to us", change: [["heat = 0.45", "heat = 0.93"]], add: `
+const way = [4, 5, 1, 1]
+const floor = (at, leap = 4) =>
+  [[at, 3/2, hard], [at, 1, hard],
+   [at + leap, 1/2, slide], [at, 1]]
+const low = sub808({ level: -4.8, drive: 2.2 })
+  .play(queue(way.flatMap(at => floor(at))))
+
+const beat = drums("tight")
+  .kick(n => n === 0 || n === caller + 1)
+  .clap(n => n === 8)
+  .snare(n => n === 8)
+  .hat(n => n % 2 === 0 && 1)` },
+    { bars: 4, why: "they have a real one, with real mallets", add: `
+const mallets = glockenspiel({ octave: 4 })
+  .play([[rest, 4]], queue(sorry()),
+        [[rest, 4]], queue(sorry(8)))` },
+    { bars: 4, why: "number eight", change: [["caller = 9", "caller = 8"], ["heat = 0.93", "heat = 0.7"]], add: "\nmallets.stop()" },
+    { bars: 4, why: "number seven. it sinks when somebody gives up", change: [["caller = 8", "caller = 7"], ["heat = 0.7", "heat = 0.6"], ["\nmallets.stop()", `
+const air = haze("strings")
+  .play(queue(way.map(at => chord(at))))
+
+mallets.stop()`]] },
+    { bars: 2, why: "are you still there", change: [["heat = 0.6", "heat = 0.42"], ["mallets.stop()", `const she = voice("oh", { octave: 3 })
+  .play([[rest, 2], [5, 1, bend(-2)], [rest, 1]])
+
+mallets.stop()`]], add: "low.stop()\nbeat.stop()" },
+    { bars: 2, why: "yes", add: "she.stop()\nmusic.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "good. you are number nine", change: [["mallets.stop()\nlow.stop()\nbeat.stop()\nshe.stop()\nmusic.stop()\nhush(3)", "she.stop()"], ["caller = 7", "caller = 9"], ["heat = 0.42", "heat = 1"]] },
+    { bars: 4, why: "number eleven. that is not how it works", change: [["caller = 9", "caller = 11"], ["glockenspiel({ octave: 4 })", "bell(\"glass\", { level: -6 })"], [`[[rest, 4]], queue(sorry()),
+        [[rest, 4]], queue(sorry(8))`, `queue(hold()), queue(sorry()),
+        queue(hold(12)), queue(sorry(8))`]] },
+    { bars: 4, why: "the music is trying to tell me something", change: [["caller = 11", "caller = 9"], ["  [[8, 3/2], [6, 1/2], [8, 1], [end, 1]]", "  [[8, 3/2], [6, 1/2], [8, 1], [end, 1]].reverse()"]] },
+    { bars: 4, why: "somebody breathes. it is not me", change: [["[end, 1]].reverse()", "[end, 1]]"], ["heat = 1", "heat = 0.42"], ["[[rest, 2], [5, 1, bend(-2)], [rest, 1]]", "[[5, 4, bend(-1)], [rest, 4]]"], ["she.stop()", "mallets.stop()\nlow.stop()\nbeat.stop()"]] },
+    { bars: 4, why: "there is a violin in the room with her", change: [["mallets.stop()", `const near = violin({ octave: 4 })
+  .play(hold(9), sorry(), hold(11), sorry(8))
+  .means("aches")
+
+mallets.stop()`]], add: "music.stop()" },
+    { bars: 2, why: "i can hear the chair", change: [["mallets.stop()", `const chair = drums("dusty")
+  .rim((n, bar) => n === 5 + 3 * (bar % 2) || n > 14)
+
+mallets.stop()`]] },
+    { bars: 1, why: "please", change: [["[[5, 4, bend(-1)], [rest, 4]]", "[[5, 1, bend(-3)], [rest, 3]]"]], add: "near.stop()\nchair.stop()" },
+    { bars: 1, why: "stay", add: "she.stop()\nair.stop()\nhush(2)" },
+    { bars: 4, drop: true, why: "all our agents have found your house", change: [["mallets.stop()\nlow.stop()\nbeat.stop()\nmusic.stop()\nnear.stop()\nchair.stop()\nshe.stop()\nair.stop()\nhush(2)", `const crowd = voice("ah", { choir: true, octave: 3 })
+  .play(way.map(at => chord(at)))`], [`const she = voice("oh", { octave: 3 })
+  .play([[5, 1, bend(-3)], [rest, 3]])
+
+`, ""], [`const chair = drums("dusty")
+  .rim((n, bar) => n === 5 + 3 * (bar % 2) || n > 14)
+
+`, ""], ["leap = 4", "leap = 7"], ["heat = 0.42", "heat = 1"]] },
+    { bars: 4, why: "they have your brown coat", change: [[".hat(n => n % 2 === 0 && 1)", `.hat((n, bar) =>
+    bar % 2 && n > 12 ? roll(3, 1) : n % 2 === 0 && 1)`]] },
+    { bars: 4, why: "i wrote this tune. i hummed it in the bath in march", change: [["heat = 1", "heat = 0.42"]], add: "\nconst me = voice(\"oo\", { octave: 3 })\n  .play(hold(), sorry(), hold(12), sorry(8))\n  .means(\"sings\")\n\nmusic.stop()\nmallets.stop()\nlow.stop()\nbeat.stop()\ncrowd.stop()\nnear.stop()" },
+    { bars: 2, why: "number three", change: [["caller = 9", "caller = 3"], ["music.stop()", "me.stop()"], ["\nbeat.stop()", ""]] },
+    { bars: 1, why: "two", change: [["caller = 3", "caller = 2"]] },
+    { bars: 1, why: "one", change: [["caller = 2", "caller = 1"]], add: "beat.stop()\nair.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "it is ringing here", change: [["caller = 1", "caller = 9"], ["heat = 0.42", "heat = 1"], ["me.stop()\nmallets.stop()\nlow.stop()\ncrowd.stop()\nnear.stop()\nbeat.stop()\nair.stop()\nhush(3)", ""], [`const me = voice("oo", { octave: 3 })
+  .play(hold(), sorry(), hold(12), sorry(8))
+  .means("sings")`, ""], [`bell("glass", { level: -6 })
+  .play(queue(hold()), queue(sorry()),
+        queue(hold(12)), queue(sorry(8)))`, `bell("glass", { level: -6 })
+  .play([12, 14, 12, 14, 12, 14, 12, 14]
+    .map(n => [n, 1/4]), [[rest, 6]])`]] },
+    { bars: 4, why: "all nine lines", change: [["play(hold(9), sorry(), hold(11), sorry(8))", "play(hold(12), sorry(7), hold(12), sorry(10))"], ["  .play(queue(way.flatMap(at => floor(at))))", "  .play(queue(way.flatMap(at => floor(at))))\n  .grit(0.7)"], ["n > 12 ? roll(3, 1)", "n > 10 ? roll(6, 1)"]] },
+    { bars: 4, why: "do not pick up", change: [["heat = 1", "heat = 0.5"]], add: "beat.stop()\nlow.stop()\ncrowd.stop()" },
+    { bars: 2, why: "do not", change: [["heat = 0.5", "heat = 0.42"]], add: "near.stop()\nmallets.stop()" },
+    { bars: 1, why: "hello", change: [[`  .play(queue(hold()), queue(sorry()),
+        queue(hold(12)), queue(sorry(8)))`, "  .play(queue(hold().slice(0, 3)), [[rest, 1]])"]], add: "air.stop()\nhush(1)" },
+  ],
 };
-/** Of so many bars somebody who answers has the first few, whatever scene it is. */
-const TURNS = [[5, 3], [7, 4], [6, 3], [5, 2], [7, 3]];
-/** What an 808 goes through while it is there: how far it is open, and how hard it is driven. */
-const GOES = [{ open: [-0.35, 0.3], grit: [-0.5, 0.6] }, { open: [0.2, -0.35, 0.3], grit: [0.4, -0.5, 0.6] }, { open: [-0.2, 0.2, -0.3, 0.35], grit: [-0.3, 0.3, -0.4, 0.7] }];
-/** Somewhere else for the other half of a song. */
-const AWAY = { "c#": "e", d: "c", e: "c#", f: "d", "f#": "d#", g: "e" };
 
-/** A word of a grammar said out: scenes with their bars. */
-const said = (rand, grammar, word) => (grammar[word] ? rand.pick(grammar[word]).split(" ").flatMap((x) => said(rand, grammar, x)) : [/\d$/.test(word) ? word : `${word}${BARS[word] ?? 8}`]);
-const sceneOf = (x) => /^\D+/.exec(x)[0];
-const seconds = (order, bpm, other = 1) => order.reduce((s, x) => s + (Number(/\d+$/.exec(x)[0]) * 240) / bpm / (sceneOf(x) === "other" ? other : 1), 0);
+// What was there before the new guy came: he takes its inputs out one by one, and then it is put back.
+const HARP_WAS = `
+// do not touch the harp
+const bpm = 138
+const key = "g harmonic"
+const heat = 0.5
+const hall = room({ seconds: 3, dark: 0.2 })
+const delay = echo({ beats: 1/2, again: 0.4 })
 
-/** What is drawn of a song before all else: its kind, mode and pace, and the characters it `may` be. (What is slow has a beat of its own.) */
-function begun(rand) {
-  // (Nothing is made of these two: but every song there is was written after them, and would be another without.)
-  rand(); rand();
-  const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind], mode = rand.pick(k.keys);
-  const bpm = Math.round(rand.int(...k.bpm) * (kind !== "rage" && kind !== "plugg" && rand.chance(0.3) ? 0.88 : 1));
-  const all = CHARACTERS[kind], slow = all.filter((x) => x.slow && bpm < 130);
-  return { kind, k, mode, bpm, may: slow.length ? slow : all.filter((x) => !x.slow) };
-}
-/** Who a song is: by its number, after the last of its kind the next in the table (they are counted anew every sixty); by chance, if it has none. */
-function whose(rand, may) {
-  const [, genre, n] = /^(.*\/)(\d+)\/life$/.exec(rand.seed) ?? [];
-  if (!n) return rand.fork("character").pick(may);
-  const since = (n - 1) % 60, before = Array.from({ length: since }, (_, i) => begun(random(`${genre}${n - since + i}/life`))).filter((x) => x.may[0] === may[0]);
-  return may[before.length % may.length];
-}
+const pull = (top = 8, end = 8, by = 0) =>
+  up([[5, 1/2], [8, 1], [9, 1/2],
+      [top, 1], [end, 1]], by)
+const let_go = (end = 4) =>
+  [[9, 1/2], [8, 1], [6, 1/2], [end, 2]]
 
-/** What a song is before anybody plays it: its kind and form, its three notes, and for each scene how all had become by then (a rush is four such ages). */
-export function life(rand) {
-  const { kind, k, mode, bpm, may } = begun(rand), c = whose(rand, may), { scale } = readKey(`c ${mode}`);
-  const orders = Array.from({ length: 30 }, () => said(rand, { ...FORM, ...k.form }, "song"));
-  const order = orders.find((x) => seconds(x, bpm, k.other) < 205) ?? orders.reduce((a, b) => (seconds(b, bpm, k.other) < seconds(a, bpm, k.other) ? b : a));
+const wires = harp({ octave: 4 })
+  .play(pull(10), let_go(), pull(10, 8, -1),
+        [[8, 1/2], [7, 1/2], [8, 3]])
+  .bright(0.6)
+`, HARP_DRUMS = `
+const way = [1, 4, 5, 1]
+const under = (at, leap = 4) =>
+  [[at, 3/2, hard], [at, 3/2, hard],
+   [at + leap, 1/2, slide], [at, 1/2]]
+const low = sub808({ drive: 2.6, ring: 1.6 })
+  .play(way.flatMap(at => under(at)))
+  .open(0.6)
 
-  const drawn = notes(rand.pick(k.ways).split(" ").map((r) => `${r}:4`).join(" | ")), roots = c.low ? standing(drawn, scale) : drawn;
-  const bar = hummed(rand, drawn, scale, { ...k.hum, middle: k.middle }), hum = bar.loop(16);
-  const under = () => under808(rand, bar, { ...k.low, slide: 0, answers: k.low.leaves > 0.25, leaps: ["^8", "^5", "^3", "^0"], ends: [""] });
-  const begins = (who, draw) => ownSeed(rand, [who], draw);
-  const tune = SAYS[c.says](bar, roots), bass = begins("low", () => notes(c.low ?? `${under()} | ${under()}`).loop(16)), tick = begins("hats", () => (c.hats ?? hits({ hat: rand.pick("x-x-x-x-", "x-x-x-xo") })).loop(16));
-  const env = { hum: tune, roots, bass, tick, knock: begins("talk", () => beaten(tune, k.knock)) }, written = begins("back", () => c.back ?? null), kit = begins("kit", () => c.kit);
-  // (It is judged as what it is.)
-  const as = written ? { ...k, much: Math.min(k.much, tune.events.length / 16), ticks: tick.events.length / 16, counts: Math.min(k.counts, tick.events.filter((e) => e.at % (1 / 2) === 0).length / 32) } : k;
-  // How it asks and how it comes home: whatever suits it where it sounds. A written character closes on the nearest note of the chord that its last word is mostly over;
-  // that may begin in the third bar, if the words are long, and then the question ends in the first.
-  const word = tune.events.at(-1), ends = Math.floor(word.at / 4) + 1, last = roots.events[Math.min(3, Math.floor((word.at + word.dur / 2 + (c.starts ?? 0)) / 4))].degree;
-  const homes = c.low ? [mod(onto(word.degree, [last, last + 2, last + 4]) - 1, 7) + 1] : [1, 5], starts = (x) => (c.starts ? ["starts", x, c.starts] : x);
-  const asks = [2, 4, 5, 7].flatMap((x) => homes.map((home) => starts(["ends", ["ends", "hum", ends === 4 ? 24 : 13, x], ends, home]))), sour = rubs(roots, scale);
-  const term = best(asks.length, (i) => asks[i], (x) => JUDGES.tune(made(x, { env, moves: TRAP }), { hum, sour, kind: as }) + rand());
-  const five = band(growing(rand), {
-    env, about: { hum, scale, kind: as }, leans: k.leans,
-    voices: {
-      way: { leaf: "roots", term: "roots", turns: [["swap", "roots"], ["goes", "roots", 1, -2], ["goes", "roots", 3, 2]] },
-      tune: { leaf: "hum", term, turns: [["turn", "hum"], ["back", "hum"], ["sung", "hum", "low"], ["sung", ["turn", "hum"], "low"]] },
-      low: { leaf: "bass", term: "bass", turns: [["sung", "bass", "tune"], ["swap", "bass"], ["quotes", "bass", "tune", 24]] },
-      hats: { leaf: "tick", term: "tick", turns: [["sung", "tick", "tune"], ["hush", "tick", 1, 1], ["threes", "tick", 13]] },
-      talk: { leaf: "knock", term: ["late", "knock", 2], turns: [["sung", "knock", "low"], ["late", "knock", 1]] },
-    },
-  });
-  let away = false, back = false;
-  const ages = order.map(sceneOf).map((name, i) => {
-    // (It is said twice before anything is done to it.)
-    if (i < 2) return [five.now()];
-    if (name === "other" && !away) { five.turn(); away = true; return [five.now()]; }
-    if (name !== "other" && away && !back) { five.home(); back = true; return [five.now()]; }
-    if (!MUCH[name]) return [five.now()];
-    return [MUCH[name]].flat().map((much) => {
-      // (Once home it does not run away again.)
-      five.grow(back ? much / 2 : much, [...(/all|float|other|both/.test(name) && rand.chance(0.6) ? ["way"] : []), "tune", "low", "hats", ...(name !== "rush" && rand.chance(0.7) ? ["talk"] : [])]);
-      return five.now();
-    });
-  });
-  return { kind, k, c, kit, back: written, mode, scale, bpm, order, hum, ages, habits: five.habits };
-}
+const beat = drums("tight")
+  .kick((n, bar) =>
+    n === 0 || n === 6 || bar % 2 && n === 14)
+  .clap(n => n === 8)
+  .snare(n => n === 8)
+  .hat(n => n === 9 ? roll(3, 1) : n % 2 === 0 && 1)`, HARP_PIT = `
+const pit = strings("viola")
+  .play(way.map(at => [at, 4]))`;
+const HARP = {
+  title: "do not touch the harp",
+  code: HARP_WAS,
+  commits: [
+    { bars: 4, why: "it was like this when i got here" },
+    { bars: 4, drop: true, why: "added drums. it wanted drums", change: [["heat = 0.5", "heat = 0.93"]], add: HARP_DRUMS },
+    { bars: 4, why: "strings, for the budget", add: HARP_PIT },
+    { bars: 4, why: "one note higher. nobody will notice", change: [["pull(10), let_go(), pull(10, 8, -1)", "pull(10, 12), let_go(), pull(10, 12, -1)"], ["heat = 0.93", "heat = 1"]] },
+    { bars: 2, why: "new guy: hi all. small cleanup", change: [["pull(10, 12), let_go(), pull(10, 12, -1)", "pull(10), let_go(), pull(10)"], ["heat = 1", "heat = 0.8"]], add: "\npit.stop()" },
+    { bars: 2, why: "new guy: what is the ten for", change: [["pull(10), let_go(), pull(10)", "pull(), let_go(), pull()"]] },
+    { bars: 2, why: "new guy: four of these, do we need four", change: [["way = [1, 4, 5, 1]", "way = [1]"], ["heat = 0.8", "heat = 0.65"]] },
+    { bars: 2, why: "new guy: simplified the condition", change: [["(n, bar) =>\n    n === 0 || n === 6 || bar % 2 && n === 14", "n => n === 0"], ["n => n === 9 ? roll(3, 1) : n % 2 === 0 && 1", "n => n % 4 === 0"]] },
+    { bars: 2, why: "new guy: unused parameters", change: [["(top = 8, end = 8, by = 0) =>\n  up([[5, 1/2], [8, 1], [9, 1/2],\n      [top, 1], [end, 1]], by)", "() => [[5, 1/2], [8, 7/2]]"], ["(end = 4) =>\n  [[9, 1/2], [8, 1], [6, 1/2], [end, 2]]", "() => [[8, 4]]"], ["heat = 0.65", "heat = 0.5"]] },
+    { bars: 2, why: "new guy: is anybody using the harp", change: [["heat = 0.5", "heat = 0.42"]], add: "wires.stop()\nlow.stop()" },
+    { bars: 2, why: "new guy: oops", add: "beat.stop()\n\nconst pin = glockenspiel({ octave: 5 })\n  .play([[8, 8]])\nhush(4)" },
+    { bars: 4, drop: true, why: "git revert. all of it. NOW", text: `${HARP_WAS.replace("heat = 0.5", "heat = 1")}${HARP_DRUMS}\n${HARP_PIT}` },
+    { bars: 4, why: "and nobody touches the harp", add: `
+const yell = shout(["no", "stop"])
+  .play([[rest, 7], [1, 1, say("no")]])` },
+    { bars: 4, why: "the 808 stands guard", change: [["leap = 4", "leap = 7"], ["  .play(way.flatMap(at => under(at)))", "  .play(way.flatMap(at => under(at)))\n  .grit(0.4)"]] },
+    { bars: 4, why: "quiet hours", change: [["heat = 1", "heat = 0.42"]], add: "\nlow.stop()\nbeat.stop()\nyell.stop()" },
+    { bars: 4, why: "a flute, with written permission", change: [["\nlow.stop()", `
+const slow = (line) =>
+  line.map(([n, beats]) => [n, beats * 2])
+const guest = flute({ octave: 4 })
+  .play(slow(pull(10)), slow(pull(10, 8, -1)))
 
-/** A life as it is told, `{ name, bars, ages }`: the three notes, at once the whole beat, and only then a verse; what stands between two whole ones is eight bars at most. */
-function told({ order, ages }, rand) {
-  const all = order.map((x) => ({ name: sceneOf(x), bars: Number(/\d+$/.exec(x)[0]) }));
-  all[0] = { name: "first", bars: 4 };
-  if (all[1].name === "verse") [all[1], all[2]] = [all[2], all[1]];
-  return all.map((x, i) => ({ ...x, ages: ages[i] }))
-    .filter(({ name }, i) => name !== "false" && !(name === "stop" && all[i - 1].name === "climb"))
-    .map((x, i, left) => (left[i + 1]?.name === "stop" || (x.name === "verse" && [left[i - 1], left[i + 1]].some((y) => /climb|float|alone/.test(y?.name))) ? { ...x, bars: 4 } : x))
-    .map((x) => ({ ...x, bars: rand.pick(LASTS[x.name + x.bars] ?? [x.bars]) }));
-}
+low.stop()`]], add: "wires.stop()" },
+    { bars: 2, why: "the new guy is back", change: [["(n, bar) =>\n    n === 0 || n === 6 || bar % 2 && n === 14", "n => n % 4 === 0"], [".clap(n => n === 8)\n  .snare(n => n === 8)", ".clap([])"], ["n => n === 9 ? roll(3, 1) : n % 2 === 0 && 1", "[]"], ["\nbeat.stop()", ""], ["drums(\"tight\")", "drums(\"tight\")\n  .filter(t => 0.2 + 0.4 * t)"]] },
+    { bars: 1, why: "hands where i can see them", change: [["n => n % 4 === 0", "n => n < 8 ? n % 2 === 0 : 0.6"]] },
+    { bars: 1, why: "do. not.", change: [["[[rest, 7], [1, 1, say(\"no\")]]", "[[1, 1, say(\"stop\")], [rest, 3]]"], ["\nyell.stop()", ""]], add: "beat.stop()\nguest.stop()\npit.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "oh. he can play", change: [["low.stop()\nwires.stop()\nbeat.stop()\nguest.stop()\npit.stop()\nhush(3)", "yell.stop()"], ["  up([[5, 1/2], [8, 1], [9, 1/2],\n      [top, 1], [end, 1]], by)", "  up([[5, 1/2], [8, 1/2], [9, 1/2], [top, 1/2],\n      [12, 1/2], [top, 1/2], [end, 1]], by)"], ["\n  .filter(t => 0.2 + 0.4 * t)", ""], ["n => n < 8 ? n % 2 === 0 : 0.6", "(n, bar) =>\n    n === 0 || n === 6 || bar % 2 && n === 14"], [".clap([])", ".clap(n => n === 8)\n  .snare(n => n === 8)"], [".hat([])", ".hat(n => n === 9 ? roll(3, 1) : n % 2 === 0 && 1)"], ["heat = 0.42", "heat = 1"]] },
+    { bars: 4, why: "four hands", change: [["yell.stop()", `const his = harp({ octave: 5 })
+  .play(way.flatMap(at =>
+    [0, 4, 2, 4, 7, 4, 2, 4]
+      .map(by => [at + by, 1/2])))
 
-export default function trap(rand) {
-  const own = life(rand.fork("life")), luck = rand.fork("long"), { kind, k, c, mode, scale, bpm } = own, tale = told(own, luck), tonic = rand.pick(Object.keys(AWAY)), seed = tale[0].ages[0].tune.line;
-  const chorded = (roots) => roots.map(({ degree, ...e }) => ({ ...e, vel: 0.7, chord: k.shape.map((d) => degree + d) }));
-  // (A hand leans on the beat; a roll goes its own way.)
-  const leant = (line) => line.map((e) => (e.dur < 1 / 4 ? e : { ...e, vel: Math.min(1, e.vel * (e.at % 1 === 0 ? 1.08 : 0.9)) }));
-  // (The tune may do as the 808 had learnt, but it is not one: it does not fall.)
-  const plain = (line) => line.map(({ slide, bend, hard, ...e }) => e);
-  // (A groove that somebody wrote keeps its face, its one and its backbeat, whatever becomes of it.)
-  const born = tale[0].ages[0], [feet, hands] = own.back ? [(x) => faced(x, born.low.line, onTheOne), (x) => faced(x, born.hats.line)] : [(x) => x, (x) => x];
-  const played = ({ way, tune, low, hats, talk }) => { const chords = chorded(c.low ? standing(way.line, scale) : way.line); return { way: chords, bed: c.played ? c.played(chords, scale) : chords, tune: plain(tune.line), low: struck(deep(feet(low.line))), hats: leant(hands(hats.line)), talk: own.back ? talk.line.filter((e) => e.at % 4 && !own.back.loop(16).events.some((o) => o.at.is(e.at))) : talk.line }; };
-  // (Hats that go in threes go straight.)
-  const thirds = born.hats.line.events.filter((e) => e.at.d === 3).length > 8;
-  const home = played(born), wild = plain(tale.findLast((x) => x.name === "other").ages.at(-1).tune.line);
+yell.stop()`]] },
+    { bars: 4, why: "the one i never dared", change: [["pull(10), let_go(), pull(10, 8, -1)", "pull(15), let_go(11), pull(14, 9, -1)"], ["roll(3, 1)", "roll(6, 1)"]] },
+    { bars: 4, why: "merged. he starts monday", change: [["heat = 1", "heat = 0.5"], ["pull(15), let_go(11), pull(14, 9, -1)", "pull(10), let_go(), pull(10, 8, -1)"]], add: "low.stop()\nbeat.stop()\npit.stop()" },
+    { bars: 4, why: "lights off. the harp stays", change: [["heat = 0.5", "heat = 0.4"]], add: "guest.stop()\nhis.stop()" },
+    { bars: 2, unfinished: true, why: "documentation", change: [["// do not touch the harp", "// touch the harp"]] },
+  ],
+};
 
-  const clap = own.back ?? hits({ clap: "--------X-------" });
-  // (Where the backbeat itself comes late in that bar, it says so alone.)
-  const sign = clap.loop(16).events.some((e) => /clap|snare|snap/.test(e.hit) && e.at > 14) ? rest(16) : join(rest(15), hits({ snare: "o-x-" }));
-  /** Who knocks: in a groove that somebody wrote nobody, but where all of them are, and then not on the one nor on its own strokes. */
-  const knocks = ({ talk }) => (own.back ? [] : [talk]);
-  /** The scene that is told just now: its beats, and the bar it begins at. */
-  let L = 32, from = 0;
-  /** Who has some bars and is silent for some, through the whole song. */
-  const taking = ([every, has], first) => (line) => line.loop(L).filter((e) => (from + Math.floor(e.at / 4) + first) % every < has);
-  const [others, words] = [0, 1].map(() => taking(luck.pick(TURNS), luck.int(0, 6)));
-  /** A scene of a beat, the feet where the 808 strikes. A few soft strokes say that four are over; at the end the snare says the last that the tune has said, twice as fast. */
-  const beat = ({ tune }, feet, ...tops) => join(stack(...[kicked(feet), clap, ...tops, sign].map((x) => x.loop(L))).take(L - 4), stack(hits({ kick: "X---------------" }), beaten(tune.bars().findLast((bar) => bar.events.length).fast(2).loop(4), "snare")));
-  const sings = ({ low, tune }) => struck(deep(TRAP.quotes.make(null, low, tune, 1234)));
-  const cry = k.words ? notes(`1:1@${rand.pick(k.words)}`) : notes`8:1>-5`;
+// It is there in the first bar: the bell, the door and the floor.
+const DOOR = {
+  title: "nobody ordered this",
+  code: `
+// nobody ordered this
+const bpm = 150
+const key = "a minor"
+const heat = 1
+const hall = room({ seconds: 1.4, dark: 0.3 })
+const delay = echo({ beats: 3/4, again: 0.36 })
 
-  // Two remember while the tune breathes: one what it was at first and just before, one shouts it. Each has every other breath.
-  const turn = rand.pick(0, 1), up = rand.pick(7, 7, 0);
-  const within = (line) => line.map((e) => (e.degree > 12 ? { ...e, degree: e.degree - 7 } : e));
-  const recalls = (tune, past) => others(within(quoting(tune, [seed, past], { up, from: turn }))).means("speaks");
-  const shouts = (tune, past) => words(quoting(tune, [past, seed], { words: k.words, from: 1 - turn })).map((e) => ({ ...e, degree: mod(e.degree - 1, 7) + 1 }));
+const ring = (low = 8) =>
+  [[10, 1], [low, 1], [rest, 2]]
+const tell = (end = 5) =>
+  [[10, 1/2], [10, 1/2], [8, 1], [7, 1], [end, 1]]
+const door = marimba({ octave: 4 })
+  .play(ring(), tell(), ring(), tell(8))
 
-  /** The chord a semitone over home, two beats of it, to lean on what comes. */
-  const leaning = () => {
-    const turns = [[2, 1], [4, 5], [6, 8]].filter(([step, semis]) => scale[step - 1] !== semis).map(([step, semis]) => `${semis > scale[step - 1] ? "#" : "b"}${step}`).join("");
-    return chords(`II${k.shape.length > 3 ? 7 : ""}${turns && `(${turns})`}:2`);
-  };
+const lurk = (at, leap = 4) =>
+  [[at, 3/2, hard], [at, 1, hard],
+   [at, 1/2, slide], [at + leap, 1]]
+const low = sub808({ drive: 3.2, ring: 1.5 })
+  .play([1, 1, 6, 4].flatMap(at => lurk(at)))
 
-  const loud = ({ tune, low, bed }) => ({ hook: tune.means("sings"), low, bed, air: hits({ boom: "x" }, L) });
-  /** Each scene of an age: `now`, the tune as it was before (`past`), how often it has been, and all the ages of a rush. */
-  const SCENES = {
-    // The three notes, and nobody else.
-    first: () => ({ name: "three notes", heat: 0.4, hook: seed.means("aches") }),
-    hook: (now, past, times) => ({ ...loud(now), heat: 0.92, drums: beat(now, now.low, now.hats, ...knocks(now)), other: times("hook", "all") ? recalls(now.tune, past) : undefined }),
-    // With all of them; and each time somebody else goes with the tune.
-    all: (now, past, times) => ({ ...loud(now), name: "all of it", heat: 1, drums: beat(now, now.low, now.hats, now.talk), other: recalls(now.tune, past), word: shouts(now.tune, past), far: times("all") ? now.tune.octave(1).loud(0.7).means("sings") : now.way.roots().octave(1), air: hits({ boom: "x", fall: "x" }, L) }),
-    // The tune says only its first half, and who talks has the room, and two bars before it is over the chords are back; the second time one asks and another answers, bar by bar.
-    verse: (now, past, times) => {
-      const n = times("verse"), few = k.limp ? now.low : now.low.filter((e) => e.hard && e.at % 4 < 2), begins = now.tune.filter((e) => e.at < 8), [a, b, c, d] = now.tune.bars(), it = { heat: 0.74 + 0.06 * Math.min(2, n), word: shouts(begins, past) };
-      return n % 2
-        ? { ...loud(now), name: "one asks, one answers", heat: 0.86, hook: join(a, rest(4), c, rest(4)).means("speaks"), other: within(join(rest(4), b, rest(4), d)).loud(1.3).means("speaks"), drums: beat(now, now.low, now.hats, ...knocks(now)) }
-        : { ...it, low: few, bed: join(rest(L - 8), now.bed.loop(L).skip(L - 8)), hook: begins.means("speaks"), other: join(rest(8), begins.take(4).up(-2), rest(4)).means("speaks"), drums: beat(now, few, now.hats) };
-    },
-    // It cannot stop: every two bars are rewritten.
-    rush: (now, past, times, ages) => {
-      const all = Object.fromEntries(Object.keys(now).map((who) => [who, join(ages.map((x, i) => x[who].slice(8 * (i % 2), 8 * (i % 2) + 8)))]));
-      return { ...loud(all), over: all.way, heat: 0.94, drums: beat({ tune: now.tune }, all.low, all.hats, ...knocks(all)), word: shouts(all.tune, seed) };
-    },
-    // Nobody hits anything.
-    float: (now, past) => ({ heat: 0.4, hook: now.tune.means("aches"), bed: now.bed, other: recalls(now.tune, past), far: join(rest(16), now.way.roots().octave(1)), drums: join(rest(L - 4), back), sweep: { bed: [0.6, 1] } }),
-    climb: ({ tune, way }) => {
-      // (It is four bars, of which one hears the last three or all.)
-      const ends = (line) => line.skip(16 - L), over = ends(k.borrows ? join(way.take(14), leaning()) : way);
-      return { heat: 0.56, over, hook: ends((rand.chance(0.5) ? closing(tune) : tune).take(14).lasting(16)).means("sings"), bed: over, drums: ends(stack(swell(ROLL, 0.57, 40, rand.pick(0.8, 1)), join(rest(12), back))), air: hits({ rise: "x" }, L), sweep: { drums: [0.45, 1], hook: [0.9, 0.5] } };
-    },
-    // The 808 has the tune, and slides from each note of it to the next.
-    alone: (now, past) => ({ heat: 0.62, low: sings(now), drums: join(hits({ snap: "--------x-------", hat: "x---------------" }).loop(16), stack(...[clap, ...knocks(now)].map((x) => x.loop(Math.max(0, L - 20)))), rest(4)), bed: join(rest(16), now.bed), other: join(rest(16), recalls(now.tune, past)) }),
-    // One bar, and a word.
-    stop: () => ({ name: "nothing", heat: 0.6, word: join(rest(3), cry) }),
-    // The same programs about another thing, somewhere else, at another pace.
-    other: (now, past, times) => ({ ...loud(now), name: "other side", heat: 0.94, pace: k.other ?? 1, drums: beat(now, now.low, now.hats, ...knocks(now)), ...(times("other") && { other: recalls(now.tune, past), word: shouts(now.tune, past) }) }),
-    // The tune as it was, over the chords it had; then as it came home, and with it what it was on the other side.
-    both: (now) => ({ ...loud(now), name: "both", ...Object.fromEntries([["over", home.way, now.way], ["bed", home.bed, now.bed], ["hook", seed, now.tune], ["other", rest(16), within(together(now.tune, wild, scale)).loud(1.2)]].map(([who, was, is]) => { const both = join(was, is.loop(L - 16)); return [who, /hook|other/.test(who) ? both.means("sings") : both]; })), heat: 1, drums: beat(now, now.low, now.hats, ...knocks(now)).and(hits({ crash: "x" })) }),
-    // From hand to hand, and the 808 has its last note.
-    gone: () => {
-      const [hook, other, end] = handed(seed);
-      return { name: "from hand to hand", heat: 0.4, pace: [1, 0.7], over: home.way, hook: hook.means("aches"), other: within(other).loud(1.33).means("aches"), low: rest(16).and([{ at: end.at, dur: q(16).minus(end.at), src: end.src, degree: 1, vel: 1, hard: true }]) };
-    },
-  };
-  let at = 0;
-  const aged = (scene) => (times) => {
-    const all = tale[at].ages.map(played), now = all.at(-1), past = tale.slice(0, at).flatMap((x) => x.ages).map((x) => x.tune.line).findLast((x) => x !== now.tune) ?? seed;
-    [from, L] = [tale.slice(0, at).reduce((n, x) => n + x.bars, 0), 4 * tale[at].bars];
-    at++;
-    return { over: now.way, ...scene(now, past, times, all) };
-  };
+const beat = drums("machine")
+  .kick([0, 6, 16, 26])
+  .clap(n => n === 8)
+  .snare(n => n === 8)
+  .hat(n => n % 2 === 0 && 1)
+`,
+  commits: [
+    { bars: 4, why: "ding dong" },
+    { bars: 4, why: "who is it", change: [["n => n % 2 === 0 && 1", "n => n === 14 ? roll(3, 1) : n % 2 === 0 && 1"]], add: `
+const yell = shout(["what", "no"])
+  .play([[rest, 6], [1, 1, say("what")], [rest, 1]])` },
+    { bars: 4, why: "spyhole. one box. no driver", change: [["heat = 1", "heat = 0.5"], ["ring(), tell(), ring(), tell(8)", "ring(5), tell(), ring(5), tell(3)"], [".kick([0, 6, 16, 26])", ".kick([])"]], add: "\nyell.stop()\nlow.stop()" },
+    { bars: 4, why: "it hums", change: [["\nyell.stop()", `
+const box = haze("dark")
+  .play([[1, 8], [1, 4], [2, 4]])
+  .force(t => t - 0.5)
 
-  // How one scene lets go of the next. Before the tune comes home there is always less, then more.
-  // (Whoever falls silent, the chords an 808 counts from go on.)
-  const LETS = {
-    hush: (s) => leave(s, 2, "hook", "word"),
-    tune: (s) => leave(s, 4, "hook", "other"),
-    low: (s) => into(leave(s, 2, "low"), 1, { low: notes`^1':1>-12` }),
-    hats: (s) => into(leave(s, 2, "bed"), 2, { drums: hits({ hat: "x-x-3366" }) }),
-    shout: (s) => into(leave(s, 1), 1, { word: cry }),
-    clap: (s) => into(leave(s, 4, "bed", "hook"), 4, { drums: hits({ clap: "x---x---x-x-xxxx" }) }),
-    none: (s) => s,
-  };
-  const scenes = staged(tale.map(({ name, bars }) => name + bars).join(" "), Object.fromEntries(Object.entries(SCENES).map(([name, scene]) => [name, aged(scene)])), Object.fromEntries(Object.entries(LETS).map(([name, lets]) => [name, (s) => ({ ...lets(s), over: s.over })])), (name, next, scene, past) => {
-    // (The first time it goes on to its end.)
-    if (name === "stop" || next === "stop" || (!past && /first|hook/.test(name))) return null;
-    const ways = /hook|all|other|rush|both/.test(next) ? ["hush", "tune", "low", "hats", "shout", "clap"] : ["none", "hush", "hats", "low"];
-    return rand.pick(ways.filter((x) => x !== past && (x !== "low" || scene.low)));
-  });
-  // A root that is held under 35 Hz is lost on a small speaker: a written 808 has that note an octave higher for the length of the scene.
-  const audible = ({ low, over, ...s }) => {
-    if (!low || !own.back) return { ...s, over, low };
-    const at = readKey(s.key ?? `${tonic} ${mode}`), line = low.loop(4 * s.bars);
-    const midi = (e) => { const root = e.over ? chordAt(over, e.at)[0] : 1, x = pitch(at, e.degree + root - 1, 1 + (e.oct ?? 0) - (root > 5 ? 1 : 0)); return e.over && x < 23 ? x + 12 : x; };
-    const held = new Set(line.events.filter((e) => e.dur >= 2 && midi(e) < 26).map(midi));
-    return { ...s, over, low: line.map((e) => (held.has(midi(e)) ? { ...e, oct: (e.oct ?? 0) + 1 } : e)) };
-  };
-  const switched = scenes.findIndex((s) => s.name === "other side"), placed = scenes.map((s) => audible(s.name === "other side" ? { ...s, key: `${AWAY[tonic]} ${mode}` } : s));
-  // (In some, a synth with a mouth has the tune when the beat switches, and gives it back.)
-  const box = k.box && rand.fork("talkbox").chance(k.box.chance);
-  if (box) {
-    // (Who begins after the one is torn as little as he is by himself: a gesture is drawn from a line's first beat.)
-    const { hook, ...left } = placed[switched], asks = saysFirst(hook, "who");
-    placed[switched] = { ...left, box: asks.events[0].at.is(0) ? asks.how({ grit: k.box.grit }) : asks };
-  }
-  // An 808 that is left alone with the tune is let out of its box as it goes; where it never is, the chords are, once nobody hits anything.
-  const alone = placed.findIndex((s) => s.name === "alone" && s.low), floats = placed.findIndex((s) => s.name === "float" && s.bed);
-  if (alone >= 0) placed[alone] = turning(placed[alone], "low", "open", [-0.9, 0.4], 4 * placed[alone].bars);
-  if (alone < 0 && floats >= 0 && [c.bed].flat().every((x) => x.can === KNOBS.held)) placed[floats] = turning(placed[floats], "bed", "bright", [-0.8, 0.2], 4 * placed[floats].bars);
-  // (It asks who; and when the tune is home somebody answers.)
-  const answer = box ? placed.findIndex((s) => s.name === "both") : -1;
-  if (answer >= 0) placed[answer] = { ...placed[answer], word: join(notes`1:2@me`, (placed[answer].word ?? rest(32)).skip(2)) };
+yell.stop()`]], add: "door.stop()" },
+    { bars: 2, why: "ring again and i call somebody", change: [["\ndoor.stop()", ""], ["heat = 0.5", "heat = 0.42"], ["ring(5), tell(), ring(5), tell(3)", "ring(7), [[rest, 4]]"]], add: "beat.stop()" },
+    { bars: 1, why: "...", add: "door.stop()" },
+    { bars: 1, why: "i call somebody", add: "box.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "it is inside", change: [["yell.stop()\nlow.stop()\nbeat.stop()\ndoor.stop()\nbox.stop()\nhush(3)", ""], ["heat = 0.42", "heat = 1"], ["ring(7), [[rest, 4]]", "ring(), tell(), ring(), tell(8)"], [".kick([])", ".kick([0, 6, 16, 26])"]] },
+    { bars: 4, why: "the bell is coming from the kitchen now", change: [["roll(3, 1)", "roll(6, 1)"]], add: `
+const kitchen = glockenspiel({ octave: 4 })
+  .play([[rest, 4]], ring(12))` },
+    { bars: 4, why: "the 808 looks behind the fridge", change: [["leap = 4", "leap = 7"]] },
+    { bars: 4, why: "there is a cello in the hallway. i do not own a cello", change: [["heat = 1", "heat = 0.42"]], add: `
+const cello = strings("cello")
+  .play([[5, 3], [6, 1], [5, 4], [3, 4], [1, 4]])
 
-  // What goes on whatever scene it is. An 808 opens and is driven harder over all the scenes that have one, one after another; but for the one in which it is alone.
-  const whole = (all, who) => join(all.map((s) => s[who].loop(4 * s.bars)));
-  for (let i = 0; i < placed.length;) {
-    const rolls = (s) => s?.low && !/alone|hand to hand/.test(s.name) && s.key === placed[i].key, end = placed.findIndex((s, j) => j >= i && !rolls(s)), till = end < 0 ? placed.length : end, all = placed.slice(i, till);
-    if (all.length > 1) { const low = through(whole(all, "low").curve(luck.pick(GOES))); all.forEach((s, j) => { placed[i + j] = { ...s, low }; }); }
-    i = Math.max(till, i + 1);
-  }
-  // And one holds a note over what comes and goes, from some bar of the first beat to the end.
-  const names = [c.hook, c.bed].flat().map((x) => asked.get(x.make).name), holds = HOLDS[kind].find((x) => !names.includes(asked.get(x.make).name)) ?? HOLDS[kind][0];
-  const held = through(sustained(luck, placed.slice(1), { key: `${tonic} ${mode}`, octave: holds.octave, hum: seed }).curve({ bright: luck.pick([-0.7, 0.4], [-0.6, 0.2, -0.5, 0.6], [0.3, -0.7, 0.5]) }));
-  placed.forEach((s, i) => { if (i) placed[i] = { ...s, long: held }; });
+low.stop()
+beat.stop()
+door.stop()
+kitchen.stop()
+yell.stop()` },
+    { bars: 4, why: "it knows the tune", change: [["[[5, 3], [6, 1], [5, 4], [3, 4], [1, 4]]", "ring(5), tell(), ring(3), tell(1)"]] },
+    { bars: 2, why: "feet on the stairs", change: [[".kick([0, 6, 16, 26])", ".kick(n => n % 4 === 0)"], [".clap(n => n === 8)\n  .snare(n => n === 8)", ".clap([])"], [".hat(n => n === 14 ? roll(6, 1) : n % 2 === 0 && 1)", ".hat([])\n  .filter(t => 0.2 + t / 2)"], ["\nbeat.stop()", ""]] },
+    { bars: 1, why: "two at a time", change: [["n % 4 === 0", "n % 2 === 0"]] },
+    { bars: 1, why: "do not open it", change: [["\nyell.stop()", ""], ["[[rest, 6], [1, 1, say(\"what\")], [rest, 1]]", "[[1, 1, say(\"no\")], [rest, 3]]"]], add: "beat.stop()\ncello.stop()\nbox.stop()\nhush(5/2)" },
+    { bars: 4, drop: true, why: "i opened it", change: [["low.stop()\ndoor.stop()\nkitchen.stop()\nbeat.stop()\ncello.stop()\nbox.stop()\nhush(5/2)", ""], ["heat = 0.42", "heat = 1"], ["[[1, 1, say(\"no\")], [rest, 3]]", "[[rest, 6], [1, 1, say(\"what\")], [rest, 1]]"], [".kick(n => n % 2 === 0)", ".kick([0, 6, 12, 16, 22, 26])"], [".clap([])", ".clap(n => n === 8)\n  .snare(n => n === 8)"], [".hat([])\n  .filter(t => 0.2 + t / 2)", ".hat(n => n === 14 ? roll(6, 1) : n % 2 === 0 && 1)"]] },
+    { bars: 4, why: "there is another door in the box", change: [["[[10, 1], [low, 1], [rest, 2]]", "[[10, 1], [low, 1], [10, 1], [low, 1]]"]] },
+    { bars: 4, why: "and another one in that", change: [["[[10, 1], [low, 1], [10, 1], [low, 1]]", "[10, low, 10, low, 10, low, 10, low]\n    .map(n => [n, 1/2])"], ["n === 14 ?", "n > 12 ?"]] },
+    { bars: 4, why: "return to sender", change: [["[10, low, 10, low, 10, low, 10, low]\n    .map(n => [n, 1/2])", "[[low, 1], [10, 1], [rest, 2]]"], ["leap = 7", "leap = -2"]] },
+    { bars: 4, why: "tape it shut", change: [["[[low, 1], [10, 1], [rest, 2]]", "[[10, 1], [low, 1], [rest, 2]]"], ["heat = 1", "heat = 0.6"], [".kick([0, 6, 12, 16, 22, 26])", ".kick([])"]], add: "yell.stop()\ncello.stop()\nlow.stop()" },
+    { bars: 4, why: "leave it at number nine", change: [["heat = 0.6", "heat = 0.42"]], add: "beat.stop()\nkitchen.stop()" },
+    { bars: 2, why: "sleep", add: "door.stop()" },
+    { bars: 2, why: "number nine: ding dong", change: [["kitchen.stop()", ""], ["[[rest, 4]], ring(12)", "ring(), [[rest, 4]]"]], add: "box.stop()" },
+  ],
+};
 
-  // (Nobody answers himself.)
-  const answers = (who) => (c.low && asked.get(who.make).name === asked.get(c.hook.make).name ? OTHERS[(OTHERS.indexOf(who) + 1) % OTHERS.length] : who);
-  const worn = tape(hits({ kick: "X-x-------x-----", snare: "----X--o-o--X--o", hat: "x-x-x-x-x-x-x-x-" }), "break", { bpm: 104, worn: 0.9 });
-  const runs = join(worn, worn, worn, worn.take(3), worn.slice(1, 3 / 2).again(2), worn.take(1 / 2));
-  const taped = (s) => (/alone|nothing/.test(s.name) ? s : { ...s, tape: s.heat < 0.5 ? runs.loud(0.6) : runs });
-  // The desk is touched twice: a word goes round louder and louder into the first scene in which all of them are, and is cut as that begins; and where the beat
-  // switches one more is thrown over to the other side, and left to itself.
-  const { room: [long, size, dark, bed], dub: [beats, much, worse], up: whom } = c.space, great = placed.findIndex((s, i) => i > 1 && s.name === "all of it"), over = placed.findIndex((s) => s.name === "other side") - 1;
-  const word = (s, before) => [whom, "hook", "other", "word", "bed"].reduce((got, who) => got ?? caught(s, [who], before, CAUGHT[who]), null);
-  const move = (s, i) => (i === great - 1 ? merged({ dub: { again: [much, much, 0.9, 1.15] } }, word(s, 4 * s.bars - 3)) : i === great ? { room: { level: gone(s, 1) }, echo: { level: gone(s, 2) }, dub: { level: gone(s, 16) } } : i === over ? word(s, 4 * s.bars) : null);
-  const moved = placed.map((s, i) => { const what = move(s, i); return what ? { ...s, move: what } : s; });
-  return song({
-    title: rand.pick("cold", "glass", "seven", "no", "black", "pale", "late", "velvet", "chrome", "empty", "quiet", "nine", "wrong", "foreign", "marble", "double", "stolen", "neon") + " " + rand.pick("phones", "exits", "winters", "halos", "receipts", "lobby", "saints", "teeth", "pagers", "balcony", "motel", "alibi", "diamonds", "elevator", "curtains", "witness", "passports", "swimming pool", "sirens"),
-    kind, bpm, swing: Math.min(rand.pick(k.swing), thirds ? 0.5 : 1), key: `${tonic} ${mode}`,
-    players: {
-      drums: drums(own.kit, { level: -3.5, press: 0.45 }),
-      ...(k.tape && { tape: drums("break", { level: -13, cut: 240, press: 0.2 }) }),
-      low: sub808({ level: -4.5, drive: k.drive, ring: Math.round(100 * rand.between(...k.ring)) / 100, grit: k.grit ?? 1.15 }),
-      hook: rand.pick([c.hook].flat()),
-      ...(box && { box: talkbox({ level: -1, octave: 4, echo: -16 }) }),
-      other: answers(rand.pick(OTHERS)),
-      bed: { ...rand.pick([c.bed].flat()), room: bed },
-      far: guitar("lead", { level: -14, room: -8, echo: -10 }),
-      word: k.words ? shout(k.words, { level: -9, echo: -9 }) : voice(rand.pick("ah", "oh"), { level: -9, echo: -9 }),
-      air: sweeps({ level: -7 }), long: holds,
-    },
-    desk: { room: room({ seconds: long, size, dark }), echo: echo({ beats: 3 / 4, again: 0.36, into: "room" }), dub: echo({ beats, again: much, dark: worse, into: "room" }) },
-    master: { loud: 0.5, top: 1.5 },
-  }, function* () { yield* k.tape ? moved.map(taped) : moved; });
-}
+// Slow; and in the middle of it one breath of twenty bars.
+const POOL = {
+  title: "no lifeguard",
+  code: `
+// no lifeguard
+const bpm = 112
+const key = "f# phrygian"
+const heat = 0.45
+const tiles = room({ seconds: 5, dark: 0.35 })
+const delay = echo({ beats: 1, again: 0.5 })
+
+const stroke = (far = 3, by = 0) =>
+  up([[5, 3/2], [6, 1/2], [5, 1], [far, 1]], by)
+const glide = (home = 1) =>
+  [[2, 3/2], [3, 1/2], [home, 2]]
+
+const she = voice("oo", { octave: 4 })
+  .play(stroke(), glide(), stroke(4, -1), glide())
+  .means("sings")
+`,
+  commits: [
+    { bars: 4, why: "the pool closes at ten. it is one" },
+    { bars: 4, drop: true, why: "in at the deep end", change: [["heat = 0.45", "heat = 0.93"]], add: `
+const push = (at, last = 8) =>
+  [[at, 5/2, hard], [at, 1, hard], [last, 1/2]]
+const low = sub808({ drive: 2, ring: 2.8 })
+  .play(push(1), push(1, 5), push(2, 6), push(1))
+
+const beat = drums("wide")
+  .kick([0, 10, 16])
+  .clap(n => n === 8)
+  .snare(n => n === 8)
+  .hat(n => n % 4 && n !== 14 ? 0 : 1)` },
+    { bars: 4, why: "reach further", change: [["stroke(), glide(), stroke(4, -1), glide()", "stroke(8), glide(), stroke(9, -1), glide()"]] },
+    { bars: 4, why: "somebody else is swimming", change: [["heat = 0.93", "heat = 0.6"]], add: `
+const other = vibraphone({ octave: 4 })
+  .play(stroke(6, 2), glide(3), stroke(6), glide(3))
+
+she.stop()` },
+    { bars: 1, why: "hold on to the edge", change: [["she.stop()", ""], ["heat = 0.6", "heat = 0.42"], ["stroke(8), glide(), stroke(9, -1), glide()", "stroke(2)"]], add: "low.stop()\nbeat.stop()\nother.stop()" },
+    { bars: 1, why: "listen", add: "she.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "it is under me", change: [["low.stop()\nbeat.stop()\nother.stop()\nshe.stop()\nhush(3)", "low.stop()\nother.stop()\nshe.stop()"], ["heat = 0.42", "heat = 0.95"], ["const other =", `const it = wobble("water", { into: ["growl"] })
+  .play([[1, 80]])
+  .rate(t => 1/4 + 6 * t * Math.abs(Math.sin(9 * t)))
+  .open(t => 1.4 * t - 0.8)
+  .into(t => t * t)
+
+const other =`]] },
+    { bars: 4, why: "do not look down", change: [["n % 4 && n !== 14 ? 0 : 1", "n % 4 ? 0 : 1"]] },
+    { bars: 4, why: "looked down", change: [["n => n % 4 ? 0 : 1", "n => n === 12 ? roll(3, 1) : n % 2 === 0 && 1"]] },
+    { bars: 4, why: "she is still up there. she does not know", change: [["\nshe.stop()", ""], [".play(stroke(2))", ".play(stroke(), glide(), stroke(4, -1), glide())"]] },
+    { bars: 4, why: "one breath, that is the rule", change: [["heat = 0.95", "heat = 1"], ["roll(3, 1)", "roll(6, 1)"], [".play(stroke(), glide(), stroke(4, -1), glide())", ".play(stroke(8), glide(5), stroke(9, -1), glide(5))"]] },
+    { bars: 1, why: "up", change: [["heat = 1", "heat = 0.42"]], add: "it.stop()\nbeat.stop()" },
+    { bars: 1, why: "up", change: [["stroke(8), glide(5), stroke(9, -1), glide(5)", "stroke(9)"]] },
+    { bars: 2, why: "air", add: "she.stop()\nhush(7)" },
+    { bars: 4, drop: true, why: "everybody who ever drowned here", change: [[`const it = wobble("water", { into: ["growl"] })
+  .play([[1, 80]])
+  .rate(t => 1/4 + 6 * t * Math.abs(Math.sin(9 * t)))
+  .open(t => 1.4 * t - 0.8)
+  .into(t => t * t)
+
+`, ""], ["low.stop()\nother.stop()\nit.stop()\nbeat.stop()\nshe.stop()\nhush(7)", ""], ["voice(\"oo\", { octave: 4 })", "voice(\"ah\", { choir: true, octave: 4 })"], ["stroke(9))", "stroke(8), glide(), stroke(9, -1), glide())"], ["heat = 0.42", "heat = 1"], [".kick([0, 10, 16])", ".kick([0, 6, 10, 16, 26])"]] },
+    { bars: 4, why: "they are very good", change: [["up([[5, 3/2], [6, 1/2], [5, 1], [far, 1]], by)", "up([[5, 1], [8, 1/2], [6, 1/2], [5, 1], [far, 1]],\n    by)"], ["push(1), push(1, 5), push(2, 6), push(1)", "push(1), push(1, 3), push(2, 9), push(1, 5)"]] },
+    { bars: 4, why: "somebody turned the lights off", change: [["heat = 1", "heat = 0.42"], ["up([[5, 1], [8, 1/2], [6, 1/2], [5, 1], [far, 1]],\n    by)", "up([[5, 3/2], [6, 1/2], [5, 1], [far, 1]], by)"], ["voice(\"ah\", { choir: true, octave: 4 })", "voice(\"oo\", { octave: 4 })"], ["stroke(8), glide(), stroke(9, -1), glide()", "stroke(2), glide(), stroke(2, -1), glide()"]], add: "low.stop()\nbeat.stop()\nother.stop()" },
+    { bars: 4, why: "swim towards the voice", change: [["low.stop()", ""], ["heat = 0.42", "heat = 0.55"]] },
+    { bars: 4, why: "tiles. a towel. it is wet", change: [["heat = 0.55", "heat = 0.42"], ["other.stop()", ""]], add: "low.stop()\nshe.stop()" },
+    { bars: 2, unfinished: true, why: "sign the book: one swim", change: [["she.stop()", "she.st"]] },
+  ],
+};
+
+// A drill beat; and the first time it drops, it is the wrong stop.
+const DECK = {
+  title: "upper deck, front seat",
+  code: `
+// upper deck, front seat
+const bpm = 144
+const key = "e minor"
+const heat = 0.45
+const hall = room({ seconds: 1.9, dark: 0.6 })
+const delay = echo({ beats: 3/4, again: 0.34 })
+
+const look = (far = 5, end = 2, by = 0) =>
+  up([[1, 1/2], [3, 1/2], [far, 1],
+      [4, 1/2], [3, 1/2], [end, 1]], by)
+
+const keys = piano({ level: -2, octave: 4 })
+  .play(look(), look(7, 5), look(6, 4),
+        [[3, 1/2], [2, 1/2], [1, 3]])
+`,
+  commits: [
+    { bars: 4, why: "front seat, top deck, last bus" },
+    { bars: 4, why: "rain", change: [["look(), look(7, 5)", "look(8), look(7, 5)"]], add: `
+const rain = pluck({ octave: 5 })
+  .play([1, 1, 6, 4].flatMap(at =>
+    [4, 0, 2, 0].flatMap(by => [[at + by, 1]])))` },
+    { bars: 1, drop: true, why: "here", change: [["heat = 0.45", "heat = 0.95"], ["look(8), look(7, 5)", "look(), look(7, 5)"]], add: `
+const lean = (from, to) =>
+  [[from, 7/4, hard, slide], [to, 9/4]]
+const low = sub808({ level: -3.6, drive: 2.8,
+  glide: 0.12 })
+  .play(lean(1, 5), lean(1, 3),
+        lean(6, 8), lean(4, 1))
+
+const beat = drums("tight")
+  .kick([0, 16, 22])
+  .clap((n, bar) => n === (bar % 2 ? 12 : 8))
+  .hat(n => n % 8 % 3 === 0)` },
+    { bars: 1, why: "not here. he did not even slow down", change: [["heat = 0.95", "heat = 0.42"]], add: "\nlow.stop()\nbeat.stop()\nkeys.stop()\nrain.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "here. HERE", change: [["\nlow.stop()\nbeat.stop()\nkeys.stop()\nrain.stop()\nhush(3)", ""], ["heat = 0.42", "heat = 1"]] },
+    { bars: 4, why: "kids at the back", change: [["n % 8 % 3 === 0", "n === 13 ? roll(3) : n % 8 % 3 === 0"]], add: `
+const yell = shout(["bow", "ay"])
+  .play([[rest, 3], [1, 1, say("bow")], [rest, 12]])` },
+    { bars: 4, why: "he takes the corner wide", change: [["lean(1, 5), lean(1, 3),\n        lean(6, 8), lean(4, 1)", "lean(1, 8), lean(1, 5),\n        lean(6, 8), lean(4, 8)"]] },
+    { bars: 4, why: "a woman says her stop out loud, to nobody", change: [["heat = 1", "heat = 0.6"], [".kick([0, 16, 22])", ".kick([0])"]], add: `
+const slow = (line) =>
+  line.map(([n, beats]) => [n, beats * 2])
+const she = violin({ octave: 4 })
+  .play(slow(look()), slow(look(6, 4)))
+  .means("aches")
+
+keys.stop()
+yell.stop()` },
+    { bars: 4, why: "she says it again, further out", change: [["slow(look()), slow(look(6, 4))", "slow(look(8)), slow(look(10, 4))"]] },
+    { bars: 2, why: "red light", change: [["heat = 0.6", "heat = 0.42"]], add: "low.stop()\nbeat.stop()" },
+    { bars: 1, why: "red light", add: "she.stop()" },
+    { bars: 1, why: "red light", add: "rain.stop()\nhush(2)" },
+    { bars: 4, drop: true, why: "green. he does not brake again until the river", change: [["keys.stop()\nyell.stop()\nlow.stop()\nbeat.stop()\nshe.stop()\nrain.stop()\nhush(2)", ""], ["heat = 0.42", "heat = 1"], [".kick([0])", ".kick([0, 6, 16, 22, 26])"], ["  .play(look(), look(7, 5), look(6, 4),", "  .play(look(8), look(10, 5), look(8, 4),"]] },
+    { bars: 4, why: "somebody falls down the stairs", change: [["lean(1, 8), lean(1, 5),\n        lean(6, 8), lean(4, 8)", "lean(8, 1), lean(5, 1),\n        lean(8, 6), lean(8, 4)"], ["roll(3)", "roll(6)"]] },
+    { bars: 4, why: "the bridge. you can see all of it from here", change: [["heat = 1", "heat = 0.45"]], add: "low.stop()\nbeat.stop()\nyell.stop()\nrain.stop()" },
+    { bars: 4, why: "text from an unknown number: turn around", change: [["[4, 1/2], [3, 1/2], [end, 1]], by)", "[4, 1/2], [3, 1/2], [end, 1]], by).reverse()"]], add: "she.stop()" },
+    { bars: 1, why: "the seat behind me", change: [["heat = 0.45", "heat = 0.42"], ["beat.stop()\n", ""], [".kick([0, 6, 16, 22, 26])", ".kick([])"], [".clap((n, bar) => n === (bar % 2 ? 12 : 8))", ".rim(n => n % 8 % 3 === 0)"], [".hat(n => n === 13 ? roll(6) : n % 8 % 3 === 0)", ".hat([])"]] },
+    { bars: 1, why: "do not", change: [["n => n % 8 % 3 === 0", "n => n % 8 % 3 === 0 || n > 9"]], add: "keys.stop()" },
+    { bars: 1, why: "turned around", add: "beat.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "nobody. just the whole city", change: [["low.stop()\nyell.stop()\nrain.stop()\nshe.stop()\nkeys.stop()\nbeat.stop()\nhush(3)", ""], ["by).reverse()", "by)"], ["heat = 0.42", "heat = 1"], [".kick([])", ".kick([0, 6, 16, 22, 26])"], [".rim(n => n % 8 % 3 === 0 || n > 9)", ".clap((n, bar) => n === (bar % 2 ? 12 : 8))"], [".hat([])", ".hat(n => n > 12 ? roll(3) : n % 8 % 3 === 0)"]] },
+    { bars: 4, why: "both hands on the wheel, whoever has it", change: [["lean(8, 1), lean(5, 1),\n        lean(8, 6), lean(8, 4)", "lean(1, 8), lean(8, 1),\n        lean(6, 8), lean(8, 4)"]] },
+    { bars: 4, why: "last passenger, please", change: [["heat = 1", "heat = 0.6"], [".kick([0, 6, 16, 22, 26])", ".kick([])"], ["look(8), look(10, 5), look(8, 4)", "look(), look(7, 5), look(6, 4)"]], add: "low.stop()\nyell.stop()" },
+    { bars: 4, why: "end of the line", change: [["heat = 0.6", "heat = 0.42"]], add: "beat.stop()\nshe.stop()\nrain.stop()" },
+    { bars: 2, why: "it does not stop", change: [[`look(), look(7, 5), look(6, 4),
+        [[3, 1/2], [2, 1/2], [1, 3]]`, "look(), look(7, 6)"]] },
+  ],
+};
+
+// A band comes in one by one, and its bass is blown.
+const UNCLE = {
+  title: "my uncle's trombone",
+  code: `
+// my uncle's trombone
+const bpm = 126
+const key = "bb minor"
+const heat = 0.55
+const cellar = room({ seconds: 1.3, dark: 0.55 })
+const delay = echo({ beats: 3/4, again: 0.3 })
+
+const march = (end = 3, by = 0) =>
+  up([[5, 1], [5, 1/2], [6, 1/2], [5, 1], [end, 1]],
+     by)
+
+const uncle = trombone({ octave: 3 })
+  .play(march(), march(4, -1), march(8),
+        [[5, 3], [rest, 1]])
+`,
+  commits: [
+    { bars: 4, why: "found it under his bed. it still works" },
+    { bars: 4, drop: true, why: "he left a note: play it loud", change: [["heat = 0.55", "heat = 0.93"]], add: `
+const walk = (at, over = 4) =>
+  [[at, 3/2, hard], [at, 1/2, hard],
+   [at + over, 1], [rest, 1]]
+const low = sub808({ drive: 3.6, ring: 1.3 })
+  .play([1, 4, 6, 5].flatMap(at => walk(at)))
+
+const beat = drums("dusty")
+  .kick([0, 6, 8, 16, 22, 26])
+  .clap(n => n % 8 === 4)
+  .snare(n => n % 8 === 4)
+const tin = drums("tight")
+  .hat(n => n % 4 !== 1 && 1)` },
+    { bars: 4, why: "the neighbour brings a trumpet", add: `
+const hers = trumpet({ octave: 4 })
+  .play([[rest, 4]], march(4, 2),
+        [[rest, 4]], march(4))` },
+    { bars: 4, why: "nobody has a bass. take his tuba", change: [["heat = 0.93", "heat = 0.75"], ["sub808({ drive: 3.6, ring: 1.3 })", "tuba({ octave: 1 })"], [".kick([0, 6, 8, 16, 22, 26])", ".kick([0, 6, 8])"]] },
+    { bars: 4, why: "outside. down the street like that", change: [["heat = 0.75", "heat = 0.6"], [".kick([0, 6, 8])", ".kick([0, 8])"], [".clap(n => n % 8 === 4)\n  .snare(n => n % 8 === 4)", ".snare(n => n === 14 ? roll(3) : n % 4 !== 1 && 0.4)"]], add: "\ntin.stop()" },
+    { bars: 2, why: "everybody stops at his door", change: [["heat = 0.6", "heat = 0.42"]], add: "low.stop()\nbeat.stop()\nhers.stop()" },
+    { bars: 1, why: "knock", change: [["\nbeat.stop()", ""], [".kick([0, 8])", ".floor([0, 3])"], [".snare(n => n === 14 ? roll(3) : n % 4 !== 1 && 0.4)", ".clap([])"]], add: "uncle.stop()" },
+    { bars: 1, why: "knock", change: [[".floor([0, 3])", ".floor([0])"]], add: "hush(3)" },
+    { bars: 4, drop: true, why: "he opens. he is wearing the good suit", change: [["tin.stop()\nlow.stop()\nhers.stop()\nuncle.stop()\nhush(3)", ""], ["heat = 0.42", "heat = 1"], [".floor([0])", ".kick([0, 6, 8, 16, 22, 26])"], [".clap([])", ".clap(n => n % 8 === 4)\n  .snare(n => n % 8 === 4)"], ["tuba({ octave: 1 })", "sub808({ drive: 3.6, ring: 1.3 })"]] },
+    { bars: 4, why: "that, he says, is my trombone", change: [["march(), march(4, -1), march(8),\n        [[5, 3], [rest, 1]]", "march(8), march(9, -1), march(10),\n        [[9, 2], [7, 2]]"]], add: `
+const yell = shout(["hey", "yo"], { octave: 2 })
+  .play([[rest, 7], [1, 1, say("hey")]])` },
+    { bars: 4, why: "the 808 walks beside the hearse", change: [["over = 4", "over = 7"], ["n % 4 !== 1", "n === 15 ? roll(3, 1) : n % 4 !== 1"]] },
+    { bars: 4, why: "one for grandma. slow", change: [["heat = 1", "heat = 0.42"], ["bpm = 126", "bpm = 84"], ["up([[5, 1], [5, 1/2], [6, 1/2], [5, 1], [end, 1]],\n     by)", "up([[5, 2], [end, 2]], by)"], ["march(8), march(9, -1), march(10),\n        [[9, 2], [7, 2]]", "march(), march(4, -1), march(8),\n        [[5, 3], [rest, 1]]"]], add: "\nlow.stop()\nbeat.stop()\ntin.stop()\nhers.stop()\nyell.stop()" },
+    { bars: 4, why: "she sings it. she always did", change: [["\nlow.stop()", `
+const nan = voice("ah", { octave: 4 })
+  .play(march(), march(4, -1), march(8), march(2))
+  .means("aches")
+
+low.stop()`]], add: "uncle.stop()" },
+    { bars: 2, why: "somebody finds the sticks", change: [["bpm = 84", "bpm = 105"], ["beat.stop()", "nan.stop()"], [".kick([0, 6, 8, 16, 22, 26])", ".kick([])"], [".clap(n => n % 8 === 4)\n  .snare(n => n % 8 === 4)", ".snare(n => n % 2 === 0 && 0.4)"]] },
+    { bars: 1, why: "faster. he hated slow ones", change: [["bpm = 105", "bpm = 126"], ["n % 2 === 0 && 0.4", "n > 11 ? roll(3) : 0.5"]] },
+    { bars: 1, why: "ready", change: [["yell.stop()", ""], ["[[rest, 7], [1, 1, say(\"hey\")]]", "[[1, 1, say(\"yo\")], [rest, 3]]"]], add: "beat.stop()\nhush(5/2)" },
+    { bars: 4, drop: true, why: "all of them, in the cellar", change: [["low.stop()\nnan.stop()\ntin.stop()\nhers.stop()\nuncle.stop()\nbeat.stop()\nhush(5/2)", ""], ["heat = 0.42", "heat = 1"], ["up([[5, 2], [end, 2]], by)", "up([[5, 1], [5, 1/2], [6, 1/2], [5, 1], [end, 1]],\n     by)"], ["[[1, 1, say(\"yo\")], [rest, 3]]", "[[rest, 7], [1, 1, say(\"hey\")]]"], [".kick([])", ".kick([0, 6, 8, 16, 22, 26])"], [".snare(n => n > 11 ? roll(3) : 0.5)", ".clap(n => n % 8 === 4)\n  .snare(n => n % 8 === 4)"]] },
+    { bars: 4, why: "the trumpet goes for the top one", change: [["[[rest, 4]], march(4, 2),\n        [[rest, 4]], march(4)", "march(3, 3), march(8),\n        march(5, 3), march(4, 2)"]] },
+    { bars: 4, why: "she missed. go again", change: [["march(5, 3), march(4, 2)", "march(7, 3), march(8)"]] },
+    { bars: 4, why: "she got it. wake the street", change: [["[[5, 1], [5, 1/2], [6, 1/2], [5, 1], [end, 1]]", "[[5, 1/2], [5, 1/2], [5, 1/2], [6, 1/2], [5, 1],\n      [end, 1]]"], ["n === 15 ? roll(3, 1)", "n > 13 ? roll(6, 1)"]] },
+    { bars: 4, why: "home, one by one", change: [["heat = 1", "heat = 0.6"], ["[[5, 1/2], [5, 1/2], [5, 1/2], [6, 1/2], [5, 1],\n      [end, 1]]", "[[5, 1], [5, 1/2], [6, 1/2], [5, 1], [end, 1]]"]], add: "\nlow.stop()\nhers.stop()\nyell.stop()" },
+    { bars: 4, why: "him last", change: [["heat = 0.6", "heat = 0.42"]], add: "beat.stop()\ntin.stop()\nnan.stop()" },
+    { bars: 2, why: "back under the bed", change: [["march(), march(4, -1), march(8),\n        [[5, 3], [rest, 1]]", "march(1), [[rest, 4]]"]] },
+    { bars: 2, unfinished: true, why: "he will want it tomorrow", change: [["march(1), [[rest, 4]]", "march(8)"]] },
+  ],
+};
+
+// One number: how many strokes are spread over a bar, how fast it goes; and what one shoots is the same shot from other heights.
+const COIN = {
+  title: "insert coin",
+  code: `
+// insert coin
+const level = 3
+const bpm = 120 + 6 * level
+const key = "f# minor"
+const heat = 0.45
+const booth = room({ seconds: 0.7, dark: 0.15 })
+const delay = echo({ beats: 1/2, again: 0.35 })
+
+const shoot = (at = 8, hit = -3) =>
+  up([[0, 1/2], [0, 1/2], [rest, 1/2], [2, 1/2],
+      [0, 1/2], [-1, 1/2], [hit, 1]], at)
+
+const chip = lead({ shape: "square", voices: 1 })
+  .play(shoot(8), shoot(6), shoot(4, 5),
+        [[7, 1/2], [8, 1/2], [7, 1/2], [5, 5/2]])
+`,
+  commits: [
+    { bars: 4, why: "one player" },
+    { bars: 4, drop: true, why: "level one", change: [["heat = 0.45", "heat = 0.92"]], add: `
+const spread = (many) => n => n * many % 16 < many
+const beat = drums("machine")
+  .kick(spread(level))
+  .snare(n => n === 8)
+  .hat(spread(level + 5))
+
+const jump = (at, over = 4) =>
+  [[at, 3/2, hard], [at, 1/2, hard],
+   [at, 1, hard], [at + over, 1]]
+const low = sub808({ drive: 4, ring: 0.9 })
+  .play([1, 6, 4, 5].flatMap(at => jump(at)))` },
+    { bars: 4, why: "coins", add: `
+const coin = bell("glass", { octave: 5 })
+  .play([[rest, 7/2], [5, 1/4], [8, 1/4], [rest, 4]])` },
+    { bars: 1, why: "a door", change: [["heat = 0.92", "heat = 0.42"], ["shoot(8), shoot(6), shoot(4, 5),\n        [[7, 1/2], [8, 1/2], [7, 1/2], [5, 5/2]]", "shoot(8, -4)"]], add: "\nbeat.stop()\nlow.stop()\ncoin.stop()\nhush(3/2)" },
+    { bars: 4, drop: true, why: "level two. they shoot back", change: [["\nbeat.stop()\nlow.stop()\ncoin.stop()\nhush(3/2)", `
+const foe = lead({ shape: "saw", octave: 3 })
+  .play([[rest, 2]], shoot(8).slice(0, 4),
+        [[rest, 2]], shoot(6).slice(0, 4))`], ["level = 3", "level = 4"], ["heat = 0.42", "heat = 0.97"], ["shoot(8, -4)", "shoot(8), shoot(10), shoot(6, 5),\n        [[7, 1/2], [8, 1/2], [7, 1/2], [5, 5/2]]"]] },
+    { bars: 4, why: "lost one", change: [["over = 4", "over = 7"]], add: `
+const yell = shout(["no", "go"])
+  .play([[rest, 3], [1, 1, say("no")], [rest, 4]])` },
+    { bars: 4, why: "a secret room. save here", change: [["heat = 0.97", "heat = 0.42"]], add: `
+const warm = tonewheels({ octave: 3 })
+  .play([1, 6, 4, 5].map(at => chord(at)))
+
+beat.stop()
+low.stop()
+foe.stop()
+coin.stop()
+yell.stop()` },
+    { bars: 4, why: "the princess is a recording", change: [["\nbeat.stop()", `
+const slow = (line) =>
+  line.map(([n, beats]) => [n, beats * 2])
+const her = voice("eh", { octave: 4 })
+  .play(slow(shoot(8)), slow(shoot(6, 2)))
+
+beat.stop()`]], add: "chip.stop()" },
+    { bars: 2, why: "stairs", change: [["level = 4", "level = 8"], ["bpm = 120 + 6 * level", "bpm = 150"], ["beat.stop()\n", ""], [".snare(n => n === 8)\n  .hat(spread(level + 5))", ".filter(t => 0.2 + t / 2)"]] },
+    { bars: 1, why: "more stairs", change: [["level = 8", "level = 16"]], add: "her.stop()" },
+    { bars: 1, why: "a very large door", add: "beat.stop()\nwarm.stop()\nhush(3)" },
+    { bars: 4, drop: true, why: "level three", change: [["level = 16", "level = 5"], ["bpm = 150", "bpm = 120 + 6 * level"], ["low.stop()\nfoe.stop()\ncoin.stop()\nyell.stop()\nchip.stop()\nher.stop()\nbeat.stop()\nwarm.stop()\nhush(3)", "her.stop()"], ["heat = 0.42", "heat = 1"], [".filter(t => 0.2 + t / 2)", ".snare(n => n === 8)\n  .hat(spread(level + 5))"]] },
+    { bars: 4, why: "those are only his hands", change: [[`const foe = lead({ shape: "saw", octave: 3 })
+  .play([[rest, 2]], shoot(8).slice(0, 4),
+        [[rest, 2]], shoot(6).slice(0, 4))`, `const boss = wobble("grind", { octave: 2, sub: 0 })
+  .play([[rest, 5/2],
+         [1, 1/2, shake(4)], [1, 1, shake(6)],
+         [rest, 5/2], [1, 3/2, shake(3)]])`]] },
+    { bars: 4, why: "here comes the rest of him", change: [["[1, 1/2, shake(4)], [1, 1, shake(6)]", "[8, 1/2, shake(6)], [8, 1, shake(8)]"], ["[1, 3/2, shake(3)]", "[8, 3/2, shake(9)]"], ["ring: 0.9 })", "ring: 0.9, grit: 1.6 })"]] },
+    { bars: 2, why: "half a heart", change: [["heat = 1", "heat = 0.45"], ["shoot(8), shoot(10), shoot(6, 5),\n        [[7, 1/2], [8, 1/2], [7, 1/2], [5, 5/2]]", "shoot(4), shoot(3)"]], add: "beat.stop()\nlow.stop()\nboss.stop()\ncoin.stop()\nyell.stop()\nwarm.stop()" },
+    { bars: 2, why: "beep", change: [["coin.stop()", ""], ["[[rest, 7/2], [5, 1/4], [8, 1/4], [rest, 4]]", "[[5, 1/4], [rest, 7/4]]"], ["shoot(4), shoot(3)", "[[rest, 4]]"]], add: "hush(4)" },
+    { bars: 4, drop: true, why: "last level. there is no page for this", change: [["level = 5", "level = 7"], ["her.stop()\nbeat.stop()\nlow.stop()\nboss.stop()\nyell.stop()\nwarm.stop()\nhush(4)", "her.stop()"], ["heat = 0.45", "heat = 1"], ["[[5, 1/4], [rest, 7/4]]", "[[rest, 7/2], [5, 1/4], [8, 1/4], [rest, 4]]"], [".play([[rest, 4]])", ".play(shoot(8), shoot(6), shoot(4, 5),\n        [[7, 1/2], [8, 1/2], [7, 1/2], [5, 5/2]])"], ["[rest, 1/2], [2, 1/2]", "[4, 1/2], [2, 1/2]"]] },
+    { bars: 4, why: "he has a second face", change: [["shoot(8), shoot(6), shoot(4, 5)", "shoot(10), shoot(8), shoot(6, 5)"], ["[8, 3/2, shake(9)]", "[8, 3/2, shake(12), bend(-12)]"]] },
+    { bars: 4, why: "she is singing. the recording is singing", change: [["her.stop()", ""]] },
+    { bars: 4, why: "one hit left. his or mine", change: [["level = 7", "level = 9"], ["bpm = 120 + 6 * level", "bpm = 162"]] },
+    { bars: 2, why: "mine", change: [["level = 9", "level = 0"], ["bpm = 162", "bpm = 120"], ["heat = 1", "heat = 0.5"], ["shoot(10), shoot(8), shoot(6, 5),\n        [[7, 1/2], [8, 1/2], [7, 1/2], [5, 5/2]]", "shoot(4), shoot(1)"]], add: "low.stop()\nboss.stop()\ncoin.stop()\nyell.stop()\nher.stop()" },
+    { bars: 1, why: "continue? ten. nine.", change: [["heat = 0.5", "heat = 0.42"], ["shoot(4), shoot(1)", "shoot(8)"]], add: "beat.stop()\nwarm.stop()" },
+    { bars: 1, why: "eight. sev", change: [["play(shoot(8))", "play(shoot(8).slice(0, 4), [[rest, 2]])"]] },
+    { bars: 2, unfinished: true, why: "one more coin", change: [["level = 0", "level = 3"]] },
+  ],
+};
+
+// A tune of five bars over a beat of two, and a small drum that counts in fives whatever the bar says.
+const BORDER = {
+  title: "anything to declare",
+  code: `
+// anything to declare
+const bpm = 146
+const key = "e hijaz"
+const heat = 0.5
+const hall = room({ seconds: 2.4, dark: 0.45 })
+const delay = echo({ beats: 2/3, again: 0.38 })
+
+const ask = (by = 0, end = 3) =>
+  up([[1, 1], [2, 1/2], [3, 1/2], [4, 1], [end, 1]],
+     by)
+const wait = (by = 0) =>
+  up([[2, 1/2], [3, 1/2], [2, 1/2], [1, 1/2], [1, 2]],
+     by)
+
+const ud = oud({ octave: 3 })
+  .play(ask(), wait(), ask(4, -1), wait(2),
+        [[2, 1/2], [1, 7/2]])
+  .bright(0.5)
+`,
+  commits: [
+    { bars: 5, why: "four in the morning. one lamp, one man, one stamp" },
+    { bars: 5, why: "purpose of visit", add: `
+const stamp = drums("hand")
+  .davul(n => n === 0)
+  .darbuka((n, bar) => (16 * bar + n) % 5 === 0)` },
+    { bars: 1, why: "he looks at the case", change: [["heat = 0.5", "heat = 0.42"]], add: "\nstamp.stop()\nud.stop()\nhush(3)" },
+    { bars: 5, drop: true, why: "the case looks back", change: [["\nstamp.stop()\nud.stop()\nhush(3)", `
+const low = sub808({ drive: 3, ring: 1.8 })
+  .play([[1, 3/2, hard], [1, 3/2, hard],
+         [2, 1/2, slide], [1, 1/2]],
+        [[1, 5/2, hard], [8, 1/2, slide], [5, 1]])
+
+const beat = drums("tight")
+  .kick([0, 6, 16, 26])
+  .clap(n => n === 8)
+  .snare(n => n === 8)
+  .hat(n => n % 8 % 3 === 0 && 1)`], ["heat = 0.42", "heat = 0.95"]] },
+    { bars: 5, why: "his wife used to sing that", add: `
+const reed = ney({ octave: 4 })
+  .play(ask(4, 4), [[5, 4]], ask(4, 1), [[5, 4]],
+        [[rest, 4]])
+  .means("sings")` },
+    { bars: 5, why: "he opens it. there is a smaller desk in it", change: [["up([[1, 1], [2, 1/2], [3, 1/2], [4, 1], [end, 1]],\n     by)", "up([[1, 1/2], [2, 1/4], [3, 1/4], [1, 1/2],\n      [2, 1/4], [3, 1/4], [4, 1], [end, 1]], by)"], ["heat = 0.95", "heat = 1"]] },
+    { bars: 4, why: "wait in this room please", change: [["heat = 1", "heat = 0.42"], ["up([[1, 1/2], [2, 1/4], [3, 1/4], [1, 1/2],\n      [2, 1/4], [3, 1/4], [4, 1], [end, 1]], by)", "up([[1, 1], [2, 1/2], [3, 1/2], [4, 1], [end, 1]],\n     by)"]], add: `
+const others = voice("oh", { choir: true, octave: 3 })
+  .play([[[1, 5], 4], [[2, 6], 4],
+         [[1, 5], 4], [[1, 4], 4]])
+
+ud.stop()
+low.stop()
+beat.stop()
+stamp.stop()
+reed.stop()` },
+    { bars: 4, why: "there are others. one of them knows my tune", change: [["\nud.stop()", `
+const hum = voice("oo", { octave: 4 })
+  .play(ask(), wait(), ask(0, 5), wait())
+  .means("aches")
+
+ud.stop()`]] },
+    { bars: 2, why: "a stamp, down the corridor", change: [["stamp.stop()\n", ""], ["\n  .darbuka((n, bar) => (16 * bar + n) % 5 === 0)", ""]], add: "others.stop()" },
+    { bars: 1, why: "closer", change: [["davul(n => n === 0)", "davul(n => n % 4 === 0)"]], add: "hum.stop()" },
+    { bars: 1, why: "mister", add: "stamp.stop()\nhush(4)" },
+    { bars: 5, drop: true, why: "run", change: [["ud.stop()\nlow.stop()\nbeat.stop()\nreed.stop()\nothers.stop()\nhum.stop()\nstamp.stop()\nhush(4)", "hum.stop()"], ["heat = 0.42", "heat = 1"], ["davul(n => n % 4 === 0)", "davul(n => n === 0)\n  .darbuka((n, bar) => (16 * bar + n) % 5 < 2)"], [`const others = voice("oh", { choir: true, octave: 3 })
+  .play([[[1, 5], 4], [[2, 6], 4],
+         [[1, 5], 4], [[1, 4], 4]])
+
+`, ""]] },
+    { bars: 5, why: "goods. animals. declarations", change: [["hum.stop()", `const wires = kanun({ octave: 5, level: 0 })
+  .play([4, 5, 7, 5, 4].flatMap(by => ask(by)))
+  .bright(0.8)
+
+hum.stop()`]] },
+    { bars: 5, why: "a door that says STAFF", change: [["ask(), wait(), ask(4, -1), wait(2),", "ask(7), wait(7), ask(4, -1), wait(2),"], ["n => n % 8 % 3 === 0", "n => n > 12 ? roll(3) : n % 8 % 3 === 0"]] },
+    { bars: 5, why: "take the wall with it", change: [[".kick([0, 6, 16, 26])", ".kick([0, 6, 10, 16, 19, 26])"], ["[[1, 5/2, hard], [8, 1/2, slide], [5, 1]]", "[[1, 3/2, hard], [8, 5/2, hard, bend(-12)]]"]] },
+    { bars: 4, why: "outside. it is the same room, only larger", change: [["heat = 1", "heat = 0.42"], ["ask(7), wait(7), ask(4, -1), wait(2),", "ask(), wait(), ask(4, -1), wait(2),"]], add: "low.stop()\nbeat.stop()\nstamp.stop()\nwires.stop()\nreed.stop()" },
+    { bars: 1, why: "next", change: [["\nstamp.stop()", ""], ["(16 * bar + n) % 5 < 2", "false"]], add: "ud.stop()" },
+    { bars: 1, why: "next", change: [["davul(n => n === 0)", "davul(n => n % 8 === 0)"]] },
+    { bars: 1, why: "you again", add: "stamp.stop()\nhush(3)" },
+    { bars: 5, drop: true, why: "yes. me again. all of it to declare", change: [["hum.stop()\nlow.stop()\nbeat.stop()\nwires.stop()\nreed.stop()\nud.stop()\nstamp.stop()\nhush(3)", ""], ["heat = 0.42", "heat = 1"], ["davul(n => n % 8 === 0)", "davul(n => n === 0)"], ["(n, bar) => false", "(n, bar) => (16 * bar + n) % 5 === 0"]] },
+    { bars: 5, why: "he stamps it. he stamps everything", change: [["davul(n => n === 0)", "davul(n => n % 4 === 0)"], ["roll(3)", "roll(6)"]] },
+    { bars: 5, why: "it opens by itself", change: [["heat = 1", "heat = 0.42"]], add: "\nlow.stop()\nbeat.stop()\nwires.stop()\nstamp.stop()\nhum.stop()" },
+    { bars: 5, why: "and on the other side somebody is playing", change: [["ask(), wait(), ask(4, -1), wait(2),", "ask(0, 1), wait(), ask(4, -3), wait(),"]], add: "reed.stop()" },
+  ],
+};
+
+export default genre("trap", [VOICEMAIL, HOLD, HARP, DOOR, POOL, DECK, UNCLE, COIN, BORDER], {
+  master: { loud: 0.5, top: 1 },
+  house: {
+    drums: { level: -3.5, press: 0.45, room: -60 }, sub808: { level: -4.5, grit: 1.15, duck: { by: "kick", under: 120, much: 0.45 } },
+    "bell dark": { level: -2, octave: 4, echo: -12, room: -12 }, "bell glass": { level: -4, echo: -14, room: -12 }, haze: { level: -12, octave: 3, room: -10, cut: 200 },
+    flute: { level: -5, echo: -14, room: -12 }, piano: { level: -3, echo: -18, room: -14 }, shout: { level: -8, echo: -8, room: -12 },
+    epiano: { level: -2, echo: -14, room: -12 }, glockenspiel: { level: -10, echo: -14, room: -10 }, "haze strings": { level: -15, octave: 3, room: -10 }, violin: { level: -5, echo: -14, room: -9 },
+    "voice oh": { level: -6, room: -9, echo: -12 }, "voice oo": { level: -5, room: -11, echo: -14 }, "voice ah": { level: -13, room: -9 }, harp: { level: 0, echo: -15, room: -11 }, strings: { level: -13, octave: 3, room: -10 },
+    marimba: { level: -2, echo: -16, room: -13 }, "strings cello": { level: -7, octave: 3, room: -10 }, vibraphone: { level: -3, echo: -14, room: -11 }, wobble: { level: -6, room: -30, duck: 0.6 }, "wobble water": { level: -3.5 }, "wobble grind": { level: -9, room: -26, duck: 0.5 },
+    pluck: { level: -11, room: -13, echo: -14 }, trombone: { level: -2, room: -13, echo: -22 }, trumpet: { level: -7, room: -12, echo: -18 }, tuba: { level: -2, room: -22 }, lead: { level: -7, room: -20, echo: -17 },
+    "voice eh": { level: -7, room: -12, echo: -14 }, tonewheels: { level: -12, room: -12 }, oud: { level: -1, room: -12, echo: -18 }, ney: { level: -5, room: -10, echo: -14 }, kanun: { level: -4, room: -12, echo: -16 }, "drums hand": { level: -2.5, press: 0.3, room: -18 },
+  },
+});

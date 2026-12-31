@@ -6,8 +6,6 @@ import { desked, moved, remembers } from "./desk.js";
 import { mod, q } from "./time.js";
 import { Phrase, join, named, part, rest } from "./phrase.js";
 import { mark, random } from "./random.js";
-import { inherited, lineage, namedAfter, parentsOf } from "./children.js";
-import { notebook } from "./rules.js";
 import { BEATS, grooved } from "./groove.js";
 import { MEANS, performed, temper } from "./play.js";
 
@@ -66,7 +64,7 @@ function tuned(tuning = null) {
 }
 
 export function song(about, form) {
-  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, meter = 4, seed = 0, players = {}, master = {}, desk = null, tuning = null } = about;
+  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, meter = 4, seed = 0, players = {}, master = {}, desk = null, tuning = null, light = "" } = about;
   if (!(bpm >= 40 && bpm <= 320)) throw new RangeError(`${bpm} bpm: a song goes at 40 to 320`);
   if (!(swing >= 0.5 && swing <= 0.75)) throw new RangeError(`swing goes from 0.5 (none) to 0.75, not ${swing}`);
   measured(meter);
@@ -77,7 +75,7 @@ export function song(about, form) {
     if (typeof p?.make !== "function") throw new TypeError(`"${name}" is no player`);
   }
   if (typeof form !== "function") throw new TypeError("a song needs a form: function* () { yield { bars, ... } }");
-  return Object.freeze({ title, kind, bpm, key, swing, meter, seed, players, master, desk: desked(desk, players, master), tuning, form });
+  return Object.freeze({ title, kind, bpm, key, swing, meter, seed, players, master, desk: desked(desk, players, master), tuning, light, form });
 }
 
 /** A degree of a key as a MIDI number, a step past the last of its scale an octave higher; `turns` are steps that a chord has made higher or lower, `{ 7: 1 }`. */
@@ -95,7 +93,7 @@ export function seated(line, key, { octave }, [low, high]) {
 }
 
 /** The nearest voicing to the one before, about a middle. */
-function voiced(pitches, before, middle) {
+export function voiced(pitches, before, middle) {
   let best = null;
   let least = Infinity;
   for (let turn = -pitches.length; turn <= pitches.length; turn++) {
@@ -203,13 +201,14 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
     const { how } = part(e, 0, (to - e.at) / e.dur);
     const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * force(hot)), heat, src: e.src, ...lines };
-    for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain"]) if (e[k] !== undefined) common[k] = e[k];
+    for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain", "leans"]) if (e[k] !== undefined) common[k] = e[k];
     if (e.hit) events.push({ ...common, hit: e.hit });
     else if (e.tape) events.push({ ...common, tape: recorded(e.tape, called), from: e.from, rate: e.rate });
     else if (e.chord) {
       const who = names[p], oct = octave + (e.oct ?? 0);
       const turns = e.turns ?? under(e.at)?.turns, raw = e.chord.map((d) => pitch(key, d, oct, turns));
-      const v = voiced(raw, before[who], 12 * (oct + 1) + 6);
+      // (One that is written note for note sounds as it is written: a low fifth would fall an octave too deep.)
+      const v = e.spelt ? raw : voiced(raw, before[who], 12 * (oct + 1) + 6);
       before[who] = v;
       for (const midi of v) events.push({ ...common, midi: tune(midi, key) });
     } else {
@@ -321,36 +320,26 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   const sounding = at[bar];
   return {
     title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter: made.meter,
-    clock: map, desk: made.desk ?? null, sounding, frames: sounding + TAIL * rate, players: names, sections, events, ...(rides.length && { rides }),
+    clock: map, desk: made.desk ?? null, sounding, frames: sounding + TAIL * rate, players: names, sections, events, light: made.light ?? "", ...(rides.length && { rides }),
   };
 }
 
-/** What a song's file exports, made a song: a function of chance, or a song. `rules`, by voice, stand in the place of those a genre would go by; what it went by is in its `book`. */
-export function write(exported, seed, { rules = null } = {}) {
-  const parents = typeof exported === "function" && parentsOf(seed);
-  if (parents) return bred(exported, seed, parents.map((one) => write(exported, one)), rules);
-  return told(exported, seed, notebook(rules));
-}
-/** The child of two songs of one genre: the first's body, with what both leave it. */
-export function bred(exported, seed, [first, second], rules = null) {
-  // (What a song has gone by is known once it has been told.)
-  for (const song of [first, second]) for (const section of song.form()) void section;
-  const all = inherited(first, second, random(`${seed}/heritage`));
-  return told(exported, seed, notebook(rules, { parents: { ...all, told: lineage(all) }, grows: `${seed}/grows` }), { body: first.body, title: namedAfter(first, second) });
-}
-/** A genre's song from a seed, all that is thought of written in a book. `body` is the seed that its chance is of, if not its own. */
-function told(exported, seed, book, { body = seed, ...other } = {}) {
-  const made = typeof exported === "function" ? exported(random(body, book)) : exported;
-  if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
-  if (typeof exported !== "function") return made;
+/** What a song's file exports, made a song: a function of chance, or a song. `seed` is its address, `trap/3`. */
+export function write(exported, seed) {
+  if (typeof exported !== "function") return formed(exported);
+  const made = formed(exported(random(seed)));
   // (A form may draw from the chance its song was written with, and may take long to think of: it is told once, and remembered.)
   const sections = [];
   let telling = null;
-  return Object.freeze({ ...made, ...other, seed, body, book, *form() {
-    telling ??= made.form({ rand: random(`${body}/form`, book) })[Symbol.iterator]();
+  return Object.freeze({ ...made, seed, *form() {
+    telling ??= made.form({ rand: random(`${seed}/form`) })[Symbol.iterator]();
     for (let i = 0; ; i++) {
       if (i === sections.length) { const { done, value } = telling.next(); if (done) return; sections.push(value); }
       yield sections[i];
     }
   } });
+}
+function formed(made) {
+  if (typeof made?.form !== "function") throw new TypeError("a song's file ends in `export default song({...}, function* () {...})`");
+  return made;
 }

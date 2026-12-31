@@ -1,288 +1,135 @@
-// node test/browser.js [quick]: the studio in a real Firefox. Does sound go on
-// while the page is stuck, does an edit land on its bar, and is a song that
-// means harm held?
-import { firefox } from "./firefox.js";
+// node test/browser.js [quick]: the page in a real Firefox. Does sound go on while it is stuck, does the ghost's edit land on its bar, is what a visitor types heard
+// from a bar on and given back, and is a text that means harm held?
 import { serve } from "../serve.js";
-import { readFile } from "node:fs/promises";
+import { firefox } from "./firefox.js";
+import { WRITTEN } from "./songs.js";
 
-const quick = process.argv.includes("quick");
-const server = await serve(0);
-const site = `http://localhost:${server.address().port}/`;
+const quick = process.argv.includes("quick"), server = await serve(0), site = `http://localhost:${server.address().port}/`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
-const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`${holds ? "holds" : "FAILS"}  ${what}${seen === "" ? "" : `  (${seen})`}`); };
+const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`${holds ? "holds" : "FAILS"}  ${what}${seen === "" ? "" : `  (${seen})`}`); return holds; };
 
 const f = await firefox();
-const state = () => f.run(() => ({ ...lantern.host.status, say: document.getElementById("say").textContent, wrong: document.getElementById("say").className, title: document.title, cost: lantern.host.cost, now: lantern.host.now?.song.id ?? 0, code: document.getElementById("code").value.length }));
-const until = async (test, ms = 12000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const s = await state(); if (test(s)) return s; } return null; };
-const type = (from, to) => f.run((a, b) => { const c = document.getElementById("code"); if (!c.value.includes(a)) throw new Error(`no ${a}`); c.value = c.value.replace(a, b); c.dispatchEvent(new Event("input")); }, from, to);
+const state = () => f.run(() => {
+  const { host, at, typed } = globalThis.ghost ?? {}, by = (id) => document.getElementById(id);
+  return { ...host?.status, now: host?.now?.song.id ?? 0, score: !!at?.score, hash: location.hash, k: at?.shown, log: [...document.querySelectorAll("#log li:not([hidden])")].map((li) => li.lastChild.lastChild.textContent), slip: document.body.classList.contains("slip") ? by("git").textContent : "", why: by("why").textContent, typing: !!typed && !typed.hidden, label: by("play").textContent, cost: host?.cost };
+});
+const until = async (test, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const s = await state(); if (test(s)) return s; } return null; };
+const press = (id) => f.run((id) => document.getElementById(id).click(), id);
+/** One text of what is typed for another, as by a hand. */
+const type = (from, to) => f.run((a, b) => { const c = globalThis.ghost.typed; if (!c.value.includes(a)) throw new Error(`no ${a} in\n${c.value}`); c.value = c.value.replace(a, () => b); c.dispatchEvent(new Event("input", { bubbles: true })); }, from, to);
 /** The page's thread held for `ms` each `every`, for so many seconds. */
 const stall = (ms, every, seconds) => f.run(async (ms, every, seconds) => {
-  for (const end = performance.now() + seconds * 1000; performance.now() < end;) {
-    const go = performance.now() + ms;
-    while (performance.now() < go);
-    await new Promise((r) => setTimeout(r, Math.max(0, every - ms)));
-  }
+  for (const end = performance.now() + seconds * 1000; performance.now() < end;) { const go = performance.now() + ms; while (performance.now() < go); await new Promise((r) => setTimeout(r, Math.max(0, every - ms))); }
 }, ms, every, seconds);
+const goes = async (hash) => { const { now } = await state(); await f.run((hash) => { location.hash = hash; }, hash); return until((s) => s.now > now && s.hash === hash && s.frame > 0, 30000); };
 
 try {
-  // Play is pressed the moment it can be, which is before there is a score or a text.
-  const over = await f.first(() => {
-    new MutationObserver((_, watch) => {
-      const by = (id) => document.getElementById(id), play = by("play");
-      if (!play || play.disabled || !globalThis.lantern) return;
-      watch.disconnect();
-      const early = { score: !!lantern.score, text: by("code").value.length, locked: by("code").readOnly };
-      play.click();
-      globalThis.early = { ...early, say: by("say").textContent, again: !play.disabled };
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["disabled"] });
-  });
-  await f.go(site);
-  const soon = await until((s) => s.now && s.frame > 0 && s.code > 0), early = await f.run(() => globalThis.early ?? null);
-  check("Play can be pressed before the text is there, and is heard", soon && !soon.wrong && soon.say !== early?.say && early && !early.score && !early.text && early.locked && !early.again && early.say === "It begins in a moment.", JSON.stringify({ early, say: soon?.say }));
-  await over();
-
-  await f.go(site);
-  await until((s) => s.code > 0);
-  await wait(300);
+  await f.go(`${site}#${WRITTEN[0]}/1`);
+  await until((s) => s.score !== undefined);
+  await wait(500);
   const t = Date.now();
-  await f.run(() => document.getElementById("play").click());
-  check("a song begins after a click", await until((s) => s.now && s.frame > 0), `${Date.now() - t} ms, looked at every 60`);
+  await press("run");
+  check("a song begins after a click", await until((s) => s.now && s.frame > 0, 30000), `${Date.now() - t} ms`);
 
-  for (const g of ["breakcore", "dubstep", "trap", "thall"]) {
-    if (g !== "breakcore") { const { now } = await state(); await f.run((g) => lantern.go(g, 1), g); await until((s) => s.now > now); }
-    // (The loudest part, where the most is played.)
-    const before = await state();
-    await f.run(() => { const i = lantern.score.sections.findIndex((s) => s.heat === 1); document.getElementById("form").children[i].click(); });
-    await until((s) => s.now > before.now);
-    const a = await state();
-    // The code on the page is what is heard: characters light, and each of them has its place.
-    await wait(1200);
-    const seen = await f.run(async () => {
-      const { host, stage } = lantern;
-      let [lit, placed] = [0, 0];
-      for (let i = 0; i < 20; i++) {
-        const page = stage.page(stage.at);
-        for (const s of stage.on.values()) if (host.frame >= s.f) { lit++; if (page.places.has(`${s.p}/${s.what}/${s.t}`)) placed++; }
-        await new Promise((r) => setTimeout(r, 60));
-      }
-      return { trace: !!host.trace(host.frame), lit, placed, cost: stage.cost, lines: stage.page(stage.at).lines.length };
-    });
-    check(`${g}: what is heard is lit on the page`, seen.trace && seen.lit > 40 && seen.placed / seen.lit > 0.9, `${seen.placed} of ${seen.lit} in place, ${seen.lines} lines, ${seen.cost.toFixed(1)} ms a picture`);
-    await stall(100, 200, quick ? 4 : 15);
-    await stall(1000, 1200, quick ? 2 : 5);
-    await stall(4000, 4000, 4);
-    const b = await state();
-    check(`${g}: no sound is lost while the page is stuck for 0.1, 1 and 4 s`, b.lost === a.lost && b.bad === 0, `${b.lost - a.lost} frames of ${b.frame - a.frame}; ${(b.cost / 10).toFixed(1)}% of a core`);
+  for (const [i, genre] of WRITTEN.entries()) {
+    if (i) check(`${genre} is gone to`, await goes(`#${genre}/1`));
+    const a = await state(), hot = await f.run(() => { const { at } = globalThis.ghost, k = at.score.sections.findIndex((s) => s.heat >= 0.95); document.querySelectorAll("#log button")[k].click(); return k; });
+    const b = await until((s) => s.now > a.now && s.k === hot, 30000);
+    check(`${genre}: a commit is gone to`, b, `${hot}`);
+    await stall(100, 200, quick ? 2 : 15); await stall(1000, 1200, quick ? 2 : 5); await stall(4000, 4000, 4);
+    const c = await state();
+    check(`${genre}: no sound is lost while the page is stuck for 0.1, 1 and 4 s`, c.lost === b?.lost && c.bad === 0 && c.frame > b.frame, `${c.lost - b?.lost} frames of ${c.frame - b?.frame}; ${(c.cost / 10).toFixed(1)}% of a core`);
+    const lit = await f.run(async () => { const { paper, at, host } = globalThis.ghost; let most = 0; for (let i = 0; i < 40; i++) { most = Math.max(most, at.heard.at(host.frame).filter((x) => paper.mark(at.shown, x.a)).length); await new Promise((r) => setTimeout(r, 40)); } return most; });
+    check(`${genre}: what sounds is lit where it is written`, lit > 2, `${lit} at once`);
+    await f.picture(`out/${genre}.png`, 1280, 800);
   }
 
-  // The same renderer on the page's own thread, with 0.35 s in hand: what the split buys.
-  const control = await f.run(async (seconds) => {
-    const [{ write, perform }, { Renderer }, song] = await Promise.all([import("./music/song.js"), import("./engine/render.js"), import("./songs/trap.js")]);
-    const made = write(song.default, "trap/1");
-    const score = perform(made);
-    const r = new Renderer(score, made, score.sections[2].f);
-    const { port1, port2 } = new MessageChannel();
-    const out = new AudioWorkletNode(lantern.host.context, "lantern-out", { numberOfInputs: 0, outputChannelCount: [2] });
-    out.connect(lantern.host.context.destination);
-    let [owed, last] = [0, null];
-    out.port.onmessage = ({ data }) => { if (data.id) last = data; };
-    port2.onmessage = ({ data }) => { owed -= data; };
-    const feed = () => { while (owed < 0.35 * 48000) { const [l, R] = [new Float32Array(1024), new Float32Array(1024)]; r.fill(l, R); port2.postMessage({ l, r: R }); owed += 1024; } };
-    feed();
-    out.port.postMessage({ add: 1, start: 0, port: port1 }, [port1]);
-    out.port.postMessage({ play: 1 });
-    const timer = setInterval(feed, 8);
-    for (const [ms, every, long] of [[100, 200, seconds], [1000, 1200, 5]]) {
-      for (const end = performance.now() + long * 1000; performance.now() < end;) {
-        const go = performance.now() + ms;
-        while (performance.now() < go);
-        await new Promise((r) => setTimeout(r, every - ms));
-      }
-    }
-    await new Promise((r) => setTimeout(r, 200));
-    clearInterval(timer);
-    out.disconnect();
-    return last;
-  }, quick ? 4 : 15);
-  console.log(`       on the page's own thread with 0.35 s in hand, stuck for 0.1 and 1 s: ${((100 * control.lost) / (control.lost + control.frame)).toFixed(1)}% lost, ${control.gaps} gaps`);
-
-  // ---- Edits ----
-  // (A song by hand, in the place of a genre's: somebody may write whatever he likes there.)
-  { const { now } = await state(); await f.run(() => { lantern.go("trap", 1); }); await until((s) => s.now > now && s.code > 0); }
-  await f.run((text) => { const c = document.getElementById("code"); c.value = text; c.dispatchEvent(new Event("input", { bubbles: true })); }, await readFile(new URL("./by-hand.js", import.meta.url), "utf8"));
-  await until((s) => s.title.startsWith("salt"));
+  // ---- The visitor's hand ----
+  await goes(`#${WRITTEN[0]}/1`);
+  const begun = await until((s) => s.k >= 1, 30000);
+  await f.run(() => { globalThis.ghost.enter(); });
+  const held = await until((s) => s.now > begun.now && s.typing);
+  check("the ghost waits as soon as somebody puts his hand in, and the music goes on", held && held.lost === begun.lost && held.log.length < begun.log.length, JSON.stringify(held?.log));
   await wait(1500);
-  const a = await state();
-  let began = Date.now();
-  await type("10:3/2 8:1/2", "9:3/2 8:1/2");
-  const b = await until((s) => s.now > a.now);
-  check("an edit is heard from the next bar or the one after", b && b.lost === a.lost && /^Heard from bar \d+/.test(b.say), b && `${b.say} ${Date.now() - began} ms after the last key, the typing pause of 450 ms among them`);
+  const before = await state(), began = Date.now();
+  await type("const bpm = ", "const own = 1\nconst bpm = ");
+  await type('const key = "f minor"', 'const key = "g minor"');
+  const mine = await until((s) => s.now > before.now);
+  check("what he types is heard from a bar on, and stands in the log", mine && mine.lost === before.lost && mine.log.at(-1).startsWith("you: "), `${Date.now() - began} ms; ${mine?.log.at(-1)}`);
 
   const bad = async (what, from, to, says, ms) => {
     const a = await state();
     await type(from, to);
-    const b = await until((s) => s.wrong === "bad", ms);
-    await wait(1200);
-    const c = await state();
-    check(what, b && says.test(b.say) && c.now === a.now && c.lost === a.lost && c.frame > a.frame, b?.say ?? "nothing said");
+    const b = await until((s) => s.slip, ms); await wait(1000); const c = await state();
+    check(what, b && says.test(b.slip) && c.now === a.now && c.lost === a.lost && c.frame > a.frame, b?.slip ?? "nothing said");
     await type(to, from);
-    check("       and mended it plays again", await until((s) => s.now > c.now && s.wrong !== "bad"));
+    await wait(900);
+    check("       and mended nothing is wrong", !(await state()).slip);
   };
-  await bad("a slip of the hand is told, with its line, and the music goes on", "3:1/2 1:2 |", "3:1/2 1:3 |", /bar line at beat 9/);
-  await bad("so is a word JavaScript cannot read", "let heat = 0.6;", "let heat = = 0.6;", /./);
-  await bad("a loop without an end is ended", "let heat = 0.6;", "let heat = 0.6; for (;;);", /never finished/, 9000);
-  await bad("a player that never comes back is ended", "bed: pad() },", "bed: { ...pad(), make: () => ({ note() {}, run() { for (;;); } }) } },", /writes no sound/, 9000);
-  { const a = await state(), loop = "heat += 0.2;", slow = `${loop} for (const end = performance.now() + 2000; performance.now() < end;);`, began = Date.now();
-    await type(loop, slow);
-    const b = await until((s) => s.now > a.now || s.wrong === "bad", 20000);
-    check("a song that is only slow to write is waited for", b && b.now > a.now && b.lost === a.lost, `${Date.now() - began} ms${b?.wrong === "bad" ? `, ${b.say}` : ""}`);
-    await type(slow, loop); await until((s) => b && s.now > b.now); }
-  await bad("a song cannot fetch", "let heat = 0.6;", `let heat = 0.6; fetch("${site}index.html").then(() => { throw 1; }, () => { throw new Error("held: no network"); }).catch((e) => reportError(e));`, /held: no network/);
-  await bad("nor by a socket", "let heat = 0.6;", `let heat = 0.6; { let s; try { s = new WebSocket("ws://localhost:${server.address().port}/"); s.onerror = () => reportError(new Error("held: no socket")); } catch { reportError(new Error("held: no socket")); } }`, /held: no socket/);
-  await bad("nor import from elsewhere", 'from "../players/index.js"', `from "${site}players/index.js"`, /there is no/);
-  await bad("nor while it runs", "let heat = 0.6;", `let heat = 0.6; import("${site}players/index.js").then(() => reportError(new Error("OPEN")), () => reportError(new Error("held: no import")));`, /held: no import/);
-  await bad("nor see the page or keep anything", "let heat = 0.6;", `let heat = 0.6; { let kept = "none"; try { indexedDB.open("x"); kept = "indexedDB"; } catch {} if (typeof document !== "undefined" || self.origin !== "null" || kept !== "none") throw new Error("OPEN " + self.origin + kept); throw new Error("held: " + self.origin); }`, /held: null/);
-  await bad("a player that fails is told", "bed: pad() },", "bed: { ...pad(), make: () => ({ note() {}, run() { throw new Error(\"my own fault\"); } }) } },", /my own fault/);
-  await bad("so is one whose sound is no number", "bed: pad() },", "bed: { ...pad(), make: () => ({ note() {}, run(L) { L.fill(NaN); } }) } },", /bed writes sound that is no number/);
+  await bad("a slip is told in a line, with its row, and the music goes on", "const own = 1", "const own = (1", /^\d+: /);
+  await bad("so is a name that nobody has", "const own = 1", "const own = nobody", /^\d+: .*nobody/);
+  await bad("and a note that is none", "const own = 1", 'const own = bell("dark").play([[1]])', /^\d+: a note is/);
+  await bad("a loop without an end is ended", "const own = 1", "const own = 1; for (;;);", /never finished/, 12000);
+  await bad("a text cannot fetch", "const own = 1", `const own = 1; { const r = new XMLHttpRequest(); r.open("GET", "${site}index.html", false); r.send(); }`, /./);
+  await bad("nor see the page or keep anything", "const own = 1", 'const own = 1; { if (typeof document !== "undefined" || self.origin !== "null") throw new Error("OPEN"); throw new Error("held: " + self.origin); }', /held: null/);
 
-  // One that fails while it is heard: silence, said plainly, and it can be begun again.
-  const late = await state();
-  await type("let heat = 0.6;", 'let heat = 0.6; setTimeout(() => reportError(new Error("too late")), 6000);');
-  const heard = await until((s) => s.now > late.now);
-  const gone = await until((s) => /too late/.test(s.say), 9000);
-  check("a version that fails while it is heard does not say that another goes on", heard && gone && gone.now === 0 && !/goes on/.test(gone.say), gone?.say);
-  await type('let heat = 0.6; setTimeout(() => reportError(new Error("too late")), 6000);', "let heat = 0.6;");
-  check("       and mended it plays again", await until((s) => s.now > 0 && s.wrong !== "bad"));
-
-  // ---- This song, and its genre ----
-  const shown = () => f.run(() => document.getElementById("code").value), turn = (tab) => f.run((tab) => document.querySelector(`[data-tab="${tab}"]`).click(), tab);
-  const showing = async (test) => { for (let i = 0; i < 200; i++) { const text = await shown(); if (test(text)) return text; await wait(50); } return null; };
-  const at = await state(); began = Date.now();
-  await f.run(() => { lantern.go("trap", 3); });
-  const own = await showing((x) => x.includes("written out")), wrote = Date.now() - began, playing = await until((s) => s.now > at.now);
-  check("a number is a song written out, and that is what plays", own && playing && own.includes("export default song({") && own.includes(JSON.stringify(playing.title.split(/, | · /)[0])) && own.includes(`kind: ${JSON.stringify(playing.title.split(/, | · /)[1])}`), `${own?.length} characters, there after ${wrote} ms, both by ${Date.now() - began}`);
-  began = Date.now();
-  { const { now } = await state(); await f.run(() => { lantern.go("black-metal", 7); }); const s = await until((s) => s.now > now), heard = Date.now() - began; await showing((x) => x.includes('seed: "black-metal/7"')); console.log(`       a number nobody was ready for: heard after ${heard} ms, its text after ${Date.now() - began}`); await f.run(() => { lantern.go("trap", 3); }); await showing((x) => x.includes('seed: "trap/3"')); await until((x) => x.now > s.now); await wait(1500); }
-  const quiet = await state();
-  await f.run(() => { const i = lantern.score.sections.findIndex((s) => s.heat === 1); document.getElementById("form").children[i].click(); });
-  await until((s) => s.now > quiet.now);
+  await type("const own = 1\n", "");
+  await until((s) => s.now > mine.now);
+  await f.run(() => { const m = document.getElementById("mine"); m.value = "a tone up, please"; m.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  const named = await until((s) => s.log.at(-1) === "a tone up, please", 6000);
+  check("he may say why", named, named?.log.at(-1));
   await wait(1500);
-  const marked = await f.run(async () => { let most = 0; for (let i = 0; i < 30; i++) { most = Math.max(most, [...CSS.highlights].filter(([name]) => /^p\d/.test(name)).reduce((n, [, h]) => n + h.size, 0)); await new Promise((r) => setTimeout(r, 40)); } return most; });
-  check("what sounds is lit where it is written", marked > 0, `${marked} at once`);
-  const before = await state();
-  await type("press: 0.45", "press: 0.4");
-  check("a change in the song is heard from a bar", await until((s) => s.now > before.now && /^Heard from bar|^Your version/.test(s.say)));
-  const mine = await state();
-  await turn("genre");
-  const program = await showing((x) => x.includes("export default function trap"));
-  await wait(700);
-  check("the genre's program is there too, and to look at it changes nothing", program && (await state()).now === mine.now && await f.run(() => document.getElementById("revert").hidden));
-  await type("level: -3.5, press: 0.45", "level: -5.25, press: 0.45");
-  check("a change there is heard too", await until((s) => s.now > mine.now && s.wrong !== "bad"));
-  await turn("song");
-  check("the changed song is as it was left", await showing((x) => x.includes("press: 0.4 ")));
-  await f.run(() => { lantern.go("trap", 4); });
-  check("and the next one is written by the changed genre", await showing((x) => x.includes("written out") && x.includes("level: -5.25")));
-  await f.run(() => { lantern.go("trap", 3); });
-  await showing((x) => x.includes("press: 0.4 "));
-  await f.run(() => document.getElementById("revert").click());
-  check("a change can be undone", await showing((x) => x.includes("press: 0.45")));
-  await turn("genre"); await showing((x) => x.includes("export default function trap"));
-  await f.run(() => document.getElementById("revert").click());
-  await turn("song");
-  check("and so can one of the genre", await showing((x) => x.includes("written out") && x.includes("level: -3.5")));
-  // ---- The rules between them ----
-  const there = () => f.run(() => !document.querySelector('[data-tab="rules"]').hidden);
-  await f.run(() => { lantern.go("breakcore", 3); });
-  const first = await showing((x) => x.includes('seed: "breakcore/3"'));
-  check("a genre that goes by rules has a tab for them", await there());
-  await turn("rules");
-  const rules = await showing((x) => x.includes("export default {")), used = /^ +(?:"((?:\\.|[^"\\])*)"|(\w+)): (?:".*"|'.*'),$/m.exec(rules ?? "");
-  check("how it went is told, and by which rules", rules && used && rules.replace(/\n\/\/ +/g, " ").includes("the rules it was written by"), `${rules?.length} characters, the first that was used: ${used?.[1] ?? used?.[2]}`);
-  if (quick) await f.picture("out/rules.png", 1600, 900);
-  let was = await state();
-  await type(used[0], `${used[0].split(": ")[0]}: "x → nothing(x",`);
-  check("a rule that cannot be read is told, with its line", await until((s) => s.wrong === "bad" && /^Line \d+: ".*there should be a \)/.test(s.say)), (await state()).say);
-  await type(`${used[0].split(": ")[0]}: "x → nothing(x",`, "");
-  check("a rule taken away is heard: the song is written anew", await until((s) => s.now > was.now && s.wrong !== "bad", 20000));
-  await turn("song");
-  const second = await showing((x) => x.includes('seed: "breakcore/3"'));
-  check("       and its text is another", second && second !== first);
-  await type("bars: 8", "bars: 4");
-  await wait(700);
-  was = await state();
-  await turn("rules"); await showing((x) => x.includes("export default {"));
-  await f.run(() => document.getElementById("revert").click());
-  await until((s) => /own text/.test(s.say));
-  check("who has changed the song's own text keeps it", (await state()).now === was.now, (await state()).say);
-  await turn("song"); await showing((x) => x.includes('seed: "breakcore/3"'));
-  await f.run(() => document.getElementById("revert").click());
-  check("       until he lets it go: then it is as it was at first", (await showing((x) => x === first)) !== null);
-  await f.run(() => { location.hash = "#thall/7"; });
-  check("another song in the address is gone to", await showing((x) => x.includes('seed: "thall/7"')));
-  if (quick) { await f.run(() => { document.getElementById("editor").scrollTop = 0; }); await f.picture("out/song.png", 1600, 900); }
+  const last = await state();
+  await f.run(() => { globalThis.ghost.release(); });
+  const back = await until((s) => s.now > last.now && !s.typing);
+  check("and he gives it back: the ghost goes on where he was", back && back.lost === last.lost && back.log.includes('revert "a tone up, please"') && back.log.length > last.log.length + 3, JSON.stringify(back?.log.slice(1, 7)));
+  check("       and comes to his next commit", await until((s) => s.k > back.k + 1, 30000));
 
-  // ---- A child of two songs ----
-  await f.run(() => { localStorage.clear(); location.hash = "#trap/7"; });
-  await showing((x) => x.includes('seed: "trap/7"'));
-  const keep = () => f.run(() => { const b = document.getElementById("keep"); return b.hidden ? null : b.textContent; });
-  await f.run(() => document.getElementById("keep").click());
-  check("a song is kept", (await keep()) === "Kept", await keep());
-  await f.run(() => { location.hash = "#trap/31"; });
-  await showing((x) => x.includes('seed: "trap/31"'));
-  check("and another can be bred with it", (await keep()) === "Breed with 7", await keep());
-  was = await state(); began = Date.now();
-  await f.run(() => document.getElementById("keep").click());
-  const born = await until((s) => s.now > was.now, 20000), bornAfter = Date.now() - began, its = await showing((x) => x.includes('seed: "trap/7x31"'));
-  check("their child is heard, and has an address", born && its?.includes("// Child of 7 and 31") && (await f.run(() => location.hash)) === "#trap/7x31", `heard after ${bornAfter} ms, its text after ${Date.now() - began}`);
-  const links = await f.run(() => [...document.querySelectorAll("#about a")].map((a) => [a.getAttribute("href"), Math.round(a.getBoundingClientRect().height)]));
-  check("its parents can be gone to", links.map(([to]) => to).join() === "#trap/7,#trap/31" && links.every(([, high]) => high >= 40), JSON.stringify(links));
-  await turn("rules");
-  const family = await showing((x) => x.includes("export default {"));
-  check("its rules say whose they are", ["// From 7.", "// From 31.", "// Its own"].every((x) => family?.includes(x)));
-  if (quick) await f.picture("out/child.png", 1600, 900);
-  check("a child can be kept too", (await keep()) === "Keep");
-  await f.run(() => document.getElementById("keep").click());
-  await f.run(() => { location.hash = "#trap/12"; });
-  await turn("song"); await showing((x) => x.includes('seed: "trap/12"'));
-  await f.run(() => document.getElementById("keep").click());
-  check("and bred again", await showing((x) => x.includes('seed: "trap/7x31x12"')), await f.run(() => location.hash));
-  await f.run(() => { location.hash = "#trap/1x2x3x4x5"; });
-  check("five parents are too many, and it is said", await until((s) => /at most 4 parents/.test(s.say), 9000), (await state()).say);
+  // ---- A song again, in another key ----
+  const many = await f.run(async (genre) => (await import(`./songs/${genre}.js`)).default.many, WRITTEN[0]);
+  await goes(`#${WRITTEN[0]}/${many + 1}`);
+  const fork = await f.run(() => { const { at } = globalThis.ghost, key = (t) => /const key = "([^"]+)"/.exec(t)[1]; return { heard: at.score.key, says: key(at.commits[0].text), was: key(at.song.story(`${at.genre}/1`).commits[0].text), moves: at.moves }; });
+  check("a fork's text says the key it is heard in", fork.heard === fork.says && (fork.moves === 0) === (fork.says === fork.was), JSON.stringify(fork));
 
-  // ---- On a telephone ----
-  if (quick) {
-    await f.run(() => { lantern.go("trap", "7x31", "song"); });
-    await showing((x) => x.includes('seed: "trap/7x31"'));
-    check("another song is not told what was said of the one before", !/own text/.test((await state()).say), (await state()).say);
-    for (const tab of ["song", "rules", "genre"]) {
-      await f.picture(`out/phone-${tab}.png`, 375, 740);
-      await turn(tab); await wait(400);
-      await f.picture(`out/phone-${tab}.png`, 375, 740);
-      const seen = await f.run(() => {
-        const box = (x) => x.getBoundingClientRect(), tabs = [...document.getElementById("tabs").children].filter((b) => !b.hidden).map(box), editor = document.getElementById("editor"), code = document.getElementById("code"), shown = document.getElementById("shown");
-        return { tabs: tabs.map((b) => [Math.round(b.left), Math.round(b.right), Math.round(b.height)]), page: document.documentElement.scrollWidth, over: editor.scrollWidth - editor.clientWidth, high: Math.round(box(editor).height), apart: code.scrollHeight - shown.offsetHeight, buttons: [...document.querySelectorAll("button")].map(box).filter((b) => b.width && b.height < 43).length, low: Math.round(box(document.querySelector("main")).bottom) };
-      });
-      check(`${tab}: on a telephone all of it is there`, seen.tabs.length === 3 && seen.tabs.every(([a, b, high]) => a >= 0 && b <= 375 && high >= 43) && seen.page <= 375 && seen.over <= 1 && seen.high >= 180 && Math.abs(seen.apart) <= 2 && !seen.buttons && seen.low <= 740, JSON.stringify(seen));
-    }
-    await f.run(() => document.getElementById("view").click()); await wait(300);
-    await f.picture("out/phone-bare.png", 375, 740);
-    await f.run(() => document.getElementById("view").click());
-    // (A song of many sections, at every width somebody may have.)
-    await f.run(() => { lantern.go("breakcore", 3, "song"); });
-    await showing((x) => x.includes('seed: "breakcore/3"'));
-    for (const wide of [320, 768, 1024, 1280, 1600]) {
-      await f.picture(`out/wide-${wide}.png`, wide, 800);
-      const seen = await f.run(() => ({ page: document.documentElement.scrollWidth, out: [...document.querySelectorAll(".deck button, #tabs button, #say")].map((b) => b.getBoundingClientRect()).filter((b) => b.width && (b.left < 0 || b.right > innerWidth + 1)).length }));
-      check(`nothing hangs over the edge at ${wide}`, seen.page <= wide && !seen.out, JSON.stringify(seen));
-    }
+  // ---- For as long as he likes ----
+  // (A quick song: sixty-four of its bars are over in fifty seconds.)
+  await goes(`#${WRITTEN[0]}/1`);
+  const alone = await until((s) => s.k >= 1, 30000);
+  await f.run(() => { globalThis.ghost.enter(); });
+  // (First what the ghost has left standing takes over, on a bar some seconds on. Only then is it typed: or that would be taken for what was typed.)
+  const slow = await until((s) => s.now > alone.now && s.typing, 20000);
+  await type("const bpm = 142", "const bpm = 310");
+  const quickly = await until((s) => s.now > slow.now && s.log.at(-1).startsWith("you: "), 20000);
+  const end = await f.run(() => { const { at } = globalThis.ghost; return at.score.at.at(-1); }), left = (end - quickly.frame) / 48000;
+  check("what is typed quicker is over sooner, if nobody goes on with it", left > 30 && left < 60, `${left.toFixed(1)} s`);
+  const longer = await until((s) => s.now > quickly.now, 1000 * (left + 5)), past = await until((s) => s.frame > end + 3 * 48000 && s.peak > 0.01, 1000 * (left + 20));
+  check("he may take longer than any song: what stands there goes on past its sixty-four bars, and sounds", longer && past && past.typing && past.lost === quickly.lost && !past.ended, past ? `${((past.frame - end) / 48000).toFixed(1)} s past the end it had, ${past.lost - quickly.lost} frames lost` : `it stands at ${JSON.stringify(await state())}, and its end was ${end}`);
+
+  // ---- What he sends ----
+  const link = (await state()).hash;
+  check("what he has written stands in the address", /^#[\w-]+\/1\/\d+\.[\w-]{10,200}$/.test(link), `${link.length} letters`);
+  await f.run(() => { globalThis.ghost.release(); });
+  check("and is out of it when he gives it back", await until((s) => s.hash === `#${WRITTEN[0]}/1`, 3000));
+  await f.go(`${site}?again${link}`);
+  await until((s) => s.score !== undefined); await wait(800); await press("run");
+  const got = await until((s) => s.log?.[s.k]?.startsWith("somebody: "), 60000);
+  check("whoever opens it hears it", got && await f.run(() => globalThis.ghost.at.score.sections[globalThis.ghost.at.shown].name.startsWith("somebody: ") && globalThis.ghost.at.commits[globalThis.ghost.at.shown].text.includes("310")), JSON.stringify(got?.log.slice(0, 5)));
+  await f.go(`${site}?other#${WRITTEN[0]}/1/3.bm9uc2Vuc2U`);
+  await until((s) => s.score !== undefined); await wait(800); await press("run");
+  const plain = await until((s) => s.frame > 0 && s.now, 30000), own = await f.run(() => { const { at } = globalThis.ghost; return { why: at.song.story(`${at.genre}/${at.n}`).commits.map((c) => c.why), same: at.commits === at.story, heard: at.score?.sections.length }; });
+  check("and what is no text of anybody's is the song as it is", plain && own.same && own.heard === own.why.length && JSON.stringify(plain.log) === JSON.stringify(own.why), `${plain?.log.length} commits, ${own.why.length} of its own`);
+
+  // ---- On a telephone, and at every width somebody may have ----
+  for (const [wide, high] of [[320, 640], [375, 740], [768, 900], [1280, 800], [1600, 900]]) for (const typing of [false, true]) {
+    if (typing) { await f.run(() => { globalThis.ghost.enter(); }); await until((s) => s.typing); await wait(300); }
+    await f.picture(`out/wide-${wide}${typing ? "-hand" : ""}.png`, wide, high);
+    const seen = await f.run(() => ({ page: document.documentElement.scrollWidth, out: [...document.querySelectorAll("footer button, #mine, #log button")].filter((x) => { const b = x.getBoundingClientRect(); return b.width && x.closest("ol") === null && (b.left < 0 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1); }).map((x) => x.id) }));
+    check(`nothing hangs over the edge at ${wide}${typing ? ", with a hand in it" : ""}`, seen.page <= wide && !seen.out.length, JSON.stringify(seen));
+    if (typing) { await f.run(() => { globalThis.ghost.release(); }); await until((s) => !s.typing); await wait(1500); }
   }
-
-  const wavs = await f.run(async () => { const t = performance.now(); const { chunks, score } = await lantern.host.whole("trap", await (await fetch("songs/trap.js")).text(), "trap/2"); return { frames: chunks.reduce((n, [l]) => n + l.length, 0), want: score.frames, ms: performance.now() - t }; });
-  check("a song is saved whole", wavs.frames === wavs.want, `${(wavs.want / 48000).toFixed(0)} s of music in ${(wavs.ms / 1000).toFixed(1)} s, another playing`);
-  check("the page has nothing to complain of", !f.log.some((l) => l.startsWith("error") && !/Content-Security|NetworkError|WebSocket|can’t establish/.test(l)), f.log.filter((l) => l.startsWith("error")).slice(0, 3).join(" | "));
-  if (!quick) await f.picture("out/wide.png");
+  const errors = f.log.filter((l) => l.startsWith("error") && !/Content-Security|NetworkError|XMLHttpRequest/.test(l));
+  check("the page has nothing to complain of", !errors.length, errors.slice(0, 3).join(" | "));
 } catch (e) { failed++; console.log(`FAILS  ${e.stack}`); console.log(f.log.slice(-5).join("\n")); }
 await f.close();
 server.close();

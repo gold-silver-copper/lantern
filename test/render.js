@@ -5,7 +5,7 @@ import { perform, write } from "../music/song.js";
 import { Renderer } from "../engine/render.js";
 import { wav } from "../engine/wav.js";
 
-const [name = "breakcore", number = "1", out = `out/${name}-${number}.wav`] = process.argv.slice(2);
+const [name = "trap", number = "1", out = `out/${name}-${number}.wav`] = process.argv.slice(2);
 const { default: exported } = await import(`../songs/${name}.js`);
 const song = write(exported, `${name}/${number}`);
 let t = performance.now();

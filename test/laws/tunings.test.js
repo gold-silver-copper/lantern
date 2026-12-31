@@ -3,9 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, notes, song, tape, through } from "../../music/index.js";
 import { BETWEEN, SCALES, TUNINGS, perform, pitch, readKey, seated } from "../../music/song.js";
-import { written } from "../../music/written.js";
 import { deck, harpsichord, kanun, organ, oud, tonewheels, violin } from "../../players/index.js";
-import { differ, read } from "../written.js";
 import { RATE, heard, off } from "./heard.js";
 
 const play = (key, x, more = {}, section = {}) => perform(song({ bpm: 120, key, players: { x: harpsichord() }, ...more }, function* () { yield { bars: 2, x: x.runs ? x : x.lasting(8), ...section }; }));
@@ -66,15 +64,6 @@ test("only keys are tuned: what lies between them stays, and a song that asks fo
   assert.ok(near(midis(play("c minor", through(notes`3:8`), { tuning: "just" })), [63 + TUNINGS.just[3] / 100]));
 });
 
-test("written out and read again they are the same pitches", async () => {
-  const line = notes`1:1 3b.5:1/2 3:1/2 7#1.25:2 | 6b.5:4`;
-  for (const [key, more] of [["d rast", {}], ["d 0 1.5 3 5 7 8 10", {}], ["d minor", { tuning: "meantone" }], ["g dorian", { tuning: [0, 1, 2, 3, 4, 5, 6, -7, 8, 9.5, 10, 11] }]]) {
-    const made = song({ key, players: { x: violin() }, seed: 1, ...more }, function* () { yield { bars: 2, x: line, over: chords`i | iv` }; yield { bars: 1, key: "a bayati", x: line.up(1) }; });
-    const text = written(made);
-    assert.match(text, /b\.5/);
-    assert.equal(differ(perform(made), perform(await read(text))), "", text);
-  }
-});
 
 test("who has keys or strings plays between them in tune", () => {
   for (const [name, x, from, to] of [["harpsichord", harpsichord(), 0.4, 1.4], ["organ", organ("principal"), 0.4, 1.4], ["oud", oud(), 0.08, 0.9], ["kanun", kanun(), 0.08, 0.9]]) for (const midi of [55.5, 60.5, 63.6875]) {

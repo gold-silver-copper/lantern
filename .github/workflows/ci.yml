@@ -43,9 +43,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Stage the browser files
         run: |
-          mkdir -p _site/lantern
-          cp -R index.html style.css preview.png engine music players songs studio _site/lantern/
-      - name: Start on a phone-sized screen under /lantern/
+          mkdir -p _site/muzyka
+          cp -R index.html style.css preview.png engine ghost music players songs studio _site/muzyka/
+      - name: Start on a phone-sized screen under /muzyka/
         run: |
           npm install --no-save --ignore-scripts playwright-core@1.56.1
           python3 -m http.server 8000 --bind 127.0.0.1 --directory _site &
@@ -57,15 +57,19 @@ jobs:
             page.on("console", msg => console.log(msg.text()));
             page.on("pageerror", error => { throw error; });
             page.on("response", r => { if (r.status() >= 400) throw Error(r.url()); });
-            await page.goto("http://127.0.0.1:8000/lantern/");
+            await page.goto("http://127.0.0.1:8000/muzyka/");
             const ready = async condition => {
-              await page.waitForFunction(condition, undefined, { timeout: 15000 }).catch(async error => {
-                throw Error(await page.locator("#say").innerText(), { cause: error });
+              await page.waitForFunction(condition, undefined, { timeout: 30000 }).catch(async error => {
+                throw Error(await page.locator("#why").innerText(), { cause: error });
               });
             };
-            await ready(() => window.lantern?.score);
-            await page.locator("#play").tap();
-            await ready(() => window.lantern.host.status.frame > 0);
+            await ready(() => window.ghost?.host.sandbox);
+            await page.locator("#run").tap();
+            await ready(() => window.ghost.host.status.frame > 0);
+            // (Every commit is there; and a finger in the code has the ghost wait.)
+            await page.evaluate(() => { if (document.querySelectorAll("#log li").length !== window.ghost.at.score.sections.length) throw Error("a commit is missing"); });
+            await page.locator("#code").tap({ position: { x: 120, y: 200 } });
+            await ready(() => !window.ghost.typed.hidden && window.ghost.at.commits.length < window.ghost.at.story.length);
           } finally {
             await browser.close();
           }
@@ -73,7 +77,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
         with:
-          path: _site/lantern
+          path: _site/muzyka
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
     needs: [laws, browser, site]

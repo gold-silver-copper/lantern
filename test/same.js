@@ -4,11 +4,11 @@
 
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SONGS } from "../songs/index.js";
 
 const [other, ...asked] = process.argv.slice(2);
 const trees = [process.cwd(), resolve(other)].map((root) => (path) => import(pathToFileURL(`${root}/${path}`)));
-const specs = asked.length ? asked : SONGS.flatMap(({ file }) => [1, 2].map((n) => `${file}:${n}`));
+// (Which songs there are is asked only of who names none: where there is no menu, players can be told apart all the same.)
+const specs = asked.length ? asked : (await import("./songs.js")).WRITTEN.flatMap((file) => [1, 2].map((n) => `${file}:${n}`));
 const SECONDS = 5, spent = [0, 0];
 const plain = (events) => events.map(({ tape, src, ...e }) => JSON.stringify({ ...e, src: src && [src.text, src.from, src.to], tape: tape && [tape.kit, tape.bpm, tape.worn, tape.room, tape.beat.events.length] }));
 let failed = 0;

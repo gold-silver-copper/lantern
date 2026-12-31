@@ -3,8 +3,6 @@
 // own without passing the page, so a page that is busy cannot hold it up.
 
 import { perform, write } from "../music/song.js";
-import { ruled } from "../music/rules.js";
-import { written } from "../music/written.js";
 import { RATE } from "./bars.js";
 import { Renderer } from "./render.js";
 import { view } from "./view.js";
@@ -30,6 +28,8 @@ function alive() {
 /** Tells the page what went wrong, and on which line of the song where the browser says it. */
 function fault(e) {
   player = null;
+  // (A song that runs a text of its own says itself which row it was.)
+  if (e?.row !== undefined) { page.postMessage({ fault: String(e.message), line: e.row }); return; }
   const line = String(e?.stack ?? "").split("\n").find((l) => l.includes(url))?.match(/:(\d+):\d+/)?.[1];
   page.postMessage({ fault: String(e?.message ?? e), line: line ? Number(line) : e?.fileName === url ? e.lineNumber : null });
 }
@@ -80,14 +80,8 @@ addEventListener("message", async ({ data, ports }) => {
   [page] = ports;
   try {
     alive();
-    // (Rules that somebody has changed are a file too: while that is read, what is wrong is on a line of it.)
-    if (data.rules) url = data.rules;
-    const rules = data.rules && (await import(url)).default;
-    url = data.url;
-    song = write((await import(url)).default, data.seed, { rules });
+    song = write((await import(url)).default, data.seed);
     alive();
-    // (Asked only for the song's own texts, it plays nothing.)
-    if (data.writes) { page.postMessage({ text: written(song), rules: ruled(song) }); return; }
     score = perform(song, RATE, { on: alive });
     page.onmessage = begin;
     page.postMessage({ score: view(score) });

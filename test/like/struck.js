@@ -28,7 +28,7 @@ async function commons(name, from, seconds, low) {
   const dir = join(fileURLToPath(new URL("../..", import.meta.url)), "refs", "commons"), file = join(dir, name), cut = join(dir, `${name}-${from}.wav`);
   // (It is asked once more, when it says; if it still refuses, that recording is left out.)
   for (let turn = 0; !existsSync(file); turn++) {
-    const answer = await fetch(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(name)}`, { headers: { "user-agent": "lantern (measures instruments)" } });
+    const answer = await fetch(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(name)}`, { headers: { "user-agent": "muzyka (measures instruments)" } });
     if (answer.ok) { mkdirSync(dir, { recursive: true }); writeFileSync(file, new Uint8Array(await answer.arrayBuffer())); break; }
     const wait = Number(answer.headers.get("retry-after") ?? 60);
     console.log(`${name}: ${answer.status}, asked to wait ${wait} s`);

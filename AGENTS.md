@@ -1,14 +1,17 @@
-# Working on lantern
+# Working on Muzyka
 
 Songs are JavaScript, played by JavaScript. **Every sound is mathematics**: no
 recording is ever in this repository or in a song. Recordings are only measured
 against (`test/like.js`; they are fetched into `refs/`, which is ignored).
-No runtime dependency, no build step, no framework, no WASM.
+The page's letters and buttons come from https://mogy.la/mogy.css, which lies in the
+repository of mogy.la; `style.css` gives them the colours of the song.
+No other runtime dependency, no build step, no framework, no WASM.
 
 ## How it hangs together
 
-- `music/` notation, phrases, songs, writers. `players/` instruments.
-  `engine/` renderer, worker, worklet. `studio/` the page. `songs/` one file each.
+- `songs/` the programs, a file a genre. `ghost/` what runs them and shows them: `kit.js` what a program finds, `song.js` from commits to a song,
+  `tokens.js` marks and colours, `commits.js` history and order, `timeline.js` the visitor's hand, `link.js` what he sends, `paper.js` the drawing, `app.js` the page.
+- `music/` phrases, songs, the desk. `players/` instruments. `engine/` renderer, worker, worklet. `studio/` the sandbox and the page's side of the sound.
 - The renderer works on blocks of 128 frames at 48 kHz, in a worker, seconds
   ahead of what is heard. A block may take long now and then; the mean may not.
 
@@ -50,12 +53,17 @@ What makes one good:
 
 Its laws are in `test/laws/FAMILY.test.js`: invariants, never frozen output.
 
-## A genre's rules
+## A song
 
-A genre that lets lines rewrite themselves shows by what: for each voice it asks for its rules
-once, `ownRules(rand, "tune", () => rulebook(rand.fork("rules"), RULES))` (`music/rules.js`), and
-hands what it gets to `grown`. That is all: the page then has a tab for them. Whoever rewrites
-by himself says what became of a line with `lived(rand, { rule, term, line })`.
+A program is JavaScript and nothing else, run as it stands: no notation in strings, no parser that decides what is heard. Its form is in README.md, its
+models are `voicemail` in `songs/trap.js` and `paper cuts` in `songs/breakcore.js`.
+
+- 15 to 30 commits, which tell a small story in a human voice, dry and short. Each is heard. Rows have 54 letters at most.
+- Motifs are functions whose inputs mean something one hears; several players share them, and most commits turn an input or a body.
+- A hook one can sing, a form of its own, and no two alike in tempo, key, kit and lead.
+- The loudest at -9 to -8.5 LUFS, verses 2 to 3 dB under it, before a drop -15 or less and a hole. One bass, not under 41 Hz. Nobody sings over midi 86.
+
+The laws ask what can be asked (`test/laws/programs.test.js`). Whether it is good is asked by ears. Nothing on the page is explained: at most one hint.
 
 ## Style
 
@@ -68,4 +76,4 @@ Nothing that computes runs on anybody's desk: no renders, fits, measurements,
 benchmarks or tests, by the owner's order. Locally: read, write, `node --check`.
 Everything else is a job of the Lab (`.github/workflows/lab.yml`), several to a
 batch, on your own branch; its output is in the log and in out/ as an artifact.
-CI (`.github/workflows/ci.yml`) runs the laws and a Firefox on every pull request.
+CI (`.github/workflows/ci.yml`) runs the laws, a Firefox and a telephone's screen on every pull request.

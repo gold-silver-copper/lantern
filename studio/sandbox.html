@@ -1,7 +1,8 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:">
 <script>
+// (Texts are run here by `new Function`, hence 'unsafe-eval': nothing is lost by it, for whole programs of strangers run here as it is, and nothing here reaches out.)
 // Songs are programs, and somebody else may have written one. They run here: a
 // frame with no origin of its own (sandbox="allow-scripts"), which may not
 // fetch anything, and in it a worker for each version, which can be ended.
@@ -28,12 +29,12 @@ const start = URL.createObjectURL(new Blob([`addEventListener("message", async (
 }, { once: true });`], { type: "text/javascript" }));
 
 /** A worker for a song; from then on it and the page speak through `port`. */
-function open({ id, name, code, seed, writes, rules }, port) {
+function open({ id, name, code, seed }, port) {
   try {
-    const url = link(`songs/${name}.js`, code);
+    const url = link(name, code);
     const worker = new Worker(start);
     workers.set(id, worker);
-    worker.postMessage({ engine: module("engine/worker.js"), url, seed, writes, rules: rules && link(`songs/${name}.rules.js`, rules) }, [port]);
+    worker.postMessage({ engine: module("engine/worker.js"), url, seed }, [port]);
   } catch (e) { port.postMessage({ fault: e.message }); }
 }
 

@@ -1,7 +1,9 @@
 // What has to be true of those who sing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Svf } from "../../players/dsp.js";
+import { notes } from "../../music/phrase.js";
+import { perform, song } from "../../music/song.js";
+import { Svf, filters, pass } from "../../players/dsp.js";
 import { SHAPES, choir, monks, pulses, saw, says, scream, shout, singer, talkbox, theremin, voice, witch } from "../../players/sung.js";
 import { iaccHi, partialSpread } from "../lab/ensemble.js";
 
@@ -290,6 +292,50 @@ test("whoever breathes or whispers keeps an even level over midi 48 to 76", () =
     for (let i = 1; i < dbs.length; i++) assert.ok(Math.abs(dbs[i] - dbs[i - 1]) <= 6, `${name}: jump ${(dbs[i] - dbs[i - 1]).toFixed(1)} dB into midi ${48 + 2 * i}`);
     assert.ok(Math.max(...dbs) - Math.min(...dbs) <= 8, `${name}: spread ${(Math.max(...dbs) - Math.min(...dbs)).toFixed(1)} dB`);
   }
+});
+
+test("nobody gets louder for being sent over his range: a cut voice is as loud on each vowel from midi 48 to 108, slid there or struck", () => {
+  // (An "ah" two octaves over A5 stood at -6 dB in a breakcore, where drums and bass had -13.)
+  const db = (x) => 20 * Math.log10(x + 1e-12), wrong = [];
+  for (const vowel of ["ah", "eh", "ee", "oh", "oo"]) {
+    const of = voice(vowel), gain = 10 ** ((of.level + of.trim) / 20);
+    const heard = (midi, more) => { const [L, R] = plays(of, [[0, 1, midi, more]], 1); return { level: db(Math.hypot(rms(L, 0.4, 0.95), rms(R, 0.4, 0.95))), peak: gain * Math.max(...L.map(Math.abs), ...R.map(Math.abs)) }; };
+    const all = Array.from({ length: 21 }, (_, i) => ({ midi: 48 + 3 * i, ...heard(48 + 3 * i) })), middle = all.map((x) => x.level).toSorted((a, b) => a - b)[10];
+    // (And one that is bent up out of its range: it is reckoned where it is, not where it began.)
+    all.push({ midi: "81 to 93", ...heard(81, { bend: 12 }) }, { midi: "96 at full strength", peak: heard(96, { vel: 1 }).peak, level: middle });
+    for (const { midi, level, peak } of all) if (!(Math.abs(level - middle) <= 6 && peak < 1)) wrong.push(`${vowel} ${midi}: ${(level - middle).toFixed(1)} dB, peak ${peak.toFixed(2)}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("who is asked for all his breath, or for hardly any, stays within some 4 dB of himself, and within 9.5 from the calmest of a line to its height", () => {
+  const steady = (all) => Object.fromEntries(Object.entries(all).map(([name, v]) => [name, { points: [v], from: 0, to: 1 }])), wrong = [];
+  for (const [name, of, midi] of [["voice", voice("eh"), 68], ["soprano", singer("soprano"), 72], ["treble", singer("treble"), 74], ["tenor", singer("tenor"), 60], ["witch", witch(), 64]]) {
+    /** (As an ear weighs it, EBU R 128: a pressed voice has less weight than a plain one and more edge, and is the louder.) */
+    const loud = (vel, how, leans) => { const [L, R] = plays(of, [[0, 1.6, midi, { vel, how: steady(how), ...(leans && { leans }) }]], 1.6).map((x) => { const y = Float64Array.from(x); pass(filters(RATE, ["shelf", 1682, 0.707, 4], ["high", 38.1, 0.5]), y, y.length); return y; }); return 20 * Math.log10(Math.hypot(rms(L, 0.5, 1.5), rms(R, 0.5, 1.5))); };
+    const plain = loud(0.6, {}), [less, more] = [-1, 1].map((force) => loud(0.6, { force }) - plain);
+    if (!(more > -0.5 && more < 4.5 && less < -0.5 && less > -5.5)) wrong.push(`${name}: ${less.toFixed(1)} dB with hardly any breath, ${more.toFixed(1)} with all of it`);
+    // (What a line that `sings` asks at its calmest and at its highest: play.js.)
+    const calm = loud(0.6 * 0.8, { force: -0.35, bright: -0.35, open: -0.3, air: 0.35 }, 0.8), high = loud(0.6 * 1.2, { force: 1, bright: 0.6, open: 0.6, air: -0.5 }, 1.2);
+    console.log(`# ${name}: hardly any breath ${less.toFixed(1)} dB, all of it ${more.toFixed(1)}; a line that sings, from calm to its height ${(high - calm).toFixed(1)}`);
+    if (!(high - calm > 1 && high - calm < 9.5)) wrong.push(`${name}, from calm to its height: ${(high - calm).toFixed(1)} dB`);
+  }
+  assert.deepEqual(wrong, []);
+  // (A song says how much of a note's strength was meant, and of a line that means nothing it says nothing.)
+  const told = (line) => perform(song({ players: { x: voice("eh") } }, function* () { yield { bars: 1, heat: 1, x: line }; })).events, line = notes`1:1 3:1 5:2`;
+  assert.ok(told(line.means("sings")).every((e) => Math.abs(e.vel / e.leans - 0.75) < 0.01) && told(line).every((e) => e.leans === undefined));
+});
+
+test("the same held note is as loud each time it is sung", () => {
+  // (No breath is as the last: within 4 dB.)
+  // (What may differ by more is what a song asks of it: `force`, and a line that means something.)
+  const wrong = [];
+  for (const vowel of ["ah", "eh", "ee", "oh", "oo"]) for (const midi of [61, 68, 73, 80]) {
+    const [L, R] = plays(voice(vowel), Array.from({ length: 10 }, (_, i) => [i * 1.6, 1.4, midi]), 16);
+    const all = Array.from({ length: 10 }, (_, i) => 20 * Math.log10(Math.hypot(rms(L, i * 1.6 + 0.3, i * 1.6 + 1.3), rms(R, i * 1.6 + 0.3, i * 1.6 + 1.3))));
+    if (Math.max(...all) - Math.min(...all) > 4) wrong.push(`${vowel} ${midi}: ${all.map((x) => x.toFixed(1)).join(" ")}`);
+  }
+  assert.deepEqual(wrong, []);
 });
 
 test("a choir spreads its partials and staggers note transitions across singers", () => {

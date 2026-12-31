@@ -2,7 +2,7 @@
 // longest that a worker has no word meanwhile, milliseconds for a second of playing, and how much sound is kept. (Four bars at 70 bpm: 13.7 s a tape.)
 import { Renderer } from "../../engine/render.js";
 import { notes, tape } from "../../music/phrase.js";
-import { cut } from "../../music/cut.js";
+import { cut } from "../cut.js";
 import { perform, song } from "../../music/song.js";
 import { cello, deck } from "../../players/index.js";
 

@@ -5,17 +5,15 @@ import { chords, join, notes, stack } from "../../music/phrase.js";
 import { BEATS } from "../../music/groove.js";
 import { MEANS, performed } from "../../music/play.js";
 import { random } from "../../music/random.js";
-import { perform, song, write } from "../../music/song.js";
+import { perform, song } from "../../music/song.js";
 import { asks } from "../../players/dsp.js";
 import * as PLAYERS from "../../players/index.js";
-import { SONGS } from "../../songs/index.js";
 
 const { violin } = PLAYERS, untaught = PLAYERS.player(() => ({ note() {}, run() {} }));
 
 /** One of each family that says what it can do. */
 const TAUGHT = Object.fromEntries(Object.entries(PLAYERS).filter(([name]) => !["player", "Poly"].includes(name)).map(([name, make]) => [name, name === "guitar" ? make("lead") : make()]).concat([["a riff's guitar", PLAYERS.guitar("black")]])
   .filter(([, { can }], i, all) => can && all.findIndex(([, other]) => other.can === can) === i));
-const GENRES = SONGS.map((x) => x.file);
 const one = (x, line, more = {}) => perform(song({ bpm: 120, players: { x } }, function* () { yield { bars: 2, x: line, ...more }; }));
 /** What goes from -1 to 1 and is nothing at nought. (A rate is in turns a beat, and a kind is one of some: they have laws of their own, in long.test.js.) */
 const gestures = ({ can }) => Object.keys(can).filter((name) => !["tone", "rate", "ratio", "into"].includes(name));
@@ -99,23 +97,6 @@ test("who performs keeps the notes, asks only for what can be done, and leaves a
   assert.ok(back.events.every((e) => [e.late, e.ends, e.vel].every(Number.isFinite)));
   const mine = line.how({ rock: [-1] }).means("aches"), { events } = performed(mine, { can: violin().can });
   assert.ok(events.every((e) => e.how.rock.points[0] === -1 && e.how.force));
-});
-
-test("there is no gesture that no song asks for, and no meaning that nobody means", async () => {
-  const asked = new Map(Object.keys(TAUGHT).map((name) => [name, new Set()])), meant = new Set();
-  for (const genre of GENRES) {
-    const { default: exported } = await import(`../../songs/${genre}.js`);
-    for (let n = 1; n <= 60; n++) {
-      const made = write(exported, `${genre}/${n}`);
-      for (const scene of made.form({ rand: random("x") })) for (const line of Object.values(scene)) for (const e of line?.events ?? []) if (e.means || e.chord) meant.add(e.means ?? "breathes");
-      const { events, players } = perform(made);
-      for (const e of events) for (const [name, { can }] of Object.entries(TAUGHT)) if (made.players[players[e.p]].can === can) for (const g of Object.keys(e.how ?? {})) if (e.how[g].points.some((p) => Math.abs(p) > 0.3)) asked.get(name).add(g);
-    }
-  }
-  // (All of them told at once.)
-  const never = Object.entries(TAUGHT).map(([name, x]) => [name, gestures(x).filter((g) => !asked.get(name).has(g))]).filter(([, all]) => all.length);
-  assert.deepEqual(Object.fromEntries(never), {}, never.map(([name, all]) => `${name}: ${all.join(", ")}`).join("; "));
-  assert.deepEqual([...meant].sort(), Object.keys({ ...MEANS, ...BEATS }).sort());
 });
 
 test("a note that a rule has pressed to nothing is not played, and hurts nobody", () => {

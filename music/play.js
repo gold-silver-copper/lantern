@@ -53,12 +53,6 @@ export const MEANS = {
   tells: { loud: [0.95, 1.15], open: [-0.8, 0.9, "falls"], grit: [0, 1, "falls"], turn: [-1, 0.8, "falls"] },
 };
 
-/** A scene of so many beats where `who` turns a knob of his own from place to place over all of it; a lid of the desk's on him is not needed then. */
-export function turning(scene, who, knob, points, beats) {
-  const { [who]: lid, ...sweep } = scene.sweep ?? {};
-  return { ...scene, [who]: scene[who].loop(beats).how({ [knob]: points }), sweep: Object.keys(sweep).length ? sweep : undefined };
-}
-
 /** Who somebody is, for the length of a song: how much he makes of things, of time and of colour, and of how many breaths he lets go in one. */
 export const temper = (rand) => ({ much: rand.between(0.7, 1.3), time: rand.between(0.4, 1.5), colour: rand.between(0.5, 1.3), saves: rand.pick(2, 3, 3, 4) });
 /** Seconds that a line may lie behind a drummer: more is no feeling, but late. */
@@ -119,13 +113,15 @@ export function performed(line, { can = {}, over = null, beat = 0.5, who = NOBOD
       const how = Object.fromEntries(Object.entries(gestures).filter(([name]) => name in can)
         .map(([name, [calm, tensest, goes]]) => [name, { points: GOES[goes](beat * e.dur).map((x) => (whispers && name !== "rock" ? calm * (name === "pitch" ? 0 : 1.6) : calm + (tensest - calm) * x * w)).map((x) => Math.max(-1, Math.min(1, x * who.much * (name === "bright" || name === "grit" ? who.colour : 1)))), from: 0, to: 1 }]));
       const time = !still && { late: late[i], ends: touches ? late[i + 1] : 0, clips: slide || e.slide || i === peak ? 1 : e.dur <= 1 / 2 ? clips : next ? 0.5 + clips / 2 : 0.92 };
-      played.set(e, { ...e, ...time, vel: Math.min(1, e.vel * (whispers ? soft * 0.85 : soft + (hard - soft) * Math.max(w, 0.45 * tense[i]))), ...(slide && { slide }), how: { ...how, ...e.how } });
+      // (`leans`: how many times as hard as it is written, for who has other ways to mean it.)
+      const vel = Math.min(1, e.vel * (whispers ? soft * 0.85 : soft + (hard - soft) * Math.max(w, 0.45 * tense[i])));
+      played.set(e, { ...e, ...time, vel, leans: vel / (e.vel || 1), ...(slide && { slide }), how: { ...how, ...e.how } });
     });
   }
   for (const e of said) {
     if (played.has(e)) continue;
-    const leader = leads.get(String(e.at)), { late = 0, ends = 0, clips = 1, how, vel, slide } = played.get(leader);
-    played.set(e, flat ? e : { ...e, late, ends: e.dur.is(leader.dur) ? ends : 0, clips, vel: (e.vel * vel) / (leader.vel || 1), how: { ...how, ...e.how }, ...(slide && { slide }) });
+    const leader = leads.get(String(e.at)), { late = 0, ends = 0, clips = 1, how, vel, slide, leans } = played.get(leader);
+    played.set(e, flat ? e : { ...e, late, ends: e.dur.is(leader.dur) ? ends : 0, clips, vel: (e.vel * vel) / (leader.vel || 1), leans, how: { ...how, ...e.how }, ...(slide && { slide }) });
   }
   return new Phrase(line.events.map((e) => played.get(e) ?? e), line.len);
 }

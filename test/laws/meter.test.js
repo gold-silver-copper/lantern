@@ -3,13 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, hits, inBars, join, notes, rest, song, through } from "../../music/index.js";
 import { perform } from "../../music/song.js";
-import { written } from "../../music/written.js";
 import { barOf } from "../../engine/bars.js";
 import { view } from "../../engine/view.js";
 import { Clock } from "../../players/dsp.js";
-import { page } from "../../studio/page.js";
 import { cello, drums, epiano, violin, wobble } from "../../players/index.js";
-import { differ, read } from "../written.js";
 
 const seven = inBars(7 / 2), five = inBars(5), BEAT = 24000;
 const way = seven.chords`i | VI:2 iv:3/2`;
@@ -52,23 +49,10 @@ test("a hand on the hats leans on the beats of its own bars", () => {
   for (const odd of [0, 1]) assert.ok(mean((k, bar) => bar % 2 === odd && k % 2 === 0) > mean((k, bar) => bar % 2 === odd && k % 2 === 1) + 0.02, `bars ${odd}`);
 });
 
-test("a page shows the bars a section has, and finds the bar a frame is in", () => {
-  const score = view(perform(made)), text = (i) => page(score, i).lines.map((line) => line.map((x) => x.text).join("")).join("\n");
-  assert.match(text(1), /bars: 4, meter: 7 \/ 2, heat/);
-  assert.match(text(2), /bars: 2, meter: 5, heat/);
-  assert.doesNotMatch(text(0), /meter/);
+test("a page is told the bars a section has, and finds the bar a frame is in", () => {
+  const score = view(perform(made));
+  assert.deepEqual(score.sections.map((x) => [x.bar, x.bars, x.meter]), [[0, 2, undefined], [2, 4, 7 / 2], [6, 2, 5], [8, 1, undefined]]);
   assert.equal(barOf(score.at, score.at[3] + 1.75 * BEAT), 3.5);
-});
-
-test("written out and read again it is the same song, in its own bars", async () => {
-  const text = written(made);
-  assert.match(text, /meter: 7 \/ 2/);
-  assert.match(text, /const \{[^}]*notes: notes7_2[^}]*\} = inBars\(7 \/ 2\);/);
-  assert.equal(differ(perform(made), perform(await read(text))), "", text);
-  const all = song({ meter: 7 / 2, players: { x: epiano() } }, function* () { yield { bars: 4, over: way, x: way.arp(1 / 2) }; yield { bars: 2, meter: 4, x: chords`i | iv v` }; });
-  const other = written(all);
-  assert.match(other, /meter: 7 \/ 2/);
-  assert.equal(differ(perform(all), perform(await read(other))), "", other);
 });
 
 /** Three bars of four, then of seven halves, then of four again, and `x` in each: a line for all of them, or what is made for the beats from one to another. */
@@ -79,45 +63,6 @@ const cut = (x, player = violin(), meters = [undefined, 7 / 2, undefined]) => so
     at += bars * (meter ?? 4);
     yield { name: `${meter ?? 4}`, bars, ...(meter && { meter }), heat: [0.5, 1, 0.7][i], x: typeof x === "function" ? x(from, at) : x, d: hits({ kick: "X---" }) };
   }
-});
-
-test("a long curve through sections whose metre changes is written down as one line, and read again it is the same", async () => {
-  // (46 beats; the notes lie over both borders, at 12 and at 26.)
-  const line = notes`1:13 3:9 5:24`.curve({ bright: [-0.9, -0.5, 0.1, 0.6, -0.3] }).how({ force: [0, 1, -0.2] });
-  for (const meters of [[undefined, 7 / 2, undefined], [7 / 2, undefined, 5]]) {
-    const made = cut(through(line), violin(), meters), score = perform(made), text = written(made);
-    const held = score.events.filter((e) => score.players[e.p] === "x");
-    assert.equal(held.length, meters[0] ? 4 : 3, "no border strikes it again");
-    assert.ok(held.filter((e) => e.through).length >= 2 && score.sections.some((x) => x.meter === 7 / 2));
-    assert.equal(differ(score, perform(await read(text))), "", text);
-    assert.equal(text.match(/through\(/g).length, 1, text);
-    assert.equal(text.match(/curve\(/g).length, 1, text);
-  }
-  // A mouth's rate and what it turns into, as a wub has them; and over a line that goes round where nobody counts.
-  const wub = through(notes`1:19~ 4:12 -:3`.how({ rate: [4, 1 / 16, 3], glide: [0, -5, 0] }).curve({ open: [-0.5, 0.8, 0] })), made = cut(wub, wobble("deep"));
-  assert.equal(differ(perform(made), perform(await read(written(made)))), "", written(made));
-});
-
-test("and so is a curve of which each section has its own piece, cut where its bars are of another length", async () => {
-  const tune = notes`1:3/2 3:1/2 5:2 4:3/4 3:1/4 2:3 1:4 -:1`.loop(46), drawn = tune.curve({ bright: [-0.9, 0.1, 0.6, -0.3] }).how({ rock: [-0.5, 1] });
-  // (One curve within another too: every thirteen beats somebody breathes.)
-  const within = join(...[0, 13, 26, 39].map((at) => tune.slice(at, Math.min(46, at + 13)).curve({ force: [0.8, -0.4, 0.5] }))).lasting(46).how({ rock: [-0.5, 1] });
-  for (const line of [drawn, within]) for (const meters of [[undefined, 7 / 2, undefined], [7 / 2, 5, 3]]) {
-    const made = cut((from, to) => line.slice(from, to), violin(), meters), text = written(made);
-    assert.equal(differ(perform(made), perform(await read(text))), "", text);
-    // (A breath within is told whole, from its own beginning, and may be told in fours wherever it is cut.)
-    if (line === drawn) assert.match(text, /notes7_2/, text);
-  }
-});
-
-test("a line runs through bars of any length, and a hand that does leans on the beats of each", async () => {
-  const x = through(notes`1:6`), d = through(hits({ hat: "x-" })), run = song({ bpm: 120, players: { x: epiano(), d: drums() } }, function* () { yield { bars: 1, x, d }; yield { bars: 2, meter: 7 / 2, x, d }; yield { bars: 1, x, d }; });
-  const s = perform(run, 48000, { still: true }), f = (who) => s.events.filter((e) => s.players[e.p] === who);
-  assert.deepEqual(f("x").map((e) => [e.f / BEAT, e.n / BEAT]), [[0, 6], [6, 6], [12, 3]]);
-  const vel = new Map(f("d").map((e) => [e.f / BEAT, e.vel]));
-  // (The second bar of seven begins at seven and a half: there it is the first beat, and at eight it is half of one.)
-  assert.ok(vel.get(7.5) > vel.get(8) + 0.05 && vel.get(4) > vel.get(4.5) + 0.05);
-  assert.equal(differ(s, perform(await read(written(run)), 48000, { still: true })), "", written(run));
 });
 
 test("bars there cannot be are refused, by the section that has them", () => {

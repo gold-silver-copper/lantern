@@ -3,13 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chords, hits, notes, rest, song, through } from "../../music/index.js";
 import { perform } from "../../music/song.js";
-import { written } from "../../music/written.js";
 import { Renderer } from "../../engine/render.js";
 import { view } from "../../engine/view.js";
-import { page } from "../../studio/page.js";
 import { drums, organ, wobble } from "../../players/index.js";
 import { asks } from "../../players/dsp.js";
-import { differ, read } from "../written.js";
 
 const RATE = 48000, BEAT = RATE / 2;
 const of = (players, sections, more = {}) => song({ bpm: 120, key: "e minor", players, seed: 5, ...more }, function* () { yield* sections; });
@@ -122,17 +119,10 @@ test("one kind turns into others, and at each it is that kind", () => {
   for (const bad of [{ rate: [0] }, { rate: [13] }, { glide: [-30] }, { into: [1] }]) assert.throws(() => say(wobble("deep", strip), bad), /a wobble's/);
 });
 
-test("it is lit as long as it sounds, on every page it is held into", () => {
+test("it is lit as long as it sounds, from each section on that it is held into", () => {
   const score = view(perform(long()));
-  for (const i of [0, 1, 2]) assert.match(page(score, i).lines.map((l) => l.map((x) => x.text).join("")).join("\n"), /1:80/, `page ${i + 1}`);
+  assert.deepEqual(score.lit.map(([f]) => f), [0, 8, 13].map((bar) => score.at[bar]));
   const end = score.at.at(-1);
   for (const [f, n] of score.lit) assert.ok(Math.abs(f + n - end) < 2);
 });
 
-test("written out and read again it is the same song, and runs on", async () => {
-  const low = breath(), d = through(hits({ kick: "X----", rim: "--x--" })), over = through(chords`i | iv | v`);
-  const made = of({ low: wobble("deep", { into: "yoi" }), x: organ("flute"), d: drums() }, [{ bars: 8, low, over, x: over }, { bars: 5, low, d, over, heat: 1 }, { bars: 1 }, { bars: 7, low, d, x: rest(4) }]);
-  const text = written(made);
-  assert.match(text, /const low = through\(notes`1:80`/);
-  assert.equal(differ(perform(made), perform(await read(text))), "", text);
-});

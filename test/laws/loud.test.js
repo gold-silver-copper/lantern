@@ -1,7 +1,10 @@
 // The dearest law there is, on all cores.
 import { test } from "node:test";
-import { SONGS } from "../../songs/index.js";
 import { spread } from "../cores.js";
+import { WRITTEN, genre } from "../songs.js";
 
-test("songs are sound, loud enough and not too loud, and every section is heard", () =>
-  spread(new URL("./loud.js", import.meta.url), SONGS.flatMap(({ file }) => [1, 2, 3, 4].map((n) => [file, n]))));
+test("every program plays to its end, no sample over one, loud where it is loudest and softer elsewhere", async () => {
+  const all = [];
+  for (const file of WRITTEN) for (let n = 1; n <= (await genre(file)).many; n++) all.push([file, n]);
+  await spread(new URL("./loud.js", import.meta.url), all);
+});

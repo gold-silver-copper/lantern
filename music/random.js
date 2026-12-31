@@ -17,8 +17,8 @@ export function mark(text) {
   return (4294967296 * (b & 2097151) + (a >>> 0)).toString(36);
 }
 
-/** `rand()` is 0..1; the rest are drawn from it. `seed` is what it was made of. `book` is what a song is written down in while it is thought of (`notebook` in rules.js): every fork has it too. */
-export function random(seed, book = null) {
+/** `rand()` is 0..1; the rest are drawn from it. `seed` is what it was made of. */
+export function random(seed) {
   const name = String(seed);
   let a = hash(name);
   const rand = () => {
@@ -43,10 +43,7 @@ export function random(seed, book = null) {
     return out;
   };
   /** Chance of its own: what is drawn there moves nothing here. */
-  rand.fork = (what) => random(`${name}/${what}`, book);
-  rand.book = book;
+  rand.fork = (what) => random(`${name}/${what}`);
   rand.seed = name;
   return rand;
 }
-
-export const turns = (n) => { const r = Math.floor((n - 1) / 12), q = Math.floor(r / 3); return { beat: r % 3, way: (r + q) % 3, voice: (r + 2 * q) % 3 }; };

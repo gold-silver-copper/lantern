@@ -11,11 +11,11 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png" };
-const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|(music|players|engine|studio|songs)\/[\w./-]+)$/;
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png" };
+const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|(music|players|engine|studio|apps|ghost|songs)\/[\w./-]+)$/;
 
 async function answer(request, response) {
-  const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "") || "index.html";
+  const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "").replace(/(^|\/)$/, "$1index.html");
   try {
     if (!OPEN.test(path) || path.includes("..")) throw new Error("not here");
     const body = await readFile(join(here, path));
@@ -29,7 +29,7 @@ export function serve(port = 8080, lan = false) {
   const at = join(here, ".cert");
   if (!existsSync(join(at, "cert.pem"))) {
     mkdirSync(at, { recursive: true });
-    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "90", "-subj", "/CN=lantern", "-keyout", join(at, "key.pem"), "-out", join(at, "cert.pem")], { stdio: "ignore" });
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "90", "-subj", "/CN=muzyka", "-keyout", join(at, "key.pem"), "-out", join(at, "cert.pem")], { stdio: "ignore" });
   }
   const own = { key: readFileSync(join(at, "key.pem")), cert: readFileSync(join(at, "cert.pem")) };
   return new Promise((done) => { const s = secure(own, answer).listen(port, "0.0.0.0", () => done(s)); });
