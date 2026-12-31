@@ -68,7 +68,7 @@ function flood() {
     kick: "X---x---X---x--- X---x---X-----xx",
     clap: "--------X-------",
     open: "--o---x---o---x-",
-    hat: "x---o---x---o--- x-o-x---x---2-3-",
+    hat: "X---x---X---x--- X-x-x---X---2-3-",
   });
 }
 function earth() {
@@ -86,7 +86,7 @@ function reply() {
 function shadow(hook) {
   const breath = witch({ voiced: 0.82, vowel: "a", octave: 5 });
   const print = tape(hook(), breath, { worn: 0.83, room: 0.53 });
-  return print.pitch(-12).fast(0.5).crush(4);
+  return print.pitch(-12).fast(0.5).crush(3);
 }
 
 export default function witchHouse(rand) {
@@ -113,15 +113,15 @@ export default function witchHouse(rand) {
       wall: over, sweep: { wall: [0.12, 0.47] } };
   }
   function verse(hook, again) {
-    return { name: "verse", bars: 8, heat: 0.77,
-      beat: step(), floor: bass(), ghost: tapeLoop,
-      tune: join(rest(16), hook().octave(-1)),
+    return { name: "verse", bars: 8, heat: 0.66,
+      beat: step().loud(0.74), floor: bass().loud(0.7), ghost: tapeLoop.loud(0.7),
+      tune: join(rest(16), hook().octave(-1).loud(0.8)),
       smoke: again ? reply() : rest(4), gap: 0.5 };
   }
   function pre() {
-    return { name: "pre", bars: 4, heat: 0.58,
-      saints: reply(), wall: chords`iv | VI | VII | v`,
-      beat: step().loop(12).lasting(16), ghost: tapeLoop,
+    return { name: "pre", bars: 4, heat: 0.46,
+      saints: reply().loud(0.84), wall: chords`iv | VI | VII | v`.loud(0.56),
+      beat: step().without("kick").loop(12).lasting(16), ghost: tapeLoop.loud(0.66),
       sweep: { wall: [0.16, 0.48, 1, 0.12] }, gap: 1 };
   }
   function chorus(hook, last) {
