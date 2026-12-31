@@ -76,6 +76,13 @@ test("a cut begins where it begins, and not at the eighth beside it: out of a ta
   }
 });
 
+test("a cut whose last roll goes down leaves its quote where it is", async () => {
+  // (Two of 24 breakcores had a text that was no program.)
+  const loop = tape(hits({ kick: "X---x-x-", snare: "--x---x-" }).loop(8), "break"), ends = "ab cd ef gh4\\", text = await again(one({ d: cut(loop, ends), x: notes`1:4` }));
+  assert.ok(text.includes("h4\\ `"), text);
+  await again(one({ d: cut(loop, `${ends} | ${ends}`), e: cut(loop, `ab4\\ ${ends.slice(6)} ab`) }, { d: drums(), e: drums("studio") }));
+});
+
 test("a line with a curve that was turned round can be written, whole, going round, cut, and beside the one it was", async () => {
   const sky = notes`5:13 3:7 7:11 -:3 1:10`.curve({ bright: [-0.6, 0.3, -0.4], force: [-0.45, 0.15, -0.45] }), back = sky.reverse(), say = (x) => again(one({ bars: Math.ceil(x.len / 4), x }, { x: violin() }));
   assert.ok((await say(back)).includes(".reverse()"));
