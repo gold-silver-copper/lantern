@@ -49,8 +49,8 @@ const dad = voice("oh", { octave: 3 })
     { bars: 2, why: "one kept going", change: [["rows.filter(t => 0.9 - 0.7 * t)", "rows.stop()"], ["pear(), fall()", "pear(8), pear(5)"]] },
     { bars: 4, why: "the county sent a man", change: [["strings(\"cello\")", "strings(\"cello\").level(1)"], ["straw.stop()", "fruit.stop()"], ["pear(5, 3)", "pear()"]] },
     { bars: 4, why: "he wanted a figure", change: [["dad.stop()", ""], ["pear(), fall()", "pear(5, 3), fall(5, 4, 2)"]] },
-    { bars: 2, why: "mum gave him one", change: [["fruit.stop()", "fruit.stop()\nstraw.stop()"], ["[rest, 4], [3, 2], [1, 2]", "[1, 5], [rest, 3]"]], add: "hush(3)" },
-    { bars: 4, why: "six acres", drop: true, change: [["fruit.level(0)", ""], ["fruit.stop()\nstraw.stop()\nbeat.stop()\nroot.stop()\nrows.stop()", "dad.stop()\nstraw.stop()"], ["hush(3)", ""], ["heat = 0.42", "heat = 1"], ["[from, 2], [via, 2]", "[from, 3], [via, 1]"], ["pear(8), pear(5)", "pear(), fall(8, 5, 4)"]] },
+    { bars: 2, why: "mum gave him one", change: [["fruit.stop()", "fruit.stop()\nstraw.stop()"], ["[rest, 4], [3, 2], [1, 2]", "[1, 5], [rest, 3]"]], add: "dad.level(-16)\nhush(5)" },
+    { bars: 4, why: "six acres", drop: true, change: [["fruit.level(0)", ""], ["fruit.stop()\nstraw.stop()\nbeat.stop()\nroot.stop()\nrows.stop()", "dad.stop()\nstraw.stop()"], ["dad.level(-16)\nhush(5)", ""], ["heat = 0.42", "heat = 1"], ["[from, 2], [via, 2]", "[from, 3], [via, 1]"], ["pear(8), pear(5)", "pear(), fall(8, 5, 4)"]] },
     { bars: 4, why: "a shed", change: [["straw.stop()", ""], ["[2, 2], [2, 2, hard]", "[2, 3], [5, 1, slide]"]] },
     { bars: 4, why: "two hundred trees", change: [["sparks(2)", "sparks(2, 8)"], ["pear(), fall(8", "pear(8), fall(8"], ["supersaw()", "supersaw({ detune: 0.85 })"]] },
     { bars: 4, why: "one good suit", change: [["heat = 1", "heat = 0.4"], ["dad.stop()", "root.stop()\nbeat.stop()\nrows.stop()"], ["[[1, 5], [rest, 3]],\n        [[rest, 4], [4, 2], [2, 2]]", "pear(), fall()"]] },
@@ -102,8 +102,8 @@ const deep = reese({ drive: 2.2, open: 380 })
     { bars: 2, why: "he bent down", change: [["face(), lake()", "face(5, 1)"], ["bpm = 92", "bpm = 84"]] },
     { bars: 2, why: "so i bent down", change: [["sky.stop()", ""], ["face(10, 5), lake(9, 7)", "face(5, 1)"], ["bpm = 84", "bpm = 76"]] },
     { bars: 4, why: "we stayed that way", change: [["face(5, 1))\n  .means", "face(), lake(5, 3))\n  .echo(-7)\n  .means"]], add: "him.stop()" },
-    { bars: 2, why: "until i saw his hand", change: [["him.stop()", "sky.stop()"], ["face(5, 1)", "lake(7, 2)"], ["bpm = 76", "bpm = 92"]], add: "hush(2)" },
-    { bars: 4, why: "he threw it back", drop: true, change: [["him.level(1)", ""], ["oar.stop()\ndeep.stop()\nrings.stop()\nrain.stop()", ""], ["sky.stop()\nhush(2)", ""], ["  .echo(-7)", ""], ["face(), lake(5, 3)", "lake(), face()"], ["lake(7, 2)", "lake(5, 2), face(5, 1)"], ["[top, 2], [7, 1], [5, 1]", "[5, 1], [7, 1], [top, 2]"], ["1, 3, 1, 5", "1, 5, 1, 3"], ["[1, 3], [5, 1], [3, 4], [1, 4], [5, 4]", "[1, 4], [5, 4], [1, 4], [3, 4]"], ["heat = 0.39", "heat = 1"]] },
+    { bars: 2, why: "until i saw his hand", change: [["him.level(1)", "him.level(-18)"], ["him.stop()", "sky.stop()"], ["face(5, 1)", "lake(7, 2)"], ["bpm = 76", "bpm = 92"]], add: "hush(5)" },
+    { bars: 4, why: "he threw it back", drop: true, change: [["him.level(-18)", ""], ["oar.stop()\ndeep.stop()\nrings.stop()\nrain.stop()", ""], ["sky.stop()\nhush(5)", ""], ["  .echo(-7)", ""], ["face(), lake(5, 3)", "lake(), face()"], ["lake(7, 2)", "lake(5, 2), face(5, 1)"], ["[top, 2], [7, 1], [5, 1]", "[5, 1], [7, 1], [top, 2]"], ["1, 3, 1, 5", "1, 5, 1, 3"], ["[1, 3], [5, 1], [3, 4], [1, 4], [5, 4]", "[1, 4], [5, 4], [1, 4], [3, 4]"], ["heat = 0.39", "heat = 1"]] },
     { bars: 4, why: "i heard it hit", change: [["lake(), face()", "lake(9, 5), face()"], ["(n, bar) => n === 8 && (bar % 2 ? 0.6 : 1)", "[8, 24, 26]"]] },
     { bars: 4, why: "i saw him stand", change: [["lake(5, 2), face(5, 1)", "lake(), face(10, 8)"], ["n % 4 === 2 ? roll(3) : n % 4 === 0", "n % 4 === 2"]] },
     { bars: 4, why: "i watched him walk away", change: [["heat = 1", "heat = 0.4"]], add: "deep.stop()\noar.stop()\nrings.stop()\nrain.stop()\nsky.stop()\nhim.level(t => 1 - 7 * t)" },
@@ -264,7 +264,7 @@ chain.hat(spokes())` },
   .play(ask(8, 6), ask(7, 5))
 boy.stop()` },
     { bars: 2, why: "they went home pleased", change: [["ask(8, 6), ask(7, 5)", "ask(2)"], ["heat = 0.54", "heat = 0.38"]], add: "iron.stop()\nchain.stop()\nhush(2)" },
-    { bars: 4, why: "i rang the bell", drop: true, change: [["boy.stop()\niron.stop()\nchain.stop()\nhush(2)", ""], ["  .level(-7)", ""], ["  .level(-6)", ""], [".play(ask(2))", ".play(ask(6, 5), ask(2))"], ["heat = 0.38", "heat = 1"]], add: `const bank = supersaw()
+    { bars: 4, why: "i rang the bell", drop: true, change: [["boy.stop()\niron.stop()\nchain.stop()\nhush(2)", ""], ["  .level(-7)", "  .level(-2.5)"], ["  .level(-6)", "  .level(-1.5)"], [".play(ask(2))", ".play(ask(6, 5), ask(2))"], ["heat = 0.38", "heat = 1"]], add: `const bank = supersaw({ level: -7.5 })
   .play([1, -1, 1, 0].map(n => chord(n)))` },
     { bars: 4, why: "once for the bridge", change: [["tow(6), tow(2)", "tow(), tow(5)"], ["0, 5, 16", "0, 5, 11, 16"]] },
     { bars: 4, why: "twice for the bend", change: [["ask(6, 5), ask(2))\n  .means", "ask(8, 6), ask(7, 5))\n  .means"], ["spokes()", "spokes(6)"], [".play(ask(6, 5), ask(2))", ".play(ask(6, 5).map(([n, b]) => [n, b / 2]))"]] },
@@ -308,19 +308,19 @@ const ink = piano({ worn: 0.8, octave: 4 })
     { bars: 2, why: "sorry about the handwriting", change: [["dear()", "dear(), dear(2, rest)"]], add: "ink.echo(-9)" },
     { bars: 4, why: "i'm on the bus", change: [["dear(2, rest)", "dear(2, 1)"]], add: `const stamp = drums("wide")
   .rim([0, 6, 10])
-const fold = drums("tight")
+const fold = drums("tight", { level: -3 })
   .hat([2, 6, 10, 14, 18, 22, 26, 28])` },
     { bars: 4, why: "you don't know me", change: [["dear()", "dear(5)"], ["heat = 0.44", "heat = 0.57"]], add: `stamp.kick([0, 10, 12, 16]).clap([8]).level(-6)
 const post = reese({ open: 410, drive: 3 })
   .play([[1, 5/2], [rest, 1/2], [1, 1], [4, 4]],
         [[1, 3], [3, 1], [2, 3], [0, 1]])
   .level(-9)` },
-    { bars: 4, why: "i had your room in june", change: [["dear(5)", "dear()"]], add: `const june = voice("oo", { octave: 4 })
+    { bars: 4, why: "i had your room in june", change: [["dear(5)", "dear()"]], add: `const june = voice("ah", { octave: 4 })
   .play([[5, 4], [6, 4], [5, 4], [7, 4]])` },
     { bars: 4, why: "there's a bit of me still there", change: [["[2, 3], [0, 1]", "[2, 2], [rest, 2]"]], add: "ink.stop()" },
     { bars: 2, why: "between the bed", change: [["[[5, 4], [6, 4], [5, 4], [7, 4]]", "dear(6, 5), dear(2, 0)"], ["heat = 0.57", "heat = 0.4"]], add: "post.stop()\nstamp.stop()" },
     { bars: 2, why: "and the wall", add: "fold.stop()\nhush(3)" },
-    { bars: 4, why: "don't pull", drop: true, change: [["ink.stop()\npost.stop()\nstamp.stop()\nfold.stop()\nhush(3)", ""], ["heat = 0.4", "heat = 1"], ["dear(6, 5), dear(2, 0)", "dear(), dear(2, rest)"], [".level(-6)", ""], ["  .level(-9)", ""]], add: `const glue = supersaw()
+    { bars: 4, why: "don't pull", drop: true, change: [["ink.stop()\npost.stop()\nstamp.stop()\nfold.stop()\nhush(3)", ""], ["heat = 0.4", "heat = 1"], ["dear(6, 5), dear(2, 0)", "dear(), dear(2, rest)"], [".level(-6)", ""], ["  .level(-9)", ""]], add: `const glue = supersaw({ open: 5900, level: -7 })
   .play([1, 4, 1, -2].map(n => chord(n)))` },
     { bars: 4, why: "it goes all the way down", change: [["const ink =", `const yours = (high = 5, low = 0) =>
   [[high, 3/2], [6, 1/2], [5, 2],
@@ -335,13 +335,126 @@ const ink =`], ["dear(2, 1)", "yours()"], ["0, 10, 12, 16", "0, 6, 10, 12, 16, 2
     { bars: 1, why: "just a crack", change: [["glue.filter(t => 0.2 + t / 2)", "glue.stop()"]], add: "fold.stop()\nhush(2)" },
     { bars: 4, why: "that's my stop", drop: true, change: [["glue.stop()\npost.stop()\nstamp.stop()\njune.stop()\nfold.stop()\nhush(2)", ""], ["[[5, 7], [rest, 1]]", "dear(), dear(2, rest)"], ["[1, 2], [end, 3]", "[5, 2], [end, 3]"], ["heat = 0.42", "heat = 1"]] },
     { bars: 4, why: "yours", change: [["octave: 3", "worn: 0.8, octave: 5"], ["open: 410", "open: 820"]] },
-    { bars: 4, why: "yours", change: [["voice(\"oo\", { octave: 4 })\n  .play(dear(), dear(2, rest))", "voice(\"oo\", { octave: 4 })\n  .play(dear(), yours())"]], add: "ink.stop()" },
+    { bars: 4, why: "yours", change: [["voice(\"ah\", { octave: 4 })\n  .play(dear(), dear(2, rest))", "voice(\"ah\", { octave: 4 })\n  .play(dear(), yours())"]], add: "ink.stop()" },
     { bars: 2, why: "sorry. the pen's gone through", change: [["heat = 1", "heat = 0.4"], ["n > 12 ? roll(3) : n % 2 === 0", "n % 8 === 0"]], add: "post.stop()\nstamp.stop()\nglue.stop()\njune.stop()" },
     { bars: 2, why: "dear occupant", change: [["ink.stop()", "fold.stop()"], ["dear(), dear(2, rest)", "dear()"], ["[5, 2], [end, 3]", "[1, 2], [end, 3]"], ["octave: 5", "octave: 4"]] },
   ],
 };
 
-export default genre("witch house", [ORCHARD, MIRROR, MILE, CHINA, RIVER, LETTER], {
+const RENT = {
+  title: "the house lets itself",
+  code: `
+// the house lets itself
+const bpm = 118
+const key = "f dorian"
+const heat = 0.43
+const hall = room({ seconds: 5.3, dark: 0.56 })
+const delay = echo({ beats: 1, again: 0.52 })
+
+const view = (door = 1, room = 6) =>
+  [[door, 3], [5, 1], [room, 3], [5, 1]]
+const rent = (due = 7) =>
+  [[3, 3], [5, 1], [due, 2], [5, 2]]
+const keys = tonewheels({ octave: 4 })
+  .play(view(), rent())
+`,
+  commits: [
+    { bars: 4, why: "one bed. no pets" },
+    { bars: 4, why: "a little light in the afternoon", change: [["view()", "view(3, 8)"]], add: `const taps = drums("tight")
+  .hat([0, 4, 10, 12, 16, 20, 26, 28, 30])` },
+    { bars: 4, why: "a little girl on the stairs", change: [["heat = 0.43", "heat = 0.55"]], add: `const tenant = theremin({ octave: 4 })
+  .play(view(), rent(5))
+const step = drums("dusty")
+  .kick([0, 7, 12, 16, 24, 26])
+  .level(-6)` },
+    { bars: 4, why: "not included, i was told", change: [["view(3, 8), rent()", "view(), rent(4)"]], add: `step.clap([8, 24, 29])
+const cellar = reese({ open: 540, drive: 3.2 })
+  .play([[1, 7/2], [2, 1/2], [4, 4]],
+        [[3, 2], [rest, 1], [3, 1], [2, 4]])
+  .level(-9)
+tenant.stop()` },
+    { bars: 2, why: "i signed", change: [["heat = 0.55", "heat = 0.4"], ["[0, 4, 10, 12, 16, 20, 26, 28, 30]", "n => n > 11 ? roll(3) : n % 2 === 0"]], add: "cellar.stop()\nstep.stop()\nkeys.stop()\nhush(2)" },
+    { bars: 4, why: "she moved in anyway", drop: true, change: [["tenant.stop()\ncellar.stop()\nstep.stop()\nkeys.stop()\nhush(2)", ""], ["heat = 0.4", "heat = 1"], ["  .level(-6)", ""], ["  .level(-9)", ""], ["rent(4)", "rent()"]], add: `const roof = supersaw()
+  .play([1, 4, 3, 0].map(n => chord(n)))` },
+    { bars: 4, why: "first her books", change: [["view(), rent(5)", "view(5, 8), rent(9)"], ["n > 11 ? roll(3) : n % 2 === 0", "n % 8 % 3 === 0"]] },
+    { bars: 4, why: "then her mother", change: [["16, 24, 26", "16, 20, 24, 26"]], add: `const mother = voice("oo", { octave: 3 })
+  .play(view(1), rent())` },
+    { bars: 4, why: "then the piano", change: [["tonewheels({ octave: 4 })", "piano({ worn: 0.6, octave: 4 })"], ["view(), rent()", "view(3, 8), rent(9)"]] },
+    { bars: 4, why: "out went my bed", change: [["view(1), rent()", "view(1, 4), rent(4)"], ["heat = 1", "heat = 0.5"]], add: "step.level(-6)\ncellar.stop()\nroof.stop()" },
+    { bars: 4, why: "out went my chair", change: [["heat = 0.5", "heat = 0.41"], ["view(3, 8), rent(9)", "view(), rent(4)"]], add: "step.stop()\ntaps.stop()\nmother.stop()" },
+    { bars: 4, why: "out went the light", change: [["view(5, 8), rent(9)", "view(), rent()"]], add: "tenant.filter(t => 0.8 - t / 2)\nkeys.stop()" },
+    { bars: 2, why: "out i went", add: "tenant.stop()\nhush(3)" },
+    { bars: 2, why: "one bed", change: [["keys.stop()", ""], ["hush(3)", ""], ["piano({ worn: 0.6, octave: 4 })", "tonewheels({ octave: 4 })"], ["view(), rent(4)", "view()"]] },
+    { bars: 2, why: "no pets", change: [["taps.stop()", ""], [".play(view())", ".play(view(), rent())"], ["n % 8 % 3 === 0", "n % 4 === 0"]] },
+    { bars: 4, why: "a little light in the afternoon", change: [["tenant.stop()", ""], ["tenant.filter(t => 0.8 - t / 2)", ""], ["tonewheels({ octave: 4 })\n  .play(view()", "tonewheels({ octave: 4 })\n  .play(view(3, 8)"]] },
+    { bars: 2, why: "a man on the stairs", change: [["mother.stop()", "tenant.stop()\ntaps.stop()"], ["view(1, 4), rent(4)", "view(1, 4)"]], add: "hush(2)" },
+    { bars: 4, why: "that's me", drop: true, change: [["step.level(-6)\ncellar.stop()\nroof.stop()\nstep.stop()\ntenant.stop()\ntaps.stop()\nhush(2)", ""], [".play(view(1, 4))", ".play(view(), rent())"], ["view(3, 8)", "view()"], ["[room, 3], [5, 1]", "[room, 2], [8, 1], [5, 1]"], ["heat = 0.41", "heat = 1"]] },
+    { bars: 4, why: "i show them round", change: [['theremin({ octave: 4 })\n  .play(view(), rent())', 'theremin({ octave: 4 })\n  .play(view(5, 8), rent(9))'], ["n % 4 === 0", "n > 12 ? roll(3) : n % 2 === 0"]] },
+    { bars: 4, why: "i tell them what to sign", change: [["[3, 2], [rest, 1], [3, 1]", "[3, 3], [5, 1]"], ["tonewheels({ octave: 4 })\n  .play(view()", "tonewheels({ octave: 4 })\n  .play(view(3, 8)"]] },
+    { bars: 2, why: "i'm included", change: [["heat = 1", "heat = 0.38"], ["view(3, 8), rent()", "view()"]], add: "tenant.stop()\nmother.stop()\nstep.stop()\ntaps.stop()\nroof.stop()\ncellar.stop()" },
+  ],
+};
+
+const SNOW = {
+  title: "snow on channel four",
+  code: `
+// snow on channel four
+const bpm = 142
+const key = "a minor"
+const heat = 0.45
+const hall = room({ seconds: 2.8, dark: 0.48 })
+const delay = echo({ beats: 1/2, again: 0.48 })
+
+const news = (high = 5, fall = 6) =>
+  [[rest, 1], [1, 1/2], [3, 1/2],
+   [high, 2], [fall, 3], [5, 1]]
+const close = (end = 4) =>
+  [...news().slice(0, 4), [end, 4]]
+const set = pluck({ bright: 0.76, octave: 5 })
+  .play(news(), close())
+  .level(-3)
+const snow = drums("tight")
+  .hat(n => n % 4 === 2 ? roll(3) : n % 4 === 0)
+`,
+  commits: [
+    { bars: 4, why: "the forecast came on at ten" },
+    { bars: 2, why: "snow", change: [["n % 4 === 2 ? roll(3) : n % 4 === 0", "roll(3)"]], add: "set.stop()\nhush(2)" },
+    { bars: 4, why: "in our front room", drop: true, change: [["set.stop()\nhush(2)", ""], ["news(), close()", "news(8, 6), close()"], ["n => roll(3)", "n => n % 2 === 0"], ["heat = 0.45", "heat = 1"]], add: `
+const tube = drums("gabber")
+  .kick([0, 3, 14, 16, 26])
+  .snare([8])
+const hum = wobble("radio", {
+  into: ["hollow", "growl"]
+})
+  .play([[1, 8], [1, 6], [0, 2]])
+  .into(t => 1 - Math.cos(t * 2 * Math.PI))
+  .rate(t => 1/4 + 4 * t ** 2)
+const white = supersaw()
+  .play([1, -1, 1, 4].map(n => chord(n)))` },
+    { bars: 4, why: "six inches on the sofa", add: `tube.clap([8])
+const man = singer("soprano", { octave: 4 })
+  .play(news(), close())` },
+    { bars: 4, why: "a foot by the door", change: [["news(), close()", "news(5, 8), close(6)"], ["0, 3, 14, 16, 26", "0, 3, 10, 14, 16, 22, 26"]] },
+    { bars: 2, why: "we changed channels", change: [["news(8, 6), close()", "news(3, 1)"], ["n % 2 === 0", "n % 8 === 0"], ["heat = 1", "heat = 0.38"]], add: "tube.stop()\nhum.stop()\nwhite.stop()\nman.stop()\nhush(1)" },
+    { bars: 4, why: "football", drop: true, change: [["tube.stop()\nhum.stop()\nwhite.stop()\nman.stop()\nhush(1)", "man.stop()"], ["news(3, 1)", "news(), close(6)"], ["n % 8 === 0", "n > 11 ? roll(3) : n % 2 === 0"], ["[0, 3, 10, 14, 16, 22, 26]", "n => n % 4 === 0"], ["heat = 0.38", "heat = 1"]] },
+    { bars: 4, why: "the ball was red", change: [["man.stop()", ""], ["news(5, 8), close(6)", "news(8, 6), close()"], ["1/4 + 4 * t ** 2", "4 - 3 * t"]] },
+    { bars: 4, why: "you could just make it out", change: [["news(8, 6), close()", "news(), close(1)"], ["heat = 1", "heat = 0.53"]], add: "tube.level(-8)\nhum.level(-9)\nwhite.stop()\nset.stop()" },
+    { bars: 2, why: "we tried the other side", change: [["heat = 0.53", "heat = 0.4"], ["n > 11 ? roll(3) : n % 2 === 0", "n > 6 ? roll(6) : roll(3)"]], add: "man.stop()\nhum.stop()\ntube.stop()\nhush(3)" },
+    { bars: 4, why: "a film we'd seen", change: [["set.stop()", "snow.stop()"], ["hush(3)", ""], ["news(), close(6)", "news(), close()"], ['pluck({ bright: 0.76, octave: 5 })', 'epiano({ octave: 4 })'], ["bpm = 142", "bpm = 106"]] },
+    { bars: 4, why: "a man comes home in a storm", change: [["man.stop()", ""], ["news(), close(1)", "news(5, 3), close(1)"]] },
+    { bars: 4, why: "his wife is watching a film", change: [["news(), close()", "news(8, 6), close(4)"], ["snow.stop()", ""], ["n > 6 ? roll(6) : roll(3)", "n % 4 === 0"]] },
+    { bars: 4, why: "a man comes home in a storm", change: [["news(5, 3), close(1)", "news(8, 6), close(4)"], ["bpm = 106", "bpm = 120"]] },
+    { bars: 2, why: "his hand is on the latch", change: [['singer("soprano", { octave: 4 })\n  .play(news(8, 6), close(4))', 'singer("soprano", { octave: 4 })\n  .play(close(2))'], ["bpm = 120", "bpm = 134"]], add: "set.stop()\nsnow.stop()" },
+    { bars: 1, why: "ours", add: "man.stop()\nhush(2)" },
+    { bars: 4, why: "he's brought the weather in", drop: true, change: [["tube.level(-8)\nhum.level(-9)\nwhite.stop()\nhum.stop()\ntube.stop()\nset.stop()\nsnow.stop()\nman.stop()\nhush(2)", ""], ["epiano({ octave: 4 })", "pluck({ bright: 0.76, octave: 5 })"], ["close(2)", "news(), close()"], ["[rest, 1], [1, 1/2], [3, 1/2]", "[1, 1], [3, 1/2], [5, 1/2]"], ["kick(n => n % 4 === 0)", "kick([0, 3, 10, 14, 16, 22, 26])"], ["bpm = 134", "bpm = 142"], ["heat = 0.4", "heat = 1"]] },
+    { bars: 4, why: "he shakes out his coat", change: [["news(8, 6), close(4)", "news(8, 8), close(6)"], ["n % 4 === 0", "n > 12 ? roll(6) : n % 2 === 0"]] },
+    { bars: 4, why: "he sits where i sit", change: [["news(), close()", "news(8, 6), close(4)"], ["4 - 3 * t", "1/4 + 4 * t ** 2"]], add: "set.stop()" },
+    { bars: 4, why: "he asks if we've seen this one", change: [["heat = 1", "heat = 0.38"], ["n > 12 ? roll(6) : n % 2 === 0", "n % 4 === 0"], ["news(8, 6), close(4)", "news(), close(1)"]], add: "tube.stop()\nhum.stop()\nwhite.stop()" },
+    { bars: 1, why: "the forecast comes on at", unfinished: true, change: [["news(), close(1))", "news("]] },
+  ],
+};
+
+export default genre("witch house", [ORCHARD, MIRROR, MILE, CHINA, RIVER, LETTER, RENT, SNOW], {
   master: { loud: 2.3, top: 0 },
   house: {
     drums: { level: -3, press: 0.1, room: -18 }, "drums tight": { level: -7.5, press: 0, room: -20 }, "drums gabber": { level: -5, press: 0, room: -18 }, "drums machine": { press: 0.2, room: -16 },
@@ -351,5 +464,6 @@ export default genre("witch house", [ORCHARD, MIRROR, MILE, CHINA, RIVER, LETTER
     voice: { level: -3, room: -8, echo: -14 }, strings: { level: -3, octave: 3, room: -7 }, flute: { level: -1.5, room: -7, echo: -12 },
     lead: { level: -4, open: 3000, drive: 1, room: -10, echo: -12, duck: 0.45 }, witch: { level: -3 }, vibraphone: { level: 0, room: -7, echo: -12 }, musicbox: { level: -4, room: -8, echo: -12 },
     singer: { level: -6, room: -6, echo: -14, duck: 0.3 }, pluck: { level: -7, room: -10, echo: -12 }, scream: { level: -11, room: -5, echo: -8 }, piano: { level: -3, room: -9, echo: -15 },
+    tonewheels: { level: -4, room: -10, duck: 0.3 }, theremin: { level: -4, room: -8, echo: -12, duck: 0.2 }, epiano: { level: -3, room: -8, echo: -18 },
   },
 });
