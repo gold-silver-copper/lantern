@@ -292,6 +292,31 @@ test("whoever breathes or whispers keeps an even level over midi 48 to 76", () =
   }
 });
 
+test("nobody gets louder for being sent over his range: a cut voice is as loud on each vowel from midi 48 to 108, slid there or struck", () => {
+  // (An "ah" two octaves over A5 stood at -6 dB in a breakcore, where drums and bass had -13.)
+  const db = (x) => 20 * Math.log10(x + 1e-12), wrong = [];
+  for (const vowel of ["ah", "eh", "ee", "oh", "oo"]) {
+    const of = voice(vowel), gain = 10 ** ((of.level + of.trim) / 20);
+    const heard = (midi, more) => { const [L, R] = plays(of, [[0, 1, midi, more]], 1); return { level: db(Math.hypot(rms(L, 0.4, 0.95), rms(R, 0.4, 0.95))), peak: gain * Math.max(...L.map(Math.abs), ...R.map(Math.abs)) }; };
+    const all = Array.from({ length: 21 }, (_, i) => ({ midi: 48 + 3 * i, ...heard(48 + 3 * i) })), middle = all.map((x) => x.level).toSorted((a, b) => a - b)[10];
+    // (And one that is bent up out of its range: it is reckoned where it is, not where it began.)
+    all.push({ midi: "81 to 93", ...heard(81, { bend: 12 }) }, { midi: "96 at full strength", peak: heard(96, { vel: 1 }).peak, level: middle });
+    for (const { midi, level, peak } of all) if (!(Math.abs(level - middle) <= 6 && peak < 1)) wrong.push(`${vowel} ${midi}: ${(level - middle).toFixed(1)} dB, peak ${peak.toFixed(2)}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("the same held note is as loud each time it is sung", () => {
+  // (What may differ by more is what a song asks of it: `force`, and a line that means something.)
+  const wrong = [];
+  for (const vowel of ["ah", "eh", "ee", "oh", "oo"]) for (const midi of [61, 68, 73, 80]) {
+    const [L, R] = plays(voice(vowel), Array.from({ length: 10 }, (_, i) => [i * 1.6, 1.4, midi]), 16);
+    const all = Array.from({ length: 10 }, (_, i) => 20 * Math.log10(Math.hypot(rms(L, i * 1.6 + 0.3, i * 1.6 + 1.3), rms(R, i * 1.6 + 0.3, i * 1.6 + 1.3))));
+    if (Math.max(...all) - Math.min(...all) > 3) wrong.push(`${vowel} ${midi}: ${all.map((x) => x.toFixed(1)).join(" ")}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test("a choir spreads its partials and staggers note transitions across singers", () => {
   const band = (x, f, a, b) => {
     const from = Math.round(a * RATE), n = Math.round((b - a) * RATE), w = (2 * Math.PI * f) / RATE;

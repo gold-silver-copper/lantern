@@ -10,6 +10,11 @@ const near = (x, goal, part) => x + (goal - x) * part;
 const up = (x) => Math.max(0, x);
 /** Which of a rising list is the last under `x` (the first, if none is). */
 const lastUnder = (list, x) => { let k = list.length - 1; while (k > 0 && list[k] >= x) k--; return k; };
+/** How much of a pitch a filter lets through (a power). */
+const passes = ({ b0, b1, b2, a1, a2 }, f, rate) => {
+  const w = (TAU * f) / rate, [c, s, d, t] = [Math.cos(w), Math.sin(w), Math.cos(2 * w), Math.sin(2 * w)];
+  return ((b0 + b1 * c + b2 * d) ** 2 + (b1 * s + b2 * t) ** 2) / ((1 + a1 * c + a2 * d) ** 2 + (a1 * s + a2 * t) ** 2);
+};
 /** What takes its time to make is made when it is first asked for, and once. */
 const once = (make) => { let made; return () => (made ??= make()); };
 
@@ -204,6 +209,9 @@ const PLAIN = {
   kind: "woman", low: 0, top: 127, pan: 0, slot: null, size: 1, spread: 1, effort: [0.12, 1], tail: 1, catches: 1, vibrato: 1, scoop: 1, glide: 1, loose: 0, late: 0, tune: 1, ring: 1,
   breath: 1, whisper: 0, rough: 1, old: 0, closes: 0, flaps: 67, overtone: false, drive: 0, throat: null, life: null, machine: false,
 };
+
+/** From where on (Hz) a voice is evened by what its mouth does to it just now, within how many octaves it is wholly, and how loud it is then: as a woman's in the middle of her voice. */
+const HIGH = 1110, WITHIN = 0.35, MIDDLE = 2.4;
 
 /** One look's worth of what a mouth gives, and of noise. (All sing in turn: they share it.) */
 const [sung, white] = [0, 1].map(() => new Float64Array(LOOK));
@@ -416,10 +424,25 @@ function person(rate, joins, how) {
       even = near(even, want.even, evenly);
       evenN = even;
     }
+    // Up there a note is hardly more than one partial, and the mouth rings with it: its first ring stands on the note and pushes the second along before it, or leaves it far
+    // behind. `evens` knows the vowel but not that: an "ah" on C7 was 15 dB over one on A4, an "ee" 10 under it.
+    // (Whoever screams is torn before the mouth, and as loud as he can be.)
+    const high = throat ? 0 : clamp(Math.log2(f0 / HIGH) / WITHIN, 0, 1);
+    let levels = 1;
+    if (high > 0) {
+      let all = 0;
+      for (let k = 1; k <= 8 && k * f0 < rate * 0.42; k++) {
+        let p = k ** -2.2 * passes(collar, k * f0, rate);
+        for (const { at, w } of rings) { const x = ((k * f0) / at) ** 2; p /= (1 - x) ** 2 + (x * w * w) / (at * at); }
+        all += p;
+      }
+      levels = clamp(MIDDLE / (even * Math.sqrt(all)), 0.02, 4) ** high;
+    }
     const q = Math.min(lastUnder(SHAPES, rd), SHAPES.length - 2), reach = lastUnder(PARTIALS, (rate * 0.46) / f0);
     folds.one = waves[q][reach]; folds.two = waves[q + 1][reach]; folds.part = clamp((rd - SHAPES[q]) / (SHAPES[q + 1] - SHAPES[q]), 0, 1); folds.open = 0.35 + 0.18 * rd;
     loud = press * caught * even * (0.04 + 0.96 * firm ** 2.2) * (1 + 0.05 * sway * Math.min(1, glide.deep)) * push * (1 - 0.35 * thin);
     if (how.loose > 0) loud *= 1 + 0.16 * sine(drift[1]) * (1 - 0.8 * close);
+    if (high > 0) loud *= levels;
   }
 
   /** The mouth: it sets off gently and arrives gently. Sung high, it opens until it rings no lower than the note (Garnier and others 2010; Henrich and others 2011). */
