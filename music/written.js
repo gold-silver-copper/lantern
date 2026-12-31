@@ -84,8 +84,10 @@ const manner = (e) => (e.tape ? `tape${reelOf(e.tape)}@${e.from}x${cents(e)}${sa
   : `${e.chord ? `chord${e.chord.map((d) => d - e.chord[0])}${turned(e)}` : "note"}${stays(e) ? "stays" : ""}${said(e, "over", "semis", "hard", "slide", "bend", "mute")}`);
 /** And how it is meant, which can be said of a whole line. */
 const meant = (e) => (e.tape ? "" : `${e.hit ? "" : said(e, "tone", "wob")}${said(e, "means")}${drawn(e.how)}`);
-/** What may be said of all of a line at once: what it means, and the gestures drawn over it. */
-const wordOf = (e) => `${e.means ?? ""} ${e.how ? JSON.stringify([pointsOf(e, false), pointsOf(e, true)]) : ""}`;
+/** Whether a gesture goes from its end to its beginning, as in a line that was turned round. */
+const turnedRound = ({ from, to }) => to < from;
+/** What may be said of all of a line at once: what it means, and the gestures drawn over it, and which of them go back. */
+const wordOf = (e) => `${e.means ?? ""} ${e.how ? JSON.stringify([pointsOf(e, false), pointsOf(e, true), Object.keys(e.how).filter((name) => turnedRound(e.how[name]))]) : ""}`;
 const place = (e) => e.degree ?? e.chord?.[0] ?? 0;
 /** An event but for when it is, all of it that can be heard. */
 const told = once((e) => `+${e.dur} ${e.chord || !e.hit && !e.tape ? `${place(e)}^${e.oct ?? 0}` : ""}${manner(e)}${meant(e)}%${hundredths(e.vel)}`);
@@ -373,9 +375,12 @@ class Hand {
   }
   /** Gestures are drawn over a line, perhaps a longer one of which this was a part; and lines within longer lines, each with its own: the longest is told last. */
   gestured(p) {
-    const { events } = p, [e] = events, lies = (x, { from, to }) => { const long = q(spans(x.dur, to - from)); return { long, late: q(Math.round(960 * (from * long - x.at)) / 960) }; };
+    const { events } = p, [e] = events;
+    // (One that goes back is that of the line turned round. Where others go on, the longest of all is told first.)
+    if (turnedRound(Object.values(e.how).reduce((a, b) => (Math.abs(b.to - b.from) < Math.abs(a.to - a.from) - 1e-6 ? b : a)))) { const node = this.say(p.reverse()); return this.told(p, node.value.reverse(), [node], (x) => `${x}.reverse()`); }
+    const lies = (x, { from, to }) => { const long = q(spans(x.dur, to - from)); return { long, late: q(Math.round(960 * (from * long - x.at)) / 960) }; };
     let all;
-    try { all = Object.entries(e.how).map(([name, g]) => ({ name, ...lies(e, g) })); } catch { return null; }
+    try { all = Object.entries(e.how).filter(([, g]) => !turnedRound(g)).map(([name, g]) => ({ name, ...lies(e, g) })); } catch { return null; }
     const { long, late } = all.reduce((a, b) => (b.long > a.long ? b : a)), names = all.filter((x) => x.long.is(long) && x.late.is(late)).map((x) => x.name);
     // Where one line ends and the next begins it is drawn from its beginning again.
     const [one] = names, cuts = events.filter((x, i) => i && x.how[one].from < events[i - 1].how[one].from - 1e-6).map((x) => { try { return q(0).minus(lies(x, x.how[one]).late); } catch { return x.at; } });
@@ -572,10 +577,15 @@ class Hand {
       // (Turned round, a part of it begins further on.)
       const from = Math.round(960 * (e.from - (e.rev ? ((e.rate ?? 1) / (e.slow ?? 1)) * (dur - e.dur) : 0))) / 960;
       if (from < 0) continue;
-      const near = Math.min(15, Math.abs(from * 2 - Math.round(from * 2)) < 0.005 ? Math.round(from * 2) : Math.floor(from * 2)), more = Math.abs(from - near / 2) < 0.003 ? 0 : from - near / 2;
-      const letter = String.fromCharCode((loop ? 65 : 97) + near), high = cents(e), half = whole(dur * 2) && dur >= 1 / 2 && dur <= 2;
-      const text = `${letter}${n > 1 ? n : ""}${way}${e.rev ? "<" : ""}${high === 500 ? "^" : high === -500 ? "v" : high ? `${high > 0 ? "'" : ","}${Math.abs(high) / 100}` : ""}${slow === 2 ? `~${e.grain === 0.04 ? "" : String(e.grain).slice(1)}` : ""}${e.crush ? "#" : ""}${base < 100 ? `%${base}` : ""}${more ? `+${q(more)}` : ""}${half ? "_".repeat(Math.round(dur * 2) - 1) : `:${dur}`}`;
-      if (n === 1 || alike(cut(reels[0], text, reels[1]), new Phrase(all.map((x) => ({ ...x, at: x.at.minus(e.at) })), dur))) return { n, text };
+      const high = cents(e), half = whole(dur * 2) && dur >= 1 / 2 && dur <= 2;
+      const text = (near, more) => `${String.fromCharCode((loop ? 65 : 97) + near)}${n > 1 ? n : ""}${way}${e.rev ? "<" : ""}${high === 500 ? "^" : high === -500 ? "v" : high ? `${high > 0 ? "'" : ","}${Math.abs(high) / 100}` : ""}${slow === 2 ? `~${e.grain === 0.04 ? "" : String(e.grain).slice(1)}` : ""}${e.crush ? "#" : ""}${base < 100 ? `%${base}` : ""}${more ? `+${q(more)}` : ""}${half ? "_".repeat(Math.round(dur * 2) - 1) : `:${dur}`}`;
+      // (A cut begins where it says and nowhere near: one out of a tape that ran slower before it was cut begins 1/960 before an eighth.)
+      const low = Math.min(15, Math.floor(from * 2)), exactly = text(low, from - low / 2);
+      if (n === 1) return { n, text: exactly };
+      // (Only a roll that was turned round is reckoned back to where it begins, and may miss an eighth by a hair.)
+      const is = new Phrase(all.map((x) => ({ ...x, at: x.at.minus(e.at) })), dur), near = Math.min(15, Math.round(from * 2));
+      const said = [...(Math.abs(from - near / 2) < 0.003 ? [text(near, 0)] : []), exactly].find((x) => alike(cut(reels[0], x, reels[1]), is));
+      if (said) return { n, text: said };
     }
     return cannot(`a cut from beat ${e.from} of a tape`);
   }
