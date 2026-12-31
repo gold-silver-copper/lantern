@@ -1,4 +1,4 @@
-// node test/lab/spaces.js GENRE FROM TO, with origin/main at ../was: do songs stand in spaces of their own, and is the desk played?
+// node test/lab/throws.js GENRE FROM TO, with origin/main at ../was: do songs stand in spaces of their own, and is the desk played?
 // Of each song, here and there: for whoever sends anywhere, a click behind his fader: how loud all that comes back is (dB against the click), in how many
 // seconds it is 30 dB down, and how wide it is (side against middle, dB). Then of each climb that is moved: how loud the thrown echo is against the band in its last
 // two beats, and what is left of all rooms and echoes 30 ms after the floor has come down, against the last 100 ms before it.
