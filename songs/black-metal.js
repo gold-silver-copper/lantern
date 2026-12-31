@@ -24,6 +24,18 @@ const TURNING = {
 };
 const SLOW = { meter: 4, long: [3, 1, 4, 2, 2, 4, 4], tunes: [[5, 6, 8, 7, 5, 6, 5], [3, 4, 5, 4, 2, 3, 1], [1, 3, 6, 5, 3, 4, 2], [8, 7, 10, 9, 7, 8, 5]] };
 
+/** Two notes that share a bar, or two bars, may share them otherwise: by how long they are together. */
+const SHARES = { 3: [[2, 1], [1, 2], [3 / 2, 3 / 2], [5 / 2, 1 / 2]], 4: [[3, 1], [2, 2], [5 / 2, 3 / 2], [7 / 2, 1 / 2], [1, 3]], 8: [[6, 2], [5, 3], [4, 4], [7, 1], [11 / 2, 5 / 2]] };
+/** The same number of notes in the same bars, in a rhythm of this song's own. */
+function swayed(rand, long, meter) {
+  const out = [...long];
+  for (let i = 0, at = 0; i < out.length; i++) {
+    const both = long[i] + (long[i + 1] ?? 0);
+    if (at % meter === 0 && long[i] % meter && both % meter === 0 && SHARES[both]) { [out[i], out[i + 1]] = rand.pick(SHARES[both]); at += both; i++; } else at += long[i];
+  }
+  return out;
+}
+
 /** From the lightest to the darkest. */
 const SCALES = ["dorian", "minor", "harmonic", "phrygian"];
 
@@ -47,7 +59,7 @@ const BUILDS = {
     fars: [() => haze("dark", { level: -14, octave: 3, attack: 2, release: 3, room: -8 }), () => monks({ singers: 2, level: -12, octave: 2, room: -6 }), () => strings("viola", { players: 2, level: -14, octave: 3, room: -8 })],
     guitars: ["black", "crunch", "fuzz"], throat: "shriek", space: { seconds: 0.7, size: 0.4, dark: 0.5 }, sends: -20,
     parts: { tune: [[[0, 1]], 1], wall: [[[0.07, 0.46], [0.56, 1]], 0], bass: [[[0.03, 0.49], [0.6, 1]], 0], drums: [[[0, 0.51], [0.63, 1]], 0], frost: [[[0.31, 0.54], [0.72, 1]], 0], far: [[[0.38, 1]], 1] },
-    sky: [[0, 0.95], [0.3, 0.6], [0.45, 1], [0.6, 0.5], [0.8, 0.9], [1, 1]], lid: [[0, 0.9], [0.5, 0.45], [0.62, 1]], heat: [[0, 0.86], [0.5, 0.7], [0.7, 0.92]],
+    sky: [[0, 0.95], [0.3, 0.6], [0.45, 1], [0.6, 0.5], [0.8, 0.9], [1, 1]], lid: [[0, 0.9], [0.5, 0.58], [0.62, 1]], heat: [[0, 0.86], [0.5, 0.7], [0.7, 0.92]],
     signs: ["under the house", "one guitar left", "it has come loose", "nothing", "", "cut off"],
   },
   snow: {
@@ -55,7 +67,7 @@ const BUILDS = {
     fars: [() => choir({ parts: ["soprano", "alto"], singers: 2, level: -10, octave: 4, room: -3 }), () => strings("viola", { players: 5, level: -10, octave: 3, room: -3 }), () => organ("reed", { level: -14, octave: 3, room: -3 })],
     guitars: ["cold", "hollow", "ember"], throat: "howl", space: { seconds: 6, size: 2.1, dark: 0.25 }, sends: -10,
     parts: { far: [[[0, 1]], 1], thread: [[[0, 0.27]], 0.9], tune: [[[0.05, 1]], 0.85], wall: [[[0.17, 1]], 0.5], drums: [[[0.13, 1]], 0.65], bass: [[[0.29, 0.66], [0.71, 1]], 0.35], frost: [[[0.44, 1]], 0.2] },
-    sky: [[0, 0.05], [0.3, 0.55], [0.48, 0.95], [0.62, 0.35], [0.82, 0.9], [1, 1]], lid: [[0, 0.22], [0.42, 1], [0.6, 0.7], [0.85, 1]], heat: [[0, 0.3], [0.3, 0.6], [0.5, 0.86], [0.63, 0.66], [0.9, 0.95]],
+    sky: [[0, 0.05], [0.3, 0.55], [0.48, 0.95], [0.62, 0.35], [0.82, 0.9], [1, 1]], lid: [[0, 0.46], [0.42, 1], [0.6, 0.7], [0.85, 1]], heat: [[0, 0.3], [0.3, 0.6], [0.5, 0.86], [0.63, 0.66], [0.9, 0.95]],
     signs: ["far off", "it has begun to snow", "nobody knows since when", "white", "", "and it goes on"],
   },
   funeral: {
@@ -63,7 +75,7 @@ const BUILDS = {
     fars: [() => monks({ singers: 2, undertone: false, vowel: "a", level: -12, octave: 3, room: -4 }), () => strings("cello", { players: 4, level: -12, octave: 3, room: -4 }), () => organ("reed", { level: -15, octave: 3, room: -4 })],
     guitars: ["ember", "doom", "cold"], throat: "growl", space: { seconds: 8, size: 1.9, dark: 0.45 }, sends: -9,
     parts: { bell: [[[0, 1]], 1], thread: [[[0, 0.36]], 1], tune: [[[0.14, 1]], 0.4], far: [[[0.22, 1]], 1], drums: [[[0.27, 1]], 0.25], wall: [[[0.36, 0.79], [0.84, 1]], 0.15], bass: [[[0.43, 1]], 0.5], frost: [[[0.66, 1]], 0] },
-    sky: [[0, 0.2], [0.35, 0.5], [0.6, 0.62], [0.75, 0.95], [1, 0.7]], lid: [[0, 0.4], [0.45, 0.8], [0.8, 1]], heat: [[0, 0.32], [0.4, 0.62], [0.75, 0.9], [1, 0.8]],
+    sky: [[0, 0.2], [0.35, 0.5], [0.6, 0.62], [0.75, 0.95], [1, 0.7]], lid: [[0, 0.52], [0.45, 0.85], [0.8, 1]], heat: [[0, 0.32], [0.4, 0.62], [0.75, 0.9], [1, 0.8]],
     signs: ["they set out", "with the wall behind them", "it sinks", "they stand still", "", "earth"],
   },
 };
@@ -94,7 +106,7 @@ export default function blackMetal(rand, mood) {
   const number = Number(/\/(\d+)$/.exec(rand.seed)?.[1] ?? rand.int(1, 99)), turn = Math.floor((number - 1) / 3), kind = Object.keys(BUILDS)[mod(number - 1, 3)], it = BUILDS[kind];
   /** One of these, by turns; `twist` lets it lag behind the others from time to time. */
   const deal = (all, twist = 0) => all[mod(turn + twist * Math.floor(turn / all.length), all.length)];
-  const { dark, long, wild } = mood, { meter, long: beats, tunes } = deal(it.shapes, 1), bpm = Math.round(rand.int(...it.bpm) * shade(wild, 0.94, 1.06));
+  const { dark, long, wild } = mood, { meter, long: usual, tunes } = deal(it.shapes, 1), beats = swayed(rand.fork("rhythm"), usual, meter), bpm = Math.round(rand.int(...it.bpm) * shade(wild, 0.94, 1.06));
   const scale = SCALES[Math.max(0, Math.min(3, deal(it.scales) + Math.round((dark - 0.5) * 3.9)))], key = `${rand.pick("c", "d", "e", "f", "f#", "g", "a")} ${scale}`, own = readKey(key);
   const rubs = (a, b) => [1, 11].includes(Math.abs(pitch(own, a, 3) - pitch(own, b, 3)) % 12);
 
@@ -223,12 +235,12 @@ export default function blackMetal(rand, mood) {
     drums: { level: every.map((b) => [b, -9 + 4 * weather(b)]) },
     far: { level: [[0, quiet + 3], [0.3 * stop, quiet], [stop - 1, quiet - 1], [stop + 0.5, quiet + 6], [home, quiet - 3], [over, quiet - 1], [Math.min(bars, over + 2), quiet + 4]] },
   };
-  const lid = [...it.lid.map(([x, y]) => [x * stop, Math.max(0.12, y - (dark - 0.5) * 0.5 * (1 - 0.5 * y))]), [home, 1], [over, 1], [bars, kind === "cellar" ? 0.8 : 0.2]].map(([b, y]) => [b, Math.min(1, y)]);
+  const lid = [...it.lid.map(([x, y]) => [x * stop, Math.max(0.36, y - (dark - 0.5) * 0.4 * (1 - 0.5 * y))]), [home, 1], [over, 1], [bars, kind === "cellar" ? 0.8 : 0.34]].map(([b, y]) => [b, Math.min(1, y)]);
   const heat = [...it.heat.map(([x, y]) => [x * (stop - 1), y]), [stop - 0.5, 0.85], [stop, 0.34], [home - 0.25, 0.34], [home, 1], [over - 0.1, 1], [over, it.slow ? 0.4 : 0.55], [bars, 0.3]];
   const marks = [0, Math.round(0.34 * stop), Math.round(0.67 * stop), stop, home, over].map((bar, i) => [bar, it.signs[i] || (who === "men" ? "the men come home" : `the ${who} comes home`)]);
   const { seconds, size, dark: dull } = it.space, scenes = sail({
     bars, meter, heat, over: way, lanes, moves, marks,
-    sweeps: { tune: lid, wall: lid, drums: every.map((b) => [b, 0.4 + 0.6 * weather(b)]) },
+    sweeps: { tune: lid, wall: lid, drums: every.map((b) => [b, 0.55 + 0.45 * weather(b)]) },
   });
   return song({
     title: `${rand.pick("the", "a", "under a", "of the")} ${rand.pick(WHAT)} ${rand.pick(WHERE)}`, kind, bpm, meter, key, players, master: { loud: 0, top: -3 },
