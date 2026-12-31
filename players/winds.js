@@ -440,14 +440,15 @@ export const gaida = ({ drone = true, ...strip } = {}) => player((at) => {
   return {
     seen: chanter.seen,
     ready(events) {
-      const held = new Float64Array(12);
+      const held = new Map([[0, 0]]);
       let least = 127;
       events.forEach((e, i) => {
-        held[Math.round(e.midi) % 12] += e.n * (i === events.length - 1 ? 3 : 1);
+        const kind = (Math.round(100 * e.midi) / 100) % 12;
+        held.set(kind, (held.get(kind) ?? 0) + e.n * (i === events.length - 1 ? 3 : 1));
         least = Math.min(least, e.midi);
         rests.set(e, (events.find((x) => x.f > e.f)?.f ?? Infinity) - e.f - e.n);
       });
-      home = held.indexOf(Math.max(...held));
+      home = [...held].reduce((a, b) => (b[1] > a[1] || (b[1] === a[1] && b[0] < a[0]) ? b : a))[0];
       while (home < Math.max(33, least - 24)) home += 12;
     },
     note(e) {

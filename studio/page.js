@@ -28,7 +28,7 @@ function rows(text, wide) {
  * or `name`, a word that stands for the whole of it.
  */
 export function page(score, i, wide = 66) {
-  const section = score.sections[i];
+  const section = score.sections[i], { meter } = section;
   const [from, to] = [score.at[section.bar] - 480, score.at[section.bar + section.bars] - 480];
   const by = new Map();
   for (const [f, , t, , , p, what] of score.lit) {
@@ -60,7 +60,7 @@ export function page(score, i, wide = 66) {
   };
 
   put("yield", "word"); put(" {"); end();
-  put("  name: "); put(JSON.stringify(section.name), "say"); put(`, bars: ${section.bars}, heat: ${Math.round(section.heat * 100) / 100},`); end();
+  put("  name: "); put(JSON.stringify(section.name), "say"); put(`, bars: ${section.bars}${meter ? `, meter: ${Number.isInteger(meter) ? meter : `${2 * meter} / 2`}` : ""}, heat: ${Math.round(section.heat * 100) / 100},`); end();
 
   const players = [...by].sort((a, b) => a[0] - b[0]);
   // Whose line a text is: the first who is no drummer.
