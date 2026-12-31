@@ -607,7 +607,7 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
   const strike = (v, up) => {
     const { e, n } = hold, { midi, how } = e, x = n / e.n, f = hz(midi), hard = 0.5 + 0.5 * v, edge = asks(how?.bright, x);
     const wire = Math.max(0, BASS_OPEN.findLastIndex((open) => midi >= open)), along = 2 ** (clamp(midi - BASS_OPEN[wire], 0, 20) / 12);
-    const length = BASS_SCALE / along, diameter = BASS_GAUGE[wire] * 0.0254, slap = e.tone === "slap";
+    const length = BASS_SCALE / along, diameter = BASS_GAUGE[wire] * 0.0254, slap = e.tone === "slap" && v > 0.8;
     // As on the guitar, infer the core from bending stiffness. The wrap on the two lowest strings has two layers.
     const stiff = 9e-5 * 2 ** ((BASS_OPEN[wire] - 28) / 12) * along ** 2;
     const density = 7900 * 0.9, tension = density * Math.PI * (length * f * diameter) ** 2;
@@ -616,7 +616,8 @@ export const bass = ({ grit = 0.6, pick = grit > 0.3, ...strip } = {}) => player
     const force = hard * (up ? 0.86 : 1) * (1 + 0.05 * hand.next());
     // A thumb drives the string onto the last fret. A fingertip releases more slowly and mostly across the neck.
     const place = clamp(((slap ? 0.24 : pick ? 0.11 : 0.2) * 2 ** -edge + 0.015 * hand.next()) * along, 0.03, 0.42);
-    const travel = (slap ? 0.0035 : pick ? 0.00165 : 0.00135) * force * v / along;
+    const toward = smooth(clamp((v - 0.8) / 0.2, 0, 1));
+    const travel = (slap ? 0.0035 : pick ? 0.00165 : 0.00135) * force * toward / along;
     string.pluck({
       f, vel: force, up, pick: place, pickup: Math.min(0.4, 0.13 * along), coils: 0.01 * along, palm: 0.9 * muted(e, x),
       length, scale: BASS_SCALE, travel, winding: (diameter - core) / (wire < 2 ? 4 : 2), axial, stiff,

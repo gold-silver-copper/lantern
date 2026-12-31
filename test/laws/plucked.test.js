@@ -72,12 +72,13 @@ test("only a low string that reaches the fret clanks, and the fret cannot give i
 
 test("the bass thumb reaches the fret, a light finger clears it, and a slide is not struck twice", (t) => {
   const note = (vel, tone) => mono(play(bass({ grit: 0 }), [{ midi: 28, vel, tone, slide: true, long: 0.2 }, { midi: 31, at: 0.2 }], 0.5));
-  const thumb = note(1, "slap"), soft = note(0.3);
+  const thumb = note(1, "slap"), soft = note(0.3), middle = note(0.8);
   const pluck = String_.prototype.pluck;
   const stopped = t.mock.method(String_.prototype, "pluck", function (how) { pluck.call(this, { ...how, travel: 0 }); });
   const clear = note(1, "slap");
   assert.equal(stopped.mock.callCount(), 1);
-  assert.deepEqual(soft, note(0.3));
+  assert.deepEqual(soft, note(0.3, "slap"));
+  assert.deepEqual(middle, note(0.8, "slap"));
   assert.ok(rms(thumb.map((v, i) => v - clear[i]), 0, 0.04) > 0.01);
   assert.ok(bright(thumb, 0, 0.04) > bright(soft, 0, 0.04));
 });
