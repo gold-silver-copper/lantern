@@ -33,7 +33,12 @@ export const sub808 = ({ drive = 2.2, ring = 1.1, glide = 0.06, grit = 1, ...str
           to = bend.from + (bend.to - bend.from) * x * x * (3 - 2 * x);
         }
         f = to + (f - to) * move;
-        if (!(t & 31)) { const x = 1 - left / long; low.set(1900 * 2 ** (2 * asks(how.open, x)), 0.6); push = drive * 2 ** (1.3 * asks(how.grit, x)); }
+        if (!(t & 31)) {
+          // The envelope closes the driven branch as it dies. The sub stays out of that sweep.
+          const x = 1 - left / long;
+          low.set((650 + 1800 * amp) * 2 ** (2 * asks(how.open, x)), 0.6);
+          push = drive * 2 ** (1.3 * asks(how.grit, x));
+        }
         const s = t++ / rate;
         // As the circuit has it: over an octave up for some 6 ms, not a slide; and its pitch
         // sinks with its strength, a sigh (Werner, Abel & Smith, DAFx 2014, on the TR-808).
@@ -276,4 +281,4 @@ export const reese = ({ detune = 0.0075, open = 900, drive = 2.4, sub = 0.6, ...
       }
     },
   };
-}, { octave: 1, level: -9, duck: 0.4, ...strip }, KNOBS.held);
+}, { octave: 1, level: -9, trim: -0.6 * Math.min(1, sub / 0.6), duck: 0.4, ...strip }, KNOBS.held);
