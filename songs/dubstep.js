@@ -12,6 +12,7 @@ import { told } from "../music/cut.js";
 import { SPEECH, clear, fill, lived, notUnder, rootless, stamped, sunk, upright, walking, word } from "../music/dubstep.js";
 import { TASTES, travelled } from "../music/harmony.js";
 import { growing, ownSeed } from "../music/rules.js";
+import { SHUT, apart, caught, gone, merged } from "../music/space.js";
 import { bell, clean, drums, epiano, flute, haze, lead, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, tonewheels, vibraphone, voice, wobble } from "../players/index.js";
 
 /** Whose mouths they are, how a word of theirs falls apart, and how much of it there is. `goes` are ways a song may go once it has begun, scene by scene: one with a `?` is left out by some, a number is how many bars it lasts. */
@@ -184,10 +185,8 @@ const LOWS = { struck: ({ drums }, key, flat) => stamped(drums, flat), walks: ({
 const PLAYED = { held: (way) => way, broken: (way) => way.arp(1 / 2, [0, 1, 2, 1]).loop(32).filter((e) => e.at % 8 < 4), one: (way) => way.map(({ chord, turns, ...e }) => ({ ...e, degree: chord.at(-1) })) };
 const CELLS = ["3/2 1/2 2", "2 1 1", "3/2 3/2 1", "1 1 2", "1/2 1/2 1 2", "3/2 1/2 1 1", "1 1/2 1/2 2", "-1 1/2 1/2 2", "1 1 1 1", "3/2 1/2 1/2 3/2", "3/4 3/4 1/2 2"];
 const SPARSE = ["3/2 1/2 1 -1", "1 1 1 -1", "-1 1/2 1/2 1 -1", "3/4 3/4 1 -3/2", "1 1/2 1/2 -2", "1/2 1 1 -3/2"];
-/** Who strikes with the hands: they have a strip of their own, for they stand somewhere else than the feet and the plates. */
-const HANDS = ["snare", "clap", "ghost", "rim", "tom", "floor"];
 /** How loud each is in the echo that catches him (dB). */
-const CAUGHT = { tune: -3, bed: -1, line: 0, hands: -9, growl: -6 }, SHUT = -60;
+const CAUGHT = { tune: -3, bed: -1, line: 0, hands: -9, growl: -6 };
 /** What a song is made of before it begins, and all that will become of it. */
 export function material(rand) {
   const kind = rand.pick(Object.keys(KINDS)), k = KINDS[kind];
@@ -290,25 +289,14 @@ export default function dubstep(chance) {
 
   // ---- The desk ----
   const { room: [long, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn], up, down } = c.space, throat = [one, two, three];
-  /** One word of somebody, the last that begins `before` so many beats are over, sent into the echo: `{ who: { dub: [...] } }`, or nothing where he says nothing. */
-  const caught = (scene, who, before) => {
-    const own = who === "growl" ? throat : who === "hands" ? ["drums"] : [who], all = own.flatMap((x) => (scene[x]?.loop(4 * scene.bars).events ?? []).filter((e) => e.at < before && (who !== "hands" || HANDS.includes(e.hit))).map((e) => [x === "drums" ? "hands" : x, e]));
-    if (!all.length) return null;
-    const [player, { at, dur }] = all.reduce((a, b) => (b[1].at >= a[1].at ? b : a)), from = Math.floor(at), to = Math.min(from + 2, Math.ceil(at.plus(dur)));
-    return { [player]: { dub: Array.from({ length: 4 * scene.bars + 1 }, (_, b) => (b >= from && b <= to ? CAUGHT[who] : SHUT)) } };
-  };
-  const gone = (scene, beats) => Array.from({ length: 4 * scene.bars + 1 }, (_, b) => (b < beats ? SHUT : 0));
-  const joined = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((who) => [who, { ...a[who], ...b[who] }]));
+  const catches = (scene, who, before) => caught(scene, who === "growl" ? throat : [who], before, CAUGHT[who]);
   // Twice in a song, at the first climb and at the last, the walls go away while it climbs, and one word is said again louder and louder;
   // and as the floor comes down there is no room and no echo. In another drop one word more is caught, and let go.
-  const falls = scenes.flatMap((s, i) => (s.name === "climb" && scenes[i + 1]?.heat === 1 ? [i + 1] : [])), hard = new Set([falls[0], falls.at(-1)]), thrown = scenes.findIndex((s, i) => s.heat === 1 && s.bars === 8 && i > falls[0] && !hard.has(i));
-  const moves = (s, i) => (hard.has(i + 1) ? joined({ bed: { room: [bed, Math.min(0, bed + 10)] }, hands: { wall: [hands, hands - 8], room: [-30, -8] }, dub: { again: [again, again, 0.95, 1.2] } }, caught(s, up, 4 * s.bars - 5) ?? caught(s, "tune", 4 * s.bars - 5))
+  const stood = scenes.map((s) => apart(s)), falls = stood.flatMap((s, i) => (s.name === "climb" && stood[i + 1]?.heat === 1 ? [i + 1] : [])), hard = new Set([falls[0], falls.at(-1)]), thrown = stood.findIndex((s, i) => s.heat === 1 && s.bars === 8 && i > falls[0] && !hard.has(i));
+  const moves = (s, i) => (hard.has(i + 1) ? merged({ bed: { room: [bed, Math.min(0, bed + 10)] }, hands: { wall: [hands, hands - 8], room: [-30, -8] }, dub: { again: [again, again, 0.95, 1.2] } }, catches(s, up, 4 * s.bars - 5) ?? catches(s, "tune", 4 * s.bars - 5))
     : hard.has(i) ? { room: { level: gone(s, 2) }, wall: { level: gone(s, 1) }, echo: { level: gone(s, 4) }, dub: { level: gone(s, 16) } }
-      : i === thrown ? caught(s, down, 4 * s.bars - 3) : null);
-  const mixed = scenes.map((s, i) => {
-    const move = moves(s, i), own = s.drums?.only(...HANDS), rest = s.drums?.without(...HANDS);
-    return { ...s, drums: rest?.events.length ? rest : undefined, hands: own?.events.length ? own : undefined, ...(move && { move }) };
-  });
+      : i === thrown ? catches(s, down, 4 * s.bars - 3) : null);
+  const mixed = stood.map((s, i) => { const move = moves(s, i); return move ? { ...s, move } : s; });
   return song({
     title: rand.pick("iron", "wet", "concrete", "seismic", "hollow", "velvet", "feral", "blind", "copper", "swollen", "tidal", "rusted", "carbon", "midnight", "granite", "electric", "slow", "gutter") + " " + rand.pick("mouth", "lift", "tongue", "engine", "floor", "molar", "thunder", "basement", "throat", "crane", "pressure", "turbine", "stairwell", "gospel", "jaw", "tectonics", "boiler", "tunnel", "hammer"),
     kind, bpm: rand.int(...k.bpm), swing: k.swing ?? 0.5, key,

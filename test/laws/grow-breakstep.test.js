@@ -85,7 +85,7 @@ test("within ten seconds a break is cut and somebody growls", () => {
 
 /** What is wrong with a drop. */
 function weak(x) {
-  const out = [], own = (who) => x.events.filter((e) => who.includes(e.who)), tapes = own(["drums"]), growls = own(MOUTHS), feet = own(["stomp"]);
+  const out = [], own = (who) => x.events.filter((e) => who.includes(e.who)), tapes = own(["drums"]), growls = own(MOUTHS), feet = own(["stomp", "hands"]);
   for (let b = 0; b < x.bars; b++) {
     const on = (hit, at) => feet.some((e) => e.hit === hit && Math.abs(e.beat - 4 * b - at) < 0.12), hands = feet.filter((e) => e.hit === "snare" && e.beat >= 4 * b - 0.1 && e.beat < 4 * b + 3.9).length, here = (e) => e.beat >= 4 * b - 0.05 && e.beat < 4 * b + 3.95;
     if (!on("kick", 0) || !on("snare", 2) || hands !== 1) out.push(`bar ${b + 1} does not stand on one and three`);
@@ -166,4 +166,19 @@ test("a hundred songs growl a hundred things, and none says the same in all its 
   const first = SONGS.map(({ scenes }) => MOUTHS.map((w) => said(scenes.find((x) => x.name === "drop").form[w])).join("/"));
   assert.equal(new Set(first).size, SONGS.length);
   none(SONGS.filter(({ scenes }) => { const all = scenes.filter((x) => x.name === "drop").map((x) => join(MOUTHS.map((w) => x.form[w]))).map(said); return new Set(all).size < all.length; }).map(({ n, k }) => `${k.name} ${n}`));
+});
+
+test("each stands in a space of his own; at the first rush and the last a word is thrown, and as the floor comes down nothing rings", () => {
+  for (const what of ["room", "wall"]) assert.equal(new Set(CHARACTERS.map(({ space }) => space[what].slice(0, 3).join())).size, CHARACTERS.length, `two have one ${what}`);
+  const faults = [];
+  for (const { n, k, scenes } of SONGS) {
+    const falls = scenes.filter((x) => x.move?.wall && x.name !== "rush"), no = (what) => faults.push(`${k.name} ${n}: ${what}`);
+    if (falls.length !== 2 || falls[0].bar !== 8 || scenes.filter((x) => x.move).length > 5) no(`the desk is played in ${scenes.filter((x) => x.move).map((x) => x.name)}`);
+    for (const x of falls) {
+      const up = scenes[scenes.indexOf(x) - 1];
+      if (up.name !== "rush" || !(up.move.dub.again.at(-1) > 1) || !Object.values(up.move).some((m) => m.dub?.some((dB) => dB > -20))) no(`nothing is thrown before bar ${x.bar + 1}`);
+      if (up.move.room.level.at(-1) !== -60 || !["room", "wall", "echo", "dub"].every((who) => x.move[who].level[0] === -60)) no(`something rings on in bar ${x.bar + 1}`);
+    }
+  }
+  none(faults);
 });

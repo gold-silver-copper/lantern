@@ -1,7 +1,7 @@
 // node test/lab/throws.js GENRE FROM TO, with origin/main at ../was: do songs stand in spaces of their own, and is the desk played?
 // Of each song, here and there: for whoever sends anywhere, a click behind his fader: how loud all that comes back is (dB against the click), in how many
 // seconds it is 30 dB down, and how wide it is (side against middle, dB). Then of each climb that is moved: how loud the thrown echo is against the band in its last
-// two beats, and what is left of all rooms and echoes 30 ms after the floor has come down, against the last 100 ms before it.
+// two beats, and what is left of all rooms and echoes 30 ms after the floor has come down, against the loudest 100 ms of the last two beats before it.
 import { BLOCK, Renderer } from "../../engine/render.js";
 import { Desk } from "../../engine/desk.js";
 import { perform, write } from "../../music/song.js";
@@ -53,7 +53,7 @@ for (let n = Number(from); n <= to; n++) {
   score.sections.forEach((s, i) => {
     if (!s.move?.dub?.again || !score.sections[i + 1]) return;
     const falls = s.f + s.n, before = Math.round(2 * score.perBeat), start = falls - before, long = before + Math.round(0.3 * RATE), full = heard(a, start, long), only = (which) => heard(a, start, long, (move) => { const out = { ...move }; for (const x of which) out[x] = { ...out[x], ...shut[x] }; return out; });
-    const dry = only(["dub"]), bare = only(names), x = { n, bar: s.bar + s.bars + 1, echo: dB(power(full, 0, before, dry)) - dB(power(dry, 0, before)), space: dB(power(full, before - 0.1 * RATE, before, bare)), left: dB(power(full, before + 0.03 * RATE, before + 0.06 * RATE, bare)) };
+    const dry = only(["dub"]), bare = only(names), x = { n, bar: s.bar + s.bars + 1, echo: dB(power(full, 0, before, dry)) - dB(power(dry, 0, before)), space: Math.max(...Array.from({ length: Math.floor(before / (0.1 * RATE)) }, (_, j) => dB(power(full, j * 0.1 * RATE, (j + 1) * 0.1 * RATE, bare)))), left: dB(power(full, before + 0.03 * RATE, before + 0.06 * RATE, bare)) };
     throws.push(x);
     console.log(`   into bar ${x.bar}: the echo is ${x.echo.toFixed(1)} dB against the band, and 30 ms after the floor comes down ${(x.space - x.left).toFixed(0)} dB less is left of the space`);
   });
