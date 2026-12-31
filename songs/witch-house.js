@@ -43,7 +43,10 @@ function oxide(r, air, mouth, wear, last, wild) {
     loops.push(join(pieces));
     replies.push(air.filter((_, i) => learned.has(i)));
   }
-  return { reel: join(loops), memory: join(replies) };
+  // Slicing a slowing strip moves the head off the beat. Keep the drag,
+  // but put each splice on the nearest forty-eighth.
+  const reel = join(loops).map((e) => ({ ...e, from: Math.round(e.from * 48) / 48 }));
+  return { reel, memory: join(replies) };
 }
 
 function tread(r, straight, wild) {
@@ -130,6 +133,10 @@ export default function witchHouse(rand, { dark, long, wild }) {
   };
   const sweeps = { hymn: [[0, 1], [peak, 0.65], [fall, 0.38], [last, 0.08]], choir: [[0, 0.18], [fall, 0.38], [last + 3, 0.95], [end, 0.28]] };
   const marks = [[0, "the recording"], [entry, "footfalls"], [peak, "the street opens"], [fall, "oxide"], [last, "by heart"], [end, "no current"]];
-  const title = `${rand.pick("A mouth", "Someone", "A saint", "Snow", "White roses")} ${rand.pick("in the socket", "behind the plaster", "on the stairs", "in the glass", "under the tracks")}`;
+  const names = ["A mouth", "Someone", "A saint", "Snow", "White roses", "The last train", "A pulse", "A moth", "Your voice", "Black ice", "A second moon", "The sea"];
+  const number = Number(/\d+$/.exec(rand.seed)?.[0]);
+  const name = number ? names[(number - 1) % names.length] : rand.pick(names);
+  const place = rand.pick("in the socket", "behind the plaster", "on the stairs", "in the glass", "under the tracks", "in the lift", "inside the dial", "at the back door", "under the floor", "on the line", "between stations", "in the drain");
+  const title = `${name} ${place}`;
   return song({ title, kind: "witch house", key, bpm, players, desk }, () => sail({ bars, heat, lanes, moves, sweeps, marks }));
 }
