@@ -4,7 +4,7 @@
 // then teeth, then nothing. Only the feet know where the one is. Nothing here has eight bars because things have eight bars.
 import { echo, hits, join, notes, q, rest, room, song, stack, through } from "../music/index.js";
 import { turns } from "../music/random.js";
-import { breaths, cries, sentence, settled } from "../music/tearout.js";
+import { breaths, cries, owned, sentence, settled } from "../music/tearout.js";
 import { accordion, bell, clarinet, clean, drums, epiano, flute, guitar, haze, lead, monks, musicbox, piano, pluck, strings, supersaw, sweeps, tonewheels, trombone, vibraphone, voice, wobble } from "../players/index.js";
 
 /** Nothing goes there, or comes back (dB). */
@@ -197,7 +197,7 @@ export function decided(rand) {
 }
 
 export default function tearout(rand) {
-  const { k, key, bpm } = decided(rand), life = cries(rand.fork("life"), k.cry), r = rand.fork("form"), [kind, often, into] = k.maw, THROATS = ["throat", "mouth", "jaw"];
+  const { k, key, bpm } = decided(rand), life = cries(rand.fork("life"), owned(rand.fork("cry"), k.cry)), r = rand.fork("form"), [kind, often, into] = k.maw, THROATS = ["throat", "mouth", "jaw"];
   const { room: [long, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn] } = k.space;
   const players = {
     drums: drums(k.kit, { level: 0.5, press: 0.4 }), hands: drums(k.kit, { level: 2, press: 0.4, room: SHUT, wall: hands }), maw: wobble(kind, { level: -7, sub: 0.9, duck: 0.75, into, room: SHUT }),
@@ -240,7 +240,7 @@ export default function tearout(rand) {
   const enters = (L, at, level) => Array.from({ length: 61 }, (_, i) => ((i * L) / 60 < at ? SHUT : level));
   const SCENES = {
     // He is asleep, and one hears how large he is.
-    wake: ({ L }) => ({ heat: 0.4, tune: hummed(L, 2, 6), sweep: { maw: [0.3, 0.7] }, move: { maw: { level: [-10, -7] } } }),
+    wake: ({ L }) => ({ heat: 0.4, tune: hummed(L, 2, 6), sweep: { maw: [0.3, 0.7] }, move: { maw: { level: [-14, -11] } } }),
     // And the last of it is nothing at all, for him too.
     climb: ({ L }) => ({ heat: 0.72, gap: r.pick(1, 3 / 2, 2), hands: rolls(L), tune: hummed(L, 1).take(L - 4).lasting(L), air: hits({ rise: "x" }, L), sweep: { bed: [0.4, 1], maw: [0.45, 1] } }),
     // It gives way. Hats and chords come when they like.
@@ -249,9 +249,9 @@ export default function tearout(rand) {
     turn: (x) => ({ name: "all at once", heat: 1, drums: feet(x), hands: stack(snares(x.L), hits({ rim: "---x------x-" }).loop(x.L), hits({ tom: "-----------------------x-x--" }).loop(x.L)), tune: hummed(x.L, 2, 7), air: hits({ boom: "x" }, x.L) }),
     // He is gone, and somebody has the last word.
     hole: ({ from, L }) => { const line = settled(life[next % life.length].take(L).lasting(L), { key, way: over.slice(from, from + L), under: under.slice(from, from + L) }); return { heat: 0.6, maw: undefined, ...Object.fromEntries(THROATS.map((who, m) => [who, line.filter((e) => e.m === m)])), drums: hits({ kick: "X" }, 4).lasting(L) }; },
-    calm: ({ L }) => ({ heat: 0.38, tune: hummed(L, 2, 3), sweep: { maw: [0.5, 0.25] }, move: { maw: { level: [-9, -16, -12] } } }),
+    calm: ({ L }) => ({ heat: 0.38, tune: hummed(L, 2, 3), sweep: { maw: [0.5, 0.25] }, move: { maw: { level: [-13, -20, -16] } } }),
     // He lets it go, and it takes as long as it takes.
-    fall: ({ from, L }) => ({ heat: 0.36, tune: hummed(L, 3, 10).take(L - 2).lasting(L), drums: kicks.slice(from, from + 8).lasting(L), sweep: { maw: [0.8, 0.1] }, move: { maw: { level: [-8, -13, -26] } } }),
+    fall: ({ from, L }) => ({ heat: 0.36, tune: hummed(L, 3, 10).take(L - 2).lasting(L), drums: kicks.slice(from, from + 8).lasting(L), sweep: { maw: [0.8, 0.1] }, move: { maw: { level: [-11, -16, -28] } } }),
   };
   const gone = (L, much) => Array.from({ length: 61 }, (_, i) => ((i * L) / 60 < much ? SHUT : 0));
   return song({

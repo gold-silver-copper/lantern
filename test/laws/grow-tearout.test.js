@@ -1,10 +1,10 @@
 // Tearout: one throat that breathes over all borders, three that talk over him and never say a bar twice, and feet that know where the one is.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { notes } from "../../music/phrase.js";
+import { notes, rest } from "../../music/phrase.js";
 import { random } from "../../music/random.js";
 import { perform, readKey, write } from "../../music/song.js";
-import { MANNERS, cried, cries, sentence } from "../../music/tearout.js";
+import { MANNERS, TONGUE, cried, cries, owned, sentence } from "../../music/tearout.js";
 import tearout, { CHARACTERS, decided } from "../../songs/tearout.js";
 import { spans } from "../lab/spans.js";
 
@@ -39,6 +39,10 @@ test("a cry becomes others and stays one, and who judges throws out what is none
   }
   for (const bad of [notes`^1:1`, notes`^1:1/4`.loop(16), notes`^1:20`]) assert.ok(cried(bad.with({ m: 0 })) < cried(cry.with({ m: 0 })) - 1);
   assert.ok(MANNERS.length > 8);
+  for (const { make } of Object.values(TONGUE)) assert.equal(make({}, rest(3), 1).events.length, 0, "nothing said, and something done to it");
+  const own = Array.from({ length: 60 }, (_, i) => owned(random(`own ${i}`), cry));
+  assert.ok(own.every((x) => x.len.is(cry.len) && x.events.length === cry.events.length && x.events[0].at.is(0)));
+  assert.ok(new Set(own.map(said)).size > 15, `${new Set(own.map(said)).size} ways to have one cry`);
 });
 
 test("a sentence is as long as it is asked to be, and one voice at a time", () => {
