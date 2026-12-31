@@ -46,17 +46,22 @@ export default function trap(rand) {
   const refrain = join(hook, hook, tag, hook), ad = notes`-:7 1 -:6 5 -`.late(16);
   const desk = { room: room({ seconds: 2.5, size: 1.24, dark: 0.62, over: 190 }), echo: echo({ beats: 0.75, again: 0.37, into: "room" }) };
   const chorus = { bars: 8, heat: 0.97, drums: roll, snap: hands, hook: refrain, low: line, yell: ad };
-  return song({ title, key, bpm, players, desk, master: { loud: 0.5, top: 1 } }, function* () {
-    yield { name: "Cold open", bars: 4, heat: 0.68, hook, drums: beat, low: slide, gap: 0.5 };
-    yield { name: "Hook", ...chorus };
-    yield { name: "Rebuttal", ...chorus, reply: answer.late(8), drums: join(roll, run, beat) };
-    yield { name: "Verse", bars: 12, heat: 0.8, drums: join(dry, beat), hook: tag.late(8), low: late, cloud: chords };
-    yield { name: "Triplets", bars: 8, heat: 0.86, drums: join(beat, run), low: line, reply: answer, yell: ad, gap: 1 };
-    yield { name: "Double", ...chorus, drums: join(run, roll, run), cloud: chords };
-    yield { name: "Through glass", bars: 8, heat: 0.35, cloud: chords, hook: hook.late(8), move: { hook: { level: -9, echo: -8 } } };
-    yield { name: "Last word", bars: 4, heat: 0.71, hook: tag, drums: join(dry, run), low: slide, gap: 1 };
-    yield { name: "Back seat", ...chorus, drums: join(run, run, roll), low: join(lift, slide), reply: answer.late(8) };
-    yield { name: "Full beam", ...chorus, heat: 1, hook: join(tag, hook, tag, hook), reply: answer, cloud: chords, gap: 0.5 };
-    yield { name: "Gone", bars: 4, heat: 0.5, hook: tag, drums: dry.take(4).lasting(16), low: slide.lasting(16) };
-  });
+  const lean = { drums: { level: -5 }, low: { level: -7 } };
+  const open = { name: "Cold open", bars: 4, heat: 0.6, hook, drums: hits({ hat: hats }), gap: 0.5 };
+  const one = { name: "Hook", ...chorus }, two = { name: "Rebuttal", ...chorus, reply: answer.late(8), drums: join(roll, run, beat) };
+  const verse = { name: "Verse", bars: 12, heat: 0.74, drums: join(dry, beat), hook: tag.late(8), low: late, cloud: chords, move: lean };
+  const fast = { name: "Triplets", bars: 8, heat: 0.84, drums: join(beat, run), low: line, reply: answer, yell: ad, gap: 1, move: lean };
+  const both = { name: "Double", ...chorus, drums: join(run, roll, run), cloud: chords };
+  const glass = { name: "Through glass", bars: 8, heat: 0.43, cloud: chords, hook: hook.late(8), move: { hook: { level: -6, echo: -8 } } };
+  const out = { name: "Last word", bars: 4, heat: 0.63, hook: tag, drums: rattle, gap: 1 };
+  const back = { name: "Back seat", ...chorus, drums: join(run, run, roll), low: join(lift, slide), reply: answer.late(8) };
+  const end = { name: "Full beam", ...chorus, heat: 1, hook: join(tag, hook, tag, hook), reply: answer, cloud: chords, gap: 0.5, move: { drums: { level: -1 }, low: { level: -3.5 } } };
+  const gone = { name: "Gone", bars: 4, heat: 0.5, hook: tag, drums: dry.take(4).lasting(16), low: slide.lasting(16) };
+  const plans = [
+    [open, one, two, verse, fast, both, glass, out, back, end, gone],
+    [one, fast, verse, glass, back, two, verse, out, end, gone],
+    [{ ...open, bars: 8 }, verse, one, two, glass, fast, both, out, end, { ...gone, bars: 8 }],
+    [open, { ...one, bars: 2, gap: 1 }, out, back, fast, verse, both, glass, verse, out, end, gone],
+  ];
+  return song({ title, key, bpm, players, desk, master: { loud: 2, top: 1.5 } }, function* () { yield* plans[i % 4]; });
 }

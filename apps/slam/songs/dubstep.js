@@ -56,21 +56,23 @@ export default function dubstep(rand) {
     yell: notes`-:13 5:2`, move: { build: { level: [-11, -8, -4] }, jaw: { level: [-15, -18, -30] }, room: { level: [0, 0, -60] }, echo: { level: [0, 0, -60] } } });
   const drop = (name, jaw, second, bars = 8) => ({ name, heat: second ? 1 : 0.97, bars, jaw, crack: hands, air, move: { jaw: { level: second ? -2.5 : -3.5 } },
     drums: join((second ? half : beat).loop(bars * 4 - 4), fill), stab: notes`-:7 5 -:6 3 1`.loud(1.16) });
-  return song({ title, key, kind: title, bpm, players, desk, master: { loud: 2.5, top: 0.5 } }, function* () {
-    const far = { jaw: { level: -15 }, hook: { level: -6 }, drums: { level: -7 }, mist: { level: -16 } };
-    yield { name: "Signal", bars: 8, heat: 0.58, jaw: under, hook, drums: quiet, mist, move: far };
-    yield { name: "Call", bars: 8, heat: 0.66, jaw: join(bark, under.take(8)), drums: hits({ kick: "------x-------o-", snare, hat: hats }), hook, move: far };
-    yield rise(false);
-    yield drop("Drop I", first, false);
-    yield { ...drop("Riposte", join(bite, bark, bite, spit), false), hook: hook.late(16) };
-    yield { ...drop("Backhand", harder, true), gap: 0.5 };
-    yield { name: "Glass", bars: 8, heat: 0.32, mist, hook, jaw: under, move: { jaw: { level: -15 }, hook: { level: -7 } } };
-    yield { name: "Return", bars: 8, heat: 0.72, drums: quiet, hook, mist, jaw: under, move: far };
-    yield rise(true);
-    yield drop("Drop II", long ? deep : harder, true);
-    yield { ...drop("Pressure", long ? deep : join(bite, spit, bite, spit), true), hook: hook.late(16) };
-    yield drop("Fracture", long ? deep : harder, true, 4);
-    yield { ...drop("Knockout", harder, true), hook, yell: notes`1 -:15` };
-    yield { name: "Dust", bars: 8, heat: 0.45, drums: quiet.take(4).lasting(32), hook, mist, jaw: under, move: { jaw: { level: [-14, -21] } } };
-  });
+  const far = { jaw: { level: -15 }, hook: { level: -6 }, drums: { level: -7 }, mist: { level: -16 } };
+  const signal = { name: "Signal", bars: 8, heat: 0.58, jaw: under, hook, drums: quiet, mist, move: far };
+  const tease = { name: "Call", bars: 8, heat: 0.66, jaw: join(bark, under.take(8)), drums: hits({ kick: "------x-------o-", snare, hat: hats }), hook, move: far };
+  const blow = drop("Drop I", first, false);
+  const parry = { ...drop("Riposte", join(bite, bark, bite, spit), false), hook: hook.late(16) };
+  const slap = { ...drop("Backhand", harder, true), gap: 0.5 };
+  const glass = { name: "Glass", bars: 8, heat: 0.32, mist, hook, jaw: under, move: { jaw: { level: -15 }, hook: { level: -7 } } };
+  const back = { name: "Return", bars: 8, heat: 0.72, drums: quiet, hook, mist, jaw: under, move: far };
+  const giant = [rise(true), drop("Drop II", long ? deep : harder, true),
+    { ...drop("Pressure", long ? deep : join(bite, spit, bite, spit), true), hook: hook.late(16) }, drop("Fracture", long ? deep : harder, true, 4)];
+  const end = { ...drop("Knockout", harder, true), hook, yell: notes`1 -:15` };
+  const dust = { name: "Dust", bars: 8, heat: 0.45, drums: quiet.take(4).lasting(32), hook, mist, jaw: under, move: { jaw: { level: [-14, -21] } } };
+  const plans = [
+    [signal, tease, rise(false), blow, parry, slap, glass, back, ...giant, end, dust],
+    [blow, parry, glass, tease, rise(false), slap, back, ...giant, parry, end, dust],
+    [tease, rise(false), { ...blow, bars: 2 }, signal, rise(false), blow, slap, glass, ...giant, parry, end],
+    [signal, { ...tease, bars: 12 }, rise(false), blow, parry, glass, slap, glass, back, ...giant, end, dust],
+  ];
+  return song({ title, key, kind: title, bpm, players, desk, master: { loud: 2.5, top: 0.5 } }, function* () { yield* plans[i % 4]; });
 }

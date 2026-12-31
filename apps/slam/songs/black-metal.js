@@ -42,17 +42,19 @@ export default function blackMetal(rand) {
   const summit = { ...opening, bars: 16, heat: 1, drums: eight(storm, blast), left: join(tremolo(top), tremolo(top.octave(1))), cry: screamLine.late(32) };
   const bare = stack(top, under.octave(-1).loud(0.65));
   const desk = { room: room({ seconds: cold ? 2 : 1.4, size: 1.5, dark: 0.27, over: 180 }), echo: echo({ beats: 1.5, again: 0.34, into: "room" }) };
-  return song({ title, key, bpm, players, desk, master: { loud: 0, top: -3 } }, function* () {
-    yield { name: "Beacons", ...opening };
-    yield { name: "Hunt", ...verse };
-    yield { name: "Iron", ...march };
-    yield { name: "North face", ...summit };
-    yield { name: "Whiteout", ...verse, bars: 8, drums: eight(blast, blast), gap: 0.5 };
-    yield { name: "Below ice", bars: 12, heat: 0.35, clean: bare.fast(0.5), move: { clean: { level: -8 } } };
-    yield { name: "Burial", ...march, left: top, clean: bare, drums: slow, heat: 0.71, gap: 0.75 };
-    yield { name: "Avalanche", ...summit, throat: roar, drums: rush };
-    yield { name: "The ridge", ...verse, drums: eight(storm, run), right: tremolo(roots) };
-    yield { name: "Last fire", ...opening, drums: eight(blast, storm), cry: screamLine, heat: 1 };
-    yield { name: "Ash", bars: 4, heat: 0.62, left: notes`8:16`, right: notes`5:16`, bass: notes`1:12`, drums: hits({ kick: "X", crash: "X" }, 16) };
-  });
+  const beacons = { name: "Beacons", ...opening }, hunt = { name: "Hunt", ...verse }, iron = { name: "Iron", ...march };
+  const face = { name: "North face", ...summit }, white = { name: "Whiteout", ...verse, bars: 8, drums: eight(blast, blast), gap: 0.5 };
+  const ice = { name: "Below ice", bars: 12, heat: 0.35, clean: bare.fast(0.5), move: { clean: { level: -8 } } };
+  const burial = { name: "Burial", ...march, left: top, clean: bare, drums: slow, heat: 0.71, gap: 0.75 };
+  const avalanche = { name: "Avalanche", ...summit, throat: roar, drums: rush };
+  const ridge = { name: "The ridge", ...verse, drums: eight(storm, run), right: tremolo(roots) };
+  const fire = { name: "Last fire", ...opening, drums: eight(blast, storm), cry: screamLine, heat: 1 };
+  const ash = { name: "Ash", bars: 4, heat: 0.62, left: notes`8:16`, right: notes`5:16`, bass: notes`1:12`, drums: hits({ kick: "X", crash: "X" }, 16) };
+  const plans = [
+    [beacons, hunt, iron, face, white, ice, burial, avalanche, ridge, fire, ash],
+    [iron, burial, hunt, face, white, ice, ridge, avalanche, fire, { ...burial, bars: 12 }, ash],
+    [white, avalanche, iron, ice, hunt, ridge, white, { ...ice, bars: 8 }, burial, face, fire, ash],
+    [{ ...ice, bars: 4 }, beacons, iron, hunt, face, ridge, burial, ice, avalanche, white, fire, ash],
+  ];
+  return song({ title, key, bpm, players, desk, master: { loud: 0, top: -3 } }, function* () { yield* plans[i % 4]; });
 }
