@@ -26,9 +26,9 @@ for (let n = Number(from); n <= Number(to); n++) {
     const page = await browser.newPage();
     page.on("pageerror", (e) => console.log(`${rule} ${n}: ${e.message}`));
     await page.goto(`http://127.0.0.1:${server.address().port}/${rule}/#${genre}/${n}`);
-    await page.waitForFunction(() => window.lantern?.score, undefined, { timeout: 60000 });
+    await page.waitForFunction(() => window.muzyka?.score, undefined, { timeout: 60000 });
     const it = await page.evaluate(async (seconds) => {
-      const { host } = window.lantern, wait = (ms) => new Promise((go) => setTimeout(go, ms)), t = performance.now();
+      const { host } = window.muzyka, wait = (ms) => new Promise((go) => setTimeout(go, ms)), t = performance.now();
       document.getElementById("play").click();
       while (!(host.status.frame > 0)) { if (performance.now() - t > 60000) return null; await wait(20); }
       const heard = (performance.now() - t) / 1000, clock = host.context.currentTime;

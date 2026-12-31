@@ -1,4 +1,4 @@
-# Ghost Commit
+# Muzyka
 
 A song is a JavaScript file, and a ghost edits it while it plays. Every change you hear is a commit you see. Every sound is worked out as it is
 needed: there is no recording in it. There is nothing to install and nothing is built.

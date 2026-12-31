@@ -99,7 +99,7 @@ export class Host {
     this.context ??= new AudioContext({ sampleRate: RATE, latencyHint: "playback" });
     await this.context.audioWorklet.addModule(new URL("engine/worklet.js", HOME));
     this.gain = new GainNode(this.context, { gain: this.volume });
-    this.out = new AudioWorkletNode(this.context, "lantern-out", { numberOfInputs: 0, outputChannelCount: [2] });
+    this.out = new AudioWorkletNode(this.context, "muzyka-out", { numberOfInputs: 0, outputChannelCount: [2] });
     this.out.connect(this.gain).connect(this.context.destination);
     this.out.port.onmessage = ({ data }) => this.reported(data);
     if (this.coming?.score) this.begin(this.coming);

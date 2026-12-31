@@ -94,4 +94,4 @@ class Out extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor("lantern-out", Out);
+registerProcessor("muzyka-out", Out);

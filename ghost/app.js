@@ -1,4 +1,4 @@
-// Ghost Commit: a song is a file that edits itself while it plays.
+// Muzyka: a song is a file that edits itself while it plays.
 
 import { Heard } from "../studio/heard.js";
 import { Host } from "../studio/host.js";
@@ -83,9 +83,9 @@ async function go(genre, n, { keep = false, sent = null } = {}) {
   const look = LOOKS[genre.replace("-", " ")];
   root.style.setProperty("--weight", look.weight); root.style.setProperty("--loud", look.loud);
   paper.open(commits, look); paper.rests = null; paper.eye = undefined;
-  $("title").textContent = title; document.title = `${title} · Ghost Commit`;
+  $("title").textContent = title; document.title = `${title} · Muzyka`;
   $("why").textContent = title;
-  for (const a of $("files").children) if (a.toggleAttribute("aria-current", a.dataset.genre === genre)) $("files").scrollLeft = a.offsetLeft - $("files").offsetLeft - 40;
+  for (const a of $("files").children) if ((a.ariaCurrent = a.dataset.genre === genre ? "page" : null)) $("files").scrollLeft = a.offsetLeft - $("files").offsetLeft - 40;
   log();
   if (!keep) history.replaceState(null, "", `#${genre}/${n}`);
   if (!ready) return;

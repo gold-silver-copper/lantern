@@ -1,17 +1,18 @@
+/* The letters and the buttons are mogy.la's (https://mogy.la/mogy.css); their colours are those of the song. */
 :root { --paper: #f1ede3; --ink: #23201b; --dim: #a39b8b; --tune: #d8431f; --gone: #c5291f; --weight: 500; --loud: 750;
-  font: var(--weight) 16px/1.45 ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  --black: var(--paper); --bone: var(--ink); --ash: var(--dim); --iron: var(--dim); --dust: var(--tune); --gold: var(--tune);
+  font: var(--weight) 16px/1.45 ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: grid; grid: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(250px, 25vw, 380px); height: var(--tall, 100dvh); background: var(--paper); color: var(--ink); overflow: hidden; }
-button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: none; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--tune); outline-offset: 3px; }
+#home, #run, li button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: none; cursor: pointer; }
 
-header { grid-column: 1 / -1; display: flex; gap: 2.2rem; align-items: baseline; padding: 1.1rem 1.6rem .9rem; }
-#home { font-weight: var(--loud); }
-nav { display: flex; gap: 1.5rem; overflow-x: auto; scrollbar-width: none; }
-nav a { color: var(--dim); white-space: nowrap; padding: .15rem 0; border-bottom: 2px solid transparent; }
-nav a:hover { color: var(--ink); }
-nav a[aria-current] { color: var(--ink); font-weight: var(--loud); border-color: var(--tune); }
+header { grid-column: 1 / -1; display: flex; gap: 1.1rem; align-items: center; padding: 1.1rem 1.6rem .9rem; }
+#home, #name { font: 400 1.9rem/1 var(--ustav, serif); }
+#home { color: var(--tune); }
+#name { margin-right: 1rem; }
+nav { flex-wrap: nowrap; justify-content: flex-start; padding: 0 6px 6px 0; overflow-x: auto; scrollbar-width: none; }
+#files a { flex: none; text-transform: none; letter-spacing: 0; }
 
 main { position: relative; min-height: 0; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -25,7 +26,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #hand[hidden], #mine[hidden] { display: none; }
 
 aside { min-height: 0; display: flex; flex-direction: column; padding: .4rem 1.2rem 0 1.4rem; }
-h1 { margin: 0 0 .7rem; font-size: 1.35rem; line-height: 1.2; font-weight: var(--loud); }
+h1 { margin: 0 0 .7rem; font: 400 1.7rem/1.15 var(--ustav, serif); }
 ol { list-style: none; margin: 0; padding: 0 0 2rem; overflow-y: auto; scrollbar-width: none; flex: 1; font-size: .82rem; line-height: 1.4; }
 ol::-webkit-scrollbar, nav::-webkit-scrollbar { display: none; }
 li button { display: grid; grid-template-columns: 7.5ch 1fr; gap: .9ch; width: 100%; text-align: left; padding: .24rem 0; color: var(--dim); }
@@ -37,13 +38,12 @@ li.drop button span:last-child::before { content: "+ "; color: var(--tune); font
 li button:hover { color: var(--tune); }
 
 footer { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto; gap: 1.8rem; align-items: baseline; padding: .8rem 1.6rem 1.2rem; }
-footer button { font-weight: var(--loud); min-width: 5ch; text-align: left; padding: .3rem 0; }
-footer button:hover { color: var(--tune); }
+footer .button { color: var(--ink); min-width: 8ch; }
 #says { margin: 0; font-size: clamp(1rem, 1.9vw, 1.6rem); line-height: 1.25; min-height: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #git { color: var(--dim); }
 #why { font-weight: var(--loud); }
 
-#says { display: flex; gap: 1ch; align-items: baseline; }
+#says { display: flex; gap: 1ch; align-items: baseline; padding-bottom: .15em; }
 #git { flex: none; }
 #why { overflow: hidden; text-overflow: ellipsis; }
 #mine { flex: 1; min-width: 0; font: inherit; font-weight: var(--loud); color: inherit; background: none; border: 0; border-bottom: 2px solid var(--dim); border-radius: 0; padding: 0; outline: 0; }
@@ -56,9 +56,8 @@ footer button:hover { color: var(--tune); }
   :root { font-size: 15px; }
   body { grid: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
   header { display: block; padding: .8rem .9rem .5rem; }
-  #home { display: none; }
-  nav { gap: 1.15rem; margin: 0 -.9rem; padding: 0 .9rem; }
-  nav a { padding: .4rem 0; }
+  #home, #name { display: none; }
+  nav { margin: 0 -.9rem; padding: 0 .9rem 6px; }
   aside { grid-row: 3; padding: .4rem .9rem 0; }
   h1 { display: none; }
   ol { display: flex; gap: 2px; padding: 0; overflow: visible; flex: none; }

@@ -3,7 +3,7 @@
 import { edit, laid, placed } from "./editor.js";
 import { words } from "./tokens.js";
 
-export const FACE = `ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+export const FACE = `ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace`;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), eased = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 /** Seconds in which what was struck out closes up, and in which what came is still green. */
 const CLOSES = 0.35, GREEN = 2.2;

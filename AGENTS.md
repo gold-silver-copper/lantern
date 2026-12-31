@@ -1,9 +1,11 @@
-# Working on Ghost Commit
+# Working on Muzyka
 
 Songs are JavaScript, played by JavaScript. **Every sound is mathematics**: no
 recording is ever in this repository or in a song. Recordings are only measured
 against (`test/like.js`; they are fetched into `refs/`, which is ignored).
-No runtime dependency, no build step, no framework, no WASM.
+The page's letters and buttons come from https://mogy.la/mogy.css, which lies in the
+repository of mogy.la; `style.css` gives them the colours of the song.
+No other runtime dependency, no build step, no framework, no WASM.
 
 ## How it hangs together
 

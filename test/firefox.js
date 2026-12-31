@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 export async function firefox({ prefix = [], prefs = {} } = {}) {
-  const profile = mkdtempSync(join(tmpdir(), "lantern-"));
+  const profile = mkdtempSync(join(tmpdir(), "muzyka-"));
   const all = {
     "media.volume_scale": "0.0", "media.autoplay.default": 0, "browser.shell.checkDefaultBrowser": false,
     "datareporting.policy.dataSubmissionEnabled": false, "toolkit.telemetry.reportingpolicy.firstRun": false,

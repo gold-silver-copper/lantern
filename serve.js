@@ -29,7 +29,7 @@ export function serve(port = 8080, lan = false) {
   const at = join(here, ".cert");
   if (!existsSync(join(at, "cert.pem"))) {
     mkdirSync(at, { recursive: true });
-    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "90", "-subj", "/CN=lantern", "-keyout", join(at, "key.pem"), "-out", join(at, "cert.pem")], { stdio: "ignore" });
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "90", "-subj", "/CN=muzyka", "-keyout", join(at, "key.pem"), "-out", join(at, "cert.pem")], { stdio: "ignore" });
   }
   const own = { key: readFileSync(join(at, "key.pem")), cert: readFileSync(join(at, "cert.pem")) };
   return new Promise((done) => { const s = secure(own, answer).listen(port, "0.0.0.0", () => done(s)); });

@@ -20,7 +20,7 @@ const RATE = 48000, PIECE = 32;
 const BEFORE = "2295290";
 /** What a file of that commit gives, or of another. */
 export async function before(path, commit = BEFORE) {
-  const root = fileURLToPath(new URL("../../", import.meta.url)), there = join(tmpdir(), `lantern-${commit}`);
+  const root = fileURLToPath(new URL("../../", import.meta.url)), there = join(tmpdir(), `muzyka-${commit}`);
   if (!existsSync(there)) { const r = spawnSync("git", ["worktree", "add", "--detach", there, commit], { cwd: root, encoding: "utf8" }); if (r.status) throw new Error(r.stderr); }
   return import(pathToFileURL(join(there, path)));
 }

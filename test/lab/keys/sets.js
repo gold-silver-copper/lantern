@@ -39,7 +39,7 @@ export async function fetched({ file, from }) {
   if (existsSync(at)) return at;
   for (let turn = 0; turn < 3; turn++) {
     try {
-      const answer = await fetch(from.split("/").map((x, i) => (i < 3 ? x : encodeURIComponent(x))).join("/"), { headers: { "user-agent": "lantern (measures instruments)" } });
+      const answer = await fetch(from.split("/").map((x, i) => (i < 3 ? x : encodeURIComponent(x))).join("/"), { headers: { "user-agent": "muzyka (measures instruments)" } });
       if (!answer.ok) { console.log(`not to be had (${answer.status}): ${file}`); return null; }
       mkdirSync(dirname(at), { recursive: true });
       writeFileSync(`${at}.part`, new Uint8Array(await answer.arrayBuffer())); renameSync(`${at}.part`, at);

@@ -114,7 +114,7 @@ function tried() {
 /** The commit these were added to. */
 const BEFORE = "eff1629";
 async function same() {
-  const root = fileURLToPath(new URL("../../", import.meta.url)), there = join(tmpdir(), `lantern-${BEFORE}`);
+  const root = fileURLToPath(new URL("../../", import.meta.url)), there = join(tmpdir(), `muzyka-${BEFORE}`);
   if (!existsSync(there)) { const r = spawnSync("git", ["worktree", "add", "--detach", there, BEFORE], { cwd: root, encoding: "utf8" }); if (r.status) throw new Error(r.stderr); }
   const load = (path) => import(pathToFileURL(join(there, path))), [{ KITS: kits }, was, { guitar: amp }] = await Promise.all(["players/drums-kits.js", "players/drums.js", "players/guitar.js"].map(load));
   let differ = 0;

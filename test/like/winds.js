@@ -69,7 +69,7 @@ async function piece(name, at, seconds) {
   const dir = join(IOWA, "../commons"), whole = join(dir, basename(COMMONS[name])), file = join(dir, `${name}-${at}.wav`);
   if (existsSync(file)) return file;
   if (!existsSync(whole)) {
-    const answer = await fetch(`https://upload.wikimedia.org/wikipedia/commons/${COMMONS[name]}`, { headers: { "user-agent": "lantern (measures instruments)" } });
+    const answer = await fetch(`https://upload.wikimedia.org/wikipedia/commons/${COMMONS[name]}`, { headers: { "user-agent": "muzyka (measures instruments)" } });
     if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(whole, new Uint8Array(await answer.arrayBuffer()));
