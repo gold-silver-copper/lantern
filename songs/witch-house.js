@@ -1,7 +1,7 @@
 // Witch house. Each time round the tune is a copy of the last time, and what is
 // lost somebody else has. A hymn, a tape, a spell whose letters are rewritten,
 // a tape whose holes are blows, and a rave. One sign a song, that stands alone.
-import { song, hits, tape, join, stack, rest, notes, q, soundsAt, readKey } from "../music/index.js";
+import { song, room, echo, hits, tape, join, stack, rest, notes, q, soundsAt, readKey } from "../music/index.js";
 import { rows } from "../music/counterpoint.js";
 import { pitch, seated } from "../music/song.js";
 import { turns } from "../music/random.js";
@@ -78,7 +78,7 @@ const CHARACTERS = [
       { wait: { drums: 4 }, route: "seed copy copy turn eaten born both sign", play: gate("------X-----x--- --X------x-x----"), hook: epiano({ bark: 1.6, octave: 4, level: -4 }),
         ...beat({ kick: "X-----------X-x- X----x----------", snare: "--------X------3 --------X-------", rim: "----o-----------" }, { hat: "x-xx--3-X------- X-----x-x--3x-x-", china: "------------o--- ----------------" }) },
     ] },
-  { name: "lip reading", kind: "hex", kit: "tight", bpm: [61, 66], route: "one word word heard turn born both sign", room: 4.5,
+  { name: "lip reading", kind: "hex", kit: "tight", bpm: [61, 66], route: "one word word heard turn born both sign",
     ...beat({ kick: "X-----------o--- X-----x---------", clap: "--------X-------", rim: "------o--------- ---------------o" }, { hat: "----o-------o--- x-------------2-" }),
     bass: sub808({ drive: 1.2, ring: 1.4, grit: 0.35, duck: 0.8 }), pulse: notes("^1:5/2 -:3/2 | -:3/2 ^1:2 -:1/2"),
     bed: epiano({ octave: 4, level: -10, room: -22 }), play: gate("--x------------- --------x-----o-"),
@@ -147,7 +147,7 @@ const CHARACTERS = [
       { wait: {}, route: "seed copy turn copy doors born doors both sign", play: gate("--X---o-X---X--- X--x----X-----o-"), doors: witch({ octave: 4, room: -6, level: -4 }),
         ...beat({ kick: "X----x---x-- X------x--x-", snare: "------X-----", clap: "------X----- -----oX-----", perc: "---o-------o" }, { hat: "x-oxooX--xoo Xoox--X-oX-o" }, 1 / 3) },
     ] },
-  { name: "last ferry", kind: "drag", kit: "studio", bpm: [70, 74], route: "seed copy copy turn rush born both stop sign", wait: { low: 4 }, room: 3,
+  { name: "last ferry", kind: "drag", kit: "studio", bpm: [70, 74], route: "seed copy copy turn rush born both stop sign", wait: { low: 4 },
     ...beat({ kick: "X-------x--- X------x--x-", snare: "------x----- -----oX-----", rim: "---o-----o--" }, { ride: "x--x--x--x-- x--x-ox--x-o" }, 1 / 3),
     bass: organ("pedal", { octave: 1, level: -8, duck: 0.75, room: -15 }), pulse: notes("^1:8/3 -:4/3 | ^1:4"),
     bed: piano({ octave: 3, worn: 0.8, level: -8 }), play: (x) => x.arp(2 / 3, [0, 2, 1, 0, 1, 2]),
@@ -334,18 +334,18 @@ function arranged(scene, c, key, players, home) {
 
 // Semitones lost per pass, wear in the copying machine and dirt on the first print.
 const STOCK = {
-  "ice rink": { fall: 0.04, wear: 0.35, worn: 0.55 },
-  vespers: { fall: 0, worn: 0.42, beside: 0.35 },
-  "cigarette burns": { fall: 0.25, wear: 0.65, worn: 0.8 },
-  "crushing plant": { fall: 0.06, wear: 0.95, worn: 1 },
-  "lip reading": { fall: 0, wear: 0.35, worn: 0.65 },
-  "red balloons": { fall: 0.15, wear: 0.65, worn: 0.75 },
-  "back of the bus": { fall: 0.2, wear: 0.65, worn: 0.95 },
-  "black pennants": { fall: 0.02, wear: 0.65, worn: 0.5, beside: 0.3 },
-  negative: { fall: 0, wear: 0.95, worn: 1 },
-  "three knots": { fall: 0.03, wear: 0.65, worn: 0.7 },
-  floodlit: { fall: 0.08, wear: 0.65, worn: 0.9 },
-  "last ferry": { fall: 0.22, wear: 0.35, worn: 0.68 },
+  "ice rink": { cellar: 1.8, beats: 1, fall: 0.04, wear: 0.35, worn: 0.55 },
+  vespers: { cellar: 1.3, beats: 2, fall: 0, worn: 0.42, beside: 0.35 },
+  "cigarette burns": { cellar: 0.85, beats: 3 / 4, fall: 0.25, wear: 0.65, worn: 0.8 },
+  "crushing plant": { cellar: 0.65, beats: 1 / 2, fall: 0.06, wear: 0.95, worn: 1 },
+  "lip reading": { cellar: 0.55, beats: 3 / 2, fall: 0, wear: 0.35, worn: 0.65 },
+  "red balloons": { cellar: 1.5, beats: 3 / 4, fall: 0.15, wear: 0.65, worn: 0.75 },
+  "back of the bus": { cellar: 0.7, beats: 1, fall: 0.2, wear: 0.65, worn: 0.95 },
+  "black pennants": { cellar: 1.65, beats: 3 / 2, fall: 0.02, wear: 0.65, worn: 0.5, beside: 0.3 },
+  negative: { cellar: 1.1, beats: 3 / 4, fall: 0, wear: 0.95, worn: 1 },
+  "three knots": { cellar: 1.2, beats: 2 / 3, fall: 0.03, wear: 0.65, worn: 0.7 },
+  floodlit: { cellar: 2, beats: 1 / 2, fall: 0.08, wear: 0.65, worn: 0.9 },
+  "last ferry": { cellar: 1.45, beats: 4 / 3, fall: 0.22, wear: 0.35, worn: 0.68 },
 };
 
 /** Spells grow by letters rather than wounds. Each letter borrows a mouth from the opening. */
@@ -393,6 +393,16 @@ function sink(scene, key, players, fall) {
   }
 }
 
+// The voices above and the wet cellar below share only the beat.
+function house(c) {
+  const { cellar, beats } = STOCK[c.name];
+  return {
+    room: room({ seconds: 8, size: 2.5, dark: c.kind === "chapel" ? 0.48 : 0.62 }),
+    cellar: room({ seconds: cellar, size: 0.42, dark: 0.43 }),
+    echo: echo({ beats, again: c.kind === "hex" ? 0.58 : 0.43, dark: 0.68, into: "room" }),
+  };
+}
+
 function copies(sections, c, key, players) {
   const first = sections.find((s) => !s.sign), stock = STOCK[c.name], own = readKey(key);
   const print = tape(first.hook, c.hook, { over: first.over, key, worn: stock.worn, room: 0.4 }), cut = splicer(print, own);
@@ -404,6 +414,11 @@ function copies(sections, c, key, players) {
     return roll.events[0].tape;
   };
   return sections.map(({ splice, chant, ...s }) => {
+    // The visitor can have the birth too. Let the room back in only for the reunion.
+    if (s.born !== undefined && s.heat < 1) {
+      const who = s.born ? "born" : "guest";
+      s.move = { [who]: { room: -29, echo: -36, level: players[who].level + 0.6 }, room: { level: [-9, -5, 0] } };
+    }
     if (!splice && !chant) return s;
     const line = splice ? splice(cut) : lettersOn(print, own, s.hook ?? chant, s.hum ? 0 : s.heat === 1 ? 16 : Infinity);
     const open = 1 - 0.06 * age;
@@ -416,6 +431,8 @@ function copies(sections, c, key, players) {
     if (s.guest) s.tune = join(rest(16), s.tune.skip(16));
     if (s.heat < 0.5) s.tune = s.tune.loud(c.softly?.hum ?? 0.55);
     s.sweep = { tune: [open, 1 - 0.06 * age] };
+    const distance = (k) => -17 + 1.5 * k;
+    s.move = { tune: { room: [distance(age - passes.length), distance(age)] } };
     if (stock.beside && s.hook && !s.hum) s.hook = s.hook.loud(stock.beside);
     else delete s.hook;
     if (s.tape) delete s.bed;
@@ -432,8 +449,8 @@ export default function witchHouse(rand) {
   const scenes = (kind === "hex" ? spellScenes : tapeScenes)(rand, c, seed, under);
   scenes.sign = (n) => ({ name: sign.is, bars: 2, heat: 0.38, bare: true, sign: sign.says(n), pace: sign.pace ?? 1 });
   const players = {
-    drums: drums(c.kit, { level: c.drumLevel ?? -3, room: kind === "hex" ? -16 : -11, press: c.press ?? 0 }), low: c.bass, bed: c.bed, hook: c.hook, born: c.born,
-    tune: deck({ level: c.hook.level + 1, room: c.hook.room, echo: c.hook.echo, duck: c.hook.duck }),
+    drums: drums(c.kit, { level: c.drumLevel ?? -3, room: -60, cellar: kind === "hex" ? -11 : -7, press: c.press ?? 0 }), low: c.bass, bed: c.bed, hook: c.hook, born: c.born,
+    tune: deck({ level: c.hook.level + 1.5, room: -17, echo: Math.min(-14, c.hook.echo), duck: c.hook.duck }),
     ...(kind !== "static" && { other: kind === "hex" ? cello({ level: -6, octave: 3 }) : strings("viola", { level: -8, octave: 4 }) }),
     ...(c.bell && { bell: c.bell, all: choir({ level: -5, octave: 4, room: -7 }) }),
     ...(kind === "drag" && { she: singer("soprano", { level: -1, octave: 4, room: -14 }), tape: drums(c.kit, { level: -8 }) }),
@@ -462,6 +479,6 @@ export default function witchHouse(rand) {
   const recorded = copies(told, c, key, players);
   return song({
     title: DRESSED(rand, SPELLS.map((all) => rand.pick(all)).join(" ")), kind, key, bpm: rand.int(...c.bpm), swing: c.swing, players,
-    master: { loud: 0.5, room: c.room ?? 5, dark: 0.5, size: 1.8, echo: 1, again: 0.5, top: -3 },
+    desk: house(c), master: { loud: 0.5, top: -3 },
   }, function* () { yield* recorded; });
 }

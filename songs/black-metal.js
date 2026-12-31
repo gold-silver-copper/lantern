@@ -3,6 +3,7 @@
 // form are in music/black-metal.js. Here is who plays them.
 import { song, hits, inBars, join, notes, q, rest, stack } from "../music/index.js";
 import { drummed, life, skins, spelt, unheard } from "../music/black-metal.js";
+import { echo, room } from "../music/desk.js";
 import { cries, walks } from "../music/heavy.js";
 import { chordAt } from "../music/phrase.js";
 import { pitch, readKey } from "../music/song.js";
@@ -10,7 +11,6 @@ import {
   accordion, bass, cello, choir, churchbell, clean, drums, gaida, guitar, monks, nylon, organ, piano, scream, steel, strings, violin,
 } from "../players/index.js";
 
-const ROOM = { raw: 1.6, atmospheric: 4, depressive: 4.5, pagan: 2.6 };
 const [OF, WHAT, WHERE] = [
   "the a of under",
   "frozen nameless burnt moonless hollow ashen northern drowned wolfish blackened sleepless crownless bitter starless thorned",
@@ -133,10 +133,33 @@ const HANDS = {
   },
 };
 
+/**
+ * Where each of them stands: the seconds until it is still there, its size, how dark it is, over how many Hz it hears at all
+ * (or a quick hand would be mud), and how much of the guitars and of the voice goes into it (dB). A cellar gives hardly anything
+ * back; a wood all of it, late; and those who sink all but drown in what they have played. (That long trails are of this music: Herbst and Mynett 2025; how long, is ours.)
+ */
+const PLACES = {
+  splinters: { seconds: 0.5, size: 0.35, dark: 0.55, over: 250, guitars: -22, voice: -10 },
+  razor: { seconds: 0.35, size: 0.25, dark: 0.3, over: 300, guitars: -26, voice: -12 },
+  flint: { seconds: 0.8, size: 0.5, dark: 0.65, over: 250, guitars: -20, voice: -9 },
+  bridle: { seconds: 1.9, size: 0.9, dark: 0.35, over: 300, guitars: -17, voice: -5 },
+  rowan: { seconds: 2.6, size: 1.2, dark: 0.45, over: 250, guitars: -15, voice: -4 },
+  muster: { seconds: 3.4, size: 2, dark: 0.3, over: 250, guitars: -14, voice: -4 },
+  vault: { seconds: 6.5, size: 2.2, dark: 0.4, over: 200, guitars: -11, voice: -2 },
+  drift: { seconds: 5.2, size: 1.9, dark: 0.2, over: 300, guitars: -10, voice: -1 },
+  aurora: { seconds: 4.4, size: 1.6, dark: 0.15, over: 300, guitars: -9, voice: -2 },
+  glass: { seconds: 9, size: 2.1, dark: 0.25, over: 250, guitars: -6, voice: 0 },
+  wake: { seconds: 8, size: 1.8, dark: 0.45, over: 200, guitars: -7, voice: -1 },
+  mill: { seconds: 7, size: 1.4, dark: 0.6, over: 250, guitars: -8, voice: -1 },
+};
+/** How much of the drums is in that place: they are nearer than anybody. */
+const DRUMS = { raw: -30, pagan: -24, atmospheric: -20, depressive: -18 };
+
 export default function blackMetal(rand) {
   const { character: { name, kit, feet, hand }, kind, meter, bpm, key, scenes } = life(rand), raw = kind === "raw", pagan = kind === "pagan";
   const h = HANDS[name], bar = inBars(meter), half = 4 * meter, whole = 8 * meter, toll = notes`1:1`;
   const slow = ["glass", "wake", "vault", "mill"].includes(name), long = slow ? 1 / 2 : 1, scale = readKey(key);
+  const place = PLACES[name], { seconds, size, dark, over } = place;
   const read = (line) => spelt(line, meter), arp = (w) => w.arp(1 / 2), ghosts = (p) => read(p.lost);
   const later = (line) => join(rest(half), line.loop(whole).skip(half)), lead = (p) => picked(read(p.tune), h.pick);
   const softly = (p) => pagan ? { hand: read(p.tune).means("speaks") } : raw ? { left: read(p.tune).loud(0.65) } : name === "vault" ? { left: read(p.tune) } : { solo: read(p.tune).means("aches") };
@@ -190,6 +213,17 @@ export default function blackMetal(rand) {
     ring: () => ({ name: "it rings", heat: 0.7, pace: [1, 0.7], ...ends(2 * meter) }),
     cut: () => ({ name: "cut off", heat: 0.8, ...ends(1) }),
   };
+  /** How loud they stand, the guitars and the organ. */
+  const organs = h.left === "organ", LEFT = organs ? -4 : -5, WOOD = organs ? -10 : place.guitars, RIGHT = -6, VOICE = raw ? -7 : -9;
+  /** Who comes nearer or goes away: louder and with less of the wood about him, or softer and with more. */
+  const comes = (level, wood) => ({ level: [level - 3, level, level + 1], room: [Math.min(0, wood + 6), wood, wood - 4] });
+  const MOVES = {
+    climb: { left: comes(LEFT, WOOD), right: comes(RIGHT, place.guitars) },
+    gate: { drums: { level: [-18, -18, kind === "depressive" ? -4 : -6], room: [-8, -8, DRUMS[kind]] } },
+    far: { clean: { level: [-5, -12], room: [-5, -2] } },
+    // At home he steps out from among them.
+    home: !raw && { voice: { level: [VOICE, VOICE + 2], trees: [place.voice, place.voice - 7] } },
+  };
   const full = {
     walk: ["the tune", 0.65], dance: ["the tune", 0.78], sworn: ["sworn", 0.82], soar: ["above", 0.86], climb: ["nearer", 0.77],
     hack: ["hacked", 1], storm: ["all of it", 1], home: ["home", 1], floor: ["the floor", 1],
@@ -205,17 +239,18 @@ export default function blackMetal(rand) {
     if (!["ring", "cut"].includes(word) && missing([...others, scene.clean].filter(Boolean))) scene.clean = read(missing(others));
     if (slow && scene.clean && (scene.chords || scene.bed)) scene.clean = read(resolved(scene.clean, scene.over, scale));
     if (scene.chords) scene.chords = clear(scene.chords, scene.over, [scene.left, scene.right, scene.solo, scene.clean].filter(Boolean), scale, long);
-    return Object.fromEntries(Object.entries({ ...scene, bars }).filter(([, line]) => line));
+    const move = Object.entries(MOVES[word] ?? {}).filter(([who]) => scene[who]);
+    return Object.fromEntries(Object.entries({ ...scene, bars, move: move.length && Object.fromEntries(move) }).filter(([, line]) => line));
   });
 
   const title = [OF, WHAT, WHERE].map((words) => rand.pick(words)).join(" ");
   const seats = {
-    drums: () => drums(kit, { level: kind === "depressive" ? -4 : -6, room: raw ? -18 : -12 }),
-    left: () => h.left === "organ" ? organ("full", { level: -4, room: -6, octave: 3 }) : guitar(h.left, { level: -5, pan: -h.pan, octave: 3 }),
-    right: () => guitar(h.right, { level: -6, pan: h.pan, octave: 3 }),
-    chords: () => guitar(h.wall, { level: name === "mill" ? -8 : h.strings === WHOLE ? -7 : -5, octave: 2, pan: name === "vault" ? -h.pan : 0 }),
+    drums: () => drums(kit, { level: kind === "depressive" ? -4 : -6, room: DRUMS[kind] }),
+    left: () => organs ? organ("full", { level: LEFT, room: WOOD, octave: 3 }) : guitar(h.left, { level: LEFT, room: WOOD, pan: -h.pan, octave: 3 }),
+    right: () => guitar(h.right, { level: RIGHT, room: place.guitars, pan: h.pan, octave: 3 }),
+    chords: () => guitar(h.wall, { level: name === "mill" ? -8 : h.strings === WHOLE ? -7 : -5, room: place.guitars - 3, octave: 2, pan: name === "vault" ? -h.pan : 0 }),
     bass: () => bass({ level: -7, grit: h.grit, octave: 2 }),
-    voice: () => scream(hand?.throat ?? h.voice, { level: -7, room: raw ? -15 : -6, echo: raw ? -30 : -12 }),
+    voice: () => scream(hand?.throat ?? h.voice, { level: VOICE, room: -60, echo: raw ? -60 : -16, trees: place.voice }),
     bed, solo, clean: () => clean({ level: -5, room: -5, octave: 3 }),
     hand: () => nylon({ level: -5, room: -16, octave: 3 }), strum: () => steel({ level: -9, room: -12, octave: 3 }),
     oath: () => choir({ level: -7, room: -7, octave: 3, singers: 2 }), bell: () => churchbell({ level: -12, room: -5 }),
@@ -223,5 +258,10 @@ export default function blackMetal(rand) {
   /** Under a kick there is room for it: the wall and the bass have no lows for as long as it takes. */
   const yields = { chords: 0.6, bass: 0.5 }, seated = (who, player) => (yields[who] ? { ...player, duck: { by: kit === "march" ? MARCH.kick : "kick", under: 120, much: yields[who] } } : player);
   const players = Object.fromEntries(Object.entries(seats).filter(([who]) => said.some((scene) => scene[who])).map(([who, seat]) => [who, seated(who, seat())]));
-  return song({ title, kind, meter, bpm, key, players, master: { loud: 0, room: ROOM[kind], dark: 0.3, size: 1.5, top: -3 } }, function* () { yield* said; });
+  // (Who screams does so from further back: what comes of him comes later, from further round, and with nothing under his chest or over his teeth.)
+  const desk = {
+    room: room({ seconds, size, dark, over }), trees: room({ seconds: 1.4 * seconds, size: Math.min(3.2, 1.5 * size + 0.6), dark: Math.min(0.7, dark + 0.1), over: 350, under: 5000 }),
+    echo: echo({ beats: 3 / 4, into: raw ? "room" : "trees" }),
+  };
+  return song({ title, kind, meter, bpm, key, players, master: { loud: 0, top: -3 }, desk }, function* () { yield* said; });
 }

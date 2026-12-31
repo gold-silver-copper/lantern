@@ -25,11 +25,13 @@ const goes = (into) => {
 };
 const made = (kind, said, is) => Object.freeze({ kind, said: Object.freeze({ ...said }), ...is, into: goes(said.into) });
 
-/** A room: `seconds` until what is said in it is gone, how `dark` it is, its `size` (a closet 0.2, a hall 1, a cathedral 2.5), and what it goes `into`. */
+/** A room: `seconds` until what is said in it is gone, how `dark` it is, its `size` (a closet 0.2, a hall 1, a cathedral 2.5), and what it goes `into`. It may hear only what lies `over` so many Hz, for lows would blur what is quick, and `under` so many. */
 export function room(said = {}) {
-  const { seconds = 2.2, dark = 0.4, size = 1.1 } = said;
+  const { seconds = 2.2, dark = 0.4, size = 1.1, over = 0, under = 0 } = said;
+  if (over) within("a room hears what is over so many Hz: that", over, 20, 2000);
+  if (under) within("a room hears what is under so many Hz: that", under, Math.max(500, 2 * over), 20000);
   within("a room's seconds", seconds, 0.05, 20); within("how dark a room is", dark, 0, 0.95); within("a room's size", size, 0.1, 4);
-  return made("room", said, { seconds, dark, size });
+  return made("room", said, { seconds, dark, size, over, under });
 }
 /** An echo from side to side, `beats` apart whatever the pace: how much of it is said `again` (from 1 on it swells, and tears before it runs away), how `dark` it gets, and what it goes `into`. */
 export function echo(said = {}) {

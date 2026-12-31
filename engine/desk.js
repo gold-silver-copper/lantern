@@ -3,7 +3,7 @@
 // that is gone to finds it where it would be.
 
 import { INTO, SILENT, sent } from "../music/desk.js";
-import { Clock, Echo, Room, clamp, db, keep, soft } from "../players/dsp.js";
+import { Clock, Echo, Room, clamp, db, filters, keep, pass, soft } from "../players/dsp.js";
 
 /** What so many dB are, and nothing for what is silent. */
 const gain = (x) => (x > SILENT ? db(x) : 0);
@@ -95,7 +95,9 @@ export class Desk {
       const again = is.kind === "echo" ? lane(score, name, "again", is.again) : null, steady = is.usual && is.kind === "echo" && !again;
       const unit = is.kind === "room" ? new Room(rate, is.seconds, is.dark, is.size, at) : steady ? new Echo(rate, (60 / bpm) * is.beats, is.again) : new Dub(score, is);
       // (One of a song's own rests when nothing has gone into it or come out of it for longer than it can keep still.)
-      return (this.by[name] = { name, is, unit, steady, again, level: lane(score, name, "level", 0), l: new Float32Array(block), r: new Float32Array(block), still: 0, rests: is.usual ? Infinity : rate + (is.kind === "echo" ? 2 * unit.long : 0) });
+      // (And a room may be kept from hearing lows and tops, on either side.)
+      const cuts = is.over || is.under ? [0, 1].map(() => filters(rate, is.over && ["high", is.over, 0.707], is.under && ["low", is.under, 0.707])) : null;
+      return (this.by[name] = { name, is, unit, cuts, steady, again, level: lane(score, name, "level", 0), l: new Float32Array(block), r: new Float32Array(block), still: 0, rests: is.usual ? Infinity : rate + (is.kind === "echo" ? 2 * unit.long : 0) });
     });
     for (const e of this.effects) e.into = Object.entries(e.is.into).map(([name, x]) => ({ to: this.by[name], much: x === null ? INTO : gain(x), lane: lane(score, e.name, name, x ?? 20 * Math.log10(INTO)) }));
   }
@@ -116,11 +118,12 @@ export class Desk {
   run(L, R, sl, sr, begin) {
     const { block } = this, end = begin + block;
     for (const e of this.effects) {
-      const { l, r, unit, level, again, into, is, steady } = e;
+      const { l, r, unit, cuts, level, again, into, is, steady } = e;
       if (e.still < e.rests) {
         // (Straight into the mix where nothing is done to it on the way: as it is today, to the last bit.)
         if (is.usual && is.kind === "room" && !level) { unit.run(l, r, L, R, 0, block); continue; }
       } else if (!l.some((x) => x) && !r.some((x) => x)) { if (is.kind === "room") unit.t += block; continue; }
+      if (cuts) { pass(cuts[0], l, block); pass(cuts[1], r, block); }
       sl.fill(0); sr.fill(0);
       if (is.kind === "room" || steady) unit.run(l, r, sl, sr, 0, block);
       else { const x = again ? again.at(begin) : is.again; unit.run(l, r, sl, sr, block, begin, x, again ? (again.at(end) - x) / block : 0); }

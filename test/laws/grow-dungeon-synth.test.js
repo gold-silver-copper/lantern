@@ -9,6 +9,7 @@ import { soundsAt } from "../../music/phrase.js";
 import { notebook } from "../../music/rules.js";
 import { perform, pitch, readKey, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
+import { returns } from "./space.js";
 import { recorder, haze, cello } from "../../players/index.js";
 import dungeonSynth, { CHARACTERS, character, composed } from "../../songs/dungeon-synth.js";
 
@@ -365,4 +366,29 @@ test("who comes from the south sings between the keys, and what is held under hi
   }
   for (const { n, c, score } of SONGS) if (!c.maqam && !score.events.every((e) => e.midi === undefined || Number.isInteger(e.midi))) wrong.push(`${n}: between the keys, and from nowhere`);
   assert.deepEqual(wrong, []);
+});
+
+test("stone carries farther than the fireside, and the last telling changes distance", (t) => {
+  const halls = new Set(), moves = [], near = [], far = [];
+  for (const { n, made: { players }, score } of SONGS) {
+    const end = score.sections.at(-1), [who] = Object.keys(end.move);
+    assert.ok(["first", "second"].includes(who));
+    assert.ok(score.sections.filter((s) => s.move).length <= 2);
+    if (n > 12) continue;
+    const full = score.sections.find((s) => s.heat === 1);
+    halls.add(returns(score, { first: { room: 0, echo: -60 } }, "first", full).toFixed(1));
+    for (const [name, p] of Object.entries(players)) {
+      const kind = asked.get(p.make).name;
+      if (["lute", "nylon"].includes(kind)) near.push(returns(score, players, name, full));
+      if (["trumpet", "horn"].includes(kind)) far.push(returns(score, players, name, full));
+    }
+    const at = (fraction) => returns(score, players, who, end, 0.28, fraction);
+    const change = at(0.9) - at(0.1);
+    assert.ok(Math.abs(change) > 6, `${n}: ${change} dB at the end`);
+    moves.push(change);
+  }
+  const distance = Math.min(...far) - Math.max(...near);
+  assert.ok(near.length && far.length && distance > 6, `brass ${far}; strings ${near}`);
+  assert.ok(halls.size >= 8 && Math.min(...moves) < 0 && Math.max(...moves) > 0);
+  t.diagnostic(`${halls.size} different hall returns to 0.1 dB; brass returns at least ${distance.toFixed(1)} dB above the plucked strings`);
 });

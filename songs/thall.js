@@ -7,6 +7,7 @@
 // and each has three nights, on which it plays another beat, another way, and with another in front.
 import { song, chords, hits, join, stack, rest } from "../music/index.js";
 import { feet, follows, gutted, sour } from "../music/heavy.js";
+import { echo, room } from "../music/desk.js";
 import { turns } from "../music/random.js";
 import { saysFirst } from "../music/words.js";
 import { TURNS, body, choked, dropped, drummed, lives, nods, parted, played, settled, standing } from "../music/thall.js";
@@ -59,7 +60,6 @@ export const CHARACTERS = {
     snare: BACK, hand: hits({ hat: "x-" }), ghosts: 0,
     forms: ["seed whole twin whole rush fall hush whole twin duel lower blow", "seed whole closes fall twin hush whole twin turns lower blow"],
     players: { drums: drums("press", { level: -3, press: 0.5, room: -30 }), riff: riff("chug"), wall: wall("chug"), bass: bass({ level: 3, grit: 0.8 }) },
-    master: { room: 2, size: 1 },
     takes: {
       beat: [
         { snare: HALF, hand: hits({ china: "x---x-x-" }), accent: "crash", longs: [10, 11, 13], homes: [48], fond: ["waits one longer", "bends", "eats its own end", "goes over the bar line"] },
@@ -81,7 +81,6 @@ export const CHARACTERS = {
     snare: HALF, hand: hits({ ride: "x-------" }), ghosts: 0, broken: { hand: hits({ crash: "x---------------" }) },
     forms: ["toll seed whole over fall remembers sings under lower blow", "toll seed over whole fall hush whole turns lower off"],
     players: { drums: drums("hall", { level: -3, press: 0.3, room: -12 }), riff: riff("hollow"), wall: wall("cold", { level: -2, room: -12 }), keys: tubular({ level: -5, octave: 4, room: -5 }), bed: voice("oh", { choir: true, singers: 2, octave: 3, level: -13, room: -5 }), lead: voice("oo", { choir: true, singers: 2, level: -4, room: -5 }) },
-    master: { room: 6.5, size: 1.9 },
     takes: {
       beat: [
         { snare: `${HALF} ------------X---`, hand: hits({ china: "x---------------", foot: "----x-------x---" }), longs: [12, 13], homes: [48], fond: ["bends further", "slides home", "waits longer still", "bends"] },
@@ -124,7 +123,6 @@ export const CHARACTERS = {
     snare: BACK, hand: hits({ ride: "x-" }),
     forms: ["tremor seed whole sings whole rush fall hush sings under lower off", "tremor seed sings whole closes fall remembers whole sings duel lower blow"],
     players: { drums: drums("blast", { level: -3, press: 0.4, room: -16 }), riff: riff("wall"), wall: wall("cold"), bass: bass({ level: 3 }), lead: guitar("black", { level: 0, octave: 3, room: -10 }), bed: haze("strings", { level: -15 }) },
-    master: { room: 5 },
     takes: {
       // The snare is half as often and the feet never stop; or they wait, and go off where the tune is sung.
       beat: [
@@ -147,7 +145,6 @@ export const CHARACTERS = {
     snare: `${HALF} ------------X---`, hand: hits({ hat: "x---x-x-" }), ghosts: 4,
     forms: ["pit seed whole fall remembers floor whole turns lower off", "pit seed whole fall floor whole hush duel lower blow"],
     players: { drums: drums("cellar", { level: -2, press: 0.6, room: -30 }), riff: riff("doom", { cut: 85 }), wall: wall("hollow"), bass: bass({ level: 3, grit: 1 }), sub: sub808({ level: -2, drive: 2, ring: 3, grit: 0.5 }) },
-    master: { room: 2.4, size: 1 },
     takes: {
       beat: [
         { snare: `------------X--- ${HALF}`, hand: hits({ china: "x-------x---x---" }), accent: "crash", ghosts: 2, longs: [13, 14], homes: [48], fond: ["waits longer still", "bends further", "goes over the bar line", "rubs"] },
@@ -191,7 +188,6 @@ export const CHARACTERS = {
     snare: "------------X---", hand: hits({ hat: "x-xxx-x-" }), ghosts: 0, broken: { hand: hits({ foot: "x---" }) },
     forms: ["ticks seed whole asks whole hush whole closes duel lower off", "ticks seed asks whole whole remembers whole rush under lower off"],
     players: { drums: drums("press", { level: -3, press: 0.3, room: -40 }), riff: riff("chug", { level: 6 }), bass: bass({ level: 1 }), far: vibraphone({ level: -6, octave: 4, room: -12, echo: -12 }) },
-    master: { room: 1.6, size: 0.8 },
     takes: {
       beat: [
         { snare: `------------X--- ${BACK}`, hand: hits({ hat: "x--x--x-" }), longs: [9, 10], fond: ["pushes an accent", "goes over the bar line", "leaves one out", "loses its tail"] },
@@ -234,7 +230,6 @@ export const CHARACTERS = {
     snare: HALF, hand: hits({ china: "x-------x---x---" }), accent: "crash",
     forms: ["choir seed whole over rush fall alone sings whole turns lower off", "choir seed over whole whole closes fall remembers sings under lower off"],
     players: { drums: drums("hall", { level: -3, press: 0.5, room: -16 }), riff: riff("wall"), wall: wall("ember", { level: -2 }), bed: voice("ah", { choir: true, singers: 2, octave: 3, level: -6, room: -6 }), lead: voice("oo", { octave: 4, level: -4, room: -6 }), far: bell("glass", { level: -6, octave: 4, echo: -12 }) },
-    master: { room: 5.5 },
     takes: {
       beat: [
         { snare: `${HALF} --------X---X---`, hand: hits({ ride: "x---x-x-" }), accent: "china", ghosts: 2, longs: [9, 11], homes: [48], fond: ["goes over the bar line", "bends", "pushes an accent", "learns a note"] },
@@ -279,7 +274,6 @@ export const CHARACTERS = {
     snare: HALF, hand: hits({ hat: "x-x-x-xxx-x-x---", open: "--------------x-" }), accent: "bell", ghosts: 7,
     forms: ["breath seed asks twin whole rush fall hush asks duel lower blow", "breath seed whole asks closes fall remembers twin asks turns lower off"],
     players: { drums: drums("room", { level: -2, press: 0.3, room: -40 }), riff: riff("crunch"), wall: wall("crunch"), bass: bass({ level: 3, grit: 0.15 }), far: clean({ level: -3, octave: 4, room: -20, echo: -30 }), bed: haze("warm", { level: -15, room: -20 }) },
-    master: { room: 0.9, dark: 0.4, size: 0.6 },
     takes: {
       beat: [
         { snare: BACK, hand: hits({ ride: "x--x--x-" }), accent: "bell", ghosts: 5, longs: [8, 10, 11], fond: ["pulls an accent", "slides home", "rubs", "begins elsewhere"] },
@@ -301,6 +295,24 @@ const USUAL = {
 };
 /** Who is down there, and how much of what he has under 120 Hz he gives up while a foot strikes: the kick comes first, then the bass, then the guitars. */
 const YIELDS = { riff: 0.6, wall: 0.6, bass: 0.5, sub: 0.5 };
+/**
+ * Where a band stands, and what lies behind it: `endless`, for him who is far off, hears only what is between 500 Hz and 3 kHz. (So
+ * Odeholm keeps his reverbs out of the way of guitars that have all the rest: Herbst and Mynett 2025.) `far` is how much of him goes there, dB.
+ */
+const PLACES = {
+  "the colossus": { room: { seconds: 4.2, size: 1.5 }, endless: { seconds: 10, size: 3 }, far: -1 },
+  "the stampede": { room: { seconds: 2, size: 1 }, endless: { seconds: 1.4, size: 0.8 }, far: -7 },
+  "the cathedral": { room: { seconds: 6.5, size: 1.9 }, endless: { seconds: 14, size: 3.6 }, far: 0 },
+  "the wheel": { room: { seconds: 4.2, size: 1.5 }, endless: { seconds: 7, size: 2.2, dark: 0.5 }, far: -2 },
+  "the storm": { room: { seconds: 5, size: 1.5 }, endless: { seconds: 8, size: 2.6, dark: 0.15 }, far: -2 },
+  "the pit": { room: { seconds: 2.4, size: 1 }, endless: { seconds: 3, size: 1.2, dark: 0.7 }, far: -5 },
+  "the ruin": { room: { seconds: 4.2, size: 1.5 }, endless: { seconds: 9, size: 2.4 }, far: -1 },
+  "the clockwork": { room: { seconds: 1.6, size: 0.8 }, endless: { seconds: 2, size: 0.6, dark: 0.1 }, far: -9 },
+  "the swamp": { room: { seconds: 4.2, size: 1.5 }, endless: { seconds: 4.5, size: 1.6, dark: 0.6 }, far: -4 },
+  "the choir": { room: { seconds: 5.5, size: 1.5 }, endless: { seconds: 11, size: 3 }, far: -2 },
+  "the siege": { room: { seconds: 4.2, size: 1.5 }, endless: { seconds: 12, size: 3.3, dark: 0.5 }, far: -1 },
+  "the small room": { room: { seconds: 0.9, size: 0.6, dark: 0.4 }, endless: { seconds: 1.1, size: 0.5 }, far: -10 },
+};
 const STAGE = ["drums", "riff", "wall", "bass", "sub", "far", "lead", "bed", "keys", "mouth", "air"];
 
 /** Chords a key has near its home; those without a true fifth are left out. */
@@ -459,11 +471,28 @@ export default function thall(rand) {
 
   for (const s of scenes) for (const who of ["bass", "sub"]) if (s[who]) s[who] = settled(s[who], key);
 
+  const cast = { ...USUAL, ...c.players }, place = PLACES[kind], { level, room: wood } = cast.lead;
+  const moves = (i, who, how) => { scenes[i] = { ...scenes[i], move: { ...scenes[i].move, [who]: { ...scenes[i].move?.[who], ...how } } }; };
+  scenes.forEach((s, i) => {
+    // Whoever sings comes nearer in his scene: louder, and with less of the room about him.
+    if (s.lead && ["sings", "slower"].includes(form[i])) moves(i, "lead", { level: [level - 3, level, level + 1, level + 1], room: [Math.min(0, wood + 6), wood, wood - 4, wood - 4] });
+    // Where all stop at once the last of the riff has gone into the endless, and that is all that is left; on the stroke after it that is cut dead, and opens again only for one who is there.
+    if (!s.gap || !s.riff || !scenes[i + 1]) return;
+    const long = 4 * s.bars;
+    moves(i, "riff", { endless: Array.from({ length: long + 1 }, (_, beat) => (beat >= long - s.gap - 1 ? -6 : -60)) });
+    moves(i + 1, "endless", { level: scenes[i + 1].far ? [-60, -12, 0, 0] : -60 });
+  });
+  /** The riff and what is under it stand dead dry; who is far off is nowhere but far off; and everybody else is in the room as he asks to be. */
+  const seated = (who) => {
+    const dry = ["riff", "bass", "sub"].includes(who);
+    return { ...cast[who], ...(YIELDS[who] && { duck: { by: "kick", under: 120, much: YIELDS[who] } }), ...(dry && { room: -60, echo: -60 }), ...(who === "far" && { level: cast.far.level - (pads ? 2 : 0), room: -60, endless: place.far }) };
+  };
   // (Who has nothing to play is not there.)
-  const cast = { ...USUAL, ...c.players }, players = Object.fromEntries(STAGE.filter((who) => scenes.some((s) => s[who])).map((who) => [who, YIELDS[who] ? { ...cast[who], duck: { by: "kick", under: 120, much: YIELDS[who] } } : cast[who]]));
+  const players = Object.fromEntries(STAGE.filter((who) => scenes.some((s) => s[who])).map((who) => [who, seated(who)]));
   return song({
     title,
     kind, bpm, key, swing: c.swing ?? 0.5, players,
-    master: { loud: 0.5, top: 0, room: 4.2, dark: 0.3, size: 1.5, echo: 1.5, again: 0.45, ...c.master },
+    master: { loud: 0.5, top: 0 },
+    desk: { room: room({ dark: 0.3, over: 150, ...place.room }), endless: room({ dark: 0.3, ...place.endless, over: 500, under: 3000 }), echo: echo({ beats: 3 / 2, again: 0.45, into: { room: -12, endless: -12 } }) },
   }, function* () { yield* scenes; });
 }

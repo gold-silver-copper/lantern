@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bowings, cello, contrabass, erhu, strings, viola, violin } from "../../players/bowed.js";
+import { iaccHi, partialSpread } from "../lab/ensemble.js";
 
 const RATE = 48000;
 const ONE = { violin: [violin, 55, 96], viola: [viola, 48, 86], cello: [cello, 36, 79], contrabass: [contrabass, 28, 62], erhu: [erhu, 62, 93] };
@@ -155,4 +156,15 @@ test("it does not matter in what pieces they are asked", () => {
   const line = [[0, 0.5, 60], [0.5, 0.5, 64], [1.2, 0.3, 67, { tone: "pizz" }]];
   const [a] = plays(violin(), line, 2, 128), [b] = plays(violin(), line, 2, 512);
   assert.deepEqual(a, b);
+});
+
+test("a string section spreads its partials and decorrelates its highs between sides", () => {
+  const f0 = 440 * 2 ** ((67 - 69) / 12);
+  const [sL, sR] = plays(strings("violin"), [[0, 1.8, 67]], 1.9);
+  const [oL] = plays(violin(), [[0, 1.8, 67]], 1.9);
+  const sM = Float32Array.from(sL, (v, i) => 0.5 * (v + sR[i]));
+  const [sec, one] = [partialSpread(sM, f0, Math.round(0.6 * RATE), RATE, RATE), partialSpread(oL, f0, Math.round(0.6 * RATE), RATE, RATE)];
+  assert.ok(sec > 6.5 && sec > one * 1.8, `section spread ${sec.toFixed(1)} c vs solo ${one.toFixed(1)} c`);
+  const corr = iaccHi(sL, sR, Math.round(0.4 * RATE), Math.round(1.2 * RATE), RATE);
+  assert.ok(corr < 0.65, `section high-frequency side correlation is ${corr.toFixed(2)}`);
 });
