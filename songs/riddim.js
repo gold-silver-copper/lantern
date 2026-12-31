@@ -116,6 +116,7 @@ export default function riddim(rand) {
   const hats = hits({ hat: rand.pick("x-ox-ox--x-o", "--x--x--x--x", "x-ox-ox-ox-o"), open: "--------x---" }, 1 / 3);
   const beatOf = join(foot, foot.and(hats), foot.and(hats.without("open")).and(hits({ snare: "----------o3" }, 1 / 3)));
   const roll = hits({ snare: "x---x---x---x--- x-x-x-x-xxxxxxxx" }), rise = lift * 4;
+  const bite = ({ pluck: 4, metal: 2, growl: 2, horn: 1, bark: -4, grind: -4 })[crew.jaw] ?? -2;
   const swing = rand.pick(-0.28, 0.28), reply = rand.pick(2 / 3, 4 / 3, 5 / 3);
   const drive = rand.pick(0.55, 0.72, 0.89), grit = [-0.65, 0.2, -0.3, drive, 0.15];
   // Each gear holds for three bars. The triplet keeps coming back under a different vowel.
@@ -138,7 +139,7 @@ export default function riddim(rand) {
     players: {
       drums: drums(kit, { level: -2, press: 0.42, room: -24 }), low: sub808({ level: -8, drive: 1.4, ring: 10, grit: 0.3, duck: { by: "kick", under: 120, much: 0.72 } }),
       tune: wobble(throat, { into: [crew.jaw === throat ? "yoi" : crew.jaw, [throat, crew.jaw].includes("talk") ? "grind" : "talk"], level: -3, sub: 0, goes, cut: 82, duck: 0.34, room: -18 }),
-      jaw: wobble(crew.jaw, { level: -8, sub: 0, goes: "bite", octave: 2, cut: 145, room: -14, echo: -16 }),
+      jaw: wobble(crew.jaw, { level: bite, sub: 0, goes: "bite", octave: 2, cut: 145, room: -14, echo: -16 }),
       call: { ...crew.call, level: -7, room: -10, echo: -12, cut: 170 }, air: sweeps({ level: -8 }),
     },
   }, function* () {
@@ -148,7 +149,7 @@ export default function riddim(rand) {
     yield { name: "the long turn", bars: turn, heat: 1, ...wheels, air: down.lasting(4 * turn),
       move: { tune: { pan: [0, swing], echo: [-40, -32] }, jaw: { pan: [0, -swing] } } };
     yield { name: "two wheels catch", bars: lock, heat: 0.88, ...wheels,
-      move: { tune: { pan: [swing, -swing], echo: [-32, -11] }, jaw: { pan: [-swing, swing], level: [-8, -15, -8] } } };
+      move: { tune: { pan: [swing, -swing], echo: [-32, -11] }, jaw: { pan: [-swing, swing], level: [bite, bite - 7, bite] } } };
     yield { name: "over the centre", bars: 24 - turn - lock, heat: 1, ...wheels,
       move: { tune: { pan: [-swing, 0], echo: [-11, -24] }, jaw: { pan: [swing, 0] } } };
     yield { name: "floating free", bars: clear, heat: 0.39, drums: hats.loud(0.5), call: hook, low: floor.loud(0.53),

@@ -20,10 +20,11 @@ test("three takes of each of twelve calls change feet, lengths and throat", () =
 
 test("one turn of 24 bars, three shorter turns and no unchanged bar or pair in a drop", () => {
   for (const made of songs) {
-    const { spans: gestures, previous, alternate, phrases, sections } = spans(made);
-    const held = gestures.filter((x) => x.who === "tune" && x.what === "note");
-    assert.ok(held.some((g) => g.bars >= 24), made.kind);
-    assert.ok(held.filter((g) => g.bars >= 5 && g.bars <= 12).length >= 3, made.kind);
+    const { previous, alternate, phrases, sections } = spans(made);
+    const { events, players, perBeat } = perform(made, 48000, { flat: true, still: true });
+    const held = events.filter((e) => players[e.p] === "tune").map((e) => Math.round(96 * e.n / perBeat) / 384);
+    assert.ok(held.includes(24), `${made.kind}: no 24-bar note in ${held}`);
+    assert.ok(held.filter((bars) => bars >= 5 && bars <= 12).length >= 3, `${made.kind}: missing short turns in ${held}`);
     assert.ok(previous.total >= 23 && alternate.total >= 22, made.kind);
     assert.equal(previous.same + alternate.same, 0, made.kind);
     assert.ok(phrases.off4 && sections.off4, made.kind);
@@ -37,10 +38,12 @@ test("the three, five and seven bar wheels keep their place across both borders"
     for (const [part, bars] of [["jaw", 3], ["call", 5], ["low", 7]]) {
       const cycle = 12 * bars;
       const notes = events.filter((e) => players[e.p] === part && e.f >= start).map((e) => [Math.round(3 * (e.f - start) / perBeat), e.midi]);
-      const first = notes.filter(([t]) => t < cycle);
-      assert.ok(first.length, made.kind);
-      for (let at = cycle; at < end; at += cycle) {
-        const next = notes.filter(([t]) => t >= at && t < Math.min(at + cycle, end));
+      // Count from the first attack: a delayed pickup can put the last tooth over the bar.
+      assert.ok(notes.length && notes[0][0] < cycle, `${made.kind}: no ${part} in first cycle`);
+      const origin = notes[0][0];
+      const first = notes.filter(([t]) => t < origin + cycle);
+      for (let at = cycle; at + origin < end; at += cycle) {
+        const next = notes.filter(([t]) => t >= at + origin && t < Math.min(at + origin + cycle, end));
         assert.deepEqual(next, first.map(([t, midi]) => [at + t, midi]).filter(([t]) => t < end), `${made.kind} ${part} at ${at}`);
       }
     }
