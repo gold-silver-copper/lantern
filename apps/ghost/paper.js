@@ -32,7 +32,7 @@ export class Paper {
     Object.assign(this, { width, height, dpr });
     const narrow = width < 620, gutter = narrow ? 12 : 64;
     g.font = `${this.look.weight} 100px ${FACE}`;
-    const one = g.measureText("0").width / 100, size = clamp(Math.min((width - gutter - 14) / WIDE / one, height / (narrow ? 27 : 19) / this.look.lead), 10, 32);
+    const one = g.measureText("0").width / 100, size = clamp(Math.min((width - gutter - 14) / (narrow ? 46 : WIDE) / one, height / (narrow ? 24 : 19) / this.look.lead), 10, 32);
     Object.assign(this, { narrow, gutter, size, step: Math.round(size * this.look.lead), wide: one * size });
   }
 
@@ -90,7 +90,8 @@ export class Paper {
       // (What is thrown in comes from nearer.)
       let z = large.get(i) ?? 0;
       if (landing) z = it.paste ? (r.kind === "new" || (r.kind === "turned" && tint === "come") ? 0.5 * landing : 0) : i === finished ? LARGE * landing : 0;
-      z = 1 + Math.max(0, Math.min(z, (width - gutter - 8) / wide / Math.max(8, r.text.length) - 1));
+      // (And a row that is too long for the screen is smaller.)
+      z = Math.max(0.6, Math.min(1 + z, (width - gutter - 8) / wide / Math.max(8, r.text.length, r.next?.length ?? 0)));
       high *= z;
       if (high > 0.01) { const d = { r, i, y, high, text, shown, tint, a, z, wide: wide * z, size: size * z }; drawn.push(d); byRow.set(was ? r.was : r.is, d); y += high; }
     });

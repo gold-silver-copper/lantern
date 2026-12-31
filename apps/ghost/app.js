@@ -42,7 +42,7 @@ async function go(genre, n, { keep = false } = {}) {
   paper.open(commits, look); paper.rests = null; paper.eye = undefined;
   $("title").textContent = title; document.title = `${title} · Ghost Commit`;
   $("why").textContent = title;
-  for (const a of $("files").children) a.toggleAttribute("aria-current", a.dataset.genre === genre);
+  for (const a of $("files").children) if (a.toggleAttribute("aria-current", a.dataset.genre === genre)) $("files").scrollLeft = a.offsetLeft - $("files").offsetLeft - 40;
   $("log").replaceChildren(...commits.map((c, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
     if (c.drop) li.className = "drop";
@@ -81,7 +81,7 @@ function follow({ k, doing, hot }) {
     if (log.scrollHeight > log.clientHeight + 4) log.scrollTo({ top: li.offsetTop - log.offsetTop - log.clientHeight * 0.45, behavior: paper.calm.matches ? "auto" : "smooth" });
   }
   const says = host.playing ? "pause" : "play";
-  if ($("play").textContent !== says) $("play").textContent = says;
+  if ($("play").textContent !== says) { $("play").textContent = says; $("play").ariaLabel = says; }
 }
 
 let last = 0;

@@ -67,8 +67,8 @@ const hall = room({ seconds: 2.2, dark: 0.5 })
 const delay = echo({ beats: 3/4, again: 0.38 })
 
 const keys = piano({ octave: 4 })
-  .plays\`1:1/2 3:1/2 5:1 4:1/2 3:3/2 | 1:1/2 3:1/2 5:1 8:1/2 7:3/2\`
-  .then\`1:1/2 4:1/2 6:1 5:1/2 4:3/2 | 2:1/2 5:1/2 7:1 5:1/2 2:3/2\`
+  .plays\`5:1/2 5:1/2 6:1 5:1/2 3:3/2 | 3:1/2 3:1/2 4:1 3:1/2 1:3/2\`
+  .then\`6:1/2 6:1/2 8:1 6:1/2 4:3/2 | 5:1/2 7:1/2 9:1 8:1/2 7:3/2\`
 
 const low = sub808({ drive: 3, ring: 2.2, glide: 0.11 })
 //.plays\`^1:3/2! ^1:3/2~ ^5:1 | ^1:5/2! ^8:1/2~ ^5:1\`
@@ -85,14 +85,14 @@ const beat = drums("machine")
     [4, "!the drums: second clap comes late, like it should", "+beat low", "heat = 0.95"],
     [4, "808 falls an octave at the end of the bar", "low.then: ^1:3/2! ^1:3/2~ ^3:1 | ^1:3/2! ^1:1~ ^8:3/2>-12"],
     [4, "hats in threes", "beat.hat: x--x--x--x--x-x- x--x--x--x--6-3-"],
-    [4, "dry verse. rim, bass, one key at a time", "-keys.then", "keys.plays: 1:1/2 3:1/2 5:1 -:2 | -:4", "beat.kick: X--------------- X---------x-----", "heat = 0.5"],
-    [4, "strings lean in underneath", "const bow = strings(\"cello\")\n  .plays`5:4 | 5:4 | 6:4 | 7:4`\n  .means(\"aches\")", "keys.plays: 1:1/2 3:1/2 5:1 -:2 | -:2 8:1/2 7:3/2"],
+    [4, "dry verse. rim, bass, one key at a time", "-keys.then", "keys.plays: 5:1/2 5:1/2 6:1 -:2 | -:4", "beat.kick: X--------------- X---------x-----", "heat = 0.5"],
+    [4, "strings lean in underneath", "const bow = strings(\"cello\")\n  .plays`5:4 | 5:4 | 6:4 | 7:4`\n  .means(\"aches\")", "keys.plays: 5:1/2 5:1/2 6:1 -:2 | -:2 3:1/2 1:3/2"],
     [2, "left hand joins, louder", "keys.and: 1:1 5,:1 1:1 5,:1", "beat.clap: --------X-------", "heat = 0.45"],
     [1, "kick and bass out", "-beat.kick low", "keys.filter: ([1, 0.5], 2)"],
-    [1, "a hole you could fall in", "-beat", "keys.plays: 1:1/2 3:1/2 5:1 4:1/2 3:3/2", "-keys.and bow", "hush(2)"],
-    [4, "!drop: whole piano, bass an octave wide", "+beat low keys bow", "~keys.and", "~keys.filter", "keys.plays: 1:1/2 3:1/2 5:1 4:1/2 3:3/2 | 1:1/2 3:1/2 5:1 8:1/2 7:3/2", "beat.clap: --------X------- ------------X---", "beat.kick: X-----x--------- X--x------x-----", "low.plays: ^1:3/2! ^1:1~ ^8:1/2~ ^5:1 | ^1:5/2! ^8:1/2~ ^5:1", "heat = 1"],
+    [1, "a hole you could fall in", "-beat", "keys.plays: 5:1/2 5:1/2 6:1 5:1/2 3:3/2", "-keys.and bow", "hush(2)"],
+    [4, "!drop: whole piano, bass an octave wide", "+beat low keys bow", "~keys.and", "~keys.filter", "keys.plays: 5:1/2 5:1/2 6:1 5:1/2 3:3/2 | 3:1/2 3:1/2 4:1 3:1/2 1:3/2", "beat.clap: --------X------- ------------X---", "beat.kick: X-----x--------- X--x------x-----", "low.plays: ^1:3/2! ^1:1~ ^8:1/2~ ^5:1 | ^1:5/2! ^8:1/2~ ^5:1", "heat = 1"],
     [4, "somebody says it out loud", "const yell = shout([\"ay\", \"what\"])\n  .plays`-:3 1:1@ay | -:4 | -:4 | -:5/2 1:1/2@what -:1`"],
-    [4, "808 plays the tune", "low.plays: ^1:1/2! ^3:1/2~ ^5:1~ ^4:1/2~ ^3:3/2 | ^1:3/2! ^8:1~ ^5:3/2", "beat.hat: x-xx--x-xx--x-x- x-xx--x-xx--3-6-"],
+    [4, "808 plays the tune", "low.plays: ^5:1/2! ^5:1/2 ^6:1~ ^5:1/2~ ^3:3/2 | ^3:1/2! ^3:1/2 ^4:1~ ^3:1/2~ ^1:3/2", "beat.hat: x-xx--x-xx--x-x- x-xx--x-xx--3-6-"],
     [4, "stop the drums on the four", "beat.kick: X-----x--------- X--x------------", "beat.hat: x--x--x-x--x--x- x--x--x-x-------", "beat.open: ---------------- ------------x---"],
     [4, "break: just the cello, tell it straight", "-beat low yell keys", "heat = 0.45", "bow.plays: 5:3/2 4:1/2 3:2 | 1:3 2:1 | 4:3/2 5:1/2 6:2 | 7:4"],
     [4, "piano under it, from the bottom of the hall", "+keys", "keys.filter: ([0.35, 0.75], 6)"],
