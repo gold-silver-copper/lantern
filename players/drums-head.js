@@ -6,7 +6,7 @@
 // strokes share, and gives the two sides of one stroke.
 
 import { Biquad, Svf, clamp, hz as pitchOf } from "./dsp.js";
-import { burst, dice, falls, heard, mode, near, pair, pushed, recorded, ringing, sides, slackened } from "./drums-ring.js";
+import { burst, dice, falls, heard, mode, near, overheads, pair, pushed, recorded, ringing, sides, slackened } from "./drums-ring.js";
 
 /** J of order m at x, by its integral (even steps are exact for so smooth a thing). */
 function bessel(m, x) {
@@ -141,7 +141,7 @@ export function skin(rate, d, vel, seed) {
   if (d.wires) wires(x, tilt, rate, d.wires, vel, seed).forEach((v, i) => { x[i] += v; });
   recorded(x, rate, d);
   if (d.point) impact(x, rate, d.point, vel, seed);
-  return sides(x, rate, d.wide ?? 0.12, seed);
+  return d.position ? overheads(x, rate, d) : sides(x, rate, d.wide ?? 0.12, seed);
 }
 
 // A kettle holds air under its skin, and that and the air above draw the modes

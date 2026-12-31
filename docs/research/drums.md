@@ -86,3 +86,14 @@ not a scaling law from the plate papers. Follow the energy over about 15 ms
 (near the fitted crash rise at 1 kHz), in 1 ms steps with gains interpolated.
 The same plate rings through a hard hat stroke instead of staying noise-like
 all the way down. The fitted `chaos` is the maximum, not a constant.
+
+## Where the kit stands
+
+The acoustic rock kits use one fixed geometry for the skins. The plates
+already have a pair. The two overheads are 90 cm apart and 95 cm above
+the snare, with a close mic 8 cm from each head. These are nominal studio
+placements chosen for the 2–3 ms snare lag described by Mynett, not a survey
+of a particular room. Each delay is the difference in path length at 343 m/s.
+The other close mic hears spill according to its cardioid pattern. Both
+paths have a 400 Hz low cut and 10 kHz high cut. The overhead gains are mix
+choices, below the 0.35 used in test/like/drums.js. The cellar keeps one mic.

@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drums, sweeps } from "../../players/index.js";
+import { overheads } from "../../players/drums-ring.js";
 import { Band } from "../../players/drums.js";
 import { KITS } from "../../players/drums-kits.js";
 import { hits, tape } from "../../music/phrase.js";
@@ -188,6 +189,19 @@ test("the high modes of the plate emerge as the crash or hat dies", () => {
     const early = lines(0.012, 0.045), late = hit === "hat" ? lines(0.16, 0.25) : lines(1.5, 2.5);
     assert.ok(late > 0.8 && late > early + 0.15, `${hit}: ${early} to ${late}`);
   }
+});
+
+test("a skin reaches the next spot before the overheads and the nearer overhead first", () => {
+  const strike = new Float32Array(512); strike[0] = 1;
+  for (const hit of ["snare", "tom", "floor"]) {
+    const { d } = KITS.studio.hits[hit], [l, r] = overheads(strike, RATE, d);
+    const spill = l.findIndex((v, i) => i && v !== 0), first = l.findIndex((v, i) => v !== r[i]);
+    const [x, y, z] = d.position, arrival = Math.hypot(Math.abs(x) - 0.45, y - 0.56, z - 1.67);
+    assert.equal(first, Math.round((arrival - 0.08) * RATE / 343));
+    assert.ok(spill > 0 && spill < first && l[spill] === r[spill]);
+    assert.equal(r[first] > l[first], x > 0);
+  }
+  assert.ok(!KITS.cellar.hits.snare.d.position);
 });
 
 test("the pedal shuts what is open, and without a click", () => {

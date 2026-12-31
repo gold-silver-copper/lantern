@@ -133,6 +133,24 @@ export function pushed(f, seconds) {
   return 1 / (1 + (x / 1.3) ** 2) ** clamp(0.5 + x * 0.12, 0.5, 1);
 }
 
+/** Close mic 8 cm away, a spaced pair overhead, and spill into the next spot mic.
+ * Delays are relative to the spot, amplitudes fall inversely with distance. */
+export function overheads(x, rate, { position: [across, front, height], spill: [side, depth, up], wide = 0.12 }) {
+  const distance = (a, f, h) => Math.hypot(a - across, f - front, h - height);
+  const lag = (d) => Math.round((d - 0.08) * rate / 343);
+  const l = distance(-0.45, 0.56, 1.67), r = distance(0.45, 0.56, 1.67), left = lag(l), right = lag(r);
+  // Aim the other microphone down. A cardioid hears half as much from the side as head-on.
+  const spot = distance(side, depth, up + 0.08);
+  const spill = lag(spot), bleed = 0.08 / spot * 0.5 * (1 + (up + 0.08 - height) / spot);
+  const [L, R] = pair(x.length), air = heard(x.slice(), rate, [["high", 400, 0.7], ["low", 10000, 0.7]]);
+  const a = 2 * wide / l, b = 2 * wide / r;
+  for (let i = 0; i < x.length; i++) {
+    const near = x[i] + bleed * since(air, i - spill);
+    L[i] = near + a * since(air, i - left); R[i] = near + b * since(air, i - right);
+  }
+  return [L, R];
+}
+
 /** A stroke from one microphone near and two far: what those add is only how the sides differ, so that in one channel it is as it was. */
 export function sides(x, rate, wide, seed) {
   if (!wide) return [x, x];
