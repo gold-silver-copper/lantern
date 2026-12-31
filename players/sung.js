@@ -302,7 +302,10 @@ function person(rate, joins, how) {
 
   /** Sings `said`, and what of `then` comes before its beat. */
   function sing(e, said, then) {
-    const joined = follows(e), tied = joined && (last.slide || Math.abs(last.midi - e.midi) >= 0.05), fresh = !busy;
+    const joined = follows(e), tied = joined && (last.slide || Math.abs(last.midi - e.midi) >= 0.05);
+    // (Out of silence. Who sings with others is silent by how long ago his note was over, once he is done with it: `busy` waits for the last
+    // of him to be gone, a second and more, and whether it is just gone hangs on how loud he was, so on where one has come from.)
+    const fresh = !busy || (together && e.f - last.f - last.n > 0.4 * how.tail * rate && left <= 0 && press < 0.01);
     count++;
     when = e.f;
     if (together) { luck.s = sown(e, id); noise.s = sown(e, id + 1000); }

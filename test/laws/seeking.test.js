@@ -29,6 +29,11 @@ test("a note that begins while nobody listens yet, on the way to where one goes,
     const off = apart(player, line, 9, [6, 11, 16, 21, 26, 31]);
     if (!(worst(off) < 0.5)) wrong.push(`${name}, ${what}: ${told(off)} dB`);
   }
+  // (Nor does it hang on whether the last of a voice is just gone: so over a shorter rest too.)
+  for (const name of ["a choir", "monks"]) {
+    const off = apart(MANY[name], notes`1:7/2 -:3/4 4:7/2 -:3/4 5:7/2 -:3/4 3:7/2 -:3/4`, 9, [5.25, 9.5, 13.75, 18, 22.25, 26.5]);
+    if (!(worst(off) < 0.5)) wrong.push(`${name}, over a short rest: ${told(off)} dB`);
+  }
   assert.deepEqual(wrong, []);
 });
 
