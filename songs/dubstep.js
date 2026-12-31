@@ -11,8 +11,10 @@ import { ROLL, back, closing, echoes, hook, into, leave, swell } from "../music/
 import { told } from "../music/cut.js";
 import { SPEECH, clear, fill, lived, notUnder, rootless, stamped, sunk, upright, walking, word } from "../music/dubstep.js";
 import { TASTES, travelled } from "../music/harmony.js";
+import { turning } from "../music/play.js";
 import { growing, ownSeed } from "../music/rules.js";
 import { SHUT, apart, caught, gone, merged } from "../music/space.js";
+import { KNOBS } from "../players/dsp.js";
 import { bell, clean, drums, epiano, flute, haze, lead, musicbox, piano, pluck, shout, strings, sub808, supersaw, sweeps, tonewheels, vibraphone, voice, wobble } from "../players/index.js";
 
 /** Whose mouths they are, how a word of theirs falls apart, and how much of it there is. `goes` are ways a song may go once it has begun, scene by scene: one with a `?` is left out by some, a number is how many bars it lasts. */
@@ -286,13 +288,16 @@ export default function dubstep(chance) {
     const [, name, bars] = /^(\D+)(\d*)$/.exec(x), scene = SCENES[name](order.slice(0, i).filter((y) => y.startsWith(name)).length, Number(bars));
     return placed({ name, over: way, ...scene, ...(scene.heat === 1 && c.low && { low: LOWS[c.low]({ over: way, ...scene }, key, k.says.flat) }), bars: Number(bars) || scene.bars || 8 });
   });
+  // Chords that have a filter of their own open that where they would be shut in by the desk; under others it is the sub that is torn, more and more, the last time all are there.
+  const machine = c.bed.can === KNOBS.held, last = scenes.findLastIndex((s) => s.heat === 1 && s.low), lit = (lid) => Math.max(-1, 2 * lid - 1.8);
+  const moved = scenes.map((s, i) => (machine && s.bed && s.sweep?.bed ? turning(s, "bed", "bright", s.sweep.bed.map(lit), 4 * s.bars) : !machine && i === last ? turning(s, "low", "grit", [-0.2, 0, 0.6], 4 * s.bars) : s));
 
   // ---- The desk ----
   const { room: [long, size, dark, bed], wall: [flat, wide, dull, hands], dub: [beats, again, worn], up, down } = c.space, throat = [one, two, three];
   const catches = (scene, who, before) => caught(scene, who === "growl" ? throat : [who], before, CAUGHT[who]);
   // Twice in a song, at the first climb and at the last, the walls go away while it climbs, and one word is said again louder and louder;
   // and as the floor comes down there is no room and no echo. In another drop one word more is caught, and let go.
-  const stood = scenes.map((s) => apart(s)), falls = stood.flatMap((s, i) => (s.name === "climb" && stood[i + 1]?.heat === 1 ? [i + 1] : [])), hard = new Set([falls[0], falls.at(-1)]), thrown = stood.findIndex((s, i) => s.heat === 1 && s.bars === 8 && i > falls[0] && !hard.has(i));
+  const stood = moved.map((s) => apart(s)), falls = stood.flatMap((s, i) => (s.name === "climb" && stood[i + 1]?.heat === 1 ? [i + 1] : [])), hard = new Set([falls[0], falls.at(-1)]), thrown = stood.findIndex((s, i) => s.heat === 1 && s.bars === 8 && i > falls[0] && !hard.has(i));
   const moves = (s, i) => (hard.has(i + 1) ? merged({ bed: { room: [bed, Math.min(0, bed + 10)] }, hands: { wall: [hands, hands - 8], room: [-30, -8] }, dub: { again: [again, again, 0.95, 1.2] } }, catches(s, up, 4 * s.bars - 5) ?? catches(s, "tune", 4 * s.bars - 5))
     : hard.has(i) ? { room: { level: gone(s, 2) }, wall: { level: gone(s, 1) }, echo: { level: gone(s, 4) }, dub: { level: gone(s, 16) } }
       : i === thrown ? catches(s, down, 4 * s.bars - 3) : null);

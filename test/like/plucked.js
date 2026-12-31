@@ -17,6 +17,7 @@
 // are other instruments and other players, and two of them against each other.
 // (All Karoryfer Samples, CC0.)
 //   steel kept   Shinyguitar and Emilyguitar
+//   nylon kept, harp kept   other notes of the two nylon guitars and of the two harps: no third of either was to be had free
 //   clean kept   Black guitar and Shinyguitar's pickup
 //   bass kept finger   Black And Blue Basses' Washburn AB-95: fingers, neck pickup
 //   bass kept pick     its blue one: a pick, bridge pickup
@@ -30,6 +31,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { onset, pitchOf, real } from "../like.js";
 import { bass, clean, guitar } from "../../players/guitar.js";
 import { harp, koto, nylon, steel } from "../../players/plucked.js";
 
@@ -68,6 +70,7 @@ async function cut(name, source, seconds, from = 0) {
   const file = join(refs, "plucked", `${name}.wav`);
   if (!existsSync(file)) {
     mkdirSync(dirname(file), { recursive: true });
+    if (typeof from === "function") from = await from();
     run("ffmpeg", "-v", "error", "-ss", String(from), "-i", await source(), "-t", String(seconds), "-af", `afade=t=out:st=${seconds - 0.03}:d=0.03`, "-ac", "1", file);
   }
   return file;
@@ -76,6 +79,17 @@ const pack = (name, note) => async () => { const all = await opened(name, PACKS[
 const vcsl = (dir, file, path) => () => fetched(`https://raw.githubusercontent.com/sgossner/VCSL/master/Chordophones/${path.split("/").map(encodeURIComponent).join("/")}/${encodeURIComponent(file)}`, join(refs, "vcsl", dir, file));
 const vsco = (path) => () => fetched(`https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/${path}`, join(refs, path));
 const iowa = (what) => () => fetched(`https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.${what}.mono.aif`, join(refs, `iowa/guitar/Guitar.${what}.mono.aif`));
+/** Where in a file of Iowa's, a string played fret by fret, a note stands (s): the first stroke with that pitch. */
+async function stands(source, midi) {
+  const x = await real(await source()), step = 960, level = Array.from({ length: Math.floor(x.length / step) }, (_, i) => { let s = 0; for (let j = i * step; j < (i + 1) * step; j++) s += x[j] ** 2; return Math.sqrt(s / step); });
+  for (let i = 3; i < level.length; i++) {
+    if (level[i] < 0.01 || level[i] < 4 * level[i - 3]) continue;
+    const f = pitchOf(onset(x.subarray((i - 2) * step, (i + 60) * step)));
+    if (f && Math.abs(69 + 12 * Math.log2(f / 440) - midi) < 0.5) return Math.max(0, (x.byteOffset / 4 + (i - 2) * step) / 48000);
+    i += 25;
+  }
+  throw new Error(`no ${midi} there`);
+}
 const techs = (who) => async () => {
   const dir = join(refs, "techs", `${who}_singlenotes`), file = join(dir, `${who}_singlenotes/audio/directinput/directinput_allsinglenotes.wav`);
   if (!existsSync(file)) { const zip = await fetched(`https://zenodo.org/api/records/14963133/files/${who}_singlenotes.zip/content`, join(refs, `techs/zip/${who}_singlenotes.zip`)); mkdirSync(dir, { recursive: true }); run("unzip", "-q", "-n", zip, "-d", dir); }
@@ -100,6 +114,14 @@ const ROWS = {
     ["iowa", "42-ff", iowa("ff.sulE.E2B2"), 1.15, 0.85, 33.28], ["iowa", "47-ff", iowa("ff.sulE.E2B2"), 1.15, 0.85, 93.18],
     ["iowa", "52-ff", iowa("ff.sulD.D3B3"), 1.15, 0.85, 35.82], ["iowa", "66-ff", iowa("ff.sul_E.E4B4"), 1.15, 0.85, 13.81],
   ],
+  "nylon kept": () => [
+    ...[["A2", 45], ["D3", 50], ["G3", 55], ["D4", 62], ["A4", 69]].map(([n, midi]) => ["spanish", n, pack("nylon", `${n}.flac`), 1.15, 0.7, 0, midi]),
+    ...[["sulA.A2B2", 46], ["sulA.C3B3", 51], ["sulG.G3B3", 57], ["sulB.C4B4", 62], ["sul_E.E4B4", 70]].map(([string, midi]) => ["iowa", `${midi}-ff`, iowa(`ff.${string}`), 1.15, 0.85, () => stands(iowa(`ff.${string}`), midi), midi]),
+  ],
+  "harp kept": () => [
+    ...[["D2", 50], ["F#2", 54], ["G#3", 68], ["A#3", 70], ["D4", 74], ["F#4", 78]].map(([n, midi]) => ["folk", n, vcsl("harp", `EWHarp_Normal_${n}_v3_RR1.wav`, FOLK), 2.5, 0.8, 0, midi]),
+    ...[["A2", 45], ["G3", 55], ["D4", 62], ["A4", 69], ["G5", 79]].map(([n, midi]) => ["concert", n, vsco(`Strings/Harp/KSHarp_${n}_mf.wav`), 2.5, 0.7, 0, midi]),
+  ],
   steel: () => [...[40, 43, 46, 50, 53, 57, 60, 64, 67, 72, 76].map((m) => ["fss", `HV_${m}`, pack("steel", `HV_${m}.wav`), 2.2, 0.8]), ...[40, 50, 56, 72].map((m) => ["fss", `MV_${m}`, pack("steel", `MV_${m}.wav`), 2.2, 0.5])],
   koto: () => ["B1", "D#2", "F#2", "B2", "D#3", "F#3", "B3", "D#4", "F#4"].flatMap((n) => [["f", 0.7], ["mf", 0.5]].filter(([v]) => n !== "B2" || v === "f").map(([v, vel]) => ["tranh", `${n}_${v}`, vcsl("tranh", `${n}_${v}_1.wav`, TRANH), 3, vel])),
   clean: () => [
@@ -121,7 +143,7 @@ const ROWS = {
   "bass finger": () => ["E", "F#", "G#", "A#", "C", "D"].map((n) => ["finger", n, pack("finger", `finger/${n}.flac`), 2.4, 0.7]),
   "bass pick": () => ["E", "F#", "G#", "A#", "C", "D"].map((n) => ["picked", n, pack("picked", `pick/${n}.flac`), 2.4, 0.7]),
 };
-const PLAYERS = { harp: harp(), "harp soft": harp(), nylon: nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "bass kept finger": bass({ grit: 0 }), "bass kept pick": bass({ grit: 0, pick: true }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
+const PLAYERS = { harp: harp(), "harp soft": harp(), "harp kept": harp(), nylon: nylon(), "nylon kept": nylon(), steel: steel(), koto: koto(), clean: clean(), crunch: guitar("crunch"), "steel kept": steel(), "steel kept soft": steel(), "clean kept": clean(), "bass kept finger": bass({ grit: 0 }), "bass kept pick": bass({ grit: 0, pick: true }), "bass finger": bass({ grit: 0 }), "bass pick": bass({ grit: 0, pick: true }) };
 // (Only what is asked for is fetched.)
 const only = process.argv.slice(3).filter((a) => !a.startsWith("--"));
 export default await Promise.all(Object.entries(ROWS).filter(([name]) => !only.length || only.includes(name)).map(async ([name, notes]) => ({ name, player: PLAYERS[name], refs: await all(name, notes()), struck: true })));

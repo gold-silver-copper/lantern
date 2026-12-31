@@ -12,7 +12,9 @@ import { chronicle, housed, leaning, met, newest, placed, planned, roots, story,
 import { saysLast } from "../music/words.js";
 import { visitor } from "../music/invented.js";
 import { sent } from "../music/desk.js";
+import { turning } from "../music/play.js";
 import { turns } from "../music/random.js";
+import { KNOBS } from "../players/dsp.js";
 import { bell, cello, choir, churchbell, contrabass, drums, flute, harp, harpsichord, haze, horn, lead, lute, monks, musicbox, nylon, oboe, organ, pad, recorder, singer, strings, theremin, trombone, trumpet, tuba, tubular, viola, violin } from "../players/index.js";
 
 const NAMES = [["the", "a", "beneath the", "beyond the", "within the", "last night at the", "songs of the"], ["sunken", "ninth", "silent", "candlelit", "forgotten", "winter", "raven's", "last", "mossy", "kingless", "drowned", "bramble", "iron", "hollow"], ["keep", "stair", "abbey", "well", "crown", "gate", "library", "road", "vault", "watchtower", "orchard", "ferry", "bell", "lantern"]];
@@ -431,6 +433,10 @@ export function composed(rand) {
   const sections = chronicle(rand, { plan, life, meter, comes, scenes: told(rand, c, { tune, life, key }), ways: [own.calls, own.breath, ...(c.roll ? [(from, to) => from.drum && to.heat > from.heat && leading(from, meter, { drum: c.roll })] : [])] });
   const players = c.alone ? c.players : { ...c.players, ...guest.players }, [, from, to] = guest.seats.guest ?? [], reach = { ...c.reach, ...(to && { guest: [Math.max(48, from), to] }) };
   const scenes = sections.map((scene) => ({ tells: scene.guest ? "guest" : scene.tells ?? "first", scene: housed(Object.fromEntries(Object.entries(scene).filter(([, x]) => x).map(([who, x]) => [who, scene.heat <= 0.4 && c.quiet?.[who] ? c.quiet[who](x) : x])), { key, meter, players, reach, yields: c.yields }) }));
+  // One who holds chords on a machine opens as it begins, and shuts at the end.
+  const holds = ["bed", "wind"].find((x) => players[x]?.can === KNOBS.held), has = scenes.map(({ scene }) => Boolean(holds && scene[holds])), [first, last] = [has.indexOf(true), has.lastIndexOf(true)];
+  const turn = (i, points) => { scenes[i].scene = turning(scenes[i].scene, holds, "bright", points, meter * scenes[i].scene.bars); };
+  if (first >= 0 && first < last) { turn(first, [-0.8, 0]); turn(last, [0, -0.9]); }
   const desk = { ...c.desk };
   if (Object.values(players).some((p) => sent(p, "fire") !== undefined)) desk.fire = room({ seconds: 0.65, size: 0.3, dark: 0.55 });
   for (const [i, { tells, scene }] of scenes.entries()) {
