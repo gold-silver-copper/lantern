@@ -7,6 +7,8 @@
 // and each has three nights, on which it plays another beat, another way, and with another in front.
 import { song, chords, hits, join, stack, rest, through } from "../music/index.js";
 import { feet, follows, gutted, pedal, sour, uneven } from "../music/heavy.js";
+import { chordAt, soundsAt } from "../music/phrase.js";
+import { pitch, readKey } from "../music/song.js";
 import { echo, room } from "../music/desk.js";
 import { turns } from "../music/random.js";
 import { saysFirst } from "../music/words.js";
@@ -323,6 +325,16 @@ const UNDER = {
   "the ruin": strings("viola", { players: 3, level: -15, octave: 3 }), "the clockwork": guitar("lead", { level: -20, octave: 4 }), "the swamp": guitar("fuzz", { level: -19, octave: 3 }),
   "the choir": drone({ level: -15, octave: 2, open: 420 }), "the siege": monks({ level: -13, octave: 2, singers: 2 }), "the small room": guitar("lead", { level: -20, octave: 4 }),
 };
+/** Whether a held line lies a semitone from a note of a chord it lies on, looked at as each bar of `lines` begins and in its middle. */
+const rubs = (line, way, key, lines) => {
+  const own = readKey(key), off = (a, b) => (((pitch(own, a, 3) - pitch(own, b, 3)) % 12) + 12) % 12;
+  return lines.slice(1).some((end, b) => [lines[b], (lines[b] + end) / 2].some((at) => { const note = soundsAt(line, at); return note && chordAt(way, at).some((d) => [1, 11].includes(off(note.degree, d))); }));
+};
+/**
+ * How far what lies under it all may go from home, the first that will do. In hijaz each of its first five steps has a neighbour a semitone off, and
+ * four chords in a round nearly always have that; the seventh has none, under home or over it, and in the harmonic scale the fourth.
+ */
+const REACHES = [{ low: 1, high: 5 }, { low: 0, high: 7 }, { low: -3, high: 7 }];
 const STAGE = ["drums", "riff", "wall", "bass", "sub", "far", "lead", "bed", "keys", "mouth", "air", "under"];
 
 /** Chords a key has near its home; those without a true fifth are left out. */
@@ -505,7 +517,10 @@ export default function thall(rand) {
   // (Over a riff that stays at home it stays there too.)
   const grounds = join(scenes.map((s) => (c.go || s.bed ? s.over : chords`i`).loop((s.meter ?? 4) * s.bars)));
   let deep = rest(0);
-  for (const [a, b] of stints) if (beat[a] >= deep.len) deep = join(deep, rest(beat[a] - Number(deep.len)), pedal(grounds.slice(beat[a], beat[b]), key, { low: 1, high: 5, lines: beat.slice(a, b + 1).map((x) => x - beat[a]) }));
+  for (const [a, b] of stints) if (beat[a] >= deep.len) {
+    const under = grounds.slice(beat[a], beat[b]), lines = beat.slice(a, b + 1).map((x) => x - beat[a]), all = REACHES.map((reach) => pedal(under, key, { ...reach, lines }));
+    deep = join(deep, rest(beat[a] - Number(deep.len)), all.find((line) => !rubs(line, under, key, lines)) ?? all[0]);
+  }
   const there = scenes.map((_, i) => deep.events.some((e) => e.at < beat[starts[i + 1]] && e.at.plus(e.dur) > beat[starts[i]])), from = there.indexOf(true);
   // It opens over the whole of the song and not by scenes: from a rumour to something that stands in the room.
   const under = from < 0 ? null : through(deep.slice(beat[starts[from]]).lasting(beat[total] - beat[starts[from]]).curve({ bright: [-0.9, -0.5, -0.7, 0.1, 0.6, -0.3] }));

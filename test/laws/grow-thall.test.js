@@ -194,9 +194,9 @@ test("under the riff one note lies for many bars, over borders, and scenes are n
   assert.ok(off > 0.4 * all, `${off} of ${all} scenes begin off the grid`);
 });
 
-test("what lies under a song whose bars are not all alike begins and ends where it should, and rubs against no chord it lies on", () => {
+test("what lies under a song whose bars are not all alike begins and ends where it should", () => {
   const wrong = [];
-  let [some, chorded] = [0, 0];
+  let some = 0;
   for (let n = 1; n <= MANY; n++) {
     const made = write(thall, `thall/${n}`), sections = [...made.form()], i = sections.findIndex((s) => s.meter);
     if (i < 0) continue;
@@ -206,14 +206,33 @@ test("what lies under a song whose bars are not all alike begins and ends where 
     const last = Math.min(odd.bar + 11, score.bars - 1), second = own.filter((e) => e.f >= at[odd.bar - 5] - 0.02 * score.rate);
     if (!second.length || !near(second[0].f, odd.bar - 5) || !near(second.at(-1).f + second.at(-1).n, last)) wrong.push(`${n}: ${second.map((e) => `${barOf(at, e.f).toFixed(2)} to ${barOf(at, e.f + e.n).toFixed(2)}`).join(", ")}, not bar ${odd.bar - 5} to ${last}`);
     for (const e of own) if (!at.some((_, bar) => near(e.f, bar))) wrong.push(`${n}: a note begins in the middle of a bar, at ${barOf(at, e.f).toFixed(2)}`);
-    if (!lived[n - 1].c.go) continue;
-    chorded++;
-    for (const [k, s] of score.sections.entries()) for (let b = 0; b < s.bars; b++) {
-      const f = at[s.bar + b] + 0.05 * score.rate, meter = s.meter ?? score.meter, chord = chordAt(sections[k].over, meter * b), key = readKey(sections[k].key ?? made.key);
-      for (const e of own) if (e.f <= f && e.f + e.n > f) for (const d of chord) if ([1, 11].includes((((e.midi - pitch(key, d, 3)) % 12) + 12) % 12)) wrong.push(`${n}: ${e.midi} against ${d} of ${chord} in bar ${s.bar + b + 1}`);
-    }
   }
-  assert.ok(some === 9 && chorded === 3, `${some} songs, ${chorded} with chords`);
+  assert.equal(some, 9);
+  assert.deepEqual(wrong, []);
+});
+
+test("what lies under a song is a semitone from no chord it lies on for as long as a beat", () => {
+  const wrong = [];
+  let [bars, hijaz] = [0, 0];
+  for (let n = 1; n <= MANY; n++) {
+    const made = write(thall, `thall/${n}`), sections = [...made.form()], score = perform(made), { at } = score, own = score.events.filter((e) => score.players[e.p] === "under"), key = readKey(made.key), bad = [];
+    for (const [k, s] of score.sections.entries()) {
+      // (Where no chord sounds and the riff stays at home there is only that.)
+      if (!lived[n - 1].c.go && !sections[k].bed) continue;
+      const meter = s.meter ?? score.meter;
+      for (let beat = 0; beat < s.bars * meter; beat++) {
+        const bar = Math.floor(beat / meter), from = at[s.bar + bar], long = (at[s.bar + bar + 1] - from) / meter, f = from + (beat - bar * meter) * long, chord = chordAt(sections[k].over, beat);
+        // (Who holds a note over all of this beat; to be a little late is no rub.)
+        for (const e of own) if (e.f < f + 0.2 * long && e.f + e.n > f + 0.9 * long) {
+          if (beat % meter === 0) bars++;
+          for (const d of chord) if ([1, 11].includes((((e.midi - pitch(key, d, 3)) % 12) + 12) % 12)) bad.push(`${e.midi} against ${d} of ${chord} in bar ${s.bar + bar + 1}`);
+        }
+      }
+    }
+    if (made.key.endsWith("hijaz")) hijaz++;
+    if (bad.length) wrong.push(`${n}, ${made.key}, ${lived[n - 1].kind}: ${bad.length} beats, first ${bad[0]}`);
+  }
+  assert.ok(bars > 1000 && hijaz > 5, `${bars} bars, ${hijaz} songs in hijaz`);
   assert.deepEqual(wrong, []);
 });
 
