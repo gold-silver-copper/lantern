@@ -13,8 +13,6 @@ import { cut } from "./cut.js";
 import { follows, strokes } from "./heavy.js";
 import { Phrase, hits, inBars, join, rest, riff, soundsAt, stack, tape } from "./phrase.js";
 import { mark, random } from "./random.js";
-import { spelled } from "./grow.js";
-import { remark } from "./rules.js";
 import { q } from "./time.js";
 
 const hundredths = (x) => Math.round(x * 100), whole = (x) => Number.isInteger(x) || Math.abs(x - Math.round(x)) < 1e-9;
@@ -651,6 +649,8 @@ const TAKEN = new Set([...Object.values(FROM).flat(), ..."break case catch class
 /** What chords are to those who play over them: how hard they were struck is nothing to that. */
 const harmony = (way) => way.map(({ at, dur, chord, turns, src }) => chord && { at, dur, chord, ...(turns && { turns }), src, vel: 0.7 }).plain();
 
+/** A long remark in lines that a telephone has room for. */
+const remark = (text) => text.split(" ").reduce((rows, word) => { if (rows.at(-1).length + word.length > 41) rows.push("//  "); rows.push(`${rows.pop()} ${word}`); return rows; }, ["//"]);
 /** A song as the text of a file that plays it. */
 export function written(song) {
   const sections = [...song.form({ rand: random(`${song.seed}/form`) })].map((s) => ({ bars: 4, ...s }));
@@ -699,15 +699,13 @@ export function written(song) {
   for (const { node, who, i } of jobs) { node.whole = true; visit(node, who === "over" ? "way" : song.players[who].drums ? (/^(drums|beat)$/.test(who) ? "beat" : `${who}Beat`) : who); }
   const playing = names.filter((who) => jobs.some((job) => job.who === who)), cast = playing.map((who) => [who, player(who, song.players[who])]);
   const called = [...new Set([...cast.map(([, text]) => /(\w+)\(/.exec(text)[1]), ...first.guests])], fixed = new Set([...TAKEN, ...called, ...[...hands.values()].flatMap(({ own }) => (own ? [`notes${own}`, `chords${own}`] : []))]), taken = new Set(fixed);
-  // How a line came to be what it is, where the song knows it: the rule that did it, and the whole of what was done.
-  const grown = new Map((song.book?.lives ?? []).map((x) => ({ ...x, line: x.line.events ? x.line : x.line.line })).filter(({ line }) => line?.events.length).map(({ rule, term, line }) => { const tree = spelled(term); return [shapeOf(line), `${rule.name}${rule.name.length + tree.length < 80 ? `: ${tree}` : ""}`]; }));
   const text = (node) => node.name ?? node.code(...node.kids.map(text)), named = [];
   for (const node of order) if (stands(node)) {
     const base = fixed.has(node.who) ? `${node.who}Line` : node.who;
     let name = base;
     for (let k = 2; taken.has(name); k++) name = `${base}${k}`;
-    const code = text(node), how = node.value?.events.length && grown.get(shapeOf(node.value));
-    taken.add(name); node.name = name; named.push(node); node.said = `${how ? `// ${how}\n` : ""}const ${name} = ${code};`;
+    const code = text(node);
+    taken.add(name); node.name = name; named.push(node); node.said = `const ${name} = ${code};`;
   }
 
   const field = (name, value) => (name === value ? name : `${name}: ${value}`);
@@ -730,5 +728,5 @@ export function written(song) {
   // What reads bars of another length than a program reads by itself.
   const readers = [[meter, bars], ...[...hands.values()].filter((x) => x.first).map((x) => [x.meter, ["notes", "chords"].filter((name) => calls(name + x.own)).map((name) => `${name}: ${name}${x.own}`)])].filter(([, all]) => all.length);
   const imports = [...Object.entries(FROM).map(([path, all]) => [path, all.filter((name) => (name === "inBars" ? readers.length : !bars.includes(name) && calls(name)))]), ["../players/index.js", called.sort()]];
-  return `${[`${title}, written out.`, "Change a character: it is heard from the next bar.", song.book?.parents?.told].filter(Boolean).flatMap((x) => remark(x.replace(/\s+/g, " "))).join("\n")}\n${imports.filter(([, all]) => all.length).map(([path, all]) => `import { ${all.join(", ")} } from "${path}";\n`).join("")}\n${readers.map(([long, all]) => `const { ${all.join(", ")} } = inBars(${beats(long)});\n`).join("")}${body}`;
+  return `${[`${title}, written out.`, "Change a character: it is heard from the next bar."].flatMap((x) => remark(x.replace(/\s+/g, " "))).join("\n")}\n${imports.filter(([, all]) => all.length).map(([path, all]) => `import { ${all.join(", ")} } from "${path}";\n`).join("")}\n${readers.map(([long, all]) => `const { ${all.join(", ")} } = inBars(${beats(long)});\n`).join("")}${body}`;
 }

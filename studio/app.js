@@ -139,9 +139,9 @@ async function lay() {
   set(); by("editor").scrollTop = 0;
   if (code(which) !== undefined) return;
   const program = code(name);
-  if (!writing.has(which)) writing.set(which, host.write(name, program, which, "").finally(() => writing.delete(which)));
+  if (!writing.has(which)) writing.set(which, host.write(name, program, which).finally(() => writing.delete(which)));
   try {
-    const { text } = await writing.get(which);
+    const text = await writing.get(which);
     // (Somebody has changed the program meanwhile: that was the song of the one before.)
     if (code(name) !== program) return lay();
     originals.set(which, text);

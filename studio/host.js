@@ -106,11 +106,11 @@ export class Host {
     if (this.coming?.score) this.begin(this.coming);
   }
 
-  /** A song in a worker of its own: `on` hears what it says until it is closed. It plays, or `writes` its texts; `rules` are a text too. */
-  run(name, code, seed, on, { writes = false, rules = "" } = {}) {
+  /** A song in a worker of its own: `on` hears what it says until it is closed. It plays, or `writes` its text. */
+  run(name, code, seed, on, { writes = false } = {}) {
     const id = this.next++, { port1: port, port2 } = new MessageChannel();
     port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed, writes, rules }, "*", [port2]);
+    this.sandbox.postMessage({ id, name, code, seed, writes }, "*", [port2]);
     return {
       id,
       begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
@@ -118,21 +118,17 @@ export class Host {
     };
   }
 
-  /**
-   * The song that a program writes for a seed, as `{ text, rules }`: the text of a file of its own, and that of
-   * the rules it was written by, or "" where its genre has none to show. Given `rules` it goes by those. The texts come
-   * out of the sandbox: they are shown, and run there like any other.
-   */
-  async write(name, code, seed, rules) {
+  /** The song that a program writes for a seed, as the text of a file of its own. It comes out of the sandbox: it is shown, and runs there like any other. */
+  async write(name, code, seed) {
     let song, timer;
     try {
       return await new Promise((done, no) => {
         song = this.run(name, code, seed, (m) => {
           if (m.alive) return;
           if (m.fault !== undefined) no(Object.assign(new Error(text(m.fault, 500)), { line: Number.isInteger(m.line) ? m.line : null }));
-          else if (![m.text, m.rules].every(readable)) no(new Error("what it wrote is no text of a song"));
-          else done({ text: m.text, rules: m.rules });
-        }, { writes: true, rules });
+          else if (!readable(m.text)) no(new Error("what it wrote is no text of a song"));
+          else done(m.text);
+        }, { writes: true });
         // (Nobody waits for it: the song plays meanwhile.)
         timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
       });
@@ -150,13 +146,13 @@ export class Host {
     } finally { clearTimeout(timer); song?.close(); }
   }
 
-  /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard; `rules` are those its genre is to go by. */
-  open(name, code, seed, { keep = false, bar = 0, rules = "", patience = 1 } = {}) {
+  /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard. */
+  open(name, code, seed, { keep = false, bar = 0 } = {}) {
     if (this.coming) this.close(this.coming);
     const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, watch: new Watch() };
-    v.song = this.run(name, code, seed, (m) => this.heard(v, m), { rules });
+    v.song = this.run(name, code, seed, (m) => this.heard(v, m));
     this.coming = v;
-    v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"), patience);
+    v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"));
     return v;
   }
 

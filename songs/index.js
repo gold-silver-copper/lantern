@@ -9,6 +9,6 @@ export const SONGS = [
   { file: "thall", says: "one heavy string, dead dry, and a light very far over it" },
   { file: "rain-engine", says: "small wheels of metal and wood that never meet twice alike" },
   { file: "vigil", says: "a choir that waits for the morning, and gets it" },
-].map((x) => ({ breeds: null, ...x }));
+];
 /** All that can be opened: those, and what is no music: every sound by its name. */
-export const MENU = [...SONGS, { file: "sounds", breeds: null, says: "every instrument by its name" }];
+export const MENU = [...SONGS, { file: "sounds", says: "every instrument by its name" }];
