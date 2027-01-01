@@ -439,11 +439,11 @@ function opened(code) {
 }
 
 /** A text run: `{ names, sites, hush, shown, born }`, all that it made by its name. `where` it stands in its song is as in `FIRST`, `lives` who lives in it; `born` are those who lived before it and begin anew in it. What goes wrong is told with its `row`. */
-export function run(text, file = "program", where = FIRST, lives = new Map()) {
+export function run(text, file = "program", where = FIRST, lives = new Map(), instruments = {}) {
   world = { ...where, meter: metred(text), names: {} };
   let code = text, sites = [], names;
   try { ({ code, sites } = marked(text, SILENT)); } catch { /* It is run without marks: whether it is JavaScript is not for them to say. */ }
-  const kit = { ...KIT, ...HOOKS }, own = Object.keys(kit);
+  const kit = { ...KIT, ...instruments, ...HOOKS }, own = Object.keys(kit);
   const go = (code) => {
     hushed = 0; sights = []; within = null; now = null;
     [names, code] = opened(code);
