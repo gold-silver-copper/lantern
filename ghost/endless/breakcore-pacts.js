@@ -24,15 +24,13 @@ export const PACTS = {
   // Out of order: she throws two pieces about in every bar, and he puts some back.
   order: {
     letter: ["mends", "tidies", "sorts"], values: [1, 2, 0],
-    code: ({ her, many, letter, cuts, row }) => `function* ${cuts}(
-  row = [${row.join(", ")}]) { for (;;) {
+    code: ({ her, many, letter, cuts, row }) => `function* ${cuts}(row = [..."${row.join("")}"]) { for (;;) {
   const swap = k => row.splice(k, 2, row[k+1], row[k])
-  for (const [i, x] of row.entries())
-    yield show(row.join(" "), x === i
-      ? ${own(many)}
-      : slice(x, { times: 1 + i%2 }))
+  for (const [i, x] of row.entries()) yield show(
+    row.join(""), +x === i ? ${own(many)}
+      : slice(+x, { times: 1 + i%2 }))
   swap(((${her}.at() ?? 3) + now.bar + ${7 * (many - 1)}) % ${many - 1})
-  for (let k = 0; k < ${letter}; k++) {
+  for (let k = ${letter}; k--;) {
     const i = row.findIndex((x, i) => x > row[i + 1])
     if (i >= 0) swap(i)
   }
@@ -57,11 +55,10 @@ export const PACTS = {
   row = row.map((x, i) => ${letter} >> 4*row.at(i - 1)
     + 2*x + row[(i + 1) % ${many}] & 1)
   for (let i = 0; i < ${many}; i++) {
-    if (${her}.speaks())
-      row[i] ^= ${her}.at() % 3 > 0
-    yield show(row.join(""), row[i]
-      ? ${own(many)}
-      : slice(${snare}, { times: 1 + i%4 }))
+    row[i] ^= ${her}.speaks() && ${her}.at()%3>0
+    yield show(row.join(""),
+      !row[i] ? slice(${snare}, { times: 1 + i%4 })
+        : ${own(many)})
   }
 } }`,
   },
@@ -69,7 +66,7 @@ export const PACTS = {
 
 /** A pact as one song has it: its names, its number, and how it stands in the text. `turn()` gives the number its next value, and says whether there was one. */
 export function pact(rand, kind, { her, many, snares, name }) {
-  const own = PACTS[kind], letter = name(own.letter), cuts = name(["cuts", "blade", "spin", "hand", "splice"]), order = rand.shuffle(own.values), snare = snares[0], row = Array.from({ length: many }, (_, i) => i);
+  const own = PACTS[kind], letter = name(own.letter), cuts = name(["cuts", "blade", "spin", "hand", "knife"]), order = rand.shuffle(own.values), snare = snares[0], row = Array.from({ length: many }, (_, i) => i);
   // (Where it begins he has some bars of work before him: a few pairs in the wrong order, and the snares where they belong.)
   for (let k = rand.int(3, 6); k > 0; k--) { const i = rand.int(0, many - 2); [row[i], row[i + 1]] = [row[i + 1], row[i]]; }
   let at = 0;

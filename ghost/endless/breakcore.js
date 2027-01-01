@@ -4,7 +4,7 @@
 
 import { pitch, readKey } from "../../music/song.js";
 import { KITS, KNIVES, parts, phrase, played, recorded, roll, rowed, straight } from "./cuts.js";
-import { dec, num, some, weighed, wrapped } from "./deal.js";
+import { WIDE, dec, num, some, weighed, wrapped } from "./deal.js";
 import { endless } from "./endless.js";
 import { Held, grounded, raised, seated, unfit } from "./held.js";
 import { bars as barsOf, lived } from "./pair.js";
@@ -78,11 +78,10 @@ function basses(rand, meter) {
     [1, { name: run, code: `const ${run} = root =>\n  Array.from({ length: ${M} }, () =>\n    [[root, 1/2], [root, 1/4], [root, 1/4]]).flat()`, lows: (r) => [r] }],
   ]);
   // (Or he has ears: hard where she begins, and a hole where the tape has its snare.)
-  const ears = { name: run, lives(s) { return `function* ${this.name}() {
-  for (;;) for (const root of [${s.roots.join(", ")}])
-    for (let i = 0; i < ${2 * M}; i++)
-      yield${s.brk.is === "gone" ? "" : ` i && ${s.brk.name}.at() === ${s.brk.p.snares[0]} ? [rest, 1/2] :\n       `} [${s.leads}.speaks() ? hard(root) : root, 1/2]
-}`; }, lows: (r) => [r] };
+  const ears = { name: run, lives(s) { return `function* ${this.name}() { for (let i = 0;; i++) {
+  const root = [${s.roots.join(", ")}][(i / ${2 * M} | 0) % ${s.roots.length}]
+  yield ${s.brk.is === "gone" ? "" : `i % ${2 * M} && ${s.brk.name}.at() === ${s.brk.p.snares[0]} ? [rest, 1/2]\n    : `}[${s.leads}.speaks() ? hard(root) : root, 1/2]
+} }`; }, lows: (r) => [r] };
   return rand.chance(0.4) ? [ears, second] : [first, rand.chance(0.6) ? ears : second];
 }
 function setBass(s, style) {
@@ -184,15 +183,18 @@ function written(rand, cards) {
   };
   // ---- A blow ----
   let lifted = false, blows = 0;
-  const stomp = () => s.put({ id: "stomp", name: s.get("stomp")?.name ?? s.name("extra"), make: 'drums("gabber")', place: "after", loud: 0.25, rows: () => `  .kick(${s.stomps ??= M === 4 ? rand.pick("n => n % 4 === 0", "n => n === 0 || n === 6 || n === 10", "n => n % 4 === 0 || n === 14", "n => n % 6 === 0") : rand.pick("n => n % 4 === 0", "n => n % 6 === 0")})` });
+  const stomp = () => {
+    const name = s.get("stomp")?.name ?? s.name("extra"), kick = `.kick(${s.stomps ??= M === 4 ? rand.pick("n => n % 4 === 0", "n => n === 0 || n === 6 || n === 10", "n => n % 4 === 0 || n === 14", "n => n % 6 === 0") : rand.pick("n => n % 4 === 0", "n => n % 6 === 0")})`, one = `const ${name} = drums("gabber")${kick}`.length <= WIDE;
+    return s.put({ id: "stomp", name, make: `drums("gabber")${one ? kick : ""}`, place: "after", loud: 0.25, rows: () => (one ? "" : `  ${kick}`) });
+  };
   const strikes = () => {
     blows++; s.heat = 1;
     cutLive(s, blows > 1); for (const id of ["lead", "low"]) { const v = s.get(id); if (v && (id === "lead" || v.style.lives)) v.fresh = true; }
     setBass(s, blows > 2 && rand.chance(0.5) ? s.styles[1] : s.get("low")?.style ?? s.styles[0]);
     setLead(blows > 1 && two && rand.chance(0.5) ? octaves(lead.calls) : lead.calls);
-    if (blows > 1 || rand.chance(0.4)) setSecond();
+    if ((blows > 1 || rand.chance(0.4)) && s.room(4)) setSecond();
     // (Where the pieces of the break lie about somebody has to hold still.)
-    if (rand.chance(0.3 + 0.2 * blows) || s.get("stomp") || s.pact.kind === "order") stomp();
+    if (s.pact.kind === "order" || ((rand.chance(0.3 + 0.2 * blows) || s.get("stomp")) && s.room(3))) stomp();
     if (blows > 1) for (const id of ["tops", "guest"]) if (rand.chance(0.5)) s.on(id);
     s.say("blow", wide(), { drop: true });
   };
@@ -200,17 +202,21 @@ function written(rand, cards) {
     cut: () => { cutLive(s); s.say("press", span()); },
     run: () => { if (s.get("low").style === s.styles[1]) return false; setBass(s, s.styles[1]); if (rand.chance(0.5)) cutLive(s); s.say("run", 4); },
     guest: () => {
-      if (s.get("guest")) return false;
+      if (s.get("guest") || !s.room(5)) return false;
       const [kind, octave, top] = rand.pick(SCREAMS), line = part === "answers" || rand.chance(0.5) ? spaced(few, rand.chance(0.6)) : [{ rest: 2 * M }, ...few.slice(0, 1), ...(m.bars === 1 ? [{ rest: M }] : [])], sits = seated(s, ["scream", `"${kind}"`, octave, octave * 12 + 6, top], line, s.keys);
       s.put({ id: "guest", name: s.name("throat"), ...sits, loud: 0.2 }); s.say("guest", 4);
     },
-    tops: () => { if (s.get("tops")) return false; const every = rand.pick(2, 2, 1, 3), r = rand.pick(3, 3, 6, 4); s.put({ id: "tops", name: s.name("extra"), make: 'drums("tight")', place: "after", loud: 0.06, rows: () => `  .hat((n, bar) =>\n    bar % 2 && n > ${4 * M - 5} ? roll(${r}) : n % ${every} === 0)` }); cutLive(s); s.say("press", span()); },
-    stomp: () => { if (s.playing("stomp")) s.stomps = M === 4 ? rand.pick("n => n % 2 === 0", "n => n % 3 === 0", "n => n % 4 === 0 || n > 13") : "n => n % 2 === 0"; stomp(); s.say("press", span()); },
+    tops: () => { if (s.get("tops") || !s.room(4)) return false; const every = rand.pick(2, 2, 1, 3), r = rand.pick(3, 3, 6, 4); s.put({ id: "tops", name: s.name("extra"), make: 'drums("tight")', place: "after", loud: 0.06, rows: () => `  .hat((n, bar) =>\n    bar % 2 && n > ${4 * M - 5} ? roll(${r}) : n % ${every} === 0)` }); cutLive(s); s.say("press", span()); },
+    stomp: () => { if (!s.playing("stomp") && !s.room(3)) return false; if (s.playing("stomp")) s.stomps = M === 4 ? rand.pick("n => n % 2 === 0", "n => n % 3 === 0", "n => n % 4 === 0 || n > 13") : "n => n % 2 === 0"; stomp(); s.say("press", span()); },
     high: () => { if (lifted) return false; lifted = true; const up = seated(s, cards.lead, ask.map((c) => raised(c, 2)), s.keys); setLead(up.octave === lead.octave ? up.calls : two ? octaves(lead.calls) : lead.calls.map((c) => raised(c, 2))); s.say("high", wide()); },
     body: () => { if (!m.turned || s.turned) return false; s.turned = true; m.turned(); if (rand.chance(0.6)) cutLive(s); s.say("press", 4); },
     asks: () => { if ((m.widens ?? m.folds ?? m.turns) === undefined) return false; const to = m.widens ? 2 : m.folds ? rand.pick([3, 4, 5, 7].filter((x) => x !== m.inputs[1][1])) : -1, change = (c) => (c.rest ? c : c.wrap ? { ...c, of: change(c.of) } : { args: [c.args[0], to] }); s.put({ id: "lead", calls: s.get("lead").calls.map(change) }); s.say("press", 4); },
     // (The circle closes: until now only he has heard her. Where he strikes his snare as she begins she goes out of its way.)
-    hears: () => { if (blows < 2 || s.get("lead").bends) return false; const by = rand.pick(2, 2, -2); s.put({ id: "lead", bends: () => s.brk.is !== "gone" && `${s.brk.name}.at() === ${p.snares[0]} ? up(note, ${by}) : note`, fresh: true }); s.say("press", wide()); },
+    hears: () => { if (blows < 2 || s.get("lead").bends) return false;
+      // (This is what it is all about: who only stands beside makes room for it.)
+      for (const id of ["tops", "pad", "guest", "second", ...(s.pact.kind === "order" ? [] : ["stomp"])]) if (!s.room(3) && s.get(id)) s.get(id).is = "gone";
+      if (!s.room(3)) return false;
+      const by = rand.pick(2, 2, -2); s.put({ id: "lead", bends: () => s.brk.is !== "gone" && `${s.brk.name}.at() === ${p.snares[0]} ? up(note, ${by}) : note`, fresh: true }); s.say("press", wide()); },
     key: () => { if (s.head.key !== home || blows < 2) return false; s.head.key = away; if (rand.chance(0.5)) cutLive(s); s.say("key", wide()); },
     // (Without its kick and its bass a break is soon louder than the blow: it is held down.)
     nokick: () => {
