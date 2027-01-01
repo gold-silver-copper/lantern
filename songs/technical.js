@@ -5,6 +5,7 @@ import fractal from "./technical/fractal.js";
 import listen from "./technical/listen.js";
 import machines from "./technical/machines.js";
 import solve from "./technical/solve.js";
+import wrongBit from "./technical/wrong-bit.js";
 import { genre } from "../ghost/song.js";
 
-export default genre("technical", [clocks, listen, fractal, machines, solve, bits]);
+export default genre("technical", [clocks, listen, fractal, machines, solve, bits, wrongBit]);
