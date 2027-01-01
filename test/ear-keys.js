@@ -4,18 +4,19 @@ import { SONGS } from "../../scores/songs/index.js";
 import { perform, readKey, write } from "../../scores/music/song.js";
 import { keyOf as old } from "../../old-guest/ear/listen.js";
 import { modeOf } from "../../old-guest/ear/places.js";
-import { keyOf } from "../ear/listen.js";
+import { keyOf as general } from "../../general/ear/listen.js";
+import { keyOf, SCALES } from "../ear/listen.js";
 import { random } from "../music/random.js";
 
 const held = new Set(["black-metal/9", "thall/5", "dungeon-synth/5", "trap/6"]);
-const marks = () => [0, 0, 0, 0, 0, 0, 0], all = marks();
-const show = ([n, ...scores]) => `${n} songs, tonic/mode/both, before then after: ${scores.map((s) => (100 * s / n).toFixed(1)).join(" ")}`;
+const marks = () => new Array(19).fill(0), all = marks();
+const show = ([n, ...scores]) => `${n} songs, tonic/mode/both/7/6/less, old then general then cadence: ${scores.map((s) => (100 * s / n).toFixed(1)).join(" ")}`;
 for (const { file } of SONGS) {
   const { default: make } = await import(`../../scores/songs/${file}.js`), group = marks();
   for (let k = 1; k <= 20; k++) {
     const name = `${file}/${k}`;
     if (held.has(name)) continue;
-    const made = write(make, name), { events, bpm, frames } = perform(made), { tonic } = readKey(made.key), mode = made.key.split(" ")[1];
+    const made = write(make, name), { events, bpm, frames } = perform(made), { tonic, scale } = readKey(made.key), mode = made.key.split(" ")[1];
     const rand = random(`drop ${name}`), beat = 48000 * 60 / bpm, rows = () => Array.from({ length: Math.ceil(frames / beat) }, () => new Float32Array(12));
     const bass = rows(), chords = rows(), top = [];
     for (const e of events) {
@@ -29,8 +30,11 @@ for (const { file } of SONGS) {
       }
     }
     const line = top.filter(Boolean), before = modeOf(old(chords, bass), line), after = keyOf(chords, bass, line);
-    const right = (got) => [got.tonic === tonic, got.mode === mode, got.tonic === tonic && got.mode === mode];
-    [1, ...right(before), ...right(after)].forEach((v, i) => { group[i] += Number(v); all[i] += Number(v); });
+    const right = (got) => {
+      const matches = SCALES[got.mode].filter((n) => scale.includes((n + got.tonic - tonic + 12) % 12)).length;
+      return [got.tonic === tonic, got.mode === mode, got.tonic === tonic && got.mode === mode, matches === 7, matches === 6, matches < 6];
+    };
+    [1, ...right(before), ...right(general(chords, bass, line)), ...right(after)].forEach((v, i) => { group[i] += Number(v); all[i] += Number(v); });
   }
   console.log(file, show(group));
 }

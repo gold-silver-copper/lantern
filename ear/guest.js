@@ -30,6 +30,29 @@ function sings(song, { voice, grain }) {
   return part > 0.004 * all || (part > 0.0005 * all && often > 0.045 * n);
 }
 
+// Where the two steady tempi on either side meet on a beat, recover the strokes lost in the turn.
+function joined(beats) {
+  const line = (i, start) => {
+    const row = beats.slice(i + start, i + start + 16), y = row.reduce((s, x) => s + x, 0) / 16;
+    const pace = row.reduce((s, x, j) => s + (j - 7.5) * (x - y), 0) / 340;
+    const error = Math.max(...row.map((x, j) => Math.abs(x - y - pace * (j - 7.5))));
+    return { pace, error, at: y - pace * (start + 7.5) };
+  };
+  const out = Float64Array.from(beats);
+  for (let i = 20; i + 28 <= beats.length; i++) {
+    const a = line(i, -20), b = line(i, 12), pace = Math.min(a.pace, b.pace);
+    if (Math.abs(a.pace - b.pace) < 0.055 * pace || Math.max(a.error, b.error) > 0.06 * pace) continue;
+    if (Math.abs(a.at - b.at) > 0.06 * pace) continue;
+    const at = (a.at + b.at) / 2, place = (k) => at + k * (k < 0 ? a.pace : b.pace);
+    let miss = 0;
+    for (let k = -4; k < 12; k++) miss = Math.max(miss, Math.abs(beats[i + k] - place(k)));
+    if (miss < 0.12 * pace || miss > 0.42 * pace) continue;
+    for (let k = -4; k < 12; k++) out[i + k] = place(k);
+    i += 15;
+  }
+  return out;
+}
+
 /**
  * Beats as somebody nods to them: each on the line through those about it, for a soft stroke may come early or late and the beat does not. Who lies far off has little to say; so the tempo may still turn within a few beats. A machine's stay where they are.
  */
@@ -47,7 +70,7 @@ export function evened(beats) {
   }
   // (Where the tempo springs no line goes through: there a beat is moved by a fiftieth of a second at most.)
   now = now.map((x, i) => all[i] + Math.max(-960, Math.min(960, x - all[i])));
-  return Float64Array.from(now);
+  return joined(now);
 }
 
 /**

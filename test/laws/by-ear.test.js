@@ -1,7 +1,7 @@
 // The scores of the old bands run in the Lab, with their own renderer in a second worktree.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { guestOf, prepared } from "../../ear/guest.js";
+import { evened, guestOf, prepared } from "../../ear/guest.js";
 import { compare, RATE } from "../by-ear.js";
 
 test("a quiet answer in two bars is a voice, a little of the band left in the voice is not", () => {
@@ -43,4 +43,12 @@ test("a scream keeps its words on the root, even between pitched phrases", () =>
   const answer = guestOf(heard, [[1, 1, 2]]);
   assert.equal(answer.tuned, true);
   assert.deepEqual(answer.heard.voice, [[0.5, 0.5, 5], [1, 1, 2]]);
+});
+
+test("a stumble where two steady tempi meet is not a change of pace in its own right", () => {
+  const turn = Float64Array.from({ length: 96 }, (_, i) => 36 * 31000 + (i - 36) * (i < 36 ? 31000 : 28000));
+  const lost = turn.map((x, i) => x - Math.max(0, 9000 - 1800 * Math.abs(37 - i)));
+  evened(lost).forEach((x, i) => assert.ok(Math.abs(x - turn[i]) < 1200, `${i}: ${x - turn[i]}`));
+  const drift = turn.map((_, i) => 31000 * i + 18000 * Math.sin(i / 15));
+  evened(drift).forEach((x, i) => assert.ok(Math.abs(x - drift[i]) < 960));
 });

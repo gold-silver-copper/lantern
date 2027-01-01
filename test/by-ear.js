@@ -54,7 +54,7 @@ function report(name, which, truth, bpm, meter, bars, key, somebody, tune) {
     const t = e.f + e.n / 2;
     if (tune.some(([a, b, midi]) => a <= t && t < b && (midi - e.midi) % 12 === 0)) right++;
   }
-  console.log(`${name} ${which} bpm ${bpm.toFixed(1)}/${truth.bpm} metre ${meter}/${truth.meter} bars ms 50/90 ${percentile(errors, 0.5)}/${percentile(errors, 0.9)} key ${key.tonic}:${key.mode}/${truth.tonic}:${truth.key} singer ${Number(somebody).toFixed(2)}/${Number(!!truth.melody.length)} notes ${right}/${truth.melody.length}`);
+  console.log(`${name} ${which} common ${SCALES[key.mode].filter((n) => truth.notes.includes((n + key.tonic) % 12)).length} bpm ${bpm.toFixed(1)}/${truth.bpm} metre ${meter}/${truth.meter} bars ms 50/90 ${percentile(errors, 0.5)}/${percentile(errors, 0.9)} key ${key.tonic}:${key.mode}/${truth.tonic}:${truth.key} singer ${Number(somebody).toFixed(2)}/${Number(!!truth.melody.length)} notes ${right}/${truth.melody.length}`);
   if (name === "spring") console.log(which, errors.join(" "));
   return { truth, bpm, meter, errors, key, somebody, right };
 }

@@ -342,7 +342,12 @@ export function keyOf(chroma, bass, line = []) {
   const own = off(summed(chroma)), low = off(summed(bass)), feet = off([1, 0, 0.1, 0.2, 0, 0.25, 0, 0.6, 0.15, 0, 0.15, 0]);
   const tune = new Float64Array(12);
   for (const [, n, midi] of line) tune[midi % 12] += Math.min(1, n);
-  const voice = off(tune), trust = Math.min(1, mean(tune) / 2);
+  // A single long note tells little of the scale. A thin line leaves the choice to the band.
+  const voice = off(tune.map(Math.sqrt)), trust = Math.min(1, mean(tune) / 2, tune.filter((x) => x > 0.5).length / 6);
+  // Bass notes at a phrase boundary, and especially at the ends of the song, often give away home.
+  const ends = bass.filter((row, i) => i % 16 === 0 || i % 16 === 15);
+  const sounding = bass.filter((row) => row.some((n) => n > 0));
+  const edge = off(summed([...sounding.slice(0, 4), ...sounding.slice(-4)])), phrases = off(summed(ends));
   let best = { tonic: 9, mode: "minor", sure: -1 };
   // (Two keys may have the same notes: which of them is home, a bass says.)
   for (const [mode, scale] of Object.entries(SCALES)) for (let k = 0; k < 12; k++) {
@@ -350,7 +355,8 @@ export function keyOf(chroma, bass, line = []) {
     const inKey = off(at(Array.from({ length: 12 }, (_, i) => Number(scale.includes(i)))));
     const chords = like(own, off(at(weightsOf(scale)))), root = like(low, at(feet));
     const sung = like(voice, inKey), band = like(own, inKey);
-    const sure = 0.35 * chords + 0.45 * like(own, off(home)) + 0.4 * root + 0.3 * band + 0.55 * trust * sung + BELIEVED[mode];
+    const cadence = 0.2 * like(edge, at(feet)) + 0.1 * like(phrases, at(feet));
+    const sure = 0.35 * chords + 0.45 * like(own, off(home)) + 0.4 * root + 0.3 * band + 0.55 * trust * sung + cadence + BELIEVED[mode];
     if (sure > best.sure) best = { tonic: k, mode, sure };
   }
   return best;
