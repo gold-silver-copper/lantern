@@ -91,7 +91,7 @@ export function marked(text, silent = new Set()) {
   all.forEach((t, i) => {
     if (is(i, "[")) {
       const p = all[i - 1], end = pair.get(i);
-      const reached = p && (p.kind === "string" || p.kind === "number" || (p.kind === "word" && !SAYS.has(p.is)) || p.is === ")" || p.is === "]") && !(p.kind === "string" && false);
+      const reached = p && (p.kind === "string" || p.kind === "number" || (p.kind === "word" && !SAYS.has(p.is)) || p.is === ")" || p.is === "]" || p.is === "?.") && !(p.kind === "string" && false);
       const names = is(end + 1, "=") || is(end + 1, "of") || ["const", "let"].includes(p?.is) || inPattern(i);
       if (reached || names) return;
       const parts = [];

@@ -84,6 +84,11 @@ test("marks change nothing: a program with them gives what it gives without", ()
   assert.deepEqual([...names.seen], plain.seen);
 });
 
+test("whatever one may ask for with a question mark is marked and runs", () => {
+  const text = `const a = [[5, 1], [3, 1]], none = null\nconst x = a?.[1]?.[0], y = none?.[0] ?? 7, z = a?.at(-1)?.at(0), w = none?.(3) ?? 1\nconst all = [x, y, z, w]\nconst b = piano().play(a?.[0] ? [a[0]] : [])`, { code } = marked(text), { names, sites } = run(text);
+  assert.ok(sites.length, "it is marked"); assert.ok(!/\?\.\$/.test(code)); assert.deepEqual([...names.all], [3, 7, 3, 1]); assert.equal(names.b.notes.events.length, 1);
+});
+
 test("what is wrong is told with its row, and chance is not to be had", () => {
   const says = (text, what, row) => assert.throws(() => run(text), (e) => { assert.match(e.message, what); assert.equal(e.row, row, e.message); return true; });
   says(`const a = 1\nconst b = bell("dark")\n  .play([[1, 2]])\n  .plya(3)`, /plya/, 4);
