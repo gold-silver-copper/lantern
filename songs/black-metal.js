@@ -1,5 +1,6 @@
 // Black metal: programs. Two guitars that never stop picking, a tune on the highest string, a drummer who thinks, and winter.
 import { genre } from "../ghost/song.js";
+import endless from "../ghost/endless/black-metal.js";
 
 /** The tune is a gauge: `level` is told where the water stood and where it stands. All that breaks is one function, let go by halves. */
 const DAM = {
@@ -505,6 +506,7 @@ const beat = drums("blast")
 };
 
 export default genre("black metal", [DAM, SHELTER, LUCY, BARROW, THRONE, SEA, CELLAR, TARN], {
+  endless,
   master: { loud: 1.7, top: -2 },
   house: {
     drums: { level: -5, press: 0.1, room: -24 }, "drums metal": { level: -5, press: 0.15, room: -20 }, "drums hall": { level: -4, press: 0.1, room: -26 }, "drums break": { level: -4, press: 0.3, room: -26 }, "drums wood": { level: -3, press: 0.15, room: -20 },
