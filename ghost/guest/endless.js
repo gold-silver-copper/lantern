@@ -18,6 +18,6 @@ function one(genre, n, song) {
 }
 /** See FAMILIES in remixes.js. `about.mouth` says whether her own syllables play the tune. */
 export function endlessly(genre, song, seed) {
-  const { title, code, commits, about: { deal, cards } } = one(genre, firstOf(song) + seed, song), { bpm, each, up, key, sings } = deal;
-  return { title, code, commits, about: { bpm, each, up, key, sings, mouth: commits.some((c) => /\bwords\(/.test(c.text ?? "")), way: `${cards.thread?.titles?.[0] ?? title}` } };
+  const { title, code, commits, about: { deal, cards } } = one(genre, firstOf(song) + seed, song), { bpm, each, up, key, sings, speed } = deal;
+  return { title, code, commits, about: { bpm, each, up, key, sings, speed, mouth: commits.some((c) => /\bwords\(/.test(c.text ?? "")), way: `${cards.thread?.titles?.[0] ?? title}` } };
 }

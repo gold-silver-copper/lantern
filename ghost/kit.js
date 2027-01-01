@@ -364,7 +364,7 @@ export const host = (who) => { guest = who; };
 const there = () => guest ?? fail("there is no song of yours here: drop one on the page");
 const TONICS = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 /** Beats of ours to one of hers: as she goes, twice, half; or across her, three of ours against two of hers, four against three. */
-export const EACH = [1, 2, 1 / 2, 3 / 2, 4 / 3, 3 / 4, 2 / 3, 4, 1 / 4];
+export const EACH = [1, 2, 1 / 2, 3 / 2, 4 / 3, 3 / 4, 2 / 3, 3, 8 / 3, 4, 1 / 4];
 /**
  * How the song goes along with this text: `each`, how many beats of ours one of its own lasts, and `up`, how many semitones it is lifted into this key. Of all that fit the one that is nearest to what a tape does by itself that runs so fast: a tempo of the song's own, times
  * `2 ** (up / 12)`, leaves it as it was sung. (Six up or six down and twice as long are the same: then down.)

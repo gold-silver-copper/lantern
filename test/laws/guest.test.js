@@ -76,9 +76,10 @@ test("who writes remixes takes turns: each of them has every number of his own, 
 test("who writes without end is dealt her: she is in nearly all of it, whole for eight bars before anybody and again after the first blow where she is an instrument, and two songs do not begin alike", () => {
   const wrong = [];
   for (const name of Object.keys(GENRES)) {
-    const firsts = new Set(); let mouths = 0, many = 0;
+    const firsts = new Set(), lifts = []; let mouths = 0, many = 0;
     for (const [i, how] of [...SONGS, { seed: 8, bpm: 172, tonic: 7 }, { seed: 9, bpm: 95, mode: "major", tonic: 3 }].entries()) for (const seed of [1, 2, 3]) {
-      const at = `${name}, song ${i + 1}, seed ${seed}`, it = made(how), { title, commits, about, code } = endlessly(name, it, seed), all = commits.map((c, k) => ({ ...c, text: k ? c.text : code })), bars = (of) => of.reduce((n, c) => n + c.bars, 0), has = all.filter((c) => /= song\./.test(c.text));
+      const at = `${name}, song ${i + 1}, seed ${seed}`, it = made(how), { title, commits, about, code } = endlessly(name, it, seed), all = commits.map((c, k) => ({ ...c, text: k ? c.text : code })), bars = (of) => of.reduce((n, c) => n + c.bars, 0), far = Math.abs(about.up), has = all.filter((c) => /= song\./.test(c.text));
+      lifts.push(far); if (far > (name === "breakcore" ? 5 : 3)) wrong.push(`${at}: she is moved by ${about.up} semitones`);
       if (bars(has) < 0.8 * bars(all)) wrong.push(`${at}: she is in ${bars(has)} bars of ${bars(all)}`);
       const alone = all.filter((c) => /= song\.all\b/.test(c.text)), blow = all.findIndex((c) => c.drop);
       if (!(blow > 0 && /= song\.all\b/.test(all[0].text))) wrong.push(`${at}: somebody is there before her`);
@@ -87,6 +88,7 @@ test("who writes without end is dealt her: she is in nearly all of it, whole for
       if (name === "dubstep" && all.some((c) => c.drop && !/= wobble\(/.test(c.text))) wrong.push(`${at}: a blow without the jaw`);
       if (seed === 1) firsts.add(title); many++; if (about.mouth) mouths++;
     }
+    if (lifts.filter((x) => x > 2).length > many / 3) wrong.push(`${name}: she is moved by more than two semitones in ${lifts.filter((x) => x > 2).length} of ${many}`);
     if (firsts.size < 6) wrong.push(`${name}: nine songs begin with ${[...firsts].join(", ")}`);
     if (name === "black-metal" ? mouths : mouths < many / 6 || mouths > 0.9 * many) wrong.push(`${name}: ${mouths} of ${many} are sung by her syllables`);
   }
@@ -101,9 +103,11 @@ test("her syllables are an instrument: each note is the one that is most like it
   assert.deepEqual(cuts.map((c) => c.from), [0, 1, 2]); assert.ok(cuts.every((c) => c.up === 2 && c.slow === 1)); assert.equal(new Set(events.map((e) => it.m.runs.get(it.cuts.get(e)))).size, 1);
 });
 
-test("there is a tempo for every song in every genre at which she is as she was sung, and the kit finds the same", () => {
+test("there is a tempo for every song in every genre at which she is as she was sung, and the kit finds the same; and that is within two semitones nearly always", () => {
+  const three = new Map(); let all = 0;
   for (const [name, is] of Object.entries(GENRES)) for (let bpm = 60; bpm <= 185; bpm += 0.7) for (const tuning of [-0.4, 0, 0.45]) {
-    const [best] = tempi({ bpm, tuning }, is); assert.ok(best, `${name} at ${bpm}`);
+    const [best] = tempi({ bpm, tuning }, is); assert.ok(best, `${name} at ${bpm}`); assert.ok(Math.abs(best.up) <= 3); if (Math.abs(best.up) === 3) three.set(name, (three.get(name) ?? 0) + 1); all++;
     for (const t of tempi({ bpm, tuning }, is).slice(0, 4)) { const tonic = (9 + t.up + 24) % 12, { each, up } = fitted({ bpm: bpm * 2 ** (-tuning / 12), key: { tonic: 9 } }, t.bpm, `${["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"][tonic]} minor`); assert.ok(Math.abs(each - t.each) < 1e-9 && up === t.up, `${name}, she at ${bpm}: ${t.up} up, ${t.each} beats; the kit says ${up} and ${each}`); }
   }
+  for (const [name, n] of three) assert.ok(n < 0.1 * (all / Object.keys(GENRES).length), `${name}: of ${n} in ${all / 5} she is moved by three`);
 });

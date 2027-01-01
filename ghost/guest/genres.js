@@ -5,7 +5,7 @@ const snares = (kit, rise = "n => n % 4 === 0 || n > 11") => `const knock = drum
 
 /** The 808 falls where she begins a word, and the hats run where she breathes. */
 export const TRAP = {
-  kind: "trap", range: [128, 156], ups: [-4, 4], room: "2", bed: ".level(-4)",
+  kind: "trap", range: [128, 156], ups: [-3, 3], room: "2", bed: ".level(-4)",
   deal: (rand, { turn }) => ({ kit: turn(["tight", "dusty", "machine", "tight"], "kit"), least: turn(["3/2", "1", "2"], "least"), hats: rand.shuffle(hats), answer: turn(["glass", "dark"], "bell"), hands: turn(["[8]", "[8, 28]", "[8, 24, 30]"], "hands") }),
   join: ({ k }, { kit, hats }) => [`const tick = drums("${kit}").hat(${hats[k % 4]})\n  .level(-8)`],
   soft: () => ["const night = haze(\"strings\")\n  .play(way.map(root => chord(root))).level(-4)"],
@@ -19,7 +19,7 @@ export const TRAP = {
 
 /** She is slowed, and somebody under her remembers what she said. */
 export const WITCH = {
-  kind: "witch-house", range: [104, 148], ups: [-6, -1], at: -3, room: "5", bed: ".level(-4)",
+  kind: "witch-house", range: [104, 148], ups: [-3, 0], at: -2, room: "5", bed: ".level(-4)",
   deal: (rand, { turn }) => ({ kit: turn(["tight-heavy", "machine", "wide"], "kit"), ago: turn([4, 2, 6], "ago"), who: turn(["strings(\"cello\", { octave: 3 })", "flute({ octave: 4 })", "theremin({ octave: 4 })", "strings(\"cello\", { octave: 3 })"], "who"), feet: rand.shuffle(["[0, 14, 22]", "[0, 10, 16, 22]", "[0, 6, 16, 23, 28]", "[0, 11, 16]"]), ticks: rand.shuffle(["n => n % 8 === 3 || n % 8 === 6", "n => n % 4 === 2 ? roll(3) : !n", "n => n % 4 === 2", "(n, bar) =>\n    bar % 2 && n > 9 ? roll(4) : n % 2 < 1"]) }),
   join: ({ k }, { ticks }) => [`const rain = drums("tight").hat(${ticks[k % 4]})\n  .level(-8)`],
   soft: () => ["const rings = tonewheels({ octave: 3 })\n  .play(way.map(root => chord(root))).level(-9)"],
@@ -34,7 +34,7 @@ export const WITCH = {
 
 /** The jaw waits until she breathes, and opens by how far she has just leapt. */
 export const DUBSTEP = {
-  kind: "dubstep", range: [134, 147], ups: [-5, 5], room: "3", bed: ".level(-6)",
+  kind: "dubstep", range: [134, 147], ups: [-3, 3], room: "3", bed: ".level(-6)",
   deal: (rand, { turn }) => ({ jaw: turn([["growl", "tear", "yoi"], ["yoi", "growl", "tear"], ["bark", "growl", "yoi"], ["talk", "growl", "grind"]], "jaw"), feet: rand.shuffle(["[0, 14, 16, 22, 27]", "[0, 6, 13, 16, 18, 28]", "[0, 10, 16, 26]", "[0, 3, 16, 22, 30]"]), turns: turn(["2 ** leap", "1 + leap", "3 * 2 ** (leap - 1)"], "turns"), hats: rand.shuffle(hats) }),
   join: ({ k }, { hats }) => [`const foam = drums("tight").hat(${hats[k % 4]})\n  .level(-7)`],
   soft: () => ["const water = haze(\"dark\")\n  .play(way.map(root => chord(root))).level(-4)"],
@@ -47,7 +47,7 @@ export const DUBSTEP = {
 
 /** Two guitars under her whole voice: one is the wall on her chords, the other goes after her tune. */
 export const METAL = {
-  kind: "black-metal", range: [150, 216], ups: [-4, 4], across: 3, room: "2.6", bed: ".level(-8).filter(0.7)",
+  kind: "black-metal", range: [150, 216], ups: [-3, 3], across: 3, room: "2.6", bed: ".level(-8).filter(0.7)",
   deal: (rand, { turn }) => ({ left: turn(["black", "cold", "ember", "crunch"], "left"), right: turn(["cold", "lead", "black", "hollow"], "right"), kit: turn(["blast", "metal", "break", "hall"], "kit"), feet: rand.shuffle(["[0, 6, 8, 14]", "[0, 8, 10]", "[0, 2, 8, 10, 12]"]), step: turn(["1/2", "1", "1/2"], "step") }),
   join: () => ["const picks = clean({ octave: 3 }).play(way.flatMap(\n  root => [0, 4, 7, 4, 9, 7, 4, 2]\n    .map(n => [root + n, 1/2])))"],
   soft: () => ["const picks = clean({ octave: 3 }).play(way.flatMap(\n  root => [0, 4, 7, 4].map(n => [root + n, 1])))"],
