@@ -9,13 +9,17 @@ const heat = ${heat}
 const hall = room({ seconds: 2.2, dark: 0.5 })
 const delay = echo({ beats: 3/4, again: 0.35 })`;
 /** Flat three: what she plays, how long her shortest note is, and how long her last. */
-const A = "say(1, 5, 3), say(4, 8, 6),\n        say(6, 10, 8), say(5, 9, 7)", HIGH = A.replace("4, 8", "4, 11"), B = "say(6, 10, 8), say(3, 7, 5),\n        say(4, 8, 6), say(5, 9, 7)", BOTH = `${HIGH},\n        ${B}`;
-const her = (plays = A, { u = "1/2", last = 3, more = "" } = {}) => `const u = ${u}
-const say = (from, top, end) =>
+const A = "say(1, 5, 3), say(4, 8, 6),\n        say(6, 10, 8), say(5, 9, 7)", HIGH = A.replace("4, 8", "4, 11"), B = "sing(8, 5), sing(10, 7),\n        sing(7, 4), sing(6, 9)", BOTH = "say(1, 5, 3), say(4, 11, 6), say(6, 10, 8),\n        say(5, 9, 7), sing(8, 5), sing(10, 7),\n        sing(7, 4), sing(6, 9)";
+const say = (last) => `const say = (from, top, end) =>
   [[from, u], [top, 2*u], [top - 1, u],
    [top - 3, u], [end, ${last}*u]]
-const her = harpsichord({ octave: 4 })
-  .play(${plays})${more}`;
+`, sing = `const sing = (top, end) =>
+  [[top, 3*u], [top - 1, u],
+   [top - 2, 3*u], [end, u]]
+`;
+const her = (plays = A, { u = "1/2", last = 3 } = {}) => `const u = ${u}
+${plays.includes("sing(") && !plays.includes("say(") ? "" : say(last)}${plays.includes("sing(") ? sing : ""}const her = harpsichord({ octave: 4 })
+  .play(${plays})`;
 /** Flat four waits for her next note and goes to it by steps. */
 const him = (from = "- 2 - 2*wait/u", then = "+ 1", more = "") => `const ticks = [...Array(her.beats / u)]
   .map((_, i) => i * u)
@@ -27,7 +31,7 @@ const him = piano({ octave: 4 })
     return [[to, u/2], [to ${then}, u/2]]
   }))${more}`;
 /** The cellar: which chord has most of what she plays in a bar; and a fifth up where she leaps. */
-const low = (more = "", cells = 4) => `const long = her.beats / ${cells}
+const low = (more = "", cells = 4, gaps = "rest") => `const long = her.beats / ${cells}
 const fits = (root, from) => ticks.filter(t =>
   t < long && [0, 2, 4].includes(
     (her.at(from + t) - root + 14) % 7)).length
@@ -36,8 +40,8 @@ const root = t => [1, 3, 4, 5, 6].reduce((a, b) =>
 const leap = t => her.at(t) - her.at(t - u)
 const low = reese({ octave: 1, open: 460, sub: 1 })
   .play(ticks.map(t => her.speaks(t)
-    ? [root(t) + 4*(leap(t) > 2), u, hard]
-    : [rest, u]))${more}`;
+    ? [root(t) + 4*(t%long && leap(t) > 2), u, hard]
+    : [${gaps}, u]))${more}`;
 /** The boy upstairs. */
 const beat = (more = "") => `const beat = drums("studio")
   .ride(n => n % 4 === 0)
@@ -76,19 +80,19 @@ const WALLS = {
     { bars: 4, why: "the further she leaps, the finer he chops", text: page(head(1), her(), him(), low(), knife()) },
     { bars: 4, why: "one note higher. nobody told them", text: page(head(1), her(HIGH), him(), low(), knife()) },
     { bars: 4, why: "flat four comes down to her now", text: page(head(1), her(HIGH), him("+ 2 + 2*wait/u", "- 1"), low(), knife()) },
-    { bars: 8, why: "eleven. she tries another one, a girl hums with it", text: page(head(0.42), her(B), him(), low("\n\nlow.stop()"), girl) },
+    { bars: 8, why: "eleven. another tune, slowly. she knows this one", text: page(head(0.42), her(B), him(), low("\n\nlow.stop()"), girl) },
     { bars: 2, why: "a note is left standing", text: page(head(0.44), her("[[6, 4]]"), him(), beat("\n  .filter(0.45)")) },
     { bars: 2, why: "he runs the whole stairs for it", text: page(head(0.46), her("[[10, 8]]"), him(), beat("\n  .filter(t => 0.45 + 0.4 * t)")) },
     { bars: 1, why: "listen", text: page(head(0.38), her("[[10, 8]]"), him(), beat(), "her.stop()\nhim.stop()\nbeat.stop()") },
-    { bars: 8, drop: true, why: "she is tired. so the whole house is heavy", text: page(head(1), her(B, { u: "1" }), him(), low(), beat()) },
-    { bars: 4, why: "wide awake again. one word of hers", text: page(head(1), her(B), him(), low(), knife()) },
+    { bars: 8, drop: true, why: "so the whole house has to learn it", text: page(head(1), her(B, { u: "1" }), him(), low("", 4, "root(t)"), beat()) },
+    { bars: 4, why: "and by heart. one word of hers, twice as fast", text: page(head(1), her(B), him(), low("", 4, "root(t)"), knife()) },
     { bars: 1, why: "she stops to turn the page", text: page(head(0.4), her(), him(), beat(), "him.stop()\nbeat.stop()\nhush(3)") },
     { bars: 7, drop: true, why: "she drops a beat, and so do they. one is deaf", text: page(head(1), her(A, { last: 2 }), him(), low(), beat(), deaf) },
     { bars: 7, why: "he cuts it where she cuts it", text: page(head(1), her(A, { last: 2 }), him(), low(), knife()) },
     { bars: 2, why: "she asks him something", text: page(head(0.44), her("[[8, 4]]"), him(), beat("\n  .filter(0.45)")) },
     { bars: 2, why: "and waits", text: page(head(0.46), her("[[12, 8]]"), him(), beat("\n  .filter(t => 0.45 + 0.45 * t)")) },
     { bars: 1, why: "he waits too", text: page(head(0.38), her("[[12, 8]]"), him(), "him.stop()\nhush(3)") },
-    { bars: 8, drop: true, why: "twice as fast, and she only said a quarter", text: page(head(1, "g minor"), her(BOTH, { u: "1/4" }), him(), low("", 8), beat()) },
+    { bars: 8, drop: true, why: "both tunes, and she only said a quarter", text: page(head(1, "g minor"), her(BOTH, { u: "1/4" }), him(), low("", 8), beat()) },
     { bars: 8, why: "down the stairs at her, two at a time", text: page(head(1, "g minor"), her(BOTH, { u: "1/4" }), him("+ 2 + 2*wait/u", "- 1"), low("", 8), beat()) },
     { bars: 8, why: "she moved out in may. nobody has told the house", text: page(head(0.46), her(), him(), low("\n  .filter(0.45)"), beat("\n  .filter(0.5)"), "her.stop()") },
     { bars: 8, why: "flat four still finishes her sentences", text: page(head(0.36), her(), him(undefined, undefined, "\n  .filter(t => 0.9 - 0.45 * t)"), "her.stop()") },
