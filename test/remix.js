@@ -28,9 +28,9 @@ if (process.env.NET) {
   const { net, partsOf } = await import("./net.js"), p = await partsOf(song, await net()), of = (x) => Float32Array.from(x, (y) => y * p.grain);
   parts = { voice: { l: of(p.vl), r: of(p.vr) }, drums: { l: of(p.dl), r: of(p.dr) } };
 }
-const apart = clock() - t; t = clock();
+const apart = clock() - t, work = process.cpuUsage().user / 1e6; t = clock();
 const { tape, his } = prepared(song, parts);
-console.log(`==== ${name}: ${(song.l.length / RATE).toFixed(0)} s; apart in ${apart.toFixed(0)} s, learnt in ${(clock() - t).toFixed(1)} s: ${his.bpm.toFixed(1)} BPM in ${his.meter}, tonic ${his.tonic} ${his.mode}, ${his.sung ? "somebody sings" : "nobody sings"}, ${his.tune.length} notes, sure ${Object.entries(his.sure).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(", ")}`);
+console.log(`==== ${name}: ${(song.l.length / RATE).toFixed(0)} s; apart in ${apart.toFixed(0)} s (${work.toFixed(0)} s of processor, all of them together), learnt in ${(clock() - t).toFixed(1)} s: ${his.bpm.toFixed(1)} BPM in ${his.meter}, tonic ${his.tonic} ${his.mode}, ${his.sung ? "somebody sings" : "nobody sings"}, ${his.tune.length} notes, sure ${Object.entries(his.sure).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(", ")}`);
 if (known) {
   const key = readKey(known.key), beats = known.at.slice(0, known.bars).flatMap((a, b) => Array.from({ length: known.meter }, (_, k) => a + ((known.at[b + 1] - a) * k) / known.meter)).filter((f) => f < tape.beats.at(-1)), off = beats.map((f) => Math.min(...tape.beats.map((x) => Math.abs(x - f))) / 48).sort((a, b) => a - b);
   console.log(`KNOWN ${known.bpm} BPM in ${known.meter}, ${known.key} (tonic ${key.tonic}): a beat is off by ${off[off.length >> 1].toFixed(0)} ms, nine of ten by ${off[Math.floor(0.9 * off.length)].toFixed(0)}`);

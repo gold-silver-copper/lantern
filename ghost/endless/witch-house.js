@@ -390,7 +390,7 @@ class House extends Held {
 
 function write(rand, cards, words) {
   const his = hers();
-  if (his) Object.assign(cards, { meter: 4, mode: his.mode, ...(his.mouth && { lead: [...MOUTH(), null, 0] }) });
+  if (his) Object.assign(cards, { meter: his.meter, mode: his.mode, ...(his.mouth && { lead: [...MOUTH(), null, 0] }) });
   const s = new House(rand, cards, words), { meter: m, kit, stride, entry, ends, relation } = cards;
   const bpm = his?.bpm ?? cards.pace + rand.int(-3, 3), key = `${his?.tone ?? rand.pick("e", "f", "f#", "g", "g#", "a", "bb")} ${cards.mode}`;
   s.head = { bpm, key, meter: m, room: [rand.int(32, 63) / 10, rand.pick(0.4, 0.55, 0.62)], echo: [rand.pick(1/2, 3/4, 1, 3/2), rand.pick(0.38, 0.45, 0.52)] };

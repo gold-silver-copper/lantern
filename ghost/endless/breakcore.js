@@ -109,7 +109,7 @@ const OPENS = ["lead", "break", "blow", "pad", "voice", "slow", "low", "stack", 
 /** One candidate: a whole song, as long as it means to be. */
 function written(rand, cards) {
   const his = hers(); if (his?.mouth) cards.lead = MOUTH();
-  const s = new Broken(rand, cards), { mode: [own, turn] } = cards, meter = his ? 4 : cards.metre, M = meter, mode = his?.mode ?? own;
+  const s = new Broken(rand, cards), { mode: [own, turn] } = cards, meter = his ? (cards.metre = his.meter) : cards.metre, M = meter, mode = his?.mode ?? own;
   const pace = his?.bpm ?? cards.pace + rand.int(-4, 4), tonic = his?.tone ?? rand.pick("e", "f", "f#", "g", "g#", "a", "bb", "b", "d", "c#", "c"), TONES = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"], at = TONES.indexOf(tonic), lifts = [2, 3, -2, 1, 5].filter((x) => at + x >= 0 && at + x < 12), lift = rand.pick(lifts);
   const home = `${tonic} ${mode}`, away = `${TONES[at + lift]} ${mode}`;
   s.head = { bpm: pace, key: home, meter, room: [dec(rand.int(9, 48) / 10), dec(rand.int(3, 6) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 3 / 8, 1, 2 / 3), dec(rand.int(35, 50) / 100)] };

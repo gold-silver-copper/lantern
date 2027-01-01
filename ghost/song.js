@@ -78,7 +78,8 @@ export function genre(kind, programs, { master = {}, house = {}, endless = null 
   const shown = ({ title, look, code, commits }) => ({ title, look, commits: history(code, commits).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") })) }), desked = (own) => ({ master: own.master ?? master, house: own.house ?? house });
   const story = (seed) => shown(program(seed)), desk = (seed) => desked(program(seed));
   /** Number `n` of this genre written from a song that somebody has brought (`his`: what hear/on.js knows of it): a story with its desk. */
-  const remix = endless && ((his, n) => { const own = endless.write(n, his); return { ...shown(own), desk: desked(own) }; });
+  // (What the song is says where in the songs without end its first one lies: two songs have not the same remixes.)
+  const remix = endless && ((his, n) => { const from = [...mark(JSON.stringify([his.bpm, his.tonic, his.beats, his.chords.slice(0, 64), his.tune.slice(0, 64)]))].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 899000, 7), own = endless.write(from + n, his); return { ...shown(own), desk: desked(own) }; });
   const play = (rand) => told(kind, story(rand.seed), desk(rand.seed));
   /** A song that is there already, or that somebody has had his hand in: `{ title, commits, desk }`, with the `desk(seed)` of the one it is of. */
   const from = (what) => () => told(kind, what, what.desk);

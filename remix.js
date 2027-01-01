@@ -22,12 +22,25 @@ export function rendered({ score, made }, tape, to = Infinity) {
   for (let at = 0; at < n; at += 48000) player.fill(l.subarray(at, Math.min(n, at + 48000)), r.subarray(at, Math.min(n, at + 48000)));
   return { l, r };
 }
+/** How fast the song goes in a text, times its own speed. */
+const speedOf = (text, his) => { const [, x, y = 1] = /^const each = ([\d.]+)(?:\/(\d+))?/m.exec(text) ?? [0, 1]; return Number(/^const bpm = ([\d.]+)/m.exec(text)[1]) / (his.bpm * (x / y)); };
+/** How long her voice, or all of her song, is heard as it was recorded, without a cut: each piece of more than 4 s, the longest first. (What goes on over two commits is one piece.) */
+export function uncut({ events, rate, bpm }) {
+  const all = [], beats = (e) => ((e.n / rate) * bpm) / 60;
+  for (const e of events) {
+    if (!["all", "voice", "groove"].includes(e.tape?.song) || e.rev || e.runs) continue;
+    const goes = all.find((o) => Math.abs(o.to - e.f) < 4 && Math.abs(o.next - e.from) < 0.1);
+    if (goes) { goes.to = e.f + e.n; goes.next = e.from + beats(e); } else all.push({ f: e.f, to: e.f + e.n, next: e.from + beats(e) });
+  }
+  return all.map((o) => (o.to - o.f) / rate).filter((x) => x > 4).sort((a, b) => b - a);
+}
 /** How a remix is told of, in a few lines. */
 export function noted({ story, score }, his) {
   const drops = story.commits.filter((c) => c.drop), mouth = story.commits.some((c) => /\bwords\(/.test(c.text)), each = /^const each = (\S+)/m.exec(story.commits[0].text)?.[1] ?? "1";
   return [
     `"${story.title}", ${score.bpm} BPM in ${score.key}; the song goes ${his.bpm.toFixed(1)} in ${his.meter}, one of its beats lasts ${each} of these`,
-    `${his.sung ? "somebody sings" : "nobody is heard to sing"}; ${mouth ? "the tune is played by her own syllables, and the others listen to that" : "an instrument has her tune, and she sings over it"}`,
+    `SHE goes at ${speedOf(story.commits[0].text, his).toFixed(2)} of her own speed; uncut for ${uncut(score).map((x) => x.toFixed(0)).slice(0, 4).join(", ")} s, ${uncut(score).reduce((a, b) => a + b, 0).toFixed(0)} s of ${(score.frames / 48000).toFixed(0)} in all pieces over 4 s`,
+    `${his.sung ? "somebody sings" : "nobody is heard to sing"}; ${mouth ? "the tune is played by her own syllables, and the others listen to that" : `an instrument has the tune, and ${his.sung ? "she sings" : "the song itself goes on"} beside it`}`,
     `${story.commits.length} commits, ${drops.length} blows, at bars ${drops.map((c) => c.bar + 1).join(", ")}`,
   ];
 }

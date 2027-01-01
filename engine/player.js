@@ -8,7 +8,7 @@ import { staged } from "./plain.js";
 
 const CHUNK = 2400;
 /** Seconds rendered ahead, those in hand before it says that it may be heard, and those that have to be in hand before a file is worked on. */
-const AHEAD = 6, READY = 1, MOST = 2, SPARE = 2.5;
+const AHEAD = 6, READY = 1, MOST = 2, SPARE = 2.5, SAFE = 2.5;
 const WORD = 300;
 
 let reel = null, spoke = 0, saving = null;
@@ -26,7 +26,9 @@ function turn() {
   alive();
   const all = [...runs.values()].filter((r) => r.player), poor = all.filter((r) => r.owed < AHEAD * RATE).sort((a, b) => a.owed - b.owed)[0];
   if (saving && (!poor || poor.owed > SPARE * RATE)) { try { save(); } catch (e) { postMessage({ id: saving.id, fault: String(e?.message ?? e) }); saving = null; } return true; }
-  if (poor) { try { render(poor); } catch (e) { poor.player = null; postMessage({ id: poor.id, fault: String(e?.message ?? e) }); } return true; }
+  // (Who is heard already has enough in hand before one who is to come gets any.)
+  const heard = all.filter((r) => r.told && r.owed < SAFE * RATE).sort((a, b) => a.owed - b.owed)[0] ?? poor;
+  if (heard) { try { render(heard); } catch (e) { heard.player = null; postMessage({ id: heard.id, fault: String(e?.message ?? e) }); } return true; }
   let more = false;
   for (const r of all) try { more = r.player.prepare() || more; } catch (e) { r.player = null; postMessage({ id: r.id, fault: String(e?.message ?? e) }); }
   return more;

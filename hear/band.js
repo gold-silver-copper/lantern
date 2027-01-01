@@ -14,6 +14,7 @@ onmessage = async ({ data }) => {
 };
 /** The net on the graphics chip. */
 async function quickNet() {
+  postMessage({ by: "graphics" });
   if (!navigator.gpu) throw new Error("this browser lends none");
   const ort = await import("../vendor/ort/ort.webgpu.min.mjs");
   ort.env.wasm.wasmPaths = beside("../vendor/ort/");
@@ -22,6 +23,7 @@ async function quickNet() {
 }
 /** The net on the processor. (On several processors where a page may have them, which is where it is shut off from all others.) */
 async function slowNet(model) {
+  postMessage({ by: "processor" });
   // (Asked for only here: of a worker whose own imports fail, not every browser says so.)
   const ort = await import("../vendor/ort/ort.wasm.min.mjs");
   ort.env.wasm.wasmPaths = beside("../vendor/ort/");

@@ -27,11 +27,13 @@ test("in every key, every mode and at any pace each genre writes a remix, in tha
       const [bpm, meter] = [[92, 4], [124, 4], [172, 4], [70, 4], [150, 3], [100, 3]][k++ % 6], his = known({ tonic, mode, bpm, meter }), { commits } = genre.remix(his, 11 * k), where = `${name} ${11 * k}, ${TONES[tonic]} ${mode} at ${bpm}`;
       lived(commits);
       const { each, bpm: own } = paced(his, name), bent = own / (bpm * each);
-      assert.ok(bent > 0.77 && bent < 1.3, `${where}: bent ${bent.toFixed(2)} times`);
+      assert.ok(bent > 0.925 && bent < 1.08, `${where}: bent ${bent.toFixed(2)} times`);
       assert.match(commits[0].text, new RegExp(`const key = "${TONES[tonic]} ${mode}"`), where);
       assert.match(commits[0].text, /tape\("all"\)/, `${where}: she is not heard before anybody else`);
       const blows = commits.filter((c) => c.drop);
       assert.ok(blows.length && blows.every((c) => /\btape\("|\bwords\(/.test(c.text)), `${where}: a blow without her`);
+      const heard = commits.filter((c) => !/^hush\(/m.test(c.text)), without = heard.filter((c) => !/= tape\(/.test(c.text) && !/= words\(/.test(c.text));
+      assert.ok(without.length <= heard.length / 5, `${where}: ${without.length} of ${heard.length} sections without her`);
       for (const c of commits) { const rows = c.text.split("\n"); assert.ok(rows.length <= 64, `${where}: ${rows.length} rows`); }
       many++; if (commits.some((c) => /\bwords\(/.test(c.text))) mouths++;
     }
@@ -45,6 +47,7 @@ test("each number is another remix, and the same number the same", async () => {
   for (const name of GENRES) {
     const genre = await genreOf(name), his = known(), text = (n) => genre.remix(his, n).commits.map((c) => c.text).join("\n"), all = [1, 2, 3, 4, 5, 6].map(text);
     assert.equal(new Set(all).size, 6); assert.equal(text(3), all[2]);
+    const firsts = new Set([92, 97, 110, 128, 143].map((bpm, i) => genre.remix(known({ tonic: i, bpm }), 1).title)); assert.ok(firsts.size > 2, `${name}: five songs begin with ${[...firsts].join(", ")}`);
   }
 });
 

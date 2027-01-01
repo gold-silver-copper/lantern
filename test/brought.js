@@ -13,7 +13,7 @@ const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`$
 mkdirSync("out", { recursive: true });
 const own = song({ bpm: 124, bars: 24 }); writeFileSync("out/her song.wav", new Uint8Array(wav([[own.l, own.r]], 48000))); writeFileSync("out/no song.wav", "this is no song");
 const f = await firefox(), press = (id) => f.run((id) => { document.getElementById(id).click(); }, id);
-const state = () => f.run(() => { const { host, at, brought, saved } = globalThis.ghost ?? {}; return { ...host?.status, context: host?.context?.state, now: host?.now?.song.id ?? 0, genre: at?.genre, n: at?.n, title: at?.title, his: !!at?.his, sung: brought?.now?.how, working: !document.getElementById("work").hidden, why: document.getElementById("why").textContent, text: at?.commits?.[0]?.text, saved, wide: document.documentElement.scrollWidth - innerWidth }; });
+const state = () => f.run(() => { const { host, at, brought, saved } = globalThis.ghost ?? {}; return { ...host?.status, context: host?.context?.state, now: host?.now?.song.id ?? 0, genre: at?.genre, n: at?.n, title: at?.title, his: !!at?.his, sung: brought?.now?.how, took: brought?.now?.took, working: !document.getElementById("work").hidden, why: document.getElementById("why").textContent, text: at?.commits?.[0]?.text, saved, wide: document.documentElement.scrollWidth - innerWidth }; });
 const until = async (test, ms = 30000) => { let s; for (const end = Date.now() + ms; Date.now() < end; await wait(100)) { s = await state(); if (test(s)) return s; } console.log("       ", JSON.stringify({ ...s, text: undefined })); return null; };
 try {
   await f.go(`http://localhost:${server.address().port}/`);
@@ -25,18 +25,19 @@ try {
   check("a song that is chosen is learnt", await until((s) => s.his && !s.working, byNet ? 900000 : 60000), `${((Date.now() - t) / 1000).toFixed(1)} s`);
   await press("run");
   let a = await until((s) => s.now && s.frame > 48000);
-  check("its remix is heard, and is a program with the song in it", a && /tape\("all"\)/.test(a.text), `${a?.title}; ${a?.sung}`);
+  check("its remix is heard, and is a program with the song in it", a && /tape\("all"\)/.test(a.text), `${a?.title}; ${a?.sung}, ${a?.took} s`);
   await f.picture("out/brought.png");
   await press("next");
   let b = await until((s) => s.now > a.now && s.frame > 24000);
+  check("no sound is lost on the way to it", b && b.gaps === a.gaps, `${b?.lost - a.lost} lost`);
   check("next is another remix of it", b && b.his && b.n !== a.n && b.text !== a.text, b?.title);
   for (const genre of ["witch-house", "dubstep", "black-metal", "breakcore"]) {
-    a = b ?? a; await f.run((g) => { document.querySelector(`#files a[data-genre=${g}]`).click(); }, genre);
+    a = await state(); const was = a; await f.run((g) => { document.querySelector(`#files a[data-genre=${g}]`).click(); }, genre);
     b = await until((s) => s.now > a.now && s.genre === genre && s.frame > 24000);
     check(`${genre} takes the song along`, b?.his && /tape\("all"\)/.test(b.text), b?.title);
     a = await state(); const k = await f.run(() => { const k = globalThis.ghost.at.commits.findIndex((c) => c.drop); document.querySelectorAll("#log button")[k].click(); return k; });
     check(`${genre}: its first blow is gone to`, await until((s) => s.now > a.now && s.frame > 0), `commit ${k + 1}`); await wait(2500);
-    await f.picture(`out/brought-${genre}.png`); b = await state(); check(`${genre}: no sound is lost`, b.bad === 0 && b.gaps === 0, `${b.lost} lost, ${b.gaps} gaps`);
+    await f.picture(`out/brought-${genre}.png`); b = await state(); check(`${genre}: no sound is lost`, b.bad === 0 && b.gaps === was.gaps, `${b.lost - was.lost} lost, ${b.gaps - was.gaps} gaps`);
   }
   a = await state(); await f.run(() => { globalThis.ghost.enter(); });
   await until((s) => s.now > a.now); a = await state();

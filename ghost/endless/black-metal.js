@@ -409,7 +409,7 @@ function grown(rand, { temper }) {
 /** One whole song, as long as its temper plays. */
 function written(rand, cards, words) {
   const his = hers();
-  if (his) { const near = (t) => { const [lo, hi] = TEMPERS[t].pace; return Math.max(lo - his.bpm, his.bpm - hi, 0); }, all = ["raw", "cold", "vast", "mass"].filter((t) => near(t) < 12); if (cards.temper === "sunk") his.slowed(); else if (!all.includes(cards.temper)) cards.temper = all.length ? rand.pick(all) : "cold"; }
+  if (his) { const near = (t) => { const [lo, hi] = TEMPERS[t].pace; return Math.max(lo - his.bpm, his.bpm - hi, 0); }, all = ["raw", "cold", "vast", "mass"].filter((t) => near(t) < 12); if (his.meter === 3) cards.temper = "dance"; else if (cards.temper === "sunk") his.slowed(); else if (!all.includes(cards.temper)) cards.temper = all.length ? rand.pick(all) : "cold"; }
   const temper = TEMPERS[cards.temper], raw = cards.temper === "raw", vast = cards.temper === "vast", sunk = cards.temper === "sunk", M = cards.temper === "dance" ? 3 : 4, s = new Metal(rand, cards, words);
   s.helpers = {
     ...s.helpers, ground: { get code() { return `const ground = (over = 0) =>\n  way.map(root => [root + over, ${s.head.meter}])`; }, of: (x) => x },
