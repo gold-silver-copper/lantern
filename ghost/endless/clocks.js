@@ -17,12 +17,12 @@ export const RATES = [[3, 2], [4, 3], [2, 1], [5, 4], [5, 3], [7, 4], [7, 5]];
 /**
  * A canon whose voices go at different speeds and are at its end at the same moment: each comes in the later the faster it goes. `voices` in all, the first at speed 1. `bars` is where they meet, counted from where all began anew (so it begins at a drop,
  * or at a commit that is `anew`), `enters` the bar in which each begins, `rates` how they are written; `call(k, line)` is what the `k`th plays, `line` the name of what he plays if it is another (`up(tune, 2)`).
- * `meets` says how many of their notes fall together before that, 0 to 1: the less, the more one hears of it. Nothing, if the line does not fill whole bars. `rush` has every clock go faster the nearer it gets.
+ * `meets` says how many of their notes fall together before that, 0 to 1: the less, the more one hears of it. Nothing, if the line fills no whole bars however often it is said. `rush` has every clock go faster the nearer it gets.
  */
 export function canon(rand, { line = null, beats = line && long(line), name = "tune", meter = 4, voices = 3, rates = RATES, rush = false, least = 4 }) {
-  // (The slowest has the whole of it: where that is soon over he says it twice, or four times.)
+  // (The slowest has the whole of it: where that is soon over, or is no whole bars, he says it twice, or four times.)
   let noon = beats, times = 1;
-  while (noon / meter < least) { noon *= 2; times *= 2; }
+  while (times < 16 && (noon / meter < least || !Number.isInteger(noon / meter))) { noon *= 2; times *= 2; }
   if (!Number.isInteger(noon / meter)) return null;
   const own = [[1, 1], ...rand.shuffle(rates).slice(0, voices - 1).sort((a, b) => a[0] / a[1] - b[0] / b[1])], speed = own.map(([a, b]) => a / b), when = (k) => (x) => (rush ? noon - (noon - x) ** 2 / noon / speed[k] : noon - (noon - x) / speed[k]);
   const all = line && own.map((_, k) => begins(Array.from({ length: times }, () => line).flat()).map(when(k)).filter((x) => x < noon - 1e-6)), pairs = all?.flatMap((a, i) => all.slice(i + 1).map((b) => shared(b, a) / b.length)) ?? [];
