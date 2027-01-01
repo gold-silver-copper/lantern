@@ -15,7 +15,20 @@ function fitting(x, kind = Float32Array) {
   for (let i = 0; i < times; i++) out.set(x.subarray(0, n), i * n);
   return out;
 }
-const power = ({ l, r }, by = 7) => { let s = 0; for (let i = 0; i < l.length; i += by) s += l[i] * l[i] + r[i] * r[i]; return s / Math.max(1, l.length / by); };
+// Leakage follows the band. A quiet singer need only come through for a few phrases.
+function sings(song, { voice, grain }) {
+  const power = ({ l, r }, from) => {
+    let s = 0;
+    for (let i = from; i < Math.min(l.length, from + RATE / 4); i += 7) s += l[i] ** 2 + r[i] ** 2;
+    return s;
+  };
+  let all = 0, part = 0, often = 0, n = 0;
+  for (let i = 0; i < song.l.length; i += RATE / 4) {
+    const a = power(song, i), v = power(voice, i) * grain ** 2;
+    all += a; part += v; n++; if (v > 0.012 * a) often++;
+  }
+  return part > 0.004 * all || (part > 0.0005 * all && often > 0.045 * n);
+}
 
 /**
  * Beats as somebody nods to them: each on the line through those about it, for a soft stroke may come early or late and the beat does not. Who lies far off has little to say; so the tempo may still turn within a few beats. A machine's stay where they are.
@@ -48,7 +61,7 @@ export function prepared({ l, r = l }, parts = null, tell = () => {}) {
   const cut = (x) => fitting(x, x.constructor).subarray(off, off + n), told = parts && { voice: { l: cut(parts.voice.l), r: cut(parts.voice.r) }, drums: { l: cut(parts.drums.l), r: cut(parts.drums.r) }, grain: (parts.grain ?? 1) * gain };
   const grid = through(listen(clean), tell, 0.03, 0.4); grid.beats = evened(grid.beats);
   // (A net knows singers only: where it has found nobody, he who leads is guessed at.)
-  const nobody = told && power(told.voice) * told.grain ** 2 < 0.004 * power(clean), guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
+  const nobody = told && !sings(clean, told), guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
   const pieces = told && nobody ? { voice: { l: guess.voice.l.map((x) => x / told.grain), r: guess.voice.r.map((x) => x / told.grain) }, drums: told.drums, grain: told.grain } : told ?? guess;
   const tape = taped(clean, pieces), heard = listened(tape, grid, (x) => tell(0.65 + 0.25 * x));
   if (nobody) heard.somebody = Math.min(heard.somebody, 0.3);

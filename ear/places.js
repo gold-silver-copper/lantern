@@ -107,7 +107,10 @@ export function listened(tape, grid, tell = () => {}) {
   // ---- Eighths ----
   const eighth = (h) => { const x = h / 2, k = clamp(Math.floor(x), 0, many - 2); return beats[k] + (beats[k + 1] - beats[k]) * (x - k); }, halves = 2 * many;
   const top = under(both, 0.985) || 1, hits = Float32Array.from({ length: halves }, (_, h) => clamp(around(eighth(h), both, 4, 3) / top, 0, 1));
-  const said = standing(voice.flux), loudest = under(said, 0.985) || 1, singing = db(under(voice.loud, 0.95)), against = db(mean(voice.loud)) - db(mean(whole.loud)), somebody = clamp((against + 20) / 9, 0, 1);
+  // A voice that answers only in the refrain is measured while she sings, not against a song's worth of silence.
+  const said = standing(voice.flux), loudest = under(said, 0.985) || 1, singing = db(under(voice.loud, 0.95));
+  const against = Math.max(db(mean(voice.loud)) - db(mean(whole.loud)), singing - db(under(whole.loud, 0.95)) - 2);
+  const somebody = clamp((against + 24) / 12, 0, 1);
   const sung = Float32Array.from({ length: halves }, (_, h) => somebody * clamp((db(energy(voice.loud, eighth(h), eighth(h + 1))) - singing + 24) / 16, 0, 1)), words = Float32Array.from({ length: halves }, (_, h) => sung[h] * clamp(around(eighth(h), said, 7, 3) / loudest, 0, 1));
   // (Where nobody sings, the note of the key that is heard most in each eighth, 1 to 7.)
   const scale = SCALES[key.mode], tops = Array.from({ length: halves }, (_, h) => { const n = twelve(notes, eighth(h), eighth(h + 1)), own = scale.map((s) => n[(key.tonic + s) % 12]), top = Math.max(...own); return top > 1e-6 ? own.indexOf(top) + 1 : 0; });
