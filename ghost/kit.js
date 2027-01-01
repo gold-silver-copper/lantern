@@ -9,7 +9,7 @@
 import * as MAKERS from "../players/index.js";
 import { q } from "../music/time.js";
 import { Phrase, join, phrase, rest as silent, stack, tape } from "../music/phrase.js";
-import { marked, tokens } from "./tokens.js";
+import { marked, tops } from "./tokens.js";
 
 // ---- Where things came from ----
 // A mark says nothing of what is computed: it is remembered beside the value it is of.
@@ -423,19 +423,15 @@ function live({ names, sites }, text, lives) {
 function statement(text, name) { const rows = text.split("\n"), from = rows.findIndex((r) => new RegExp(`^(const|let|var|class|function\\*?)\\s+${name}\\b`).test(r)); let to = from + 1; while (to < rows.length && !/^[\w$/]/.test(rows[to])) to++; return rows.slice(Math.max(0, from), to).join("\n").trim(); }
 
 /** A program's names, and the program with its own names set in the world and not in itself: no row moves. */
-function opened(text, code) {
-  const names = [], all = tokens(text).filter((t) => t.kind !== "note"), first = (t) => t && (t.at === 0 || text[t.at - 1] === "\n");
-  for (let i = 0; i < all.length; i++) {
-    if (!first(all[i])) continue;
-    if (["function", "class"].includes(all[i].is)) names.push(all[i + (all[i + 1].is === "*" ? 2 : 1)].is);
-    if (!["const", "let", "var"].includes(all[i].is)) continue;
-    for (let k = i + 1, deep = 0, name = true; k < all.length && !(first(all[k]) && !")]}".includes(all[k].is)); k++) {
-      if (name && all[k].kind === "word") names.push(all[k].is);
-      if ("([{".includes(all[k].is) && all[k].kind === "mark") deep++; else if (")]}".includes(all[k].is) && all[k].kind === "mark") deep--;
-      if (!deep && all[k].is === "=") name = false; else if (!deep && [",", ";"].includes(all[k].is)) name = all[k].is === ",";
-    }
+function opened(code) {
+  const all = tops(code);
+  let out = "", at = 0;
+  for (const t of all) {
+    const own = ["function", "class"].includes(t.is);
+    out += code.slice(at, t.at) + (own ? `;${t.names[0]} = ` : `;(${code.slice(t.at + t.is.length, t.end)})`);
+    at = own ? t.at : t.end;
   }
-  return [[...new Set(names)], code.replace(/^(?:const|let|var)\s+(?=[\w$[])/gm, ";").replace(/^(function\*?|class)\s+([\w$]+)/gm, ";$2 = $1 $2")];
+  return [[...new Set(all.flatMap((t) => t.names))], out + code.slice(at)];
 }
 
 /** A text run: `{ names, sites, hush, shown, born }`, all that it made by its name. `where` it stands in its song is as in `FIRST`, `lives` who lives in it; `born` are those who lived before it and begin anew in it. What goes wrong is told with its `row`. */
@@ -446,7 +442,7 @@ export function run(text, file = "program", where = FIRST, lives = new Map()) {
   const kit = { ...KIT, ...HOOKS }, own = Object.keys(kit);
   const go = (code) => {
     hushed = 0; sights = []; within = null; now = null;
-    [names, code] = opened(text, code);
+    [names, code] = opened(code);
     stand(Object.fromEntries(names.map((x) => [x, undefined])));
     new Function("$world", ...own, `with ($world) {\n${code}\n}\n//# sourceURL=${file}.js`)(WORLD, ...own.map((x) => kit[x]));
     return (world.names = { ...WORLD });

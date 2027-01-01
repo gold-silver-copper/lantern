@@ -11,6 +11,7 @@ import { perform, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { KITS } from "../../players/drums-kits.js";
 import { WRITTEN, genre, of } from "../songs.js";
+import { refused } from "../wake.js";
 
 /** A song as a score that knows its players; and who one of them is, by the maker's name. */
 const heard = async (file, n) => { const made = await of(file, n); return { ...perform(made), made }; }, plays = ({ made, players }, p) => asked.get(made.players[players[p]].make)?.name;
@@ -54,6 +55,7 @@ test("every program is a song, its sections its commits, all that sounds is lit,
   for (const file of WRITTEN) { const song = await genre(file); for (const n of lawful(song)) {
     const score = await heard(file, n), { commits } = song.story(`${file}/${n}`), { marks, at } = JSON.parse(score.light);
     assert.deepEqual(score.sections.map((s) => s.bar), commits.map((c) => c.bar), `${file} ${n}`);
+    assert.deepEqual(refused(score.made, score), [], `${file} ${n}: somebody refuses what he is asked for`);
     const seconds = score.sounding / 48000;
     assert.ok(seconds > 90 && seconds < 260, `${file} ${n} lasts ${seconds.toFixed(0)} s`);
     // (What is run under other names would light nothing: a sound of a mark that is not there.)
@@ -63,6 +65,12 @@ test("every program is a song, its sections its commits, all that sounds is lit,
     for (const [k, all] of at.entries()) for (let i = 1; i < all.length; i += 2) for (const [a, b] of [...marks[all[i]].l, ...marks[all[i]].c]) assert.ok(a >= 0 && b > a && b <= commits[k].text.length, `${file} ${n}: a place outside of the text`);
     for (const e of score.events) if (e.midi !== undefined && SINGS.has(plays(score, e.p))) assert.ok(e.midi <= HIGHEST, `${file} ${n}: ${score.players[e.p]} sings ${e.midi}`);
   } }
+});
+
+test("whoever is asked for what his instrument has not says so without a sound, by his name", () => {
+  const no = (rate) => { const text = `const bpm = 120\nconst key = "e minor"\nconst heat = 1\nconst bass = wobble("growl").play([[1, 4]]).rate(${rate})`, made = write(told("x", { title: "x", commits: [{ bars: 2, bar: 0, why: "one", text }] }, { master: {}, house: {} }), "x/1"); return refused(made, perform(made)); };
+  assert.deepEqual(no("[2, 1/16]"), []);
+  assert.match(no("[2, 1/18]").join(), /^bass, "one": a wobble's rate is .*0\.0555/);
 });
 
 test("the beats of a bar may change in a song: bars, strokes and rounds go by those of their own commit", () => {
