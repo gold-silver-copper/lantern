@@ -8,10 +8,11 @@ import { teller } from "./stories.js";
 
 /** The longest text, in rows. */
 export const ROWS = 45;
-/** Words that are taken: what the kit calls its own, and what JavaScript does. */
+/** Words that are taken: what the kit calls its own, what the helpers and inputs are called, and what is JavaScript's. (`static` may be a name where a text is run, and is one in songs that are there.) */
 const TAKEN = new Set(("bpm key meter heat hall delay way slow both turned rest chord up slice roll room echo hush hard slide mute sharp flat bend shake soft say pick Math piano harpsichord clavinet epiano violin viola cello contrabass erhu strings flute clarinet oboe bassoon recorder shakuhachi ney bansuri gaida " +
   "horn trumpet trombone tuba harp nylon steel lute oud koto kora kanun tambura sitar tanpura guitar bass clean organ tonewheels accordion bandoneon marimba vibraphone glockenspiel xylophone balafon musicbox steelpan tubular churchbell templebell bowl gong tamtam saron bonang kempul singer choir monks witch scream shout voice talkbox theremin saw " +
-  "drums deck strange sub808 wobble reese acid supersaw haze stab siren drone lead pad bell pluck sweeps n b x i t bar at by end last home close over lift from start top high peak fold every count gap lost holes wide reach stretch turn side times root hop late mirror line new in of do if for let var case void with this").split(" "));
+  "drums deck strange sub808 wobble reese acid supersaw haze stab siren drone lead pad bell pluck sweeps n b x i t bar at by end last home close over lift from start top high peak fold every count gap lost holes wide reach stretch turn side times root hop late mirror line new in of do if for let var case void with this " +
+  "break catch class const continue debugger default delete else enum export extends false finally function import instanceof null return super switch throw true try typeof while yield await eval arguments undefined NaN Infinity").split(" "));
 
 /** What may be done to a line by name: as it is written (nothing, if the kit has it), and what it gives. */
 const HELPERS = {
