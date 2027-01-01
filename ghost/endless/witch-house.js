@@ -126,6 +126,17 @@ class House extends Held {
   // The wall and the bright ticks are part of the blow, not expendable backing.
   spare() { return [() => this.loses("guest")]; }
   loud() { return super.loud() - 10; }
+  // Where the hats leave a loud passage, give their top to the tune without adding another part.
+  say(what, bars, options) {
+    if (this.heat === 1 && !this.playing("hats")) {
+      const parts = ["lead", "second"].filter((id) => this.playing(id));
+      if (parts.length && !parts.some((id) => this.get(id).bright)) {
+        const make = this.rand.fork("shine").pick('bell("glass", { octave: 5 })', "musicbox({ octave: 5 })", "glockenspiel({ octave: 5 })");
+        this.put({ id: parts[0], make, octave: 5, mouth: false, bright: true, tail: ["  .level(-3)"] });
+      }
+    }
+    super.say(what, bars, options);
+  }
 }
 
 function write(rand, cards, words) {
@@ -145,7 +156,8 @@ function write(rand, cards, words) {
   const heads = {}, lines = { lead: pair, second: counter }, seats = [];
   for (const who of ["lead", "second"]) {
     const card = cards[who], seat = seated(s, card, [...pair, ...changed, ...counter], [key]);
-    heads[who] = { ...seat, solo: card[6], by: seat.calls[0].wrap ? seat.calls[0].args[0] : 0 };
+    const bright = ["musicbox", "glockenspiel", "harpsichord"].includes(card[0]) || card[1] === '"glass"';
+    heads[who] = { ...seat, bright, solo: card[6], by: seat.calls[0].wrap ? seat.calls[0].args[0] : 0 };
     seats.push(seat);
   }
   s.seats = seats;
