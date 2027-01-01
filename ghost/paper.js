@@ -51,7 +51,10 @@ export class Paper {
   }
 
   /** What the song says of the places in its texts. */
-  lights(light) { try { this.light = JSON.parse(light); } catch { this.light = null; } this.slots = new Map(); }
+  lights(light) {
+    try { this.light = JSON.parse(light); } catch { this.light = null; }
+    this.slots = new Map(); this.pins = this.light?.marks?.some((m) => m.pin !== undefined); this.pinned = null;
+  }
   /** What a sound lights in the text of commit `k`: `{ l, c, v }`, where it is written, who asked for it and with what. */
   mark(k, slot) {
     if (!this.light) return null;
@@ -61,7 +64,8 @@ export class Paper {
 
   /** `t` seconds into the song by the frame heard; `starts` the frame each commit lands on; `lit` what sounds; `trace` the players' waves. */
   draw({ frame, rate = 48000, starts, lit = [], score = null, trace = null, dt = 1 / 60 }) {
-    const { g, look, commits, dpr, width, height, step, size, wide, gutter, narrow } = this;
+    const { g, look, commits, dpr, width, step, size, wide, gutter, narrow } = this;
+    const strip = this.light && this.pins && !this.mine ? Math.max(step, 24) : 0, height = this.height - strip;
     if (!width || !commits.length) return null;
     let k = 0;
     while (k + 1 < commits.length && starts[k + 1] <= frame) k++;
@@ -163,9 +167,11 @@ export class Paper {
     if (score) { while (bar + 2 < score.at.length && score.at[bar + 1] <= frame) bar++; bar += clamp((frame - score.at[bar]) / Math.max(1, score.at[bar + 1] - score.at[bar])); }
     if (this.warm?.k !== k) this.warm = { k, rows: {} };
     for (const r in this.warm.rows) this.warm.rows[r] *= Math.exp(-dt / 1.5);
+    let youngest = Infinity;
     for (const x of lit) {
       const m = this.mark(k, x.a);
       if (!m) continue;
+      if (m.pin !== undefined && x.age < youngest) { this.pinned = { k, text: m.pin }; youngest = x.age; }
       const stroke = !!x.what, a = stroke ? Math.max(0, 1 - x.age / 9000) : (x.over ? 1 - x.over / 12000 : 1) ** 2;
       if (a <= 0) continue;
       for (const at of [m.l[0], ...m.c]) if (at) for (const w of here.pieces(...at)) this.warm.rows[w.row] = Math.min(1, (this.warm.rows[w.row] ?? 0) + dt * 2);
@@ -279,6 +285,13 @@ export class Paper {
       // (On its way it draws a line behind it.)
       if (fast && !calm) { g.globalAlpha = 0.3; g.beginPath(); g.moveTo(gutter + pastX * wide, pastY * step + 3); g.lineTo(gutter + this.cursor.x * wide, this.cursor.y * step + 3); g.lineTo(gutter + this.cursor.x * wide, (this.cursor.y + 1) * step - 3); g.lineTo(gutter + pastX * wide, (pastY + 1) * step - 3); g.fill(); g.globalAlpha = 1; }
       g.fillRect(gutter + this.cursor.x * wide * stands, this.cursor.y * step + step * stands * 0.08, w * stands, step * stands * 0.84);
+    }
+    if (strip) {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.fillStyle = c.paper; g.fillRect(0, height, width, strip);
+      g.fillStyle = c.tune; g.textAlign = "center";
+      g.font = `${look.loud} ${Math.max(15, size)}px ${FACE}`;
+      if (this.pinned?.k === k) g.fillText(this.pinned.text, width / 2, height + strip / 2, width - 24);
     }
     return { k, doing, hot };
   }

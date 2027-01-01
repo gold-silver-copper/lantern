@@ -113,6 +113,7 @@ export function told(kind, { title, commits }, { master, house }) {
   const place = (k, mark) => {
     const { sites } = all[k], spot = (s) => { const site = sites[Array.isArray(s) ? s[0] : s]; if (!site) return null; const part = Array.isArray(s) ? site.parts?.[s[1]] : null; return part ?? [site.at, site.end]; }, input = (f, i) => { const x = sites[f]?.inputs?.[i]; return x ? [x.at, x.end] : null; };
     const { at, by, has } = placed(mark), is = { l: at.map(spot).filter(Boolean), c: by.map(spot).filter(Boolean), v: has.map(([f, i, v]) => { const p = input(f, i); return p && [...p, written(v)]; }).filter(Boolean) };
+    if (mark.pin !== undefined) is.pin = mark.pin;
     if (mark.step) Object.assign(is, { s: mark.step, i: [input(mark.site, 0), input(mark.site, 1)] });
     const key = JSON.stringify(is);
     if (!known.has(key)) known.set(key, marks.push(is) - 1);

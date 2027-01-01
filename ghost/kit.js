@@ -209,6 +209,13 @@ export const KIT = {
   up, slice,
   /** So many strokes in the time of one. */
   roll: (times, vel = 0.75) => ({ [ROLL]: true, times, vel }),
+  /** A short value to keep in sight with a note or line as it sounds. */
+  pin: (value, notes) => {
+    const pin = String(value).slice(0, 54);
+    const one = (note) => { const copy = [...note]; MARKS.set(copy, { ...MARKS.get(note), pin }); return copy; };
+    return isNote(notes) ? one(notes) : notes.map(one);
+  },
+
   room: (is = {}) => ({ desk: "room", is }), echo: (is = {}) => ({ desk: "echo", is }),
   /** The last so many beats of this commit nobody plays. */
   hush: (beats) => { hushed = beats; },
