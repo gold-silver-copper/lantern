@@ -2,7 +2,8 @@
 // eighths a word begins, where it is loud, where it is quiet, and what it keeps coming back to.
 
 import { Fft, hann } from "./fft.js";
-import { SCALES } from "./listen.js";
+import { SCALES, keyOf } from "./listen.js";
+import { melody } from "./tune.js";
 import { PARTS } from "./tape.js";
 
 const RATE = 48000;
@@ -90,7 +91,7 @@ function pitches(parts, frames, grain) {
 const alike = (a, b) => { const [ma, mb] = [mean(a), mean(b)]; let [xy, xx, yy] = [0, 0, 0]; for (let i = 0; i < a.length; i++) { const x = a[i] - ma, y = b[i] - mb; xy += x * y; xx += x * x; yy += y * y; } return xy / Math.sqrt(xx * yy + 1e-12); };
 
 /** All of that of a tape (tape.js); `grid` is what `listen` gives. `tell` hears how far it is. What comes back has nothing of the song's sound in it: numbers and lists. */
-export function listened(tape, grid, tell = () => {}) {
+export function listened(tape, grid, nobody, tell) {
   const { a, v, d, grain } = tape, frames = a[0].length;
   const whole = strokes(a, frames, grain); tell(0.25);
   const drums = strokes(d, frames, grain); tell(0.4);
@@ -98,7 +99,7 @@ export function listened(tape, grid, tell = () => {}) {
   // ---- Beats ----
   const heardNotes = pitches([[a, 1], [d, -0.8]], frames, grain), { notes, bass, per } = heardNotes; tell(0.7);
   const o = standing(whole.flux), p = standing(drums.flux), deep = standing(whole.low), beaters = clamp((db(mean(drums.loud)) - db(mean(whole.loud)) + 18) / 12, 0, 1), both = o.map((x, i) => x + 0.9 * beaters * p[i] + 0.5 * deep[i]);
-  const { first, key } = grid, beats = Array.from(grid.beats), meter = 4, bpm = (60 * RATE) / under(beats.slice(1).map((x, i) => x - beats[i]), 0.5);
+  const { first } = grid, beats = Array.from(grid.beats), meter = 4, bpm = (60 * RATE) / under(beats.slice(1).map((x, i) => x - beats[i]), 0.5);
   const many = beats.length, look = (x) => clamp(Math.round(x / STEP), 0, whole.looks - 1), around = (x, f, ahead = 5, behind = 3) => { let m = 0; for (let t = look(x) - behind; t <= look(x) + ahead; t++) m = Math.max(m, f[t] ?? 0); return m; };
   const energy = (f, x, y) => { let s = 0, n = 0; for (let t = look(x); t < Math.max(look(x) + 1, look(y)); t++) { s += f[t]; n++; } return s / n; };
   // ---- What notes ----
@@ -107,8 +108,18 @@ export function listened(tape, grid, tell = () => {}) {
   // ---- Eighths ----
   const eighth = (h) => { const x = h / 2, k = clamp(Math.floor(x), 0, many - 2); return beats[k] + (beats[k + 1] - beats[k]) * (x - k); }, halves = 2 * many;
   const top = under(both, 0.985) || 1, hits = Float32Array.from({ length: halves }, (_, h) => clamp(around(eighth(h), both, 4, 3) / top, 0, 1));
-  const said = standing(voice.flux), loudest = under(said, 0.985) || 1, singing = db(under(voice.loud, 0.95)), against = db(mean(voice.loud)) - db(mean(whole.loud)), somebody = clamp((against + 20) / 9, 0, 1);
+  // A voice that answers only in the refrain is measured while she sings, not against a song's worth of silence.
+  const said = standing(voice.flux), loudest = under(said, 0.985) || 1, level = under(voice.loud, 0.95), singing = db(level);
+  let part = 0, band = 0;
+  const floor = 0.25 * level;
+  for (let i = 0; i < voice.loud.length; i++) if (voice.loud[i] > floor) {
+    part += voice.loud[i]; band += whole.loud[i];
+  }
+  const against = part ? db(part) - db(band) : -Infinity;
+  const somebody = nobody ? 0 : clamp((against + 24) / 12, 0, 1);
   const sung = Float32Array.from({ length: halves }, (_, h) => somebody * clamp((db(energy(voice.loud, eighth(h), eighth(h + 1))) - singing + 24) / 16, 0, 1)), words = Float32Array.from({ length: halves }, (_, h) => sung[h] * clamp(around(eighth(h), said, 7, 3) / loudest, 0, 1));
+  const line = somebody > 0.35 ? melody(v, { beats, first, bars, tuning: grid.tuning, words }) : [];
+  const key = grid.kept ?? (line.length ? keyOf(grid.chroma, grid.bass, line) : grid.key);
   // (Where nobody sings, the note of the key that is heard most in each eighth, 1 to 7.)
   const scale = SCALES[key.mode], tops = Array.from({ length: halves }, (_, h) => { const n = twelve(notes, eighth(h), eighth(h + 1)), own = scale.map((s) => n[(key.tonic + s) % 12]), top = Math.max(...own); return top > 1e-6 ? own.indexOf(top) + 1 : 0; });
   // ---- Each bar ----
@@ -126,7 +137,7 @@ export function listened(tape, grid, tell = () => {}) {
   const gains = loudnesses(tape, beats, first, meter, bars);
   tell(1);
   return {
-    seconds: frames / RATE, bpm, beats, first, bars, key: { tonic: key.tonic, mode: key.mode }, tuning: grid.tuning, sure: grid.sure, gains, somebody, beaters, tops,
+    line, seconds: frames / RATE, bpm, beats, first, bars, key: { tonic: key.tonic, mode: key.mode }, tuning: grid.tuning, sure: grid.sure, gains, somebody, beaters, tops,
     hits: [...hits], sung: [...sung], words: [...words], each: each.map(({ notes, pattern, voiceNotes, ...b }) => b), places,
   };
 }

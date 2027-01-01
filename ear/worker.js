@@ -1,6 +1,6 @@
 // First lend the tape with an estimated lead. The network then owns the decoded buffers, and hands back only finished stretches until the last pass.
 import { Unfit, readWav } from "./file.js";
-import { studied, separated } from "./guest.js";
+import { studied, separated, toTake } from "./guest.js";
 import { GRAIN } from "./parts.js";
 import { steps } from "./tape.js";
 
@@ -8,7 +8,7 @@ const SILENT = 120000;
 const stage = (stage, part) => postMessage({ stage, part });
 const buffers = (rows) => [...new Set(rows.map((x) => x.buffer))];
 
-function byNet({ l, r }, { off, n, gain, clean }) {
+function byNet({ l, r }, { off, n, clean, clean: { gain } }) {
   return new Promise((done) => {
     let net, patience, path;
     const start = performance.now();
@@ -43,18 +43,20 @@ function byNet({ l, r }, { off, n, gain, clean }) {
     } catch (e) { over(null, e.message); }
   });
 }
-function lend({ heard: { bpm, bars, key, tuning, somebody, places, seconds }, who, tape }, how, report) {
+function lend({ heard: { bpm, bars, key, tuning, somebody, places, seconds }, who, tape }, how, report, take = who) {
   if (how === "net") delete tape.a;
-  postMessage({ heard: { bpm, bars, key, tuning, somebody, places, seconds }, who, tape, how, report }, buffers([...(tape.a ?? []), ...tape.v, ...tape.d]));
+  postMessage({ heard: { bpm, bars, key, tuning, somebody, places, seconds }, who, take, tape, how, report }, buffers([...(tape.a ?? []), ...tape.v, ...tape.d]));
 }
 async function hear({ file, l, r = l }) {
   if (file) ({ l, r } = await readWav(file, (x) => stage("read", x)));
   if (l.length < 48000) throw new Unfit("That is shorter than a second. There is nothing to work with.");
   const tell = (x) => stage("listen", x), source = studied({ l, r }, tell);
-  lend(separated(source, null, tell), "ear");
+  const begun = separated(source, null, tell), { key } = begun.heard, clock = { heard: { key }, tape: { first: begun.tape.first, tuning: begun.tape.tuning, beats: begun.tape.beats.slice() } };
+  lend(begun, "ear");
   const { parts, ...report } = await byNet({ l, r }, source);
   if (!parts) { postMessage({ report }); return; }
-  lend(separated(source, parts), "net", report);
+  const full = separated(source, parts);
+  lend(full, "net", report, toTake(source, clock, full, parts));
 }
 addEventListener("message", ({ data }) => {
   hear(data).catch((e) => { if (!(e instanceof Unfit)) console.error(e); postMessage({ wrong: e instanceof Unfit ? e.message : e instanceof RangeError ? "There is not enough memory for this song here. A shorter one may do." : `Something went wrong with this song (${e?.message ?? e}). Drop it again, or try another.` }); });

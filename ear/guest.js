@@ -15,7 +15,50 @@ function fitting(x, kind = Float32Array) {
   for (let i = 0; i < times; i++) out.set(x.subarray(0, n), i * n);
   return out;
 }
-const power = ({ l, r }, by = 7) => { let s = 0; for (let i = 0; i < l.length; i += by) s += l[i] * l[i] + r[i] * r[i]; return s / Math.max(1, l.length / by); };
+// Leakage follows the band. A quiet singer need only come through for a few phrases.
+function sings(song, { voice, grain }) {
+  const power = ({ l, r }, from) => {
+    let s = 0;
+    for (let i = from; i < Math.min(l.length, from + RATE / 4); i += 7) s += l[i] ** 2 + r[i] ** 2;
+    return s;
+  };
+  let all = 0, part = 0, often = 0, n = 0;
+  for (let i = 0; i < song.l.length; i += RATE / 4) {
+    const a = power(song, i), v = power(voice, i) * grain ** 2;
+    all += a; part += v; n++; if (v > 0.012 * a) often++;
+  }
+  return part > 0.004 * all || (part > 0.0005 * all && often > 0.045 * n);
+}
+
+// Where the two steady tempi on either side meet on a beat, recover the strokes lost in the turn.
+function joined(beats, raw) {
+  const line = (i, start) => {
+    const row = beats.slice(i + start, i + start + 16), y = row.reduce((s, x) => s + x, 0) / 16;
+    const pace = row.reduce((s, x, j) => s + (j - 7.5) * (x - y), 0) / 340;
+    const error = Math.max(...row.map((x, j) => Math.abs(x - y - pace * (j - 7.5))));
+    return { pace, error, at: y - pace * (start + 7.5) };
+  };
+  const out = Float64Array.from(beats);
+  for (let i = 20; i + 28 <= beats.length; i++) {
+    const a = line(i, -20), b = line(i, 12), pace = Math.min(a.pace, b.pace);
+    if (Math.abs(a.pace - b.pace) < 0.055 * pace || Math.max(a.error, b.error) > 0.06 * pace) continue;
+    if (Math.abs(a.at - b.at) > 0.06 * pace) continue;
+    const at = (a.at + b.at) / 2, place = (k) => at + k * (k < 0 ? a.pace : b.pace);
+    // A gradual drift can also fit both lines. Require a jump within a single bar, in the same direction.
+    let leap = 0;
+    for (let j = i - 5; j <= i + 5; j++) {
+      const before = (raw[j] - raw[j - 2]) / 2, after = (raw[j + 2] - raw[j]) / 2;
+      leap = Math.max(leap, (after - before) * Math.sign(b.pace - a.pace));
+    }
+    if (leap < 0.05 * pace) continue;
+    let miss = 0;
+    for (let k = -4; k < 12; k++) miss = Math.max(miss, Math.abs(beats[i + k] - place(k)));
+    if (miss < 0.12 * pace || miss > 0.42 * pace) continue;
+    for (let k = -4; k < 12; k++) out[i + k] = place(k);
+    i += 15;
+  }
+  return out;
+}
 
 /**
  * Beats as somebody nods to them: each on the line through those about it, for a soft stroke may come early or late and the beat does not. Who lies far off has little to say; so the tempo may still turn within a few beats. A machine's stay where they are.
@@ -34,7 +77,7 @@ export function evened(beats) {
   }
   // (Where the tempo springs no line goes through: there a beat is moved by a fiftieth of a second at most.)
   now = now.map((x, i) => all[i] + Math.max(-960, Math.min(960, x - all[i])));
-  return Float64Array.from(now);
+  return joined(now, all);
 }
 
 /**
@@ -44,26 +87,28 @@ export function prepared({ l, r = l }, parts = null, tell = () => {}) {
   return separated(studied({ l, r }, tell), parts, tell);
 }
 
-/** The immutable clock and cleaned song shared by both passes. */
+/** The song made even, and its clock as far as it is known before anybody has told its parts: what is shared by both passes. */
 export function studied({ l, r = l }, tell = () => {}) {
-  const own = { l: fitting(l), r: fitting(r) }, raw = Float32Array.from({ length: 64 }, (_, i) => own.l[Math.floor(((i + 1) * own.l.length) / 66)]), whole = own.l.length;
-  const clean = through(cleaned(own), tell, 0, 0.03), off = clean.l.byteOffset / 4, n = clean.l.length;
-  // (How much louder it has been made: its parts have to be by as much, or nothing would be left when they are taken from it.)
-  let gain = 1, most = 0; raw.forEach((x, i) => { if (Math.abs(x) > most) { most = Math.abs(x); gain = own.l[Math.floor(((i + 1) * whole) / 66)] / x; } });
+  const own = { l: fitting(l), r: fitting(r) }, clean = through(cleaned(own), tell, 0, 0.03), off = clean.l.byteOffset / 4, n = clean.l.length;
   const grid = through(listen(clean), tell, 0.03, 0.4); grid.beats = evened(grid.beats);
-  return { clean, grid, off, n, gain };
+  return { clean, grid, off, n };
 }
 
-/** The lead, words and places with either the guess or the finished stems. */
-export function separated({ clean, grid, off, n, gain }, parts, tell = () => {}) {
+/**
+ * The lead, words and places with either the guess or the finished stems. With these its key and its first beat are listened for once more, in the band without the voice. But a take that is playing cannot change either: `kept`, the key it was begun in, has all of it told by that key and by the
+ * clock of the first pass.
+ */
+export function separated({ clean, grid: first, off, n }, parts, tell = () => {}, kept = null) {
   const cut = (x) => (x.length >= off + n ? x : fitting(x, x.constructor)).subarray(off, off + n);
-  const told = parts && { voice: { l: cut(parts.voice.l), r: cut(parts.voice.r) }, drums: { l: cut(parts.drums.l), r: cut(parts.drums.r) }, grain: (parts.grain ?? 1) * gain };
+  const told = parts && { voice: { l: cut(parts.voice.l), r: cut(parts.voice.r) }, drums: { l: cut(parts.drums.l), r: cut(parts.drums.r) }, grain: (parts.grain ?? 1) * clean.gain };
   // (A net knows singers only: where it has found nobody, he who leads is guessed at.)
-  const nobody = told && power(told.voice) * told.grain ** 2 < 0.004 * power(clean), guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
+  const nobody = told && !sings(clean, told);
+  let grid = first;
+  if (kept) grid = Object.assign(Object.create(first), { kept }); else if (told && !nobody) { grid = through(listen(clean, told), tell, 0.03, 0.4); grid.beats = evened(grid.beats); }
+  const guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
   const pieces = told && nobody ? { voice: { l: guess.voice.l.map((x) => x / told.grain), r: guess.voice.r.map((x) => x / told.grain) }, drums: told.drums, grain: told.grain } : told ?? guess;
-  const tape = taped(clean, pieces), heard = listened(tape, grid, (x) => tell(0.65 + 0.25 * x));
-  if (nobody) heard.somebody = Math.min(heard.somebody, 0.3);
-  const tune = heard.somebody > 0.35 ? tuneOf(tape.v, heard) : [];
+  const tape = taped(clean, pieces), { line, ...heard } = listened(tape, grid, nobody, (x) => tell(0.65 + 0.25 * x));
+  const tune = tuneOf(line, heard.key);
   tell(1);
   return { how: told ? "net" : "ear", heard, tape: { ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gains: heard.gains, hits: heard.hits, ...syllables(heard, tune) }, who: guestOf(heard, tune) };
 }
@@ -74,17 +119,40 @@ function syllables({ key, bars, places, tops, first }, tune) {
   const words = []; for (let h = 0; h < 8 * bars; h++) { const d = tops[2 * first + h] ?? 0, last = words.at(-1); if (!d) continue; if (last && last.midi === midi(d) && last.from + last.long === h / 2) last.long += 1 / 2; else words.push({ from: h / 2, long: 1 / 2, midi: midi(d), sure: 0.5, hook: inside(h / 2) }); }
   return { who: "bed", words };
 }
+/** What a take that is playing is told once the stems are there: as it would be by `full`, if that has the same clock and the same key as `begun`; or it is listened for by those. */
+export function toTake(source, begun, full, parts, tell) {
+  const [a, b] = [begun, full], same = a.heard.key.tonic === b.heard.key.tonic && a.heard.key.mode === b.heard.key.mode && a.tape.first === b.tape.first && Math.abs(a.tape.tuning - b.tape.tuning) < 0.02 && a.tape.beats.length === b.tape.beats.length && a.tape.beats.every((x, i) => Math.abs(x - b.tape.beats[i]) < 48);
+  return same ? full.who : separated(source, parts, tell, a.heard.key).who;
+}
 /** What a program is told of a song: numbers and words, a few thousand of them. */
-export function guestOf({ bpm, bars, key, first, each, places, words, hits, tops, tuning }, tune) {
+export function guestOf({ bpm, bars, key, first, each, places, words, hits, tops, tuning, sung, somebody }, tune) {
   const halves = 8 * bars, from = 2 * first, near = (x) => Math.round(100 * x) / 100, lead = [];
-  if (tune.length > bars / 4) lead.push(...tune.map(([a, b, d]) => [a, b, d]));
-  else for (let h = 0; h < halves; h++) { const d = tops[from + h] ?? 0, last = lead.at(-1); if (!d) continue; if (last && last[2] === d && last[0] + last[1] === h / 2) last[1] += 1 / 2; else lead.push([h / 2, 1 / 2, d]); }
+  const sings = somebody > 0.35, active = (h) => sung[from + h] > 0.55 * somebody;
+  let voiced = 0;
+  if (sings) for (let h = 0; h < halves; h++) if (active(h)) voiced += 0.5;
+  const sustained = tune.reduce((n, [, b]) => n + (b >= 0.5 ? b : 0), 0);
+  const tuned = sings && sustained >= Math.max(1, voiced * 0.2);
+  // Where a scream has no pitch the band follows its syllables on the chord's root.
+  let next = 0, filling = false;
+  for (let c = 0; c < halves * 2;) {
+    const at = c / 4, h = c >> 1, note = tune[next];
+    if (tuned && note && note[0] === at) {
+      lead.push(note.slice(0, 3)); c += note[1] * 4; next++; filling = false; continue;
+    }
+    const d = sings ? active(h) && each[h >> 3].chord : tops[from + h];
+    if (d) {
+      const last = lead.at(-1), begins = sings && !(c % 2) && words[from + h] > 0.35;
+      if (filling && !begins && last[2] === d) last[1] += 0.25;
+      else lead.push([at, 0.25, d]);
+    }
+    filling = !!d; c++;
+  }
   // Where she sings by herself she has to sing, and where it ends something has to sound.
   const sure = { ...Object.fromEntries(Object.entries(places).map(([name, { bar }]) => [name, bar])) }, best = (long, worth) => { let top = -Infinity, at = 0; for (let b = 0; b + long <= bars || !b; b++) { const own = each.slice(b, b + long), x = worth(own, b); if (x > top) { top = x; at = b; } } return at + 1; };
   sure.aloud = best(Math.min(8, bars), (own, b) => own.reduce((a, x) => a + Math.min(0.6, x.sung), 0) + 2 * Math.min(...own.map((x) => Math.min(0.4, x.sung))) + (b % 4 ? 0 : 0.4) + (b % 2 ? 0 : 0.2));
   sure.end = best(Math.min(4, bars), (own, b) => (own.every((x) => x.loud > -14) ? b : b - 1000));
   return {
-    bpm: bpm * 2 ** (-tuning / 12), bars, key, chords: each.map((b) => b.chord), words: Array.from({ length: halves }, (_, h) => near(words[from + h] ?? 0)), places: sure,
+    bpm: bpm * 2 ** (-tuning / 12), bars, key, tuned, chords: each.map((b) => b.chord), words: Array.from({ length: halves }, (_, h) => near(words[from + h] ?? 0)), places: sure,
     heard: { voice: lead, band: each.map((b, i) => [4 * i, 4, b.chord]), drums: Array.from({ length: halves }, (_, h) => h).filter((h) => (hits[from + h] ?? 0) > 0.4).map((h) => [h / 2, 1 / 2, { [h % 4 === 2 ? "snare" : "kick"]: true }]) },
   };
 }
