@@ -1,7 +1,7 @@
 # Muzyka
 
 A song is a JavaScript file, and a ghost edits it while it plays. Every change you hear is a commit you see. Every sound is worked out as it is
-needed: there is no recording in it. There is nothing to install and nothing is built.
+needed. The only recording is one you bring. There is nothing to install and nothing is built.
 
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
@@ -14,6 +14,28 @@ they say are written when it is asked for (`ghost/endless/`), and the same numbe
 in one line and the music goes on. `git commit -m` is yours too (Ctrl+Enter). Escape gives the file back, and he goes on where he was. While yours is heard it
 stands in the address: whoever you send that to hears it. Space plays,
 the arrows go from commit to commit, `n` is another song, and the browser's way back leads to the one before.
+
+## Bring a song
+
+Drop a WAV or MP3, or use **+ remix**. Drop several to get a track selector. Choose a genre and press play. `next` is a different take of the same track.
+Choose another genre to bring the record there. Go to a commit, seek by bar, edit as usual or save a stereo WAV of the current program. **Eject** goes back to the songs without end.
+Your files and edits stay in the tab. A remix is not shared in the address.
+
+`ear/` reads the first eight minutes and listens for the beat, downbeat, meter, key, chords, bass, tune and recurring phrases. Only then is a band chosen.
+After you supply a file a worker asks for the local SCNet model and ONNX Runtime (`models/`, `vendor/ort/`, both MIT). Without WebGPU it uses the CPU.
+Skip separation, or take the net away altogether, and the ear estimates the lead and drums instead. Less certain passages keep more of the original mix.
+
+    const song = record(32, 16, 2)       // from beat 32, for 16 beats at double time
+    const singer = song.tape(0.6, 0.8)   // how much voice, how much of the drums to remove
+      .play(song.whole())
+    const shadow = bell("dark").play(song.voice.tune)
+
+`song.voice` and `song.hook` answer `at`, `speaks` and `since` like other players. `song.chords` is a root per bar; `song.root(t)` asks again at beat `t`.
+`song.cut(t, beats, semitones, backwards)` gives one note for the needle, so you can turn a single syllable around. Times inside a passage are in the band's beats.
+
+`remix.js` exports `remix({ l, r }, { parts, genre, seed })`. Both channels are Float32 at 48 kHz. `parts` is null or `{ voice, drums }`, each another pair of channels.
+The result contains `l`, `r`, `notes` and the `program` with its commit texts. `node test/ear.js all duet 1 mp3` measures a synthetic singer in five bands and writes MP3s to `out/` with ffmpeg.
+`node test/ear-page.js` and `node test/ear-page.js net` take a file to Firefox and save a WAV, without and with the model.
 
 ## A song
 

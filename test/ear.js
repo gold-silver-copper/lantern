@@ -12,7 +12,7 @@ const original = [source.l.slice(), source.r.slice()];
 let bad = 0;
 for (const genre of only === "all" ? ["trap", "witch-house", "dubstep", "black-metal", "breakcore"] : [only]) try {
   const then = performance.now();
-  const { l, r, notes, program } = await remix(source, { genre, seed: Number(take) });
+  const { l, r, notes, program } = await remix(source, { genre, parts: source.parts, seed: Number(take) });
   const cost = (performance.now() - then) / 1000, seconds = l.length / 48000;
   let peak = 0;
   assert.equal(l.length, r.length); assert.ok(seconds >= 60 && seconds <= 240);
@@ -28,7 +28,7 @@ for (const genre of only === "all" ? ["trap", "witch-house", "dubstep", "black-m
     }
     return (drop ? "*" : "") + (-0.691 + 10 * Math.log10(sum)).toFixed(1);
   });
-  const whole = program.commits.filter(c => c.text.includes(".play(song.beats.map(t => song.cut(t)))") && !c.text.includes("hush(")).reduce((s, c) => s + c.bars, 0);
+  const whole = program.commits.filter(c => c.text.includes(".play(song.whole())") && !c.text.includes("hush(")).reduce((s, c) => s + c.bars, 0);
   const hooks = program.commits.filter(c => c.text.startsWith("// hook ")).map(c => (c.bar * per / 48000).toFixed(1));
   console.log(`${genre} ${track}/${take} ${seconds.toFixed(1)}s ${notes} LUFS ${levels.join(" ")} peak ${(20 * Math.log10(peak)).toFixed(1)} dBFS; made in ${cost.toFixed(2)}s; uncut record ${(whole * per / 48000).toFixed(1)}s; hook passages at ${hooks.join(",")}s`);
   assert.ok(peak > 0 && peak < 1);

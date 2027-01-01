@@ -18,25 +18,25 @@ function shadow({ genre, m, rand, timbre, full, sure, bare, late }) {
   const level = full ? -6 : -8;
   if (genre === "witch-house") return `const wait = ${late ? 2 * m : rand.pick(1, 2, m)}
 function* reflect() {
-  for (;;) {
-    const t = now.time - wait
+  for (let t = -wait;; t += 1/2) {
     const d = song.voice.at(t)
     const back = d == null ? rest : 10 - d
     yield show(d, [back, 1/2])
   }
 }
 const memory = ${timbre}
-  .play(reflect()).echo(-8).level(${level})`;
+  .play(reflect()).anew().echo(-8).level(${level})`;
   if (genre === "black-metal" && !bare) return `const fifth = ${rand.pick(3, 4, 4)}
 function* ridge() {
-  for (;;) {
+  for (let t = 0;; t += ${full ? "1/2" : "1"}) {
     const d = song.voice.at()
-    const n = d ?? song.root(now.beat) + fifth
+    const n = d ?? song.root(t) + fifth
     yield show(d, [n, ${full ? "1/2" : "1"}])
   }
 }
 const frost = guitar("cold", { pan: 0.62 })
-  .play(ridge()).pick(${full ? 4 : 2}).level(-9)`;
+  .play(ridge()).anew()
+  .pick(${full ? 4 : 2}).level(-9)`;
   if (!sure) return `const reply = song.chords.map(n => [n, ${m}])
 const light = ${timbre}
   .play(reply).echo(-12).level(-11)`;
@@ -85,7 +85,8 @@ function* slideTo() {
   }
 }
 const floor = sub808({ drive: 3.2, glide: 0.12 })
-  .play(slideTo()).anew().level(${full ? -4 : -9})`;
+  .play(slideTo()).anew()
+  .level(${full ? -3 : -9})`;
 }
 
 function drums({ genre, m, kit, full, late, rand, foot, roll, busy }) {
@@ -95,6 +96,20 @@ function drums({ genre, m, kit, full, late, rand, foot, roll, busy }) {
   .snare(n => n % 2 === 1)
   .${late ? "ride" : "crash"}(n => n % ${late ? 2 : 4} === 0)
   .level(-3)`;
+  if (genre === "breakcore" && busy && full) return `const amen = drums("${kit}")
+  .kick([0, 2, ${steps - 6}, ${steps}, ${steps + 2}, ${2 * steps - 6}])
+  .snare([4, ${steps - 4}, ${steps + 4}, ${2 * steps - 2}])
+  .ghost([7, 9, ${steps - 1}, ${steps + 1}, ${steps + 7}])
+  .ride(n => !(n & 1)).record(${rand.pick(137, 144, 153)})
+const blade = (i, bar) => {
+  const mark = i + (bar % 2) * ${2 * m}
+  if (i === ${2 * m - 1}) return slice(2, {
+    times: ${roll}, climb: ${rand.pick(7, 12, -12)}, back: bar % 2 })
+  if (i && song.voice.speaks()) return slice(i, {
+    times: 2, back: i % 2 })
+  return mark
+}
+amen.play(blade).level(-2)`;
   if (genre === "breakcore" && full) return `const teeth = ${roll}
 const wound = n => n >= ${steps - 2} ? roll(teeth) :
   song.voice.speaks() && n % 4 === 2
@@ -111,25 +126,26 @@ const sparks = n => n === ${steps - 2} ? roll(teeth) :
 const beat = drums("${kit}")
   .kick([${kicks.join(", ")}])
   .${genre === "trap" ? "clap" : "snare"}([${back}])
-  .hat(sparks).level(${full ? -1 : -8})`;
+  .hat(sparks).level(${full ? genre === "trap" ? 0 : -1 : -8})`;
 }
 
 // A search through the last bar: each wrong pair is heard before it is put back.
-function tape({ genre, m, rand, full, bare, busy, late, mix, remove, sure, bars, phone, teeth }) {
+function tape({ genre, m, rand, full, bare, busy, late, mix, remove, sure, phone, teeth }) {
   const level = full ? (sure ? -2 : -1) : bare ? -6 : -4;
   const play = `const singer = song.tape(${mix}, ${remove})`, gain = `  .level(${level})${phone ? ".filter(0.31).echo(-8)" : ""}`;
-  if (genre === "breakcore" && busy) return `const pieces = [${rand.shuffle([0, 1, 2, 3]).join(", ")}]
+  if (genre === "breakcore" && busy && rand.chance(0.52)) return `const pieces = [${rand.pick([3, 2, 0, 1], [2, 1, 3, 0], [1, 3, 2, 0], [3, 2, 1, 0]).join(", ")}]
 const ribbon = t => {
   if (t % ${m} !== ${m - 1}) return [song.cut(t)]
   const bits = pieces.map(i => song.cut(t+i/4, 1/4))
-  const j = pieces.findIndex((v,i) => v > pieces[i+1])
+  const wrong = (v,i) => v > pieces[i+1]
+  const j = pieces.findIndex(wrong)
   if (j >= 0) pieces.splice(j,2,pieces[j+1],pieces[j])
   return bits
 }
 ${play}
   .play(song.beats.flatMap(ribbon))
 ${gain}`;
-  if (busy || (late && !bare && rand.chance(0.48))) return `const repeat = ${teeth}
+  if (busy || (late && !bare && rand.chance(0.35))) return `const repeat = ${teeth}
 const cut = t => {
   if (t % ${2 * m} === ${2 * m - 1})
     return Array.from({ length: repeat }, (_, i) =>
@@ -141,8 +157,46 @@ ${play}
   .play(song.beats.flatMap(cut))
 ${gain}`;
   return `${play}
-  .play(song.beats.map(t => song.cut(t)))
+  .play(song.whole())
 ${gain}`;
+}
+
+// Different shapes from the same refrain. A capital is a blow, a dash is a pickup with the last beat cut away.
+const shapes = {
+  trap: ["hvvb-HHAVqvba-HHABvh", "hv-HAABvvbqva-HHAvh"],
+  "witch-house": ["hvbva-HHAqvbbva-HHAh", "hvvbqahva-HHABHAqvh"],
+  dubstep: ["hvb-HHABvqb-HAVAHqh", "hvba-HAAvqbva-HHBAqh"],
+  "black-metal": ["hv-HHAVBqvva-HHAVBvh", "hvvvba-HHAVBvqa-HHAvh"],
+  breakcore: ["hv-HHABva-HAqvb-HHAh", "h-HAVBHqvba-HHABvHqh"],
+};
+function route(h, genre, seed, rand, bpm, speed) {
+  const letters = shapes[genre][Math.abs(seed) % 2], m = h.meter;
+  const target = rand.int(108, 149) * bpm / (60 * m);
+  const weights = [...letters].map((c, i) => c === "-" ? 0 : !i ? 0.65 : rand.pick(0.5, 1, 1, 1.5));
+  const unit = target / weights.reduce((x, y) => x + y, 0), end = h.beats.length - 1;
+  let from = 0;
+  return [...letters].map((c, i) => {
+    const drop = letters[i - 1] === "-", phone = c === "-", full = /[A-Z]/.test(c), bare = !i || i === letters.length - 1 || phone || c === "q";
+    const part = ({ h: "hook", b: "other", a: "again", q: "quiet", v: "verse", "-": "other" })[c.toLowerCase()];
+    const wanted = phone ? 1 : Math.max(2, 2 * Math.round(weights[i] * unit / 2));
+    // Never back up a blow to fit the tail: the first word of the hook is the downbeat.
+    const fits = Math.floor((end - h.form.hook.beat) * speed / m);
+    const bars = (!i || drop) && fits > 0 ? Math.min(fits, wanted) : wanted;
+    const length = m * bars, max = end - length / speed;
+    // Walk straight on through a repeated letter. Never move an entry off the singer's downbeat to make it fit.
+    let entry = c === letters[i - 1] && from <= max ? from : h.form[part].beat;
+    if (c === "q" && h.sung) {
+      const leads = b => h.sings.subarray(b, Math.ceil(b + length / speed)).reduce((s, x) => s + x, 0);
+      entry = h.bars.reduce((best, b) => b <= max && leads(b) > leads(best) ? b : best, 0);
+    }
+    const start = h.bars.findLast(b => b <= entry && b <= max) ?? 0;
+    from = start + length / speed;
+    const notes = h.tune.filter(e => e.at >= start * h.grid && e.at < from * h.grid);
+    const sure = notes.filter(e => e.sure >= 0.42).length >= Math.max(2, bars);
+    const singing = h.sung && h.sings.subarray(start, Math.ceil(from)).some(s => s > 0.36);
+    const late = i > letters.length / 2, busy = !bare && !drop && (letters[i + 1] === "-" || rand.chance(genre === "breakcore" ? 0.9 : 0.24));
+    return { bars, length, start, part, sure, singing, late, drop, full, bare, busy, phone };
+  });
 }
 
 /** One seed makes one band. Root, time and all quoted material come from the record. */
@@ -151,21 +205,15 @@ export function arrange(h, genre, seed) {
   const rand = random(`${genre}/${seed}`), m = h.meter, { bpm, speed } = tempo(h.bpm, genre, rand);
   const kit = rand.pick({ trap: ["machine", "tight", "dusty"], "witch-house": ["wide", "machine", "dub"], "black-metal": ["metal", "blast"], dubstep: ["dub", "heavy", "steel"], breakcore: ["break", "studio", "press"] }[genre]);
   const timbre = rand.pick('bell("dark")', 'bell("glass")', "piano()", "musicbox()", "harp()"), throat = rand.pick("deep", "horn", "hollow");
-  const foot = rand.pick(3, 5, 6, m * 4 - 3), roll = rand.pick(3, 4, 6), beats = h.beats.length - 1;
-  const order = ["hook", "verse", "verse", "other", "quiet", "hook", "hook", "again", "other", "quiet", "verse", "other", "again", "quiet", "hook", "hook", "again", "other", "verse", "hook"];
-  const target = rand.int(104, 145) * bpm / (60 * m), commits = [];
+  const steps = m * 4, low = h.pattern.kick.map((x, i) => ({ x, step: Math.round(i * speed) % steps })).filter(({ step }) => step > 2 && step !== 8);
+  const foot = rand.pick(3, 5, 6, steps - 3, low.sort((a, b) => b.x - a.x)[0]?.step ?? 3), roll = rand.pick(3, 4, 6);
+  const order = route(h, genre, seed, rand, bpm, speed), commits = [];
   let bar = 0;
-  for (let k = 0; k < order.length; k++) {
-    const drop = k === 5 || k === 14, full = drop || [6, 7, 8, 15, 16, 17].includes(k), bare = [0, 4, 9, 13, 19].includes(k);
-    const busy = !bare && !drop && (k === 3 || k === 12 || rand.chance(genre === "breakcore" ? 0.9 : 0.22)), late = k >= 10;
-    const part = order[k], source = h.form[part], bars = [4, 13].includes(k) ? 1 : Math.max(2, Math.round(target / 18 / 2) * 2);
-    const length = bars * m, offset = part === order[k - 1] ? Math.floor(bars / speed) * m : 0;
-    const start = Math.max(0, Math.min(Math.floor(beats - length / speed), source.beat + offset));
-    const notes = h.tune.filter(e => e.at >= start * h.grid && e.at < (start + length / speed) * h.grid);
-    const sure = notes.filter(e => e.sure >= 0.42).length >= Math.max(2, bars);
-    const phone = [4, 13].includes(k), mix = !k || !sure ? 0 : !h.sung ? 0.12 : bare ? 0.91 : full ? 0.58 : 0.33;
+  for (const [k, scene] of order.entries()) {
+    const { drop, full, bare, busy, late, part, bars, start, length, sure, singing, phone } = scene;
+    const mix = !k ? 0 : singing && bare ? 0.91 : !sure ? 0 : !singing ? 0.12 : full ? 0.58 : 0.33;
     const remove = bare ? 0 : h.guess ? 0.32 : 0.8;
-    const state = { genre, rand, m, bars, kit, foot, timbre, throat, full, late, sure, bare, busy, roll, mix, remove, phone, teeth: rand.pick(2, 3, 4, 6) };
+    const state = { ...scene, genre, rand, m, kit, foot, timbre, throat, roll, mix, remove, teeth: rand.pick(2, 3, 4, 6) };
     const code = [`// ${part} · beat ${start}
 const bpm = ${bpm}
 const meter = ${m}
@@ -174,7 +222,7 @@ const heat = ${full ? 1 : bare ? 0.32 : 0.62}
 const hall = room({ seconds: ${genre === "witch-house" ? 5.1 : 2.6}, dark: 0.55 })
 const delay = echo({ beats: 3/4, again: 0.42 })
 const song = record(${start}, ${length}, ${speed === 4/3 ? "4/3" : speed === 2/3 ? "2/3" : speed})`, tape(state)];
-    if (!phone && (k === 0 || !busy || full)) code.push(shadow(state));
+    if (!phone && (!k || !bare && (!busy || full))) code.push(shadow(state));
     if (!bare && (full || k % 2)) code.push(floor(state));
     if (!bare) code.push(drums(state));
     if (phone) code.push("hush(1)");

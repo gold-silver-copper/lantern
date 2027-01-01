@@ -84,6 +84,7 @@ header { flex-wrap: wrap; }
 #tracks { max-width: 32%; color: var(--ink); }
 #tracks option { color: var(--ink); background: var(--paper); }
 #progress { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#place { accent-color: var(--tune); flex: 1; min-width: 6rem; }
 #eject { margin-left: auto; }
 .record #files a[data-genre="technical"] { display: none; }
 .dragging main { outline: 4px dashed var(--tune); outline-offset: -6px; }
@@ -92,5 +93,6 @@ header { flex-wrap: wrap; }
   #files { margin: 0; padding: 0; }
   #crate:not([hidden]) { flex-wrap: wrap; gap: .25rem .7rem; }
   #progress { flex-basis: 100%; order: 2; }
+  #place { flex-basis: 100%; order: 3; margin: 0; }
   #tracks { max-width: 44%; }
 }

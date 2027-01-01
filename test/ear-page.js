@@ -52,8 +52,9 @@ try {
   await press("next"); const next = await until("next", s => s.n === 2 && s.ready && s.id !== first.id);
   await f.run(() => { location.hash = "#witch-house/1"; });
   const other = await until("other", s => s.genre === "witch-house" && s.id !== next.id && s.ready);
-  await f.run(() => globalThis.ghost.seek(5));
-  await until("seek", s => s.id !== other.id && s.bar === 5);
+  const blow = await f.run(() => globalThis.ghost.at.commits.findIndex(c => c.drop));
+  await f.run(k => globalThis.ghost.seek(k), blow);
+  await until("seek", s => s.id !== other.id && s.bar === blow);
   await press("edit"); await until("edit", s => s.typing);
   await f.run(() => { const { typed } = globalThis.ghost; typed.value = typed.value.replace("const heat = 1", "const heat = 0.85"); typed.dispatchEvent(new Event("input")); });
   await until("heard", s => s.work);

@@ -28,6 +28,8 @@ function playing(score) {
   if (at.next) { at.commits = at.next; at.next = null; paper.follow(at.commits); log(); at.shown = -1; if (hand) addressed(at.commits.at(-1)); }
   if (hand) { hand.slip = null; slip(); }
   prepare();
+  $("place").hidden = !record;
+  if (record) $("place").max = score.at.length - 2;
   at.score = score; at.heard = new Heard(score); paper.lights(score.light); at.starts = at.commits.map((c) => score.at[c.bar]);
 }
 
@@ -249,13 +251,25 @@ function draw(time) {
   requestAnimationFrame(draw);
   const dt = Math.min(0.1, (time - last) / 1000); last = time;
   const frame = !at.score ? at.starts[at.first] ?? 0 : mute !== null ? clock.still ?? (time - clock.from) * 48 : host.frame;
+  if (record && at.score && !scrubbing) {
+    const bar = Math.max(0, at.score.at.findLastIndex(f => f <= frame));
+    if ($("place").valueAsNumber !== bar) $("place").value = bar;
+  }
   const seen = paper.draw({ frame, starts: at.starts, lit: at.heard?.at(frame) ?? [], score: at.score, trace: at.score && host.playing ? host.trace(frame) : null, dt });
   if (seen) follow(seen);
   // (Whoever takes his time has more of it.)
   if (hand && at.score && !at.next && (now(0) > at.score.at.length - 10 || at.score.at.at(-1) - frame < SOON * 48000)) { const more = held(at.commits, now(1.2)); if (more.at(-1).bars > at.commits.at(-1).bars + 8) launch(more, { keep: true }); }
 }
 
-let crate;
+let crate, scrubbing = false;
+$("place").oninput = () => { scrubbing = true; };
+$("place").onchange = async e => {
+  const bar = e.target.valueAsNumber;
+  scrubbing = false;
+  if (!record || !at.score) return;
+  if (mute === null) await sound();
+  launch(at.commits, { bar });
+};
 async function drop(files) {
   if (!files.length) return;
   try {

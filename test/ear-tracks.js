@@ -91,3 +91,18 @@ export function wavFile(sides, { rate = RATE, bits = 16, float = false, wide = f
   }
   return new Blob([v.buffer]);
 }
+
+/** A drifting beat and an isolated singer with breaths and a returning chorus. */
+export function duet() {
+  const made = song({ bpm: 103, to: 122, bars: 40, drums: false });
+  const voice = blank(made.l.length / RATE), drums = blank(made.l.length / RATE);
+  const { beats } = made;
+  for (let i = 0; i < beats.length - 1; i++) {
+    const t = beats[i], beat = beats[i + 1] - t;
+    drum(drums, t, i % 2 ? "snare" : "kick"); drum(drums, t + beat / 2, "hat");
+    const m = TUNE[i % TUNE.length];
+    if (m && i % 32 > 3) note(voice, t, m - 12, beat * 0.9, { gain: 0.17, soft: 0.02, rings: 3, partials: 9, shakes: 0.006 });
+  }
+  for (const side of ["l", "r"]) for (let i = 0; i < made[side].length; i++) made[side][i] += voice[side][i] + drums[side][i];
+  return { ...made, parts: { voice, drums } };
+}

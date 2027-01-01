@@ -45,7 +45,7 @@ export function crate(host, change, args) {
   const say = text => { state.textContent = text; state.hidden = !text; };
   function stop() {
     version++; worker?.terminate(); worker = null; saving?.(); saving = null;
-    skip.hidden = true; write.hidden = true; say("");
+    skip.hidden = true; write.hidden = true; write.textContent = "save WAV"; say("");
   }
   async function open() {
     stop(); const mine = version, file = entries[menu.selectedIndex];
@@ -53,7 +53,13 @@ export function crate(host, change, args) {
     try {
       const data = await read(file);
       if (mine !== version) return;
-      const space = await (extras ??= sources(["ear/record.js"]));
+      const space = await (extras ??= sources(["ear/record.js"], async path => {
+        if (path in host.files) return host.files[path];
+        const file = await fetch(new URL(`../${path}`, import.meta.url));
+        if (!file.ok) throw new Error(`Could not load ${path}.`);
+        return file.text();
+      }));
+      if (!space["ear/record.js"]) { extras = null; throw new Error("The record player did not load."); }
       if (mine !== version) return;
       host.sandbox.postMessage({ files: { ...host.files, ...space } }, "*");
       worker = new Worker(new URL("./listen.js", import.meta.url), { type: "module" });
