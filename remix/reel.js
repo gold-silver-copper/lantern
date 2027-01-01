@@ -27,7 +27,8 @@ function listen(memories, from, home, meter, key) {
     return new Voice("voice", []).play(tune);
   };
   const cut = (at, beats, speed = 1) => [1, beats, { tone: { from, at, length, speed, beats } }];
-  return { voice: line(heard.tune), hook: line(hook.tune), bass: line(heard.roots, true), cut };
+  const bass = line(heard.roots, true), chords = bass.tune.map(([n, beats]) => [[n, n+2, n+4], beats]);
+  return { voice: line(heard.tune), hook: line(hook.tune), bass, chords, cut };
 }
 
 function reel({ track, parts, memories }, layer) {
@@ -50,7 +51,10 @@ function reel({ track, parts, memories }, layer) {
 }
 
 export function concert(input, program) {
-  const kit = { listen: (...args) => listen(input.memories, ...args), reel: (layer) => new Voice("reel", [layer]) };
+  const kit = ({ bar }) => {
+    const heard = input.memories.slice(0, Math.floor(bar / 4) + 1);
+    return { listen: (...args) => listen(heard, ...args), reel: (layer) => new Voice("reel", [layer]) };
+  };
   const instruments = { reel: (layer) => reel(input, layer) };
   return () => told(program.genre, program, { kit, instruments, master: { loud: 1, top: -1.5 }, house: { drums: { level: -4, press: 0.24, room: -20 } } });
 }

@@ -134,7 +134,7 @@ hush(${rand.pick(1, 1.5, 2)})`);
       lines.push(feet(genre, rand, kit, meter, heavy));
       if (heavy) lines.push(bass(genre, rand, heavy, colour));
       else if (k) lines.push(`const shadow = ${rand.pick("epiano()", "bell(\"glass\")", "pluck()")}
-  .play(song.hook.tune).level(-8)`);
+  .play(${genre === "witch-house" ? "song.chords" : "song.hook.tune"}).level(-8)`);
     }
     const why = !k ? "catch her beat" : end ? "let her finish" : drop ? `back to phrase ${hook+1}` : rise ? "take a breath" : chop ? "cut between the words" : heavy ? "answer her" : `in ${heard.key}`;
     const text = lines.join("\n\n");

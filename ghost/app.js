@@ -31,7 +31,7 @@ function playing(score) {
   if (!local()) prepare();
   else {
     $("position").max = score.at.length - 2;
-    if (record.waiting && !hand) record.take(true);
+    if (!hand) record.playing();
   }
   at.score = score; at.heard = new Heard(score); paper.lights(score.light); at.starts = at.commits.map((c) => score.at[c.bar]);
 }

@@ -48,7 +48,7 @@ export class Record {
   clear() {
     this.turn = {}; this.saving?.abort(); clearTimeout(this.late);
     for (const w of this.jobs) w.terminate();
-    this.jobs.clear(); this.input = null; this.active = null; this.full = this.waiting = false;
+    this.listening = null; this.jobs.clear(); this.input = null; this.active = null; this.full = this.waiting = false;
   }
   stop() { this.clear(); this.files = null; $("record").replaceChildren(); $("deck").hidden = true; }
   load(files, genre) {
@@ -59,8 +59,8 @@ export class Record {
   worker(file, data, got, bad) {
     const worker = new Worker(new URL(file, import.meta.url), { type: "module" }); this.jobs.add(worker);
     const finish = () => { worker.terminate(); this.jobs.delete(worker); };
-    worker.onerror = () => { finish(); bad(); };
-    worker.onmessage = ({ data }) => { if (!this.jobs.has(worker)) return; if (got(data)) finish(); };
+    worker.onerror = () => { if (this.jobs.has(worker)) { finish(); bad(); } };
+    worker.onmessage = ({ data }) => { if (!this.jobs.has(worker)) return; if (got(data, worker)) finish(); };
     worker.postMessage(data); return finish;
   }
   async choose(i) {
@@ -71,11 +71,12 @@ export class Record {
       await this.host.resume();
       const track = await read(this.files[i], this.host.context);
       if (turn !== this.turn) return;
-      const hear = (parts) => this.worker("hear.js", { track, parts }, ({ memories, complete, fault }) => {
+      const hear = (parts) => this.worker("hear.js", { track, parts }, ({ memories, complete, fault }, worker) => {
         if (fault) { this.tell(fault); return true; }
+        if (!complete) this.listening = worker;
         const first = !this.input;
         this.input = { track, parts, memories }; this.full = complete;
-        if (first || parts || this.host.now && !this.host.coming) this.take(!first);
+        if (first || this.host.now && !this.host.coming) this.take(!first);
         else this.waiting = true;
         if (complete) {
           $("save").disabled = false;
@@ -86,6 +87,10 @@ export class Record {
       }, () => this.tell("I couldn't read that song. Try a different MP3 or WAV."));
       hear(null);
     } catch (e) { if (turn === this.turn) this.tell(e.message); }
+  }
+  playing() {
+    this.listening?.postMessage("go"); this.listening = null;
+    if (this.waiting) this.take(true);
   }
   separate(track, hear) {
     const offline = () => this.tell("playing the full mix");

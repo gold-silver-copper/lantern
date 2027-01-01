@@ -41,6 +41,19 @@ function keyOf(high, low) {
   return best.key;
 }
 
+// A bass note is evidence for the root, but the upper voices can outvote a kick.
+function harmony(bass, notes, previous) {
+  const weight = Math.max(...bass) || 1, loud = Math.max(...notes) || 1;
+  let best = -1, root = previous;
+  for (let n = 0; n < 12; n++) {
+    const third = Math.max(notes[(n+3)%12], notes[(n+4)%12]);
+    const chord = (notes[n] + third + 0.8 * notes[(n+7)%12]) / loud;
+    const score = chord + 0.85 * bass[n] / weight + (n === previous ? 0.17 : 0);
+    if (score > best) { best = score; root = n; }
+  }
+  return root;
+}
+
 // Lock the next phrase to the closest credible downbeat of a sliding window. Never revise a beat already played.
 function nextGrid(track, grid, count, step) {
   const start = grid.at(-1), from = Math.max(0, Math.round(start - step * count)), to = Math.min(track.l.length, Math.round(start + step * count));
@@ -69,25 +82,26 @@ export function* learn(track, parts = null) {
     if (id && grid.at(-1) + step * n > Math.min(track.l.length, RATE * 240)) break;
     if (!id) for (let j = 1; j <= n; j++) grid.push(start + first.at(j));
     else nextGrid(track, grid, n, step);
-    const marks = grid.slice(-n-1), tune = [], roots = [], face = [], loud = [], voice = [];
+    const marks = grid.slice(-n-1), tune = [], soloTune = [], roots = [], face = [], loud = [], voice = [];
     for (let j = 0; j < n; j++) {
-      const bass = row();
+      const bass = row(), notes = row();
       for (const u of [0.25, 0.75]) {
         const at = marks[j] + u * (marks[j+1] - marks[j]), band = listen(track, at), solo = parts ? listen(parts.voice, at, parts.grain) : band;
-        const singer = parts && solo.rms > band.rms * 0.12 ? solo : band;
+        const singing = parts && solo.rms > band.rms * 0.12, singer = singing ? solo : band;
         loud.push(band.rms); voice.push(solo.rms);
         const note = highest(singer.top); tune.push(singer.rms * gain > 0.018 && Math.max(...singer.top) > 0.01 ? note : null);
+        soloTune.push(singing ? tune.at(-1) : null);
         face.push(...singer.notes);
-        for (let k = 0; k < 12; k++) { high[k] += band.notes[k]; low[k] += band.low[k]; bass[k] += band.low[k] + band.notes[k] * 0.3; }
+        for (let k = 0; k < 12; k++) { high[k] += band.notes[k]; low[k] += band.low[k]; bass[k] += band.low[k]; notes[k] += band.notes[k]; }
       }
-      roots.push(highest(bass));
+      roots.push(harmony(bass, notes, roots.at(-1)));
     }
     const level = mean(loud), sung = parts && mean(voice) > 0.12 * level;
     gain = Math.min(10, Math.max(0.25, Math.min(gain * 1.2, 0.125 / Math.max(0.001, level))));
     let repeat = 0;
     for (const m of memories) repeat = Math.max(repeat, like(m.face, face));
     const score = repeat + 0.35 * Math.min(1, level * first.gain * 5) + 0.16 * Number(sung) + 0.025 * new Set(tune).size;
-    const memory = { marks, gain, roots, tune, sung, key: keyOf(high, low), hook, meter, bpm };
+    const memory = { marks, gain, roots, tune: sung ? soloTune : tune, sung, key: keyOf(high, low), hook, meter, bpm };
     if (score > best) { best = score; hook = id; }
     memories.push({ face });
     yield memory;

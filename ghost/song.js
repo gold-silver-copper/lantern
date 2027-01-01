@@ -95,7 +95,7 @@ export function gone(commits, kit) {
     // (Where a bar has other beats from here on all rounds begin anew: a round of the old ones is none of the new.)
     if (!anew || c.drop || c.anew || meter !== beats) anew = { time, bar };
     beats = meter;
-    try { all.push({ ...c, bar, k, text, beats, anew, ...run(text, `commit-${k + 1}`, { time, bar, bars: c.bars, anew }, lives, kit), ...(c.unfinished && { sites: [], sights: [], hush: 0 }) }); }
+    try { all.push({ ...c, bar, k, text, beats, anew, ...run(text, `commit-${k + 1}`, { time, bar, bars: c.bars, anew }, lives, kit?.(c)), ...(c.unfinished && { sites: [], sights: [], hush: 0 }) }); }
     catch (e) { throw Object.assign(e, { message: `${commits.length > 1 ? `"${c.why}", ` : ""}${e.row ? `row ${e.row}: ` : ""}${e.message}` }); }
     time += beats * c.bars; bar += c.bars;
   }
