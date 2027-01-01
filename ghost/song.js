@@ -11,9 +11,9 @@ import { history } from "./commits.js";
 import { DRAWN, Voice, amid, asked, begin, metred, placed, points, run, value } from "./kit.js";
 
 /** An instrument as its code names it, on the desk its genre has. */
-function player({ who, args }, house) {
+function player({ who, args }, house, makers = {}) {
   const own = { ...house[who], ...house[`${who} ${args[0]}`] }, last = args.at(-1), named = last && typeof last === "object" && !Array.isArray(last);
-  return MAKERS[who](...(named ? args.slice(0, -1) : args), { ...own, ...(named && last) });
+  return (makers[who] ?? MAKERS[who])(...(named ? args.slice(0, -1) : args), { ...own, ...(named && last) });
 }
 
 // ---- How high, and how low ----
@@ -86,7 +86,7 @@ export function genre(kind, programs, { master = {}, house = {}, endless = null 
 }
 
 /** The texts of a song run one after another in their one world: what each has come to, who has lived (`lives`), and how many beats it all was. */
-export function gone(commits) {
+export function gone(commits, inputs) {
   const sounds = begin(), all = [], lives = new Map();
   let time = 0, bar = 0, beats = null, anew = null;
   for (const [k, c] of commits.entries()) {
@@ -95,7 +95,7 @@ export function gone(commits) {
     // (Where a bar has other beats from here on all rounds begin anew: a round of the old ones is none of the new.)
     if (!anew || c.drop || c.anew || meter !== beats) anew = { time, bar };
     beats = meter;
-    try { all.push({ ...c, bar, k, text, beats, anew, ...run(text, `commit-${k + 1}`, { time, bar, bars: c.bars, anew }, lives), ...(c.unfinished && { sites: [], sights: [], hush: 0 }) }); }
+    try { all.push({ ...c, bar, k, text, beats, anew, ...run(text, `commit-${k + 1}`, { time, bar, bars: c.bars, anew }, lives, inputs), ...(c.unfinished && { sites: [], sights: [], hush: 0 }) }); }
     catch (e) { throw Object.assign(e, { message: `${commits.length > 1 ? `"${c.why}", ` : ""}${e.row ? `row ${e.row}: ` : ""}${e.message}` }); }
     time += beats * c.bars; bar += c.bars;
   }
@@ -105,14 +105,14 @@ export function gone(commits) {
 export const lived = (commits) => Object.fromEntries([...gone(commits).lives].map(([name, { past }]) => [name, past.map(({ from, to, is }) => ({ from, to, is }))]));
 
 /** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */
-export function told(kind, { title, commits }, { master, house }) {
-  const { sounds, all, time } = gone(commits);
+export function told(kind, { title, commits }, { master, house, inputs, makers }) {
+  const { sounds, all, time } = gone(commits, inputs);
   /** Who plays in a text, each by his first name. */
   const voices = ({ names }) => { const seen = new Set(); return Object.entries(names).filter(([, x]) => x instanceof Voice && (x.notes || x.rule || x.stream || x.drums.length) && !seen.has(x) && seen.add(x)); };
   // Each instrument has a strip of its own: who is exchanged for another leaves his and it rings on.
   const players = {}, strips = new Map(), strip = (name, x) => {
     const key = JSON.stringify([name, x.who, x.args]);
-    if (!strips.has(key)) { let own = name; for (let i = 2; own in players; i++) own = `${name}_${i}`; players[own] = player(x, house); strips.set(key, own); }
+    if (!strips.has(key)) { let own = name; for (let i = 2; own in players; i++) own = `${name}_${i}`; players[own] = player(x, house, makers); strips.set(key, own); }
     return strips.get(key);
   };
   for (const c of all) for (const [name, x] of voices(c)) strip(name, x);
