@@ -79,12 +79,5 @@ export function roll(rand, p, knives) {
 }
 /** Bars as rows, and the knives they ask for. */
 export const rowed = (bars) => ({ code: (names) => bars.map((b) => wrapped("  [", b.map((x) => spelt(x, names)), "],", 3)).join("\n"), uses: [...new Set(bars.flat().filter((x) => x && typeof x === "object").map((x) => x.knife))] });
-/** The break as it was played; or read by a rule that lands on its backbeats all the same: `(i, bar) => (i * 3 + bar) % 8`. */
+/** The break as it was played. */
 export function straight(p) { return { code: () => `  (i, bar) => i + ${p.many} * (bar % 2),`, uses: [] }; }
-export function ruled(rand, p) {
-  const { many, snares, backs } = p, good = [];
-  for (let k = 1; k < 2 * many; k++) for (let add = 0; add < 4; add++) { const at = (i, b) => (i * k + b * add) % (2 * many); let hits = 0; for (let b = 0; b < 4; b++) for (const x of backs) if (snares.includes(at(x, b))) hits++; if (k > 1 && hits >= 4 * backs.length * 0.6 && new Set(Array.from({ length: many }, (_, i) => at(i, 0))).size > many / 2) good.push([k, add]); }
-  if (!good.length) return null;
-  const [k, add] = rand.pick(good);
-  return { code: () => `  ${add ? "(i, bar)" : "i"} => (i * ${k}${add ? ` + bar${add > 1 ? ` * ${add}` : ""}` : ""}) % ${2 * many},`, uses: [] };
-}

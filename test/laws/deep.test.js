@@ -1,8 +1,8 @@
-// node --test test/deep.js (or with GENRE=trap): every song without end stands on two powers of the language at least, that need each other. (It stands apart from test/laws until all genres are so; then it goes there.)
+// Every song without end, and every one of its genre that is written, stands on two powers of the language at least, that need each other (test/use.js). One genre only: GENRE=trap node --test test/laws/deep.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WRITTEN, genre } from "./songs.js";
-import { deep, used } from "./use.js";
+import { WRITTEN, genre } from "../songs.js";
+import { deep, used } from "../use.js";
 
 const only = process.env.GENRE?.split(",");
 // (The technical songs may each stand on one power alone: there it is the song.)
