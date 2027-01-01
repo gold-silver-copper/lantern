@@ -34,6 +34,7 @@ test("every thread has three tellings of whatever can happen, and a name for all
       if (!(thread.titles?.length >= TELLINGS)) wrong.push(`${where}: ${thread.titles?.length} titles`);
       for (const act of acts) if (!(thread[act]?.length >= TELLINGS)) wrong.push(`${where}: ${thread[act]?.length ?? 0} lines for "${act}"`);
       for (const name of named) if (!thread[name]?.length) wrong.push(`${where}: nothing is called "${name}"`);
+      for (const name of named) if (name !== "titles") for (const x of thread[name] ?? []) if (!/^[a-zA-Z_]\w*$/.test(x)) wrong.push(`${where}: "${x}" can be nobody's name in a program`);
       for (const line of [...lines, ...(thread.titles ?? [])]) for (const [, name] of line.matchAll(/\{(\w+)\}/g)) if (!thread[name]?.length || named.has(name) || acts.includes(name)) wrong.push(`${where}: nobody is {${name}}`);
       for (const line of new Set(lines)) if (lines.indexOf(line) !== lines.lastIndexOf(line)) wrong.push(`${where}: "${line}" stands there twice`);
     }
