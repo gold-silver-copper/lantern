@@ -8,6 +8,7 @@
     "test:browser": "node test/browser.js",
     "bench": "node test/bench.js",
     "render": "node test/render.js",
-    "like": "node test/like.js"
+    "like": "node test/like.js",
+    "marks": "node test/marks.js --write"
   }
 }

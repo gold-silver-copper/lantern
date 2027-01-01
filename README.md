@@ -6,7 +6,7 @@ needed: there is no recording in it. There is nothing to install and nothing is 
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
-Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, breakcore. `#trap/3` is the third song of trap. Some
+Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, breakcore; and `technical`, songs in which an algorithm is the song. `#trap/3` is the third song of trap. Some
 are written by hand, and they have the first numbers; past those every number is a song of its own, and there is no last. Its program, its commits and what
 they say are written when it is asked for (`ghost/endless/`), and the same number is the same song for ever. `next` draws one that you have not heard.
 
@@ -37,7 +37,18 @@ A program in `songs/` is its first text and its commits, each a piece of text fo
 
     { bars: 4, why: "she was not asking", change: [["ask(8)", "ask(10)"]] }
 
-A line that a commit leaves alone goes on through it. The kit is in `ghost/kit.js`: every player by its name, `chord up slice roll rest hush room echo`, and
+Who plays a generator lives. He remembers, goes on through every change, finds whatever the program says by then, and hears the others as they play:
+
+    function* follow() {
+      let was = 1
+      for (;;) {
+        was = her.at() ?? was                    // what she has just now
+        yield [was - 2, her.speaks() ? 1/2 : 1]
+      }
+    }
+    const him = cello().play(follow())
+
+A line that a commit leaves alone goes on through it. The kit is in `ghost/kit.js`: every player by its name, `chord up slice roll rest hush room echo timed show now`, and
 what may stand behind a note's beats: `hard slide mute sharp flat bend shake soft say pick`. All else is JavaScript.
 
 ## The players

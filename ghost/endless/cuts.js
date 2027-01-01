@@ -1,5 +1,5 @@
 // A break and the knife: two bars that somebody played, the ways a song has of cutting them, and bars put together by what stands where.
-import { some, weighed, wrapped } from "./deal.js";
+import { WIDE, some, weighed, wrapped } from "./deal.js";
 
 export const KITS = ["break", "studio", "heavy", "wood", "press", "steel", "machine", "room", "hall", "blast", "metal"];
 
@@ -21,8 +21,12 @@ export function played(rand, meter, kit) {
   ]);
   return { kit, bar, kick: sorted(kick), snare: sorted(snare), ghost: rand.chance(0.6) ? sorted(some(rand, quiet, rand.int(3, 5))) : null, tops, at: rand.int(124, 148), meter };
 }
-/** Its rows. */
-export const recorded = (b, name) => [`const ${name} = drums("${b.kit}")`, ...b.tops.map(([hit, rule]) => `  .${hit}(${rule})`), wrapped("  .kick([", b.kick.map(String), "])"), wrapped("  .snare([", b.snare.map(String), "])"), ...(b.ghost ? [wrapped("  .ghost([", b.ghost.map(String), "])")] : []), `  .record(${b.at})`].join("\n");
+/** Its rows, as few as will do. */
+export function recorded(b, name) {
+  const all = [...b.tops.map(([hit, rule]) => `.${hit}(${rule})`), `.kick([${b.kick.join(", ")}])`, `.snare([${b.snare.join(", ")}])`, ...(b.ghost ? [`.ghost([${b.ghost.join(", ")}])`] : []), `.record(${b.at})`], rows = [`const ${name} = drums("${b.kit}")`];
+  for (const x of all) { if (rows.at(-1).length + x.length <= WIDE) rows[rows.length - 1] += x; else rows.push(...wrapped("  ", [x.replace(/, /g, ",\u0001")]).replaceAll("\u0001", " ").split("\n")); }
+  return rows.join("\n");
+}
 
 /** The ways of cutting. `long`: how many eighths each takes; `has` what its inputs may be, the first usual. */
 export const KNIVES = {
