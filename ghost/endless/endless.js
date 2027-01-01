@@ -11,7 +11,7 @@ const APART = 22, LONG = 72;
  * A genre's songs without end, `{ write(n), fresh(heard, chance), packs, plain, named }`.
  * `packs` are what is dealt, `{ thread: THREADS, lead: [...], ... }`: a song's `cards` have one of each, and which `telling` of its thread. `counts` is how much it matters that two songs next to one another have a card in common.
  * `plain` is what is said when a thread has no more to say, and with that all that may happen; `named` the lists of a thread that are names for who plays (see stories.js).
- * `write(rand, cards, words)` writes a whole song, a `Held` (`new Held(rand, cards, words)`; one that is to be softer or louder than others where it is loudest says so: `peak: [-13, -8]`, LUFS); `judge(song)` says `{ y }`, how good it is (0 to 1), or `{ y: null, why, soft }`. Where what was dealt comes to no song, `redraw` says after how many tries which cards are drawn
+ * `write(rand, cards, words)` writes a whole song, a `Held` (`new Held(rand, cards, words)`; one that is to be softer or louder than others where it is loudest says so: `peak: [-13, -8]`, LUFS; and a long one that has few commits on purpose says how many at least: `few: 11`); `judge(song)` says `{ y }`, how good it is (0 to 1), or `{ y: null, why, soft }`. Where what was dealt comes to no song, `redraw` says after how many tries which cards are drawn
  * anew: `[[10, ["open", "ends"]], [30, ["lead"]]]`. So whatever a song may fail by has to be in one of them.
  */
 export function endless({ genre, packs, counts = {}, write, judge, redraw = [], plain = PLAIN, named = NAMED }) {
@@ -47,7 +47,7 @@ export function endless({ genre, packs, counts = {}, write, judge, redraw = [], 
       if (!best) throw new Error(`no song for ${n}: ${[...new Set(no)].join(", ")}`);
       // (He says what he has done when it is done. What he is still typing he has not said to its end.)
       const { title, commits, tells } = best.s, says = tells.tell(commits.map((c) => c.what)).map((x, i) => (commits[i].unfinished ? { ...x, why: x.why.slice(0, -4) } : x));
-      return { title, code: commits[0].text, commits: commits.map(({ bars, text, drop, unfinished }, i) => ({ bars, why: says[i].why, ...(i && { text }), ...(drop && { drop }), ...(unfinished && { unfinished }) })), about: { y: best.y, no, peak: best.s.peak ?? null, spare: best.why ?? "", what: commits.map((c) => c.what), said: says.map((x) => x.line), loud: commits.map((c) => c.loud), thread: packs.thread.indexOf(given.thread), cards: best.cards } };
+      return { title, code: commits[0].text, commits: commits.map(({ bars, text, drop, unfinished }, i) => ({ bars, why: says[i].why, ...(i && { text }), ...(drop && { drop }), ...(unfinished && { unfinished }) })), about: { y: best.y, no, peak: best.s.peak ?? null, few: best.s.few ?? null, spare: best.why ?? "", what: commits.map((c) => c.what), said: says.map((x) => x.line), loud: commits.map((c) => c.loud), thread: packs.thread.indexOf(given.thread), cards: best.cards } };
     },
   };
 }
