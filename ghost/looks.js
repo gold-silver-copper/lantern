@@ -27,4 +27,10 @@ export const LOOKS = {
     still: { paper: "#ffd7e4", ink: "#1a1fae", dim: "#8f78bd", tune: "#e4005a", gone: "#c70039", come: "#00745a" },
     hot: { paper: "#1a1fae", ink: "#ffe9f0", dim: "#a3a3f2", tune: "#ff4d92", gone: "#ff8f9f", come: "#7df0c0" },
   },
+  // A stairwell at night; and all the lights on.
+  listen: {
+    weight: 500, loud: 780, slant: "italic", lead: 1.4,
+    still: { paper: "#1f2b33", ink: "#e9e2cf", dim: "#71838c", tune: "#ffc44d", gone: "#ff6f5e", come: "#86d6a4" },
+    hot: { paper: "#ffc44d", ink: "#1f2b33", dim: "#96701c", tune: "#a8182f", gone: "#8c1226", come: "#0f5a3c" },
+  },
 };

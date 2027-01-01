@@ -76,6 +76,20 @@ test("the beats of a bar may change in a song: bars, strokes and rounds go by th
   assert.deepEqual(score.events.filter((e) => e.midi !== undefined).map((e) => [Math.round(beat(e.f)), e.midi % 12]), [[0, 9], [4, 4], [8, 9], [12, 9], [15, 4], [18, 9], [21, 4], [24, 9], [27, 9], [31, 4]]);
 });
 
+test("who plays can be heard by who comes after him: his line, his step at a beat, whether he speaks there; and it is shown who was heard", () => {
+  const text = `const a = organ("flute").play([[5, 1], [rest, 1/2], [[1, 3], 1/2]])\nconst b = organ("flute").play(a.tune.map(([n, x]) => [n && n + 2, x]))\nconst heard = [0, 0.5, 1, 1.5, 2, -0.5].map(t => a.at(t))\nconst says = [0, 0.5, 1, 1.5, 2].map(t => a.speaks(t))\nconst d = drums("tight").kick((n, bar) => a.speaks(4 * bar + n / 4))`;
+  begin();
+  const { names, sites } = run(text);
+  assert.deepEqual([...names.heard], [5, 5, null, 3, 5, 3]);
+  assert.deepEqual([...names.says], [true, false, false, true, true]);
+  assert.equal(names.a.beats, 2);
+  assert.deepEqual(names.a.tune.map((x) => [...x]), [[5, 1], [null, 1 / 2], [3, 1 / 2]]);
+  assert.deepEqual(names.b.tune.map((x) => [...x]), [[7, 1], [null, 1 / 2], [5, 1 / 2]]);
+  assert.deepEqual(names.d.line(1, 1).events.map((e) => Number(e.at)), [0, 1.5, 2, 3.5]);
+  assert.ok(sites.some((s) => s.hears?.some((x) => x.name === "a" && text.slice(x.at, x.end) === "a")));
+  assert.throws(() => run(`const a = drums("tight").kick([0])\nconst b = a.at(0)`), /only who plays notes/);
+});
+
 test("marks change nothing: a program with them gives what it gives without", () => {
   const text = `const ask = (end = 8, up = 0) =>\n  [[5, 3/2], [6, 1/2], [end, 2]].map(([n, b]) => [n + up, b])\nconst twice = line => [...line, ...line]\nconst all = twice(ask(3))\n  .concat(ask(...[10, 2]))\nconst last = all[all.length - 1][0], pick = (n, bar) => { const x = [n, bar]; return x[1] ? n : 0 }\nconst seen = [pick(4, 1), pick(4, 0), last, all.length]`;
   const plain = new Function(`${text}\nreturn { all, seen }`)(), { code } = marked(text), { names } = run(text);

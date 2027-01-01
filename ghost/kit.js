@@ -21,6 +21,10 @@ const SITES = new WeakMap();
 /** What is being called just now, the last first: `{ call | fn, inputs, first, up }`. */
 let within = null;
 const inside = (more, f) => { const node = { ...more, up: within }, was = within; within = node; try { return f(node); } finally { within = was; } };
+/** What a stroke's rule has heard, while it is asked. */
+let ears = null;
+/** That somebody was heard is remembered of who asked: `[voice, what he played]`. */
+function hears(voice, is) { ears?.push([voice, is]); for (let x = within; x; x = x.up) if (x.fn !== undefined) { (x.ears ??= []).push([voice, is]); return; } }
 const under = (mark, node) => { for (let x = mark?.within; x; x = x.up) if (x === node) return true; return false; };
 /** Whether an array is one note, and no line of them and no list of numbers. */
 export const isNote = (x) => Array.isArray(x) && x.length >= 2 && typeof x[1] === "number" && (x[0] === null || typeof x[0] === "number" || Array.isArray(x[0]) && x[0].every((y) => typeof y === "number") || x[0]?.degree !== undefined) && !x.slice(2).some((y) => typeof y === "number");
@@ -41,18 +45,19 @@ const HOOKS = {
 };
 /** A mark as places: what is written (`at`), who asked (`by`), and what each input is (`has`: site, which, value). */
 export function placed(mark) {
-  const at = [], by = [], has = [];
+  const at = [], by = [], has = [], heard = (mark?.ears ?? []).map(([voice, is]) => [mark.site, voice, is]);
   const look = (m) => {
     if (!m) return;
     if (m.of) look(m.of);
     if (m.site !== undefined) at.push(m.part === undefined ? m.site : [m.site, m.part]);
     for (const from of [m.within, m.was]) for (let x = from; x; x = x.up) {
+      for (const [voice, is] of x.ears ?? []) heard.push([x.fn, voice, is]);
       if (x.call !== undefined) { if (!by.includes(x.call)) by.push(x.call); }
       else x.inputs?.forEach((v, i) => { if (["number", "string"].includes(typeof v) && !has.some(([f, k]) => f === x.fn && k === i)) has.push([x.fn, i, v]); });
     }
   };
   look(mark);
-  return { at, by, has };
+  return { at, by, has, heard };
 }
 
 // ---- Notes ----
@@ -115,7 +120,7 @@ function strokes(what, how, from, bars, meter) {
   for (const x of how) {
     if (typeof x === "function") {
       const mark = { ...SITES.get(x), step: 4 };
-      for (let i = 0; i < steps * bars; i++) events.push(...struck(what, x(i % steps, from + Math.floor(i / steps)), i / 4, mark));
+      for (let i = 0; i < steps * bars; i++) { const own = (ears = []), is = x(i % steps, from + Math.floor(i / steps)); ears = null; events.push(...struck(what, is, i / 4, own.length ? { ...mark, ears: own } : mark)); }
     } else {
       const list = typeof x === "number" ? [x] : x;
       if (!Array.isArray(list) || !list.every((y) => Number.isInteger(y) && y >= 0)) fail(`.${what} wants a function of the step, step => step % 4 === 0, or a list of steps`);
@@ -148,7 +153,7 @@ function piece(reel, x, mark) {
 }
 function cutUp(reel, all) {
   return join(...all.map((x) => {
-    if (typeof x === "function") { const mark = { ...SITES.get(x), step: 2 }, many = 2 * meter; return join(...Array.from({ length: many * ROUND }, (_, i) => piece(reel, x(i % many, Math.floor(i / many)), mark))); }
+    if (typeof x === "function") { const mark = { ...SITES.get(x), step: 2 }, many = 2 * meter; return join(...Array.from({ length: many * ROUND }, (_, i) => { const own = (ears = []), is = x(i % many, Math.floor(i / many)); ears = null; return piece(reel, is, own.length ? { ...mark, ears: own } : mark); })); }
     const list = Array.isArray(x) ? x : [x];
     return join(...list.map((y, k) => piece(reel, y, ofList(list, y, k))));
   }));
@@ -178,6 +183,25 @@ export class Voice {
     if (this.who !== "drums") fail("only drums are recorded");
     return new Voice("drums", this.args, tape(this.line(0, 2), this.args[0], { bpm: at, ...how }));
   }
+  // ---- What others may hear of him ----
+  /** His notes as `{ from, to, is, src }`, in beats of his line; of a chord its highest. */
+  get heard() {
+    if (!this.notes || this.reel) fail("only who plays notes can be listened to, and only once he plays");
+    if (this.known?.notes !== this.notes) this.known = { notes: this.notes, all: this.notes.events.map((e) => ({ from: Number(e.at), to: Number(e.at.plus(e.dur)), is: e.chord ? Math.max(...e.chord) : e.degree, src: e.src })).sort((a, b) => a.from - b.from) };
+    return this.known.all;
+  }
+  /** How many beats his line is long. */
+  get beats() { this.heard; return Number(this.notes.len); }
+  /** His line as it is written, `[[1, 1/2], [null, 1], ...]`: to be mapped, turned and answered as any other. */
+  get tune() {
+    const out = []; let at = 0;
+    for (const { from, to, is, src } of [...this.heard, { from: this.beats, to: this.beats }]) { if (from > at + 1e-9) out.push([null, from - at]); if (to > from && from >= at - 1e-9) { const note = [is, to - from]; if (src) MARKS.set(note, sounds[src.from]); out.push(note); } at = Math.max(at, to); }
+    return out;
+  }
+  /** The step that he has at a beat, round and round; `null` where he is silent. */
+  at(beat) { const t = ((beat % this.beats) + this.beats) % this.beats, is = this.heard.findLast((e) => e.from <= t + 1e-6 && e.to > t + 1e-6)?.is ?? null; hears(this, is); return is; }
+  /** Whether a note of his begins there. */
+  speaks(beat) { const t = ((beat % this.beats) + this.beats) % this.beats; this.at(beat); return this.heard.some((e) => Math.abs(e.from - t) < 1e-6); }
   /** What he plays: `from` is the bar it is, counted from where all began anew, for who strikes by the bar. */
   line(from, bars) {
     if (!this.drums.length) return this.notes;

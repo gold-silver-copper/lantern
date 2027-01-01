@@ -61,7 +61,8 @@ test("the same seed is the same song, and another is another", async () => {
     assert.deepEqual(view(a), view(b));
     const once = await of(g, 5);
     assert.deepEqual(view(perform(once)), view(perform(once)), `${g} is the same song when it is told again`);
-    assert.notDeepEqual(view(a).notes, view(c).notes);
+    // (A genre of one song has no other.)
+    const { many, endless } = await genre(g); if (many > 1 || endless) assert.notDeepEqual(view(a).notes, view(c).notes);
     const made = await of(g, 5);
     const middle = a.sections[a.sections.length >> 1].f, [x, y] = [played(made, 3, middle), played(made, 3, middle)];
     // (Counted, not compared whole: to print how two long sounds differ takes all the memory there is.)

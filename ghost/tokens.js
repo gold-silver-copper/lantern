@@ -79,9 +79,12 @@ export function marked(text, silent = new Set()) {
       const p = all[k - 1];
       if (all[k].kind === "word" && (first === last || p.is === "(" || p.is === ",")) inputs.push({ name: all[k].is, k });
     }
+    // (Whom it listens to: `her.at(…)`.)
+    const hears = [];
+    for (let k = i + 1; k + 3 <= end; k++) if (all[k].kind === "word" && is(k + 1, ".") && (is(k + 2, "at") || is(k + 2, "speaks")) && is(k + 3, "(") && !hears.some((x) => x.name === all[k].is)) hears.push({ name: all[k].is, at: all[k].at, end: all[k].end });
     const block = is(i + 1, "{");
     for (const x of inputs) { let use = x.k; for (let k = i + 1; k <= end; k++) if (all[k].kind === "word" && all[k].is === x.name && !is(k - 1, ".")) { use = k; break; } Object.assign(x, { at: all[use].at, end: all[use].end }); delete x.k; }
-    const id = site("function", first, end, { inputs, body: all[i + 1].at }), names = `[${inputs.map((x) => x.name).join(", ")}]`;
+    const id = site("function", first, end, { inputs, hears, body: all[i + 1].at }), names = `[${inputs.map((x) => x.name).join(", ")}]`;
     wrap(first, end, `$f(${id}, `, ")");
     if (block) put.push({ pos: all[i + 1].end, end: Infinity, open: false, is: ` $v(${names});`, n: put.length });
     else { const at = all[i + 1].at; put.push({ pos: at, end: all[end].end + 0.5, open: true, is: `$v(${names}, () => `, n: put.length }, { pos: all[end].end, end: at - 0.5, open: false, is: ")", n: put.length }); }
