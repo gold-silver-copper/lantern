@@ -119,9 +119,10 @@ function goesTo(r, from, to) {
 // ---- Who there is ----
 
 /** Each: how he is asked for, his octave, from where to where he is good (midi), how he is meant; and how loud he stands, what else he is told, and a row behind him. */
+// (Each of them is alone where it is quiet: there he stands at -14 to -20 LUFS, well under a blow. A harp rings on, through holes too, and needs less than it seems to.)
 const LIGHT = [
-  ["bell", '"glass"', 5, 60, 98, "", { level: -2 }], ["musicbox", "", 5, 67, 101, "", { level: -1 }], ["lead", "", 5, 60, 92, "", { level: -1.5, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 55, 88, "", { level: -2.5 }], ["pluck", "", 5, 60, 98, "", { level: 1.5 }],
-  ["harp", "", 5, 60, 98, "", { level: 7, row: "  .bright(1)" }], ["kanun", "", 5, 64, 94, "", { level: 7, row: "  .bright(0.9)" }], ["koto", "", 5, 60, 90, "", { level: 5, row: "  .bright(0.9)" }], ["harpsichord", "", 5, 57, 86, "", { level: -1 }], ["glockenspiel", "", 5, 72, 101, "", { level: -1.5 }], ["clavinet", "", 5, 55, 86, "", { level: -0.5 }],
+  ["bell", '"glass"', 5, 60, 98, "", { level: -2 }], ["musicbox", "", 5, 67, 101, "", { level: -3 }], ["lead", "", 5, 60, 92, "", { level: -1.5, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 55, 88, "", { level: -2.5 }], ["pluck", "", 5, 60, 98, "", { level: 1.5 }],
+  ["harp", "", 5, 60, 98, "", { level: 1, row: "  .bright(1)" }], ["kanun", "", 5, 64, 94, "", { level: 7, row: "  .bright(0.9)" }], ["koto", "", 5, 60, 90, "", { level: 5, row: "  .bright(0.9)" }], ["harpsichord", "", 5, 57, 86, "", { level: -1 }], ["glockenspiel", "", 5, 72, 101, "", { level: -1.5 }], ["clavinet", "", 5, 55, 86, "", { level: -0.5 }],
 ].map((x) => Object.assign(x, { light: true }));
 const SHADE = [
   ["bell", '"dark"', 4, 50, 91, "", { level: -2 }], ["epiano", "", 4, 48, 90, "", { level: -2 }], ["flute", "", 4, 60, 90, "", { level: -5 }], ["marimba", "", 4, 45, 88, "", { level: -2 }], ["oud", "", 3, 43, 76, "", { level: -1, row: "  .bright(0.5)" }], ["nylon", "", 4, 45, 84, "", { level: -2 }],
