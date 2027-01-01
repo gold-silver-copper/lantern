@@ -106,15 +106,37 @@ export class Host {
   }
 
   /** A song in a worker of its own: `on` hears what it says until it is closed. */
-  run(name, code, seed, on) {
+  run(name, code, seed, on, guest = null) {
     const id = this.next++, { port1: port, port2 } = new MessageChannel();
-    port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed }, "*", [port2]);
+    let plays = port;
+    port.onmessage = ({ data }) => {
+      // (What stands round somebody's own song is written there, and played by who has the song.)
+      if (data?.plain && guest) { const { port1, port2 } = new MessageChannel(), { plain, ...more } = data; plays = port1; port1.onmessage = ({ data }) => { if (data) on(data); }; this.player.postMessage({ does: "open", id, score: plain, ...guest }, [port2]); on({ ...more, plain }); } else if (data) on(data);
+    };
+    this.sandbox.postMessage({ id, name, code, seed, plain: !!guest }, "*", [port2]);
     return {
       id,
-      begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
-      close: () => { port.onmessage = null; port.close(); this.sandbox.postMessage({ close: id }, "*"); },
+      begin: (begin, sound, trace, before) => plays.postMessage({ begin, trace, before }, [sound]),
+      close: () => { port.onmessage = plays.onmessage = null; port.close(); plays.close(); this.sandbox.postMessage({ close: id }, "*"); if (guest) this.player?.postMessage({ does: "close", id }); },
     };
+  }
+
+  // ---- Somebody's own song ----
+  /** A song for who plays round it: `tape` as ear/guest.js gives it. It is his from here on. */
+  lend(id, tape) {
+    this.player ??= Object.assign(new Worker(new URL("engine/guest.js", HOME), { type: "module" }), { onerror: (e) => { e.preventDefault(); this.told({ fault: e.message || "who plays your song did not start" }); } });
+    this.player.postMessage({ does: "song", id, tape }, [...new Set(["a", "v", "d"].flatMap((side) => tape[side].map((x) => x.buffer)))].filter((x) => x instanceof ArrayBuffer));
+  }
+  forget(id) { this.player?.postMessage({ does: "forget", id }); }
+  /** What is heard now, as a file, from its first bar: `tell` hears how far it is. */
+  save(tell = () => {}) {
+    const { plain, guest } = this.now ?? {};
+    if (!plain) return Promise.reject(new Error("there is nothing of yours to save"));
+    return new Promise((done, no) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = ({ data }) => { if (data.part !== undefined) tell(number(data.part, 0, 1)); else { port1.close(); if (data.file) done(data.file); else no(new Error(text(data.fault, 500))); } };
+      this.player.postMessage({ does: "save", score: plain, ...guest }, [port2]);
+    });
   }
 
   /** What a page is told of a song, without a sound of it. */
@@ -128,11 +150,11 @@ export class Host {
     } finally { clearTimeout(timer); song?.close(); }
   }
 
-  /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard. */
-  open(name, code, seed, { keep = false, bar = 0 } = {}) {
+  /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard. `guest` is whose song it stands round, `{ song, want, key }`: the number it was lent by, how loud it is to be, and a name for the remix. */
+  open(name, code, seed, { keep = false, bar = 0, guest = null } = {}) {
     if (this.coming) this.close(this.coming);
-    const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, watch: new Watch() };
-    v.song = this.run(name, code, seed, (m) => this.heard(v, m));
+    const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, plain: null, guest, watch: new Watch() };
+    v.song = this.run(name, code, seed, (m) => this.heard(v, m), guest);
     this.coming = v;
     v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"));
     return v;
@@ -156,7 +178,7 @@ export class Host {
     if (m.alive) { v.watch.word(); if (v === this.now) this.spoke = this.status.time; }
     else if (m.fault !== undefined) this.failed(v, text(m.fault, 500), Number.isInteger(m.line) ? m.line : null);
     else if (m.score) {
-      try { v.score = checked(m.score); } catch (e) { this.failed(v, e.message); return; }
+      try { v.score = checked(m.score); v.plain = m.plain ?? null; } catch (e) { this.failed(v, e.message); return; }
       v.watch.rest();
       this.begin(v);
     } else if (m.trace) {

@@ -15,6 +15,19 @@ in one line and the music goes on. `git commit -m` is yours too (Ctrl+Enter). Es
 stands in the address: whoever you send that to hears it. Space plays,
 the arrows go from commit to commit, `n` is another song, and the browser's way back leads to the one before.
 
+## Your own song
+
+Drop an MP3 or a WAV on the page, or press `o`: it is taken apart, listened to, and remixed in the genre you are in. `next` is another remix of it, another genre takes it along, `s`
+saves a WAV. It never leaves your device. The remix is a program like any other, and she who was dropped is a player in it:
+
+    const part = song.hook(0, 4)                 // four bars of her hook
+    const her = song.voice.play(part)
+    const him = sub808().play(knows())           // who lives hears her: her.at(), her.speaks(), her.tune
+
+`song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are her chords and `song.words(part)`
+the eighths on which she begins a word. At a tempo of her own, times `2 ** (semitones / 12)`, the tape runs as it was sung, only faster, and her key goes along.
+What takes her voice from the band is a net of 23 MB (`models/`, SCNet by Tong and others, MIT, in ONNX Runtime Web, `vendor/ort`, MIT), fetched when the first song is dropped; who does not want to wait has it guessed at.
+
 ## A song
 
 What is on the screen is what runs:

@@ -8,7 +8,8 @@ import { Renderer } from "../engine/render.js";
 import { prepared } from "../ear/guest.js";
 import { plain, staged, told } from "../ghost/song.js";
 import { perform, write } from "../music/song.js";
-import { desked, remix } from "../remix.js";
+import { desked } from "../ghost/guest/remixes.js";
+import { remix } from "../remix.js";
 import { known, looks, pace, sound, unlike } from "./judge.js";
 
 const [folder, what, genres = "trap,witch-house,dubstep,black-metal,breakcore", seeds = "1", nonet] = process.argv.slice(2), RATE = 48000, at = (file) => import(pathToFileURL(resolve(folder, file))), [genre, n] = what.split(" "), name = `${genre}-${n}`, f = (x, d = 2) => Number(x).toFixed(d);

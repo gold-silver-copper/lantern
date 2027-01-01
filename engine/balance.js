@@ -15,12 +15,14 @@ function measured(l, r, rate) {
   return { clear: inDb(all / Math.max(1, l.length)), bright: inDb(over) - inDb(under) };
 }
 /** `{ trims, top }` for `staged`. `want` is how many dB she is to have over the others. */
-export function balanced(score, tape, want = 0) {
+export function balanced(score, tape, want = 0, on = () => {}) {
   const { rate } = score, loud = score.sections.find((s) => s.heat >= 0.95) ?? score.sections.reduce((a, b) => (b.heat > a.heat ? b : a)), bar = loud.n / loud.bars, n = Math.round(Math.min(BARS * bar, score.sections.filter((s) => s.f >= loud.f && s.heat > 0.7).reduce((a, s) => (s.f <= loud.f + a + 2 ? a + s.n : a), 0) || loud.n));
   const hers = new Set(score.players.flatMap((name, p) => (score.who[name][0] === "guest" ? [p] : [])));
   const played = (of) => {
+    on();
     const own = score.events.filter((e) => of(e.p) && e.f < loud.f + n && e.f + e.n > loud.f), [s, song] = staged({ ...score, events: own }, tape), it = new Renderer(s, { ...song, master: { loud: -20, top: 0 } }, loud.f, null, 0.5), l = new Float32Array(n), r = new Float32Array(n);
-    it.fill(l, r); return measured(l, r, rate);
+    for (let at = 0; at < n; at += rate) { it.fill(l.subarray(at, Math.min(n, at + rate)), r.subarray(at, Math.min(n, at + rate))); on(); }
+    return measured(l, r, rate);
   };
   const her = played((p) => hers.has(p)), others = played((p) => !hers.has(p)), off = clamp(want - (her.clear - others.clear), -FURTHEST, FURTHEST), trim = Math.round(10 * off) / 10;
   // (How bright she is herself, from the tape: a little of every second.)

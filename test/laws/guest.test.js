@@ -6,7 +6,7 @@ import { GENRES } from "../../ghost/guest/genres.js";
 import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
 import { told } from "../../ghost/song.js";
 import { perform, write } from "../../music/song.js";
-import { desked, written } from "../../remix.js";
+import { desked, written } from "../../ghost/guest/remixes.js";
 import { genre } from "../songs.js";
 import { made } from "../guests.js";
 
