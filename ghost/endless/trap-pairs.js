@@ -75,7 +75,7 @@ export function came({ her, him }, deep, from, to) {
 }
 
 /** A song of two who live: no text is cut shorter here, for each of them needs the other's. */
-class Pair extends Held {
+export class Living extends Held {
   say(what, bars, { drop = false } = {}) {
     const text = this.render(), rows = text.split("\n");
     if (rows.some((r) => r.length > WIDE)) this.slip = `a row of ${Math.max(...rows.map((r) => r.length))}: ${rows.find((r) => r.length > WIDE)}`;
@@ -102,14 +102,14 @@ const LIVES = [
  * One candidate. `of` is what the genre has to give: `hook(rand)`, a tune as `{ motif, fall, calls, y }` with no rest in it, or nothing; `sits(s, who, calls)`, a tune laid over somebody; `hats`, `kit`, `hands`, `pad`, `tail(names)`.
  */
 export function pair(rand, cards, words, { head, way, hook, sits, hats, hands, other, wave, goesTo }) {
-  const s = new Pair(rand, cards, words), answer = cards.pair, slip = (why) => Object.assign(s, { slip: why, seats: [], y: 0 });
+  const s = new Living(rand, cards, words), answer = cards.pair, slip = (why) => Object.assign(s, { slip: why, seats: [], y: 0 });
   Object.assign(s, { head, way, keys: [head.key, ...(other ? [other] : [])] });
   for (const x of ["guess", "deep", "right", "knows", "tells", "tell", "tale", "nods", "memory", "trust", "tick", "all", "left", "long", "caught", "note", "mhm", "yell"]) s.names.add(x);
   const some = (what) => { for (let i = 0; i < 12; i++) { const h = hook(rand.fork(`${what} ${i}`)); if (h) return h; } return null; }, one = some("tale"), two = some("other tale");
   if (!one || !two) return slip("no tale");
   one.motif.name = s.name("motif"); two.motif.name = one.motif.name; for (const h of [one, two]) if (h.fall) h.fall.name = s.name("second");
   s.motif = one.motif;
-  const seats = [one, two].map((h) => { s.motif = h.motif; return sits(s, cards.lead.light ? cards.lead : cards.light, h.calls); }), notes = [one, two].map((h, i) => { s.motif = h.motif; return seats[i].calls.flatMap((c) => s.given(c)); });
+  const seats = [one, two].map((h) => { s.motif = h.motif; return sits(s, cards.lead, h.calls); }), notes = [one, two].map((h, i) => { s.motif = h.motif; return seats[i].calls.flatMap((c) => s.given(c)); });
   if (notes.some((all) => all.some(([d, b]) => d === null || d < (answer.down ?? 1) || d > 13 || b * 16 % 1) || all.length < 8)) return slip("a tale that has holes");
   // (Where he lies: the seven steps from the lowest on that is no lower than 41 Hz in every key.)
   let low = 1; while (Math.min(...s.keys.map((k) => pitch(readKey(k), low - 1, 1))) >= LOWEST) low--; while (Math.min(...s.keys.map((k) => pitch(readKey(k), low, 1))) < LOWEST) low++;
@@ -148,7 +148,7 @@ export function pair(rand, cards, words, { head, way, hook, sits, hats, hands, o
   if (!best) return slip("nothing comes of these two");
 
   // ---- As a text ----
-  const him = s.name("low"), her = s.name("lead"), night = s.name("voice"), beat = s.name("drums"), h = [one, two], tone = cards.lead.light ? cards.lead : cards.light;
+  const him = s.name("low"), her = s.name("lead"), night = s.name("voice"), beat = s.name("drums"), h = [one, two], tone = cards.lead;
   const knows = `// what came the last time, after these few notes?
 const guess = (all, n) => {
   const i = all.findLastIndex((_, i) => n && i >= n
