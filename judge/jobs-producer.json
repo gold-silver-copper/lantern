@@ -1,0 +1,10 @@
+[
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-producer 2695df8 && node judge/run.js /tmp/one-producer /tmp/lantern /tmp/amenable pop 2 # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-producer 2695df8 && node judge/run.js /tmp/one-producer /tmp/lantern /tmp/amenable rap 2 # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-producer 2695df8 && node judge/run.js /tmp/one-producer /tmp/lantern /tmp/amenable three 2 # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-producer 2695df8 && node judge/run.js /tmp/one-producer /tmp/lantern /tmp/amenable band 2 # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-producer 2695df8 && node judge/run.js /tmp/one-producer /tmp/lantern /tmp/amenable drift 2 # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-producer 2695df8 && node judge/run.js /tmp/one-producer /tmp/lantern /tmp/amenable slow 2 # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-producer 2695df8 && node judge/run.js /tmp/one-producer /tmp/lantern /tmp/amenable choir 2 # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-producer 2695df8 && node judge/run.js /tmp/one-producer /tmp/lantern /tmp/amenable heavy 2 # ffmpeg"
+]
