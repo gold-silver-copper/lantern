@@ -24,6 +24,7 @@ const HELPERS = {
 };
 
 /**
+ * (`head.says`, if there is any, is how its bpm is written: `140 * 3/2`.)
  * `head` is `{ bpm, key, meter, room: [seconds, dark], echo: [beats, again] }`, `motif` what `motif()` of tune.js gives, `way` the roots of its chords. A voice is
  * `{ id, name, make, calls | rows(s), … }`: `make` what makes him (`piano({ octave: 4 })`), and what he plays is either `calls` of a motif or the rows that `rows` gives. He may have `fn(s)`, a
  * function that stands before him; `tail`, rows behind him; `place: "after"`, if he stands at the end; `way` if he reads that list; `needs`, helpers he asks for by name; `loud` and `dim`,
@@ -83,7 +84,7 @@ export class Held {
     const { head } = this, live = this.voices.filter((v) => v.is !== "gone"), group = [], motifs = new Set(), helpers = new Set(live.flatMap((v) => v.needs ?? []));
     const look = (c) => { if (c.wrap) { helpers.add(c.wrap); look(c.of); } else if (!c.rest) motifs.add(c.m ?? this.motif); };
     for (const v of live) v.calls?.forEach(look);
-    group.push([`// ${this.title}`, `const bpm = ${head.bpm}`, `const key = "${head.key}"`, ...(head.meter !== 4 ? [`const meter = ${head.meter}`] : []), `const heat = ${dec(this.heat)}`, ...(head.room ? [`const hall = room({ seconds: ${head.room[0]}, dark: ${head.room[1]} })`] : []), ...(head.echo ? [`const delay = echo({ beats: ${num(head.echo[0])}, again: ${head.echo[1]} })`] : [])].join("\n"));
+    group.push([`// ${this.title}`, `const bpm = ${head.says ?? head.bpm}`, `const key = "${head.key}"`, ...(head.meter !== 4 ? [`const meter = ${head.meter}`] : []), `const heat = ${dec(this.heat)}`, ...(head.room ? [`const hall = room({ seconds: ${head.room[0]}, dark: ${head.room[1]} })`] : []), ...(head.echo ? [`const delay = echo({ beats: ${num(head.echo[0])}, again: ${head.echo[1]} })`] : [])].join("\n"));
     const made = [...Object.entries(this.numbers).map(([name, x]) => `const ${name} = ${num(x)}`), ...(live.some((v) => v.way) ? [`const way = [${this.way.join(", ")}]`] : []), ...[...motifs].map((m) => m.rows(m.name, m)), ...Object.entries(this.helpers).filter(([name, { code }]) => code && helpers.has(name)).map(([, { code }]) => code)];
     if (made.length) group.push(made.join("\n"));
     const maker = (v) => { const row = `const ${v.name} = ${v.make}`; if (row.length <= WIDE) return row; const at = row.includes(", {") ? row.indexOf(", {") : row.lastIndexOf(", ", WIDE - 1); return `${row.slice(0, at + 1)}\n  ${row.slice(at + 2)}`; };

@@ -24,6 +24,8 @@ const inside = (more, f) => { const node = { ...more, up: within }, was = within
 const under = (mark, node) => { for (let x = mark?.within; x; x = x.up) if (x === node) return true; return false; };
 /** Whether an array is one note, and no line of them and no list of numbers. */
 export const isNote = (x) => Array.isArray(x) && x.length >= 2 && typeof x[1] === "number" && (x[0] === null || typeof x[0] === "number" || Array.isArray(x[0]) && x[0].every((y) => typeof y === "number") || x[0]?.degree !== undefined) && !x.slice(2).some((y) => typeof y === "number");
+/** Whether it is one stroke of a drummer who lives: `[{ kick: true }, 1/4]`. */
+const isStroke = (x) => Array.isArray(x) && typeof x[1] === "number" && !!x[0] && typeof x[0] === "object" && !Array.isArray(x[0]);
 /** What a call has given: that it was asked for here is remembered of each note in it. */
 function given(x, node) {
   if (typeof x?.next === "function") SITES.set(x, { site: node.call });
@@ -335,7 +337,7 @@ export const KIT = {
     const site = within?.call;
     if (notes === undefined) { sights.push({ site, fn: SITES.get(what)?.site, what }); return what; }
     const one = (note) => { const copy = Array.isArray(note) ? [...note] : typeof note === "number" ? slice(note) : { ...note }; MARKS.set(copy, { ...MARKS.get(note), show: [site, String(value(what))] }); return copy; };
-    return isNote(notes) || !Array.isArray(notes) ? one(notes) : notes.map(one);
+    return isNote(notes) || isStroke(notes) || !Array.isArray(notes) ? one(notes) : notes.map(one);
   },
   /** So many strokes in the time of one. */
   roll: (times, vel = 0.75) => ({ [ROLL]: true, times, vel }),
