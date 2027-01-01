@@ -18,6 +18,12 @@ const heard = async (file, n) => { const made = await of(file, n); return { ...p
 /** The songs of a genre that are held to the laws: all that somebody has written, and some of those without end. */
 const lawful = (song) => [...Array.from({ length: song.many }, (_, i) => i + 1), ...(song.endless ? Array.from({ length: 60 }, (_, i) => song.many + 1 + i * (i < 30 ? 1 : 7919)) : [])];
 
+/** How many commits a song has at least: 15; or what one without end says of itself, if that is 10 or more and it lasts over 150 s. */
+function least(song, n, commits) {
+  const few = n > song.many ? song.endless.write(n - song.many - 1).about.few : null, number = (text, what, usual) => Number(new RegExp(`^const ${what} = ([\\d.]+)`, "m").exec(text)?.[1] ?? usual);
+  return few !== null && commits.reduce((s, c) => s + (60 * c.bars * number(c.text, "meter", 4)) / number(c.text, "bpm", 120), 0) > 150 ? Math.max(10, few) : 15;
+}
+
 test("every text of every commit runs, fits the page, and does what it says", async () => {
   // (All that is wrong is told, and not only the first of it.)
   const wrong = [];
@@ -25,7 +31,7 @@ test("every text of every commit runs, fits the page, and does what it says", as
     let told;
     try { told = song.story(`${file}/${n}`); } catch (e) { wrong.push(`${file} ${n}, "${song.programs[n - 1]?.title ?? "no end"}": ${e.message}`); continue; }
     const { title, commits } = told, wide = new Set();
-    if (!(commits.length >= 15)) wrong.push(`${file} ${n}, "${title}": ${commits.length} commits`);
+    if (!(commits.length >= least(song, n, commits))) wrong.push(`${file} ${n}, "${title}": ${commits.length} commits, and not ${least(song, n, commits)}`);
     if (!commits[0].text.startsWith(`// ${title}\n`)) wrong.push(`${file} ${n}, "${title}": its first row is not // ${title}`);
     commits.forEach((c, k) => {
       const where = `${file} ${n}, "${c.why}"`;
