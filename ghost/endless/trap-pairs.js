@@ -22,15 +22,15 @@ export const ANSWERS = [
   { name: "turns", row: "const tell = (n, d, b) =>\n  [[n % 2 < 1 ? d : 14 - d, b]]", of: (n, d, b) => [[n % 2 < 1 ? d : 14 - d, b]] },
 ];
 
-/** The most notes back that he remembers. */
-const KEEPS = 6;
+/** The most notes that he puts together, and how many of hers he goes by: each of them costs, for a page has to know of every one where it came from. */
+const KEEPS = 6, RECALLS = 99;
 /**
  * The two played out. `parts` are commits, `{ bars, notes, memory, trust, his }`: what she tells (`notes`, no rests), how many notes back he remembers, how often she lets herself be caught, and whether he is there.
  * Gives `{ her, him }`, each `{ from, to, is }` in beats; of her the steps, of him what `deep` makes of them.
  */
 export function play(parts, answer, deep) {
   const her = [], him = [], said = [], mind = new Map(), strikes = new Map(), known = new Map(), past = new Float64Array(9);
-  let start = 0, ahers = 0, ahis = 0, caught = 0, queue = [], tale = [], last = null, was = false, seen = 0;
+  let start = 0, ahers = 0, ahis = 0, caught = 0, queue = [], tale = [], last = null, was = false, seen = 0, played = 0, first = 0;
   for (const { bars, notes, memory, trust, his } of parts) {
     const end = start + 4 * bars;
     if (his && !was) ahis = start;
@@ -42,14 +42,15 @@ export function play(parts, answer, deep) {
       if (his_ && (!hers || ahis <= ahers)) {
         while (seen < said.length && said[seen].from < ahis) {
           const own = said[seen++];
-          for (let n = 1; n <= KEEPS && n < seen; n++) mind.set(past[n], own);
+          for (let n = 1; n <= KEEPS && n < seen; n++) mind.set(past[n], seen - 1);
           // (His last one, two, three … notes, each row of them one number.)
           for (let n = KEEPS; n > 0; n--) past[n] = n === 1 ? own.id + 1 : n <= seen ? past[n - 1] * 64 + own.id + 1 : 0;
         }
+        while (said[first] && said[first].at < played - RECALLS) first++;
         const now = said[seen - 1], left = now ? now.from + now.b - ahis : 0;
         let to = null, long = 1 / 4;
         if (left > 0) { to = now.d; long = left; }
-        else for (let n = Math.min(memory, seen); n > 0; n--) { const own = mind.get(past[n]); if (own) { to = own.d; long = own.b; break; } }
+        else for (let n = Math.min(memory, seen); n > 0; n--) { const k = mind.get(past[n]); if (k !== undefined && k - n >= first) { to = said[k].d; long = said[k].b; break; } }
         if (to !== null) { him.push({ from: ahis, to: ahis + long, is: deep(to) }); strikes.set(ahis, deep(to)); }
         ahis += long;
       } else {
@@ -57,8 +58,8 @@ export function play(parts, answer, deep) {
         while (!queue.length) { if (!tale.length) tale = [...notes]; queue = answer.of(caught / trust, ...tale.shift()); }
         const [d, b] = queue.shift();
         last = { from: ahers, d };
-        if (d !== null) { her.push({ from: ahers, to: ahers + b, is: d }); const name = 1024 * d + b; if (!known.has(name)) known.set(name, known.size); said.push({ from: ahers, d, b, id: known.get(name) }); }
-        ahers += b;
+        if (d !== null) { her.push({ from: ahers, to: ahers + b, is: d }); const name = 1024 * d + b; if (!known.has(name)) known.set(name, known.size); said.push({ from: ahers, d, b, id: known.get(name), at: played }); }
+        played++; ahers += b;
       }
     }
     start = end;
@@ -144,7 +145,7 @@ export function pair(rand, cards, words, { head, way, hook, sits, hats, hands, o
   let found = 0, asked = 0;
   const tries = rand.fork("numbers").shuffle([2, 3, 4, 5, 6].flatMap((m) => [2, 3, 4, 5].map((t) => [m, t])));
   for (const [m, t] of tries) {
-    if (found === 2 || ++asked > 9) break;
+    if (found || ++asked > 7) break;
     const all = lay(m, t), it = ran(all), starts = []; let at = 0;
     for (const c of all) { c.at = at; at += c.bars; if (c.scene === "blow") starts.push(at - c.bars); }
     const is = shape.map((x, i) => came(it, deep, starts[i], starts[i] + long[i])), good = shape.every((x, i) => { const { steps: had, often, unlike, all } = is[i]; return often >= 2 && often <= 8 && (x.as === "life" ? had >= 0.45 && had <= 0.9 && unlike >= 0.4 * long[i] : x.as === "round" ? had >= 0.3 && had < 0.95 && unlike <= 0.75 * long[i] : all <= Math.min(5, long[i] - 4)); });
@@ -156,15 +157,17 @@ export function pair(rand, cards, words, { head, way, hook, sits, hats, hands, o
   const him = s.name("low"), her = s.name("lead"), night = s.name("voice"), beat = s.name("drums"), h = [one, two], tone = cards.lead;
   const knows = () => `const memory = ${s.life.memory}, trust = ${s.life.trust}
 const guess = (all, n) => {
+  const end = all.slice(-n).map(String)
   const i = all.findLastIndex((_, i) => n && i >= n
-    && \`\${all.slice(i - n, i)}\` == \`\${all.slice(-n)}\`)
+    && end.every((x, k) => x == all[i - n + k]))
   return n && i < 0 ? guess(all, n - 1) : all[i] }
 const deep = d => d && (d + ${by}) % 7 ${low < 0 ? "-" : "+"} ${Math.abs(low)}
 const right = t => ${him}.speaks(t)
   && ${him}.at(t) === deep(${her}.at(t))
 function* knows() {
   for (;;) {
-    const all = ${her}.tune.filter(([d]) => d)
+    const said = ${her}.tune.slice(-${RECALLS})
+    const all = said.filter(([d]) => d)
     const [d, b] = all.at(-1) ?? []
     const left = b - ${her}.since()
     const [to, long] = left > 0 ? [d, left]

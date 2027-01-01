@@ -74,10 +74,13 @@ function hook(rand, way, few) {
   return { motif: m, calls: asked((i, last) => ({ args: [last ? home : i ? near(rand, root(i), base) : first] })) };
 }
 /** The one of many that is sung best over its chords: what it has in common with itself counts as well as where it lands. */
-function sings(rand, way, few) {
+function sings(rand, way, few, single = false) {
   let best = null;
   for (let i = 0; i < 40; i++) {
-    const h = hook(rand, way, few), all = h.calls.flatMap((c) => (c.m ?? h.motif).notes(...c.args)), own = all.filter(([d]) => d !== null).map(([d]) => d), many = new Set(own).size;
+    const h = hook(rand, way, few);
+    // (Who cannot use a second half, or a rest before the first note, need not have it judged.)
+    if (single && h.fall || h.motif.kept[0].rest || h.fall?.kept[0].rest) continue;
+    const all = h.calls.flatMap((c) => (c.m ?? h.motif).notes(...c.args)), own = all.filter(([d]) => d !== null).map(([d]) => d), many = new Set(own).size;
     if (own.length < 4 || Math.min(...own) < 1 || Math.max(...own) > 13) continue;
     const y = Math.min(1, sung(all, way, 4) + (many >= 3 && many <= 6 ? 0.12 : -0.1) + 0.05 * rand());
     if (!best || y > best.y) best = { ...h, y };
@@ -140,8 +143,18 @@ const PACES = [142, 136, 150, 139, 146, 132, 144, 154], TONES = ["c", "c#", "d",
 
 /** The ways in which a song is made here: each is given the same things, and makes something else of them. */
 const KINDS = { pair, finds, clocks, house };
-/** One candidate. */
+/** So many good ones of a number are enough to choose from: each of them is a whole song, written out. */
+const ENOUGH = 3;
+let good = 0;
+/** One candidate, or a word that there are enough. */
 function write(rand, cards, words) {
+  if (rand.seed.endsWith("/0")) good = 0;
+  if (good >= ENOUGH) return { slip: "enough" };
+  const s = made(rand, cards, words);
+  if (judge(s).y !== null) good++;
+  return s;
+}
+function made(rand, cards, words) {
   const [mode, ways] = cards.mode, up = rand.pick(0, 0, 1, 2, 2, 3), tone = rand.int(0, 11 - up), way = rand.pick(ways), key = (by) => `${TONES[tone + by]} ${mode}`;
   // (Up, but not over the c, where the octaves are counted: all would fall by an octave there, and the bass that is right for one key lies too high in the other.)
   // (A tale has no rest in it: who listens would not know how long she is silent. It is held instead.)
@@ -149,7 +162,7 @@ function write(rand, cards, words) {
   return KINDS[cards.kind](rand, cards, words, {
     way, other: up ? key(up) : null, keys: [key(0), ...(up ? [key(up)] : [])], hats: cards.hats.of(rand.fork("hats")), hands: weighed(rand, HANDS), sits, wave, goesTo,
     head: { bpm: cards.pace + rand.int(-3, 3), key: key(0), meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 1), dec(rand.int(32, 48) / 100)] },
-    hook: (rand, single) => { const h = sings(rand, way, false); if (!h || single && h.fall) return null; const all = new Map(), other = (m) => { if (!all.has(m)) all.set(m, held(m)); return all.get(m); }; if ([h.motif, h.fall].some((m) => m?.kept[0].rest)) return null; return { ...h, motif: other(h.motif), fall: h.fall && other(h.fall), calls: h.calls.map((c) => (c.m ? { ...c, m: other(c.m) } : c)) }; },
+    hook: (rand, single) => { const h = sings(rand, way, false, single); if (!h) return null; const all = new Map(), other = (m) => { if (!all.has(m)) all.set(m, held(m)); return all.get(m); }; return { ...h, motif: other(h.motif), fall: h.fall && other(h.fall), calls: h.calls.map((c) => (c.m ? { ...c, m: other(c.m) } : c)) }; },
   });
 }
 
