@@ -2,12 +2,12 @@
 import { Fft, hann } from "./fft.js";
 
 export const RATE = 48000;
-/** Looks at a sound: 20 a second, each the peaks of 130 to 4400 Hz in quarter tones; and its strokes: 100 a second, what begins in 16 bands. */
-const N = 8192, HOP = 2400, FPS = RATE / HOP, LOW = 130.81, TONES = 122, SN = 2048, SHOP = 480, SPS = RATE / SHOP, BANDS = 16;
+/** Looks at a sound: 20 a second, each the peaks of 130 to 4400 Hz in eighths of a tone (a tape that is sped lies between the keys); and its strokes: 100 a second, what begins in 16 bands. */
+const N = 8192, HOP = 2400, FPS = RATE / HOP, LOW = 130.81, FINE = 4, TONES = 61 * FINE, SN = 2048, SHOP = 480, SPS = RATE / SHOP, BANDS = 16;
 export const db = (x) => 20 * Math.log10(Math.max(x, 1e-9)), mean = (x) => { let s = 0; for (const y of x) s += y; return s / Math.max(1, x.length); }, at = (x, q) => [...x].sort((a, b) => a - b)[Math.floor(q * (x.length - 1))] ?? 0, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 export function looks({ l, r }) {
-  const fft = new Fft(N), win = hann(N), many = Math.max(0, Math.floor((l.length - N) / HOP)), tones = new Float32Array(TONES * many), chroma = new Float32Array(12 * many), bass = new Float32Array(12 * many), re = new Float64Array(N), im = new Float64Array(N), size = new Float32Array(N / 2);
+  const fft = new Fft(N), win = hann(N), many = Math.max(0, Math.floor((l.length - N) / HOP)), tones = new Float32Array(TONES * many), chroma = Array.from({ length: FINE }, () => new Float32Array(12 * many)), bass = Array.from({ length: FINE }, () => new Float32Array(12 * many)), re = new Float64Array(N), im = new Float64Array(N), size = new Float32Array(N / 2);
   for (let t = 0; t < many; t++) {
     for (let i = 0; i < N; i++) { re[i] = 0.5 * (l[t * HOP + i] + r[t * HOP + i]) * win[i]; im[i] = 0; }
     fft.run(re, im);
@@ -16,9 +16,11 @@ export function looks({ l, r }) {
       // (A peak against its neighbours: a drum has none, a note has.)
       if (!(size[i] > size[i - 1] && size[i] >= size[i + 1])) continue;
       const off = (size[i - 1] - size[i + 1]) / (2 * (size[i - 1] - 2 * size[i] + size[i + 1]) || 1), f = ((i + off) * RATE) / N, near = i > 20 ? (size[i - 4] + size[i - 3] + size[i + 3] + size[i + 4]) / 4 : (size[i - 2] + size[i + 2]) / 2, much = Math.max(0, size[i] - near);
-      if (f > 36 && f < 140) bass[12 * t + ((Math.round(69 + 12 * Math.log2(f / 440)) % 12) + 12) % 12] += much;
-      const k = Math.round(24 * Math.log2(f / LOW)); if (k < 0 || k >= TONES) continue;
-      tones[TONES * t + k] += much; if (f < 2100) chroma[12 * t + ((Math.round(69 + 12 * Math.log2(f / 440)) % 12) + 12) % 12] += much;
+      // (Twelve notes, as they are if all of it lies so many quarters of a semitone too high.)
+      const midi = 69 + 12 * Math.log2(f / 440), pc = (o) => ((Math.round(midi - o / FINE) % 12) + 12) % 12;
+      if (f > 36 && f < 140) for (let o = 0; o < FINE; o++) bass[o][12 * t + pc(o)] += much;
+      const k = Math.round(12 * FINE * Math.log2(f / LOW)); if (k < 1 || k >= TONES - 1) continue;
+      tones[TONES * t + k] += much; tones[TONES * t + k - 1] += much / 2; tones[TONES * t + k + 1] += much / 2; if (f < 2100) for (let o = 0; o < FINE; o++) chroma[o][12 * t + pc(o)] += much;
     }
   }
   const fits = new Fft(SN), wins = hann(SN), count = Math.max(0, Math.floor((l.length - SN) / SHOP)), begun = new Float32Array(BANDS * count), last = new Float32Array(BANDS), levels = new Float64Array(BANDS), edge = Array.from({ length: BANDS + 1 }, (_, b) => Math.round((40 * (14000 / 40) ** (b / BANDS) * SN) / RATE)), a = new Float64Array(SN), b_ = new Float64Array(SN);
@@ -37,33 +39,33 @@ const LONG = 80, STEP = 20, PARTS = 8;
 /** How fast a piece of her may go, against how she sang it. */
 const SPEEDS = Array.from({ length: 25 }, (_, i) => 0.5 * 2 ** (i / 14.2));
 /** A stretch as eight parts of twelve notes, each without its mean. */
-function stretch(x, from, long) {
+function stretch(chroma, from, long) {
   const v = new Float32Array(12 * PARTS);
   for (let p = 0; p < PARTS; p++) {
-    for (let k = Math.floor(from + (p * long) / PARTS); k < Math.floor(from + ((p + 1) * long) / PARTS); k++) for (let c = 0; c < 12; c++) v[12 * p + c] += x.chroma[12 * k + c];
+    for (let k = Math.floor(from + (p * long) / PARTS); k < Math.floor(from + ((p + 1) * long) / PARTS); k++) for (let c = 0; c < 12; c++) v[12 * p + c] += chroma[12 * k + c];
     const own = v.subarray(12 * p, 12 * p + 12), m = mean(own); let e = 0; for (let c = 0; c < 12; c++) { own[c] -= m; e += own[c] ** 2; } e = Math.sqrt(e * PARTS) || 1; for (let c = 0; c < 12; c++) own[c] /= e;
   }
   return v;
 }
 /** Of each second of a remix, which second of her song is heard in it: `{ t, s, speed, up, like }`, `up` in semitones, `like` 0 to 1 by the quarter tones of four seconds. */
 export function traced(remix, song) {
-  const theirs = SPEEDS.map((speed) => { const long = Math.round(LONG * speed), all = []; for (let s = 0; s + long <= song.many; s += 8) all.push([s, stretch(song, s, long)]); return all; }), out = [];
+  const theirs = SPEEDS.map((speed) => { const long = Math.round(LONG * speed), all = []; for (let s = 0; s + long <= song.many; s += 8) all.push([s, stretch(song.chroma[0], s, long)]); return all; }), out = [];
   // (A look at the remix without its mean, and one at her at another pitch.)
   const unit = (x) => { const y = new Float32Array(x.tones.length); for (let t = 0; t < x.many; t++) { const v = x.tones.subarray(TONES * t, TONES * (t + 1)), m = mean(v); let e = 0; for (const a of v) e += (a - m) ** 2; e = Math.sqrt(e) || 1; for (let k = 0; k < TONES; k++) y[TONES * t + k] = (v[k] - m) / e; } return y; };
   const mine = unit(remix), hers = (song.unit ??= unit(song));
   const close = (t, s, speed, shift) => { let sum = 0; for (let k = 0; k < LONG; k += 2) { const q = Math.round(s + k * speed); if (q < 0 || q >= song.many) continue; const a = TONES * (t + k), b = TONES * q; for (let i = Math.max(0, shift); i < Math.min(TONES, TONES + shift); i++) sum += mine[a + i] * hers[b + i - shift]; } return sum / (LONG / 2); };
   let before = null;
   for (let t = 0; t + LONG <= remix.many; t += STEP) {
-    const v = stretch(remix, t, LONG), best = [];
-    for (const [j, all] of theirs.entries()) for (const [s, w] of all) for (let up = 0; up < 12; up++) {
+    const best = [];
+    for (let o = 0; o < FINE; o++) { const v = stretch(remix.chroma[o], t, LONG); for (const [j, all] of theirs.entries()) for (const [s, w] of all) for (let up = 0; up < 12; up++) {
       let x = 0; for (let p = 0; p < 12 * PARTS; p += 12) for (let c = 0; c < 12; c++) x += v[p + ((c + up) % 12)] * w[p + c];
-      if (best.length < 10 || x > best.at(-1)[0]) { best.push([x, s, SPEEDS[j], up]); best.sort((a, b) => b[0] - a[0]); best.length = Math.min(10, best.length); }
-    }
+      if (best.length < 10 || x > best.at(-1)[0]) { best.push([x, s, SPEEDS[j], up + o / FINE]); best.sort((a, b) => b[0] - a[0]); best.length = Math.min(10, best.length); }
+    } }
     // (And where it would be if it simply went on.)
     if (before) best.push([0, before.s * FPS + STEP * before.speed, before.speed, ((before.up % 12) + 12) % 12]);
     let own = { like: -1 };
-    for (const [, s, speed, up] of best) for (const semis of [up, up - 12]) for (const quick of [0.975, 1, 1.025]) for (let d = -8; d <= 8; d += 2) { const like = close(t, s + d, speed * quick, 2 * semis); if (like > own.like) own = { like, s: s + d, speed: speed * quick, up: semis }; }
-    for (let turn = 0; turn < 2; turn++) for (const quick of [0.99, 1, 1.01]) for (const d of [-1, 0, 1]) { const like = close(t, own.s + d, own.speed * quick, 2 * own.up); if (like > own.like) own = { like, s: own.s + d, speed: own.speed * quick, up: own.up }; }
+    for (const [, s, speed, up] of best) for (const semis of [up, up - 12]) for (const quick of [0.975, 1, 1.025]) for (let d = -8; d <= 8; d += 2) { const like = close(t, s + d, speed * quick, FINE * semis); if (like > own.like) own = { like, s: s + d, speed: speed * quick, up: semis }; }
+    for (let turn = 0; turn < 2; turn++) for (const quick of [0.99, 1, 1.01]) for (const d of [-1, 0, 1]) for (const fine of [-1, 0, 1]) { const up = own.up + fine / FINE, like = close(t, own.s + d, own.speed * quick, FINE * up); if (like > own.like) own = { like, s: own.s + d, speed: own.speed * quick, up }; }
     before = { t: t / FPS, s: own.s / FPS, speed: own.speed, up: own.up, like: own.like };
     out.push(before);
   }
@@ -86,11 +88,19 @@ export function onBeat(remix, song, trace, known, beats) {
     for (const quick of [0.992, 0.996, 1, 1.004, 1.008]) for (let d = -14; d <= 14; d++) { const s = fit(d, quick); tried.push(s); if (s > own.s) own = { s, d, quick }; }
     const clear = own.s / (at(tried, 0.5) || 1); if (clear < 1.15) return;
     sharp += clear; let [c, w] = [0, 0];
-    for (let k = 1; k < long - 1; k++) {
-      const q = Math.round((x.s + (k / SPS) * x.speed * own.quick) * SPS + own.d * x.speed), i = BANDS * (t0 + k); if (q < 1 || q >= song.count - 1 || t0 + k + 1 >= remix.count) continue;
-      const beat = beatAt((q * SHOP + SN / 2) / RATE); if (beat === null) continue;
-      // (What begins in it and not in her, in the low and in the high bands.)
-      for (const [name, from, to] of [["low", 0, 4], ["high", 6, BANDS]]) { let [m, h] = [0, 0]; for (let b = from; b < to; b++) { m += mine[i + b]; h += Math.max(hers[BANDS * q + b], hers[BANDS * (q - 1) + b], hers[BANDS * (q + 1) + b]); } const g = Math.max(0, m - h) / (to - from); if (g < 0.5) continue; const a = 2 * Math.PI * 4 * beat; c += g * Math.cos(a); w += g; cos += g * Math.cos(a); sin += g * Math.sin(a); all += g; of[name][0] += g * Math.cos(a); of[name][1] += g; }
+    // (Between two looks: where the curve through them is highest.)
+    const near = [-1, 1].map((d) => fit(own.d + d, own.quick)), bend = near[0] - 2 * own.s + near[1], exact = own.d + (bend < 0 ? clamp((near[0] - near[1]) / (2 * bend), -0.5, 0.5) : 0), qAt = (k) => (x.s + (k / SPS) * x.speed * own.quick) * SPS + exact * x.speed;
+    for (const [name, from, to] of [["low", 0, 4], ["high", 6, BANDS]]) {
+      // What begins in it and not in her, as a line; and of that the peaks: a stroke is one moment.
+      const line = new Float32Array(long); for (let k = 0; k < long; k++) { const q = Math.round(qAt(k)), i = BANDS * (t0 + k); if (q < 1 || q >= song.count - 1 || t0 + k >= remix.count) continue; let [m, h] = [0, 0]; for (let b = from; b < to; b++) { m += mine[i + b]; h += Math.max(hers[BANDS * q + b], hers[BANDS * (q - 1) + b], hers[BANDS * (q + 1) + b]); } line[k] = Math.max(0, m - h) / (to - from); }
+      const least = Math.max(0.5, 0.4 * at(line, 0.985));
+      for (let k = 4; k < long - 4; k++) {
+        const g = line[k]; if (g < least || g < line[k - 1] || g <= line[k + 1] || [2, 3, 4].some((d) => line[k - d] > g || line[k + d] > g)) continue;
+        // (How deep a kick goes is heard after it has struck: it is there where its attack is, just before, and not one of hers; and if it has none, where it has half risen.)
+        let when = k, own_ = line; if (name === "low") { const struck = Float32Array.from({ length: 8 }, (_, d) => { const q = Math.round(qAt(k - 6 + d)); let y = 0; for (let b = 5; b < BANDS; b++) y += Math.max(0, (mine[BANDS * (t0 + k - 6 + d) + b] ?? 0) - Math.max(hers[BANDS * q + b] ?? 0, hers[BANDS * (q - 1) + b] ?? 0, hers[BANDS * (q + 1) + b] ?? 0)); return y / (BANDS - 5); }), top = struck.indexOf(Math.max(...struck)); if (struck[top] > 0.35) { when = k - 6 + top; own_ = { [when - 1]: struck[top - 1] ?? 0, [when]: struck[top], [when + 1]: struck[top + 1] ?? 0 }; } else { while (when > k - 4 && line[when - 1] > 0.5 * g) when--; own_ = {}; } }
+        const [a_, b__, c_] = [own_[when - 1] ?? 0, own_[when] ?? 0, own_[when + 1] ?? 0], curve = a_ - 2 * b__ + c_, off = curve < 0 ? clamp((a_ - c_) / (2 * curve), -0.5, 0.5) : 0, beat = beatAt((qAt(when + off) * SHOP + SN / 2) / RATE); if (beat === null) continue;
+        const a = 2 * Math.PI * 4 * beat; c += g * Math.cos(a); w += g; cos += g * Math.cos(a); sin += g * Math.sin(a); all += g; of[name][0] += g * Math.cos(a); of[name][1] += g;
+      }
     }
     if (w > 0) each.push(c / w); seconds += 2;
   });
@@ -100,10 +110,10 @@ export function onBeat(remix, song, trace, known, beats) {
 // ---- In her key ----
 /** What part of the notes that sound are of her key, moved as she is moved there; and the same of the bass alone. Of her own song it is what it can be at most. */
 export function inKey(x, trace, known, notes) {
-  const sum = { all: [0, 0], bass: [0, 0] }, usual = mode(trace.filter((_, i) => known[i]).map((y) => ((y.up % 12) + 12) % 12)) ?? 0;
+  const sum = { all: [0, 0], bass: [0, 0] }, usual = mode(trace.filter((_, i) => known[i]).map((y) => Math.round(y.up * FINE) / FINE)) ?? 0;
   for (let t = 0; t < x.many; t++) {
-    const n = Math.min(trace.length - 1, Math.floor(t / STEP)), up = n >= 0 && known[n] ? trace[n].up : usual, own = new Set(notes.map((p) => (((p + up) % 12) + 12) % 12));
-    for (const [name, from] of [["all", x.chroma], ["bass", x.bass]]) for (let c = 0; c < 12; c++) { const g = from[12 * t + c]; sum[name][1] += g; if (own.has(c)) sum[name][0] += g; }
+    const n = Math.min(trace.length - 1, Math.floor(t / STEP)), high = n >= 0 && known[n] ? trace[n].up : usual, up = Math.floor(high + 1e-6), o = Math.round((high - up) * FINE) % FINE, own = new Set(notes.map((p) => (((p + up) % 12) + 12) % 12));
+    for (const [name, from] of [["all", x.chroma[o]], ["bass", x.bass[o]]]) for (let c = 0; c < 12; c++) { const g = from[12 * t + c]; sum[name][1] += g; if (own.has(c)) sum[name][0] += g; }
   }
   return { all: sum.all[1] ? sum.all[0] / sum.all[1] : null, bass: sum.bass[1] ? sum.bass[0] / sum.bass[1] : null };
 }
@@ -114,7 +124,7 @@ const mode = (all) => { const many = new Map(); for (const x of all) many.set(x,
 export function herVoice(remix, voice, trace) {
   const has = trace.map((x, n) => {
     // (As like her voice there as it is unlike her voice elsewhere: quarter tone by quarter tone, where she sings.)
-    const like = (from) => { let [xy, xx, yy] = [0, 0, 0], sings = 0; const t0 = Math.round(x.t * FPS); for (let k = 30; k < 50; k++) { const q = Math.round((from + (k / FPS) * x.speed) * FPS); if (q < 0 || q >= voice.many) continue; let e = 0; for (let i = Math.max(0, 2 * x.up); i < Math.min(TONES, TONES + 2 * x.up); i++) { const a = remix.tones[TONES * (t0 + k) + i], b = voice.tones[TONES * q + i - 2 * x.up]; xy += a * b; xx += a * a; yy += b * b; e += b; } if (e > 1) sings++; } return { c: xy / Math.sqrt(xx * yy || 1), sings }; };
+    const like = (from) => { let [xy, xx, yy] = [0, 0, 0], sings = 0; const t0 = Math.round(x.t * FPS); for (let k = 30; k < 50; k++) { const q = Math.round((from + (k / FPS) * x.speed) * FPS); if (q < 0 || q >= voice.many) continue; let e = 0; for (let i = Math.max(0, FINE * x.up); i < Math.min(TONES, TONES + FINE * x.up); i++) { const a = remix.tones[TONES * (t0 + k) + i], b = voice.tones[TONES * q + i - FINE * x.up]; xy += a * b; xx += a * a; yy += b * b; e += b; } if (e > 1) sings++; } return { c: xy / Math.sqrt(xx * yy || 1), sings }; };
     const here = like(x.s), else_ = [7.3, 13.1, -9.7, 21.9].map((d) => like(x.s + d)).filter((y) => y.sings > 5).map((y) => y.c);
     return here.sings < 8 ? null : here.c - (else_.length ? mean(else_) : 0) > 0.12 && here.c > 0.25;
   });
