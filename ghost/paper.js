@@ -176,7 +176,7 @@ export class Paper {
     for (const x of lit) {
       const m = this.mark(k, x.a);
       if (!m) continue;
-      if (m.w) { const id = `${k}/${m.w[0]}`, was = this.kept?.get(id); if (!was || x.f >= was.f || was.f > frame) this.kept?.set(id, { f: x.f, k, w: m.w }); }
+      if (m.w) { const id = `${k}/${m.w[3] ?? m.w[0]}`, was = this.kept?.get(id); if (!was || x.f >= was.f || was.f > frame) this.kept?.set(id, { f: x.f, k, w: m.w }); }
       const stroke = !!x.what, a = stroke ? Math.max(0, 1 - x.age / 9000) : (x.over ? 1 - x.over / 12000 : 1) ** 2;
       if (a <= 0) continue;
       for (const at of [m.l[0], ...m.c]) if (at) for (const w of here.pieces(...at)) this.warm.rows[w.row] = Math.min(1, (this.warm.rows[w.row] ?? 0) + dt * 2);
@@ -251,8 +251,9 @@ export class Paper {
     g.textAlign = "left"; g.globalAlpha = 1;
 
     // ---- What is kept in sight beside its row ----
-    const beside = (p, text, hot = -1) => {
-      const w = here.pieces(...p).at(-1), first = here.pieces(...p)[0], d = (p[2] ? byRow.get(first?.row) : w && byRow.get(w.row));
+    /** A text beside a row: that where a place ends, or begins (`first`), or that of somebody by his `name`. */
+    const beside = (p, text, hot = -1, { first, name } = {}) => {
+      const all = here.pieces(p[0], p[1]), d = byRow.get(name ? here.heads[name] : (first ? all[0] : all.at(-1))?.row);
       if (!d || d.high < 0.9 || !seenY(d)) return;
       const x = gutter + (d.text.length + 2) * d.wide, mid = (d.y + d.high / 2) * step + d.size * 0.04;
       g.fillStyle = c.dim; g.globalAlpha = 0.16; g.fillRect(x - d.wide * 0.35, d.y * step + step * 0.1, (text.length + 0.7) * d.wide, step * 0.8);
@@ -261,7 +262,7 @@ export class Paper {
       g.globalAlpha = 1;
     };
     for (const v of score ? this.light?.sights ?? [] : []) if (v.k === k) beside(v.p, ...[v.v[clamp(Math.floor((bar - v.a) * v.s), 0, v.v.length - 1)]].flat());
-    for (const { k: own, w: [a, b, text] } of this.kept?.values() ?? []) if (own === k) beside([a, b, true], text);
+    for (const { k: own, w: [a, b, text, name] } of this.kept?.values() ?? []) if (own === k) beside([a, b], text, -1, { first: true, name });
     // (Who lived and has been born anew says so, for as long as what came is green.)
     if (since < GREEN) for (const name of this.light?.born?.[k] ?? []) { const d = byRow.get(here.heads[name]); if (d && seenY(d)) { g.font = font(d, true); g.fillStyle = c.come; g.globalAlpha = 1 - since / GREEN; g.fillText("anew", gutter + (d.text.length + 2) * d.wide, (d.y + d.high / 2) * step); g.globalAlpha = 1; } }
 
