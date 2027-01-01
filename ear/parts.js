@@ -66,10 +66,11 @@ export async function apart({ l, r }, run, tell = () => {}) {
     if (carried) now.forEach((x, s) => { for (let i = 0; i < LAP; i++) x[i] = carried[s][i] + (x[i] - carried[s][i]) * (i / LAP); });
     carried = now.map((x) => x.slice(STEP));
     up.push(now.map((x) => x.subarray(0, STEP)));
-    tell(Math.min(1, (from + STEP) / a.length));
+    if (from + STEP + LAP < a.length) tell(up.at / l.length, up.out, up.at);
   }
   up.push(carried);
   const [vl, vr, dl, dr] = up.done();
+  tell(1);
   return { vl, vr, dl, dr };
 }
 
@@ -86,6 +87,6 @@ export function trusted(quickly, slowly) {
   let quick, slow;
   return async (spec) => {
     if (quick !== null) try { return sane(spec, await (await (quick ??= quickly()))(spec)); } catch (error) { console.info(`The net does without the graphics chip: ${error?.message ?? error}`); quick = null; }
-    return (await (slow ??= slowly()))(spec);
+    return sane(spec, await (await (slow ??= slowly()))(spec));
   };
 }

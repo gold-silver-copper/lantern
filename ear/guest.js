@@ -41,12 +41,23 @@ export function evened(beats) {
  * `song` is `{ l, r }` at 48 kHz, `parts` nothing or `{ voice: { l, r }, drums: { l, r }, grain? }` in steps of `grain`. Gives `{ heard, tape, who }`: what is known of it, what a machine plays (`score.tape`), and what a program is told (`guest`). Its inputs stay as they are.
  */
 export function prepared({ l, r = l }, parts = null, tell = () => {}) {
+  return separated(studied({ l, r }, tell), parts, tell);
+}
+
+/** The immutable clock and cleaned song shared by both passes. */
+export function studied({ l, r = l }, tell = () => {}) {
   const own = { l: fitting(l), r: fitting(r) }, raw = Float32Array.from({ length: 64 }, (_, i) => own.l[Math.floor(((i + 1) * own.l.length) / 66)]), whole = own.l.length;
   const clean = through(cleaned(own), tell, 0, 0.03), off = clean.l.byteOffset / 4, n = clean.l.length;
   // (How much louder it has been made: its parts have to be by as much, or nothing would be left when they are taken from it.)
   let gain = 1, most = 0; raw.forEach((x, i) => { if (Math.abs(x) > most) { most = Math.abs(x); gain = own.l[Math.floor(((i + 1) * whole) / 66)] / x; } });
-  const cut = (x) => fitting(x, x.constructor).subarray(off, off + n), told = parts && { voice: { l: cut(parts.voice.l), r: cut(parts.voice.r) }, drums: { l: cut(parts.drums.l), r: cut(parts.drums.r) }, grain: (parts.grain ?? 1) * gain };
   const grid = through(listen(clean), tell, 0.03, 0.4); grid.beats = evened(grid.beats);
+  return { clean, grid, off, n, gain };
+}
+
+/** The lead, words and places with either the guess or the finished stems. */
+export function separated({ clean, grid, off, n, gain }, parts, tell = () => {}) {
+  const cut = (x) => (x.length >= off + n ? x : fitting(x, x.constructor)).subarray(off, off + n);
+  const told = parts && { voice: { l: cut(parts.voice.l), r: cut(parts.voice.r) }, drums: { l: cut(parts.drums.l), r: cut(parts.drums.r) }, grain: (parts.grain ?? 1) * gain };
   // (A net knows singers only: where it has found nobody, he who leads is guessed at.)
   const nobody = told && power(told.voice) * told.grain ** 2 < 0.004 * power(clean), guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
   const pieces = told && nobody ? { voice: { l: guess.voice.l.map((x) => x / told.grain), r: guess.voice.r.map((x) => x / told.grain) }, drums: told.drums, grain: told.grain } : told ?? guess;

@@ -8,7 +8,7 @@ export const PARTS = { all: [["a", 1]], voice: [["v", 1]], drums: [["d", 1]], be
 export const GRAIN = 1 / 16384;
 const LIMIT = 32767;
 
-const steps = (x, from = 1) => { const out = new Int16Array(x.length), g = from / GRAIN; for (let i = 0; i < x.length; i++) { const y = Math.round(x[i] * g); out[i] = y > LIMIT ? LIMIT : y < -LIMIT ? -LIMIT : y || 0; } return out; };
+export const steps = (x, from = 1) => { const out = new Int16Array(x.length), g = from / GRAIN; for (let i = 0; i < x.length; i++) { const y = Math.round(x[i] * g); out[i] = y > LIMIT ? LIMIT : y < -LIMIT ? -LIMIT : y || 0; } return out; };
 
 /** `song` is `{ l, r }`; `parts` `{ voice: { l, r }, drums: { l, r } }`, of a loudness `grain` a step (1 for numbers up to 1). */
 export function taped({ l, r }, parts) {
