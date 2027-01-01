@@ -1,0 +1,68 @@
+// node test/endless.js GENRE [MANY] [FROM]: songs without end, measured. Whether each can be written and run and how long that takes, how long it lasts, what was thrown
+// away; and how alike any two are beside how alike two of those that somebody has written are. Names, words and titles count for nothing in that: only what is
+// played. `--print N` shows song N as it is written.
+import { Voice, begin, run } from "../ghost/kit.js";
+import { pack } from "../ghost/link.js";
+import { HIGHEST, LOWEST, reach } from "../ghost/song.js";
+import { genre } from "./songs.js";
+
+const args = process.argv.slice(2), shown = args.indexOf("--print");
+const [file = "breakcore", many = 60, from = 0] = args.filter((a, i) => shown < 0 || i < shown), song = await genre(file), { endless } = await import(`../ghost/endless/${file}.js`);
+if (shown >= 0) { for (const n of args.slice(shown + 1)) { const { title, commits, about } = endless(Number(n)); console.log(`==== ${n} "${title}", ${JSON.stringify(about.cards, (k, v) => (k === "thread" ? undefined : v))}`); commits.forEach((c, i) => console.log(`\n---- ${i} ${c.bars} bars${c.drop ? ", DROP" : ""}: ${c.why}\n${c.text ?? endless(Number(n)).code}`)); } process.exit(0); }
+
+const middle = (x) => [...x].sort((a, b) => a - b)[x.length >> 1], share = (x, p) => [...x].sort((a, b) => a - b)[Math.min(x.length - 1, Math.floor(x.length * p))], mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
+const common = (a, b) => { let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n || 1); };
+
+/** What a song is, its names and words taken out: `notes`, four after one another by how far apart and how long they are; `strokes`, each bar that a kit or a tape plays; `form`, what happens from commit to commit; `cast`, who plays. */
+function body(commits) {
+  const notes = new Set(), strokes = new Set(), cast = new Set(), form = [];
+  let before = { on: new Set(), heat: 0, bpm: 0, key: "" };
+  for (const c of commits) {
+    if (c.unfinished) continue;
+    begin();
+    const { names, hush } = run(c.text), meter = names.meter ?? 4, on = new Set();
+    for (const x of new Set(Object.values(names))) {
+      if (!(x instanceof Voice) || x.stopped || !(x.notes || x.drums.length)) continue;
+      on.add(`${x.who} ${typeof x.args[0] === "string" ? x.args[0] : ""}${x.reel ? " taped" : ""}`);
+      const line = x.line(0, 4), events = line.events.map((e) => ({ ...e, at: Number(e.at), dur: Number(e.dur) }));
+      if (x.drums.length || x.reel) for (let bar = 0; bar * meter < Math.min(Number(line.len), 8 * meter); bar++) strokes.add(events.filter((e) => e.at >= bar * meter - 1e-9 && e.at < (bar + 1) * meter - 1e-9).map((e) => `${e.hit ?? `${Number(e.from).toFixed(2)}${e.rev ? "r" : ""}${(e.rate ?? 1).toFixed(1)}`}@${(e.at - bar * meter).toFixed(2)}`).join(" "));
+      else events.forEach((_, i) => { const four = events.slice(i, i + 4); if (four.length === 4) notes.add(four.map((e, k) => `${k ? (e.degree ?? e.chord?.[0]) - (four[0].degree ?? four[0].chord?.[0]) : ""}:${e.dur.toFixed(2)}${e.chord?.length ?? ""}`).join(" ")); });
+    }
+    for (const x of on) cast.add(x);
+    const heat = names.heat ?? 0.7, came = [...on].filter((x) => !before.on.has(x)).length, went = [...before.on].filter((x) => !on.has(x)).length;
+    form.push([c.drop ? "D" : "", heat > 0.9 ? "h" : heat > 0.5 ? "m" : "l", came ? "+" : "", went ? "-" : "", hush ? "_" : "", before.bpm && names.bpm !== before.bpm ? (names.bpm > before.bpm ? ">" : "<") : "", before.key && names.key !== before.key ? "k" : "", c.bars].join(""));
+    before = { on, heat, bpm: names.bpm, key: names.key };
+  }
+  return { notes, strokes, form, cast };
+}
+/** How much of one row of things stands in another in the same order, 0 to 1. */
+function order(a, b) {
+  let row = new Array(b.length + 1).fill(0);
+  for (const x of a) { const now = [0]; b.forEach((y, j) => now.push(x === y ? row[j] + 1 : Math.max(row[j + 1], now[j]))); row = now; }
+  return (2 * row.at(-1)) / (a.length + b.length);
+}
+const PARTS = ["notes", "strokes", "form", "cast"], alike = (a, b) => { const all = [common(a.notes, b.notes), common(a.strokes, b.strokes), order(a.form, b.form), common(a.cast, b.cast)]; return [...all, mean(all)]; };
+
+const all = [], times = [], told = new Map();
+let bad = 0;
+for (let i = 0; i < Number(many); i++) {
+  const n = Number(from) + i;
+  try {
+    const t = performance.now(), { about, title, commits } = endless(n); times.push(performance.now() - t);
+    const own = song.story(`${file}/${song.many + 1 + n}`).commits, { high, low } = reach(own, song.house), rows = Math.max(...own.map((c) => c.text.split("\n").length)), meter = (x) => Number(/^const meter = (\d+)/m.exec(x)?.[1] ?? 4), seconds = own.reduce((s, c) => s + (c.bars * meter(c.text) * 60) / Number(/^const bpm = (\d+)/m.exec(c.text)[1]), 0);
+    if (high > HIGHEST || low < LOWEST) { bad++; console.log(`OUT ${n}: sings to ${high}, bass from ${low}`); }
+    const link = (await pack(own[4].text, { text: own[4].text.replace(/heat = [\d.]+/, "heat = 0.9"), why: "x" })).length;
+    all.push({ n, title, ...body(own) });
+    for (const c of commits) told.set(c.why, (told.get(c.why) ?? 0) + 1);
+    console.log(`${String(n).padStart(4)} "${title}": ${about.cards.lead.slice(0, 2).join(" ").trim()}, ${about.cards.second.slice(0, 2).join(" ").trim()}; ${about.cards.kit}, ${own[0].text.match(/bpm = (\d+)/)[1]}, ${own[0].text.match(/key = "([^"]+)"/)[1]}, in ${about.cards.meter}; ${about.cards.kind}; ${about.cards.open}>${about.cards.rise}>${about.cards.fall}>${about.cards.ends}, ${about.cards.blows} blows; ${own.length} commits, ${seconds.toFixed(0)} s, ${rows} rows, ${about.no} thrown away, ${about.y.toFixed(2)}, ${times.at(-1).toFixed(0)} ms, link ${link}`);
+  } catch (e) { bad++; console.log(`FALLS ${n}: ${e.row ? `row ${e.row}, ` : ""}${e.stack.split("\n").slice(0, 4).join(" | ")}`); }
+}
+console.log(`\n${all.length} of ${many} can be played; written in ${middle(times).toFixed(0)} ms, the slowest in ${Math.max(...times).toFixed(0)} ms`);
+console.log(`${[...told.values()].reduce((a, b) => a + b, 0)} messages, ${told.size} of them unlike; most often ${[...told].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([x, n]) => `"${x}" ${n}`).join(", ")}`);
+const human = Array.from({ length: song.many }, (_, i) => ({ n: i + 1, title: song.programs[i].title, ...body(song.story(`${file}/${i + 1}`).commits) }));
+const pairs = (a, b) => a.flatMap((x, i) => (a === b ? a.slice(i + 1) : b).map((y) => ({ x, y, is: alike(x, y) })));
+for (const [name, p] of [["written by hand, any two", pairs(human, human)], ["without end, any two", pairs(all, all)], ["one of each", pairs(all, human)]]) {
+  console.log(`${name} (${p.length}): ${[...PARTS, "ALL"].map((part, i) => { const v = p.map((z) => z.is[i]); return `${part} ${mean(v).toFixed(3)} (95 %: ${share(v, 0.95).toFixed(3)}, most ${Math.max(...v).toFixed(3)})`; }).join("; ")}`);
+  const [top] = p.sort((a, b) => b.is[4] - a.is[4]); console.log(`   most alike: ${top.x.n} "${top.x.title}" and ${top.y.n} "${top.y.title}"`);
+}
+process.exitCode = bad ? 1 : 0;

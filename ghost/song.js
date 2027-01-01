@@ -76,12 +76,15 @@ function drawn(voice, line, curves) {
 
 /**
  * A genre: its programs, `{ title, code, commits }`, and its desk, `{ master, house }`. `story(seed)` is what a page shows: the commits, each with its whole text; no
- * text is run for it. A fork's key it learns from its score (`moves` in `light`), and is asked again with that.
+ * text is run for it. A fork's key it learns from its score (`moves` in `light`), and is asked again with that. Where somebody writes on without end, `endless`:
+ * `{ write(n), fresh(heard, chance) }`, no number comes back to those programs, and there are no forks.
  */
-export function genre(kind, programs, { master = {}, house = {} } = {}) {
+export function genre(kind, programs, { master = {}, house = {}, endless = null } = {}) {
+  // (What has been written is asked for again at once, by the page and by who plays it.)
+  const written = new Map(), more = (n) => { if (!written.has(n)) { if (written.size > 8) written.delete(written.keys().next().value); written.set(n, endless.write(n)); } return written.get(n); };
   // (How far away a fork is only he can say who runs the texts: until then its key is that of the song it is of.)
   const story = (seed, moves = 0) => {
-    const n = Math.max(1, Number(/\d+/.exec(String(seed).split("/").at(-1))?.[0] ?? 1)) - 1, it = programs[n % programs.length], fork = Math.floor(n / programs.length);
+    const n = Math.max(1, Number(/\d+/.exec(String(seed).split("/").at(-1))?.[0] ?? 1)) - 1, beyond = endless && n >= programs.length, it = beyond ? more(n - programs.length) : programs[n % programs.length], fork = beyond ? 0 : Math.floor(n / programs.length);
     // (Forked is what the changes have made: they are written for the keys that stand in the program.)
     const commits = history(it.code, it.commits).map((c) => ({ ...c, text: forked(c.text, fork, moves) })).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") }));
     return { title: it.title + (fork ? `, fork ${fork}` : ""), commits, fork };
@@ -94,7 +97,9 @@ export function genre(kind, programs, { master = {}, house = {} } = {}) {
   const from = (what) => () => told(kind, what, { master, house });
   /** The number that comes after another: all programs once, no two alike together, and then all of them forked. */
   const round = order(programs), next = (n) => { const many = programs.length, i = round.indexOf((n - 1) % many) + 1, fork = Math.floor((n - 1) / many) + (i === many ? 1 : 0); return fork * many + round[i % many] + 1; };
-  return Object.assign(play, { story, from, next, many: programs.length, programs, house });
+  // (Of those without end one is drawn that is least like what somebody has just heard: `heard` are numbers, the last first.)
+  const on = endless && { next: (n) => n + 1, fresh: (heard, chance) => programs.length + 1 + endless.fresh(heard.filter((n) => n > programs.length).map((n) => n - programs.length - 1), chance) };
+  return Object.assign(play, { story, from, next, many: programs.length, programs, house, endless: !!endless, ...on });
 }
 
 /** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */

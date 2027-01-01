@@ -7,7 +7,7 @@ needed: there is no recording in it. There is nothing to install and nothing is 
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
 Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, breakcore. `#trap/3` is the third song of trap; after the last the
-same come round again, forked.
+same come round again, forked. Breakcore has no last: past those that are written every number is a song of its own, and `next` draws one.
 
 **Take the keyboard.** Click into the code, or press `e`: the ghost lifts his hands and waits. What you type is heard from the next bar. A slip is told
 in one line and the music goes on. `git commit -m` is yours too (Ctrl+Enter). Escape gives the file back, and he goes on where he was. While yours is heard it

@@ -6,7 +6,7 @@ import { WRITTEN, genre } from "./songs.js";
 
 const note = (m) => (Number.isFinite(m) ? String(Math.round(m)) : "-");
 let [before, now, same, all] = [0, 0, 0, 0];
-for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
+for (const file of WRITTEN) { const song = await genre(file); if (song.endless) continue; for (let n = 1; n <= song.many; n++) {
   const { title, commits } = song.story(`${file}/${n}`), { high, low } = reach(commits, song.house), by = away(commits, song.house, 1);
   // (Each key of a song went round by itself.)
   const went = commits.filter((c) => !c.unfinished).map((c) => { const t = readKey(/^const key = "(\S+)/m.exec(c.text)[1]).tonic, r = (t + 3) % 12 - t, x = reach([c], song.house); return { high: x.high + r, low: x.low + r }; });

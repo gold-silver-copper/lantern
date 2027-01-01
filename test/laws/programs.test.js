@@ -7,6 +7,7 @@ import { marked } from "../../ghost/tokens.js";
 import { BASSES, HIGHEST, LOWEST, SINGS, told } from "../../ghost/song.js";
 import { pack, patch, unpack } from "../../ghost/link.js";
 import { held, received, resumed, touched, written } from "../../ghost/timeline.js";
+import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { KITS } from "../../players/drums-kits.js";
@@ -15,12 +16,15 @@ import { WRITTEN, genre, of } from "../songs.js";
 /** A song as a score that knows its players; and who one of them is, by the maker's name. */
 const heard = async (file, n) => { const made = await of(file, n); return { ...perform(made), made }; }, plays = ({ made, players }, p) => asked.get(made.players[players[p]].make)?.name;
 
+/** The songs of a genre that are held to the laws: all that somebody has written, and some of those without end. */
+const lawful = (song) => [...Array.from({ length: song.many }, (_, i) => i + 1), ...(song.endless ? Array.from({ length: 60 }, (_, i) => song.many + 1 + i * (i < 30 ? 1 : 7919)) : [])];
+
 test("every text of every commit runs, fits the page, and does what it says", async () => {
   // (All that is wrong is told, and not only the first of it.)
   const wrong = [];
-  for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
+  for (const file of WRITTEN) { const song = await genre(file); for (const n of lawful(song)) {
     let told;
-    try { told = song.story(`${file}/${n}`); } catch (e) { wrong.push(`${file} ${n}, "${song.programs[n - 1].title}": ${e.message}`); continue; }
+    try { told = song.story(`${file}/${n}`); } catch (e) { wrong.push(`${file} ${n}, "${song.programs[n - 1]?.title ?? "no end"}": ${e.message}`); continue; }
     const { title, commits } = told, wide = new Set();
     if (!(commits.length >= 15)) wrong.push(`${file} ${n}, "${title}": ${commits.length} commits`);
     if (!commits[0].text.startsWith(`// ${title}\n`)) wrong.push(`${file} ${n}, "${title}": its first row is not // ${title}`);
@@ -42,7 +46,7 @@ test("every text of every commit runs, fits the page, and does what it says", as
 });
 
 test("every program is a song, its sections its commits, all that sounds is lit, and nobody sings higher than he can", async () => {
-  for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
+  for (const file of WRITTEN) { const song = await genre(file); for (const n of lawful(song)) {
     const score = await heard(file, n), { commits } = song.story(`${file}/${n}`), { marks, at } = JSON.parse(score.light);
     assert.deepEqual(score.sections.map((s) => s.bar), commits.map((c) => c.bar), `${file} ${n}`);
     const seconds = score.sounding / 48000;
@@ -58,7 +62,7 @@ test("every program is a song, its sections its commits, all that sounds is lit,
 
 test("a fork is in another key where that can be, nobody in it sings too high and no bass is too low, and its texts say what is played", async () => {
   const wrong = [];
-  for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
+  for (const file of WRITTEN) { const song = await genre(file); if (song.endless) continue; for (let n = 1; n <= song.many; n++) {
     const where = `${file} ${n + song.many}`, [own, fork] = [await heard(file, n), await heard(file, n + song.many)], { moves } = JSON.parse(fork.light), { commits } = song.story(`${file}/${n + song.many}`, moves), before = song.story(`${file}/${n}`).commits;
     assert.equal(JSON.parse(own.light).moves, 0);
     const of_ = (score, all) => score.events.filter((e) => e.midi !== undefined && all.has(plays(score, e.p))).map((e) => e.midi);
@@ -134,6 +138,18 @@ test("what somebody has written goes into an address and comes out of it, and wh
 test("what somebody has sent comes in where the ghost would go on, stays a while, and he goes on", () => {
   const story = [0, 4, 8].map((bar, i) => ({ bar, bars: 4, why: `w${i}`, text: `// ${i}` }));
   assert.deepEqual(received(story, 1, { text: "// theirs", why: "theirs", hash: "x" }).map((c) => [c.bar, c.bars, c.why]), [[0, 4, "w0"], [4, 4, "w1"], [8, 32, "theirs"], [40, 4, 'revert "theirs"'], [44, 4, "w2"]]);
+});
+
+test("songs without end: the same number is the same song, and the next is one that has little of those before", async () => {
+  for (const file of WRITTEN) {
+    const song = await genre(file);
+    if (!song.endless) continue;
+    const { endless } = await import(`../../ghost/endless/${file}.js`);
+    for (const n of [0, 7, 48213]) assert.deepEqual(endless(n).commits, endless(n).commits);
+    const rand = random("heard"), heard = [1], threads = [];
+    for (let i = 0; i < 24; i++) { const n = song.fresh(heard, rand); assert.ok(n > song.many && !heard.includes(n)); heard.unshift(n); threads.push(endless(n - song.many - 1).about.thread); }
+    for (let i = 0; i < threads.length; i++) assert.ok(!threads.slice(Math.max(0, i - 8), i).includes(threads[i]), `${file}: a story comes again after ${i - threads.lastIndexOf(threads[i], i - 1)} songs (${threads.join(" ")})`);
+  }
 });
 
 test("the next song is never much like the one before, and all come round", async () => {
