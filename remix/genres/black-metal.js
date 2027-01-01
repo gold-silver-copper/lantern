@@ -62,7 +62,10 @@ const low = bass("pick", { octave: 2 })
 const riff = r => [[r, ${meter / 2}], [r + 4, ${meter / 2}]]
 const gL = guitar("black", { octave: 3 })
   .play(way.flatMap(riff)).pick(2)
-  .filter(0.42).level(-6)`;
+  .filter(0.68).level(-2)
+const low = bass("pick", { octave: 2 })
+  .play(way.flatMap(r => Array(${meter}).fill([r, 1])))
+  .level(-3.5)`;
 
   // Living drummer: sparse d-beat in verses, exploding into full blast beats on her hook!
   const liveBlasts = (blast = true, lvl = 0) => `const rage = ${blast ? 1 : 0}
@@ -90,10 +93,10 @@ const kit = drums("${prod.kit}").play(storm())${lvl ? `\n  .level(${lvl})` : ""}
 
   // 2. Sparse d-beat verse (~4.5 dB under drop!)
   push(dropLen, "d-beat verse: lone guitar and cold room", [
-    head(0.40),
-    stemLines({ sings, up, partAt: verseBar, bars: dropLen, meter, bedFilter: "0.55", voiceLevel: -3.5, bedLevel: -6 }),
+    head(0.52),
+    stemLines({ sings, up, partAt: verseBar, bars: dropLen, meter, bedFilter: "0.68", voiceLevel: -2, bedLevel: -4 }),
     guitars(verseWay, false),
-    liveBlasts(false, -5.5),
+    liveBlasts(false, -2),
   ].join("\n\n"));
 
   // 3. HOLE 1: dead silence before the blast storm!
@@ -105,11 +108,11 @@ const kit = drums("${prod.kit}").play(storm())${lvl ? `\n  .level(${lvl})` : ""}
 
   // 4. BLOW 1: Dual tremolo guitars + blast beats + bass
   push(dropLen, "blast beat drop: full wall of tremolo", [
-    head(0.84),
-    stemLines({ sings, up, partAt: hookBar, bars: dropLen, meter, voiceLevel: -1, bedLevel: -2 }),
-    guitars(hookWay, true, -1.5),
-    liveBlasts(true, -1.5),
-    atmosLine(hookWay, -5),
+    head(0.86),
+    stemLines({ sings, up, partAt: hookBar, bars: dropLen, meter, voiceLevel: -0.5, bedLevel: -1.5 }),
+    guitars(hookWay, true, -0.5),
+    liveBlasts(true, -0.5),
+    atmosLine(hookWay, -4.5),
   ].join("\n\n"), { drop: true });
 
   // 5. Contrasting section riff
@@ -137,10 +140,10 @@ const kit = drums("${prod.kit}").play(storm())${lvl ? `\n  .level(${lvl})` : ""}
   // 8. BLOW 2 (CLIMAX — strictly the loudest storm!)
   push(dropLen, "second storm: blasts and choir over her hook", [
     head(1),
-    stemLines({ sings, up, partAt: hookBar, bars: dropLen, meter, voiceLevel: 1.2, bedLevel: 0.5 }),
-    guitars(hookWay, true, 1.5),
-    liveBlasts(true, 1.5),
-    atmosLine(hookWay, -2),
+    stemLines({ sings, up, partAt: hookBar, bars: dropLen, meter, voiceLevel: 1.5, bedLevel: 1 }),
+    guitars(hookWay, true, 2),
+    liveBlasts(true, 2),
+    atmosLine(hookWay, -1.5),
   ].join("\n\n"), { drop: true });
 
   // 9. Half-time march out & frost outro

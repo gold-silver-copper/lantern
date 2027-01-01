@@ -135,12 +135,12 @@ for (const [songName, opts] of TRACKS) {
     const hookScene = score.scenes.find((s) => s.name === "hook");
     const hookAt = hookScene ? `${(hookScene.f / RATE).toFixed(0)}s` : "-";
     const jumpSec = score.scenes.find((s) => jumpAt >= s.f && jumpAt < s.f + s.n)?.name ?? "tail";
-    const eachRef = score.tempo / opts.bpm > 1.45 ? 2 : 1;
-    const refSpeed = score.tempo / (opts.bpm * eachRef);
-    // Measure actual unchopped scenes in amenable-ref (instead of hardcoded 0.55)
+    // Measure amenable-ref real speed from score.twice when present, else omit guessed ratio
+    const twiceRef = score.twice;
+    const refSpeed = twiceRef ? score.tempo / (heard.bpm * twiceRef) : null;
     const wholeS = score.scenes.filter((s) => !s.chop && s.name !== "hole" && s.name !== "drop").reduce((a, s) => a + s.n / RATE, 0);
     const saved = saveAudio(`${songName}-amenable-ref`, l, r);
-    const tempoStr = `${opts.bpm}->${Math.round(score.tempo)} ${eachRef}:1 ${refSpeed.toFixed(2)}x`;
+    const tempoStr = refSpeed ? `${opts.bpm}->${Math.round(score.tempo)} ${twiceRef}:1 ${refSpeed.toFixed(2)}x` : `${opts.bpm}->${Math.round(score.tempo)}`;
     const jumpStr = `${maxJump.toFixed(2)} @${(jumpAt / RATE).toFixed(1)}s(${jumpSec.slice(0, 6)})`;
     console.log(`${songName.padEnd(10)} | amenable-ref   | ${(score.called || "everybody").padEnd(19)} | ${tempoStr.padEnd(22)} | ${secLufs.padEnd(50)} | ${peakDb.toFixed(1).padStart(5)}dB | ${jumpStr.padEnd(21)} | ${(wholeS.toFixed(0) + (opts.vocal ? "s(v)" : "s(i)")).padStart(7)} | ${hookAt.padStart(6)} | ${dt.toFixed(2)}s [${saved}]`);
   } catch (e) {
@@ -168,7 +168,8 @@ for (const [songName, opts] of TRACKS) {
     const verse = bounds[1];
     const hole = find((c) => c.bars === 1) ?? bounds[2];
     const drops = bounds.filter(({ c }) => c.drop);
-    const brk = find((c) => /breath|half|bridge|shrine|breakdown|acoustic/i.test(c.why)) ?? bounds[Math.floor(bounds.length / 2)];
+    const between = drops[0] ? bounds.filter(({ c }) => c.bar > drops[0].c.bar && (!drops[1] || c.bar < drops[1].c.bar) && c.bars >= 4) : [];
+    const brk = between.find(({ c }) => /breath|half|bridge|shrine|breakdown|acoustic/i.test(c.why)) ?? between.at(-1) ?? bounds[Math.floor(bounds.length / 2)];
     const secStr = [intro, verse, hole, drops[0], brk, drops[1]]
       .map((b) => (b ? lufs(out.l, out.r, b.from, b.to).toFixed(1) : "-"))
       .join("/");

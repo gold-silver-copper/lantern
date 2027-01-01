@@ -35,8 +35,9 @@ try {
   // 1. Open Muzyka without a song: verify normal song loads cleanly with ZERO ML net fetched
   await f.go(`http://localhost:${port}/?mute=0#breakcore/1`);
   for (let i = 0; i < 200 && !(await f.run(() => !!globalThis.ghost?.at.score)); i++) await new Promise((r) => setTimeout(r, 100));
-  const initialTitle = await f.run(() => globalThis.ghost.at.title);
-  assert.ok(initialTitle && initialTitle.length > 0, `normal Muzyka did not open: ${JSON.stringify(await diag())}`);
+  const s1 = await diag();
+  assert.ok(s1.title && s1.score && s1.ready, `normal Muzyka did not open cleanly: ${JSON.stringify(s1)}`);
+  const initialTitle = s1.title;
   const lazyCheck = await f.run(() => performance.getEntriesByType("resource").some((r) => /models\/|vendor\/ort/.test(r.name)));
   assert.equal(lazyCheck, false, "models/ or vendor/ort/ was fetched before dropping a song!");
   console.log("1. Normal Muzyka opened (zero net fetched):", initialTitle);

@@ -23,11 +23,7 @@ const TYPES = {
   ".bin": "application/octet-stream",
 };
 const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|remix\.js|(music|players|engine|studio|apps|ghost|songs|remix|models|vendor)\/[\w./-]+)$/;
-const HEADERS = {
-  "cache-control": "no-store",
-  "cross-origin-opener-policy": "same-origin",
-  "cross-origin-embedder-policy": "credentialless",
-};
+const HEADERS = { "cache-control": "no-store" };
 
 async function answer(request, response) {
   const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "").replace(/(^|\/)$/, "$1index.html");
