@@ -5,7 +5,7 @@ recording is ever in this repository or in a song. The one that is heard is that
 against (`test/like.js`; they are fetched into `refs/`, which is ignored).
 The page's letters and buttons come from https://mogy.la/mogy.css, which lies in the
 repository of mogy.la; `style.css` gives them the colours of the song.
-No other runtime dependency, no build step, no framework, no WASM.
+No other runtime dependency but the net for a visitor's own song (`vendor/ort`), no build step, no framework, no WASM of ours.
 
 ## How it hangs together
 
