@@ -1,0 +1,10 @@
+[
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-app PIN && node judge/run.js /tmp/one-app /tmp/lantern /tmp/amenable pop 2f # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-app PIN && node judge/run.js /tmp/one-app /tmp/lantern /tmp/amenable rap 2f # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-app PIN && node judge/run.js /tmp/one-app /tmp/lantern /tmp/amenable three 2f # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-app PIN && node judge/run.js /tmp/one-app /tmp/lantern /tmp/amenable band 2f # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-app PIN && node judge/run.js /tmp/one-app /tmp/lantern /tmp/amenable drift 2f # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-app PIN && node judge/run.js /tmp/one-app /tmp/lantern /tmp/amenable slow 2f # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-app PIN && node judge/run.js /tmp/one-app /tmp/lantern /tmp/amenable choir 2f # ffmpeg",
+ "sh judge/setup.sh && git worktree add -q --detach /tmp/one-app PIN && node judge/run.js /tmp/one-app /tmp/lantern /tmp/amenable heavy 2f # ffmpeg"
+]

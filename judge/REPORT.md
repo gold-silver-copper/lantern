@@ -55,10 +55,12 @@ By song: `drift` and `band` stay hers in every app but producer, `rap` and `thre
 ## Who misheard her pace
 
 Read from the apps' own notes, against the true pace (half or double counts as right):
-- `three` goes 172 in three. guest and producer heard 114.7, two thirds of it. chorus, ear and now heard it rightly, now taking it for a song in four.
-- `choir` goes 81. chorus and ear heard 111.5.
-- `heavy` goes 127. now heard 144.2, in three.
-- `band` goes 124. producer heard 126.4.
+- `choir` goes 81. chorus and ear heard 111.5. That is no ratio of it (4:3 would be 108), and measured on the song itself 81 is true: a miss.
+- `heavy` goes 127. now heard 144.2, in three. That is none of 3:2, 4:3 or 3:4 (it is within 1 % of 9:8): most likely a miss, but not measured on the song.
+- `band` goes 124. producer heard 126.4, 2 % too quick.
+- now takes `three` for a song in four, at the right pace.
+
+**Corrected.** Here stood that guest and producer misheard `three`, which goes 86 (172) in three, because both name 114.7. That is exactly 86 × 4/3: a bar of hers laid over four beats of theirs. Measured on the song itself guest heard 86 in three, its bars within 5 to 7 ms. producer has the same listener, so it is most likely the same there. What reads low "on her beat" for the two on `three` is this cross rhythm, and no miss.
 - amenable's notes do not name the pace it heard.
 
 ## What fell over
@@ -67,7 +69,7 @@ Nothing. Of 416 takes none failed, none has a broken sample and none clips. Nobo
 
 ## What these numbers cannot carry
 
-- **On her beat, high and low strokes: a low number says nothing.** I found this only now, and it is a fault of the judge. They ask whether new strokes fall on her sixteenths. Several apps leave her pace alone and set the band three or four beats against two or three of hers. By the same formula a faultless 3:2 or 4:3 reads 0, and less than 0 when strokes that fall on hers are left out, as they are; double time suffers too. By their own notes 12 of 16 breakcore takes of chorus and of ear are such, and 10 of producer. My planted faults never had that case. So a high number shows that it is on her beat, and a low one may be a cross rhythm, double time or a miss. The marks `!` that `table.js` puts there are not to be read.
+- **On her beat, high and low strokes: a low number says nothing.** I found this only now, and it is a fault of the judge. They ask whether new strokes fall on her sixteenths. Several apps leave her pace alone and set the band three or four beats against two or three of hers. By the same formula a faultless 3:2 or 4:3 reads 0, and less than 0 when strokes that fall on hers are left out, as they are; double time suffers too. By their own notes 12 of 16 breakcore takes of chorus and of ear are such, and 10 of producer, and besides those all that guest and producer make of `three`. My planted faults never had that case. So a high number shows that it is on her beat, and a low one may be a cross rhythm, double time or a miss. The marks `!` that `table.js` puts there are not to be read.
 - **Genre** is likeness to our own older songs. It told 93 % of songs right that it had not learnt from, but it was never tried on remixes. See trap.
 - **Clicks** may be meant: a crackle or a crushed sound counts as well.
 - **Not judged at all:** `whole` on pop and heavy; `low` on drift and slow; `bass` and `sings` on slow; `hook` on band and choir; the voice on three, band and drift, where nobody sings with a pitch.

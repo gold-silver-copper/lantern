@@ -3,6 +3,7 @@
 One app is to remix anybody's song in five genres. Five made one; here they are measured alike. Nobody's own code is used to measure it, and nobody is helped.
 
     node judge/genre.js 8                                  # our own songs of each genre, measured: judge/genres.json
+    node judge/over.js LANTERN trap; node judge/over.js told out   # the same with a guest over them: judge/genres-over.json
     node judge/faults.js LANTERN pop three                 # is the judge to be trusted? faults are planted, and each has to be seen
     node judge/run.js ENTRY LANTERN AMENABLE SONG 2        # one app, one song, every genre, two seeds: out/judge
     node judge/table.js out                                # all of it as a table
@@ -25,7 +26,11 @@ how fast and how high (`traced`); what is not more like her than another song ev
 `faults.js` makes of each song a remix without fault, plants one fault after another, and writes down which measure sees its own (`own.json`, out of `out/own`). Beat, high strokes, hers, like her, key, range, blows, clicks, holes, clipping and loudness have to
 see theirs in every song, or nobody is judged at all. Bass, low strokes, her voice and the hook may be blind in some song; there they say nothing about anybody, and the table names them. No bound is moved for that.
 Low strokes read less than they are wherever a new kick falls on one of hers: what is not new is not counted. So strokes, likeness and voice stand beside what the faultless remix of the same song reads (`*`).
-On her beat, high and low strokes ask for her sixteenths. A band that plays 3:2 or 4:3 against her, or in double time, reads 0 or less though nothing is wrong, and no planted fault had that case: only a high number says something there.
+On her beat asks for her sixteenths, or, where the program says that it plays 3:2, 4:3 or double time and does, for the sixteenths of that, hung on her true beats. It says so by its notes (`she at BPM, N of our beats to one of hers`) and by its `score` (`at`, when each bar begins). Who plays across her and does not say so is heard against her sixteenths. `on0`, `high0`, `low0` are as they were measured up to REPORT.md, against her sixteenths alone: there only a high number says something.
+
+A silence is a fault unless it is no longer than a bar and it is as loud as it gets within that bar: then it is the breath before a blow (`breaths`). A drop-out of less than a bar in the midst of what is loud is taken for one as well. `hole0` is any silence.
+
+"That genre" is told by our songs with somebody's own song laid over them (`over.js`), and for each song of hers by who never heard that one. A genre that is not told right in three of four there, of songs and guests unknown, is not judged. `genre0` is as learnt from our songs alone.
 
 ## What none of it can hear
 Whether it is good. Whether the cut is witty or only there; whether the blow comes when one wants it; whether a voice that is whole sounds like her or like a telephone; whether the new chords say something about the old; whether one laughs.

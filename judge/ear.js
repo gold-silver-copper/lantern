@@ -23,6 +23,10 @@ export function looks({ l, r }) {
       tones[TONES * t + k] += much; tones[TONES * t + k - 1] += much / 2; tones[TONES * t + k + 1] += much / 2; if (f < 2100) for (let o = 0; o < FINE; o++) chroma[o][12 * t + pc(o)] += much;
     }
   }
+  return { tones, chroma, bass, many, ...strokes({ l, r }) };
+}
+/** The strokes alone, and where the sound lies. */
+export function strokes({ l, r }) {
   const fits = new Fft(SN), wins = hann(SN), count = Math.max(0, Math.floor((l.length - SN) / SHOP)), begun = new Float32Array(BANDS * count), last = new Float32Array(BANDS), levels = new Float64Array(BANDS), edge = Array.from({ length: BANDS + 1 }, (_, b) => Math.round((40 * (14000 / 40) ** (b / BANDS) * SN) / RATE)), a = new Float64Array(SN), b_ = new Float64Array(SN);
   for (let b = 1; b <= BANDS; b++) edge[b] = Math.max(edge[b], edge[b - 1] + 1);
   for (let t = 0; t < count; t++) {
@@ -31,7 +35,7 @@ export function looks({ l, r }) {
     for (let b = 0; b < BANDS; b++) { let e = 0; for (let i = edge[b]; i < edge[b + 1]; i++) e += a[i] * a[i] + b_[i] * b_[i]; levels[b] += e; const x = Math.log1p(1e4 * e / SN / SN); begun[BANDS * t + b] = Math.max(0, x - last[b]); last[b] = x; }
   }
   const whole = levels.reduce((x, y) => x + y, 0) || 1;
-  return { tones, chroma, bass, many, begun, count, levels: Array.from(levels, (x) => 10 * Math.log10(x / whole + 1e-6)), seconds: l.length / RATE };
+  return { begun, count, levels: Array.from(levels, (x) => 10 * Math.log10(x / whole + 1e-6)), seconds: l.length / RATE };
 }
 
 // ---- Where it comes from ----
@@ -75,11 +79,24 @@ export function traced(remix, song) {
 export const sure = (trace, null_) => trace.map((x) => x.like > null_);
 
 // ---- On her beat ----
-/** Strokes of a remix against her true beats: how the strokes that are new lie to her sixteenths. 1 on them, 0 anywhere, -1 between them; and how many seconds of it could be told. */
-export function onBeat(remix, song, trace, known, beats) {
+/** A ratio without its twos: 1 if it goes straight, 3 if it is of three against two, 1/3 if of four against three; else nothing. */
+export const kind = (r, loose = 0.045) => [1, 3, 1 / 3].find((f) => { const x = Math.log2(r / f); return Math.abs(x - Math.round(x)) < loose; }) ?? null;
+/**
+ * Strokes of a remix against her true beats: how the strokes that are new lie to her sixteenths. 1 on them, 0 anywhere, -1 between them; and how many seconds of it could be told.
+ * `band` is what the program says of its own beats, if it does: `{ at, each }`, when each begins, in seconds, and how many of them go to one of hers. What it plays three against two or four against three of hers is then heard against
+ * that grid, hung on her beats; but only if it says so and it is so. Else all is heard against her sixteenths, and `plain` is that in any case.
+ */
+export function onBeat(remix, song, trace, known, beats, band = null) {
+  const stated = band && kind(band.each, 0.02), beatOf = (t) => { const { at: b } = band; if (t < b[0] || t >= b.at(-1)) return null; let [a, z] = [0, b.length - 1]; while (z - a > 1) { const m = (a + z) >> 1; if (b[m] <= t) a = m; else z = m; } return a + (t - b[a]) / (b[z] - b[a]); };
+  /** How many of its beats go to one of hers there, and how her beat is told off for it: `{ r, by, hung }`; `hung`: a stroke counts for the beat it belongs to, for only its beats are where sixteenths of hers are. */
+  const gridAt = (t, her) => {
+    const no = { r: null, by: 4, hung: false }; if (!stated || !her) return no; const [a, z] = [beatOf(t), beatOf(t + 4)]; if (a === null || z === null) return no;
+    const r = (z - a) / her, is = kind(r); if (is === null || is !== stated) return no;
+    const even = is * 2 ** Math.round(Math.log2(r / is)); return is === 1 ? { r: even, by: even > 1.5 ? 8 : 4, hung: false } : is === 3 ? { r: even, by: Math.max(3, 4 * even), hung: false } : { r: even, by: Math.max(1, 3 * even), hung: true };
+  };
   const even = (x) => { const y = new Float32Array(x.begun.length); for (let b = 0; b < BANDS; b++) { let s = 0; for (let t = 0; t < x.count; t++) s += x.begun[BANDS * t + b] ** 2; const g = Math.sqrt(s / Math.max(1, x.count)) || 1; for (let t = 0; t < x.count; t++) y[BANDS * t + b] = Math.min(4, x.begun[BANDS * t + b] / g); } return y; }, mine = even(remix), hers = (song.even ??= even(song)), long = 4 * SPS;
   const beatAt = (s) => { let [a, z] = [0, beats.length - 1]; if (s < beats[0] || s >= beats[z]) return null; while (z - a > 1) { const m = (a + z) >> 1; if (beats[m] <= s) a = m; else z = m; } return a + (s - beats[a]) / (beats[z] - beats[a]); };
-  let [cos, sin, all, seconds, sharp] = [0, 0, 0, 0, 0]; const each = [], of = { low: [0, 0], high: [0, 0] };
+  let [cos, sin, all, seconds, sharp] = [0, 0, 0, 0, 0]; const each = [], of = { low: [0, 0], high: [0, 0] }, was = { all: [0, 0, 0], low: [0, 0], high: [0, 0] }, went = { straight: 0, double: 0, cross: 0 };
   trace.forEach((x, n) => {
     if (!known[n] || n % 2) return;
     // Her own strokes, where the trace says they are: moved until they fit best, by every band but the lowest, which is the new drums'.
@@ -90,6 +107,7 @@ export function onBeat(remix, song, trace, known, beats) {
     sharp += clear; let [c, w] = [0, 0];
     // (Between two looks: where the curve through them is highest.)
     const near = [-1, 1].map((d) => fit(own.d + d, own.quick)), bend = near[0] - 2 * own.s + near[1], exact = own.d + (bend < 0 ? clamp((near[0] - near[1]) / (2 * bend), -0.5, 0.5) : 0), qAt = (k) => (x.s + (k / SPS) * x.speed * own.quick) * SPS + exact * x.speed;
+    const [b0, b1] = [beatAt(x.s), beatAt(x.s + 4 * x.speed * own.quick)], grid = gridAt(x.t, b0 === null || b1 === null ? null : b1 - b0); went[grid.by === 4 && !grid.hung ? "straight" : grid.r && kind(grid.r) === 1 ? "double" : "cross"] += 2;
     for (const [name, from, to] of [["low", 0, 4], ["high", 6, BANDS]]) {
       // What begins in it and not in her, as a line; and of that the peaks: a stroke is one moment.
       const line = new Float32Array(long); for (let k = 0; k < long; k++) { const q = Math.round(qAt(k)), i = BANDS * (t0 + k); if (q < 1 || q >= song.count - 1 || t0 + k >= remix.count) continue; let [m, h] = [0, 0]; for (let b = from; b < to; b++) { m += mine[i + b]; h += Math.max(hers[BANDS * q + b], hers[BANDS * (q - 1) + b], hers[BANDS * (q + 1) + b]); } line[k] = Math.max(0, m - h) / (to - from); }
@@ -99,12 +117,14 @@ export function onBeat(remix, song, trace, known, beats) {
         // (How deep a kick goes is heard after it has struck: it is there where its attack is, just before, and not one of hers; and if it has none, where it has half risen.)
         let when = k, own_ = line; if (name === "low") { const struck = Float32Array.from({ length: 8 }, (_, d) => { const q = Math.round(qAt(k - 6 + d)); let y = 0; for (let b = 5; b < BANDS; b++) y += Math.max(0, (mine[BANDS * (t0 + k - 6 + d) + b] ?? 0) - Math.max(hers[BANDS * q + b] ?? 0, hers[BANDS * (q - 1) + b] ?? 0, hers[BANDS * (q + 1) + b] ?? 0)); return y / (BANDS - 5); }), top = struck.indexOf(Math.max(...struck)); if (struck[top] > 0.35) { when = k - 6 + top; own_ = { [when - 1]: struck[top - 1] ?? 0, [when]: struck[top], [when + 1]: struck[top + 1] ?? 0 }; } else { while (when > k - 4 && line[when - 1] > 0.5 * g) when--; own_ = {}; } }
         const [a_, b__, c_] = [own_[when - 1] ?? 0, own_[when] ?? 0, own_[when + 1] ?? 0], curve = a_ - 2 * b__ + c_, off = curve < 0 ? clamp((a_ - c_) / (2 * curve), -0.5, 0.5) : 0, beat = beatAt((qAt(when + off) * SHOP + SN / 2) / RATE); if (beat === null) continue;
-        const a = 2 * Math.PI * 4 * beat; c += g * Math.cos(a); w += g; cos += g * Math.cos(a); sin += g * Math.sin(a); all += g; of[name][0] += g * Math.cos(a); of[name][1] += g;
+        const a0 = 2 * Math.PI * 4 * beat; was.all[0] += g * Math.cos(a0); was.all[1] += g * Math.sin(a0); was.all[2] += g; was[name][0] += g * Math.cos(a0); was[name][1] += g;
+        let on = beat; if (grid.hung) { const q = beatOf(((t0 + when + off) * SHOP + SN / 2) / RATE); if (q === null) continue; on -= Math.round(4 * (q - Math.floor(q))) / 4 / grid.r; }
+        const a = 2 * Math.PI * grid.by * on; c += g * Math.cos(a); w += g; cos += g * Math.cos(a); sin += g * Math.sin(a); all += g; of[name][0] += g * Math.cos(a); of[name][1] += g;
       }
     }
     if (w > 0) each.push(c / w); seconds += 2;
   });
-  return { on: all ? cos / all : null, steady: all ? Math.hypot(cos, sin) / all : null, low: of.low[1] ? of.low[0] / of.low[1] : null, high: of.high[1] ? of.high[0] / of.high[1] : null, told: seconds, worst: at(each, 0.1), clear: sharp / Math.max(1, each.length) };
+  return { on: all ? cos / all : null, steady: all ? Math.hypot(cos, sin) / all : null, low: of.low[1] ? of.low[0] / of.low[1] : null, high: of.high[1] ? of.high[0] / of.high[1] : null, told: seconds, worst: at(each, 0.1), clear: sharp / Math.max(1, each.length), went, plain: { on: was.all[2] ? was.all[0] / was.all[2] : null, steady: was.all[2] ? Math.hypot(was.all[0], was.all[1]) / was.all[2] : null, low: was.low[1] ? was.low[0] / was.low[1] : null, high: was.high[1] ? was.high[0] / was.high[1] : null } };
 }
 
 // ---- In her key ----
@@ -171,6 +191,21 @@ export function blows({ l, r }, each) {
   for (let i = 20; i < each.length - 40; i++) { const rise = slow[i] - before[i]; if (rise > 5 && slow[i] > top - 3 && !(out.length && i - out.at(-1).i < 60)) { let k = i; while (k < i + 15 && slow[k + 1] - before[k + 1] > slow[k] - before[k]) k++; out.push({ i: k, t: k / 10, rise: slow[k] - before[k] }); } }
   const low = (from) => { let [a, b, s, e] = [0, 0, 0, 0]; const c = 1 - Math.exp((-2 * Math.PI * 120) / RATE); for (let i = from; i < Math.min(l.length, from + 4 * RATE); i++) { const x = 0.5 * (l[i] + r[i]); a += c * (x - a); b += c * (a - b); s += b * b; e += x * x; } return 10 * Math.log10(s / (e || 1) + 1e-9); };
   return { range: at(slow, 0.95) - at(slow, 0.1), all: out.map(({ t, rise }) => ({ t, rise, sub: low(Math.round(t * RATE)) })) };
+}
+/**
+ * Its longest silence that is a fault, in seconds. `each` and `lufs` as of `loudness`, `bar` how long a bar of it is. A silence that is no longer than a bar, and behind which it is as loud as it gets within that bar, is the breath before a blow,
+ * and none. (What is heard of a silence is 0.3 s shorter than it is, for each look is 0.4 s long.)
+ */
+export function holes(each, lufs, bar) {
+  const slow = each.map((_, i) => 10 * Math.log10(mean(each.slice(i, i + 40).map((x) => 10 ** (x / 10))))), top = at(slow, 0.9); let [worst, breaths] = [0, 0];
+  for (let i = 10; i < each.length - 30; i++) {
+    if (each[i] >= lufs - 35) continue;
+    let to = i; while (to < each.length - 30 && each[to] < lufs - 35) to++;
+    const blow = (to - i) / 10 + 0.3 <= bar + 0.15 && slow.slice(to - 1, Math.max(to + 3, i + Math.ceil(10 * bar) + 1)).some((x) => x > top - 3);
+    if (blow) breaths++; else worst = Math.max(worst, to - i);
+    i = to;
+  }
+  return { hole: worst / 10, breaths };
 }
 /** How unlike two records are: by what begins when, and by what is heard, moment by moment. 0 the same, 1 nothing in common. */
 export function unlike(a, b) {
