@@ -4,7 +4,6 @@ import bits from "./technical/bits.js";
 import clocks from "./technical/clocks.js";
 import fractal from "./technical/fractal.js";
 import interpreter from "./technical/interpreter.js";
-import knows from "./technical/knows.js";
 import listen from "./technical/listen.js";
 import machines from "./technical/machines.js";
 import procession from "./technical/procession.js";
@@ -13,4 +12,4 @@ import witch from "./technical/witch-house.js";
 import wrongBit from "./technical/wrong-bit.js";
 import { genre } from "../ghost/song.js";
 
-export default genre("technical", [knows, witch, interpreter, procession, wrongBit, clocks, listen, fractal, machines, solve, bits]);
+export default genre("technical", [witch, interpreter, procession, wrongBit, clocks, listen, fractal, machines, solve, bits]);
