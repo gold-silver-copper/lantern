@@ -12,7 +12,7 @@ import { PARTS, taped } from "./tape.js";
 /** Maximum seconds analyzed (8 min) and minimum seconds (short jingles loop cleanly). */
 const LONGEST = 480, SHORTEST = 12;
 const TONICS = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"];
-const AIM = 0.24, LOUD_Q = 0.85, LIFT = 2.6;
+const AIM = 0.13, LOUD_Q = 0.85, LIFT = 2.4;
 
 const mean = (x) => (x.length ? x.reduce((a, b) => a + b, 0) / x.length : 0);
 const under = (a, q) => {

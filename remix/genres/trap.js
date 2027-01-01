@@ -1,15 +1,14 @@
-// Trap producer grammar: five distinct producers (Atlanta, Plugg, Rage, Memphis, Cloud) at 128–154 bpm,
-// with a living 808 following the song's real bass roots & vocal onsets, and a living hi-hat drummer rolling in her breath pockets.
+// Trap producer grammar: 122–162 bpm, rational cross-metres keeping her voice natural,
+// sliding sub808 following her chord roots, living hi-hat rolls & 808 glides responding to `song.voice`.
 
 import { random } from "../../music/random.js";
 import { fitTempo, safeBar, stemLines, targetBars, wayAt } from "../common.js";
 
 const PRODUCERS = [
-  { key: "atlanta", called: "Atlanta", pace: 140, kit: "tight", color: 'bell("glass")', drive: 2.1, ring: 2.2, kick: "n => n === 0 || n === 6 || n === 10", pitch: 0 },
-  { key: "plugg", called: "Plugg", pace: 134, kit: "machine", color: "piano({ octave: 5 })", drive: 1.7, ring: 2.5, kick: "n => n === 0 || n === 7 || n === 10", pitch: 0 },
-  { key: "rage", called: "Rage", pace: 148, kit: "tight-heavy", color: "supersaw({ open: 2600 })", drive: 2.6, ring: 1.8, kick: "n => n === 0 || n === 6 || n === 11", pitch: 1 },
-  { key: "memphis", called: "Memphis", pace: 132, kit: "dusty", color: 'bell("dark")', drive: 2.4, ring: 2.0, kick: "n => n === 0 || n === 3 || n === 10", pitch: -1 },
-  { key: "cloud", called: "Cloud", pace: 136, kit: "wide", color: 'haze("strings")', drive: 1.6, ring: 2.8, kick: "n => n === 0 || n === 10", pitch: -1 },
+  { key: "atlanta", called: "Atlanta", pace: 140, kit: "tight", sub: "sub808({ drive: 2.0, ring: 2.6 })", color: 'bell({ octave: 5 })' },
+  { key: "phonk", called: "Phonk", pace: 132, kit: "dusty", sub: "sub808({ drive: 2.5, ring: 2.2 })", color: 'organ("reed", { octave: 4 })' },
+  { key: "rage", called: "Rage", pace: 154, kit: "heavy", sub: "sub808({ drive: 2.6, ring: 2.0 })", color: 'synth("saw", { octave: 4 })' },
+  { key: "cloud", called: "Cloud", pace: 128, kit: "machine", sub: "sub808({ drive: 1.7, ring: 3.0 })", color: 'haze("strings")' },
 ];
 
 export function composeTrap(heard, seed = 1) {
@@ -17,8 +16,8 @@ export function composeTrap(heard, seed = 1) {
   const rand = random(`producer/trap/${id}/${seed}`);
   const prod = PRODUCERS[(Math.max(1, Math.round(seed)) - 1) % PRODUCERS.length];
   const meter = heard.meter === 3 ? 3 : 4;
-  const { bpm, each, up, key } = fitTempo(heard, rand, {
-    low: 126, high: 156, target: prod.pace, firm: 32, pitch: prod.pitch, factors: [1, 2, 0.5],
+  const { bpm, each, eachName, herSpeed, up, key } = fitTempo(heard, rand, {
+    low: 122, high: 162, target: prod.pace, firm: 26,
   });
 
   const { places, sings } = heard;
@@ -32,122 +31,124 @@ export function composeTrap(heard, seed = 1) {
   const hookWay = wayAt(heard, hookBar, 4, each);
   const verseWay = wayAt(heard, verseBar, 4, each);
   const otherWay = wayAt(heard, otherBar, 4, each);
-  const total = targetBars(heard, bpm, meter, rand);
-  const dropLen = 8;
 
+  const total = targetBars(heard, bpm, meter, rand);
+  const dropLen = total >= 48 ? 8 : 4;
   const title = `${prod.called.toLowerCase()} (trap)`;
+
   const head = (heat) => [
     `// ${title}`,
     `const bpm = ${bpm}`,
     `const key = "${key}"`,
     ...(meter !== 4 ? [`const meter = ${meter}`] : []),
     `const heat = ${heat}`,
-    `const hall = room({ seconds: ${prod.key === "cloud" ? 4.2 : 2.4}, dark: 0.52 })`,
+    `const hall = room({ seconds: 2.4, dark: 0.48 })`,
     `const delay = echo({ beats: 3/4, again: 0.36 })`,
   ].join("\n");
 
-  const snareAt = meter === 3 ? "[4, 8]" : "[8]";
-  const liveDrums = (wild = 1) => `const rolls = ${wild > 1 ? 4 : 3}
+  const snareAt = meter === 3 ? "[6]" : "[8]";
+  const trapDrums = (rollGear = 2, lvl = 0) => `const gear = ${rollGear}
 const kit = drums("${prod.kit}")
-  .kick(${prod.kick})
-  .clap(${snareAt}).snare(${snareAt})
+  .kick(n => n === 0 || n === 6
+    || (n === 10 && gear > 1))
+  .snare(${snareAt})
+  .clap(${snareAt})${lvl ? `.level(${lvl})` : ""}
 function* hats() { for (;;) {
-  const gap = song.voice.since() > 1, b = now.beat
-  const fast = gap && b >= ${meter - 1}
-  yield show(fast ? "roll" : "tick",
-    fast ? [{ hat: roll(rolls) }, 1/2]
-    : [{ hat: b % 1 === 0 ? 0.9 : 0.55 }, 1/2]) } }
-const tops = drums("${prod.kit}")
-  .play(hats()).level(-2)`;
+  const i = 2 * now.beat, sp = song.voice.speaks()
+  const wild = !sp && i > ${meter === 3 ? 3 : 4}
+  yield show(wild ? "roll" : "tick",
+    [{ hat: wild ? roll(gear + (now.bar % 2)) : .72 },
+      1/2])
+} }
+const tops = drums("${prod.kit}").play(hats())${lvl ? `\n  .level(${lvl})` : ""}`;
 
-  const live808 = (way, slides = true) => `const way = [${way.join(", ")}], glide = ${slides ? 1 : 0}
-function* low808() { for (;;) {
+  const live808 = (way, glides = true, lvl = 0) => `const way = [${way.join(", ")}], gl = ${glides ? 1 : 0}
+function* sub() { for (;;) {
   const r = way[now.bar % 4], sp = song.voice.speaks()
-  const b = now.beat
-  yield b === 0 ? [hard(r), 3/2]
-    : b === 1.5 ? [sp && glide ? slide(r + 7) : r, 1]
-    : b === 2.5 ? [sp ? r + 4 : rest, 1/2]
-    : [r, ${meter === 3 ? "1/2" : "1"}] } }
-const low = sub808({ drive: ${prod.drive}, ring: ${prod.ring} })
-  .play(low808())`;
+  yield now.beat === 0 ? [hard(r), 1.5]
+    : now.beat === 1.5 ? [r, 1.5]
+    : gl && sp ? [slide(r + 7), 1] : [r, 1] } }
+const low = ${prod.sub}
+  .play(sub())${lvl ? `\n  .level(${lvl})` : ""}`;
 
-  const colorVoice = (way) => prod.key === "rage" || prod.key === "cloud"
-    ? `const air = ${prod.color}
-  .play([${way.join(", ")}].map(r => chord(r))).level(-5)`
-    : `function* answer() { for (;;) {
-  const d = song.voice.at()
-  const gap = song.voice.since() > 1
-  yield gap && d ? [d + 4, 1] : [rest, 1] } }
-const air = ${prod.color}
-  .play(answer()).level(-4)`;
+  const colorVoice = (way, lvl = -4) => `const tint = ${prod.color}
+  .play([${way.join(", ")}].map(r => [r + 4, ${meter}]))
+  .level(${lvl})`;
 
   const commits = [];
   const push = (bars, why, text, extra = {}) => commits.push({ bars, why, text, ...extra });
 
+  // 1. Intro
   push(4, `${prod.called}: let the tape breathe`, [
-    head(0.42),
-    stemLines({ sings, up, each, worn: prod.key === "memphis" ? 0.3 : 0, partAt: introBar, bars: 4, meter, bedFilter: "0.48" }),
-    colorVoice(verseWay),
+    head(0.28),
+    stemLines({ sings, up, partAt: introBar, bars: 4, meter, bedFilter: "0.42", voiceLevel: -5.5, bedLevel: -7 }),
   ].join("\n\n"));
 
+  // 2. Verse (~4 dB under drop)
   push(dropLen, "verse: crisp hats, pocket for her voice", [
-    head(0.56),
-    stemLines({ sings, up, each, partAt: verseBar, bars: dropLen, meter, bedFilter: "0.7" }),
-    liveDrums(1),
-    live808(verseWay, false),
+    head(0.42),
+    stemLines({ sings, up, partAt: verseBar, bars: dropLen, meter, bedFilter: "0.58", voiceLevel: -3.5, bedLevel: -5.5 }),
+    trapDrums(1, -5),
+    live808(verseWay, false, -5.5),
   ].join("\n\n"));
 
+  // 3. Pre-drop HOLE (>= 10 dB under drop)
   push(1, "drop the drums before the hook", [
-    head(0.38),
-    stemLines({ sings, up, each, partAt: hookBar, bars: 1, meter, bedMode: sings ? "off" : "run", bedFilter: "0.38" }),
+    head(0.20),
+    stemLines({ sings, up, partAt: hookBar, bars: 1, meter, voiceMode: "hole", bedMode: sings ? "off" : "hole", voiceLevel: -6, bedLevel: -7 }),
     `hush(${Math.min(meter - 1, 3)})`,
   ].join("\n\n"));
 
+  // 4. BLOW 1
   push(dropLen, "hook drop: sliding 808 and rolling hats", [
-    head(1),
-    stemLines({ sings, up, each, partAt: hookBar, bars: dropLen, meter }),
-    liveDrums(2),
-    live808(hookWay, true),
-    colorVoice(hookWay),
+    head(0.84),
+    stemLines({ sings, up, partAt: hookBar, bars: dropLen, meter, voiceLevel: -1, bedLevel: -2 }),
+    trapDrums(2, -1.5),
+    live808(hookWay, true, -1.5),
+    colorVoice(hookWay, -5),
   ].join("\n\n"), { drop: true });
 
+  // 5. Switch up
   push(4, "switch the pocket, chop the bed", [
-    head(0.95),
-    stemLines({ sings, up, each, partAt: otherBar, bars: 4, meter, bedMode: "knife", trick: "staggers" }),
-    liveDrums(2),
-    live808(otherWay, true),
-    colorVoice(otherWay),
+    head(0.88),
+    stemLines({ sings, up, partAt: otherBar, bars: 4, meter, bedMode: "knife", trick: "staggers", voiceLevel: -0.5, bedLevel: -1.5 }),
+    trapDrums(3, -1),
+    live808(otherWay, true, -1),
   ].join("\n\n"));
 
+  // 6. Breakdown (~6-8 dB under drop)
   push(4, "half-time bridge, dark room", [
-    head(0.44),
-    stemLines({ sings, up, each, worn: 0.35, partAt: quietBar, bars: 4, meter, bedMode: "half", bedFilter: "0.48" }),
-    colorVoice(verseWay),
+    head(0.30),
+    stemLines({ sings, up, worn: 0.25, partAt: quietBar, bars: 4, meter, bedMode: "half", bedFilter: "0.46", voiceLevel: -4.5, bedLevel: -6.5 }),
+    colorVoice(verseWay, -6),
   ].join("\n\n"));
 
+  // 7. HOLE 2
   push(1, "breath before the second drop", [
-    head(0.38),
-    stemLines({ sings, up, each, partAt: hookBar, bars: 1, meter, bedMode: sings ? "off" : "run", bedFilter: "0.35" }),
+    head(0.20),
+    stemLines({ sings, up, partAt: hookBar, bars: 1, meter, voiceMode: "hole", bedMode: sings ? "off" : "hole", voiceLevel: -6.5, bedLevel: -7.5 }),
     `hush(${Math.min(meter - 1, 3)})`,
   ].join("\n\n"));
 
+  // 8. BLOW 2 (CLIMAX — strictly loudest!)
   push(dropLen, "second drop: double rolls, full hook", [
     head(1),
-    stemLines({ sings, up, each, partAt: hookBar, bars: dropLen, meter, voiceMode: sings && rand.chance(0.35) ? "chop" : "run" }),
-    liveDrums(3),
-    live808(hookWay, true),
-    colorVoice(hookWay),
+    stemLines({ sings, up, partAt: hookBar, bars: dropLen, meter, voiceMode: sings && prod.key === "phonk" ? "chop" : "run", voiceLevel: 1.2, bedLevel: 0.5 }),
+    trapDrums(3, 1.5),
+    live808(hookWay, true, 1.5),
+    colorVoice(hookWay, -2),
   ].join("\n\n"), { drop: true });
 
+  // 9. Ride out & fade
   push(4, "strip the 808, ride out", [
-    head(0.52),
-    stemLines({ sings, up, each, partAt: endBar, bars: 4, meter, bedFilter: "0.62" }),
-    liveDrums(1),
+    head(0.45),
+    stemLines({ sings, up, partAt: endBar, bars: 4, meter, bedFilter: "t => 0.72 - 0.35 * t", voiceLevel: -3.5, bedLevel: -5.5 }),
+    trapDrums(1, -5),
   ].join("\n\n"));
 
   push(4, "fade into the room", [
-    head(0.36),
-    stemLines({ sings, up, each, partAt: endBar, bars: 4, meter, bedFilter: "t => 0.75 - 0.5 * t" }),
+    head(0.28),
+    stemLines({ sings, up, partAt: endBar, bars: 4, meter, bedFilter: "t => 0.58 - 0.4 * t", voiceLevel: -5.5, bedLevel: -7 }),
   ].join("\n\n"));
 
   return {
@@ -156,9 +157,11 @@ const air = ${prod.color}
     genre: "trap",
     bpm,
     each,
+    eachName,
+    herSpeed,
     up,
     key,
     commits,
-    notes: `trap / ${prod.called} · ${bpm} bpm, ${key} (up ${up >= 0 ? "+" : ""}${up}), kit ${prod.kit}`,
+    notes: `trap / ${prod.called} · ${bpm} bpm (${eachName} ${herSpeed.toFixed(2)}x), ${key} (up ${up >= 0 ? "+" : ""}${up}), kit ${prod.kit}`,
   };
 }

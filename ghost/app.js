@@ -39,7 +39,7 @@ const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 /** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
 function programCode(commits) {
   if (remixed.active) {
-    return `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(at.genre)}, ${JSON.stringify({ title: at.title, commits })}, { master: { loud: 2.0, top: 0.4 }, house: ${JSON.stringify(remixed.house)} });\n`;
+    return `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(at.genre)}, ${JSON.stringify({ title: at.title, commits })}, { master: { loud: 0, top: 0 }, house: ${JSON.stringify(remixed.house)} });\n`;
   }
   const own = commits === at.story && at.n <= at.song.many, seed = `${at.genre}/${at.n}`;
   return own ? host.files[path(at.genre)] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;

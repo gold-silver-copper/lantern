@@ -415,7 +415,7 @@ export const KIT = {
     return new Voice("reel", [part, rest], { song: true, part, each });
   },
   /** Eighth index of bar `n` (1-based) in the dropped song. */
-  bar: (n = 1) => Math.max(0, Math.round((n - 1) * 2 * (getSong()?.meter ?? world.meter) * (getSong()?.each ?? 1))),
+  bar: (n = 1) => Math.max(0, (n - 1) * 2 * (getSong()?.meter ?? world.meter) * (getSong()?.each ?? 1)),
   /** Play `bars` bars of a song tape continuously from eighth `at`. */
   run: (at = 0, bars = 4, opts = {}) => slice(at, { long: bars * 2 * world.meter, ...opts }),
   /** Shift a relative list of cuts by eighth `at`. */
@@ -435,7 +435,7 @@ export const KIT = {
     get quiet() { return getSong()?.quiet ?? 1; },
     get chords() { return getSong()?.chords ?? [1]; },
     get bass() { return getSong()?.bass ?? [1]; },
-    bar: (n = 1) => Math.max(0, Math.round((n - 1) * 2 * (getSong()?.meter ?? world.meter) * (getSong()?.each ?? 1))),
+    bar: (n = 1) => Math.max(0, (n - 1) * 2 * (getSong()?.meter ?? world.meter) * (getSong()?.each ?? 1)),
     get voice() {
       for (const v of Object.values(world.names ?? {})) if (v instanceof Voice && v.reel?.song && v.reel.part === "voice" && !v.stopped) return v;
       for (const v of Object.values(world.names ?? {})) if (v instanceof Voice && v.reel?.song && !v.stopped) return v;

@@ -49,8 +49,8 @@ export function composeBreakcore(heard, seed = 1) {
   const meter = heard.meter === 3 ? 3 : 4;
   const many = 2 * meter;
 
-  const { bpm, each, up, key } = fitTempo(heard, rand, {
-    low: 160, high: 206, target: maker.pace, firm: maker.firm, pitch: maker.pitch, factors: [1, 2, 0.5],
+  const { bpm, each, eachName, herSpeed, up, key } = fitTempo(heard, rand, {
+    low: 160, high: 206, target: maker.pace, firm: maker.firm, pitch: maker.pitch,
   });
   const worn = makerKey === "melt" ? 0.55 : makerKey === "rust" ? 0.35 : rand.chance(0.25) ? 0.2 : 0;
   const crush = makerKey === "robot" ? 2 : makerKey === "melt" ? 2 : 1;
@@ -61,7 +61,7 @@ export function composeBreakcore(heard, seed = 1) {
   const pat2 = rand.pick(maker.beats.filter((b) => b !== pat1).length ? maker.beats.filter((b) => b !== pat1) : maker.beats);
   const rec1 = Math.round(bpm * rand.between(0.76, 0.84));
   const rec2 = Math.round(bpm * rand.between(0.78, 0.88));
-  const snare = meter === 3 ? 2 : 2;
+  const snare = 2;
   const tricks = rand.shuffle(TRICKS);
   const [trickA, trickB, trickC] = tricks;
 
@@ -96,9 +96,7 @@ export function composeBreakcore(heard, seed = 1) {
   const break2 = recordBreak("twin", kit2, pat2, rec2);
   const wildN = maker.wild > 0.15 ? 2 : maker.wild < -0.1 ? 4 : 3;
 
-  // Living break cutter: listens to `song.voice.speaks()` & `song.voice.at()`, leaves pocket on beat 1,
-  // scars an 8-bit register whenever the singer leaps/speaks, and rolls/climbs on torn eighths!
-  const liveCutter = (brk, gear, mode = "scar") => mode === "scar"
+  const liveCutter = (brk, gear, mode = "scar", lvl = 0) => (mode === "scar"
     ? `const leap = ${gear}
 function* cuts() { for (let w = 0b01001010, p = 0;;) {
   const i = 2*now.beat, d = song.voice.at() ?? p
@@ -112,7 +110,7 @@ function* cuts() { for (let w = 0b01001010, p = 0;;) {
       climb: 12 * (sp && i > ${many - 4}),
       back: !sp && (i + now.bar) % 2 > 0 })
     : i + ${many} * (now.bar % 2)) } }
-${brk}.play(cuts())`
+${brk}.play(cuts())${lvl ? `.level(${lvl})` : ""}`
     : `const bite = ${gear}
 function* cuts() { for (;;) {
   const i = 2*now.beat, sp = song.voice.speaks()
@@ -123,142 +121,169 @@ function* cuts() { for (;;) {
       climb: 12 * (gap && i > ${many - 4}),
       back: !gap && i % 2 > 0 })
     : i + ${many} * (now.bar % 2)) } }
-${brk}.play(cuts())`;
+${brk}.play(cuts())${lvl ? `.level(${lvl})` : ""}`);
 
-  const liveBass = (way, running = false) => `const way = [${way.join(", ")}]
-function* bass() { for (;;) {
+  const liveBass = (way, running = false, lvl = 0) => `const way = [${way.join(", ")}], fast = ${running ? 1 : 0}
+function* walk() { for (;;) {
   const r = way[now.bar % 4], sp = song.voice.speaks()
-  yield ${running
-    ? `[sp ? hard(r)\n    : now.beat % 1 ? r + 4 : r, 1/2]`
-    : `now.beat === 0 ? [hard(r), 2]
-    : sp ? [slide(r + 4), 1] : [r, 1]`} } }
+  yield fast
+    ? [sp ? hard(r) : now.beat % 1 ? r + 4 : r, 1/2]
+    : now.beat === 0 ? [hard(r), 2]
+    : sp ? [slide(r + 4), 1] : [r, 1] } }
 const low = ${bassKind}
-  .play(bass())`;
+  .play(walk())${lvl ? `\n  .level(${lvl})` : ""}`;
 
-  const stompLine = (pat) => `const stomp = drums("gabber")\n  .kick(${pat})`;
+  const stompLine = (pat, lvl = 0) => `const stomp = drums("gabber")\n  .kick(${pat})${lvl ? `\n  .level(${lvl})` : ""}`;
 
-  // Plan total duration (60–200 s) using amenable-style dramatic arc
   const total = targetBars(heard, bpm, meter, rand);
   const dropLen = 8;
   const commits = [];
   const push = (bars, why, text, extra = {}) => commits.push({ bars, why, text, ...extra });
 
-  // 1. Cold/filtered intro: immediate song recognition
+  // 1. Filtered intro: immediate song recognition with generous headroom
   push(4, `${maker.called}: out of the dark`, [
-    head(0.34),
-    stemLines({ sings, up, each, worn, crush, partAt: introBar, bars: 4, meter, bedFilter: "0.45" }),
+    head(0.28),
+    stemLines({ sings, up, worn, crush, partAt: introBar, bars: 4, meter, bedFilter: "0.42", voiceLevel: -5.5, bedLevel: -7 }),
     break1,
-    `amen.play((i, bar) => i + ${many} * (bar % 2))\n  .filter(0.38)`,
+    `amen.play((i, bar) => i + ${many} * (bar % 2))\n  .filter(0.36).level(-7)`,
   ].join("\n\n"));
 
-  // 2. Verse: clean voice whole over filtered groove + light bass
+  // 2. Verse: clean whole voice over pocketed groove (~4 dB under drop)
   push(dropLen, "her voice on the beat", [
-    head(0.44),
-    stemLines({ sings, up, each, worn, crush, partAt: verseBar, bars: dropLen, meter, bedFilter: "0.62" }),
+    head(0.42),
+    stemLines({ sings, up, worn, crush, partAt: verseBar, bars: dropLen, meter, bedFilter: "0.58", voiceLevel: -3.5, bedLevel: -5.5 }),
     break1,
-    `amen.play((i, bar) => i + ${many} * (bar % 2))\n  .filter(0.65)`,
-    liveBass(verseWay, false),
+    `amen.play((i, bar) => i + ${many} * (bar % 2))\n  .filter(0.58).level(-4.5)`,
+    liveBass(verseWay, false, -5),
   ].join("\n\n"));
 
-  // 3. Rise: snare acceleration roll into the drop
+  // 3. Rise: snare acceleration into the hole
   push(2, "winding up", [
-    head(0.62),
-    stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: 2, meter, bedFilter: "t => 0.4 + 0.5 * t" }),
+    head(0.58),
+    stemLines({ sings, up, worn, crush, partAt: hookBar, bars: 2, meter, bedFilter: "t => 0.4 + 0.5 * t", voiceLevel: -3, bedLevel: -5 }),
     break1,
-    `amen.play(0, 1, 2, 3, 2, 2,\n  slice(2, { times: 8, climb: 12, long: 2 }))\n  .filter(t => 0.45 + 0.5 * t)`,
+    `amen.play(0, 1, 2, 3, 2, 2,\n  slice(2, { times: 8, climb: 12, long: 2 }))\n  .filter(t => 0.45 + 0.5 * t)
+  .level(-3)`,
   ].join("\n\n"));
 
-  // 4. Pre-drop hole: voice alone + hush(3) for maximum drop contrast!
+  // 4. Pre-drop HOLE: crisp half-beat breath + dead silence (>= 10 dB under drop!)
   push(1, "hold your breath", [
-    head(0.3),
-    stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: 1, meter, bedMode: sings ? "off" : "run", bedFilter: "0.35" }),
+    head(0.22),
+    stemLines({ sings, up, worn, crush, partAt: hookBar, bars: 1, meter, voiceMode: "hole", bedMode: sings ? "off" : "hole", voiceLevel: -6, bedLevel: -7 }),
     `hush(${Math.min(meter - 1, 3)})`,
   ].join("\n\n"));
 
-  // 5. BLOW 1: Hook + living scarred break + deep bass!
+  // 5. BLOW 1: Hook + living scarred break + bass
   push(dropLen, `drop: the hook (${kit1})`, [
-    head(1),
-    stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: dropLen, meter }),
+    head(0.84),
+    stemLines({ sings, up, worn, crush, partAt: hookBar, bars: dropLen, meter, voiceLevel: -1, bedLevel: -2 }),
     break1,
-    liveCutter("amen", wildN, "scar"),
-    liveBass(hookWay, false),
-    ...(makerKey === "speed" ? [stompLine("n => n % 4 === 0")] : []),
+    liveCutter("amen", wildN, "scar", -1.5),
+    liveBass(hookWay, false, -1.5),
+    ...(makerKey === "speed" ? [stompLine("n => n % 4 === 0", -2)] : []),
   ].join("\n\n"), { drop: true });
 
-  // 6. Knife section 1: amenable's knife trick on BOTH bed and break simultaneously!
+  // 6. Knife section 1: amenable's knife trick on bed + break
   push(4, `knife: ${trickA}`, [
-    head(1),
-    stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: 4, meter, bedMode: "knife", trick: trickA }),
+    head(0.88),
+    stemLines({ sings, up, worn, crush, partAt: hookBar, bars: 4, meter, bedMode: "knife", trick: trickA, voiceLevel: -0.5, bedLevel: -1.5 }),
     break1,
-    `amen.play(knife("${trickA}", 0,\n  { meter: ${meter}, isBreak: true }))`,
-    liveBass(hookWay, true),
-    ...(makerKey === "speed" || makerKey === "butcher" ? [stompLine("n => n === 0 || n === 6 || n === 10")] : []),
+    `amen.play(knife("${trickA}", 0,\n  { meter: ${meter}, isBreak: true }))
+  .level(-1)`,
+    liveBass(hookWay, true, -1),
+    ...(makerKey === "speed" || makerKey === "butcher" ? [stompLine("n => n === 0 || n === 6 || n === 10", -1.5)] : []),
   ].join("\n\n"));
 
-  // 7. Second half of Blow 1: living break shifts gear + second section / hook reprise
+  // 7. Second half of Blow 1
   push(4, "cut deeper, bass running", [
-    head(1),
-    stemLines({ sings, up, each, worn, crush, partAt: otherBar, bars: 4, meter }),
+    head(0.9),
+    stemLines({ sings, up, worn, crush, partAt: otherBar, bars: 4, meter, voiceLevel: -0.5, bedLevel: -1.5 }),
     break1,
-    liveCutter("amen", Math.max(1, wildN - 1), "scar"),
-    liveBass(otherWay, true),
-    stompLine("n => n === 0 || n === 6 || n === 10"),
+    liveCutter("amen", Math.max(1, wildN - 1), "scar", -1),
+    liveBass(otherWay, true, -1),
+    stompLine("n => n === 0 || n === 6 || n === 10", -1.5),
   ].join("\n\n"));
 
-  // 8. Breakdown: half-speed tape + clean voice / quiet moment for huge contrast
+  // 8. Breakdown: half-speed tape + space (~6-8 dB under drop)
   push(dropLen, "breath: half as fast", [
-    head(0.34),
-    stemLines({ sings, up, each, worn: Math.max(worn, 0.35), crush, partAt: quietBar, bars: dropLen, meter, bedMode: "half", bedFilter: "0.52" }),
+    head(0.30),
+    stemLines({ sings, up, worn: Math.max(worn, 0.35), crush, partAt: quietBar, bars: dropLen, meter, bedMode: "half", bedFilter: "0.46", voiceLevel: -4.5, bedLevel: -6.5 }),
     break1,
-    `amen.play(i => slice(i & 7, { slow: 2, long: 2 }))\n  .filter(0.55)`,
-    `const pad = haze("strings")\n  .play([${verseWay.join(", ")}].map(r => chord(r))).level(-4)`,
+    `amen.play(i => slice(i & 7, { slow: 2, long: 2 }))\n  .filter(0.45).level(-7)`,
+    `const pad = haze("strings")\n  .play([${verseWay.join(", ")}].map(r => chord(r)))
+  .level(-6)`,
   ].join("\n\n"));
 
-  // 9. Second rise + hole
+  // 9. Second rise + HOLE 2
   push(2, `wind up again (${kit2})`, [
-    head(0.64),
-    stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: 2, meter, bedMode: "knife", trick: trickB, bedFilter: "t => 0.35 + 0.55 * t" }),
+    head(0.6),
+    stemLines({ sings, up, worn, crush, partAt: hookBar, bars: 2, meter, bedMode: "knife", trick: trickB, bedFilter: "t => 0.35 + 0.55 * t", voiceLevel: -3, bedLevel: -4.5 }),
     break2,
-    `twin.play(2, 2, 2, 2,\n  slice(2, { times: 12, climb: 12, long: 2 }),\n  slice(2, { times: 16, climb: 14, long: 2 }))\n  .filter(t => 0.4 + 0.55 * t)`,
+    `twin.play(2, 2, 2, 2,\n  slice(2, { times: 12, climb: 12, long: 2 }),\n  slice(2, { times: 16, climb: 14, long: 2 }))\n  .filter(t => 0.4 + 0.55 * t)
+  .level(-2.5)`,
   ].join("\n\n"));
 
   push(1, "cut the floor", [
-    head(0.28),
-    stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: 1, meter, bedMode: sings ? "off" : "run", bedFilter: "0.3" }),
+    head(0.20),
+    stemLines({ sings, up, worn, crush, partAt: hookBar, bars: 1, meter, voiceMode: "hole", bedMode: sings ? "off" : "hole", voiceLevel: -6.5, bedLevel: -7.5 }),
     `hush(${Math.min(meter - 1, 3)})`,
   ].join("\n\n"));
 
-  // 10. BLOW 2: Second contrasting break kit + gap-reactive cutter + gabber stomp!
+  // 10. BLOW 2 (CLIMAX — strictly the loudest blow!)
   push(dropLen, `second drop (${kit2})`, [
     head(1),
-    stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: dropLen, meter }),
+    stemLines({ sings, up, worn, crush, partAt: hookBar, bars: dropLen, meter, voiceLevel: 1, bedLevel: 0.5 }),
     break2,
-    liveCutter("twin", makerKey === "butcher" ? 4 : 3, "gap"),
-    liveBass(hookWay, true),
-    stompLine("n => n % 4 === 0 || n === 14"),
+    liveCutter("twin", Math.min(4, wildN + 1), "gap", 1.5),
+    liveBass(hookWay, true, 1.5),
+    stompLine("n => n % 4 === 0 || n === 14", 1.5),
   ].join("\n\n"), { drop: true });
 
-  // 11. Climax: knife trick C (zooms/sprints/etc.) + voice chops
+  // 11. Climax knife switch
   push(4, `everything: ${trickC}`, [
     head(1),
-    stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: 4, meter, bedMode: "knife", trick: trickC, voiceMode: sings && rand.chance(0.5) ? "chop" : "run" }),
+    stemLines({ sings, up, worn, crush, partAt: hookBar, bars: 4, meter, bedMode: "knife", trick: trickC, voiceLevel: 0.8, bedLevel: 0.5 }),
     break2,
-    `twin.play(knife("${trickC}", 0,\n  { meter: ${meter}, isBreak: true }))`,
-    liveBass(hookWay, true),
-    stompLine("n => n % 2 === 0"),
+    `twin.play(knife("${trickC}", 0,\n  { meter: ${meter}, isBreak: true }))
+  .level(1)`,
+    liveBass(hookWay, true, 1),
+    stompLine("n => n % 4 === 0", 1),
   ].join("\n\n"));
 
-  // 12. Cool down & home outro
+  // 12. Optional third blow for long songs
+  const usedBars = commits.reduce((s, c) => s + c.bars, 0);
+  if (total - usedBars >= 14) {
+    push(4, "strip to the hook", [
+      head(0.32),
+      stemLines({ sings, up, worn, crush, partAt: quietBar, bars: 4, meter, bedFilter: "0.45", voiceLevel: -4.5, bedLevel: -6.5 }),
+    ].join("\n\n"));
+    push(1, "last silence", [
+      head(0.20),
+      stemLines({ sings, up, worn, crush, partAt: hookBar, bars: 1, meter, voiceMode: "hole", bedMode: sings ? "off" : "hole", voiceLevel: -6.5, bedLevel: -7.5 }),
+      `hush(${Math.min(meter - 1, 3)})`,
+    ].join("\n\n"));
+    push(dropLen, "final blow: full break", [
+      head(1),
+      stemLines({ sings, up, worn, crush, partAt: hookBar, bars: dropLen, meter, voiceLevel: 1.5, bedLevel: 1 }),
+      break1,
+      liveCutter("amen", 2, "scar", 2),
+      liveBass(hookWay, true, 2),
+      stompLine("n => n % 4 === 0", 2),
+    ].join("\n\n"), { drop: true });
+  }
+
+  // 13. Tidy & outro
   push(4, "a clean edge", [
-    head(0.54),
-    stemLines({ sings, up, each, worn, crush, partAt: endBar, bars: 4, meter, bedFilter: "0.65" }),
+    head(0.45),
+    stemLines({ sings, up, worn, crush, partAt: endBar, bars: 4, meter, bedFilter: "t => 0.72 - 0.35 * t", voiceLevel: -3.5, bedLevel: -5.5 }),
     break1,
-    `amen.play((i, bar) => i + ${many} * (bar % 2))`,
+    `amen.play((i, bar) => i + ${many} * (bar % 2))\n  .filter(t => 0.65 - 0.45 * t)
+  .level(-4.5)`,
   ].join("\n\n"));
 
   push(4, "home", [
-    head(0.38),
-    stemLines({ sings, up, each, worn, crush, partAt: endBar, bars: 4, meter, bedFilter: "t => 0.8 - 0.5 * t" }),
+    head(0.28),
+    stemLines({ sings, up, worn, crush, partAt: endBar, bars: 4, meter, bedFilter: "t => 0.6 - 0.42 * t", voiceLevel: -5.5, bedLevel: -7 }),
   ].join("\n\n"));
 
   return {
@@ -267,9 +292,11 @@ const low = ${bassKind}
     genre: "breakcore",
     bpm,
     each,
+    eachName,
+    herSpeed,
     up,
     key,
     commits,
-    notes: `breakcore / ${maker.called} · ${bpm} bpm, ${key} (up ${up >= 0 ? "+" : ""}${up}), kits ${kit1}/${kit2}, knife ${trickA}/${trickB}/${trickC}`,
+    notes: `breakcore / ${maker.called} · ${bpm} bpm (${eachName} ${herSpeed.toFixed(2)}x), ${key} (up ${up >= 0 ? "+" : ""}${up}), kits ${kit1}+${kit2}`,
   };
 }
