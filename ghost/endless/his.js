@@ -61,7 +61,7 @@ function dealt({ heard, who }, genre, rand) {
     /** Half as fast, for who walks. */
     slowed() { this.bpm = Math.round(50 * this.bpm) / 100; this.each /= 2; return this; },
     /** Whether she is an instrument here, or is heard whole beside one that plays her tune. */
-    mouth: sings && much(best) > 0.7 && !(each % 1 && each !== 1 / 2 && meter === 4) && rand.chance(0.6),
+    mouth: sings && who.tuned !== false && much(best) > 0.7 && !(each % 1 && each !== 1 / 2 && meter === 4) && rand.chance(0.6),
     tale(beats = 4 * meter, more = {}) { const all = taleOf(who, beat(best), beats, this.each, more); return all.length > 3 ? all : taleOf(who, beat(who.places.verse), beats, this.each, more); },
     /** The weightiest notes of four bars of her, so many, each between 1 and 8: for who has a place for just so many. */
     bones(many, r) { const all = this.tale(4 * meter, { most: many + r.int(0, 3) }).map(([d]) => (d > 8 ? d - 7 : d)), from = r.int(0, Math.max(0, all.length - many)); return all.length ? Array.from({ length: many }, (_, i) => all[(from + i) % all.length]) : null; },
@@ -119,7 +119,7 @@ function others({ who, hook, each, way, sings, meter }) {
  */
 export function joined(s, deal, rand) {
   const { who, hook, sings, genre } = deal, { leads } = WAYS[genre], { meter } = deal, out = [], texts = s.commits.map((c) => c.text).join("\n"), free = (...names) => names.find((x) => !new RegExp(`\\b${x}\\b`).test(texts)) ?? names[0];
-  const [whole, band, she] = [free("all", "record", "original"), free("band", "others", "behind"), free("she", "her", "singer2")], per = (text) => Number(/^const meter = (\d+)/m.exec(text)?.[1] ?? 4), long = (text) => text.split("\n").length;
+  const [whole, band, she] = [free("all", "record", "original"), free("band", "others", "behind"), free("lead", "voice_", "melody")], per = (text) => Number(/^const meter = (\d+)/m.exec(text)?.[1] ?? 4), long = (text) => text.split("\n").length;
   // (What goes round is whole bars of hers and of ours: eight of hers, or four where they are long here.)
   const turns = deal.each >= 2 ? 4 : deal.each === 3 / 2 && meter === 3 ? 4 : deal.each === 4 / 3 ? 6 : deal.each === 2 / 3 ? 12 : deal.each <= 1 / 2 ? 16 : 8, span = (hook + turns <= who.bars + 1 ? turns : turns / 2) * deal.each, left = others(deal), elsewhere = () => { const b = left.shift(); left.push(b); return b; };
   /** Where she is in her song: one of her bars, and how many fours of our beats she has gone on since; round again after `span`, if at all. */
@@ -137,7 +137,7 @@ export function joined(s, deal, rand) {
   for (let i = 0; i < 60 && sum() + opening + (deal.mouth ? more : 0) > LONGEST; i++) { const c = all.filter((c) => !c.drop && !c.unfinished && c.bars >= 4).sort((a, b) => seconds(b) - seconds(a))[0]; if (!c) break; c.bars -= c.bars >= 8 ? 4 : 2; }
   const comes = deal.mouth || sum() + opening + more < LONGEST + 10;
   // ---- Before anything is done to it ----
-  alone(all[0], opens, 0.5, "all", "\n  .filter(t => 0.4 + 0.6 * t)");
+  alone(all[0], opens, 0.5, "all", `\n  .filter(t => 0.3 + 0.6 * t).level(${leads ? -11 : -8})`);
   const drops = all.filter((c) => c.drop).length;
   let blows = 0, middle = false, hot = 0;
   for (const [i, c] of all.entries()) {
@@ -145,13 +145,15 @@ export function joined(s, deal, rand) {
     const heat = heatOf(c), still = /^hush\(/m.test(c.text), bars = (c.bars * per(c.text)) / 4, loud = c.drop || (hot && heat >= hot - 0.12);
     if (c.drop) { blows++; hot = heat; place = { bar: hook, gone: 0, span }; } else if (hot && !loud) { hot = 0; place = { bar: elsewhere(), gone: 0, span: Infinity }; }
     // ---- In the middle it is itself again ----
-    if (!middle && comes && i && blows >= (deal.mouth ? 1 : Math.max(1, Math.floor(drops / 2))) && !loud && !still) { middle = true; alone(c, again, 0.45, deal.mouth ? "all" : rand.pick("all", "all", "groove")); }
+    if (!middle && comes && i && blows >= (deal.mouth ? 1 : Math.max(1, Math.floor(drops / 2))) && !loud && !still) { middle = true; alone(c, again, 0.45, deal.mouth ? "all" : rand.pick("all", "all", "groove"), "\n  .level(-8)"); }
     const mouths = [...c.text.matchAll(/^const (\w+) = words\(/gm)].some(([, name]) => !new RegExp(`^${name}\\.stop\\(\\)`, "m").test(c.text)), now = sings && singing(who, 4 * (place.bar - 1 + (place.gone % place.span) / deal.each), (4 * bars) / deal.each) > 0.15;
     const player = (name, part, at, level) => { const head = `const ${name} = song.${part}`, plays = runs(deal, at.bar, at.gone, bars, at.span), one = head + plays.trim(), rows = plays.includes("\n") || one.length > WIDE ? [head, plays] : [one], how = level ? `.level(${level})` : ""; return rows.length < 2 && one.length + how.length <= WIDE ? [one + how] : [...rows, ...(how ? [`  ${how}`] : [])]; }, low = (level, part = "bed", at = place) => player(band, part, at, level), high = (level) => player(she, "voice", place, level), both = (a, b) => [...a, "", ...b];
+    // (A tape does not play softer because the others do: so it is told to, the more the cooler it is there. Without that a blow would not be one.)
+    const soft = -Math.round(Math.min(15, Math.max(4, 4 + 18 * (0.93 - heat))) + (leads ? 3 : 0));
     // (What is heard of her there, the most first; the first that the text has room for is taken. Where the jaw leads nothing low of hers is in its way.)
     const ways = still && !loud && heat < 0.9 ? [] : loud ? (leads ? [now ? high(mouths ? -4 : -1) : low(-4, "groove")] : !sings || !now ? [low(mouths ? -5 : -3, "groove")] : mouths && !(blows === drops && place.gone < span) ? [low(-5)] : [both(low(-7), high(2)), high(2)])
-      : mouths ? [low(-3, "bed", { bar: hook, gone: place.gone, span })] : now ? [both(low(-7), high(1)), high(1)] : [low(-2, "groove")];
-    const room = (rows) => long(c.text) + 1 + long(rows.join("\n")) <= ROWS, own = ways.find(room) ?? (!mouths || loud ? ways.at(-1) : null);
+      : mouths ? [low(soft - 2, "bed", { bar: hook, gone: place.gone, span })] : now ? [both(low(soft - 5), high(soft + 2)), high(soft + 2)] : [low(soft, "groove")];
+    const room = (rows) => long(c.text) + 1 + long(rows.join("\n")) <= ROWS, own = ways.find(room) ?? (!mouths || loud ? ways.at(-1)?.filter((r) => !r.startsWith("  .level")) : null);
     out.push({ ...c, text: with_(c.text, own?.join("\n")) });
     gone(bars);
   }
@@ -159,5 +161,5 @@ export function joined(s, deal, rand) {
 }
 export const MOUTH = (octave = 4, more = []) => ["words", "", octave, 45, 90, ...more];
 
-/** Where in the songs without end a song's first remix lies: two songs have not the same. */
-export const firstOf = ({ heard, who }) => [...mark(JSON.stringify([heard.bpm.toFixed(1), heard.key.tonic, who.bars, who.chords, who.heard.voice.slice(0, 64)]))].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 899000, 7);
+/** Where in the songs without end a song's first remix lies: two songs have not the same. (It goes by what is known before her voice is told from the band, so that a remix is the same once that is done.) */
+export const firstOf = ({ heard, who }) => [...mark(JSON.stringify([heard.bpm.toFixed(1), heard.key.tonic, heard.key.mode, who.bars]))].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 899000, 7);
