@@ -71,6 +71,9 @@ const hum = `function* hum(side) {
 const blue = bell("glass").play(hum(0))`;
 const red = 'const red = voice("oh").play(hum(1))';
 
+const hands = "hat: on || n % 4 === 2, snare: n === 8";
+const waiting = "...load === 4 && { hat: on, snare: n === 8 }";
+
 const night = {
   title: "the night shift", code: `${pair}.level(-60)`,
   commits: [
@@ -90,8 +93,9 @@ const night = {
     { bars: 2, why: "she asked for another turn", change: [["heat = 0.72", "heat = 0.47"], ["lift = 0", "lift = 2"]] },
     { bars: 1, why: "i gave her one", add: "right.stop()\nhush(3)" },
     { bars: 4, why: "same blue stripe", drop: true, text: floor },
+    { bars: 2, why: "hands off the loom", change: [[hands, waiting]] },
     { bars: 8, why: "four", change: [["load = 3", "load = 4"]] },
-    { bars: 4, why: "the cloth had teeth", change: [["1, 1, slide", "1, 1/2, slide"]], add: hum },
+    { bars: 4, why: "the cloth had teeth", change: [["1, 1, slide", "1, 1/2, slide"], [waiting, hands]], add: hum },
     { bars: 4, why: "it was singing with both mouths", change: [["6*x - 3", "6*x - 2.5"], ["n === 11", "n >= 11 && n % 2"]], add: red },
     { bars: 4, why: "i put it back to three", change: [["load = 4", "load = 3"], ["1, 1/2, slide", "1, 1, slide"], ["6*x - 2.5", "6*x - 3"]] },
     { bars: 4, why: "the stripe stayed crooked", change: [["heat = 1", "heat = 0.7"], [motor, ""]] },
@@ -103,6 +107,6 @@ export default genre("machines", [night], {
   master: { loud: 2.5, top: 0.5 },
   house: {
     bell: { octave: 4, level: -3, room: -9 }, voice: { octave: 4, level: -4, cut: 190, room: -9 },
-    wobble: { level: -1, sub: 0.68, duck: 0.64 }, drums: { level: 1, press: 0.45 },
+    wobble: { level: 0.5, sub: 0.51, duck: 0.64 }, drums: { level: 1, press: 0.45 },
   },
 });
