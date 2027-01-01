@@ -8,17 +8,24 @@ onmessage = async ({ data }) => {
   try {
     postMessage({ part: 0 });
     const run = trusted(quickNet, () => slowNet(beside("../models/scnet-small.onnx")));
-    const { vl, vr, dl, dr } = await apart(data, run, (part) => postMessage({ part }));
+    let from = 0;
+    const { vl, vr, dl, dr } = await apart(data, run, (part, rows, end) => {
+      if (!rows) return;
+      const stretch = rows.map((x) => x.slice(from, end));
+      postMessage({ part, from, stretch }, stretch.map((x) => x.buffer));
+      from = end;
+    });
     postMessage({ vl, vr, dl, dr }, [vl.buffer, vr.buffer, dl.buffer, dr.buffer]);
   } catch (error) { postMessage({ wrong: String(error?.message ?? error) }); }
 };
 /** The net on the graphics chip. */
 async function quickNet() {
-  if (!navigator.gpu) throw new Error("this browser lends none");
+  if (!navigator.gpu) throw new Error("WebGPU unavailable");
   const ort = await import("../vendor/ort/ort.webgpu.min.mjs");
   ort.env.wasm.wasmPaths = beside("../vendor/ort/");
   ort.env.wasm.numThreads = 1;
-  return gpuNet(ort, async () => { const file = await fetch(beside("../models/scnet-small-gpu.bin")); if (!file.ok) throw new Error("its net is not there"); return file.arrayBuffer(); });
+  const run = await gpuNet(ort, async () => { const file = await fetch(beside("../models/scnet-small-gpu.bin")); if (!file.ok) throw new Error("its net is not there"); return file.arrayBuffer(); });
+  postMessage({ path: "WebGPU" }); return run;
 }
 /** The net on the processor. (On several processors where a page may have them, which is where it is shut off from all others.) */
 async function slowNet(model) {
@@ -27,5 +34,6 @@ async function slowNet(model) {
   ort.env.wasm.wasmPaths = beside("../vendor/ort/");
   ort.env.wasm.numThreads = globalThis.crossOriginIsolated ? Math.max(1, Math.min(8, (navigator.hardwareConcurrency ?? 2) - 1)) : 1;
   const net = await ort.InferenceSession.create(model, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }), [input] = net.inputNames, [output] = net.outputNames;
+  postMessage({ path: "CPU" });
   return async (spec) => { const said = await net.run({ [input]: new ort.Tensor("float32", spec, [1, 4, 2049, 476]) }), { data } = said[output]; return data; };
 }

@@ -13,7 +13,7 @@ const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`$
 const f = await firefox();
 const state = () => f.run(() => {
   const { host, at, typed } = globalThis.ghost ?? {}, by = (id) => document.getElementById(id);
-  return { ...host?.status, now: host?.now?.song.id ?? 0, score: !!at?.score, hash: location.hash, k: at?.shown, log: [...document.querySelectorAll("#log li:not([hidden])")].map((li) => li.lastChild.lastChild.textContent), slip: document.body.classList.contains("slip") ? by("git").textContent : "", why: by("why").textContent, typing: !!typed && !typed.hidden, label: by("play").textContent, cost: host?.cost };
+  return { ...host?.status, now: host?.now?.song.id ?? 0, how: at?.mine?.how, score: !!at?.score, hash: location.hash, k: at?.shown, log: [...document.querySelectorAll("#log li:not([hidden])")].map((li) => li.lastChild.lastChild.textContent), slip: document.body.classList.contains("slip") ? by("git").textContent : "", why: by("why").textContent, typing: !!typed && !typed.hidden, label: by("play").textContent, cost: host?.cost };
 });
 const until = async (test, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const s = await state(); if (test(s)) return s; } return null; };
 const press = (id) => f.run((id) => document.getElementById(id).click(), id);
@@ -181,6 +181,21 @@ try {
 
   // ---- A song of one's own ----
   {
+    // In the two fast runs the real first pass is followed by either a missing net or a stalled one.
+    const early = process.argv.includes("early");
+    if (!byNet) await f.run((early) => {
+      const Worker = window.Worker;
+      window.Worker = class extends Worker {
+        constructor(url, options) {
+          super(url, options);
+          if (String(url).endsWith("/ear/worker.js")) this.addEventListener("message", ({ data }) => {
+            if (data.how !== "ear") return;
+            this.terminate();
+            setTimeout(() => this.onmessage({ data: early ? { stage: "apart", part: 0.25 } : { report: { why: "offline", seconds: 0 } } }), 50);
+          });
+        }
+      };
+    }, early);
     const asked = () => f.run(() => performance.getEntriesByType("resource").map((e) => e.name).filter((x) => /models\/|vendor\//.test(x)).length), before = await state();
     check("before there is a song of one's own nothing of a net is asked for", (await asked()) === 0);
     // (Forty seconds that nobody has sung: a beat of 120, a tune in A minor.)
@@ -191,14 +206,13 @@ try {
       for (let i = 0; i < n; i++) view.setInt16(44 + 2 * i, 32767 * Math.max(-1, Math.min(1, x[i])), true);
       globalThis.ghost.dropped([new File([view.buffer], "a tune of mine.wav")]);
     });
-    const shown = async (test, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const s = await f.run(() => ({ doing: document.getElementById("work").hidden ? "" : document.getElementById("doing").textContent, hurry: !document.getElementById("hurry").hidden, songs: [...document.querySelectorAll("#songs span")].map((x) => x.textContent), save: document.getElementById("save").textContent, can: !document.getElementById("save").hidden, mine: !!globalThis.ghost.at.mine, text: globalThis.ghost.at.commits[globalThis.ghost.at.shown]?.text ?? "" })); if (test(s)) return s; } return null; };
+    const shown = async (test, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const s = await f.run(() => ({ part: document.getElementById("part").value, doing: document.getElementById("work").hidden ? "" : document.getElementById("doing").textContent, offer: !document.getElementById("as-is").hidden, songs: [...document.querySelectorAll("#songs span")].map((x) => x.textContent), save: document.getElementById("save").textContent, can: !document.getElementById("save").hidden, mine: !!globalThis.ghost.at.mine, text: globalThis.ghost.at.commits[globalThis.ghost.at.shown]?.text ?? "" })); if (test(s)) return s; } return null; };
     const began = Date.now(), doing = await shown((s) => s.doing);
     check("it says in plain words what it does, and what was heard goes on", doing && (await state()).lost === before.lost, doing?.doing);
-    if (!byNet) { const waits = await shown((s) => s.hurry, 20000); check("nobody has to wait for the net", waits); await press("hurry"); }
     const hers = await until((s) => s.now > before.now && /^#[\w-]+\/~1$/.test(s.hash) && s.score && s.frame > 0, byNet ? 600000 : 90000), page = await shown((s) => s.mine);
     check("a song of one's own is dropped, and a remix of it plays", hers && page.songs.length === 1 && /song\.\w+/.test(page.text), `${hers?.hash} after ${((Date.now() - began) / 1000).toFixed(0)} s; ${page?.songs}`);
     // (A page that is not shut off from all others has one processor for the net; and a runner has no graphics chip.)
-    if (byNet) { const way = await f.run(() => ({ gpu: !!navigator.gpu, alone: !!globalThis.crossOriginIsolated, sings: globalThis.ghost.at.mine.how })); check("       the net took it apart", way.sings === "net", `forty seconds of song in ${((Date.now() - began) / 1000).toFixed(0)} s; WebGPU ${way.gpu ? "is" : "is not"} there, ${way.alone ? "several processors" : "one processor"}`); }
+    if (byNet) check("the band starts without waiting for stems", await f.run(() => globalThis.ghost.at.mine.how !== "net"));
     for (const genre of ["breakcore", "dubstep"]) {
       const was = await state();
       await f.run((genre) => [...document.querySelectorAll("#files a")].find((a) => a.dataset.genre === genre).click(), genre);
@@ -209,13 +223,35 @@ try {
     check("one goes to its blow: it sounds, nothing is lost, and she is in it", b && c.peak > 0.05 && c.lost === b.lost && lit.includes("lead"), `peak ${c.peak?.toFixed(2)}; ${[...new Set(lit)].join(", ")}; ${(c.cost / 10).toFixed(1)}% of a core`);
     await f.picture("out/yours.png", 1280, 800);
     await f.run(() => { globalThis.ghost.enter(); }); const held = await until((s) => s.now > c.now && s.typing, 30000), level = await row("heat");
-    await type(level, "const heat = 0.6"); const typed = await until((s) => s.now > held.now && s.log.at(-1).startsWith("you: "), 30000);
+    if (!held) throw new Error("the editor did not open");
+    await f.run((line) => { const c = ghost.typed, from = c.value.indexOf(line) + "const heat = ".length; c.focus(); c.setSelectionRange(from, c.value.indexOf(line) + line.length); }, level);
+    for (const key of "0.6") await f.key(key);
+    const typed = await until((s) => s.now > held.now && s.log.at(-1).startsWith("you: "), 30000);
     check("one types into it, and it is heard from a bar on", typed && typed.lost === c.lost, typed?.log.at(-1));
+    if (byNet) {
+      const update = await shown((s) => s.part > 0 || !s.doing, 240000);
+      check("the editor keeps what was typed across a stretch", update && (await state()).typing && (await row("heat")) === "const heat = 0.6");
+    }
     await f.run(() => { globalThis.ghost.release(); }); const back = await until((s) => s.now > typed.now && !s.typing, 30000); check("       and gives it back", back);
     await f.run(() => { globalThis.saved = []; const own = URL.createObjectURL; URL.createObjectURL = (x) => { if (x.type === "audio/wav") globalThis.saved.push(x.size); return own.call(URL, x); }; HTMLAnchorElement.prototype.click = function () { if (this.download) globalThis.saved.push(this.download); }; });
-    await press("save"); await shown((s) => /%/.test(s.save), 30000); const done = await shown((s) => s.save === "save", 300000), saved = await f.run(() => globalThis.saved), long = await f.run(() => globalThis.ghost.at.score.frames);
+    await press("save");
+    if (!byNet) {
+      const offer = await shown((s) => s.offer && (early ? s.part === 0.25 : /could not be separated/.test(s.doing)));
+      check("a second press can save what is heard", offer && !await f.run(() => saved.length), offer?.doing);
+      await press("as-is");
+    }
+    if (byNet) {
+      const waits = await shown((s) => s.save === "waiting for stems" || /%/.test(s.save));
+      check("the WAV waits for the rest of her voice", waits, waits?.save);
+      const whole = await shown((s) => !s.doing, 480000);
+      await until((s) => s.blends > 0 && s.how === "net", 45000);
+      const way = await f.run(() => ({ how: ghost.at.mine.how, report: ghost.at.mine.data.report, ...ghost.host.status }));
+      check("the net has finished and stems have entered on a line", whole && way.how === "net" && way.blends > 0 && way.step < 0.35 && !way.late && !way.gaps && !way.lost, JSON.stringify(way));
+    }
+    await shown((s) => /%/.test(s.save), 30000); const done = await shown((s) => s.save === "save", 300000), saved = await f.run(() => globalThis.saved), long = await f.run(() => globalThis.ghost.at.score.frames);
     check("it is saved as a WAV, all of it, while it plays", done && saved[0] === 44 + 4 * long && /^a tune of mine \(dubstep 1\)\.wav$/.test(saved[1]) && (await state()).lost === back.lost, `${saved.join(", ")}; ${(await state()).lost - back.lost} frames lost`);
     const at = await state(); await press("next"); check("next is another remix of it", await until((s) => s.now > at.now && s.hash === "#dubstep/~2" && s.frame > 0, 60000));
+    if (byNet) check("the next take uses all the stems", await f.run(() => ghost.at.mine.how === "net" && !ghost.at.mine.live));
     const on = await state();
     await f.run(() => { globalThis.ghost.dropped([new File([new Uint8Array(3000)], "broken.wav")]); });
     const bad = await shown((s) => /broken/.test(s.doing)); check("what is no song is told in plain words, and the music goes on", bad && bad.songs.length === 1 && (await state()).lost === on.lost, bad?.doing); await press("leave");
@@ -237,6 +273,7 @@ try {
   const errors = f.log.filter((l) => l.startsWith("error") && !/Content-Security|NetworkError|XMLHttpRequest/.test(l));
   check("the page has nothing to complain of", !errors.length, errors.slice(0, 3).join(" | "));
 } catch (e) { failed++; console.log(`FAILS  ${e.stack}`); console.log(f.log.slice(-5).join("\n")); }
+for (const line of f.log) if (/audio {|SCNet /.test(line)) console.log(line);
 await f.close();
 server.close();
 process.exitCode = failed ? 1 : 0;

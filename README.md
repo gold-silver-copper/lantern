@@ -26,7 +26,9 @@ saves a WAV. It never leaves your device. The remix is a program like any other,
 
 `song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `aloud` (where there is most singing), `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are its chords and `song.words(part)`
 the eighths on which a word begins. At a tempo of its own, times `2 ** (semitones / 12)`, the tape runs as it was played, only faster, and its key goes along.
-What takes the voice from the band is a net of 23 MB (`models/`, SCNet by Tong and others, MIT, in ONNX Runtime Web, `vendor/ort`, MIT), fetched when the first song is dropped; who does not want to wait has it guessed at.
+It plays at once, with the lead guessed at. Finished stretches of voice and drums enter on four-bar section lines, with the same clock, places and desk and without replacing your edits. Saving waits for all stems. While they arrive or if separation fails, press `save as heard now` for the take already playing. `next` and a change of genre use everything heard by then.
+
+SCNet (Tong and others, MIT) runs on the device in ONNX Runtime Web (MIT). Only after a drop is its model fetched: WebGPU first (38 MB), CPU (23 MB) if the chip is not available or gives an invalid result. Open `?check` to time the selected path on 40 seconds of generated sound.
 
 ## A song
 
