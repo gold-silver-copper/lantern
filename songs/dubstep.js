@@ -27,7 +27,8 @@ const reply = signal(1)
 function* call() {
   for (;;) {
     const echoing = timed(rope.tune, sink)
-    for (const [i, [n, b]] of echoing.entries()) {
+    for (const [i, note] of echoing.entries()) {
+      const [n, b] = note
       const d = i % 2 ? n : reply[i][0]
       yield show(d, [d, b])
     }

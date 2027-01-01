@@ -1,6 +1,6 @@
 // The ring of teeth strikes the kit and kicks the motor out of its orbit. Stopping the wheel freezes its last pattern.
 import { bars, lived } from "./pair.js";
-import { dec } from "./deal.js";
+import { dec, num } from "./deal.js";
 
 export function mill(s, rand, spans, sweep) {
   const { kit, meter, motor } = s.cards, name = s.get("drums").name, extra = s.get("extra").name;
@@ -8,7 +8,7 @@ export function mill(s, rand, spans, sweep) {
   seed[0] = 1; seed[1] = 0;
   const law = rand.pick(30, 45, 86, 110, 135, 150), kick = rand.pick([3, 6, 11], [2, 10, 13], [6, 10, 14], [3, 7, 12]);
   const map = { fold: "1 - Math.abs(2*x - 1)", orbit: "4*x*(1-x)", double: "(2*x) % 1", wave: "Math.sin(Math.PI*x)" }[motor];
-  const gears = rand.pick([0, 1, 2, 0], [0, 2, 1, 0]), beat = rand.pick("1/2", "1", "3/4"), push = rand.pick(0.07, 0.13, 0.19);
+  const gears = rand.pick([0, 1, 2, 0], [0, 2, 1, 0]), ticks = rand.pick(2, 4, 3), beat = num(ticks / 4), push = rand.pick(0.07, 0.13, 0.19);
   const pattern = `class Wheel {
   row = [${seed.join(",")}]
   turn(a = this.row) {
@@ -25,7 +25,7 @@ function* strike(w = new Wheel()) {
       const kick = !n || bit && tap
       const hat = bit || n % 4 === 2
       const hit = {kick, hat, snare: n === 8}
-      yield [hit, 1/4]
+      yield show(bit, [hit, 1/4])
     }
   }
 }
@@ -35,7 +35,8 @@ const sweep = t =>
   ${sweep}
 function* motor(x = ${dec(rand.between(0.2, 0.7))}) {
   for (;;) {
-    const hit = ${name}.at()?.kick
+    const kick = i => ${name}.at(now.time-i/4)?.kick
+    const hit = [${Array.from({ length: ticks }, (_, i) => i).join(",")}].some(kick)
     const spin = ${map}
     const y = (spin + (hit ? ${push} : 0.01)) % 1
     const rate = [x,y].map(v => 2 ** (7*v-4))
