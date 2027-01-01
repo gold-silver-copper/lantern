@@ -326,7 +326,7 @@ export const KIT = {
     get bar() { return Math.floor((this.time - world.anew.time) / world.meter + 1e-9) + world.anew.bar; },
     get beat() { const t = this.time - world.anew.time; return t - world.meter * Math.floor(t / world.meter + 1e-9); },
   },
-  /** Kept in sight beside its row: `show((n, bar) => …)` for each sixteenth, or `show(bar => …)`, a text or `[text, which letter]`; `show(value, notes)` for as long as those notes sound. */
+  /** Kept in sight beside its row: `show((n, bar) => …)` for each sixteenth, or `show(bar => …)`, a text or `[text, which letter]`; `show(value, notes)` for as long as those notes sound: of one who lives beside his name, for a function may be lived by several. */
   show: (what, notes) => {
     const site = within?.call;
     if (notes === undefined) { sights.push({ site, fn: SITES.get(what)?.site, what }); return what; }
@@ -389,14 +389,14 @@ function live({ names, sites }, text, lives) {
     // (Who comes in, or in again, comes in at the bar; who was there has his note to its end.)
     if (!life.on || life.end < start) { const last = life.past.at(-1); if (last?.to > time) last.to = time; life.end = start; }
     life.on = !voice.stopped;
-    if (life.on) { life.waits = true; due.push({ voice, call, life }); }
+    if (life.on) { life.waits = true; due.push({ name, voice, call, life }); }
   }
   for (let next; (next = due.reduce((a, d) => (d.life.end < end && (!a || d.life.end < a.life.end) ? d : a), null));) {
     if (++steps > STEPS) fail("somebody who lives does too much in one commit");
-    const { voice, call, life } = next, at = life.end, from = Number(at), [{ done, value: note }, ears] = asked(from, () => inside({ call }, (node) => [life.it.next(), node.ears]));
+    const { name, voice, call, life } = next, at = life.end, from = Number(at), [{ done, value: note }, ears] = asked(from, () => inside({ call }, (node) => [life.it.next(), node.ears]));
     if (done) { life.end = end; life.waits = false; continue; }
     if (!Array.isArray(note) || !(note[1] > 0)) fail(`who lives yields a note that lasts, and this is ${shown(note)}`);
-    const mark = { ...MARKS.get(note), ...(ears && { ears }) }, [what, beats] = note, src = sounds.length;
+    const mark = { ...MARKS.get(note), lives: name, ...(ears && { ears }) }, [what, beats] = note, src = sounds.length;
     if (voice.who === "drums") for (const [hit, how] of Object.entries(what ?? {})) voice.played.push(...struck(hit, how, from, mark));
     else {
       MARKS.set(note, mark);

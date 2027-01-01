@@ -2,7 +2,7 @@
 import { genre } from "../ghost/song.js";
 
 const WORN = {
-  title: "nearly right",
+  title: "nearly right", look: "listen",
   code: `
 // nearly right
 const bpm = 150
