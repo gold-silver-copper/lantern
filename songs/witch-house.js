@@ -1,4 +1,5 @@
 // Witch house: one great kick, a room to drown in.
+import endless from "../ghost/endless/witch-house.js";
 import { genre } from "../ghost/song.js";
 
 const ORCHARD = {
@@ -455,6 +456,7 @@ const man = singer("soprano", { octave: 4 })
 };
 
 export default genre("witch house", [ORCHARD, MIRROR, MILE, CHINA, RIVER, LETTER, RENT, SNOW], {
+  endless,
   master: { loud: 2.3, top: 0 },
   house: {
     drums: { level: -3, press: 0.1, room: -18 }, "drums tight": { level: -7.5, press: 0, room: -20 }, "drums gabber": { level: -5, press: 0, room: -18 }, "drums machine": { press: 0.2, room: -16 },
