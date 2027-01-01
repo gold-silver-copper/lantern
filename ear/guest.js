@@ -31,7 +31,7 @@ function sings(song, { voice, grain }) {
 }
 
 // Where the two steady tempi on either side meet on a beat, recover the strokes lost in the turn.
-function joined(beats) {
+function joined(beats, raw) {
   const line = (i, start) => {
     const row = beats.slice(i + start, i + start + 16), y = row.reduce((s, x) => s + x, 0) / 16;
     const pace = row.reduce((s, x, j) => s + (j - 7.5) * (x - y), 0) / 340;
@@ -44,6 +44,13 @@ function joined(beats) {
     if (Math.abs(a.pace - b.pace) < 0.055 * pace || Math.max(a.error, b.error) > 0.06 * pace) continue;
     if (Math.abs(a.at - b.at) > 0.06 * pace) continue;
     const at = (a.at + b.at) / 2, place = (k) => at + k * (k < 0 ? a.pace : b.pace);
+    // A gradual drift can also fit both lines. Require a jump within a single bar, in the same direction.
+    let leap = 0;
+    for (let j = i - 5; j <= i + 5; j++) {
+      const before = (raw[j] - raw[j - 2]) / 2, after = (raw[j + 2] - raw[j]) / 2;
+      leap = Math.max(leap, (after - before) * Math.sign(b.pace - a.pace));
+    }
+    if (leap < 0.05 * pace) continue;
     let miss = 0;
     for (let k = -4; k < 12; k++) miss = Math.max(miss, Math.abs(beats[i + k] - place(k)));
     if (miss < 0.12 * pace || miss > 0.42 * pace) continue;
@@ -70,7 +77,7 @@ export function evened(beats) {
   }
   // (Where the tempo springs no line goes through: there a beat is moved by a fiftieth of a second at most.)
   now = now.map((x, i) => all[i] + Math.max(-960, Math.min(960, x - all[i])));
-  return joined(now);
+  return joined(now, all);
 }
 
 /**
