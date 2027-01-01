@@ -27,7 +27,7 @@ const packs = {
   tops: ["tight", "machine", "wide", "gabber", "studio", "room", "press", "break", "metal"],
   wall: ["saw", "strings", "air", "saw", "glass", "warm", "saw", "dark", "viola"],
   floor: ["lean", "slide", "knock", "reese", "hold", "drag", "hold", "deep", "water", "horn", "hollow", "hold"],
-  relation: ["tape", "mirror", "wait", "witness", "left", "right", "inside"],
+  relation: ["tape", "mirror", "wait", "witness", "left", "right", "inside", "drift", "catch", "swing"],
   mode: ["minor", "harmonic", "phrygian", "dorian", "minor", "harmonic", "minor", "hijaz"], pace: [92, 106, 114, 118, 124, 130, 136, 142],
   meter: [4, 4, 3, 4, 4, 4],
   span: ["uneven", "even", "short", "long"], entry: ["mist", "alone", "low", "drums", "clock"],
@@ -305,6 +305,62 @@ function* reply(){for (;;) yield [${left}.at(), ${m}]}`;
   return { scene, judge };
 }
 
+// One extra turn in the same time, or the same number with a tide that runs out and back.
+function canon(s, roots, right, bars) {
+  const { rand, head: { meter: m }, cards } = s, { relation } = cards;
+  const period = rand.pick(2, 4, 4), until = bars.slice(0, 13).reduce((a, b) => a + b);
+  const rounds = Math.ceil(until / period), length = period * m;
+  bars[11] += rounds * period - until;
+  const split = rand.pick(1/2, 1, 1, m / 2), time = Array.from({ length: 2 * period }, (_, i) => i % 2 ? split : m - split);
+  const extra = relation === "swing" ? 0 : 1, count = rounds + extra, end = count * length;
+  const clock = (x) => {
+    if (relation === "swing") return x - Math.min(x, end - x) / count;
+    if (relation === "catch") return x - (x + Math.max(0, 2 * x - end)) / (2 * count);
+    return x * rounds / count;
+  };
+  const strikes = [];
+  for (let x = 0, i = 0; x < end; x += time[i++ % time.length]) strikes.push(clock(x));
+  let best = -Infinity, tune;
+  for (let i = 0; i < 16; i++) {
+    const notes = contour(rand, time.length).map((d) => Math.min(8, d));
+    notes[notes.length - 1] = rand.pick(1, 3, 5);
+    const fit = sung(notes.map((d, k) => [d, time[k]]), roots, m);
+    if (fit > best) { tune = notes; best = fit; }
+  }
+  s.song = best;
+  let other = 0, apart = 0;
+  for (let x = 0, i = 0; x < rounds * length; x += time[i++ % time.length]) {
+    while (strikes[other + 1] <= x) other++;
+    if (x - strikes[other] > 1/4 && tune[i % tune.length] !== tune[other % tune.length]) apart++;
+  }
+  const bend = relation === "catch" ? "(x + Math.max(0, 2*x - end)) / (2*count)" : relation === "swing" ? "Math.min(x, end - x) / count" : "x / count";
+  const scene = (k) => `const turns = ${rounds}, slip = ${k < 13 ? 1 : 0}
+const count = turns${extra ? " + slip" : ""}
+const end = count * ${length}
+const bend = x =>
+  ${bend}
+const clock = x => x - slip * bend(x)
+const tune = [${tune.join(", ")}]
+const time = [${time.map(num).join(", ")}]
+const round = tune.map((d, i) => [d, time[i]])
+const all = Array(count).fill(round).flat()
+function* ask() {
+  for (;;) for (const [d, b] of round) {
+  const clock = ["drift", "catch", "swing"].includes(relation);
+    const age = ${right}.since()
+    const same = ${right}.at() === d
+    const n = age && same ? rest : d
+    yield show(age.toFixed(2), [n, b])
+  }
+}`;
+  const judge = () => {
+    if (Math.abs(clock(end) - rounds * length) > 1e-6 || apart < rounds) return "the clocks never part or never meet";
+    cards.apart = apart; cards.meet = rounds * period;
+    return null;
+  };
+  return { scene, judge };
+}
+
 // Pick the cuts before playing the parts. No lengthening a verse after the listeners have heard it.
 function cuts(rand, cards, bpm) {
   const target = Math.round(rand.int(134, 169) * bpm / (60 * cards.meter));
@@ -346,7 +402,7 @@ function write(rand, cards, words) {
   for (const word of "sink show now time tune note ask reply retry ahead wait turn ago row last quiet j age d old gift mine long wear".split(" ")) s.names.add(word);
   const band = { lead: s.name("lead"), second: s.name("voice"), wall: s.name("pad"), low: s.name("low"), beat: s.name("drums"), hats: s.name("extra") };
   const bars = cuts(rand, cards, bpm), sorting = ["left", "right", "inside"].includes(relation);
-  const pair = sorting ? ropes(s, roots, band.lead, bars) : duet(s, roots, band.lead, band.second);
+  const pair = clock ? canon(s, roots, band.second, bars) : sorting ? ropes(s, roots, band.lead, bars) : duet(s, roots, band.lead, band.second);
   if (sorting) s.head.echo = null;
   const bright = ["musicbox", "harpsichord", "glockenspiel"].includes(cards.lead[0]) || cards.lead[1] === '"glass"';
   const p = pulse(rand, m, kit), level = kit === "gabber" ? -3 : kit === "machine" ? -0.5 : -1;
@@ -354,7 +410,7 @@ function write(rand, cards, words) {
   const detune = dec(rand.between(0.46, 0.87)), octave = rand.pick(3, 4, 4), top = rand.int(55, 83) * 100;
   const early = cards.floor === "hold" ? rand.pick("knock", "reese", "lean") : cards.floor;
   const bass = floor(s, band.low, early, 4), deep = floor(s, band.low, cards.floor, 20);
-  const two = cards.blows === 2, held = cards.floor === "hold";
+  const two = !clock && cards.blows === 2, held = cards.floor === "hold";
   const firstEnd = rand.pick(6, 7, 7), lastEnd = held ? 17 : rand.pick(15, 16, 17);
   const expose = sorting ? 11 : { tape: 5, mirror: 10, wait: 10, witness: 9 }[relation];
   const wind = rand.fork("weather"), turns = dec(wind.between(1.5, 9)), swell = dec(wind.between(0.5, 3));
@@ -385,7 +441,7 @@ function write(rand, cards, words) {
         const make = `${who}(${kind ? `${kind}, ` : ""}{ octave: ${o} })`;
         const tail = [...(means ? [`  .means("${means}")`] : []), `  .level(${gain - (full ? 2 : 4)})`];
         s.put({ id, name: band[id], make, fn: first ? () => code : null, way: true, tail, loud: quiet ? 0 : 0.015,
-          rows: () => `  .play(${first ? "ask" : "reply"}())` });
+          rows: () => !first && clock ? "  .play(timed(all, clock))" : `  .play(${first ? "ask" : "reply"}())` });
       }
     }
     if (quiet) s.hush = m - 1;
@@ -414,7 +470,8 @@ function write(rand, cards, words) {
         const every = speed ? 2 : p.flake, test = `n % ${every} === ${p.off % every}`;
         const rule = speed ? `n >= ${4 * m - speed} ? roll(${p.teeth}) : ${test}` : test;
         s.put({ id: "hats", name: band.hats, make: `drums("${cards.tops}", { level: ${full ? -3 : -10} })`, loud: 0.004,
-          rows: () => `  .hat(n => ${rule})\n  .${chime}([${dust}, ${4 * m + second}])` });
+          rows: () => clock ? `  .hat([[1, turns / (turns + slip)]])\n  .${chime}([${dust}, ${4 * m + second}])` :
+            `  .hat(n => ${rule})\n  .${chime}([${dust}, ${4 * m + second}])` });
       }
     }
     if (k === 19 && ends === "hit") s.hush = m - 1;
