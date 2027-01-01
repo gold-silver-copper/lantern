@@ -4,7 +4,7 @@
 import { pitch, readKey } from "../../music/song.js";
 import { LOWEST } from "../song.js";
 import { dec, num, wrapped } from "./deal.js";
-import { Living } from "./trap-pairs.js";
+import { Living, strokes } from "./trap-pairs.js";
 import { sung } from "./tune.js";
 
 /** The seven steps of a bass in these keys, from the lowest on that is no lower than 41 Hz: how a step is laid there (`of`), and how that is written (`row`). */
@@ -15,7 +15,7 @@ export function floor(keys) {
   return { low, of: (d) => ((d + by) % 7) + low, row: `const deep = d => (d + ${by}) % 7${low ? ` ${low < 0 ? "-" : "+"} ${Math.abs(low)}` : ""}` };
 }
 /** How loud an 808 is that lies there: over 52 Hz each step is heard as louder than the one under it. */
-const weight = (keys, steps) => -4.2 - 0.3 * Math.max(0, steps.reduce((n, d) => n + Math.min(...keys.map((k) => pitch(readKey(k), d, 1))), 0) / steps.length - 32);
+const weight = (keys, steps, less = 0) => -4.2 - less - 0.3 * Math.max(0, steps.reduce((n, d) => n + Math.min(...keys.map((k) => pitch(readKey(k), d, 1))), 0) / steps.length - 32);
 
 /** What all of them have: a song with its names, a tale of so many calls laid over who tells it, and the scenes that come back. */
 function stage(rand, cards, words, { head, keys, way, hook, sits, hats, hands, wave, goesTo }, calls, given = null) {
@@ -31,17 +31,17 @@ function stage(rand, cards, words, { head, keys, way, hook, sits, hats, hands, w
   const names = { her: s.name("lead"), two: s.name("lead"), him: s.name("low"), night: s.name("voice"), beat: s.name("drums") }, base = floor(keys), draws = rand.fork("beat"), curves = rand.fork("curves");
   const tale = () => `${[...new Set(own.map((c) => c.m ?? h.motif))].map((m) => m.rows(m.name, m)).join("\n")}\n${wrapped("const tale = () => [", seat.calls.map((c) => s.spelt(c)), "].flat()", 2)}`;
   const moves = (lo, hi) => curves.pick([], [`  .filter(${wave(curves, lo, hi)})`], [`  .filter(${goesTo(curves, lo, hi)})`], [`  .pan(${wave(curves, -0.6, 0.6)})`]), breathes = [moves(0.3, 0.9), moves(0.4, 0.8)], opens = moves(0.5, 1), leaves = curves.pick([], [`  .filter(${goesTo(curves, 0.9, 0.3)})`], [`  .pan(${wave(curves, -0.8, 0.8)})`]);
-  const clicks = draws.chance(0.4) ? draws.shuffle([3, 5, 7, 11, 13, 19, 22, 27, 29]).slice(0, 2).sort((a, b) => a - b) : null, kit = cards.kit, sets = `drive: ${dec(rand.int(20, 32) / 10)}, ring: ${dec(rand.int(15, 21) / 10)}`;
+  const clicks = draws.chance(0.4) ? draws.shuffle([3, 5, 7, 11, 13, 19, 22, 27, 29]).slice(0, 2).sort((a, b) => a - b) : null, kit = cards.kit, sets = `drive: ${dec(rand.int(20, 32) / 10)}`;
   /** Somebody in a scene. */
   const who = {
     pad: (k = 0) => ({ id: "pad", name: names.night, make: cards.pad[0], way: true, rows: () => "  .play(way.map(at => chord(at)))", loud: 0.1, tail: breathes[k] }),
-    low: (fn, call, { soft = false, steps = notes.map(([d]) => base.of(d)) } = {}) => ({ id: "low", name: names.him, octave: 1, make: `sub808({ level: ${dec(weight(keys, steps))}, ${sets} })`, fn: () => fn, rows: () => `  .play(${call})`, lows: () => [base.low], tail: soft ? ["  .level(-13)"] : [], loud: soft ? 0.05 : 0.8 }),
-    beat: (kick, { hat = null, hand = hands, perc = clicks, open = false, code = "", loud = 0.8, tail = [] } = {}) => ({ id: "beat", name: names.beat, make: `drums("${kit}", { level: -2.8 })`, fn: () => code, loud, tail, rows: () => [...(kick ? [`  .kick(${kick})`] : []), ...(hand ? [`  .clap(${hand})`, `  .snare(${hand})`] : []), ...(perc ? [`  .${kit === "tight-heavy" ? "rim" : "perc"}([${perc.join(", ")}])`] : []), ...(hat ? [`  .hat(${hat})`] : []), ...(open ? ["  .open([14])"] : [])].join("\n") }),
+    low: (fn, call, { soft = false, less = 0, steps = notes.map(([d]) => base.of(d)) } = {}) => ({ id: "low", name: names.him, octave: 1, make: `sub808({ level: ${dec(weight(keys, steps, less))}, ${sets} })`, fn: () => fn, rows: () => `  .play(${call})`, lows: () => [base.low], tail: soft ? ["  .level(-13)"] : [], loud: soft ? 0.05 : 0.8 }),
+    beat: (kick, { hat = null, hand = hands, perc = clicks, open = false, loud = 0.8 } = {}) => ({ id: "beat", name: names.beat, make: `drums("${kit}", { level: -2.8 })`, loud, rows: () => strokes(kick, { hat, hand, perc, open, tight: kit !== "tight-heavy" }) }),
     /** Feet that come nearer: eight times two strokes in the time of one clock that runs ever faster. */
     rush: (bars) => ({ id: "beat", name: names.beat, make: `drums("${kit}")`, loud: 0.2, fn: () => `const rush = x => ${4 * bars} - (${4 * bars} - x) ** 2 / ${4 * bars}\nconst steps = Array(${4 * bars}).fill([1, 1])`, rows: () => "  .kick(timed(steps, x => rush(x) * 15/16))", tail: [`  .filter(${goesTo(curves, 0.2, 0.7)})`] }),
   };
   /** A commit: who plays in it and what it is called. */
-  const say = (what, bars, heat, all, { drop = false, hush = 0 } = {}) => { s.voices = all.filter(Boolean).map((v) => ({ is: "on", tail: [], ...v })); s.heat = heat; s.hush = hush; s.say(what, bars, { drop }); };
+  const say = (what, bars, heat, all, { drop = false, hush = 0 } = {}) => { s.voices = all.filter(Boolean).map((v) => ({ is: "on", tail: [], ...v })); s.heat = heat; s.hush = hush; s.say(what, bars, { drop: drop && (!s.commits.length || s.commits.at(-1).heat < 0.6) }); };
   return { s, h, seat, notes, names, base, tale, who, say, draws, curves, opens, leaves, hats, soft: "  .level(-13)" };
 }
 const ready = (s, h, seat, more) => Object.assign(s, { seats: [seat], y: h.y, kind: more });
@@ -59,38 +59,55 @@ export function finds(rand, cards, words, tools) {
   const it = stage(rand, cards, words, tools, 2), { s } = it;
   if (s.slip) return s;
   const { h, seat, notes, names: n, base, tale, who, say, draws, opens, leaves, hats } = it, many = notes.length, form = rand.fork("form");
-  // (A round of it is two bars. It is found when the blow comes: so many exchanges lie before that as there are rounds.)
-  const first = form.pick(5, 6, 7, 7, 9), one = Array.from({ length: many }, (_, i) => i), all = (many * (many - 1)) / 2;
-  let order = null; for (let i = 0; i < 60 && !order; i++) { const x = rand.shuffle(one); if (exchanges(x, 1) === first) order = x; }
-  if (!order) { order = [...one]; for (let i = 0, k = 0; i < first; k++) { const at = k % (many - 1); if (order[at] < order[at + 1] && form.chance(0.6)) { order.splice(at, 2, order[at + 1], order[at]); i++; } } }
+  // (A round of it is two bars. Where every note stands is known at any time, and so how many bars it takes until he has all of it: it is right, and has been played once.)
+  const one = Array.from({ length: many }, (_, i) => i), all = (many * (many - 1)) / 2;
+  let sign = 1, now = [...one], order = now;
+  const put = () => { for (let k = 0; k < s.numbers.speed; k++) { const i = now.findIndex((x, i) => (sign > 0 ? x > now[i + 1] : x < now[i + 1])); if (i < 0) return false; now = [...now]; now.splice(i, 2, now[i + 1], now[i]); } return true; }, passes = (bars) => { for (let k = 0; k < bars / 2; k++) put(); };
+  const left = () => 2 * (Math.ceil(exchanges(now, sign) / s.numbers.speed) + 1);
+  /** All of it falls on the floor: an order from which so many exchanges are wanted. */
+  const spills = (wanted) => { let best = null; for (let i = 0; i < 80; i++) { const x = rand.shuffle(one), off = Math.abs(exchanges(x, sign) - wanted); if (!best || off < best.off) best = { x, off }; } now = order = best.x; };
   const own = { her: () => ({ id: "lead", name: n.her, make: seat.make, rows: () => "  .play(finds())", loud: 0.15, tail: seat.tail,
-    fn: () => `${tale()}\nconst wrong = (a, b) => a ${sign > 0 ? ">" : "<"} b\nfunction* finds() {\n  const order = [${order.join(", ")}]\n  for (;;) {\n    for (const i of order) yield tale()[i]\n    for (let k = 0; k < speed; k++) {\n      const i = order.findIndex((x, i) =>\n        wrong(x, order[i + 1]))\n      if (i >= 0)\n        order.splice(i, 2, order[i + 1], order[i])\n    }\n  }\n}` }) };
-  const hears = `${base.row}\n// he strikes what has changed places\nfunction* hears() {\n  for (;;) {\n    const all = ${n.her}.tune, n = tale().length\n    const [d, b] = all.at(-1)\n    const [was] = all.at(-1 - n) ?? []\n    const still = \`\${all.slice(-n)}\` ==\n      \`\${all.slice(-2 * n, -n)}\`\n    const plays = still || was !== d || !now.beat\n    yield show(still ? "right" : "not yet",\n      [plays ? deep(d) : rest, b, hard])\n  }\n}`;
-  let sign = 1, asks = 0;
-  const him = (soft) => who.low(hears, "hears()", { soft }), kick = `() => ${n.him}.speaks()`, hat = () => `tick(${hats.asks[asks++ % hats.asks.length]})`, her = (tail = []) => { const v = own.her(); return { ...v, tail: [...v.tail, ...tail] }; };
+    fn: () => `${tale()}\nconst wrong = (a, b) => a ${sign > 0 ? ">" : "<"} b\nfunction* finds() {\n  const order = [${order.join(", ")}]\n  for (;;) {\n    for (const i of order) yield tale()[i]\n    for (let k = 0; k < speed; k++) {\n      const i = order.findIndex((x, i) =>\n        wrong(x, order[i + 1]))\n      if (i >= 0)\n        order.splice(i, 2, order[i + 1], order[i]) }\n  }\n}` }) };
+  const hears = `${base.row}\nfunction* hears() {\n  for (;;) {\n    const all = ${n.her}.tune, n = tale().length\n    const [d, b] = all.at(-1)\n    const [was] = all.at(-1 - n) ?? []\n    const still =\n      \`\${all.slice(-n)}\` == \`\${all.slice(-2 * n, -n)}\`\n    // what has moved; under all else the root\n    yield show(still ? "right" : "not yet",\n      still || was !== d ? [deep(d), b, hard]\n        : [deep(way[now.bar % 4]), b, soft(0.6)]) }\n}`;
+  let asks = 0;
+  const him = (soft) => ({ ...who.low(hears, "hears()", { soft }), way: true }), kick = `() => ${n.him}.speaks()`, hat = () => hats[asks++ % hats.length], her = (tail = []) => { const v = own.her(); return { ...v, tail: [...v.tail, ...tail] }; };
   s.numbers = { speed: 1 };
-  // ---- It is looked for ----
-  const before = 2 * (first + 1), [a, b] = form.pick([4, 4], [4, 2], [2, 4], [4, 6]), rest_ = before - a - b;
-  say("open", a, 0.44, [her(opens)]); say("join", b, 0.5, [her(), him(true)]);
-  if (rest_ > 4) say("verse", rest_ - 4, 0.56, [her(), him(true), who.beat(null, { hat: hat(), code: hats.code, hand: null, loud: 0.1 })]);
-  if (rest_ > 2) say("rise", Math.min(2, rest_ - 2), 0.5, [her(), who.rush(Math.min(2, rest_ - 2))]);
-  // (Here it stands for the first time, and nobody hears it: he knows it when it has stood once, and so he has all of it with the blow.)
-  say("hole", 2, 0.42, [her()], { hush: 4 });
-  const blow = (what, bars, more = {}) => { for (const [k, x] of parts(form, bars).entries()) { const thin = k % 3 === 2; say(k ? (k === 1 && more.found ? "caught" : "press") : what, x, thin ? 0.78 : k ? 1 : 0.97, [her(), him(), who.beat(kick, { hat: thin ? null : hat(), code: thin ? "" : hats.code, open: k % 3 === 1 }), (thin || more.pad) && who.pad(k % 2)], { drop: !k }); } };
-  blow("blow", form.pick(10, 12, 14), { found: true });
-  // ---- One letter, and it goes the other way: to the same from behind ----
-  sign = -1; s.numbers.speed = form.pick(2, 2, 3);
-  const turn = 2 * Math.ceil(all / s.numbers.speed) + 2, quiet = form.pick(2, 4), busy = Math.max(4, turn - quiet - 4);
-  say("lost", quiet, 0.5, [her(), him(true), form.chance(0.5) && who.pad()]); say("hole", 2, 0.42, [her()], { hush: form.pick(3, 4) });
-  blow("blow", busy, {}); say("alone", 2, 0.42, [her()], { hush: 3 });
-  blow("caught", form.pick(8, 10, 12), { found: true, pad: draws.chance(0.5) });
-  // ---- All at once it is as it was ----
-  sign = 1; s.numbers.speed = all + 1; say("slowly", 4, 0.44, [her(), who.pad(1)]); say("rise", 1, 0.45, [her(), who.rush(1)]);
-  say("hole", 1, 0.4, [her()], { hush: 3 });
-  blow("lets", form.pick(8, 12), { pad: true });
-  say("undo", 4, 0.45, [her(), him(true)]); say("last", 4, 0.4, [her(leaves)]);
+  const tell = (what, bars, ...rest) => { say(turns && !["found", "hole", "rise", "last"].includes(what) ? "turned" : what, bars, ...rest); turns = false; passes(bars); }, habit = form.pick([4, 4, 2], [4, 2, 4], [6, 4], [2, 2, 4], [8, 4], [4, 6, 2]);
+  /** It is looked for, and nobody strikes: to the bar in which he knows it. */
+  const quiet = () => {
+    let bars = left(), first = !s.commits.length; const end = bars > 6 ? form.pick(["hole"], ["rise", "hole"], ["rise", "hole"]) : ["hole"]; bars -= 2 * end.length;
+    for (let k = 0; bars > 0; k++) {
+      const b = Math.min(bars, form.pick(2, 4, 4, 6)), how = first ? "open" : form.pick(k ? ["join", "verse", "verse", "night"] : ["lost", "night", "verse", "alone"]); bars -= b;
+      tell(how === "night" ? "slowly" : how, b, 0.44 + 0.02 * Math.min(4, k), [her(first ? opens : []), !first && how !== "alone" && him(true), how === "night" && who.pad(k % 2), how === "verse" && form.chance(0.7) && who.beat(null, { hat: hat(), hand: null, loud: 0.1 })]); first = false;
+    }
+    for (const x of end) tell(x, 2, 0.43, [her(), x === "rise" && who.rush(2)], x === "hole" ? { hush: form.pick(3, 4, 5) } : {});
+  };
+  /** Somebody strikes meanwhile, or it is right: so many bars. */
+  const blow = (what, bars, { pad = false, drop = true } = {}) => {
+    for (let k = 0, rest = bars; rest > 0; k++) {
+      let b = Math.min(rest, habit[k % habit.length]); if (rest - b === 1) b = rest; rest -= b;
+      const thin = k > 0 && (k + habit.length) % 3 === 2, knows = !exchanges(now, sign);
+      tell(k ? (knows && k === 1 ? "caught" : "press") : knows && what !== "lost" ? "found" : what, b, thin ? 0.78 : k ? 1 : 0.97, [her(), him(), who.beat(kick, { hat: thin ? null : hat(), open: k % 3 === 1 }), (thin || pad) && who.pad(k % 2)], { drop: !k && drop });
+    }
+  };
+  const breath = () => { const b = form.pick(2, 2, 4); if (b > 2) tell("alone", 2, 0.44, [her(), him(true)]); tell("hole", 2, 0.42, [her()], { hush: form.pick(3, 4, 5) }); };
+  /** It is looked for with all that there is; the last of it in silence. */
+  const loud = (what) => { const bars = left(); if (bars > 6) { blow(what, bars - 2); tell("hole", 2, 0.42, [her()], { hush: form.pick(3, 4, 5) }); } else quiet(); };
+  let turns = false; const flip = (speed) => { sign = -sign; s.numbers.speed = speed; turns = true; }, found = (k = 0) => blow(k ? "caught" : "blow", form.pick(8, 8, 10, 12), { pad: k > 1 }), home = () => { flip(all + 1); tell("slowly", 4, 0.44, [her(), who.pad(1)]); breath(); };
+  const ways = {
+    found: () => { spills(form.int(5, 9)); quiet(); found(); flip(form.pick(2, 3)); if (form.chance(0.5)) breath(); loud("blow"); found(1); home(); found(2); },
+    first: () => { found(); flip(form.pick(2, 3)); quiet(); found(1); s.numbers.speed = form.pick(1, 2); spills(form.int(5, 8)); loud("lost"); found(2); },
+    loud: () => { s.numbers.speed = 1; spills(form.int(8, 11)); tell("open", 4, 0.44, [her(opens)]); tell("hole", 2, 0.42, [her()], { hush: 4 }); loud("blow"); found(1); flip(form.pick(4, 5)); quiet(); found(2); },
+    twice: () => { spills(form.int(4, 6)); quiet(); found(); spills(form.int(4, 7)); s.numbers.speed = 1; quiet(); found(1); flip(form.pick(3, 4)); loud("blow"); found(2); },
+    never: () => { spills(form.int(6, 8)); quiet(); found(); flip(1); blow("lost", form.pick(12, 16), { drop: false }); breath(); s.numbers.speed = 3; loud("blow"); found(2); },
+  };
+  const course = form.pick(Object.keys(ways)); ways[course]();
+  // (A song that is over too soon has it once more, from the other side.)
+  if (s.time < 118) { flip(form.pick(3, 4)); quiet(); found(2); }
+  // ---- The end: it stands; or it begins to fall apart ----
+  if (form.chance(0.5)) { tell("undo", 4, 0.45, [her(), him(true)]); tell("last", 4, 0.4, [her(leaves)]); } else { flip(1); tell("undo", 4, 0.45, [her(), him(true)]); tell("last", 4, 0.4, [her()]); }
   driven(s, notes.length / 2);
-  return ready(s, h, seat, { name: "finds", her: n.her, him: n.him, first, turn });
+  return ready(s, h, seat, { name: "finds", her: n.her, him: n.him, course });
 }
 
 // ---- The clocks ----
@@ -112,38 +129,45 @@ export function clocks(rand, cards, words, tools) {
   const two = tools.sits(s, cards.second, h.calls), softer = two.make.replace(/level: (-?[\d.]+)/, (_, x) => `level: ${Number(x) - 2}`);
   const one = (tail = []) => ({ id: "lead", name: n.her, make: seat.make, rows: () => "  .play(tale())", loud: 0.15, tail: [...seat.tail, ...tail], fn: tale });
   const other = () => ({ id: "two", name: n.two, make: softer, tail: two.tail, loud: 0.06, fn: () => `// at beat ${16} it is noon on every clock\nconst noon = 16, rate = ${rate}\nconst clock = r => x => noon - (noon - x) / r`, rows: () => "  .play(timed(tale(), clock(rate)))" });
-  const agrees = `${base.row}\nconst both = t =>\n  ${n.her}.speaks(t) && ${n.two}.speaks(t)\n// where two clocks agree he falls into the note\nfunction* agrees() {\n  for (;;) {\n    const t = now.time, d = deep(${n.her}.at(t))\n    let long = 1/4\n    while (!${n.her}.speaks(t + long)) long += 1/4\n    yield both(t) ? show("they agree",\n      [d + 7, long, hard, bend(-12)])\n      : [d, long, hard]\n  }\n}`;
-  const him = (soft) => who.low(agrees, "agrees()", { soft }), kick = `() => ${n.him}.speaks()`, tick = () => `tick(${hats.asks[asks++ % hats.asks.length]})`;
+  const agrees = `${base.row}\nconst both = t =>\n  ${n.her}.speaks(t) && ${n.two}.speaks(t)\n// where two clocks agree he falls into the note\nfunction* agrees() {\n  for (;;) {\n    const t = now.time, d = deep(${n.her}.at(t))\n    let long = 1/4\n    while (!${n.her}.speaks(t + long)) long += 1/4\n    yield both(t) ? show("they agree",\n      [d + 7, long, bend(-12)])\n      : [d, long, hard]\n  }\n}`;
+  const him = (soft) => who.low(agrees, "agrees()", { soft, less: 1.3 }), kick = `() => ${n.him}.speaks()`, tick = () => hats[asks++ % hats.length];
   const quiet = (what, bars, more = []) => { rate = rates[++moved % rates.length]; say(what, bars, 0.46, [one(), other(), him(true), ...more]); };
   /** Before a blow: whole fours of bars, the last of them goes still. */
   const away = (i) => { const bars = form.pick([4], [4], [4, 4]); bars.forEach((b, k) => { const end = k === bars.length - 1; if (!end) quiet("slowly", b, [who.pad(i % 2)]); else { quiet("alone", 2); rate = rates[moved % rates.length]; say("rise", 1, 0.46, [one(), other(), who.rush(1)]); say("hole", 1, 0.4, [one()], { hush: 3 }); } }); };
-  const blow = (what, bars, own, { pad = false } = {}) => {
-    for (const [k, x] of parts4(form, bars).entries()) {
-      const thin = k % 3 === 1 && bars > 8;
+  const tempo = (x) => { s.head.bpm = x; };
+  const at = { slow, fast: (slow / down) * up };
+  /** So many bars in one of the two tempi; `own`: the hats keep the pulse of the other. */
+  const goes = (which, own, bars, { drop = true, pad = false, turns = false } = {}) => {
+    tempo(at[which]);
+    const all = parts4(form, bars);
+    for (const [k, x] of all.entries()) {
+      const thin = k > 0 && (k + all.length) % 3 === 2, kept = own || (turns && !k);
       // (All have it noon as it begins; then each goes its own way again.)
       rate = k ? rates[(moved + k) % rates.length] : "1";
-      say(k ? (thin ? "lost" : "press") : what, x, thin ? 0.8 : k ? 1 : 0.97, [one(), other(), him(), who.beat(kick, own ? { hat: times(pulse[own]), open: k > 1 } : { hat: tick(), code: hats.code, open: k > 1 }), (pad || thin) && who.pad(k % 2)], { drop: !k });
+      say(k ? (thin ? "lost" : "press") : turns ? "turned" : form.chance(0.6) ? "noon" : "blow", x, thin ? 0.8 : k ? 1 : 0.97, [one(), other(), him(), who.beat(kick, { hat: kept ? times(pulse[which]) : tick(), open: k % 3 === 1 }), (pad || thin) && who.pad(k % 2)], { drop: !k && drop });
     }
   };
-  const tempo = (x) => { s.head.bpm = x; };
-  const opening = form.pick(0, 1, 2);
-  if (opening) { say("open", 4, 0.44, [one(opens)]); if (opening > 1) quiet("join", 4); away(0); }
-  // ---- Slow, and the hats already know better ----
-  blow("blow", opening ? 8 : 12, "slow"); away(1);
-  // ---- The same hat, and it is the beat ----
-  tempo((slow / down) * up); blow("count", 4, "fast"); blow2();
-  function blow2() { for (const [k, x] of parts4(form, 12).entries()) { const thin = k === 1; rate = rates[(moved + k + 1) % rates.length]; say(thin ? "lost" : "press", x, thin ? 0.8 : 1, [one(), other(), him(), who.beat(kick, { hat: tick(), code: hats.code, open: k > 1 }), thin && who.pad(0)]); } }
-  away(0);
-  const key = s.keys[1]; if (key) s.head.key = key;
-  blow("blow", form.pick(8, 12), null, { pad: draws.chance(0.6) });
-  // ---- And back: the beat is a hat again ----
-  quiet("slowly", 4, [who.pad(1)]); tempo(slow); s.head.key = s.keys[0];
-  blow("count", form.pick(8, 12), "slow", { pad: true });
+  const opening = form.pick(0, 1, 2), begins = form.pick("slow", "fast"), long = () => form.pick(8, 8, 12);
+  if (opening) { tempo(at[begins]); say("open", 4, 0.44, [one(opens)]); if (opening > 1) quiet("join", 4); away(0); }
+  const lift = () => { if (s.keys[1]) s.head.key = s.keys[1]; }, falls = () => { s.head.key = s.keys[0]; }, over = begins === "slow" ? "fast" : "slow";
+  const ways = {
+    // The turn stands in the middle of a blow, with no breath before it.
+    through: () => { goes(begins, true, 8); goes(over, false, 8, { turns: true, drop: false }); away(1); lift(); goes(over, false, long(), { pad: true }); quiet("slowly", 4, [who.pad(1)]); falls(); goes(begins, true, long(), { turns: true }); },
+    // A breath before each.
+    breath: () => { goes(begins, true, long()); away(1); goes(over, false, 12, { turns: true }); away(0); lift(); goes(begins, true, long(), { turns: true, pad: true }); },
+    // There and back and there again, each only a moment.
+    wheel: () => { goes(begins, true, 8); goes(over, false, 4, { turns: true, drop: false }); goes(begins, true, 4, { turns: true, drop: false }); away(0); lift(); goes(over, false, long(), { turns: true }); away(1); falls(); goes(begins, true, long(), { turns: true, pad: true }); },
+    // It is long in coming.
+    late: () => { quiet("slowly", 4, [who.pad(0)]); goes(begins, true, 12); away(0); lift(); goes(begins, false, 8); goes(over, false, 12, { turns: true, drop: false, pad: true }); },
+  };
+  const course = form.pick(Object.keys(ways)); ways[course]();
+  if (s.time < 112) { away(1); falls(); goes(over, s.time < 90, s.time < 90 ? 12 : 8, { pad: true }); }
+  tempo(at[form.pick("slow", "fast")]); falls();
   rate = rates[moved % rates.length]; say("undo", 4, 0.46, [one(), other(), him(true)]);
   // (The last time each clock comes to its noon: one end for all.)
   rate = rates[(moved + 1) % rates.length]; say("last", 4, 0.42, [one(leaves), other()]);
   driven(s, notes.length / 4);
-  return ready(s, h, seat, { name: "clocks", her: n.her, two: n.two, him: n.him, turn: `${up}/${down}` });
+  return ready(s, h, seat, { name: "clocks", her: n.her, two: n.two, him: n.him, turn: `${up}/${down}`, course });
 }
 /** Whole fours only: where the clocks have to have begun together. */
 const parts4 = (r, bars) => { const out = []; for (let left = bars; left > 0;) { const b = left >= 8 && r.chance(0.3) ? 8 : 4; out.push(b); left -= b; } return out; };
@@ -156,7 +180,7 @@ const ROOMS = [[3 / 8, 3 / 8, 1 / 4], [1 / 4, 3 / 8, 3 / 8], [3 / 8, 1 / 4, 3 / 
 const STAIRS = [[0, 4, 2], [0, 5, 2], [0, 2, 4], [0, 4, 5], [0, 3, 1], [0, 2, -2], [0, 4, -3], [0, 1, 4], [0, 2, 5]], LAST = [0, 2, 4, 1, 5, -2];
 /** One plan is the hook, the 808, the kick, the hats and the parts of the song; and somebody walks in it, a floor deeper each time the 808 is struck with him, and from the lowest back to the top. */
 export function house(rand, cards, words, tools) {
-  const form = rand.fork("form"), draw = rand.fork("plan"), LONG = 96;
+  const form = rand.fork("form"), draw = rand.fork("plan"), LONG = form.pick(64, 96, 96), habit = form.pick([4, 4, 8], [8, 4, 4], [4, 4, 4], [8, 8, 4]), events = form.shuffle(["stairs", "reverse", "walk", "depth", null]), starts = form.pick("grows", "grows", "at once");
   // (Of many houses the one that is sung best.)
   let best = null;
   for (let i = 0; i < 40; i++) {
@@ -171,7 +195,7 @@ export function house(rand, cards, words, tools) {
   if (s.slip) return s;
   const { h, seat, names: n, base, who, say, draws, opens, leaves } = it, four = plan.length > 3, fine = four ? 3 : 4, other = tools.sits(s, cards.second, h.calls);
   if (seat.calls[0].wrap || other.calls[0].wrap) return Object.assign(s, { slip: "nobody lives at that height", seats: [], y: 0 });
-  s.names.add("walks"); let back = false, room = 0, to = null, hat = fine;
+  s.names.add("walks"); let back = false, room = 0, to = null, hat = fine, stride = form.pick(6, 12), floors = four ? 2 : 3;
   // (One number of the plan, where the ghost has changed it.)
   const written = () => plan.map(([x, b], k) => [to && k === to[0] ? to[1] : x, b]);
   const text = () => `const plan = [${written().map(([x, b]) => `[${x}, ${num(b)}]`).join(", ")}]${back ? "\n  .reverse()" : ""}\nconst house = (n, d = here, b = 16) =>\n  n < 1 ? [[d, b]] : plan.flatMap(([to, x]) =>\n    house(n - 1, d + to, b * x))\n// ${LONG} bars are a house too. we are in room ${room}\nconst [here, bars] = house(1, ${root}, ${LONG})[${room}]`;
@@ -182,28 +206,30 @@ export function house(rand, cards, words, tools) {
   const low = (soft) => { const fresh = away; away = false; return { ...who.low(digs, "", { soft, steps: motif.notes().map(([d]) => base.of(d)) }), rows: () => `  .play(digs())${fresh ? ".anew()" : ""}` }; };
   // (Who is listened to, or has the plan, stands in the text though he is silent.)
   const still = (v) => { if (v.id === "low") away = true; return { ...v, is: "off" }; };
-  const two = (tail = []) => ({ id: "two", name: n.two, make: other.make, tail: [...other.tail, ...tail], loud: 0.06, rows: () => "  .play(walks())", fn: () => `// with each stroke of the 808 a floor deeper\nfunction* walks() {\n  for (let n = 1;;)\n    for (const [d, b] of house(1, here, 4)) {\n      if (${n.him}.speaks()) n = n % ${four ? 2 : 3} + 1\n      yield* show(\`floor \${n}\`,\n        house(b < 1 ? 0 : n - 1, d, b))\n    }\n}` });
-  const beat = (own = {}) => who.beat(`() => ${n.him}.speaks()`, { hat: own.hat === null ? null : `house(${own.hat ?? hat})\n    .map(([d, b]) => [d, b, soft(0.35 + b / 2)])`, open: own.open, hand: own.hand ?? undefined });
+  const two = (tail = []) => ({ id: "two", name: n.two, make: other.make, tail: [...other.tail, ...tail], loud: 0.06, rows: () => "  .play(walks())", fn: () => `// with each stroke of the 808 a floor deeper\nfunction* walks() {\n  for (let n = 1;;)\n    for (const [d, b] of house(1, here, ${stride})) {\n      if (${n.him}.speaks()) n = n % ${floors} + 1\n      yield* show(\`floor \${n}\`,\n        house(b < 1 ? 0 : n - 1, d, b))\n    }\n}` });
+  const beat = (own = {}) => who.beat(`() => ${n.him}.speaks()`, { hat: own.hat === null ? null : `house(${own.hat ?? hat})`, open: own.open, hand: own.hand ?? undefined });
   const tin = (depth) => ({ id: "beat", name: n.beat, make: `drums("${cards.kit}")`, loud: 0.1, fn: () => "", rows: () => `  .hat(house(${depth}))` });
   /** From one note to all of them; or what comes between two rooms. */
   const comes = (long) => {
-    if (!room) { const all = long >= 24 ? [4, 4, 3] : [2, 1]; all.forEach((b, k) => say(k ? "join" : "open", b, 0.42 + 0.04 * k, [her(all.length > 2 ? k : k + 1, k ? [] : opens), ...(k > 1 ? [still(low()), two()] : [])])); say("hole", 1, 0.45, [still(her()), tin(fine + 1)], { hush: 2 }); return all.reduce((a, b) => a + b, 1); }
-    const quiet = form.pick([["slowly", 3]], [["alone", 3]], [["verse", 4], ["rise", 3]], [["alone", 2], ["rise", 1]]);
-    for (const [what, b] of long < 20 ? [["alone", 3]] : quiet) say(what, b, 0.46, what === "alone" ? [her(form.pick(1, 2))] : what === "rise" ? [her(), tin(fine)] : [her(), what === "verse" ? low(true) : still(low()), two(), who.pad(room % 2)]);
-    say("hole", 1, 0.42, [still(her()), tin(fine + 1)], { hush: form.pick(2, 5 / 2) }); return (long < 20 ? 3 : quiet.reduce((a, [, b]) => a + b, 0)) + 1;
+    if (!room) {
+      if (starts === "at once") return 0;
+      const all = form.pick(...(long >= 24 ? [[4, 4, 3], [2, 2, 3], [4, 3], [2, 2, 2, 1]] : [[2, 1], [3]])); all.forEach((b, k) => { const deep = Math.min(2, k + (all.length > 2 ? 0 : 1)); say(k ? "join" : "open", b, 0.42 + 0.03 * k, [her(deep, k ? [] : opens), ...(k > 1 ? [still(low()), two()] : [])]); }); say("hole", 1, 0.45, [still(her()), tin(fine + 1)], { hush: 2 }); return all.reduce((a, b) => a + b, 1); }
+    const all = long < 16 ? [["alone", 3]] : form.pick([["slowly", 3]], [["alone", 3]], [["verse", 4], ["rise", 3]], [["alone", 2], ["rise", 1]], [["slowly", 4], ["alone", 3]], [["verse", 3]], [["alone", 4], ["slowly", 2], ["rise", 1]]);
+    for (const [what, b] of all) say(what, b, 0.46, what === "alone" ? [her(form.pick(1, 2))] : what === "rise" ? [her(), tin(fine)] : [her(), what === "verse" ? low(true) : still(low()), two(), who.pad(room % 2)]);
+    say("hole", 1, 0.42, [still(her()), tin(fine + 1)], { hush: form.pick(2, 5 / 2) }); return all.reduce((a, [, b]) => a + b, 1);
   };
-  const turned = form.int(1, plan.length - 1);
+  let higher = form.int(0, plan.length - 1);
   for (room = 0; room < plan.length; room++) {
-    const long = LONG * plan[room][1];
-    s.head.key = room === turned && s.keys[1] ? s.keys[1] : s.keys[0];
-    const gone = comes(long); let left = long - gone;
+    const long = LONG * plan[room][1], event = events[room];
+    s.head.key = room === higher && s.keys[1] ? s.keys[1] : s.keys[0];
+    let left = long - comes(long); const at = left > 8 ? form.pick(1, 1, 2) : 1;
     for (let k = 0; left > 0; k++) {
-      const b = left <= 6 ? left : left % 4 ? 4 : form.pick(4, 4, 8), thin = k % 3 === 2; left -= b;
-      // (In the room where it happens one number of the plan is another: one wall is moved in every house at once.)
-      if (room === turned && k === 1) to = [turned, plan[turned][0] + form.pick(1, -1)];
-      const what = !k ? "blow" : room === turned && k === 1 ? "body" : thin ? "undo" : "press";
-      if (k) hat = thin ? fine - 1 : fine;
-      say(what, b, thin ? 0.78 : k ? 1 : 0.97, [her(), thin ? still(low()) : low(), two(), beat({ hat: thin && k > 3 ? null : undefined, open: k % 3 === 1 }), (thin || room > 1) && who.pad(k % 2)], { drop: !k });
+      let b = Math.min(left, habit[(k + room) % habit.length]); if (left - b < 2) b = left; left -= b;
+      const thin = k > 0 && (k + room) % 3 === 2, now = k === at ? event : null;
+      // (One letter, and every house is another: a stair, the order of the rooms, how long she walks, how deep she goes.)
+      if (now === "stairs") { const x = form.int(1, plan.length - 1); to = [x, plan[x][0] + form.pick(1, -1)]; } else if (now === "reverse") back = !back; else if (now === "walk") stride = stride === 6 ? 12 : 6; else if (now === "depth") floors = floors === 2 ? 3 : 2;
+      hat = thin ? fine - 1 : fine;
+      say(!k ? "blow" : now ? (now === "reverse" ? "turned" : now === "stairs" ? "body" : "deeper") : thin ? "undo" : k % 2 ? "deeper" : "press", b, thin ? 0.78 : k ? 1 : 0.97, [her(), thin ? still(low()) : low(), two(), beat({ hat: thin && form.chance(0.4) ? null : undefined, open: k % 3 === 1 }), (thin || room > 1) && who.pad(k % 2)], { drop: !k });
     }
   }
   room = plan.length - 1;

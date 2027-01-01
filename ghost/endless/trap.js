@@ -87,16 +87,16 @@ function sings(rand, way, few) {
 
 // ---- The beat ----
 
-/** Hats as functions of the step and the bar: what stands in the text, and what they are asked one after another. Where they roll, how fast, and who is left out is another thing in each song. */
+/** Hats as rules of the step and the bar, four of each kind, one after another: where they roll, how fast, and who is left out is another thing in each song. */
 const HATS = [
-  { name: "turns", of: (r) => ({ code: `const tick = (every = 2, rolls = ${r.pick(3, 4)}) =>\n  (n, bar) => bar % 2 && n > ${r.pick(13, 12, 14)}\n    ? roll(rolls, 1) : n % every === 0 && 1`, asks: ["", "2, 6", "1, 4", r.pick("2, 8", "3, 6")] }) },
-  { name: "sooner", of: (r) => ({ code: `const tick = (from = ${r.pick(13, 14)}, rolls = 3) =>\n  (n, bar) => bar % 2 && n >= from\n    ? roll(rolls, 1) : n % 2 === 0 && 1`, asks: ["", String(r.pick(12, 11, 10)), "12, 6", `${r.pick(8, 10)}, 4`] }) },
-  { name: "threes", of: (r) => ({ code: `const tick = (rolls = 3) => n =>\n  n > ${r.pick(13, 14)} ? roll(rolls, 1) : n % ${r.pick("8 % 3", "16 % 3", "8 % 5", "12 % 5")} === 0 && 1`, asks: ["", "6", "4", "8"] }) },
-  { name: "wanders", of: (r) => ({ code: `const tick = (rolls = 3) => (n, bar) =>\n  n === 4 * (bar % 4) + ${r.pick(1, 2, 3)}\n    ? roll(rolls, 1) : n % ${r.pick(2, 2, 4)} === 0 && 1`, asks: ["", "6", "8", "4"] }) },
-  { name: "gap", of: (r) => ({ code: `const tick = (rolls = ${r.pick(3, 4)}) => n =>\n  n === ${r.pick(15, 11, 7)} ? roll(rolls, 1) : n % 4 !== ${r.pick(1, 3, 2)} && 1`, asks: ["", "6", "2", "8"] }) },
-  { name: "few", of: (r) => ({ code: `const tick = (every = 4, rolls = ${r.pick(3, 6)}) =>\n  (n, bar) => bar % 2 && n === ${r.pick(12, 10, 6, 7)}\n    ? roll(rolls, 1) : n % every === 0 && 1`, asks: ["", "2", "2, 4", "1, 6"] }) },
-  { name: "against", of: (r) => ({ code: `const tick = (fold = ${r.pick(3, 5)}, rolls = ${r.pick(2, 3)}) =>\n  (n, bar) => (16 * bar + n) % fold === 0\n    && (n > ${r.pick(11, 12, 13)} ? roll(rolls, 1) : 1)`, asks: ["", "2", "3, 6", r.pick("2, 4", "7, 8")] }) },
-  { name: "soft", of: (r) => ({ code: `const tick = (rolls = 3, soft = 0.3) => n =>\n  n === ${r.pick(14, 10, 6, 15)} ? roll(rolls, 1) : n % 2 ? soft : 1`, asks: ["", "6", "4, 0.6", "8, 0.1"] }) },
+  { name: "turns", of: (r) => { const at = r.pick(12, 13, 14); return [`n => n > ${at} ? roll(3) : n % 2 < 1`, `n => n > ${at} ? roll(6) : n % 2 < 1`, `n => n > ${at - 2} ? roll(3) : n % 4 < 1`, `n => n > ${at} ? roll(8) : n % 2 < 1`]; } },
+  { name: "threes", of: (r) => { const by = r.pick("8 % 3", "16 % 3", "8 % 5", "12 % 5"); return [`n => n % ${by} < 1`, `n => n > 13 ? roll(4) : n % ${by} < 1`, `n => n > 11 ? roll(2) : n % ${by} < 1`, `n => n > 13 ? roll(6) : n % ${by} < 1`]; } },
+  { name: "wanders", of: (r) => { const k = r.pick(1, 2, 3); return [3, 6, 8, 4].map((x, i) => `(n, b) => n === 4*b%16+${k} ? roll(${x}) : n%${i === 2 ? 4 : 2} < 1`); } },
+  { name: "gap", of: (r) => { const k = r.pick(1, 2, 3), at = r.pick(15, 11, 7); return [`n => n % 4 !== ${k}`, `n => n === ${at} ? roll(6) : n % 4 !== ${k}`, `n => n === ${at} ? roll(3) : n % 4 !== ${k}`, `n => n === ${at} ? roll(8) : n % 2 < 1`]; } },
+  { name: "few", of: (r) => { const at = r.pick(6, 7, 10, 12); return [`n => n % 4 < 1`, `n => n === ${at} ? roll(6) : n % 4 < 1`, `n => n === ${at} ? roll(3) : n % 2 < 1`, `n => n === ${at} ? roll(8) : n % 4 < 1`]; } },
+  // (Sixteen is one more than three times five: so it goes on over the bar.)
+  { name: "against", of: (r) => { const k = r.pick(3, 5); return [`(n, b) => (b + n) % ${k} < 1`, `(n, b) => n > 13 ? roll(3) : (b + n) % ${k} < 1`, `(n, b) => (2 * b + n) % 7 < 1`, `(n, b) => n > 12 ? roll(2) : (b + n) % ${k} < 1`]; } },
+  { name: "soft", of: (r) => { const at = r.pick(6, 10, 14, 15); return [`n => n % 2 ? 0.35 : 1`, `n => n === ${at} ? roll(4) : n % 2 ? 0.35 : 1`, `n => n === ${at} ? roll(6) : n % 2 ? 0.5 : 1`, `n => n > 13 ? roll(3) : n % 2 ? 0.2 : 1`]; } },
 ];
 const HANDS = [[5, "[8]"], [2, "[8, 28]"], [1, "[4, 12]"], [1, "[8, 24, 30]"], [1, "[8, 24, 27]"]];
 
@@ -149,12 +149,12 @@ function write(rand, cards, words) {
   return KINDS[cards.kind](rand, cards, words, {
     way, other: up ? key(up) : null, keys: [key(0), ...(up ? [key(up)] : [])], hats: cards.hats.of(rand.fork("hats")), hands: weighed(rand, HANDS), sits, wave, goesTo,
     head: { bpm: cards.pace + rand.int(-3, 3), key: key(0), meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 1), dec(rand.int(32, 48) / 100)] },
-    hook: (rand) => { const h = sings(rand, way, false); if (!h) return null; const all = new Map(), other = (m) => { if (!all.has(m)) all.set(m, held(m)); return all.get(m); }; if ([h.motif, h.fall].some((m) => m?.kept[0].rest)) return null; return { ...h, motif: other(h.motif), fall: h.fall && other(h.fall), calls: h.calls.map((c) => (c.m ? { ...c, m: other(c.m) } : c)) }; },
+    hook: (rand, single) => { const h = sings(rand, way, false); if (!h || single && h.fall) return null; const all = new Map(), other = (m) => { if (!all.has(m)) all.set(m, held(m)); return all.get(m); }; if ([h.motif, h.fall].some((m) => m?.kept[0].rest)) return null; return { ...h, motif: other(h.motif), fall: h.fall && other(h.fall), calls: h.calls.map((c) => (c.m ? { ...c, m: other(c.m) } : c)) }; },
   });
 }
 
 /** How good it is, as far as that can be told by who has not heard it. */
-const judge = (s) => (s.slip ? { y: null, why: s.slip, soft: false } : unfit(s, { seats: s.seats, commits: [12, 38], seconds: [105, 215], over: 4, aside: ["hole"] }) ?? { y: 0.85 * s.y + 0.15 * Math.min(1, new Set(s.commits.map((c) => c.what)).size / 10), why: "", soft: false });
+const judge = (s) => (s.slip ? { y: null, why: s.slip, soft: false } : unfit(s, { seats: s.seats, commits: [12, 40], seconds: [105, 215], over: s.kind ? null : 4, aside: ["hole"] }) ?? { y: 0.85 * s.y + 0.15 * Math.min(1, new Set(s.commits.map((c) => c.what)).size / 10), why: "", soft: false });
 
 export default endless({
   genre: "trap", plain: PLAIN_HERE, named: NAMED_HERE, write, judge,

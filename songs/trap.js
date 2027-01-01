@@ -724,7 +724,7 @@ export default genre("trap", [VOICEMAIL, HOLD, HARP, DOOR, POOL, DECK, UNCLE, CO
   endless,
   master: { loud: 0.5, top: 1 },
   house: {
-    drums: { level: -3.5, press: 0.45, room: -60 }, sub808: { level: -4.5, grit: 1.15, duck: { by: "kick", under: 120, much: 0.45 } },
+    drums: { level: -3.5, press: 0.45, room: -60 }, sub808: { level: -4.5, ring: 1.8, grit: 1.15, duck: { by: "kick", under: 120, much: 0.45 } },
     "bell dark": { level: -2, octave: 4, echo: -12, room: -12 }, "bell glass": { level: -4, echo: -14, room: -12 }, haze: { level: -12, octave: 3, room: -10, cut: 200 },
     flute: { level: -5, echo: -14, room: -12 }, piano: { level: -3, echo: -18, room: -14 }, shout: { level: -8, echo: -8, room: -12 },
     epiano: { level: -2, echo: -14, room: -12 }, glockenspiel: { level: -10, echo: -14, room: -10 }, "haze strings": { level: -15, octave: 3, room: -10 }, violin: { level: -5, echo: -14, room: -9 },
