@@ -502,13 +502,13 @@ const cry = scream("${voice}")
   if (hush) rows.push(`hush(${hush})`);
   return { bars, why, drop, text: rows.join("\n") };
 };
-const before = { soft: -12 }, full = { heat: 1, lind: true }, vote = ["4", "6"];
+const before = { soft: -7 }, full = { heat: 1, lind: true }, vote = ["4", "6"];
 const KARL = [
   cellar(4, "no intro. the neighbours are asleep", { ...before, drop: true }),
   cellar(4, "they were asleep", { ...before, cry: ["1, 2", "1, 3"] }),
-  cellar(4, "karl has bought a pedal", { ...before, karl: { more: ".level(-14)" }, beat: "blast" }),
-  cellar(4, "karl has turned the pedal", { ...before, karl: { turn: 3, more: ".level(-13)" }, beat: "blast" }),
-  cellar(4, "we have told karl. karl has the pedal on", { ...before, karl: { turn: 3, more: ".level(-13)" }, cry: ["1, 2", "1, 3"], beat: "walk" }),
+  cellar(4, "karl has bought a pedal", { ...before, karl: { more: ".level(-9)" }, beat: "blast" }),
+  cellar(4, "karl has turned the pedal", { ...before, karl: { turn: 3, more: ".level(-8)" }, beat: "blast" }),
+  cellar(4, "we have told karl. karl has the pedal on", { ...before, karl: { turn: 3, more: ".level(-8)" }, cry: ["1, 2", "1, 3"], beat: "walk" }),
   cellar(4, "a third chord. there was a vote", { ...before, chords: vote, cry: ["1, 4", "3, 6"], beat: "walk" }),
   cellar(2, "the fuse", { heat: 0.4, soft: "out", beat: null, hush: 7 }),
   cellar(4, "one candle. karl can not see his pedal", { heat: 0.45, soft: "out", karl: { more: "\n  .filter(0.4).level(-16)" }, beat: null }),
