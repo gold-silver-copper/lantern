@@ -2,7 +2,7 @@
 // eighths a word begins, where it is loud, where it is quiet, and what it keeps coming back to.
 
 import { Fft, hann } from "./fft.js";
-import { SCALES } from "./listen.js";
+import { SCALES, keyOf } from "./listen.js";
 import { melody } from "./tune.js";
 import { PARTS } from "./tape.js";
 
@@ -119,7 +119,7 @@ export function listened(tape, grid, nobody, tell) {
   const somebody = nobody ? 0 : clamp((against + 24) / 12, 0, 1);
   const sung = Float32Array.from({ length: halves }, (_, h) => somebody * clamp((db(energy(voice.loud, eighth(h), eighth(h + 1))) - singing + 24) / 16, 0, 1)), words = Float32Array.from({ length: halves }, (_, h) => sung[h] * clamp(around(eighth(h), said, 7, 3) / loudest, 0, 1));
   const line = somebody > 0.35 ? melody(v, { beats, first, bars, tuning: grid.tuning, words }) : [];
-  const key = modeOf(grid.key, line);
+  const key = line.length ? keyOf(grid.chroma, grid.bass, line) : grid.key;
   // (Where nobody sings, the note of the key that is heard most in each eighth, 1 to 7.)
   const scale = SCALES[key.mode], tops = Array.from({ length: halves }, (_, h) => { const n = twelve(notes, eighth(h), eighth(h + 1)), own = scale.map((s) => n[(key.tonic + s) % 12]), top = Math.max(...own); return top > 1e-6 ? own.indexOf(top) + 1 : 0; });
   // ---- Each bar ----
@@ -190,27 +190,4 @@ function placed(each, meter) {
   for (let b = from; b + wide <= to; b++) { const x = level(b, wide), y = x + 0.15 * (b % 4 ? 3 : 0) + (x < -19 ? 30 : 0) + (Math.abs(b - hook) < 4 ? 6 : 0); if (y < least) { least = y; quiet = b; } }
   const high = pick((i) => loud[i] + 0.5 * mean(each.slice(all[i], all[i] + n).map((x) => x.busy)) * 4, (b, i) => apart(b) && i !== verse);
   return { hook: { ...it(h), times: comes[h].length + 1, again: comes[h].map(([j]) => all[j] + 1) }, verse: it(verse ?? h), other: it(other ?? verse ?? h), solo: it(solo ?? h), loud: it(high ?? h), quiet: { bar: quiet + 1, bars: wide }, start: { bar: begin + 1, bars: Math.min(8, to - begin) }, end: { bar: Math.max(begin, over - 4) + 1, bars: 4 } };
-}
-
-// The singer can settle the third. A passing sixth or a leading tone need not change the scale.
-function modeOf(key, line) {
-  const count = new Float64Array(12);
-  for (const [, n, midi] of line) count[midi % 12] += Math.min(1, n);
-  const total = mean(count) * 12;
-  if (total < 6) return key;
-  let { tonic, mode } = key;
-  const has = (i) => count[(tonic + i) % 12];
-  // A sustained major third can be mistaken for home. The missing fifth then sounds a semitone lower.
-  if (mode === "phrygian" && has(6) >= 2 && has(6) > 2 * has(7) && has(8) > 0.06 * total) {
-    tonic = (tonic + 8) % 12; mode = "mixolydian";
-  }
-  const firm = (a, b) => has(a) >= 2 && has(a) > 1.5 * has(b);
-  if (firm(3, 4) && SCALES[mode][2] === 4) mode = "minor";
-  if (firm(4, 3) && SCALES[mode][2] === 3) mode = "major";
-  if (SCALES[mode][2] === 3) {
-    if (firm(8, 9) && mode === "dorian" || firm(10, 11) && mode === "harmonic" || firm(2, 1) && mode === "phrygian") mode = "minor";
-    if (firm(1, 2)) mode = "phrygian";
-    else if (firm(9, 8) && has(9) - has(8) > 0.09 * total) mode = "dorian";
-  } else if (firm(10, 11)) mode = "mixolydian";
-  return { tonic, mode };
 }

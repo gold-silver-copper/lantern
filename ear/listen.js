@@ -337,14 +337,20 @@ function* sung(x, beats, from, to) {
   return { chroma, bass, pure, tuning };
 }
 
-function keyOf(chroma, bass) {
+export function keyOf(chroma, bass, line = []) {
   const summed = (rows) => { const all = new Float32Array(12); for (const c of rows) { const sum = mean(c) || 1; for (let i = 0; i < 12; i++) all[i] += c[i] / sum; } return all; }, off = (v) => { const m = mean(v); return Array.from(v, (x) => x - m); };
   const own = off(summed(chroma)), low = off(summed(bass)), feet = off([1, 0, 0.1, 0.2, 0, 0.25, 0, 0.6, 0.15, 0, 0.15, 0]);
+  const tune = new Float64Array(12);
+  for (const [, n, midi] of line) tune[midi % 12] += Math.min(1, n);
+  const voice = off(tune), trust = Math.min(1, mean(tune) / 2);
   let best = { tonic: 9, mode: "minor", sure: -1 };
   // (Two keys may have the same notes: which of them is home, a bass says.)
   for (const [mode, scale] of Object.entries(SCALES)) for (let k = 0; k < 12; k++) {
     const at = (p) => p.map((_, i) => p[(i - k + 12) % 12]), home = at(scale[2] === 3 ? PROFILE.minor : PROFILE.major);
-    const sure = 0.35 * like(own, off(at(weightsOf(scale)))) + 0.65 * like(own, off(home)) + 0.45 * like(low, at(feet)) + 0.38 * BELIEVED[mode];
+    const inKey = off(at(Array.from({ length: 12 }, (_, i) => Number(scale.includes(i)))));
+    const chords = like(own, off(at(weightsOf(scale)))), root = like(low, at(feet));
+    const sung = like(voice, inKey), band = like(own, inKey);
+    const sure = 0.35 * chords + 0.45 * like(own, off(home)) + 0.4 * root + 0.3 * band + 0.55 * trust * sung + BELIEVED[mode];
     if (sure > best.sure) best = { tonic: k, mode, sure };
   }
   return best;
