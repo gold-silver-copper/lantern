@@ -2,7 +2,7 @@
 import { Renderer } from "../../engine/render.js";
 import { perform } from "../../music/song.js";
 import { filters, pass } from "../../players/dsp.js";
-import { of } from "../songs.js";
+import { genre as kind, of } from "../songs.js";
 
 const RATE = 48000;
 /** What an ear makes of two sides (ITU-R BS.1770: a shelf for the head, no weight on what lies under 38 Hz), one stretch after another: LUFS, nothing left out. */
@@ -15,6 +15,8 @@ const [LEAST, MOST, OVER, SILENCE] = [-11, -7.5, 5, -50];
 
 /** Throws what is wrong with it. `n` is its number. */
 export async function work([genre, n]) {
+  // (A song without end may be meant to be softer.)
+  const { many, endless } = await kind(genre), [least, most] = (n > many && endless?.write(n - many - 1).about.peak) || [LEAST, MOST];
   const made = await of(genre, n), score = perform(made), player = new Renderer(score, made), hears = ear(), levels = [];
   const wrong = (what) => { throw new Error(`${genre} ${n}: ${what} (${levels.map(([name, x]) => `${name || "·"} ${x.toFixed(1)}`).join(", ")})`); };
   const play = (long) => {
@@ -26,6 +28,6 @@ export async function work([genre, n]) {
   for (const s of score.sections) levels.push([s.name, hears(play(s.n))]);
   while (!player.over) play(RATE);
   const heard = levels.map(([, x]) => x).filter((x) => x > SILENCE), [low, high] = [Math.min(...heard), Math.max(...heard)];
-  if (!(high >= LEAST && high <= MOST)) wrong(`where it is loudest it is at ${high.toFixed(1)} LUFS, not between ${LEAST} and ${MOST}`);
+  if (!(high >= least && high <= most)) wrong(`where it is loudest it is at ${high.toFixed(1)} LUFS, not between ${least} and ${most}`);
   if (heard.length > 1 && !(high - low >= OVER)) wrong(`its loudest stands only ${(high - low).toFixed(1)} dB over its quietest`);
 }

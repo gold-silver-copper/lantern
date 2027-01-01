@@ -1,4 +1,5 @@
 // Dubstep. One floor, in the mouth itself.
+import endless from "../ghost/endless/dubstep.js";
 import { genre } from "../ghost/song.js";
 
 const LOCK = {
@@ -441,6 +442,7 @@ const lock = wobble("talk", {
 };
 
 export default genre("dubstep", [LOCK, DIVER, HOUNDS, WRECK, TOLL, RADIO, BEES, SPARE], {
+  endless,
   master: { loud: 2.5, top: 0.5 },
   house: {
     "strings cello": { octave: 3, level: -7 }, singer: { octave: 4, level: -5, room: -8 }, "wobble talk": { level: -1 },

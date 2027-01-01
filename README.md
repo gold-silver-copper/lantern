@@ -6,13 +6,14 @@ needed: there is no recording in it. There is nothing to install and nothing is 
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
-Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, breakcore. `#trap/3` is the third song of trap; after the last the
-same come round again, forked.
+Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, breakcore. `#trap/3` is the third song of trap. Some
+are written by hand, and they have the first numbers; past those every number is a song of its own, and there is no last. Its program, its commits and what
+they say are written when it is asked for (`ghost/endless/`), and the same number is the same song for ever. `next` draws one that you have not heard.
 
 **Take the keyboard.** Click into the code, or press `e`: the ghost lifts his hands and waits. What you type is heard from the next bar. A slip is told
 in one line and the music goes on. `git commit -m` is yours too (Ctrl+Enter). Escape gives the file back, and he goes on where he was. While yours is heard it
 stands in the address: whoever you send that to hears it. Space plays,
-the arrows go from commit to commit, `n` is another song.
+the arrows go from commit to commit, `n` is another song, and the browser's way back leads to the one before.
 
 ## A song
 
@@ -76,6 +77,7 @@ The same number is the same score everywhere. The samples are the same within on
 ## Checking
 
     npm test                         # what has to be true of every program and player
+    node test/endless.js trap 500    # songs without end: whether all can be played, and how alike they are
     node test/app.js trap 1 8        # songs played to their end: how loud each commit is
     npm run test:browser             # the page in a Firefox without a window
     npm run like bowed               # how near an instrument is to recordings of real ones

@@ -1,10 +1,10 @@
 // What has to be true of every program: at each commit its text is JavaScript that runs, and is what one hears.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WIDE, alike, order } from "../../ghost/commits.js";
+import { WIDE } from "../../ghost/commits.js";
 import { Voice, begin, run } from "../../ghost/kit.js";
 import { marked } from "../../ghost/tokens.js";
-import { BASSES, HIGHEST, LOWEST, SINGS, told } from "../../ghost/song.js";
+import { HIGHEST, SINGS, told } from "../../ghost/song.js";
 import { pack, patch, unpack } from "../../ghost/link.js";
 import { held, received, resumed, touched, written } from "../../ghost/timeline.js";
 import { perform, write } from "../../music/song.js";
@@ -15,14 +15,23 @@ import { WRITTEN, genre, of } from "../songs.js";
 /** A song as a score that knows its players; and who one of them is, by the maker's name. */
 const heard = async (file, n) => { const made = await of(file, n); return { ...perform(made), made }; }, plays = ({ made, players }, p) => asked.get(made.players[players[p]].make)?.name;
 
+/** The songs of a genre that are held to the laws: all that somebody has written, and some of those without end. */
+const lawful = (song) => [...Array.from({ length: song.many }, (_, i) => i + 1), ...(song.endless ? Array.from({ length: 60 }, (_, i) => song.many + 1 + i * (i < 30 ? 1 : 7919)) : [])];
+
+/** How many commits a song has at least: 15; or what one without end says of itself, if that is 10 or more and it lasts over 150 s. */
+function least(song, n, commits) {
+  const few = n > song.many ? song.endless.write(n - song.many - 1).about.few : null, number = (text, what, usual) => Number(new RegExp(`^const ${what} = ([\\d.]+)`, "m").exec(text)?.[1] ?? usual);
+  return few !== null && commits.reduce((s, c) => s + (60 * c.bars * number(c.text, "meter", 4)) / number(c.text, "bpm", 120), 0) > 150 ? Math.max(10, few) : 15;
+}
+
 test("every text of every commit runs, fits the page, and does what it says", async () => {
   // (All that is wrong is told, and not only the first of it.)
   const wrong = [];
-  for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
+  for (const file of WRITTEN) { const song = await genre(file); for (const n of lawful(song)) {
     let told;
-    try { told = song.story(`${file}/${n}`); } catch (e) { wrong.push(`${file} ${n}, "${song.programs[n - 1].title}": ${e.message}`); continue; }
+    try { told = song.story(`${file}/${n}`); } catch (e) { wrong.push(`${file} ${n}, "${song.programs[n - 1]?.title ?? "no end"}": ${e.message}`); continue; }
     const { title, commits } = told, wide = new Set();
-    if (!(commits.length >= 15)) wrong.push(`${file} ${n}, "${title}": ${commits.length} commits`);
+    if (!(commits.length >= least(song, n, commits))) wrong.push(`${file} ${n}, "${title}": ${commits.length} commits, and not ${least(song, n, commits)}`);
     if (!commits[0].text.startsWith(`// ${title}\n`)) wrong.push(`${file} ${n}, "${title}": its first row is not // ${title}`);
     commits.forEach((c, k) => {
       const where = `${file} ${n}, "${c.why}"`;
@@ -42,7 +51,7 @@ test("every text of every commit runs, fits the page, and does what it says", as
 });
 
 test("every program is a song, its sections its commits, all that sounds is lit, and nobody sings higher than he can", async () => {
-  for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
+  for (const file of WRITTEN) { const song = await genre(file); for (const n of lawful(song)) {
     const score = await heard(file, n), { commits } = song.story(`${file}/${n}`), { marks, at } = JSON.parse(score.light);
     assert.deepEqual(score.sections.map((s) => s.bar), commits.map((c) => c.bar), `${file} ${n}`);
     const seconds = score.sounding / 48000;
@@ -56,22 +65,15 @@ test("every program is a song, its sections its commits, all that sounds is lit,
   } }
 });
 
-test("a fork is in another key where that can be, nobody in it sings too high and no bass is too low, and its texts say what is played", async () => {
-  const wrong = [];
-  for (const file of WRITTEN) { const song = await genre(file); for (let n = 1; n <= song.many; n++) {
-    const where = `${file} ${n + song.many}`, [own, fork] = [await heard(file, n), await heard(file, n + song.many)], { moves } = JSON.parse(fork.light), { commits } = song.story(`${file}/${n + song.many}`, moves), before = song.story(`${file}/${n}`).commits;
-    assert.equal(JSON.parse(own.light).moves, 0);
-    const of_ = (score, all) => score.events.filter((e) => e.midi !== undefined && all.has(plays(score, e.p))).map((e) => e.midi);
-    const high = Math.max(...of_(fork, SINGS)), low = Math.min(...of_(fork, BASSES)), was = Math.min(...of_(own, BASSES));
-    if (high > HIGHEST) wrong.push(`${where}, ${moves} away: somebody sings ${high}`);
-    if (low < Math.min(LOWEST, was)) wrong.push(`${where}, ${moves} away: a bass at ${low}, and ${was} in the song it is of`);
-    if (Math.abs(moves) > 5) wrong.push(`${where}: ${moves} away`);
-    // (By how much everybody is higher is by how much the texts say.)
-    const key = (text) => /^const key = "([^"]+)"/m.exec(text)[1];
-    if (moves && !commits.every((c, k) => key(c.text) !== key(before[k].text))) wrong.push(`${where}: a text that says the old key`);
-    if (of_(own, BASSES).length && low - was !== moves) wrong.push(`${where}: its bass is ${low - was} away and not ${moves}`);
-  } }
-  assert.ok(!wrong.length, `\n${wrong.join("\n")}`);
+test("the beats of a bar may change in a song: bars, strokes and rounds go by those of their own commit", () => {
+  const text = (meter, more = "") => `const bpm = 120\nconst key = "a minor"\nconst meter = ${meter}\nconst a = organ("flute").play([[1, ${meter}], [5, ${meter}]])\nconst d = drums("tight").kick([0, ${4 * meter}]).snare(n => n === ${4 * meter - 1})${more}`;
+  const score = perform(write(told("x", { title: "x", commits: [[0, 4], [3, 3], [6, 3, "\nhush(1)"], [8, 4]].map(([bar, meter, more], i, all) => ({ bar, bars: (all[i + 1]?.[0] ?? 10) - bar, why: `w${i}`, text: text(meter, more) })) }, { master: {}, house: {} }), "x/1")), beat = (f) => f / 24000;
+  assert.deepEqual(score.at.map((f) => Math.round(beat(f))), [0, 4, 8, 12, 15, 18, 21, 24, 27, 31, 35]);
+  const on = (hit) => score.events.filter((e) => e.hit === hit).map((e) => Math.round(4 * beat(e.f)) / 4);
+  assert.deepEqual(on("kick"), [0, 4, 8, 12, 15, 18, 21, 24, 27, 31]);
+  assert.deepEqual(on("snare"), [3.75, 7.75, 11.75, 14.75, 17.75, 20.75, 23.75, 30.75, 34.75]);
+  // (In the third commit the round of two bars goes on where it has got to.)
+  assert.deepEqual(score.events.filter((e) => e.midi !== undefined).map((e) => [Math.round(beat(e.f)), e.midi % 12]), [[0, 9], [4, 4], [8, 9], [12, 9], [15, 4], [18, 9], [21, 4], [24, 9], [27, 9], [31, 4]]);
 });
 
 test("marks change nothing: a program with them gives what it gives without", () => {
@@ -134,14 +136,4 @@ test("what somebody has written goes into an address and comes out of it, and wh
 test("what somebody has sent comes in where the ghost would go on, stays a while, and he goes on", () => {
   const story = [0, 4, 8].map((bar, i) => ({ bar, bars: 4, why: `w${i}`, text: `// ${i}` }));
   assert.deepEqual(received(story, 1, { text: "// theirs", why: "theirs", hash: "x" }).map((c) => [c.bar, c.bars, c.why]), [[0, 4, "w0"], [4, 4, "w1"], [8, 32, "theirs"], [40, 4, 'revert "theirs"'], [44, 4, "w2"]]);
-});
-
-test("the next song is never much like the one before, and all come round", async () => {
-  for (const file of WRITTEN) {
-    const song = await genre(file), seen = [];
-    for (let n = 1, i = 0; i < song.many; i++, n = song.next(n)) seen.push(n);
-    assert.deepEqual([...seen].sort((a, b) => a - b), Array.from({ length: song.many }, (_, i) => i + 1), file);
-    assert.equal(song.next(seen.at(-1)), song.many + 1);
-    if (song.many >= 6) order(song.programs).forEach((a, i, all) => { const x = alike(song.programs[a], song.programs[all[(i + 1) % all.length]]); assert.ok(x < 0.6, `${file}: ${a + 1} and the one after it are ${x.toFixed(2)} alike`); });
-  }
 });
