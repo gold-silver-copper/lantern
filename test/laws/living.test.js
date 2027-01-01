@@ -70,6 +70,12 @@ test("who lives may cut a tape, piece by piece, and is heard by the eighth it is
   assert.ok(light.at[0].length >= 16, "what it cuts is lit");
 });
 
+test("a tape that is cut by a list is heard by its eighths; of one that is cut by a rule nothing is known", () => {
+  const text = (cut) => `function* asks() { for (;;) yield [tape.at() ?? rest, 1/2] }\nconst tape = drums("break").kick([0]).snare([4]).record(120)\ntape.play(${cut})\nconst him = organ("flute").play(asks())`;
+  assert.deepEqual(played([1, text("[1, 2, 3, slice(5, { times: 2, long: 2 }), 4, null, 6]")]).him.map(([at, x]) => [at, x]), [[0, 69], [0.5, 71], [1, 72], [1.5, 76], [2, 76], [2.5, 74], [3.5, 77]]);
+  assert.deepEqual(played([1, text("i => i")]).him, []);
+});
+
 test("a written line can be heard: its steps, where they begin, and all of it as notes", () => {
   begin();
   const { names } = run(`const a = organ("flute").play([[5, 1], [rest, 1/2], [[1, 3], 1/2]])\nconst b = organ("flute").play(a.tune.map(([n, x]) => [n && n + 2, x]))\nconst heard = [0, 0.5, 1, 1.5, 2, -0.5].map(t => a.at(t)), says = [0, 0.5, 1, 1.5, 2].map(t => a.speaks(t))\nconst d = drums("tight").kick(() => a.speaks())`);
