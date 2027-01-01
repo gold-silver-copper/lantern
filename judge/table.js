@@ -1,13 +1,14 @@
-// node judge/table.js FOLDER: all rows under it (out/judge of every job) as one table: each app's middle for each measure, worst song beside it, and what it fell over. Numbers, and no sum of them: he judges who hears.
+// node judge/table.js FOLDER [breakcore|others]: all rows under it (out/judge of every job) as one table: each app's middle for each measure, worst song beside it, and what it fell over; of breakcore alone (amenable plays nothing else), or of
+// the other four genres. With `songs` as the last word: each measure song by song. Numbers, and no sum of them: he judges who hears.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GENRES } from "./genre.js";
 
-const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith(".json") ? [join(dir, e.name)] : [])), rows = files(process.argv[2] ?? "out").flatMap((x) => { const y = JSON.parse(readFileSync(x, "utf8")); return Array.isArray(y) && y[0]?.who ? y : []; });
+const which = process.argv[3], files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith(".json") ? [join(dir, e.name)] : [])), rows = files(process.argv[2] ?? "out").flatMap((x) => { const y = JSON.parse(readFileSync(x, "utf8")); return Array.isArray(y) && y[0]?.who ? y : []; }).filter((r) => !r.meant || which === undefined || which === "songs" || (r.meant === "breakcore") === (which === "breakcore"));
 // What each measure can tell in which song (faults.js wrote it down): where it does not see its own fault it says nothing; and how well a stroke can be told at all is another thing in each song, so it stands beside that of a remix without fault.
 const OWN = Object.fromEntries(JSON.parse(readFileSync(fileURLToPath(new URL("./own.json", import.meta.url)), "utf8")).map((x) => [x.song, x])), tells = (k) => (r) => (OWN[r.song]?.judged[k] === false ? null : r[k]), beside = (k) => (r) => (OWN[r.song]?.judged[k] === false || r[k] === null || r[k] === undefined ? null : r[k] / OWN[r.song].good[k]);
-const middle = (x) => { const y = x.filter((z) => z !== null && z !== undefined && Number.isFinite(z)).sort((a, b) => a - b); return y.length ? y[y.length >> 1] : null; }, f = (x, d = 2) => (x === null || x === undefined ? "–" : x.toFixed(d)), whos = [...new Set(rows.map((r) => r.who))].sort(), own = (w) => rows.filter((r) => r.who === w && r.meant && !r.fails && !r.bare);
+const middle = (x) => { const y = x.filter((z) => z !== null && z !== undefined && Number.isFinite(z)).sort((a, b) => a - b); return y.length ? y[y.length >> 1] : null; }, f = (x, d = 2) => (x === null || x === undefined ? "–" : x.toFixed(d)), whos = [...new Set(rows.map((r) => r.who))].sort().filter((w) => which !== "others" || w !== "amenable"), own = (w) => rows.filter((r) => r.who === w && r.meant && !r.fails && !r.bare);
 /** `[what it is called, how it is had of a row, which way is good (1 up, -1 down), digits, from where on it is well]` */
 const SAYS = [["on her beat*", beside("on"), 1, 2, 0.6], ["high strokes*", beside("high"), 1, 2, 0.6], ["low strokes*", beside("low"), 1, 2, 0.6], ["in her key", tells("key"), 1, 2, 0.95], ["bass in her key", tells("bass"), 1, 2, 0.9], ["surely hers", tells("hers"), 1, 2, 0.5], ["like her*", beside("like"), 1, 2, 0.3], ["voice heard*", beside("sings"), 1, 2, 0.4], ["voice whole, s", tells("whole"), 1, 0, 8], ["hook in the blow", tells("hook"), 1, 2, 0.4], ["range, dB", tells("range"), 1, 1, 8], ["blows", tells("blows"), 1, 0, 2], ["rise, dB", (r) => r.rise, 1, 1, 6], ["sub of a blow, dB", (r) => r.sub, 1, 1, -12], ["LUFS", (r) => r.lufs, 0, 1], ["clicks", tells("clicks"), -1, 0, 3], ["clipped", (r) => r.full, -1, 0, 50], ["hole, s", tells("hole"), -1, 1, 1], ["is that genre", (r) => r.genre, 1, 2, 0.4], ["time / song", (r) => (r.took && r.seconds ? r.took / r.seconds : null), -1, 2, 1]];
 const lines = [`| | ${whos.join(" | ")} |`, `|---|${whos.map(() => "---:").join("|")}|`];
@@ -18,5 +19,9 @@ lines.push("", `| how often it is heard as what it should be | ${whos.join(" | "
 for (const g of GENRES) lines.push(`| ${g} | ${whos.map((w) => { const x = own(w).filter((r) => r.odds && r.meant === g); return x.length ? `${x.filter((r) => Object.entries(r.odds).sort((a, b) => b[1] - a[1])[0][0] === g).length} of ${x.length}` : "–"; }).join(" | ")} |`);
 const mute = Object.values(OWN).map((o) => [o.song, Object.keys(o.judged).filter((k) => !o.judged[k])]).filter(([, x]) => x.length); lines.push("", `Not judged, for the measure does not see its own fault there: ${mute.map(([s, x]) => `${s}: ${x.join(", ")}`).join("; ") || "nothing"}.`, "", "`*`: 1 is what a remix without fault reads in that song.");
 lines.push("", "`!`: under what is well. In brackets its worst song. Nothing here is a sum: none of these numbers knows whether it is good.");
-console.log(lines.join("\n")); writeFileSync("out/table.md", lines.join("\n"));
+if (process.argv.at(-1) === "songs") {
+  const songs = [...new Set(rows.map((r) => r.song))];
+  for (const [what, of, , digits] of SAYS) { lines.push("", `**${what}**`, "", `| | ${songs.join(" | ")} |`, `|---|${songs.map(() => "---:").join("|")}|`); for (const w of whos) lines.push(`| ${w} | ${songs.map((s) => f(middle(own(w).filter((r) => r.song === s).map(of)), digits)).join(" | ")} |`); }
+}
+console.log(lines.join("\n")); writeFileSync(`out/table${which ? `-${which}` : ""}.md`, lines.join("\n"));
 for (const r of rows.filter((x) => x.fails)) console.log(`FELL ${r.who} ${r.song} ${r.meant ?? r.genre ?? ""} ${r.seed ?? ""}: ${r.fails}`);

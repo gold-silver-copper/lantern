@@ -3,7 +3,7 @@
 <style>
   :root { color-scheme: light dark; font: 17px/1.5 ui-monospace, Menlo, Consolas, monospace; } body { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 6rem; } h1 { font-size: 1.3rem; }
   button, select, input, textarea { font: inherit; } button { padding: 0.3rem 0.8rem; cursor: pointer; } fieldset { border: 1px solid; margin: 1rem 0; padding: 0.7rem 1rem; } fieldset[data-on] { outline: 3px solid; } legend { font-weight: 700; font-size: 1.2rem; }
-  textarea { width: 100%; box-sizing: border-box; } .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.4rem 0; } input[type=range] { flex: 1; min-width: 8rem; } label { white-space: nowrap; }
+  textarea { width: 100%; box-sizing: border-box; } .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.4rem 0; } input[type=range] { flex: 1; min-width: 8rem; } label { white-space: nowrap; } [hidden] { display: none !important; }
 </style>
 <h1>Which would you keep?</h1>
 <p>Your file stays on this machine. Every letter is another app; which is which is thrown anew for each song and genre, and told when you have judged. All are played equally loud.</p>
@@ -14,12 +14,12 @@ const $ = (id) => document.getElementById(id), says = (x) => { $("says").textCon
 let round = null, playing = null; const kept = JSON.parse(localStorage.getItem("blind") ?? "[]");
 const ask = (url, what, move, tell = () => {}) => new Promise((done, fail) => { const w = new Worker(url, { type: "module" }); w.onmessage = ({ data }) => { if ("part" in data) { tell(data.part); return; } w.terminate(); data.wrong ? fail(new Error(data.wrong)) : done(data); }; w.onerror = (e) => { w.terminate(); fail(new Error(e.message || "it does not load")); }; w.postMessage(what, move); });
 const shuffled = (x) => { const y = [...x]; for (let i = y.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [y[i], y[j]] = [y[j], y[i]]; } return y; };
-let song = null, parts = null, of = null;
+let song = null, parts = null, of = null, net = 0;
 async function read(file) {
   if (of === file) return;
   says("reading it"); const b = await context.decodeAudioData(await file.arrayBuffer()), most = Math.min(b.length, 8 * 60 * 48000); song = { l: b.getChannelData(0).slice(0, most), r: b.getChannelData(b.numberOfChannels > 1 ? 1 : 0).slice(0, most) }; parts = null;
-  try { const g = 1 / 8192, x = await ask("/in/amenable/remix/band.js", { l: song.l.slice(), r: song.r.slice() }, [], (p) => says(`taking voice and drums apart, ${Math.round(100 * p)} %`)), own = (y) => Float32Array.from(y, (z) => z * g); parts = { voice: { l: own(x.vl), r: own(x.vr) }, drums: { l: own(x.dl), r: own(x.dr) } }; } catch (e) { says(`without the net: ${e.message}`); }
-  of = file;
+  const t = performance.now(); try { const g = 1 / 8192, x = await ask("/in/amenable/remix/band.js", { l: song.l.slice(), r: song.r.slice() }, [], (p) => says(`taking voice and drums apart, ${Math.round(100 * p)} %`)), own = (y) => Float32Array.from(y, (z) => z * g); parts = { voice: { l: own(x.vl), r: own(x.vr) }, drums: { l: own(x.dl), r: own(x.dr) } }; } catch (e) { says(`without the net: ${e.message}`); }
+  of = file; net = Math.round((performance.now() - t) / 1000);
 }
 function stop() { playing?.node.stop(); playing = null; for (const x of document.querySelectorAll("fieldset")) delete x.dataset.on; }
 function play(x, from) { stop(); const node = context.createBufferSource(); node.buffer = x.buffer; node.connect(context.destination); node.start(0, from); playing = { node, x, from, at: context.currentTime }; x.box.dataset.on = ""; context.resume(); }
@@ -29,11 +29,11 @@ $("go").onclick = async () => {
   $("go").disabled = true; stop(); $("all").replaceChildren(); $("end").hidden = true;
   try {
     await read(file); const genre = $("genre").value, names = shuffled((await (await fetch("/entries")).json()).filter((x) => x !== "amenable" || genre === "breakcore")), seed = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 50);
-    round = { when: new Date().toISOString(), genre, seed, all: [] };
+    round = { when: new Date().toISOString(), genre, seed, net, all: [] };
     for (const [i, name] of names.entries()) {
       const letter = "ABCDEFGH"[i]; says(`${letter}, ${i + 1} of ${names.length}, is being made`); const box = document.createElement("fieldset"), x = { name, letter, box }; round.all.push(x); box.innerHTML = `<legend>${letter}</legend>`; $("all").append(box);
       try {
-        const { l, r, blow } = await ask("blind-worker.js", { name, song, parts, genre, seed }, []); x.buffer = context.createBuffer(2, l.length, 48000); x.buffer.copyToChannel(l, 0); x.buffer.copyToChannel(r, 1);
+        const { l, r, blow, took } = await ask("blind-worker.js", { name, song, parts, genre, seed }, []); x.took = took; x.buffer = context.createBuffer(2, l.length, 48000); x.buffer.copyToChannel(l, 0); x.buffer.copyToChannel(r, 1);
         box.insertAdjacentHTML("beforeend", `<div class="row"><button>from the start</button><button>at its blow</button><button>stop</button><input type="range" min="0" max="1" step="any" value="0" aria-label="Where in ${letter}"></div><div class="row"><label>I would keep it <select data-k="keep"><option value="">–</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>it is my song <select data-k="mine"><option value="">–</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>it is ${genre} <select data-k="genre"><option value="">–</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label></div><textarea rows="2" data-k="why" placeholder="what you hear" aria-label="What you hear in ${letter}"></textarea>`);
         const [a, b, c] = box.querySelectorAll("button"); x.bar = box.querySelector("[type=range]"); a.onclick = () => play(x, 0); b.onclick = () => play(x, Math.max(0, blow - 4)); c.onclick = stop; x.bar.onchange = () => play(x, x.bar.value * x.buffer.duration);
       } catch (e) { x.wrong = e.message; box.insertAdjacentHTML("beforeend", `<p>made nothing: ${e.message.replace(/[<&]/g, "")}</p>`); }
@@ -42,8 +42,8 @@ $("go").onclick = async () => {
   } catch (e) { says(`that did not work: ${e.message}`); }
   $("go").disabled = false;
 };
-const said = () => round.all.map((x) => ({ letter: x.letter, name: x.name, wrong: x.wrong, ...Object.fromEntries([...x.box.querySelectorAll("[data-k]")].map((e) => [e.dataset.k, e.value])) }));
-$("tell").onclick = () => { if (!round.told) { kept.push({ when: round.when, genre: round.genre, seed: round.seed, all: said() }); localStorage.setItem("blind", JSON.stringify(kept)); round.told = true; } for (const x of round.all) x.box.querySelector("legend").textContent = `${x.letter}: ${x.name}`; };
+const said = () => round.all.map((x) => ({ letter: x.letter, name: x.name, wrong: x.wrong, took: x.took && Math.round(x.took), ...Object.fromEntries([...x.box.querySelectorAll("[data-k]")].map((e) => [e.dataset.k, e.value])) }));
+$("tell").onclick = () => { if (!round.told) { kept.push({ when: round.when, genre: round.genre, seed: round.seed, net: round.net, all: said() }); localStorage.setItem("blind", JSON.stringify(kept)); round.told = true; } for (const x of round.all) x.box.querySelector("legend").textContent = `${x.letter}: ${x.name}${x.took ? `, made in ${Math.round(x.took)} s` : ""}`; };
 // (Saved is what was said, and neither the song nor its name.)
 $("save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(kept, null, 1)], { type: "application/json" })); a.download = "blind.json"; a.click(); };
 </script></html>
