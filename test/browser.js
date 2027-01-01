@@ -92,8 +92,11 @@ try {
   for (let i = 0; i < 6; i++) {
     const a = await state(), t = Date.now();
     await press("next");
-    const b = await until((s) => s.hash !== a.hash && s.now > a.now && s.score && s.frame > 0 && s.k >= 0, 30000), n = Number(b?.hash.split("/")[1]);
-    check(`next, ${i + 1}: a song that was not there before, and it plays`, b && n > 9 && !went.includes(b.hash) && b.log.length >= 15 && b.log.includes(b.why), b ? `${b.hash} "${await f.run(() => document.getElementById("title").textContent)}", ${Date.now() - t} ms` : (await state()).why);
+    const b = await until((s) => s.hash !== a.hash && s.now > a.now && s.score && s.frame > 0 && s.k >= 0, 30000), ms = Date.now() - t, n = Number(b?.hash.split("/")[1]);
+    // (Until it is drawn for the first time its title stands where its messages will; and a message may be half typed.)
+    const title = await f.run(() => document.getElementById("title").textContent), says = (s) => !!s.why && s.log.some((x) => x.startsWith(s.why)), told = b && (await until((s) => s.hash === b.hash && says(s), 2000));
+    const wrong = !b ? ["it does not play"] : [!(n > 9) && "it is one of the written", went.includes(b.hash) && "it was there before", b.log.length < 15 && `${b.log.length} commits`, b.why !== title && !says(b) && `it begins under "${b.why}"`, !told && "none of its messages is shown"].filter(Boolean);
+    check(`next, ${i + 1}: a song that was not there before, it plays and says what it does`, !wrong.length, `${b?.hash} "${title}", ${ms} ms${wrong.length ? `: ${wrong.join(", ")}; the page says "${(await state()).why}"` : `, "${told.why}"`}`);
     went.push(b?.hash);
   }
   const there = await state();
