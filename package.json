@@ -9,6 +9,7 @@
     "bench": "node test/bench.js",
     "render": "node test/render.js",
     "like": "node test/like.js",
-    "marks": "node test/marks.js --write"
+    "marks": "node test/marks.js --write",
+    "use": "node test/use.js"
   }
 }
