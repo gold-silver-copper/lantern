@@ -3,10 +3,12 @@
 // other in it than before. The same number is the same song for ever; he runs nothing, and what he judges he judges by what he has in his head.
 
 import { pitch, readKey } from "../../music/song.js";
-import { KITS, KNIVES, bar, parts, phrase, played, recorded, roll, rowed, ruled, straight } from "./cuts.js";
+import { KITS, KNIVES, parts, phrase, played, recorded, roll, rowed, straight } from "./cuts.js";
 import { dec, num, some, weighed, wrapped } from "./deal.js";
 import { endless } from "./endless.js";
 import { Held, grounded, raised, seated, unfit } from "./held.js";
+import { bars as barsOf, lived } from "./pair.js";
+import { PACTS, pact } from "./breakcore-pacts.js";
 import { THREADS } from "./breakcore-threads.js";
 import { motif } from "./tune.js";
 
@@ -41,9 +43,11 @@ class Broken extends Held {
   middle() {
     const { brk } = this;
     if (!brk || brk.is === "gone") return [];
+    if (brk.cut.lives) return [recorded(brk.b, brk.name), `${brk.cut.lives()}\n${brk.name}.play(${brk.cut.code()})${brk.filter ? `.filter(${brk.filter})` : ""}`];
     return [recorded(brk.b, brk.name), [...brk.cut.uses.map((k) => KNIVES[k].code(brk.names[k])), `${brk.name}.play(\n${brk.cut.code(brk.names)}\n)${brk.filter ? `.filter(${brk.filter})` : ""}`].join("\n")];
   }
   stops() { return [...super.stops(), ...(this.brk?.is === "off" ? [`${this.brk.name}.stop()`] : [])]; }
+  needs(v) { return v.id === "lead" && !!this.brk?.cut.lives && this.brk.is !== "gone"; }
   spare() {
     const { brk } = this, one = (id) => () => this.loses(id);
     return [
@@ -84,15 +88,8 @@ function setBass(s, style) {
   Object.assign(own, { style, is: "on", tail: [], dim: 1, way: String(s.roots) === String(way), fn: () => style.code, rows: () => `  .play(${own.way ? "way" : `[${s.roots.join(", ")}]`}.flatMap(root => ${style.name}(root)))`, lows: () => s.roots.flatMap((r) => style.lows(r)) });
 }
 function setCut(s, cut, filter = null) { s.brk.cut = cut; s.brk.filter = filter; s.brk.is = "on"; }
-const wilder = (s, k) => Math.min(0.95, 0.3 + 0.2 * k + 0.12 * s.rand());
-/** Another bar for one of those there are, or all of them anew. */
-function cutMore(s, wild) {
-  const { rand, brk } = s;
-  if (!brk.bars || rand.chance(0.45)) { brk.bars = phrase(rand, brk.p, brk.knives, wild); setCut(s, rowed(brk.bars)); return; }
-  const k = rand.int(0, brk.bars.length - 1), was = brk.bars[k];
-  brk.bars = brk.bars.map((b) => (b === was ? null : b)); const now = bar(rand, brk.p, brk.knives, { wild: Math.min(1, wild + 0.2), fill: k === brk.bars.length - 1 });
-  brk.bars = brk.bars.map((b) => b ?? now); setCut(s, rowed(brk.bars));
-}
+/** He who cuts the tape lives: he goes on with what he remembers, and the number he goes by is another (`turned`). */
+function cutLive(s, turned = true) { if (turned) s.pact.turn(); s.brk.bars = null; setCut(s, s.pact.cut); }
 
 // ---- The song ----
 
@@ -113,7 +110,9 @@ function written(rand, cards) {
   const few = ask.slice(0, Math.max(1, ask.length / 2)), long = m.even ? few.map((c) => ({ wrap: "slow", of: c })) : ask, theirs = part === "answers" ? spaced(few, true) : part === "over" ? long.map((c) => raised(c, 2)) : long.map((c) => raised(c, -2)), second = seated(s, cards.second, theirs, s.keys);
   // (Who can take two notes at once may have his tune in octaves.)
   const two = !lead.means && !m.gaps && !["flute", "sitar", "theremin"].includes(cards.lead[0]), octaves = (calls) => calls.map((c) => (c.rest ? c : { wrap: "both", of: c })), half = (calls) => calls.slice(0, Math.max(1, calls.length / 2));
-  const setLead = (calls = lead.calls, more = []) => s.put({ id: "lead", name: s.get("lead")?.name ?? s.name("lead"), ...lead, calls, loud: 0.3, tail: [...(lead.means ? [`  .means("${lead.means}")`] : []), ...more] });
+  const one = (all) => { const x = rand.pick(all.filter((x) => !s.names.has(x))) ?? `more${s.names.size}`; s.names.add(x); return x; }, sings = [one(["verse", "words", "phrase", "story", "saying"]), one(["sings", "tells", "goes", "keeps", "speaks"])];
+  // (She lives: what she sings is asked for anew each time round. Who comes in again begins it at its beginning.)
+  const setLead = (calls = lead.calls, more = []) => s.put({ id: "lead", name: s.leads, ...lead, calls, sings, fresh: s.get("lead")?.fresh || (s.commits.length > 0 && !s.playing("lead")), loud: 0.3, tail: [...(lead.means ? [`  .means("${lead.means}")`] : []), ...more] });
   const setSecond = (calls = second.calls) => s.put({ id: "second", name: s.get("second")?.name ?? s.name("voice"), ...second, calls, loud: 0.22, tail: second.means ? [`  .means("${second.means}")`] : [] });
   const [padWho, padArgs] = cards.pad, setPad = () => s.put({ id: "pad", name: s.get("pad")?.name ?? s.name("pad"), make: `${padWho}(${padArgs})`, way: true, rows: () => `  .play(way.map(root => chord(root${M === 4 ? "" : `, ${M}`})))`, loud: 0.15, tail: [] });
   // ---- The break ----
@@ -121,6 +120,8 @@ function written(rand, cards) {
   for (const k of [...has, "half"]) { const free = KNIVES[k].names.filter((x) => !s.names.has(x)); names[k] = rand.pick(free.length ? free : [`${k}s`]); s.names.add(names[k]); }
   s.brk = { name: s.name("drums"), b, p: parts(b), knives: has, names, cut: straight(parts(b)), filter: null, is: "gone", bars: null };
   s.styles = basses(rand, meter);
+  const her = s.name("lead"); s.leads = her;
+  s.pact = pact(rand.fork("pact"), cards.pact, { her, many: s.brk.p.many, snares: s.brk.p.snares, name: one });
   for (const x of s.styles) { if (s.names.has(x.name)) { const other = `${x.name}s`; x.code = x.code.replaceAll(x.name, other); x.name = other; } s.names.add(x.name); }
   const { p } = s.brk, plain = (filter) => { s.brk.bars = null; setCut(s, straight(p), filter); }, dull = () => dec(rand.int(30, 38) / 100);
   const slowed = (from) => Array.from({ length: p.many / 2 }, (_, i) => ({ knife: "half", args: [from + i] }));
@@ -134,14 +135,14 @@ function written(rand, cards) {
   const quietAll = (...but) => { for (const v of s.voices) if (!but.includes(v.id)) s.off(v.id); if (!but.includes("brk") && s.brk.is === "on") s.brk.is = "off"; };
   const { open } = cards;
   s.heat = 0.42;
-  if (open === "blow") { s.heat = 1; setLead(); cutMore(s, 0.35); setBass(s, s.styles[0]); s.say("blow", wide(), { drop: true }); }
+  if (open === "blow") { s.heat = 1; setLead(); cutLive(s, false); setBass(s, s.styles[0]); s.say("blow", wide(), { drop: true }); }
   else if (open === "break") { plain(dull()); s.say("open", wide()); setLead(); s.say("join", span()); }
   else if (open === "pad") { setPad(); setSecond(); s.say("open", wide()); setLead(); s.say("join", span()); plain(dull()); s.say("beat", span()); }
   else if (open === "voice") { setSecond(); s.say("open", wide()); setLead(); s.say("join", 4); plain(dull()); s.say("beat", span()); }
   else if (open === "slow") { s.head.bpm = Math.round(pace * 0.68); setLead(); s.say("open", 4); setCut(s, rowed([slowed(0)]), "0.6"); s.say("beat", 4); s.head.bpm = pace; plain(dull()); s.say("fast", span()); }
   else if (open === "low") { setBass(s, s.styles[0]); Object.assign(s.get("low"), { tail: ["  .filter(0.3)"], dim: 0.35 }); setLead(half(lead.calls)); s.say("open", wide()); plain(dull()); setLead(); s.say("beat", span()); }
   else if (open === "stack") { s.heat = 0.36; setLead(half(lead.calls)); s.say("open", 4); setPad(); s.say("join", 2); setLead(); setSecond(); s.say("join", wide()); }
-  else if (open === "hit") { s.heat = 1; setLead(); cutMore(s, 0.5); setBass(s, s.styles[0]); s.hush = M - 1; s.say("open", 1); quietAll("lead"); s.heat = 0.38; s.say("breathe", wide()); plain(dull()); s.say("beat", span()); }
+  else if (open === "hit") { s.heat = 1; setLead(); cutLive(s, false); setBass(s, s.styles[0]); s.hush = M - 1; s.say("open", 1); quietAll("lead"); s.heat = 0.38; s.say("breathe", wide()); plain(dull()); s.say("beat", span()); }
   else if (open === "tape") { setCut(s, rowed([slowed(0), slowed(p.many / 2)]), "0.5"); s.say("open", 4); setPad(); s.say("join", span()); setLead(); plain(dull()); s.say("beat", 4); }
   else { setLead(rand.chance(0.4) && m.bars === 1 ? spaced(lead.calls.slice(0, 2), false) : lead.calls); s.say("open", wide()); setLead(); plain(dull()); s.say("beat", 4); }
 
@@ -176,7 +177,7 @@ function written(rand, cards) {
   const stomp = () => s.put({ id: "stomp", name: s.get("stomp")?.name ?? s.name("extra"), make: 'drums("gabber")', place: "after", loud: 0.25, rows: () => `  .kick(${s.stomps ??= M === 4 ? rand.pick("n => n % 4 === 0", "n => n === 0 || n === 6 || n === 10", "n => n % 4 === 0 || n === 14", "n => n % 6 === 0") : rand.pick("n => n % 4 === 0", "n => n % 6 === 0")})` });
   const strikes = () => {
     blows++; s.heat = 1;
-    s.brk.bars = phrase(rand, p, has, wilder(s, blows - 1)); setCut(s, rowed(s.brk.bars));
+    cutLive(s, blows > 1); const was = s.get("lead"); if (was) was.fresh = true;
     setBass(s, blows > 2 && rand.chance(0.5) ? s.styles[1] : s.get("low")?.style ?? s.styles[0]);
     setLead(blows > 1 && two && rand.chance(0.5) ? octaves(lead.calls) : lead.calls);
     if (blows > 1 || rand.chance(0.4)) setSecond();
@@ -185,25 +186,26 @@ function written(rand, cards) {
     s.say("blow", wide(), { drop: true });
   };
   const moves = {
-    cut: () => { cutMore(s, wilder(s, blows)); s.say("press", span()); },
-    run: () => { if (s.get("low").style === s.styles[1]) return false; setBass(s, s.styles[1]); if (rand.chance(0.5)) cutMore(s, wilder(s, blows)); s.say("run", 4); },
+    cut: () => { cutLive(s); s.say("press", span()); },
+    run: () => { if (s.get("low").style === s.styles[1]) return false; setBass(s, s.styles[1]); if (rand.chance(0.5)) cutLive(s); s.say("run", 4); },
     guest: () => {
       if (s.get("guest")) return false;
       const [kind, octave, top] = rand.pick(SCREAMS), line = part === "answers" || rand.chance(0.5) ? spaced(few, rand.chance(0.6)) : [{ rest: 2 * M }, ...few.slice(0, 1), ...(m.bars === 1 ? [{ rest: M }] : [])], sits = seated(s, ["scream", `"${kind}"`, octave, octave * 12 + 6, top], line, s.keys);
       s.put({ id: "guest", name: s.name("throat"), ...sits, loud: 0.2 }); s.say("guest", 4);
     },
-    tops: () => { if (s.get("tops")) return false; const every = rand.pick(2, 2, 1, 3), r = rand.pick(3, 3, 6, 4); s.put({ id: "tops", name: s.name("extra"), make: 'drums("tight")', place: "after", loud: 0.06, rows: () => `  .hat((n, bar) =>\n    bar % 2 && n > ${4 * M - 5} ? roll(${r}) : n % ${every} === 0)` }); cutMore(s, wilder(s, blows)); s.say("press", span()); },
+    tops: () => { if (s.get("tops")) return false; const every = rand.pick(2, 2, 1, 3), r = rand.pick(3, 3, 6, 4); s.put({ id: "tops", name: s.name("extra"), make: 'drums("tight")', place: "after", loud: 0.06, rows: () => `  .hat((n, bar) =>\n    bar % 2 && n > ${4 * M - 5} ? roll(${r}) : n % ${every} === 0)` }); cutLive(s); s.say("press", span()); },
     stomp: () => { if (s.playing("stomp")) s.stomps = M === 4 ? rand.pick("n => n % 2 === 0", "n => n % 3 === 0", "n => n % 4 === 0 || n > 13") : "n => n % 2 === 0"; stomp(); s.say("press", span()); },
     high: () => { if (lifted) return false; lifted = true; const up = seated(s, cards.lead, ask.map((c) => raised(c, 2)), s.keys); setLead(up.octave === lead.octave ? up.calls : two ? octaves(lead.calls) : lead.calls.map((c) => raised(c, 2))); s.say("high", wide()); },
-    body: () => { if (!m.turned || s.turned) return false; s.turned = true; m.turned(); if (rand.chance(0.6)) cutMore(s, wilder(s, blows)); s.say("press", 4); },
+    body: () => { if (!m.turned || s.turned) return false; s.turned = true; m.turned(); if (rand.chance(0.6)) cutLive(s); s.say("press", 4); },
     asks: () => { if ((m.widens ?? m.folds ?? m.turns) === undefined) return false; const to = m.widens ? 2 : m.folds ? rand.pick([3, 4, 5, 7].filter((x) => x !== m.inputs[1][1])) : -1, change = (c) => (c.rest ? c : c.wrap ? { ...c, of: change(c.of) } : { args: [c.args[0], to] }); s.put({ id: "lead", calls: s.get("lead").calls.map(change) }); s.say("press", 4); },
-    key: () => { if (s.head.key !== home || blows < 2) return false; s.head.key = away; if (rand.chance(0.5)) cutMore(s, wilder(s, blows)); s.say("key", wide()); },
-    rule: () => { const r = ruled(rand, p); if (!r) return false; setCut(s, r); s.brk.bars = null; s.say("press", span()); },
+    // (The circle closes: until now only he has heard her. Where he strikes his snare as she begins she goes out of its way.)
+    hears: () => { if (blows < 2 || s.get("lead").bends) return false; const by = rand.pick(2, 2, -2); s.put({ id: "lead", bends: () => s.brk.is !== "gone" && `${s.brk.name}.at() === ${p.snares[0]} ? up(note, ${by}) : note`, fresh: true }); s.say("press", wide()); },
+    key: () => { if (s.head.key !== home || blows < 2) return false; s.head.key = away; if (rand.chance(0.5)) cutLive(s); s.say("key", wide()); },
     // (Without its kick and its bass a break is soon louder than the blow: it is held down.)
     nokick: () => {
       const { snares, many } = p, all = Array.from({ length: many }, (_, i) => snares[i % snares.length]), x = rand.pick(2, 3, 4), { cut: was, bars } = s.brk;
       s.off("low", "stomp"); s.brk.bars = null; setCut(s, { code: (nm) => wrapped("  [", all.map(String), `].map(at => ${nm.chop}(at, ${x})),`, 3), uses: ["chop"] }, "0.5"); s.heat = 0.55; s.say("nokick", rand.pick(2, 4));
-      s.heat = 1; s.on("low"); s.brk.bars = bars; setCut(s, was); if (bars) cutMore(s, wilder(s, blows + 1)); s.say("again", 4);
+      s.heat = 1; s.on("low"); s.brk.bars = bars; setCut(s, was); if (bars === null && was.lives) cutLive(s); s.say("again", 4);
     },
     wub: () => {
       if (s.get("wub")) return false;
@@ -213,7 +215,7 @@ function written(rand, cards) {
     },
   };
   /** One thing after another until the time is there, `least` of them at any rate. */
-  const press = (least, until) => { let done = 0; for (const x of rand.shuffle(["cut", "cut", "run", "guest", "tops", "stomp", "high", "body", "asks", "key", "rule", "nokick", "wub"])) { if (done >= Math.max(6, least) || (done >= least && s.time >= until)) break; if (moves[x]() !== false) done++; } };
+  const press = (least, until) => { let done = 0; for (const x of rand.shuffle(["cut", "cut", "run", "guest", "tops", "stomp", "high", "body", "asks", "hears", "hears", "key", "nokick", "wub"])) { if (done >= Math.max(6, least) || (done >= least && s.time >= until)) break; if (moves[x]() !== false) done++; } };
   // ---- And what comes after ----
   const falls = (kind) => {
     s.head.key = home; lifted = false;
@@ -254,12 +256,24 @@ function written(rand, cards) {
   else if (ends === "slow") { s.off("stomp", "tops", "guest"); plain(null); s.heat = 0.6; s.head.bpm = Math.round(pace * 0.8); s.say("slow", 2); s.head.bpm = Math.round(pace * 0.6); s.heat = 0.5; s.off("low"); s.say("tidy", 2); quietAll("lead"); s.heat = 0.36; s.head.bpm = Math.round(pace * 0.45); setLead(half(lead.calls)); s.say("last", 2); }
   else if (ends === "undone") { for (const [i, id] of ["stomp", "tops", "guest", "low", "second"].filter((id) => s.playing(id)).slice(-3).entries()) { s.get(id).is = "gone"; s.heat = [0.8, 0.62, 0.5][i]; s.say("undo", 2); } quietAll("lead"); s.brk.is = "gone"; for (const v of s.voices) if (v.is === "off") v.is = "gone"; s.heat = 0.36; s.say("last", 4); }
   else if (ends === "cut") { s.heat = 1; s.hush = M - 1; s.say("tidy", 1); for (const v of s.voices) v.is = v.id === "lead" ? "on" : "gone"; s.brk.is = "gone"; s.heat = 0.36; setLead(lead.calls.slice(0, 1).concat({ rest: 4 * M - m.bars * M })); s.say("last", 4); }
-  else if (ends === "hit") { plain(null); s.heat = 0.7; s.off("stomp", "guest"); s.say("tidy", 2); cutMore(s, 0.9); s.heat = 1; s.on("low"); s.hush = M - 1; s.say("last", 1); }
+  else if (ends === "hit") { plain(null); s.heat = 0.7; s.off("stomp", "guest"); s.say("tidy", 2); cutLive(s, false); s.heat = 1; s.on("low"); s.hush = M - 1; s.say("last", 1); }
   else if (ends === "drums") { quietAll("brk"); plain(null); s.heat = 0.6; s.say("tidy", 2); setCut(s, rowed([slowed(0), slowed(p.many / 2)]), "t => 0.8 - 0.6 * t"); s.heat = 0.4; s.say("last", 4); }
   else if (ends === "low") { quietAll("lead", "low"); setBass(s, s.styles[0]); setLead(); s.heat = 0.6; s.say("tidy", 4); s.off("lead"); s.get("low").tail = ["  .filter(t => 0.8 - 0.6 * t)"]; s.heat = 0.42; s.say("last", 4); }
   else { s.off("low", "stomp", "tops", "guest", "wub"); plain(null); s.heat = 0.56; s.say("tidy", 4); quietAll("lead"); s.heat = 0.4; s.say("breathe", 4); setLead(); s.typing("lead", 2); }
   s.stays(["breathe", "blow", "high", "key", "open", "run", "join", "half", "again", "press"], 114);
   return Object.assign(s, { seats: [lead, second] });
+}
+
+/** What comes of the two of them, played out: nothing, if it is good. He who cuts must not stand still in a blow, nor do as he likes there for the whole of it. */
+function proved(s) {
+  const tape = lived(s.commits)[s.brk.name] ?? [], { metre: meter } = s.cards;
+  let bar = 0;
+  for (const c of s.commits) {
+    const to = bar + c.bars;
+    if (c.drop && c.bars >= 4) { const all = barsOf(tape, { from: bar, to, meter }), unlike = new Set(all).size; if (unlike < Math.min(3, c.bars / 2)) return "a tape that stands still"; }
+    bar = to;
+  }
+  return "";
 }
 
 /** How good it is, as far as that can be told by who has not heard it: its tune above all, and how much there is to its first blow. */
@@ -271,12 +285,12 @@ function judged(s) {
 }
 
 export default endless({
-  genre: "breakcore", write: written, judge: judged,
+  genre: "breakcore", write: written, judge: judged, prove: proved,
   packs: {
-    thread: THREADS, lead: LEADS, second: SECONDS, pad: PADS, kit: KITS, mode: MODES, pace: [172, 188, 166, 200, 178, 194, 160, 184, 206, 174], metre: [4, 4, 4, 3, 4, 4, 4, 4, 5, 4, 4],
+    thread: THREADS, pact: Object.keys(PACTS), lead: LEADS, second: SECONDS, pad: PADS, kit: KITS, mode: MODES, pace: [172, 188, 166, 200, 178, 194, 160, 184, 206, 174], metre: [4, 4, 4, 3, 4, 4, 4, 4, 5, 4, 4],
     kind: ["open", "gaps", "figure", "open", "over", "folds", "open"], open: OPENS, rise: RISES, fall: FALLS, ends: ENDS, blows: [2, 3, 2, 3, 4, 2, 3, 2], span: SPANS,
   },
-  counts: { lead: 4, open: 2, mode: 1, kit: 1.5, second: 1.5, kind: 1, metre: 0.5, fall: 0.5, rise: 0.5, ends: 0.5, span: 1, pace: 0.5 },
+  counts: { lead: 4, pact: 3, open: 2, mode: 1, kit: 1.5, second: 1.5, kind: 1, metre: 0.5, fall: 0.5, rise: 0.5, ends: 0.5, span: 1, pace: 0.5 },
   // (A form that comes to no length gives way first, and then who plays it.)
   redraw: [[10, ["open", "rise", "fall", "ends", "blows", "span"]], [30, ["lead", "second", "kind"]]],
 });
