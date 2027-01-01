@@ -1,0 +1,47 @@
+// What has to be true of remixes of somebody's own song: their texts, whoever the song is and whatever the genre; and that she is heard by those who live with her.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { WIDE } from "../../ghost/commits.js";
+import { GENRES } from "../../ghost/guest/genres.js";
+import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
+import { told } from "../../ghost/song.js";
+import { perform, write } from "../../music/song.js";
+import { desked, written } from "../../remix.js";
+import { genre } from "../songs.js";
+import { made } from "../guests.js";
+
+const SONGS = [{}, { seed: 2, bpm: 84.3, mode: "major", tonic: 9, tuning: 0.3 }, { seed: 3, bpm: 153, bars: 90, mode: "harmonic", tonic: 11, tuning: -0.2 }, { seed: 4, bpm: 101.7, bars: 9, somebody: 0, tonic: 1, mode: "dorian" }, { seed: 5, bpm: 140, bars: 160, tonic: 6, mode: "phrygian" }];
+
+test("in every genre, of every song, a remix is a program that runs, fits the page, lasts as long as it should, and has her whole and in the blow", async () => {
+  const wrong = [];
+  for (const [name, is] of Object.entries(GENRES)) {
+    const { usual } = await genre(name);
+    for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3, 4]) {
+      const at = `${name}, song ${i + 1}, seed ${seed}`;
+      try {
+        const it = made(how), what = written(name, it, seed), wide = what.commits.flatMap((c) => c.text.split("\n")).filter((r) => r.length > WIDE), high = Math.max(...what.commits.map((c) => c.text.split("\n").length));
+        if (wide.length) wrong.push(`${at}: ${wide[0].length} letters: ${wide[0]}`); if (high > 60) wrong.push(`${at}: ${high} rows`);
+        const score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`)), seconds = score.sounding / 48000, { bpm, each, up } = what.about;
+        if (!(seconds >= 60 && seconds <= 235)) wrong.push(`${at}: ${seconds.toFixed(0)} s`);
+        if (!(bpm >= is.range[0] - 0.01 && bpm <= is.range[1] + 0.01)) wrong.push(`${at}: ${bpm} BPM`);
+        const fit = fitted(it.who, bpm, what.about.key); if (fit.each !== each || fit.up !== up) wrong.push(`${at}: the kit has her ${fit.up} up and ${fit.each} beats, and he meant ${up} and ${each}`);
+        const hers = score.events.filter((e) => e.tape?.song), blow = score.sections.filter((s) => s.heat >= 0.95); if (!blow.length || blow.some((s) => !hers.some((e) => e.f < s.f + s.n && e.f + e.n > s.f))) wrong.push(`${at}: a blow without her`);
+        if (what.commits.length < 12) wrong.push(`${at}: ${what.commits.length} commits`);
+      } catch (e) { wrong.push(`${at}: ${e.message.slice(0, 200)}`); }
+    }
+  }
+  assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 24).join("\n")}`);
+});
+
+test("she is heard where she is, however her tape is cut, and whoever lives with her hears her too", () => {
+  const { who } = made({}); begin(); who.heard.voice = [[0, 1, 5], [1, 1, 6], [2, 2, 8], [4, 4, 3]]; host(who);
+  const ask = (text) => { const { names } = run(`const bpm = 120\nconst key = "e minor"\n${text}`, "x", { time: 0, bar: 0, bars: 4, anew: { time: 0, bar: 0 } }); return names; }, at = (v) => [0, 0.5, 1, 2.5, 3.5, 5].map((t) => v.at(t));
+  assert.deepEqual(at(ask("const her = song.voice.play(song.bar(1, 2))").her), [5, 5, 6, 8, 8, 3]);
+  assert.deepEqual(at(ask("const her = song.voice.play([2, 3, 0, 1, 4, 5, 6, 7, 8, 9, 10])").her), [6, 6, 5, 8, 8, 3]);
+  assert.deepEqual(at(ask("const her = song.voice.play(slice(0, { long: 8, back: true }))").her).slice(0, 5), [8, 8, 8, 5, 5].map((x, i) => (i === 3 ? 6 : x)));
+  const { him } = ask("const her = song.voice.play(song.bar(1, 2))\nfunction* asks() { for (;;) yield [her.at() ?? rest, 1] }\nconst him = organ(\"flute\").play(asks())"); assert.ok(him instanceof Voice);
+  assert.deepEqual(him.heard.slice(0, 6).map((e) => e.is), [5, 6, 8, 8, 3, 3]);
+  const living = ask("function* cuts() { for (let i = 0;; i++) yield i }\nfunction* asks() { for (;;) yield [her.at() ?? rest, 1] }\nconst her = song.voice.play(cuts())\nconst him = organ(\"flute\").play(asks())");
+  assert.deepEqual(living.him.heard.slice(0, 5).map((e) => e.is), [5, 6, 8, 8, 3]);
+  host(null); assert.throws(() => ask("const her = song.voice"), /no song of yours/);
+});

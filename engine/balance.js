@@ -1,0 +1,30 @@
+// Songs differ, and so do those who play under them: a few bars of where a remix is loudest are played unheard, her alone and the others alone, and she is made as loud against them as she should be; and all of it as bright as she was.
+
+import { Biquad, clamp, db } from "../players/dsp.js";
+import { staged } from "../ghost/song.js";
+import { Renderer } from "./render.js";
+
+/** Bars that are played for it, and how many dB she may be moved. */
+const BARS = 8, FURTHEST = 9;
+const inDb = (x) => 10 * Math.log10(x + 1e-12);
+/** How much there is over 200 Hz, and over 5 kHz against what lies between. */
+function measured(l, r, rate) {
+  const low = new Biquad(rate, "high", 200), top = new Biquad(rate, "high", 5000), mid = new Biquad(rate, "low", 5000);
+  let [all, over, under] = [0, 0, 0];
+  for (let i = 0; i < l.length; i++) { const x = low.run(l[i] + r[i]), a = top.run(x), b = mid.run(x); all += x * x; over += a * a; under += b * b; }
+  return { clear: inDb(all / Math.max(1, l.length)), bright: inDb(over) - inDb(under) };
+}
+/** `{ trims, top }` for `staged`. `want` is how many dB she is to have over the others. */
+export function balanced(score, tape, want = 0) {
+  const { rate } = score, loud = score.sections.find((s) => s.heat >= 0.95) ?? score.sections.reduce((a, b) => (b.heat > a.heat ? b : a)), bar = loud.n / loud.bars, n = Math.round(Math.min(BARS * bar, score.sections.filter((s) => s.f >= loud.f && s.heat > 0.7).reduce((a, s) => (s.f <= loud.f + a + 2 ? a + s.n : a), 0) || loud.n));
+  const hers = new Set(score.players.flatMap((name, p) => (score.who[name][0] === "guest" ? [p] : [])));
+  const played = (of) => {
+    const own = score.events.filter((e) => of(e.p) && e.f < loud.f + n && e.f + e.n > loud.f), [s, song] = staged({ ...score, events: own }, tape), it = new Renderer(s, { ...song, master: { loud: -20, top: 0 } }, loud.f, null, 0.5), l = new Float32Array(n), r = new Float32Array(n);
+    it.fill(l, r); return measured(l, r, rate);
+  };
+  const her = played((p) => hers.has(p)), others = played((p) => !hers.has(p)), off = clamp(want - (her.clear - others.clear), -FURTHEST, FURTHEST), trim = Math.round(10 * off) / 10;
+  // (How bright she is herself, from the tape: a little of every second.)
+  const many = Math.floor(tape.a[0].length / rate), some = [0, 1].map((side) => { const out = new Float32Array(many * 2400); for (let k = 0; k < many; k++) for (let i = 0; i < 2400; i++) out[k * 2400 + i] = tape.a[side][k * rate + i] * tape.grain; return out; }), own = measured(...some, rate).bright;
+  const mix = inDb((db(her.clear + off) ** 2 * db(her.bright) ** 2 + db(others.clear) ** 2 * db(others.bright) ** 2) / (db(her.clear + off) ** 2 + db(others.clear) ** 2));
+  return { trims: Object.fromEntries([...hers].map((p) => [score.players[p], trim])), top: Math.round(10 * clamp(0.6 * (own - mix), 0, 4)) / 10 };
+}

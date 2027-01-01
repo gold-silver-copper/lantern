@@ -37,7 +37,7 @@ export const TUNINGS = {
   just: [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 8 / 5, 5 / 3, 9 / 5, 15 / 8].map((x, i) => 1200 * Math.log2(x) - 100 * i),
 };
 /** Bounds on what one song may ask for. */
-const MOST = { bars: 512, sections: 128, events: 100000, players: 16 };
+const MOST = { bars: 512, sections: 128, events: 100000, players: 40 };
 /** Seconds the last sounds ring on for. */
 const TAIL = 5;
 
@@ -140,6 +140,8 @@ function recordings(song_, rate, how) {
     return { f, n: Math.max(1, frame(at.plus(dur)) - f), vel, tape: recorded(tape, key), from, rate: speed, rev, crush, slow, grain };
   });
   function recorded(reel, sectionKey) {
+    // (The song that was dropped is on its tape already.)
+    if (reel.song) return reel;
     const { beat, kit, player, worn, room, copy } = reel, bpm = reel.bpm ?? song_.bpm, key = player ? reel.key ?? sectionKey : null, seconds = (60 / bpm) * beat.len;
     if (!done.has(reel)) done.set(reel, new Map());
     const own = done.get(reel);
@@ -201,7 +203,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
     const n = Math.max(1, Math.round((frame(Number(start) + to) + loose + (e.ends ?? 0) * rate - f) * (e.clips ?? 1)));
     const { how } = part(e, 0, (to - e.at) / e.dur);
     const common = { f, n, p, ...(how && { how }), vel: Math.min(1, e.vel * force(hot)), heat, src: e.src, ...lines };
-    for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain", "leans"]) if (e[k] !== undefined) common[k] = e[k];
+    for (const k of ["hard", "slide", "bend", "wob", "rate", "rev", "tone", "mute", "crush", "slow", "grain", "leans", "up", "runs"]) if (e[k] !== undefined) common[k] = e[k];
     if (e.hit) events.push({ ...common, hit: e.hit });
     else if (e.tape) events.push({ ...common, tape: recorded(e.tape, called), from: e.from, rate: e.rate });
     else if (e.chord) {

@@ -1,0 +1,91 @@
+// What each genre does with somebody's own song: who stands under her, and how he listens.
+
+const hats = ["n => n % 2 === 0", "(n, bar) =>\n    bar % 2 && n > 11 ? roll(3) : n % 2 === 0", "n => n > 13 ? roll(6) : n % 4 !== 1", "(n, bar) => (16 * bar + n) % 3 === 0"];
+const snares = (kit, rise = "n => n % 4 === 0 || n > 11") => `const knock = drums("${kit}").snare(${rise})\n  .level(-7).filter(t => 0.4 + t / 2)`;
+
+/** The 808 falls where she begins a word, and the hats run where she breathes. */
+export const TRAP = {
+  kind: "trap", range: [128, 156], ups: [-4, 4], room: "2", bed: ".level(-4)",
+  deal: (rand, { turn }) => ({ kit: turn(["tight", "dusty", "machine", "tight"], "kit"), least: turn(["3/2", "1", "2"], "least"), hats: rand.shuffle(hats), answer: turn(["glass", "dark"], "bell"), hands: turn(["[8]", "[8, 28]", "[8, 24, 30]"], "hands") }),
+  join: ({ k }, { kit, hats }) => [`const tick = drums("${kit}").hat(${hats[k % 4]})\n  .level(-8)`],
+  soft: () => ["const night = haze(\"strings\")\n  .play(way.map(root => chord(root))).level(-4)"],
+  rise: ({ kit }) => snares(kit),
+  blow({ k, n, thin, last }, { kit, least, hats, answer, hands }, { deep }) {
+    return [`${deep}\n// he strikes where she begins a word\nfunction* knows() {\n  for (;;) {\n    const t = now.time, end = 4 - now.beat\n    let long = ${least}\n    while (long < end && !her.speaks(t + long))\n      long += 1/2\n    yield [deep(way[now.bar % 4]),\n      Math.min(long, end), hard${last && k % 2 ? ", bend(-5)" : ""}]\n  }\n}\nconst him = sub808().play(knows())`,
+      `const beat = drums("${kit}")\n  .kick(() => him.speaks())\n  .clap(${hands}).snare([8])\n  .hat(${thin ? "n => n % 4 === 0" : (k + n) % 2 ? "(n, bar) => her.at() === null && n % 4 > 1\n    ? roll(3) : n % 2 === 0" : hats[k % 4]})`,
+      k > 1 || n ? `// where she is silent a bell says it after her\nfunction* after() {\n  for (;;) yield [her.at() === null\n    ? her.at(now.time - 4) ?? rest : rest, 1/2]\n}\nconst chime = bell("${answer}").play(after())\n  .level(-7)` : ""];
+  },
+};
+
+/** She is slowed, and somebody under her remembers what she said. */
+export const WITCH = {
+  kind: "witch-house", range: [104, 148], ups: [-6, -1], at: -3, room: "5", bed: ".level(-4)",
+  deal: (rand, { turn }) => ({ kit: turn(["gabber", "machine", "wide"], "kit"), ago: turn([4, 2, 6], "ago"), who: turn(["strings(\"cello\", { octave: 3 })", "flute({ octave: 4 })", "theremin({ octave: 4 })", "strings(\"cello\", { octave: 3 })"], "who"), feet: rand.shuffle(["[0, 14, 22]", "[0, 10, 16, 22]", "[0, 6, 16, 23, 28]", "[0, 11, 16]"]), ticks: rand.shuffle(["n => n % 8 === 3 || n % 8 === 6", "n => n % 4 === 2 ? roll(3) : !n", "n => n % 4 === 2", "(n, bar) =>\n    bar % 2 && n > 9 ? roll(4) : n % 2 < 1"]) }),
+  join: ({ k }, { ticks }) => [`const rain = drums("tight").hat(${ticks[k % 4]})\n  .level(-8)`],
+  soft: () => ["const rings = tonewheels({ octave: 3 })\n  .play(way.map(root => chord(root))).level(-9)"],
+  blow({ k, n, thin }, { kit, ago, who, feet, ticks }, { deep }) {
+    return [`// the same words, an octave down\nconst mother = song\n  .tape("voice", { up: -12, worn: 0.5 })\n  .play(part).level(-9)`,
+      `${deep}\nconst low = reese({ drive: 2.2, open: 480 })\n  .play(way.map(root => [deep(root), 4]))`,
+      `const rings = supersaw({ open: ${n ? 6200 : 4600} })\n  .play(way.map(root => chord(root))).level(-5)`,
+      `const feet = drums("${kit}").kick(${feet[k % 4]})\n  .snare([8])${thin ? ".level(-4)" : ""}\nconst rain = drums("tight")\n  .hat(${ticks[(k + n) % 4]})`,
+      k > 0 ? `// he only has what she said ${ago} beats ago\nfunction* minds() {\n  for (;;) {\n    const d = her.at(now.time - ${ago})\n    yield show(d ?? "", [d ?? rest, 1])\n  }\n}\nconst he = ${who}\n  .play(minds()).means("aches").level(-5)` : ""];
+  },
+};
+
+/** The jaw waits until she breathes, and opens by how far she has just leapt. */
+export const DUBSTEP = {
+  kind: "dubstep", range: [134, 147], ups: [-5, 5], room: "3", bed: ".level(-6)",
+  deal: (rand, { turn }) => ({ jaw: turn([["growl", "tear", "yoi"], ["yoi", "growl", "tear"], ["bark", "growl", "yoi"], ["talk", "growl", "grind"]], "jaw"), feet: rand.shuffle(["[0, 14, 16, 22, 27]", "[0, 6, 13, 16, 18, 28]", "[0, 10, 16, 26]", "[0, 3, 16, 22, 30]"]), turns: turn(["2 ** leap", "1 + leap", "3 * 2 ** (leap - 1)"], "turns"), hats: rand.shuffle(hats) }),
+  join: ({ k }, { hats }) => [`const foam = drums("tight").hat(${hats[k % 4]})\n  .level(-7)`],
+  soft: () => ["const water = haze(\"dark\")\n  .play(way.map(root => chord(root))).level(-4)"],
+  rise: () => snares("dub"),
+  blow({ k, n, thin, last }, { jaw: [own, ...into], feet, turns, hats }, { deep }) {
+    return [`${deep}\n// he speaks where she does not\nfunction* jaw() {\n  for (let x = 1;;) {\n    const t = now.time, free = her.at() === null\n    const far = (her.at(t - 1/2) ?? 1)\n      - (her.at(t - 3/2) ?? 1)\n    const leap = Math.min(${last ? 3 : 2}, Math.abs(far))\n    const y = !free ? 1/2\n      : Math.min(8, ${turns})\n    yield show(free ? "mine" : "hers", [\n      deep(way[now.bar % 4]), 1, slide,\n      free ? hard : soft(0.55),\n      { rate: [x, y], into: free ? [0, ${1 + ((k + n) % 2)}] : [0, 0] }])\n    x = y\n  }\n}\nconst mouth = wobble("${own}", {\n  into: ${JSON.stringify(into).replace(",", ", ")} }).play(jaw())\n  .grit([0.5, 0.9])`,
+      `const hull = drums("dub").kick(${thin ? "[0]" : feet[k % 4]})\n  .snare([8])\nconst foam = drums("tight").clap([8])\n  .hat(${hats[(k + n) % 4]})`];
+  },
+};
+
+/** Two guitars under her whole voice: one is the wall on her chords, the other goes after her tune. */
+export const METAL = {
+  kind: "black-metal", range: [150, 216], ups: [-4, 4], room: "2.6", bed: ".level(-8).filter(0.7)",
+  deal: (rand, { turn }) => ({ left: turn(["black", "cold", "ember", "crunch"], "left"), right: turn(["cold", "lead", "black", "hollow"], "right"), kit: turn(["blast", "metal", "break", "hall"], "kit"), feet: rand.shuffle(["[0, 6, 8, 14]", "[0, 8, 10]", "[0, 2, 8, 10, 12]"]), step: turn(["1/2", "1", "1/2"], "step") }),
+  join: () => ["const picks = clean({ octave: 3 }).play(way.flatMap(\n  root => [0, 4, 7, 4, 9, 7, 4, 2]\n    .map(n => [root + n, 1/2])))"],
+  soft: () => ["const picks = clean({ octave: 3 }).play(way.flatMap(\n  root => [0, 4, 7, 4].map(n => [root + n, 1])))"],
+  rise: ({ kit }) => `const knock = drums("${kit}")\n  .tom(n => n % 4 === 0 || n > 9).level(-7)`,
+  blow({ k, n, thin, last }, { left, right, kit, feet, step }, { deep }) {
+    const beat = thin ? `.kick(${feet[k % 3]})\n  .snare([4, 12]).china(n => n % 4 === 0)` : (k + n) % 3 === 2 ? `.kick(${feet[0]})\n  .snare([4, 12]).ride(n => n % 2 === 0)` : last && k % 2 ? ".kick(n => true)\n  .snare(n => n % 2 === 0).crash(n => n % 4 === 0)" : ".kick(n => n % 2 === 0)\n  .snare(n => n % 2 === 1).crash(n => her.speaks())";
+    return [`${deep}\nconst wall = guitar("${left}", {\n  octave: 2, pan: -0.5 })\n  .play(way.map(root => [[root, root + 4], 4]))\n  .pick()`,
+      `// he goes after her, a note behind\nfunction* hunts() {\n  for (let d = 1;;) {\n    d = her.at(now.time - 1/2) ?? way[now.bar % 4]\n    yield show(d, [(d % 7 + 7) % 7 + 7, ${step}])\n  }\n}\nconst he = guitar("${right}", { octave: 3, pan: 0.5 })\n  .play(hunts()).pick()`,
+      "const ground = bass({ octave: 1, grit: 0.8 })\n  .play(way.map(root => [deep(root), 4])).pick(2)",
+      `const beat = drums("${kit}")\n  ${beat}`];
+  },
+};
+
+const BREAKS = [["[0, 2, 10, 11, 16, 18, 26]", "[4, 12, 20, 30]"], ["[0, 6, 10, 16, 22, 26]", "[4, 12, 20, 28]"], ["[0, 3, 10, 16, 19, 27]", "[4, 12, 20, 28, 31]"], ["[0, 2, 8, 11, 16, 24, 26]", "[4, 14, 20, 28]"]];
+const KNIVES = {
+  // Where she leaps an eighth of the break is hurt, and only another leap mends it.
+  scar: (x) => `function* cuts() { for (let w = ${x ? 36 : 0}, was = 1;;) {\n  const i = 2 * now.beat, n = her.at() ?? was\n  if (Math.abs(n - was) > ${x ? 1 : 2})\n    w ^= 1 << (3*n + now.bar & 7)\n  was = n\n  yield show(w.toString(2).padStart(8, "0"),\n    i && w >> i & 1\n      ? slice(i & 2 ? 2 : i, { times: 2 + i % 3,\n          back: i % 2 > 0 })\n      : i + 8 * (now.bar % 2)) } }`,
+  // As many strokes as she has gone steps, and up if she went up.
+  steps: (x) => `function* cuts() { for (;;) {\n  const i = 2 * now.beat, t = now.time - ${x ? "1/2" : "1"}\n  const far = (her.at(t) ?? 1)\n    - (her.at(t - 1/2) ?? 1)\n  yield show(far, far && i\n    ? slice(far > 0 ? 2 : i, { climb: 12 * (far > 3),\n        times: Math.min(8, 1 + Math.abs(far)) })\n    : i + 8 * (now.bar % 2)) } }`,
+  // While she sings he plays it as it is; as soon as she breathes he takes it apart.
+  breath: (x) => `function* cuts() { for (let free = 0;;) {\n  const i = 2 * now.beat\n  free = her.at() === null ? free + 1 : 0\n  yield show(free, free > ${x ? 0 : 1}\n    ? slice(free % 3 ? 2 : i, {\n      times: 1 + free % 4 * 2,\n      climb: 12 * (free > 3), back: free % 5 === 2 })\n    : i + 8 * (now.bar % 2)) } }`,
+};
+/** A break that her leaps and her breath cut up. */
+export const BREAKCORE = {
+  kind: "breakcore", range: [160, 206], ups: [-3, 5], room: "2.2", bed: ".level(-3.5)",
+  deal: (rand, { turn }) => ({ kit: turn(["break", "steel", "wood", "press", "studio", "heavy"], "kit"), beat: turn(BREAKS, "beat"), knives: rand.shuffle(Object.keys(KNIVES)), hop: rand.pick(4, 7, 2), stomp: rand.shuffle(["n => n === 0 || n === 6 || n === 10", "n => n % 4 === 0", "[0, 8, 10, 22]"]), fast: rand.int(132, 150) }),
+  join: ({ k }, { kit, beat: [kick, snare], fast }) => [`const amen = drums("${kit}").ride(n => n % 2 === 0)\n  .kick(${kick})\n  .snare(${snare}).record(${fast})\n  .play((i, bar) => i + 8 * (bar % 2))\n  .filter(${k ? 0.55 : 0.4}).level(-4)`],
+  soft: () => ["const pad = haze(\"strings\")\n  .play(way.map(root => chord(root))).level(-3)"],
+  rise: ({ kit }) => snares(kit, "(n, bar) =>\n  bar % 2 ? roll(1 + (n >> 3)) : n % 2 === 0"),
+  blow({ k, n, thin, last }, { kit, beat: [kick, snare], knives, hop, stomp, fast }, { deep }) {
+    return [`${KNIVES[knives[n % 3]](k > 1)}\nconst amen = drums("${kit}").ride(n => n % 2 === 0)\n  .kick(${kick})\n  .snare(${snare}).ghost([7, 9, 15, 23, 25])\n  .record(${fast}).play(cuts())`,
+      `${deep}\nconst low = reese({ open: ${n ? 560 : 420} }).play(way.flatMap(\n  root => ${k % 2 ? `[0, 7, 0, ${hop}, 2, 0, 7, ${hop}]\n    .map(n => [deep(root) + n, 1/2])` : `[[deep(root), 3],\n    [deep(root) + ${hop}, 1, slide]]`}))`,
+      !thin && (k > 0 || last) ? `const stomp = drums("gabber")\n  .kick(${stomp[(k + n) % 3]})` : ""];
+  },
+};
+export const GENRES = { trap: TRAP, "witch-house": WITCH, dubstep: DUBSTEP, "black-metal": METAL, breakcore: BREAKCORE };
+/** How she stands at the desk beside what a genre has there already; `want` is how loud all of her is against all of the others where it is loudest, in dB over 200 Hz. */
+export const DESK = {
+  house: { "guest all": { level: -4, room: -26, duck: 0.15 }, "guest voice": { level: -2, room: -15, echo: -20, duck: 0.08, cut: 120 }, "guest groove": { level: -1, room: -22, duck: 0.2, cut: 90 }, "guest bed": { level: -4, room: -22, duck: 0.35, cut: 110 }, "guest band": { level: -2, room: -22, duck: 0.3, cut: 90 }, "guest drums": { level: -5, duck: 0.1 } },
+  want: { trap: 1, "witch-house": 0, dubstep: 0, "black-metal": 0.5, breakcore: 0.5 },
+};

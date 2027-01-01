@@ -5,10 +5,11 @@ import * as MAKERS from "../players/index.js";
 import { echo, room, song, through } from "../music/index.js";
 import { join, phrase } from "../music/phrase.js";
 import { mark } from "../music/random.js";
+import { asked as made_ } from "../players/dsp.js";
 import { q } from "../music/time.js";
 import { pitch, readKey, voiced } from "../music/song.js";
 import { history } from "./commits.js";
-import { DRAWN, Voice, amid, asked, begin, metred, placed, points, run, value } from "./kit.js";
+import { DRAWN, Voice, amid, asked, begin, host, metred, placed, points, run, value } from "./kit.js";
 
 /** An instrument as its code names it, on the desk its genre has. */
 function player({ who, args }, house) {
@@ -50,7 +51,7 @@ function taped(reel) {
   return TAPES.get(reel);
 }
 /** The numbers of all that sounds of a line, and of what is on its tapes. */
-const numbers = (line) => { const tapes = new Set(line.events.map((e) => e.tape).filter(Boolean)); return [...line.events, ...[...tapes].flatMap((t) => t.beat.events)].map((e) => e.src?.from ?? -1); };
+const numbers = (line) => { const tapes = new Set(line.events.map((e) => e.tape).filter(Boolean)); return [...line.events, ...[...tapes].flatMap((t) => t.beat?.events ?? [])].map((e) => e.src?.from ?? -1); };
 /** Where points stand `x` of the way through them. */
 const along = (all, x) => { const at = Math.min(1, Math.max(0, x)) * (all.length - 1), i = Math.max(0, Math.min(all.length - 2, Math.floor(at))); return all.length > 1 ? all[i] + (all[i + 1] - all[i]) * (at - i) : all[0]; };
 /** Bars that a line of its own length may have to be in the round: any other begins as it is asked for. */
@@ -82,7 +83,7 @@ export function genre(kind, programs, { master = {}, house = {}, endless = null 
   const from = (what) => () => told(kind, what, what.desk);
   /** The number that comes after another; of songs without end one is drawn that is least like what somebody has just heard: `heard` are numbers, the last first. */
   const next = (n) => (endless ? n + 1 : (n % programs.length) + 1), fresh = endless && ((heard, chance) => programs.length + 1 + endless.fresh(heard.filter((n) => n > programs.length).map((n) => n - programs.length - 1), chance));
-  return Object.assign(play, { story, desk, from, next, fresh, many: programs.length, programs, house, endless });
+  return Object.assign(play, { story, desk, from, next, fresh, many: programs.length, programs, house, endless, usual: { master, house } });
 }
 
 /** The texts of a song run one after another in their one world: what each has come to, who has lived (`lives`), and how many beats it all was. */
@@ -105,7 +106,8 @@ export function gone(commits) {
 export const lived = (commits) => Object.fromEntries([...gone(commits).lives].map(([name, { past }]) => [name, past.map(({ from, to, is }) => ({ from, to, is }))]));
 
 /** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */
-export function told(kind, { title, commits }, { master, house }) {
+export function told(kind, { title, commits, guest = null }, { master, house }) {
+  host(guest);
   const { sounds, all, time } = gone(commits);
   /** Who plays in a text, each by his first name. */
   const voices = ({ names }) => { const seen = new Set(); return Object.entries(names).filter(([, x]) => x instanceof Voice && (x.notes || x.rule || x.stream || x.drums.length) && !seen.has(x) && seen.add(x)); };
@@ -227,3 +229,15 @@ export function told(kind, { title, commits }, { master, house }) {
 }
 /** A curve with no more points than an eye needs. */
 const thin = (all) => { const many = Math.min(48, all.length - 1); return Array.from({ length: many + 1 }, (_, i) => Math.round(100 * along(all, many ? i / many : 0)) / 100); };
+
+// ---- For whoever plays it where the song is, and no text ever comes ----
+
+/** Tapes of drums as plain numbers. */
+const bare = (all) => { const known = new Map(); return all.map(({ src, ...e }) => { if (!e.tape || e.tape.song) return e; if (!known.has(e.tape)) { const { beat, player: _, ...more } = e.tape; known.set(e.tape, { ...more, beat: { len: Number(beat.len), events: beat.events.map(({ src, ...s }) => ({ ...s, at: Number(s.at), dur: Number(s.dur) })) } }); } return { ...e, tape: known.get(e.tape) }; }); };
+/** A score, and who plays in it, as nothing but numbers and words. */
+export const plain = (made, { light, ...score }) => ({ ...score, events: bare(score.events), who: Object.fromEntries(score.players.map((name) => { const { name: maker, given } = made_.get(made.players[name].make); return [name, [maker, given]]; })), master: made.master });
+/** That as the renderer takes it, `[score, song]`. `tape` is the song that was dropped; `trims` how many dB louder each player of it is than he was asked for, and `top` how much brighter all of it. */
+export function staged(score, tape, { trims = {}, top = 0 } = {}) {
+  const players = Object.fromEntries(score.players.map((name) => { const [maker, given] = score.who[name]; if (!Object.hasOwn(MAKERS, maker) || ["player", "Poly"].includes(maker)) throw new TypeError(`nobody is called ${maker}`); const one = MAKERS[maker](...given); return [name, trims[name] ? { ...one, level: one.level + trims[name] } : one]; }));
+  return [{ ...score, tape }, { players, master: { ...score.master, top: (score.master?.top ?? 0) + top } }];
+}

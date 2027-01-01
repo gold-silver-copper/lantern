@@ -163,6 +163,9 @@ export function marked(text, silent = new Set()) {
         else if (pair.has(k) && pair.get(k) > k) k = pair.get(k);
       }
       wrap(i, end, `$a(${site("array", i, end, { parts: spread ? [] : parts })}, `, ")");
+    } else if (t.is === "song" && t.kind === "word" && !t.reached && is(i + 1, ".") && all[i + 2]?.kind === "word" && is(i + 3, "(")) {
+      // (A place in somebody's own song is a call like any other.)
+      wrap(i, pair.get(i + 3), `$c(${site("call", i, pair.get(i + 3))}, () => `, ")");
     } else if (t.kind === "word" && is(i + 1, ".") && ["at", "speaks"].includes(all[i + 2]?.is) && is(i + 3, "(") && !t.reached) {
       // (Somebody is listened to: what is heard of him is shown over his name.)
       wrap(i, i, `$h(${site("ear", i, i)}, `, ")");

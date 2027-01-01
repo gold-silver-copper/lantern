@@ -1,0 +1,48 @@
+// A song somebody has dropped, got ready: made even, taken apart, listened to; and then what of it a program is told, and what a tape machine is given.
+
+import { cleaned, listen } from "./listen.js";
+import { listened } from "./places.js";
+import { guessed } from "./split.js";
+import { taped } from "./tape.js";
+import { tuneOf } from "./tune.js";
+
+const RATE = 48000, LONGEST = 480, SHORTEST = 16;
+/** What takes long is a generator that says how far it is. */
+function through(work, tell, from, to) { for (let now; ;) { now = work.next(); if (now.done) return now.value; tell(from + (to - from) * Math.min(1, now.value ?? 0)); } }
+/** As much of a sound as is used: eight minutes; what is very short goes round. */
+function fitting(x, kind = Float32Array) {
+  const most = LONGEST * RATE, n = Math.min(x.length, most), times = n < SHORTEST * RATE ? Math.ceil((SHORTEST * RATE) / Math.max(1, n)) : 1, out = new kind(n * times);
+  for (let i = 0; i < times; i++) out.set(x.subarray(0, n), i * n);
+  return out;
+}
+const power = ({ l, r }, by = 7) => { let s = 0; for (let i = 0; i < l.length; i += by) s += l[i] * l[i] + r[i] * r[i]; return s / Math.max(1, l.length / by); };
+
+/**
+ * `song` is `{ l, r }` at 48 kHz, `parts` nothing or `{ voice: { l, r }, drums: { l, r }, grain? }` in steps of `grain`. Gives `{ heard, tape, who }`: what is known of it, what a machine plays (`score.tape`), and what a program is told (`guest`). Its inputs stay as they are.
+ */
+export function prepared({ l, r = l }, parts = null, tell = () => {}) {
+  const own = { l: fitting(l), r: fitting(r) }, raw = Float32Array.from({ length: 64 }, (_, i) => own.l[Math.floor(((i + 1) * own.l.length) / 66)]), whole = own.l.length;
+  const clean = through(cleaned(own), tell, 0, 0.03), off = clean.l.byteOffset / 4, n = clean.l.length;
+  // (How much louder it has been made: its parts have to be by as much, or nothing would be left when they are taken from it.)
+  let gain = 1, most = 0; raw.forEach((x, i) => { if (Math.abs(x) > most) { most = Math.abs(x); gain = own.l[Math.floor(((i + 1) * whole) / 66)] / x; } });
+  const cut = (x) => fitting(x, x.constructor).subarray(off, off + n), told = parts && { voice: { l: cut(parts.voice.l), r: cut(parts.voice.r) }, drums: { l: cut(parts.drums.l), r: cut(parts.drums.r) }, grain: (parts.grain ?? 1) * gain };
+  const grid = through(listen(clean), tell, 0.03, 0.4);
+  // (A net knows singers only: where it has found nobody, he who leads is guessed at.)
+  const nobody = told && power(told.voice) * told.grain ** 2 < 0.004 * power(clean), guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
+  const pieces = told && nobody ? { voice: { l: guess.voice.l.map((x) => x / told.grain), r: guess.voice.r.map((x) => x / told.grain) }, drums: told.drums, grain: told.grain } : told ?? guess;
+  const tape = taped(clean, pieces), heard = listened(tape, grid, (x) => tell(0.65 + 0.25 * x));
+  if (nobody) heard.somebody = Math.min(heard.somebody, 0.3);
+  const tune = heard.somebody > 0.35 ? tuneOf(tape.v, heard) : [];
+  tell(1);
+  return { heard, tape: { ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gains: heard.gains, hits: heard.hits }, who: guestOf(heard, tune) };
+}
+/** What a program is told of a song: numbers and words, a few thousand of them. */
+export function guestOf({ bpm, bars, key, first, each, places, words, hits, tops, tuning }, tune) {
+  const halves = 8 * bars, from = 2 * first, near = (x) => Math.round(100 * x) / 100, lead = [];
+  if (tune.length > bars / 4) lead.push(...tune.map(([a, b, d]) => [a, b, d]));
+  else for (let h = 0; h < halves; h++) { const d = tops[from + h] ?? 0, last = lead.at(-1); if (!d) continue; if (last && last[2] === d && last[0] + last[1] === h / 2) last[1] += 1 / 2; else lead.push([h / 2, 1 / 2, d]); }
+  return {
+    bpm: bpm * 2 ** (-tuning / 12), bars, key, chords: each.map((b) => b.chord), words: Array.from({ length: halves }, (_, h) => near(words[from + h] ?? 0)), places: Object.fromEntries(Object.entries(places).map(([name, { bar }]) => [name, bar])),
+    heard: { voice: lead, band: each.map((b, i) => [4 * i, 4, b.chord]), drums: Array.from({ length: halves }, (_, h) => h).filter((h) => (hits[from + h] ?? 0) > 0.4).map((h) => [h / 2, 1 / 2, { [h % 4 === 2 ? "snare" : "kick"]: true }]) },
+  };
+}
