@@ -7,7 +7,7 @@
 // frame with no origin of its own (sandbox="allow-scripts"), which may not
 // fetch anything, and in it a worker for each version, which can be ended.
 const urls = new Map(), workers = new Map();
-let files = {};
+let files = {}, songTape = null, songInfo = null;
 
 /** One of the engine's files as a module's address. */
 const module = (path) => urls.get(path) ?? urls.set(path, link(path, files[path])).get(path);
@@ -34,13 +34,14 @@ function open({ id, name, code, seed }, port) {
     const url = link(name, code);
     const worker = new Worker(start);
     workers.set(id, worker);
-    worker.postMessage({ engine: module("engine/worker.js"), url, seed }, [port]);
+    worker.postMessage({ engine: module("engine/worker.js"), url, seed, ...(songTape && { tape: songTape, songInfo }) }, [port]);
   } catch (e) { port.postMessage({ fault: e.message }); }
 }
 
 addEventListener("message", ({ data, source, ports }) => {
   if (source !== parent) return;
   if (data.files) files = data.files;
+  else if (data.tape !== undefined) { songTape = data.tape; songInfo = data.songInfo ?? null; }
   else if (data.close) { workers.get(data.close)?.terminate(); workers.delete(data.close); }
   else open(data, ports[0]);
 });

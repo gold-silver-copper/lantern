@@ -11,15 +11,30 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png" };
-const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|(music|players|engine|studio|apps|ghost|songs)\/[\w./-]+)$/;
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".png": "image/png",
+  ".wasm": "application/wasm",
+  ".onnx": "application/octet-stream",
+  ".bin": "application/octet-stream",
+};
+const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|remix\.js|(music|players|engine|studio|apps|ghost|songs|remix|models|vendor)\/[\w./-]+)$/;
+const HEADERS = {
+  "cache-control": "no-store",
+  "cross-origin-opener-policy": "same-origin",
+  "cross-origin-embedder-policy": "credentialless",
+};
 
 async function answer(request, response) {
   const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "").replace(/(^|\/)$/, "$1index.html");
   try {
     if (!OPEN.test(path) || path.includes("..")) throw new Error("not here");
     const body = await readFile(join(here, path));
-    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": "no-store" });
+    response.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", ...HEADERS });
     response.end(body);
   } catch { response.writeHead(404).end("not here"); }
 }

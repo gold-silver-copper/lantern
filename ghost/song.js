@@ -50,7 +50,7 @@ function taped(reel) {
   return TAPES.get(reel);
 }
 /** The numbers of all that sounds of a line, and of what is on its tapes. */
-const numbers = (line) => { const tapes = new Set(line.events.map((e) => e.tape).filter(Boolean)); return [...line.events, ...[...tapes].flatMap((t) => t.beat.events)].map((e) => e.src?.from ?? -1); };
+const numbers = (line) => { const tapes = new Set(line.events.map((e) => e.tape).filter(Boolean)); return [...line.events, ...[...tapes].flatMap((t) => t.beat?.events ?? [])].map((e) => e.src?.from ?? -1); };
 /** Where points stand `x` of the way through them. */
 const along = (all, x) => { const at = Math.min(1, Math.max(0, x)) * (all.length - 1), i = Math.max(0, Math.min(all.length - 2, Math.floor(at))); return all.length > 1 ? all[i] + (all[i + 1] - all[i]) * (at - i) : all[0]; };
 /** Bars that a line of its own length may have to be in the round: any other begins as it is asked for. */

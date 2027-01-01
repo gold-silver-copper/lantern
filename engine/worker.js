@@ -5,6 +5,7 @@
 import { perform, write } from "../music/song.js";
 import { RATE } from "./bars.js";
 import { Renderer } from "./render.js";
+import { encodeWav } from "../remix/wav.js";
 import { view } from "./view.js";
 
 const CHUNK = 2400;
@@ -62,7 +63,24 @@ function render() {
 }
 
 /** Renders from a frame on into a port, which says how much of it was heard. */
-function begin({ data: { begin: start, trace, before }, ports }) {
+function exportWav() {
+  try {
+    const l = new Float32Array(score.frames), r = new Float32Array(score.frames);
+    const p = new Renderer(score, song, 0, null, 0);
+    const step = RATE;
+    for (let at = 0; at < score.frames; at += step) {
+      const n = Math.min(step, score.frames - at);
+      p.fill(l.subarray(at, at + n), r.subarray(at, at + n));
+      page.postMessage({ wavPart: Math.min(1, (at + n) / score.frames) });
+    }
+    const wav = encodeWav(l, r, RATE);
+    page.postMessage({ wav }, [wav]);
+  } catch (e) { fault(e); }
+}
+
+function begin({ data, ports }) {
+  if (data.wav) { exportWav(); return; }
+  const { begin: start, trace, before } = data;
   sound?.close();
   [sound] = ports;
   sound.onmessage = ({ data: heard }) => { owed -= heard; again(); };
@@ -80,9 +98,11 @@ addEventListener("message", async ({ data, ports }) => {
   [page] = ports;
   try {
     alive();
+    globalThis.__song = data.songInfo ?? null;
     song = write((await import(url)).default, data.seed);
     alive();
     score = perform(song, RATE, { on: alive });
+    if (data.tape) score.tape = data.tape;
     page.onmessage = begin;
     page.postMessage({ score: view(score) });
   } catch (e) { fault(e); }

@@ -5,6 +5,7 @@ import { Host } from "../studio/host.js";
 import { LOOKS } from "./looks.js";
 import { FACE, Paper } from "./paper.js";
 import { pack, unpack } from "./link.js";
+import { counted } from "./commits.js";
 import { HOLD, held, received, resumed, touched, which, written } from "./timeline.js";
 
 const GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore", "technical"], path = (genre) => `songs/${genre}.js`;
@@ -15,6 +16,8 @@ const paper = new Paper($("code"));
 /** What the page is at: the genre, the number, its commits, and the score once there is one. */
 const at = { genre: "trap", n: 1, commits: [], score: null, heard: null, starts: [], shown: -1, hot: null, asked: 0 };
 let ready = false, broken = null;
+const REMIX_GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore"];
+const remixed = { queue: [], index: 0, job: 0, worker: null, active: null, seed: 1, house: null, saving: false };
 
 const host = new Host((m) => {
   if (m.playing) playing(m.playing);
@@ -35,10 +38,17 @@ function playing(score) {
 const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 
 /** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
+function programCode(commits) {
+  if (remixed.active) {
+    return `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(at.genre)}, ${JSON.stringify({ title: at.title, commits })}, { master: { loud: 0.8, top: 0 }, house: ${JSON.stringify(remixed.house)} });\n`;
+  }
+  const own = commits === at.story && at.n <= at.song.many, seed = `${at.genre}/${at.n}`;
+  return own ? host.files[path(at.genre)] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
+}
 async function launch(commits, { keep = false, bar = 0 } = {}) {
   // (One without end is not written a second time.)
-  const own = commits === at.story && at.n <= at.song.many, name = own ? path(at.genre) : "songs/yours.js", seed = `${at.genre}/${at.n}`;
-  const code = own ? host.files[name] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
+  const own = !remixed.active && commits === at.story && at.n <= at.song.many, name = own ? path(at.genre) : "songs/yours.js", seed = remixed.active ? `remix/${at.genre}/${remixed.seed}` : `${at.genre}/${at.n}`;
+  const code = programCode(commits);
   at.next = commits === at.commits ? null : commits;
   if (mute === null) { host.open(name, code, seed, { keep, bar }); return; }
   try { const score = await host.look(name, code, seed); if (at.next !== commits && commits !== at.commits) return; playing(score); if (!keep) clock.from = performance.now() - score.at[bar] / 48; } catch (e) { fault(e.message); }
@@ -70,12 +80,14 @@ function hears(genre, n) {
   try { localStorage.setItem("heard", JSON.stringify(heard)); } catch { /* It is known for as long as the page is open. */ }
 }
 /** To the next song: where there is no end of them, one that nobody has heard. It is chosen, and written, while this one plays. */
-const after = () => (at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => go(at.genre, after(), { on: true });
+const after = () => (at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => (remixed.active ? openRemix(at.genre, remixed.seed + 1) : go(at.genre, after(), { on: true }));
 let soon = 0;
-const prepare = () => { clearTimeout(soon); soon = setTimeout(() => { try { at.song.story(`${at.genre}/${after()}`); } catch { /* It is told when one goes to it. */ } }, 4000); };
+const prepare = () => { if (remixed.active) return; clearTimeout(soon); soon = setTimeout(() => { try { at.song.story(`${at.genre}/${after()}`); } catch { /* It is told when one goes to it. */ } }, 4000); };
 
 let turn = 0;
 async function go(genre, n, { keep = false, sent = null, on = false } = {}) {
+  if (remixed.active && REMIX_GENRES.includes(genre)) { return openRemix(genre, 1); }
+  if (remixed.active && !REMIX_GENRES.includes(genre)) { leaveRemix(false); }
   const mine = ++turn;
   let title, commits, song, own;
   try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); } catch (e) { $("why").textContent = e.message; return; }
@@ -167,6 +179,7 @@ function named() {
 }
 /** Whoever copies the address sends what is written there: his commit stands in it for as long as it is the one that is heard. */
 async function addressed(c) {
+  if (remixed.active) return;
   const plain = `#${at.genre}/${at.n}`, { story } = at, said = c?.work ? await pack(story[c.k].text, { text: c.text, why: c.why.replace(/^you: /, "somebody: ") }) : null;
   if (story === at.story && at.commits.includes(c)) history.replaceState(null, "", said ? `${plain}/${c.k}.${said}` : plain);
 }
@@ -235,7 +248,7 @@ function draw(time) {
   if (hand && at.score && !at.next && (now(0) > at.score.at.length - 10 || at.score.at.at(-1) - frame < SOON * 48000)) { const more = held(at.commits, now(1.2)); if (more.at(-1).bars > at.commits.at(-1).bars + 8) launch(more, { keep: true }); }
 }
 
-$("files").append(...GENRES.map((genre) => { const a = Object.assign(document.createElement("a"), { href: `#${genre}/1`, textContent: `${genre}.js` }); a.dataset.genre = genre; return a; }));
+$("files").append(...GENRES.map((genre) => { const a = Object.assign(document.createElement("a"), { href: `#${genre}/1`, textContent: `${genre}.js` }); a.dataset.genre = genre; a.onclick = (e) => { if (remixed.active) { e.preventDefault(); if (REMIX_GENRES.includes(genre)) openRemix(genre, 1); else { leaveRemix(false); go(genre, 1, { on: true }); } } }; return a; }));
 $("run").onclick = sound; $("play").onclick = toggle; $("next").onclick = next;
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target === typed || e.target === mine) return;
@@ -245,12 +258,191 @@ addEventListener("keydown", (e) => {
   else if (e.key === "n") next();
   else if (e.key === "e") { e.preventDefault(); enter(); }
   else if (e.key === "Escape") release();
+  else if (e.key === "o") { e.preventDefault(); $("pick").click(); }
+  else if (e.key === "s" && remixed.active) { e.preventDefault(); saveCurrentWav(); }
 });
 const address = () => { const [, genre, n, sent] = /^#([a-z-]+)(?:\/(\d+))?(?:\/(\d+\.[\w-]+))?/.exec(location.hash) ?? []; return [[...GENRES, ...HIDDEN].includes(genre) ? genre : "trap", Number(n) || 1, sent ?? null]; };
 addEventListener("hashchange", () => { const [genre, n, sent] = address(); if (genre !== at.genre || n !== at.n || sent !== at.sent) go(genre, n, { keep: true, sent }); });
 new ResizeObserver(() => paper.fit()).observe($("code"));
 
-globalThis.ghost = { host, at, paper, seek, enter, release, typed: $("hand"), still: (seconds) => { clock.still = seconds * 48000; } };
+
+// ---- Dropping your own songs to remix in any genre ----
+
+const cleanName = (file) => String(file?.name ?? "song").replace(/\.[^.]+$/, "").slice(0, 40) || "song";
+function updateTrackBar() {
+  const tr = $("track"), cl = $("clear"), sv = $("save");
+  if (!remixed.active && !remixed.queue.length) {
+    tr.hidden = cl.hidden = sv.hidden = true;
+    return;
+  }
+  cl.hidden = false;
+  sv.hidden = !remixed.active;
+  tr.hidden = false;
+  const cur = remixed.queue[remixed.index];
+  if (remixed.queue.length > 1) {
+    const btn = Object.assign(document.createElement("button"), {
+      type: "button",
+      textContent: `${cleanName(cur)} (${remixed.index + 1}/${remixed.queue.length})`,
+      title: "next file in queue",
+      onclick: () => loadQueued((remixed.index + 1) % remixed.queue.length),
+    });
+    tr.replaceChildren(btn);
+  } else {
+    tr.textContent = cleanName(cur);
+  }
+}
+
+async function decodeNonWav(file) {
+  const buf = await file.arrayBuffer();
+  const ctx = new AudioContext();
+  try {
+    const decoded = await ctx.decodeAudioData(buf);
+    const rate = 48000, len = Math.max(1, Math.round(decoded.duration * rate));
+    if (decoded.sampleRate === rate) {
+      const l = decoded.getChannelData(0).slice();
+      const r = decoded.numberOfChannels > 1 ? decoded.getChannelData(1).slice() : l.slice();
+      return { l, r };
+    }
+    const off = new OfflineAudioContext(2, len, rate);
+    const src = off.createBufferSource();
+    src.buffer = decoded;
+    src.connect(off.destination);
+    src.start(0);
+    const out = await off.startRendering();
+    return { l: out.getChannelData(0).slice(), r: out.getChannelData(1).slice() };
+  } finally { await ctx.close().catch(() => {}); }
+}
+
+function stopAnalysis() {
+  remixed.job++;
+  if (remixed.worker) { try { remixed.worker.terminate(); } catch { /* stopped */ } remixed.worker = null; }
+}
+
+function leaveRemix(reopen = true) {
+  stopAnalysis();
+  remixed.active = null;
+  remixed.queue = [];
+  remixed.index = 0;
+  remixed.seed = 1;
+  host.setSong(null, null);
+  updateTrackBar();
+  if (reopen) go(at.genre, at.n, { keep: true });
+}
+
+async function openRemix(genre, seed = 1) {
+  if (!remixed.active) return;
+  const g = REMIX_GENRES.includes(genre) ? genre : "breakcore";
+  const { compose, HOUSE } = await import("../remix/produce.js");
+  if (!remixed.active) return;
+  if (hand) leave();
+  remixed.seed = seed;
+  remixed.house = HOUSE;
+  const built = compose(remixed.active.heard, remixed.active.songInfo, { genre: g, seed });
+  const commits = counted(built.commits.map((c) => ({ ...c, text: c.text })));
+  const title = `${remixed.active.name} · ${built.producer}`;
+  host.setSong(remixed.active.reel, built.songInfo);
+  Object.assign(at, { genre: g, n: seed, after: null, song: null, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null });
+  broken = null;
+  const look = LOOKS[g.replace("-", " ")];
+  root.style.setProperty("--weight", look.weight); root.style.setProperty("--loud", look.loud);
+  paper.open(commits, look); paper.rests = null; paper.eye = undefined;
+  $("title").textContent = title; document.title = `${title} · Muzyka`;
+  $("why").textContent = `${built.producer} · ${built.bpm} bpm · ${built.key}`;
+  for (const a of $("files").children) if ((a.ariaCurrent = a.dataset.genre === g ? "page" : null)) $("files").scrollLeft = a.offsetLeft - $("files").offsetLeft - 40;
+  log();
+  updateTrackBar();
+  if (!ready) return;
+  await launch(commits, { bar: 0 });
+  if (mute !== null) { $("run").hidden = true; clock.from -= 1000 * Number(mute); }
+}
+
+async function loadQueued(idx, { skipNet = false } = {}) {
+  const file = remixed.queue[idx];
+  if (!file) return;
+  stopAnalysis();
+  const id = ++remixed.job;
+  remixed.index = idx;
+  updateTrackBar();
+  const name = cleanName(file);
+  $("why").textContent = `reading ${name}…`;
+  try {
+    const isWav = /\.wav$/i.test(file.name) || file.type === "audio/wav" || file.type === "audio/x-wav";
+    let payload;
+    if (isWav) {
+      payload = { id, file, skipNet };
+    } else {
+      const { l, r } = await decodeNonWav(file);
+      if (id !== remixed.job) return;
+      payload = { id, l, r, skipNet };
+    }
+    const w = new Worker(new URL("../remix/analyze.worker.js", import.meta.url), { type: "module" });
+    remixed.worker = w;
+    const result = await new Promise((done, no) => {
+      w.onmessage = ({ data }) => {
+        if (data.id !== id) return;
+        if (data.stage) {
+          const pct = Math.round(100 * (data.part ?? 0));
+          const label = data.stage === "read" ? "reading" : data.stage === "separate" ? "separating voice and drums" : "listening to beat and key";
+          $("why").textContent = `${label} (${name}) ${pct}%`;
+        } else if (data.done) done(data);
+        else if (data.error) no(new Error(data.error));
+      };
+      w.onerror = (e) => no(new Error(e.message || "analysis worker failed"));
+      if (payload.l) w.postMessage(payload, [payload.l.buffer, payload.r.buffer]);
+      else w.postMessage(payload);
+    });
+    w.terminate();
+    if (remixed.worker === w) remixed.worker = null;
+    if (id !== remixed.job) return;
+    remixed.active = { name, reel: result.reel, heard: result.heard, songInfo: result.songInfo };
+    const targetGenre = REMIX_GENRES.includes(at.genre) ? at.genre : "breakcore";
+    await openRemix(targetGenre, 1);
+  } catch (e) {
+    if (id !== remixed.job) return;
+    $("why").textContent = `could not remix ${name}: ${e?.message || e}`;
+  }
+}
+
+function handleFiles(fileList, opts = {}) {
+  const audio = [...fileList].filter((f) => /\.(wav|mp3|ogg|flac|m4a|aac|webm)$/i.test(f.name) || (f.type && f.type.startsWith("audio/")));
+  if (!audio.length) { $("why").textContent = "drop an MP3 or WAV audio file to remix"; return; }
+  remixed.queue = audio;
+  loadQueued(0, opts);
+}
+
+async function saveCurrentWav() {
+  if (!remixed.active || remixed.saving || !ready) return;
+  remixed.saving = true;
+  const btn = $("save");
+  btn.textContent = "0%";
+  try {
+    const code = programCode(at.commits);
+    const seed = `remix/${at.genre}/${remixed.seed}`;
+    const wav = await host.saveWav("songs/yours.js", code, seed, (p) => { btn.textContent = `${Math.round(100 * p)}%`; });
+    const url = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${remixed.active.name}-${at.genre}-${remixed.seed}.wav` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (e) {
+    $("why").textContent = `could not save WAV: ${e?.message || e}`;
+  } finally {
+    remixed.saving = false;
+    btn.textContent = "save";
+  }
+}
+
+$("drop").onclick = () => $("pick").click();
+$("pick").onchange = (e) => { if (e.target.files?.length) handleFiles(e.target.files); e.target.value = ""; };
+$("clear").onclick = () => leaveRemix(true);
+$("save").onclick = saveCurrentWav;
+
+let dragDepth = 0;
+addEventListener("dragenter", (e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); dragDepth++; $("veil").hidden = false; } });
+addEventListener("dragover", (e) => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
+addEventListener("dragleave", () => { if (dragDepth > 0 && --dragDepth === 0) $("veil").hidden = true; });
+addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("veil").hidden = true; if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files); });
+
+globalThis.ghost = { host, at, paper, seek, enter, release, typed: $("hand"), still: (seconds) => { clock.still = seconds * 48000; }, remixed, handleFiles, openRemix, leaveRemix, saveCurrentWav };
 const opened = () => { const [genre, n, sent] = address(); return go(genre, n, { keep: true, sent }); };
 await opened();
 requestAnimationFrame(draw);

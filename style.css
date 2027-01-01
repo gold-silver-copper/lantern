@@ -37,7 +37,7 @@ li.now button span:first-child { color: var(--tune); }
 li.drop button span:last-child::before { content: "+ "; color: var(--tune); font-weight: var(--loud); }
 li button:hover { color: var(--tune); }
 
-footer { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto; gap: 1.8rem; align-items: baseline; padding: .8rem 1.6rem 1.2rem; }
+footer { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 1.4rem; align-items: baseline; padding: .8rem 1.6rem 1.2rem; }
 footer .button { color: var(--ink); min-width: 8ch; }
 #says { margin: 0; font-size: clamp(1rem, 1.9vw, 1.6rem); line-height: 1.25; min-height: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #git { color: var(--dim); }
@@ -68,10 +68,24 @@ footer .button { color: var(--ink); min-width: 8ch; }
   li.past button::after { background: var(--ink); opacity: 1; }
   li.now button::after { background: var(--tune); opacity: 1; height: 12px; top: 8px; }
   li.drop button::after { height: 12px; top: 8px; }
-  footer { grid-row: 4; gap: .4rem 1rem; grid-template-columns: 1fr auto auto; padding: .1rem .9rem max(.8rem, env(safe-area-inset-bottom)); }
+  footer { grid-row: 4; gap: .4rem .7rem; grid-template-columns: 1fr auto auto auto; padding: .1rem .9rem max(.8rem, env(safe-area-inset-bottom)); }
   #says { grid-column: 1 / -1; grid-row: 1; white-space: normal; min-height: 2.5em; }
   #git { display: none; }
   .slip #git { display: block; white-space: normal; }
   .mine header, .mine aside, .mine #next { display: none; }
   footer button { min-height: 40px; }
+}
+
+#remix-bar { display: flex; align-items: center; gap: .5rem; margin-left: auto; flex: none; min-width: 0; }
+#drop, #clear { font-size: .88rem; padding: .2rem .55rem; min-width: auto; }
+#track { font-size: .85rem; color: var(--tune); font-weight: var(--loud); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#track button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; }
+#clear[hidden], #track[hidden], #save[hidden], #veil[hidden] { display: none; }
+#veil { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 88%, transparent); border: 3px dashed var(--tune); font-size: clamp(1.3rem, 3vw, 2.2rem); font-weight: var(--loud); color: var(--tune); pointer-events: none; z-index: 5; }
+@media (max-width: 760px) {
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; padding: .6rem .9rem .4rem; }
+  nav { flex: 1 1 100%; margin: 0 -.9rem; padding: 0 .9rem 4px; order: 2; }
+  #remix-bar { order: 1; margin-left: 0; width: 100%; justify-content: space-between; }
+  #track { max-width: 55vw; }
+  footer .button { min-width: 5.2ch; font-size: .92rem; }
 }

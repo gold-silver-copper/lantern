@@ -113,8 +113,29 @@ export class Host {
     return {
       id,
       begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
+      wav: () => port.postMessage({ wav: true }),
       close: () => { port.onmessage = null; port.close(); this.sandbox.postMessage({ close: id }, "*"); },
     };
+  }
+
+  /** Provide (or clear with null) the dropped song's audio reel and metadata for sandboxed remix programs. */
+  setSong(tape, songInfo = null) {
+    this.sandbox?.postMessage({ tape, songInfo }, "*");
+  }
+
+  /** Render a song/remix program cleanly to a 16-bit 48 kHz WAV ArrayBuffer in a sandbox worker. */
+  async saveWav(name, code, seed, onPart = () => {}) {
+    let song;
+    try {
+      return await new Promise((done, no) => {
+        song = this.run(name, code, seed, (m) => {
+          if (m.score) song.wav();
+          else if (m.wavPart !== undefined) onPart(m.wavPart);
+          else if (m.wav) done(m.wav);
+          else if (m.fault !== undefined) no(new Error(text(m.fault, 500)));
+        });
+      });
+    } finally { song?.close(); }
   }
 
   /** What a page is told of a song, without a sound of it. */
