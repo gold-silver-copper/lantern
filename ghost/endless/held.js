@@ -2,6 +2,7 @@
 // here: what he knows of it he knows from what he has in his head. What is only one genre's is in that genre's file, which takes this further (`class extends Held`).
 
 import { pitch, readKey } from "../../music/song.js";
+import { hers } from "./his.js";
 import { HIGHEST, LOWEST, SINGS } from "../song.js";
 import { WIDE, dec, num, wrapped } from "./deal.js";
 import { teller } from "./stories.js";
@@ -13,6 +14,9 @@ const TAKEN = new Set(("bpm key meter heat hall delay way slow both turned rest 
   "horn trumpet trombone tuba harp nylon steel lute oud koto kora kanun tambura sitar tanpura guitar bass clean organ tonewheels accordion bandoneon marimba vibraphone glockenspiel xylophone balafon musicbox steelpan tubular churchbell templebell bowl gong tamtam saron bonang kempul singer choir monks witch scream shout voice talkbox theremin saw " +
   "drums deck strange sub808 wobble reese acid supersaw haze stab siren drone lead pad bell pluck sweeps n b x i t bar at by end last home close over lift from start top high peak fold every count gap lost holes wide reach stretch turn side times root hop late mirror line new in of do if for let var case void with this " +
   "break catch class const continue debugger default delete else enum export extends false finally function import instanceof null return super switch throw true try typeof while yield await eval arguments undefined NaN Infinity").split(" "));
+
+/** And what is taken where a song plays along that somebody has brought. */
+const REEL = ["tape", "words", "run", "brake", "spin", "each", "measure", "song", "band", "she"];
 
 /** What may be done to a line by name: as it is written (nothing, if the kit has it), and what it gives. */
 const HELPERS = {
@@ -35,7 +39,7 @@ const HELPERS = {
  */
 export class Held {
   constructor(rand, cards, { plain, named, helpers = {} } = {}) {
-    Object.assign(this, { rand, cards, tells: teller(rand.fork("story"), cards.thread, cards.telling, { plain, named }), helpers: { ...HELPERS, ...helpers }, numbers: {}, heat: 0.45, voices: [], hush: 0, commits: [], most: 0, time: 0, slip: false, names: new Set(TAKEN) });
+    Object.assign(this, { rand, cards, tells: teller(rand.fork("story"), cards.thread, cards.telling, { plain, named }), helpers: { ...HELPERS, ...helpers }, numbers: {}, heat: 0.45, voices: [], hush: 0, commits: [], most: 0, time: 0, slip: false, names: new Set(hers() ? [...TAKEN, ...REEL] : TAKEN) });
     this.title = this.tells.title;
   }
   /** A name out of the story that nobody has yet. */

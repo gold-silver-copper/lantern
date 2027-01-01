@@ -53,6 +53,8 @@ export function view(score) {
     // (Where the song slows down its tapes do.)
     const speed = e.rate / (e.slow ?? 1), begins = beatAt(e.f), paced = clock.at(e.f + 1).pace !== 1 || clock.at(e.f + e.n - 1).pace !== 1;
     const long = (paced ? beatAt(e.f + e.n) - begins : e.n / perBeat) * speed;
+    // (Of the song that somebody has brought no stroke is written.)
+    if (e.tape.song) continue;
     for (const s of strokes(e.tape)) {
       const at = Number(s.at) - e.from;
       if (at < 0 || at >= long) continue;

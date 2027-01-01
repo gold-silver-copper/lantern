@@ -2,6 +2,7 @@
 // another to it, and writes the whole text down after each. What he has written is JavaScript like any other program's, and his commits are what is
 // other in it than before. The same number is the same song for ever; he runs nothing, and what he judges he judges by what he has in his head.
 
+import { MOUTH, hers } from "./his.js";
 import { pitch, readKey } from "../../music/song.js";
 import { KITS, KNIVES, parts, phrase, played, recorded, roll, rowed, straight } from "./cuts.js";
 import { WIDE, dec, num, some, weighed, wrapped } from "./deal.js";
@@ -107,11 +108,12 @@ const OPENS = ["lead", "break", "blow", "pad", "voice", "slow", "low", "stack", 
 
 /** One candidate: a whole song, as long as it means to be. */
 function written(rand, cards) {
-  const s = new Broken(rand, cards), { mode: [mode, turn], metre: meter } = cards, M = meter;
-  const pace = cards.pace + rand.int(-4, 4), tonic = rand.pick("e", "f", "f#", "g", "g#", "a", "bb", "b", "d", "c#", "c"), TONES = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"], at = TONES.indexOf(tonic), lifts = [2, 3, -2, 1, 5].filter((x) => at + x >= 0 && at + x < 12), lift = rand.pick(lifts);
+  const his = hers(); if (his?.mouth) cards.lead = MOUTH();
+  const s = new Broken(rand, cards), { mode: [own, turn] } = cards, meter = his ? 4 : cards.metre, M = meter, mode = his?.mode ?? own;
+  const pace = his?.bpm ?? cards.pace + rand.int(-4, 4), tonic = his?.tone ?? rand.pick("e", "f", "f#", "g", "g#", "a", "bb", "b", "d", "c#", "c"), TONES = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"], at = TONES.indexOf(tonic), lifts = [2, 3, -2, 1, 5].filter((x) => at + x >= 0 && at + x < 12), lift = rand.pick(lifts);
   const home = `${tonic} ${mode}`, away = `${TONES[at + lift]} ${mode}`;
   s.head = { bpm: pace, key: home, meter, room: [dec(rand.int(9, 48) / 10), dec(rand.int(3, 6) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 3 / 8, 1, 2 / 3), dec(rand.int(35, 50) / 100)] };
-  s.keys = [home, away]; s.way = rand.pick(WAYS[turn]);
+  s.keys = [home, away]; s.way = his?.way ?? rand.pick(WAYS[turn]);
   // ---- What it is about ----
   s.motif = motif(rand.fork("tune"), { name: "", way: s.way, meter, kinds: [cards.kind, "open"] });
   s.motif.name = s.name("motif");

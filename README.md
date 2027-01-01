@@ -1,7 +1,7 @@
 # Muzyka
 
 A song is a JavaScript file, and a ghost edits it while it plays. Every change you hear is a commit you see. Every sound is worked out as it is
-needed: there is no recording in it. There is nothing to install and nothing is built.
+needed: there is no recording in it, unless you bring one. There is nothing to install and nothing is built.
 
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
@@ -51,6 +51,21 @@ Who plays a generator lives. He remembers, goes on through every change, finds w
 A line that a commit leaves alone goes on through it. The kit is in `ghost/kit.js`: every player by its name, `chord up slice roll rest hush room echo timed show now`, and
 what may stand behind a note's beats: `hard slide mute sharp flat bend shake soft say pick`. All else is JavaScript.
 
+## A song of your own
+
+Drop an MP3 or a WAV on the page, or press `o`. It is read, a net takes voice and drums apart, and its beat, key, chords, form and tune are learnt (`hear/`); all of that on your device, and nothing of it is sent.
+Then every genre is a remix of it: `next` is another, and a genre takes it along. Its key, its chords, its pace and her tune are what the songs without end are dealt (`ghost/endless/his.js`), and all else in them is as it was.
+So the bass that guesses guesses her next word, and the tune that sorts itself is her hook. In most of them that tune is played by her own syllables:
+
+    const her = words({ octave: 4 })             // each note is the syllable of hers that is most like it
+      .play(hook(), hook(8, 1))
+
+    const song = tape("all")                     // or her "voice", its "drums", its "bed", "band", "groove"
+      .play(run(bar(17), 32))                    // from its bar 17 on, 32 eighths, on our beat
+
+`slice(bar(9), { long: 2, back: true })` cuts it, `brake` and `spin` lay a hand on the reel; where one of its beats lasts two of ours the program says `const each = 2`. What a text can never do is read the song: it runs in
+one thread, and another has the tape. `s` saves what is there as a WAV. Without a page: `remix.js`.
+
 ## The players
 
 | | |
@@ -92,6 +107,8 @@ The same number is the same score everywhere. The samples are the same within on
     node test/use.js trap            # what of JavaScript the songs stand on
     node test/wake.js trap           # whether every player can do what he is asked for, without a sound
     node test/app.js trap 1 8        # songs played to their end: how loud each commit is
+    node test/remix.js trap/2 all    # a song of ours remixed in every genre: how loud, and how much of it is its own
+    node test/brought.js             # a song of one's own, in a Firefox without a window
     npm run test:browser             # the page in a Firefox without a window
     npm run like bowed               # how near an instrument is to recordings of real ones
     npm run bench                    # work for each second of music, in Node

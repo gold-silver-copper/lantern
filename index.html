@@ -18,19 +18,31 @@
   <a id="home" href="https://mogy.la/" aria-label="mogy.la">☦</a>
   <span id="name">muzyka</span>
   <nav id="files" aria-label="genres"></nav>
+  <nav id="songs" aria-label="your songs"></nav>
+  <button id="add" type="button">+ your song</button>
+  <input id="file" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" multiple hidden>
 </header>
 <main>
   <canvas id="code" role="img" aria-label="The song's code, edited while it plays"></canvas>
   <textarea id="hand" hidden spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="the song's code"></textarea>
   <button id="run">run</button>
+  <section id="work" hidden aria-label="at work on your song">
+    <h2 id="which"></h2>
+    <p data-stage="read"><span>reading it</span><progress max="1" value="0"></progress></p>
+    <p data-stage="apart"><span>taking voice and drums apart</span><progress max="1" value="0"></progress></p>
+    <p data-stage="listen"><span>learning beat and tune</span><progress max="1" value="0"></progress></p>
+    <p><button id="hurry" type="button">go on without that</button> <button id="cancel" type="button">cancel</button></p>
+  </section>
 </main>
 <aside aria-label="commits"><h1 id="title"></h1><ol id="log"></ol></aside>
 <footer>
   <button class="button" id="play" aria-label="play">play</button>
   <p id="says"><span id="git">git commit -m</span> <span id="why"></span><input id="mine" hidden maxlength="80" spellcheck="false" autocomplete="off" aria-label="commit message"></p>
   <button class="button" id="edit">edit</button>
+  <button class="button" id="save">save</button>
   <button class="button" id="next">next</button>
 </footer>
+<div id="drop" aria-hidden="true">let go</div>
 <script type="module" src="ghost/app.js"></script>
 </body>
 </html>

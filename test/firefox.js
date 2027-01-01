@@ -48,6 +48,8 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
       if (r.type === "exception") throw new Error(r.exceptionDetails.text);
       return r.result.type === "string" ? JSON.parse(r.result.value) : undefined;
     },
+    /** Files are chosen in the input that a selector names. */
+    async files(selector, files) { const { nodes: [element] } = await send("browsingContext.locateNodes", { context, locator: { type: "css", value: selector } }); await send("input.setFiles", { context, element, files }); },
     /** The mouse goes there and is pressed, as by a hand. */
     click: (x, y) => send("input.performActions", { context, actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [{ type: "pointerMove", x: Math.round(x), y: Math.round(y) }, { type: "pointerDown", button: 0 }, { type: "pause", duration: 40 }, { type: "pointerUp", button: 0 }] }] }),
     /** A key is pressed and let go (`" "`, `"n"`). */

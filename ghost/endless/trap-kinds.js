@@ -4,6 +4,7 @@
 import { pitch, readKey } from "../../music/song.js";
 import { LOWEST } from "../song.js";
 import { dec, num, wrapped } from "./deal.js";
+import { hers } from "./his.js";
 import { Living, strokes } from "./trap-pairs.js";
 import { sung } from "./tune.js";
 
@@ -22,7 +23,7 @@ function stage(rand, cards, words, { head, keys, way, hook, sits, hats, hands, w
   const s = new Living(rand, cards, words);
   Object.assign(s, { head, way, keys });
   for (const x of ["deep", "tale", "wrong", "finds", "hears", "order", "speed", "clock", "noon", "rate", "both", "agrees", "tick", "long", "all", "still", "was", "rush", "house", "plan", "here", "walks", "steps", "bars", "floor", "digs"]) s.names.add(x);
-  let h = given; for (let i = 0; i < 60 && !h; i++) { h = hook(rand.fork(`tale ${i}`)); if (h && calls) { const all = h.calls.slice(0, calls).flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 6 || all.length > 10 || new Set(all.map(([d]) => d)).size < 4) h = null; } else if (h) { const all = h.calls.flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 11 || all.some(([, b]) => (4 * b) % 1)) h = null; } }
+  let h = given; for (let i = 0; i < 60 && !h; i++) { h = hook(rand.fork(`tale ${i}`), false, calls); if (h && calls) { const all = h.calls.slice(0, calls).flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 6 || all.length > 10 || new Set(all.map(([d]) => d)).size < 4) h = null; } else if (h) { const all = h.calls.flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 11 || all.some(([, b]) => (4 * b) % 1)) h = null; } }
   if (!h) return { s: Object.assign(s, { slip: "no tale", seats: [], y: 0 }) };
   h.motif.name = s.name("motif"); if (h.fall) h.fall.name = s.name("second");
   s.motif = h.motif;
@@ -120,7 +121,7 @@ export const TURNS = [[5, 4], [4, 3], [6, 5], [7, 5], [5, 4]];
 const RATES = ["3/2", "4/3", "5/4", "7/4", "2"];
 /** A hook and its copy by another clock: he strikes where the two agree. And the hats, in a time of their own, are the next tempo. */
 export function clocks(rand, cards, words, tools) {
-  const form = rand.fork("form"), [up, down] = form.pick(TURNS), slow = down * Math.round(form.int(136, 154) / up), it = stage(rand, cards, words, { ...tools, head: { ...tools.head, bpm: slow } }, 0), { s } = it;
+  const form = rand.fork("form"), [up, down] = form.pick(TURNS), slow = down * Math.round((hers() ? hers().bpm : form.int(136, 154)) / up), it = stage(rand, cards, words, { ...tools, head: { ...tools.head, bpm: slow } }, 0), { s } = it;
   if (s.slip) return s;
   const { h, seat, notes, names: n, base, tale, who, say, draws, opens, leaves, hats } = it, rates = form.shuffle(RATES);
   if (notes.reduce((x, [, b]) => x + b, 0) !== 16) return Object.assign(s, { slip: "not four bars", seats: [], y: 0 });

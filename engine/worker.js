@@ -4,6 +4,7 @@
 
 import { perform, write } from "../music/song.js";
 import { RATE } from "./bars.js";
+import { plain } from "./plain.js";
 import { Renderer } from "./render.js";
 import { view } from "./view.js";
 
@@ -84,6 +85,7 @@ addEventListener("message", async ({ data, ports }) => {
     alive();
     score = perform(song, RATE, { on: alive });
     page.onmessage = begin;
-    page.postMessage({ score: view(score) });
+    // (Beside a song that somebody has brought another thread plays it, which has that.)
+    page.postMessage({ score: view(score), ...(data.plain && { plain: plain(score, song) }) });
   } catch (e) { fault(e); }
 }, { once: true });

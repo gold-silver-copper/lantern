@@ -11,8 +11,8 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png" };
-const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|(music|players|engine|studio|apps|ghost|songs)\/[\w./-]+)$/;
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm" };
+const OPEN = /^(index\.html|bench\.html|style\.css|preview\.png|(music|players|engine|studio|apps|ghost|songs|hear|models|vendor)\/[\w./-]+)$/;
 
 async function answer(request, response) {
   const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname)).replace(/^\/+/, "").replace(/(^|\/)$/, "$1index.html");

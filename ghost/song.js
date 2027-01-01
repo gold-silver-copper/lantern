@@ -50,7 +50,7 @@ function taped(reel) {
   return TAPES.get(reel);
 }
 /** The numbers of all that sounds of a line, and of what is on its tapes. */
-const numbers = (line) => { const tapes = new Set(line.events.map((e) => e.tape).filter(Boolean)); return [...line.events, ...[...tapes].flatMap((t) => t.beat.events)].map((e) => e.src?.from ?? -1); };
+const numbers = (line) => { const tapes = new Set(line.events.map((e) => e.tape).filter(Boolean)); return [...line.events, ...[...tapes].flatMap((t) => t.beat?.events ?? [])].map((e) => e.src?.from ?? -1); };
 /** Where points stand `x` of the way through them. */
 const along = (all, x) => { const at = Math.min(1, Math.max(0, x)) * (all.length - 1), i = Math.max(0, Math.min(all.length - 2, Math.floor(at))); return all.length > 1 ? all[i] + (all[i + 1] - all[i]) * (at - i) : all[0]; };
 /** Bars that a line of its own length may have to be in the round: any other begins as it is asked for. */
@@ -75,14 +75,16 @@ export function genre(kind, programs, { master = {}, house = {}, endless = null 
   // (What has been written is asked for again at once, by the page and by who plays it.)
   const written = new Map(), more = (n) => { if (!written.has(n)) { if (written.size > 8) written.delete(written.keys().next().value); written.set(n, endless.write(n)); } return written.get(n); };
   const program = (seed) => { const n = Math.max(1, Number(/\d+/.exec(String(seed).split("/").at(-1))?.[0] ?? 1)) - 1; return endless && n >= programs.length ? more(n - programs.length) : programs[n % programs.length]; };
-  const story = (seed) => { const { title, look, code, commits } = program(seed); return { title, look, commits: history(code, commits).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") })) }; };
-  const desk = (seed) => { const own = program(seed); return { master: own.master ?? master, house: own.house ?? house }; };
+  const shown = ({ title, look, code, commits }) => ({ title, look, commits: history(code, commits).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") })) }), desked = (own) => ({ master: own.master ?? master, house: own.house ?? house });
+  const story = (seed) => shown(program(seed)), desk = (seed) => desked(program(seed));
+  /** Number `n` of this genre written from a song that somebody has brought (`his`: what hear/on.js knows of it): a story with its desk. */
+  const remix = endless && ((his, n) => { const own = endless.write(n, his); return { ...shown(own), desk: desked(own) }; });
   const play = (rand) => told(kind, story(rand.seed), desk(rand.seed));
   /** A song that is there already, or that somebody has had his hand in: `{ title, commits, desk }`, with the `desk(seed)` of the one it is of. */
   const from = (what) => () => told(kind, what, what.desk);
   /** The number that comes after another; of songs without end one is drawn that is least like what somebody has just heard: `heard` are numbers, the last first. */
   const next = (n) => (endless ? n + 1 : (n % programs.length) + 1), fresh = endless && ((heard, chance) => programs.length + 1 + endless.fresh(heard.filter((n) => n > programs.length).map((n) => n - programs.length - 1), chance));
-  return Object.assign(play, { story, desk, from, next, fresh, many: programs.length, programs, house, endless });
+  return Object.assign(play, { story, desk, remix, from, next, fresh, many: programs.length, programs, house, endless });
 }
 
 /** The texts of a song run one after another in their one world: what each has come to, who has lived (`lives`), and how many beats it all was. */
@@ -191,7 +193,7 @@ export function told(kind, { title, commits }, { master, house }) {
         const line = drawn(x, x.line(), said), is = JSON.stringify([x.who, x.args, print(line)]);
         let it = playing.get(name);
         if (it?.is !== is) {
-          const round = ROUNDS.includes(line.len / beats), gone = round ? ((bar - base) * beats) % line.len : 0;
+          const round = !x.reel?.song && ROUNDS.includes(line.len / beats), gone = round ? ((bar - base) * beats) % line.len : 0;
           it = { is, line: through(gone ? join(line.skip(gone), line.take(gone)) : line), numbers: numbers(line), from: round ? base : bar };
           playing.set(name, it);
         }

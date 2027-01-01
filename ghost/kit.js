@@ -48,7 +48,7 @@ const HOOKS = {
 /** Where the text that is run stands in its song: `time` and `bar` are its first, in beats and bars of the song, `bars` how many it has; and `anew`, `{ time, bar }`, where all rounds last began. */
 const FIRST = { time: 0, bar: 0, bars: 16, anew: { time: 0, bar: 0 } };
 /** That, with the `meter` of the text and what its names stand for (`names`). */
-let world = { ...FIRST, meter: 4, names: {} };
+let world = { ...FIRST, meter: 4, each: 1, measure: 4, names: {} };
 /** What the names at the top of a program stand for just now. There is one world for all texts of a song: whoever lives on from an older text finds in it what the new one says. */
 const WORLD = Object.create(null);
 const stand = (names) => { for (const x in WORLD) delete WORLD[x]; Object.assign(WORLD, names); };
@@ -189,10 +189,24 @@ function strokes(what, how, from, bars, at, since) {
 const PIECE = Symbol("piece");
 /** What a tape's list has at `k`: the list's own mark, or that of the call that gave the piece. */
 const ofList = (list, y, k) => { const mark = MARKS.get(list), own = y && typeof y === "object" ? MARKS.get(y) : null; return own ? { ...own, ...(mark?.site !== undefined && { site: mark.site, part: k }) } : mark?.site !== undefined ? { ...mark, part: k } : mark; };
-const slice = (from, { times = 1, back = false, up = 0, climb = 0, long = 1, loud = 1, slow = 1 } = {}) => ({ [PIECE]: true, from, times, back, up, climb, long, loud, slow });
+const slice = (from, { times = 1, back = false, up = 0, climb = 0, long = 1, loud = 1, slow = 1, runs = null, crush = 1 } = {}) => ({ [PIECE]: true, from, times, back, up, climb, long, loud, slow, runs, crush });
+/** How many beats of ours one of the song's lasts, for a text that plays it: `const each = 2`. */
+const eached = (text) => { const [, x, y] = /^const each = (\d+(?:\.\d+)?)(?:\/(\d+))?/m.exec(text) ?? [0, 1]; return Number(x) / Number(y ?? 1); };
+/** A piece of the tape of the song that somebody has brought. Its pitch is one thing and how long it lasts another: an eighth lasts an eighth of ours. */
+function ofSong(reel, s, mark) {
+  const len = q(s.long).over(2), each = len.over(s.times), { slow, up, climb, times } = s, src = lit(mark);
+  if (!(s.long > 0 && s.long <= 512)) fail(`a piece of tape lasts so many eighths, and not ${shown(s.long)}`);
+  if (!(slow >= 1 / 8 && slow <= 16)) fail(`a tape is slowed 1/8 to 16 times, and not ${shown(slow)}`);
+  if (s.runs && !(Array.isArray(s.runs) && s.runs.length === 2 && s.runs.every((x) => x >= 0 && x <= 4))) fail("a tape runs from one speed to another, [1, 0]");
+  return phrase(Array.from({ length: times }, (_, i) => ({
+    at: each.times(i), dur: each, tape: reel, from: s.from / 2, rate: 1, rev: !!s.back, slow, up: up + (climb * i) / times, vel: Math.min(1, s.loud * (times > 3 ? 0.62 + (0.38 * (i + 1)) / times : 1)), ...(s.runs && { runs: s.runs }), ...(s.crush > 1 && { crush: s.crush }), src,
+  })), len);
+}
 function piece(reel, x, mark) {
   const s = typeof x === "number" ? slice(x) : x;
   if (x === null) return silent(1 / 2);
+  if (reel.song && s?.[PIECE] && Number.isFinite(s.from)) return ofSong(reel, s, mark);
+  if (s?.runs) fail("only the song's own tape has a reel to lay a hand on: brake and spin are for that");
   if (!s?.[PIECE] || !Number.isFinite(s.from)) fail(`a tape is played by its eighths, 0 to 15, or by slice(3, { times: 4 }), and not by ${shown(x)}`);
   const len = q(s.long).over(2), at = q(s.from).over(2), loop = reel.loop(Math.max(32, Math.ceil(Number(at) + Number(len))));
   let cut = loop.slice(at, at.plus(len.over(s.slow)));
@@ -311,7 +325,7 @@ for (const what of DRUMS) Voice.prototype[what] = function (...how) { if (!how.l
 for (const what of DRAWN) Voice.prototype[what] = function (...how) { this.drawn.push({ what, how, site: SITES.get(how[0])?.site }); return this; };
 for (const what of KNOBS) Voice.prototype[what] = function (how) { if (!["number", "function"].includes(typeof how) && !Array.isArray(how)) fail(`.${what} is a number, or a function of t`); this.knobs.set(what, { how, site: SITES.get(how)?.site }); return this; };
 // (A tune played by a bell and a stroke on one are two things.)
-const makers = Object.fromEntries(Object.keys(MAKERS).filter((name) => !["player", "Poly"].includes(name)).map((name) => [name, (...args) => new Voice(name, args)]));
+const makers = Object.fromEntries(Object.keys(MAKERS).filter((name) => !["player", "Poly", "reel"].includes(name)).map((name) => [name, (...args) => new Voice(name, args)]));
 
 /** A curve as points: a number, a list, or a function of t asked at `many` places. */
 export function points(how, many) {
@@ -330,6 +344,13 @@ export const KIT = {
   /** Three steps of the key that stand on `root`, wherever they lie nearest to the chord before. (`[[1, 5, 8], 4]` lies where it is written.) */
   chord: (root, beats = 4, ...more) => [near([root, root + 2, root + 4]), beats, ...more],
   up, slice, timed,
+  /** The song that somebody has brought, as a tape: `all` of it, her `voice`, its `drums`, its `bed` (neither), its `band` (no voice) or its `groove` (no drums). */
+  tape: (part = "all", is = {}) => new Voice("reel", [part, is], Object.freeze({ song: part, each: world.each })),
+  /** Her voice as an instrument: each note is one of her own syllables, and those that follow each other as she sang them are not cut. */
+  words: (is = {}) => new Voice("words", [{ each: world.each, ...is }]),
+  /** Where the song's bar of that number begins, in eighths of ours (halves are half a bar); the tape as it goes from a place on, for so many eighths; and a hand on the reel, that stops it or lets it go. */
+  bar: (n) => (Number.isFinite(n) ? (n - 1) * 2 * world.measure * world.each : fail("a bar has a number")),
+  run: (at, long = 8) => slice(at, { long }), brake: (at, long = 4) => slice(at, { long, runs: [1, 0] }), spin: (at, long = 4) => slice(at, { long, runs: [0, 1] }),
   /** The moment, for who lives and for every rule of strokes or cuts: `now.time` in beats and `now.bar` in bars since the song began, `now.beat` how far into the bar. */
   now: {
     get time() { return now ?? fail("there is no now here: it is for who lives, and for rules"); },
@@ -351,7 +372,7 @@ export const KIT = {
   Math: Object.freeze(Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(Math), random: { value: () => fail("a song is the same whenever it is played: there is no Math.random here") } })),
 };
 /** Calls that say nothing by being lit. */
-const SILENT = new Set([...Object.keys(makers), ...Object.keys(HOW), "slice", "roll", "room", "echo", "hush"]);
+const SILENT = new Set([...Object.keys(makers), ...Object.keys(HOW), "slice", "roll", "room", "echo", "hush", "tape", "words", "bar"]);
 
 // ---- Running it ----
 
@@ -440,7 +461,7 @@ function opened(code) {
 
 /** A text run: `{ names, sites, hush, shown, born }`, all that it made by its name. `where` it stands in its song is as in `FIRST`, `lives` who lives in it; `born` are those who lived before it and begin anew in it. What goes wrong is told with its `row`. */
 export function run(text, file = "program", where = FIRST, lives = new Map()) {
-  world = { ...where, meter: metred(text), names: {} };
+  world = { ...where, meter: metred(text), each: eached(text), measure: Number(/^const measure = ([\d.]+)/m.exec(text)?.[1] ?? 4), names: {} };
   let code = text, sites = [], names;
   try { ({ code, sites } = marked(text, SILENT)); } catch { /* It is run without marks: whether it is JavaScript is not for them to say. */ }
   const kit = { ...KIT, ...HOOKS }, own = Object.keys(kit);

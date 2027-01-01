@@ -1,5 +1,5 @@
 // Plays a score. One path for everything: what is heard live, what is written
-// to a file and what the tests measure are the same samples.
+// to a file and what the tests measure are the same samples. (`score.tape` is the song somebody has brought, for who plays that.)
 
 import { part } from "../music/phrase.js";
 import { Desk, gain, stands, swells } from "./desk.js";
@@ -108,8 +108,8 @@ function ridden(rides, events, rate) {
 
 /** One player at the desk: his instrument, what he has yet to play, and how his strip stands. */
 class Strip {
-  constructor(name, p, of, { rate, bpm, clock, events, sections, rides = [] }, desk) {
-    Object.assign(this, { name, p, of, perBeat: (60 / bpm) * rate, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: null, until: 0, quiet: 1e9 });
+  constructor(name, p, of, { rate, bpm, clock, events, sections, rides = [], tape = null }, desk) {
+    Object.assign(this, { name, p, of, perBeat: (60 / bpm) * rate, inst: of.make({ rate, bpm, clock, tape }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: null, until: 0, quiet: 1e9 });
     const gain = db(of.level + of.trim), filters = (f) => [new Svf(rate, f), new Svf(rate, f)];
     this.left = gain * Math.min(1, 1 - of.pan); this.right = gain * Math.min(1, 1 + of.pan);
     this.sends = desk.sends(name, of); this.faders = desk.faders(name, of);

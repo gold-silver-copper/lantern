@@ -5,6 +5,7 @@ import { endless } from "./endless.js";
 import { seated, unfit } from "./held.js";
 import { dec, num, weighed, wrapped } from "./deal.js";
 import { NAMED_HERE, PLAIN_HERE, THREADS } from "./trap-threads.js";
+import { MOUTH, hers } from "./his.js";
 import { clocks, finds, house } from "./trap-kinds.js";
 import { ANSWERS, pair } from "./trap-pairs.js";
 import { sung } from "./tune.js";
@@ -141,6 +142,13 @@ const PACES = [142, 136, 150, 139, 146, 132, 144, 154], TONES = ["c", "c#", "d",
 
 // ---- The song ----
 
+/** Her tune in the place of a hook: one function that says all of it. (Each time a few of its lighter notes are others.) */
+function hisHook(rand, his, calls) {
+  const beats = calls === 2 ? 8 : 16, tale = his.tale(beats, { most: calls === 2 ? rand.int(7, 10) : rand.int(11, 16), grid: rand.pick(1 / 4, 1 / 4, 1 / 2) });
+  if (tale.length < 4) return null;
+  const m = line([], tale.map(([d, b]) => ({ plus: d, b })));
+  return { motif: m, calls: [{ args: [] }], y: 0.9 };
+}
 /** The ways in which a song is made here: each is given the same things, and makes something else of them. */
 const KINDS = { pair, finds, clocks, house };
 /** So many good ones of a number are enough to choose from: each of them is a whole song, written out. */
@@ -155,14 +163,16 @@ function write(rand, cards, words) {
   return s;
 }
 function made(rand, cards, words) {
-  const [mode, ways] = cards.mode, up = rand.pick(0, 0, 1, 2, 2, 3), tone = rand.int(0, 11 - up), way = rand.pick(ways), key = (by) => `${TONES[tone + by]} ${mode}`;
+  // (Of a song that somebody has brought these are its own.)
+  const his = hers(), [mode, ways] = his ? [his.his.mode, [his.way]] : cards.mode, up = his ? [0, 0, 2].filter((x) => his.his.tonic + x < 12).at(-1) * (rand.chance(0.4) ? 1 : 0) : rand.pick(0, 0, 1, 2, 2, 3), tone = his ? his.his.tonic : rand.int(0, 11 - up), way = rand.pick(ways), key = (by) => `${TONES[tone + by]} ${mode}`;
+  if (his?.mouth) cards.lead = Object.assign(MOUTH(4, ["", { level: -3 }]), { light: true });
   // (Up, but not over the c, where the octaves are counted: all would fall by an octave there, and the bass that is right for one key lies too high in the other.)
   // (A tale has no rest in it: who listens would not know how long she is silent. It is held instead.)
   const held = (m) => line(m.inputs, m.kept.reduce((all, x) => { if (x.rest && all.length) all[all.length - 1] = { ...all.at(-1), b: all.at(-1).b + x.b }; else if (!x.rest) all.push({ ...x }); return all; }, []));
   return KINDS[cards.kind](rand, cards, words, {
     way, other: up ? key(up) : null, keys: [key(0), ...(up ? [key(up)] : [])], hats: cards.hats.of(rand.fork("hats")), hands: weighed(rand, HANDS), sits, wave, goesTo,
-    head: { bpm: cards.pace + rand.int(-3, 3), key: key(0), meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 1), dec(rand.int(32, 48) / 100)] },
-    hook: (rand, single) => { const h = sings(rand, way, false, single); if (!h) return null; const all = new Map(), other = (m) => { if (!all.has(m)) all.set(m, held(m)); return all.get(m); }; return { ...h, motif: other(h.motif), fall: h.fall && other(h.fall), calls: h.calls.map((c) => (c.m ? { ...c, m: other(c.m) } : c)) }; },
+    head: { bpm: his ? his.bpm : cards.pace + rand.int(-3, 3), key: key(0), meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 1), dec(rand.int(32, 48) / 100)] },
+    hook: (rand, single, calls) => { const own = his && hisHook(rand, his, calls); if (own) return own; const h = sings(rand, way, false, single); if (!h) return null; const all = new Map(), other = (m) => { if (!all.has(m)) all.set(m, held(m)); return all.get(m); }; return { ...h, motif: other(h.motif), fall: h.fall && other(h.fall), calls: h.calls.map((c) => (c.m ? { ...c, m: other(c.m) } : c)) }; },
   });
 }
 

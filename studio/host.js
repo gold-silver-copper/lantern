@@ -45,7 +45,7 @@ function checked(v) {
   if (at.length < 2 || at.length > 513 || at[0] !== 0 || at.some((f, i) => !(typeof f === "number" && f <= frames && (!i || f > at[i - 1])))) throw new TypeError("a score without its bars");
   return {
     light: text(v.light, LONGEST_LIGHT), title: text(v.title, 80), kind: text(v.kind, 24), bpm: number(v.bpm, 40, 320), key: text(v.key, 80), frames, at,
-    players: list(v.players, 16).map((p) => text(p, 24)), tapes: list(v.tapes, 16).filter(Number.isInteger),
+    players: list(v.players, 24).map((p) => text(p, 24)), tapes: list(v.tapes, 24).filter(Number.isInteger),
     texts: list(v.texts, 2000).map((t) => text(t, 4000)), by: list(v.by, 2000).map((t) => text(t, 12)), lit: list(v.lit, 400000).filter((r) => Array.isArray(r) && r.length === 8),
     notes: list(v.notes, 200000).filter((r) => Array.isArray(r) && r.length === 6 && r.slice(0, 5).every(Number.isFinite) && Array.isArray(r[5]) && r[5].length <= 1600 && r[5].every((x) => x >= 0 && x <= 1)),
     sections: list(v.sections, 128).map((s) => ({ name: text(s.name, 40), bar: number(s.bar, 0, 512), bars: number(s.bars, 1, 512), heat: number(s.heat, 0, 1), ...(s.meter !== undefined && { meter: number(s.meter, 2, 12) }) })),
@@ -77,7 +77,7 @@ export class Host {
     this.now = this.coming = null;
     /** What the worklet said last. */
     this.status = { id: 0, frame: 0, have: 0, ended: false, lost: 0, gaps: 0, bad: 0, peak: 0, time: 0 };
-    this.cost = null;
+    this.cost = null; this.player = this.tape = null;
     this.volume = 0.81;
   }
 
@@ -105,16 +105,48 @@ export class Host {
     if (this.coming?.score) this.begin(this.coming);
   }
 
+  /** The song somebody has brought, as it lies on its tape (hear/on.js), or none any more. Texts are played beside it from then on, by a thread that has it and that no text ever runs in. */
+  put(tape) {
+    this.player?.terminate(); this.player = null; this.tape = tape; this.parts = new Map();
+    if (!tape) return;
+    this.player = new Worker(new URL("engine/player.js", HOME), { type: "module" });
+    this.player.onmessage = ({ data }) => { if (data.alive) { for (const on of this.parts.values()) on(data); } else this.parts.get(data.id)?.(data); };
+    this.player.onerror = (e) => { e.preventDefault(); for (const on of this.parts.values()) on({ fault: e.message || "the player did not start" }); };
+    this.player.postMessage({ does: "tape", tape });
+  }
+  /** Nobody is heard any more. */
+  stop() { for (const v of [this.coming, this.now]) if (v) this.close(v); this.now = this.coming = null; this.out?.port.postMessage({ stop: true }); this.status = { ...this.status, frame: 0, ended: false }; }
+
   /** A song in a worker of its own: `on` hears what it says until it is closed. */
   run(name, code, seed, on) {
-    const id = this.next++, { port1: port, port2 } = new MessageChannel();
-    port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed }, "*", [port2]);
+    const id = this.next++, { port1: port, port2 } = new MessageChannel(), { player, parts } = this, done = () => { port.onmessage = null; port.close(); this.sandbox.postMessage({ close: id }, "*"); };
+    let score = null;
+    port.onmessage = ({ data }) => { if (!data) return; if (player && data.score) { score = data.plain; done(); } on(data); };
+    this.sandbox.postMessage({ id, name, code, seed, plain: !!player }, "*", [port2]);
+    if (!player) return { id, begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]), close: done };
+    parts.set(id, on);
     return {
       id,
-      begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
-      close: () => { port.onmessage = null; port.close(); this.sandbox.postMessage({ close: id }, "*"); },
+      begin: (start, sound, trace, before) => { player.postMessage({ does: "close", id }); player.postMessage({ does: "open", id, score, start, before }, [sound]); },
+      close: () => { done(); parts.delete(id); player.postMessage({ does: "close", id }); },
     };
+  }
+
+  /** A text as a file, from its first bar to its last: `{ promise, close }`; `tell` hears how far it is. It has a thread of its own, so what is heard goes on. */
+  save(name, code, seed, tell = () => {}) {
+    const id = this.next++, { port1: port, port2 } = new MessageChannel(), player = new Worker(new URL("engine/player.js", HOME), { type: "module" });
+    let timer, no;
+    const close = () => { clearTimeout(timer); port.close(); player.terminate(); this.sandbox.postMessage({ close: id }, "*"); };
+    const promise = new Promise((done, fails) => {
+      no = (why) => { close(); fails(new Error(why)); };
+      const wait = () => { clearTimeout(timer); timer = setTimeout(() => no("it says nothing any more"), 1000 * AT_MOST); };
+      wait();
+      port.onmessage = ({ data: m }) => { if (m?.fault !== undefined) no(text(m.fault, 500)); else if (m?.score) { player.postMessage({ does: "tape", tape: this.tape }); player.postMessage({ does: "save", id, score: m.plain }); } };
+      player.onerror = (e) => { e.preventDefault(); no(e.message || "the player did not start"); };
+      player.onmessage = ({ data: m }) => { wait(); if (m.part !== undefined) tell(m.part); else if (m.file) { close(); done(m.file); } else if (m.fault !== undefined) no(text(m.fault, 500)); };
+      this.sandbox.postMessage({ id, name, code, seed, plain: true }, "*", [port2]);
+    });
+    return { promise, close: () => no("called off") };
   }
 
   /** What a page is told of a song, without a sound of it. */
