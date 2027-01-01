@@ -4,6 +4,7 @@
 import { Voice, begin, run } from "../ghost/kit.js";
 import { pack } from "../ghost/link.js";
 import { HIGHEST, LOWEST, reach } from "../ghost/song.js";
+import { random } from "../music/random.js";
 import { genre } from "./songs.js";
 
 const args = process.argv.slice(2), shown = args.indexOf("--print");
@@ -63,7 +64,18 @@ console.log(`${[...told.values()].reduce((a, b) => a + b, 0)} messages, ${told.s
 const human = Array.from({ length: song.many }, (_, i) => ({ n: i + 1, title: song.programs[i].title, ...body(song.story(`${file}/${i + 1}`).commits) }));
 const pairs = (a, b) => a.flatMap((x, i) => (a === b ? a.slice(i + 1) : b).map((y) => ({ x, y, is: alike(x, y) })));
 for (const [name, p] of [["written by hand, any two", pairs(human, human)], ["without end, any two", pairs(all, all)], ["one of each", pairs(all, human)]]) {
-  console.log(`${name} (${p.length}): ${[...PARTS, "ALL"].map((part, i) => { const v = p.map((z) => z.is[i]); return `${part} ${mean(v).toFixed(3)} (95 %: ${share(v, 0.95).toFixed(3)}, most ${Math.max(...v).toFixed(3)})`; }).join("; ")}`);
+  console.log(`${name} (${p.length}): ${[...PARTS, "ALL"].map((part, i) => { const v = p.map((z) => z.is[i]); return `${part} ${mean(v).toFixed(3)} (95 %: ${share(v, 0.95).toFixed(3)}, most ${v.reduce((a, b) => Math.max(a, b), 0).toFixed(3)})`; }).join("; ")}`);
   const [top] = p.sort((a, b) => b.is[4] - a.is[4]); console.log(`   most alike: ${top.x.n} "${top.x.title}" and ${top.y.n} "${top.y.title}"`);
 }
+// Somebody who presses next all night: after how many songs a thread comes again, and how much of it he has heard the time before, word for word.
+const rand = random("all night"), heard = [1], last = new Map(), gaps = [], shares = [], threads = [], own = [];
+for (let i = 0; i < 400; i++) {
+  const n = song.fresh(heard, rand), { thread, said } = endless(n - song.many - 1).about, was = last.get(thread);
+  heard.unshift(n); threads.push(thread);
+  if (was) { gaps.push(i - was.i - 1); shares.push(said.filter((x) => was.said.has(x)).length / said.length); }
+  last.set(thread, { i, said: new Set(said) }); own.push(said);
+}
+const often = new Map(); for (const all of own) for (const x of new Set(all)) often.set(x, (often.get(x) ?? 0) + 1);
+console.log(`400 times next: ${new Set(threads).size} threads; songs between two of the same: ${Math.min(...gaps)} at least, ${middle(gaps)} mostly; of its lines the same as the time before: ${(100 * mean(shares)).toFixed(0)} % (95 %: ${(100 * share(shares, 0.95)).toFixed(0)}, most ${(100 * Math.max(...shares)).toFixed(0)})`);
+console.log(`most often heard: ${[...often].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([x, n]) => `"${x}" ${n}`).join(", ")}`);
 process.exitCode = bad ? 1 : 0;

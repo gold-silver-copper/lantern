@@ -146,9 +146,12 @@ test("songs without end: the same number is the same song, and the next is one t
     if (!song.endless) continue;
     const { endless } = await import(`../../ghost/endless/${file}.js`);
     for (const n of [0, 7, 48213]) assert.deepEqual(endless(n).commits, endless(n).commits);
-    const rand = random("heard"), heard = [1], threads = [];
-    for (let i = 0; i < 24; i++) { const n = song.fresh(heard, rand); assert.ok(n > song.many && !heard.includes(n)); heard.unshift(n); threads.push(endless(n - song.many - 1).about.thread); }
-    for (let i = 0; i < threads.length; i++) assert.ok(!threads.slice(Math.max(0, i - 8), i).includes(threads[i]), `${file}: a story comes again after ${i - threads.lastIndexOf(threads[i], i - 1)} songs (${threads.join(" ")})`);
+    const rand = random("heard"), heard = [1], threads = [], told = new Map(), shares = [];
+    for (let i = 0; i < 100; i++) { const n = song.fresh(heard, rand); assert.ok(n > song.many && !heard.includes(n)); heard.unshift(n); const { thread, said } = endless(n - song.many - 1).about, was = told.get(thread); threads.push(thread); if (was) shares.push(said.filter((x) => was.has(x)).length / said.length); told.set(thread, new Set(said)); }
+    for (let i = 0; i < threads.length; i++) assert.ok(!threads.slice(Math.max(0, i - 20), i).includes(threads[i]), `${file}: a story comes again after ${i - threads.lastIndexOf(threads[i], i - 1)} songs (${threads.join(" ")})`);
+    // (Who hears a thread again hears it told otherwise.)
+    const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
+    assert.ok(shares.length > 30 && mean < 1 / 4 && Math.max(...shares) < 1 / 2, `${file}: a story that comes again says ${(100 * mean).toFixed(0)} % as it did, and ${(100 * Math.max(...shares)).toFixed(0)} % at most`);
   }
 });
 

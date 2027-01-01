@@ -71,7 +71,7 @@ function log() {
 /** The numbers heard of each genre, the last first. */
 const heard = (() => { try { return JSON.parse(localStorage.getItem("heard")) ?? {}; } catch { return {}; } })();
 function hears(genre, n) {
-  heard[genre] = [n, ...(heard[genre] ?? []).filter((x) => x !== n)].slice(0, 24);
+  heard[genre] = [n, ...(heard[genre] ?? []).filter((x) => x !== n)].slice(0, 80);
   try { localStorage.setItem("heard", JSON.stringify(heard)); } catch { /* It is known for as long as the page is open. */ }
 }
 /** To the next song: where there is no end of them, one that nobody has heard. */
