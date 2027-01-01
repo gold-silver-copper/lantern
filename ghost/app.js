@@ -14,12 +14,13 @@ const $ = (id) => document.getElementById(id), root = document.documentElement;
 const paper = new Paper($("code"));
 /** What the page is at: the genre, the number, its commits, and the score once there is one. */
 const at = { genre: "trap", n: 1, commits: [], score: null, heard: null, starts: [], shown: -1, hot: null, asked: 0 };
-let ready = false, broken = null;
+let ready = false, broken = null, record = null;
+const local = () => record && at.song === record;
 
 const host = new Host((m) => {
   if (m.playing) playing(m.playing);
   else if (m.fault !== undefined) fault(m.fault, m.line);
-  else if (m.ended) { if (hand) again(); else next(); }
+  else if (m.ended) { if (hand) again(); else if (local()) record.ended(); else next(); }
 }, [...GENRES, ...HIDDEN].map(path));
 
 /** Watched without a sound (`?mute=SECONDS`): the frame goes by the clock, from so many seconds in. */
@@ -27,7 +28,11 @@ const mute = new URLSearchParams(location.search).get("mute"), clock = { from: 0
 function playing(score) {
   if (at.next) { at.commits = at.next; at.next = null; paper.follow(at.commits); log(); at.shown = -1; if (hand) addressed(at.commits.at(-1)); }
   if (hand) { hand.slip = null; slip(); }
-  prepare();
+  if (!local()) prepare();
+  else {
+    $("position").max = score.at.length - 2;
+    if (record.waiting && !hand) record.take(true);
+  }
   at.score = score; at.heard = new Heard(score); paper.lights(score.light); at.starts = at.commits.map((c) => score.at[c.bar]);
 }
 
@@ -37,6 +42,12 @@ const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 /** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
 async function launch(commits, { keep = false, bar = 0 } = {}) {
   // (One without end is not written a second time.)
+  if (local()) {
+    const { name, code, seed, input } = record.version({ title: at.title, genre: at.genre, commits }, `${at.genre}/${at.n}`);
+    at.next = commits === at.commits ? null : commits;
+    host.open(name, code, seed, { keep, bar, input });
+    return;
+  }
   const own = commits === at.story && at.n <= at.song.many, name = own ? path(at.genre) : "songs/yours.js", seed = `${at.genre}/${at.n}`;
   const code = own ? host.files[name] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
   at.next = commits === at.commits ? null : commits;
@@ -70,13 +81,14 @@ function hears(genre, n) {
   try { localStorage.setItem("heard", JSON.stringify(heard)); } catch { /* It is known for as long as the page is open. */ }
 }
 /** To the next song: where there is no end of them, one that nobody has heard. It is chosen, and written, while this one plays. */
-const after = () => (at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => go(at.genre, after(), { on: true });
+const after = () => (at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => local() ? record.next() : go(at.genre, after(), { on: true });
 let soon = 0;
 const prepare = () => { clearTimeout(soon); soon = setTimeout(() => { try { at.song.story(`${at.genre}/${after()}`); } catch { /* It is told when one goes to it. */ } }, 4000); };
 
 let turn = 0;
 async function go(genre, n, { keep = false, sent = null, on = false } = {}) {
   const mine = ++turn;
+  if (record?.files) record.stop();
   let title, commits, song, own;
   try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); } catch (e) { $("why").textContent = e.message; return; }
   // `6.xY…`: what somebody has written at the ghost's sixth commit.
@@ -167,6 +179,7 @@ function named() {
 }
 /** Whoever copies the address sends what is written there: his commit stands in it for as long as it is the one that is heard. */
 async function addressed(c) {
+  if (local()) return;
   const plain = `#${at.genre}/${at.n}`, { story } = at, said = c?.work ? await pack(story[c.k].text, { text: c.text, why: c.why.replace(/^you: /, "somebody: ") }) : null;
   if (story === at.story && at.commits.includes(c)) history.replaceState(null, "", said ? `${plain}/${c.k}.${said}` : plain);
 }
@@ -229,6 +242,7 @@ function draw(time) {
   requestAnimationFrame(draw);
   const dt = Math.min(0.1, (time - last) / 1000); last = time;
   const frame = !at.score ? at.starts[at.first] ?? 0 : mute !== null ? clock.still ?? (time - clock.from) * 48 : host.frame;
+  if (local() && at.score && document.activeElement !== $("position")) $("position").value = Math.max(0, at.score.at.findLastIndex((x) => x <= frame));
   const seen = paper.draw({ frame, starts: at.starts, lit: at.heard?.at(frame) ?? [], score: at.score, trace: at.score && host.playing ? host.trace(frame) : null, dt });
   if (seen) follow(seen);
   // (Whoever takes his time has more of it.)
@@ -238,7 +252,7 @@ function draw(time) {
 $("files").append(...GENRES.map((genre) => { const a = Object.assign(document.createElement("a"), { href: `#${genre}/1`, textContent: `${genre}.js` }); a.dataset.genre = genre; return a; }));
 $("run").onclick = sound; $("play").onclick = toggle; $("next").onclick = next;
 addEventListener("keydown", (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target === typed || e.target === mine) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target === typed || e.target === mine || e.target.closest?.("#deck") || e.target === $("choose")) return;
   if (e.key === " ") { e.preventDefault(); toggle(); }
   else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); if (at.shown + 1 < at.commits.length) seek(at.shown + 1); }
   else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); seek(Math.max(0, at.shown - 1)); }
@@ -255,3 +269,43 @@ const opened = () => { const [genre, n, sent] = address(); return go(genre, n, {
 await opened();
 requestAnimationFrame(draw);
 try { await host.start(); ready = true; opened(); } catch (e) { broken = e.message; $("why").textContent = e.message; }
+
+// Recordings are never addresses. They travel only to the listening worker and to the sandbox that plays this page.
+function playRecord(program, seed, keep) {
+  if (keep && hand) { record.waiting = true; return; }
+  if (hand) leave();
+  ++turn; clearTimeout(soon); broken = null;
+  const { genre, title, commits } = program, look = LOOKS[genre.replace("-", " ")];
+  Object.assign(at, { genre, title, n: seed, song: record, story: commits, first: 0, sent: null, after: null, hot: null, shown: -1 });
+  if (!keep) {
+    Object.assign(at, { commits, score: null, heard: null, starts: about(commits) });
+    paper.open(commits, look); log();
+  } else { paper.look = look; paper.fit(); }
+  root.style.setProperty("--weight", look.weight); root.style.setProperty("--loud", look.loud);
+  for (const link of $("files").children) link.ariaCurrent = link.dataset.genre === genre ? "page" : null;
+  $("title").textContent = title; document.title = `${title} · Muzyka`;
+  history.replaceState(null, "", `#${genre}/1`);
+  launch(commits, { keep });
+}
+let opening;
+async function choose(files) {
+  if (!files.length || !ready) return;
+  try {
+    if (!host.now && host.coming) host.close(host.coming);
+    await sound();
+    opening ??= Promise.all([import("../remix/page.js"), host.add(["remix/cut.js", "remix/reel.js"])]);
+    const [{ Record }] = await opening;
+    record ??= new Record(host, playRecord, () => go(at.genre, 1));
+    record.load(files, at.genre);
+  } catch (e) { opening = null; $("why").textContent = e.message; }
+}
+$("choose").onclick = () => $("audio").click();
+$("audio").onchange = (e) => { choose([...e.target.files]); e.target.value = ""; };
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => { e.preventDefault(); choose([...e.dataTransfer.files]); });
+$("files").addEventListener("click", (e) => {
+  const genre = e.target.dataset.genre;
+  if (!record?.files || !genre || genre === "technical") return;
+  e.preventDefault(); record.genre = genre; record.take(true);
+});
+$("position").onchange = (e) => { if (local() && at.score) { if (hand) leave(); launch(at.commits, { bar: Number(e.target.value) }); } };

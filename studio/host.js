@@ -92,6 +92,13 @@ export class Host {
     this.sandbox.postMessage({ files }, "*");
   }
 
+  /** Extra modules needed only after a recording has been chosen. */
+  async add(paths) {
+    const files = Object.fromEntries(await Promise.all(paths.map(async (p) => [p, await load(p)])));
+    Object.assign(this.files, files);
+    this.sandbox.postMessage({ files }, "*");
+  }
+
   /** Sound has to be asked for by a hand: called from a click. */
   async sound() {
     if (this.out) return;
@@ -106,10 +113,11 @@ export class Host {
   }
 
   /** A song in a worker of its own: `on` hears what it says until it is closed. */
-  run(name, code, seed, on) {
+  run(name, code, seed, on, input) {
     const id = this.next++, { port1: port, port2 } = new MessageChannel();
     port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed }, "*", [port2]);
+    this.sandbox.postMessage({ id, name, code, seed, supplied: !!input }, "*", [port2]);
+    if (input) port.postMessage(input);
     return {
       id,
       begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
@@ -129,10 +137,10 @@ export class Host {
   }
 
   /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard. */
-  open(name, code, seed, { keep = false, bar = 0 } = {}) {
+  open(name, code, seed, { keep = false, bar = 0, input } = {}) {
     if (this.coming) this.close(this.coming);
     const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, watch: new Watch() };
-    v.song = this.run(name, code, seed, (m) => this.heard(v, m));
+    v.song = this.run(name, code, seed, (m) => this.heard(v, m), input);
     this.coming = v;
     v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"));
     return v;

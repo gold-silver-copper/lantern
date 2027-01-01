@@ -44,7 +44,7 @@ jobs:
       - name: Stage the browser files
         run: |
           mkdir -p _site/muzyka
-          cp -R index.html style.css preview.png engine ghost music players songs studio _site/muzyka/
+          cp -R index.html style.css preview.png engine ghost music players songs studio remix models vendor _site/muzyka/
       - name: Start on a phone-sized screen under /muzyka/
         run: |
           npm install --no-save --ignore-scripts playwright-core@1.56.1

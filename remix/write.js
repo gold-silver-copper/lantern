@@ -53,7 +53,8 @@ function feet(genre, rand, kit, meter, heavy) {
   const bar = 4 * meter, crack = 4 * Math.floor(meter / 2), free = Array.from({ length: bar - 3 }, (_, i) => i+2).filter((x) => Math.abs(x-crack) > 1);
   const kicks = [0, ...rand.shuffle(free).slice(0, heavy ? Math.ceil(meter*0.6) : 1).sort((a,b) => a-b)];
   const roll = rand.pick(2, 3, 4), place = bar - rand.pick(2, 3, 4);
-  const shell = `const feet = drums("${kit}")`;
+  const shell = `const feet = drums("${kit}")
+  .filter(${heavy ? 0.93 : 0.84}).level(${heavy ? -4 : -8})`;
   if (genre === "breakcore") return `${shell}
   .kick([${kicks.join(", ")}])
   .snare((n,b) => n % 8 === 4 ||
@@ -70,15 +71,16 @@ function feet(genre, rand, kit, meter, heavy) {
     ? roll(${roll}) : !(n % ${genre === "witch-house" ? 4 : 2}))${genre === "trap" ? `\n  .clap([${crack}])` : ""}`;
 }
 
-function tape(rand, genre, id, hook, meter, chop, heavy) {
+function tape(rand, genre, id, hook, meter, chop, heavy, rise) {
   const lead = `const song = listen(${id}, ${hook}, meter, key)
+const cut = song.cut
 const bars = 4 * meter
 const words = reel("voice")
-  .play(song.cut(0, bars))`;
-  const level = heavy ? -2 : 0;
+  .play(show(${id+1}, cut(0, bars)))`;
+  const level = rise ? -10 : heavy ? -1 : -3;
   if (!chop) return `${lead}
 const band = reel("band")
-  .play(song.cut(0, bars)).level(${level})`;
+  .play(show(${id+1}, cut(0, bars))).level(${level})`;
   const beat = rand.pick(1, 2), slices = genre === "breakcore" ? rand.pick(3,4,6,8) : rand.pick(2,3,4);
   const rule = rand.pick("j % 2 ? -1 : 1", "1 + j / 4", "1 - j / 12", "j % 3 ? 1 : -1");
   return `${lead}
@@ -88,12 +90,12 @@ function* splice() {
     for (let i = 0; i < bars; i += ${beat}) {
       const hole = !song.voice.at()
       if (i % meter < ${meter - beat} && !hole) {
-        yield song.cut(i, ${beat})
+        yield show(i, cut(i, ${beat}))
         continue
       }
       for (let j = 0; j < teeth; j++) {
         const speed = ${rule}
-        yield song.cut(i, ${beat}/teeth, speed)
+        yield show(speed, cut(i, ${beat}/teeth, speed))
       }
     }
   }
@@ -105,29 +107,32 @@ const band = reel("band")
 /** A phrase is four source bars. The downbeat stays put when another band takes the stage. */
 export function arrange(memories, genre, seed, complete = true) {
   const [aim, kits] = bands[genre], rand = random(`${genre}/${seed}`), kit = rand.pick(kits), home = memories[0];
-  const target = aim + rand.int(-5, 5), meter = Math.max(2, Math.min(12, Math.round(home.meter * target / home.bpm)));
-  const bpm = Math.round((home.bpm * meter / home.meter * 0.65 + target * 0.35) * 100) / 100;
+  const target = aim + rand.int(-5, 5), ratio = target / home.bpm;
+  const scale = ratio >= 0.8 && ratio <= 1.21 ? 1 : ratio >= 0.42 && ratio <= 0.65 ? 0.5 : ratio;
+  const meter = Math.max(2, Math.min(12, Math.round(home.meter * scale)));
+  const natural = home.bpm * meter / home.meter;
+  const bpm = Math.round(Math.max(natural * 0.94, Math.min(natural * 1.06, natural * 0.52 + target * 0.48)) * 100) / 100;
   const seconds = 240 * meter / bpm, many = complete ? Math.min(Math.floor(224 / seconds), Math.max(Math.ceil(90 / seconds), memories.length)) : memories.length;
   const colour = genre === "dubstep" ? rand.pick("growl", "horn", "yoi", "water") : rand.pick(2.3, 2.8, 3.5);
   const commits = [], blow = rand.pick(2, 3), cycle = rand.pick(7,8,9);
   for (let k = 0; k < many; k++) {
     const at = k % memories.length, heard = memories[at], phase = (k - blow + cycle) % cycle, drop = !phase, rise = phase === cycle-1;
-    const heavy = phase < 4, end = complete && k === many-1, hook = heard.hook, id = drop ? hook : at;
-    const heat = end ? 0.48 : rise ? 0.56 : heavy ? 1 : k ? 0.72 : 0.6;
+    const heavy = phase < 3, end = complete && k === many-1 && !drop, hook = k >= memories.length ? memories.at(-1).hook : heard.hook, id = drop ? hook : at;
+    const heat = end ? 0.48 : rise ? 0.38 : drop ? 1 : heavy ? (phase === 1 ? 0.78 : 0.9) : k ? (phase % 2 ? 0.52 : 0.69) : 0.6;
     const chop = !end && !drop && k > 0 && (rise || heavy && (genre === "breakcore" || rand.chance(0.55)));
     const lines = [`// ${genre} / take ${seed}
 const bpm = ${bpm}
 const meter = ${meter}
 const key = "${memories[id].key}"
 const heat = ${heat}
-const hall = room({seconds: ${genre === "witch-house" ? 5 : 2}, dark: 0.5})`, tape(rand, genre, id, hook, meter, chop, heavy)];
+const hall = room({seconds: ${genre === "witch-house" ? 5 : 2}, dark: 0.5})`, tape(rand, genre, id, hook, meter, chop, heavy, rise)];
     if (rise) lines.push(`const rush = drums("${kit}")
   .snare((n,b) => !(n % (b < 3 ? 4 : 2)))
-  .level(-7)
+  .level(-10)
 hush(${rand.pick(1, 1.5, 2)})`);
     else if (!end) {
       lines.push(feet(genre, rand, kit, meter, heavy));
-      if (heavy || k && !chop && rand.chance(0.35)) lines.push(bass(genre, rand, heavy, colour));
+      if (heavy) lines.push(bass(genre, rand, heavy, colour));
       else if (k) lines.push(`const shadow = ${rand.pick("epiano()", "bell(\"glass\")", "pluck()")}
   .play(song.hook.tune).level(-8)`);
     }

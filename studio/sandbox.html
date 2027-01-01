@@ -29,18 +29,18 @@ const start = URL.createObjectURL(new Blob([`addEventListener("message", async (
 }, { once: true });`], { type: "text/javascript" }));
 
 /** A worker for a song; from then on it and the page speak through `port`. */
-function open({ id, name, code, seed }, port) {
+function open({ id, name, code, seed, supplied }, port) {
   try {
     const url = link(name, code);
     const worker = new Worker(start);
     workers.set(id, worker);
-    worker.postMessage({ engine: module("engine/worker.js"), url, seed }, [port]);
+    worker.postMessage({ engine: module("engine/worker.js"), url, seed, supplied }, [port]);
   } catch (e) { port.postMessage({ fault: e.message }); }
 }
 
 addEventListener("message", ({ data, source, ports }) => {
   if (source !== parent) return;
-  if (data.files) files = data.files;
+  if (data.files) Object.assign(files, data.files);
   else if (data.close) { workers.get(data.close)?.terminate(); workers.delete(data.close); }
   else open(data, ports[0]);
 });

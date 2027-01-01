@@ -6,7 +6,7 @@ import { genre as kind, of } from "../songs.js";
 
 const RATE = 48000;
 /** What an ear makes of two sides (ITU-R BS.1770: a shelf for the head, no weight on what lies under 38 Hz), one stretch after another: LUFS, nothing left out. */
-function ear() {
+export function ear() {
   const sides = [0, 1].map(() => filters(RATE, ["shelf", 1682, 0.707, 4], ["high", 38.1, 0.5]));
   return (both) => -0.691 + 10 * Math.log10(both.reduce((sum, x, side) => { const y = Float64Array.from(x); pass(sides[side], y, y.length); return sum + y.reduce((s, v) => s + v * v, 0) / y.length; }, 0) + 1e-12);
 }

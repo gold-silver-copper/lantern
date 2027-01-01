@@ -75,3 +75,21 @@ footer .button { color: var(--ink); min-width: 8ch; }
   .mine header, .mine aside, .mine #next { display: none; }
   footer button { min-height: 40px; }
 }
+
+header { flex-wrap: wrap; }
+#files { display: flex; min-width: 0; flex: 1; }
+#choose, #deck button, #record { font: inherit; background: none; color: var(--ink); border: 0; cursor: pointer; padding: .25rem; }
+#choose, #save { font-weight: var(--loud); color: var(--tune); }
+#choose:hover, #deck button:hover { text-decoration: underline; }
+#deck:not([hidden]) { display: grid; grid-template-columns: minmax(5rem, 2fr) minmax(5rem, 3fr) auto auto; gap: .25rem .6rem; width: 100%; align-items: center; }
+#record { min-width: 0; width: 100%; background: var(--paper); }
+#progress { font-size: .85rem; overflow-wrap: anywhere; }
+#position { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--tune); }
+#deck button:disabled { opacity: .45; cursor: wait; }
+#eject { font-size: 1.4rem; }
+@media (max-width: 760px) {
+  header { display: flex; gap: .4rem; }
+  #files { margin: 0; padding: 0; }
+  #deck:not([hidden]) { gap: .1rem .3rem; font-size: .86rem; }
+  #choose, #deck button { min-height: 38px; }
+}

@@ -80,7 +80,9 @@ addEventListener("message", async ({ data, ports }) => {
   [page] = ports;
   try {
     alive();
-    song = write((await import(url)).default, data.seed);
+    const make = (await import(url)).default;
+    const input = data.supplied && await new Promise((done) => { page.onmessage = (m) => done(m.data); });
+    song = write(data.supplied ? make(input) : make, data.seed);
     alive();
     score = perform(song, RATE, { on: alive });
     page.onmessage = begin;

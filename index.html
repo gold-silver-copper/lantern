@@ -18,6 +18,14 @@
   <a id="home" href="https://mogy.la/" aria-label="mogy.la">☦</a>
   <span id="name">muzyka</span>
   <nav id="files" aria-label="genres"></nav>
+  <button id="choose" title="Remix local MP3 or WAV files">remix</button>
+  <input id="audio" type="file" accept="audio/mpeg,audio/wav,.mp3,.wav" multiple hidden>
+  <div id="deck" hidden>
+    <select id="record" aria-label="recording"></select>
+    <output id="progress" aria-live="polite"></output>
+    <button id="save">WAV</button><button id="eject" aria-label="leave remix">×</button>
+    <input type="range" min="0" step="1" id="position" aria-label="bar">
+  </div>
 </header>
 <main>
   <canvas id="code" role="img" aria-label="The song's code, edited while it plays"></canvas>

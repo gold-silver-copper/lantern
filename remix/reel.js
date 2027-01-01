@@ -34,6 +34,7 @@ function reel({ track, parts, memories }, layer) {
   return player(() => {
     let head;
     function strike(e, elapsed = 0) {
+      if (e.whole) return strike(e.whole, e.f - e.began);
       const { from, at, length, speed, beats } = e.tone, { marks, gain, sung } = memories[from], n = e.n - elapsed;
       const tapes = [], add = (x, g) => tapes.push({ l: x.l, r: x.r, g: g * gain * (x === track ? 1 : parts.grain ?? 1) });
       if (layer === "voice") { if (!sung || !parts) return; add(parts.voice, 1.25); }
@@ -51,5 +52,5 @@ function reel({ track, parts, memories }, layer) {
 export function concert(input, program) {
   const kit = { listen: (...args) => listen(input.memories, ...args), reel: (layer) => new Voice("reel", [layer]) };
   const instruments = { reel: (layer) => reel(input, layer) };
-  return () => told(program.genre, program, { kit, instruments, master: { loud: 3, top: 0.5 }, house: { drums: { level: 0, press: 0.4, room: -20 } } });
+  return () => told(program.genre, program, { kit, instruments, master: { loud: 1, top: -1.5 }, house: { drums: { level: -4, press: 0.24, room: -20 } } });
 }
