@@ -39,7 +39,7 @@ const HOOKS = {
   $c: (site, f) => inside({ call: site }, (node) => given(f(), node)),
   $f: (site, f) => { const g = (...all) => inside({ fn: site, first: MARKS.get(all[0]) }, () => f(...all)); SITES.set(g, { site, within }); return g; },
   $v: (inputs, f) => { if (within) within.inputs = inputs; return f?.(); },
-  $h: (site, x) => { if (!(x instanceof Voice)) return x; const tells = (what) => (...all) => { const y = x[what](...all), is = what === "at" ? y : x.at(...all); for (let n = within; n; n = n.up) (n.ears ??= new Map()).set(site, is); return y; }; return { at: tells("at"), speaks: tells("speaks") }; },
+  $h: (site, x) => { if (!(x instanceof Voice)) return x; const tells = (what) => (...all) => { x.asked = true; const y = x[what](...all), is = what === "at" ? y : x.at(...all); for (let n = within; n; n = n.up) (n.ears ??= new Map()).set(site, is); return y; }; return { at: tells("at"), speaks: tells("speaks") }; },
 };
 /** Where the text that is run stands in its song: `time` and `bar` are its first, in beats and bars of the song, `bars` how many it has; and `anew`, `{ time, bar }`, where all rounds last began. */
 const FIRST = { time: 0, bar: 0, bars: 16, anew: { time: 0, bar: 0 } };
@@ -250,6 +250,7 @@ export class Voice {
   get beats() { return this.tune.reduce((n, [, b]) => n + b, 0); }
   /** His line as it is written, `[[1, 1/2], [null, 1], ...]`, to be mapped and turned as any other; of one who lives all that he has ever played. (The time in which he was stopped is no rest of his.) */
   get tune() {
+    this.asked = true;
     const out = [], rest = (from, to) => { if (to > from + 1e-9) out.push([null, to - from]); };
     let at = 0;
     for (const { from, to, is, src } of this.heard) {
@@ -278,8 +279,8 @@ export class Voice {
   /** Whether a note of his begins there, or now. */
   speaks(beat) { const t = this.when(beat); return this.heard.some((e) => Math.abs(e.from - t) < 1e-6 && e.is !== null); }
 
-  /** The hours of his line, if it goes by another clock. */
-  get hours() { return MARKS.get(this.given[0])?.time; }
+  /** The hours of his line, or of one that he strikes, if it goes by another clock. */
+  get hours() { return [this.given[0], ...this.drums.flatMap(({ how }) => how)].map((x) => x && typeof x === "object" && MARKS.get(x)?.time).find(Boolean); }
   /** Where a function that calls itself made his line, of several the deepest: `{ beats, rows }`, a row for each depth, in it `[from, to]` for each call, from 0 to 1. Nothing, if none did. */
   get tree() {
     let best = null;
