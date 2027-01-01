@@ -21,7 +21,7 @@ const weight = (keys, steps) => -4.2 - 0.3 * Math.max(0, steps.reduce((n, d) => 
 function stage(rand, cards, words, { head, keys, way, hook, sits, hats, hands, wave, goesTo }, calls, given = null) {
   const s = new Living(rand, cards, words);
   Object.assign(s, { head, way, keys });
-  for (const x of ["deep", "tale", "wrong", "finds", "hears", "order", "speed", "clock", "noon", "rate", "both", "agrees", "tick", "long", "all", "still", "was", "rush", "house", "plan", "here", "walks", "steps", "bars", "floor"]) s.names.add(x);
+  for (const x of ["deep", "tale", "wrong", "finds", "hears", "order", "speed", "clock", "noon", "rate", "both", "agrees", "tick", "long", "all", "still", "was", "rush", "house", "plan", "here", "walks", "steps", "bars", "floor", "digs"]) s.names.add(x);
   let h = given; for (let i = 0; i < 60 && !h; i++) { h = hook(rand.fork(`tale ${i}`)); if (h && calls) { const all = h.calls.slice(0, calls).flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 6 || all.length > 10 || new Set(all.map(([d]) => d)).size < 4) h = null; } else if (h) { const all = h.calls.flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 11 || all.some(([, b]) => (4 * b) % 1)) h = null; } }
   if (!h) return { s: Object.assign(s, { slip: "no tale", seats: [], y: 0 }) };
   h.motif.name = s.name("motif"); if (h.fall) h.fall.name = s.name("second");
@@ -154,7 +154,7 @@ const parts4 = (r, bars) => { const out = []; for (let left = bars; left > 0;) {
 const ROOMS = [[3 / 8, 3 / 8, 1 / 4], [1 / 4, 3 / 8, 3 / 8], [3 / 8, 1 / 4, 3 / 8], [3 / 8, 1 / 8, 1 / 4, 1 / 4], [1 / 4, 1 / 4, 3 / 8, 1 / 8], [1 / 2, 1 / 4, 1 / 4], [1 / 4, 1 / 8, 3 / 8, 1 / 4], [1 / 8, 3 / 8, 1 / 4, 1 / 4]];
 /** How far the rooms lie over the first. */
 const STAIRS = [[0, 4, 2], [0, 5, 2], [0, 2, 4], [0, 4, 5], [0, 3, 1], [0, 2, -2], [0, 4, -3], [0, 1, 4], [0, 2, 5]], LAST = [0, 2, 4, 1, 5, -2];
-/** One plan is the hook, the 808, the kick, the hats and the parts of the song; and somebody walks in it, a floor deeper each time the 808 is struck with him, and else back up. */
+/** One plan is the hook, the 808, the kick, the hats and the parts of the song; and somebody walks in it, a floor deeper each time the 808 is struck with him, and from the lowest back to the top. */
 export function house(rand, cards, words, tools) {
   const form = rand.fork("form"), draw = rand.fork("plan"), LONG = 96;
   // (Of many houses the one that is sung best.)
@@ -176,11 +176,14 @@ export function house(rand, cards, words, tools) {
   const written = () => plan.map(([x, b], k) => [to && k === to[0] ? to[1] : x, b]);
   const text = () => `const plan = [${written().map(([x, b]) => `[${x}, ${num(b)}]`).join(", ")}]${back ? "\n  .reverse()" : ""}\nconst house = (n, d = here, b = 16) =>\n  n < 1 ? [[d, b]] : plan.flatMap(([to, x]) =>\n    house(n - 1, d + to, b * x))\n// ${LONG} bars are a house too. we are in room ${room}\nconst [here, bars] = house(1, ${root}, ${LONG})[${room}]`;
   const her = (depth = 2, tail = []) => ({ id: "lead", name: n.her, make: seat.make, fn: text, rows: () => `  .play(house(${depth}))`, loud: 0.15, tail: [...seat.tail, ...tail] });
-  const him = (soft) => who.low(base.row, "", { soft, steps: motif.notes().map(([d]) => base.of(d)) }), low = (soft) => ({ ...him(soft), rows: () => "  .play(house(2).map(([d, b]) =>\n    [deep(d), b, hard]))" });
+  // (He goes through the same rooms; where she who walks there is high up he lets one ring, and else he furnishes it. So each of the two decides what the other will meet. Who has been silent begins at the first room.)
+  let away = true;
+  const digs = `${base.row}\nfunction* digs() {\n  for (;;) for (const [d, b] of house(1)) {\n    const n = ${n.two}.at() > here + 3 ? 0 : 1\n    for (const [to, x] of house(n, d, b))\n      yield [deep(to), x, hard]\n  }\n}`;
+  const low = (soft) => { const fresh = away; away = false; return { ...who.low(digs, "", { soft, steps: motif.notes().map(([d]) => base.of(d)) }), rows: () => `  .play(digs())${fresh ? ".anew()" : ""}` }; };
   // (Who is listened to, or has the plan, stands in the text though he is silent.)
-  const still = (v) => ({ ...v, is: "off" });
-  const two = (tail = []) => ({ id: "two", name: n.two, make: other.make, tail: [...other.tail, ...tail], loud: 0.06, rows: () => "  .play(walks())", fn: () => `// with each stroke of the 808 a floor deeper\nfunction* walks() {\n  for (let n = 1;;)\n    for (const [d, b] of house(1, here, 4)) {\n      const met = ${n.him}.speaks()\n      n = met ? n % 3 + 1 : 1\n      yield* show(\`floor \${n}\`, house(n - 1, d, b))\n    }\n}` });
-  const beat = (own = {}) => who.beat(`house(${own.kick ?? 2})`, { hat: own.hat === null ? null : `house(${own.hat ?? hat})\n    .map(([d, b]) => [d, b, soft(0.35 + b / 2)])`, open: own.open, hand: own.hand ?? undefined });
+  const still = (v) => { if (v.id === "low") away = true; return { ...v, is: "off" }; };
+  const two = (tail = []) => ({ id: "two", name: n.two, make: other.make, tail: [...other.tail, ...tail], loud: 0.06, rows: () => "  .play(walks())", fn: () => `// with each stroke of the 808 a floor deeper\nfunction* walks() {\n  for (let n = 1;;)\n    for (const [d, b] of house(1, here, 4)) {\n      if (${n.him}.speaks()) n = n % ${four ? 2 : 3} + 1\n      yield* show(\`floor \${n}\`,\n        house(b < 1 ? 0 : n - 1, d, b))\n    }\n}` });
+  const beat = (own = {}) => who.beat(`() => ${n.him}.speaks()`, { hat: own.hat === null ? null : `house(${own.hat ?? hat})\n    .map(([d, b]) => [d, b, soft(0.35 + b / 2)])`, open: own.open, hand: own.hand ?? undefined });
   const tin = (depth) => ({ id: "beat", name: n.beat, make: `drums("${cards.kit}")`, loud: 0.1, fn: () => "", rows: () => `  .hat(house(${depth}))` });
   /** From one note to all of them; or what comes between two rooms. */
   const comes = (long) => {
