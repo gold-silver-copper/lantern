@@ -1,0 +1,26 @@
+# The judge
+
+One app is to remix anybody's song in five genres. Five made one; here they are measured alike. Nobody's own code is used to measure it, and nobody is helped.
+
+    node judge/genre.js 8                                  # our own songs of each genre, measured: judge/genres.json
+    node judge/faults.js LANTERN pop three                 # is the judge to be trusted? faults are planted, and each has to be seen
+    node judge/run.js ENTRY LANTERN AMENABLE SONG 2        # one app, one song, every genre, two seeds: out/judge
+    node judge/table.js out                                # all of it as a table
+    node judge/serve.js                                    # the blind hearing, with one's own files, on this machine alone
+
+Songs (`songs.js`): eight of an older Lantern, rendered from their scores, so that every beat, the key, who sings and the hook are known. `ear.js` first finds which second of her song is heard in each second of a remix, and
+how fast and how high (`traced`); what is not more like her than another song ever is does not count. Then:
+
+| | how |
+|---|---|
+| on her beat | her true beats are carried over by that; what begins in the remix and not in her has to fall on her sixteenths: 1 on them, 0 anywhere, -1 between |
+| in her key | what part of all notes, and of the bass, are of her key, moved as she is moved, beside her own song |
+| hers | for what part she is surely heard; how long her voice goes on without a cut; how much of the ten seconds after a blow is her hook |
+| a record | loudness (BS.1770), range, blows and their rise and sub, clicks, clipping, holes, NaN |
+| that genre | how like our own songs of that genre it is, by how strokes come again, how many there are, and where the sound lies |
+| unlike | five genres of one song, and two seeds, moment by moment |
+
+## What none of it can hear
+Whether it is good. Whether the cut is witty or only there; whether the blow comes when one wants it; whether a voice that is whole sounds like her or like a telephone; whether the new chords say something about the old; whether one laughs.
+A scream (it has no pitch: in `three` and `drift` her voice is not measured). A remix that plays her tune on other instruments and nothing of her recording is rightly hers to an ear, and only partly to this. "That genre" is what
+our songs are, not what the genre is. And her songs here are no records: nobody breathed into them.
