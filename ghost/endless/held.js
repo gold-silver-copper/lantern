@@ -28,6 +28,7 @@ const HELPERS = {
  * `{ id, name, make, calls | rows(s), … }`: `make` what makes him (`piano({ octave: 4 })`), and what he plays is either `calls` of a motif or the rows that `rows` gives. He may have `fn(s)`, a
  * function that stands before him; `tail`, rows behind him; `place: "after"`, if he stands at the end; `way` if he reads that list; `needs`, helpers he asks for by name; `loud` and `dim`,
  * how much of the loudness he is; `octave`, and with it `range` and `mouth` or `lows(s)`, degrees, for how high he sings or how low he goes.
+ * With `sings: [turn, sing]`, two names, his calls are sung by who lives: `turn()` is what he sings, `sing` the generator; `fresh` has him born anew in the next commit, and only there.
  * A call is `{ args }` of the motif (or of another: `m`), `{ rest: beats }`, or `{ wrap: "slow", of: call, args }`.
  * `numbers` are those of the song that have a name, `{ floor: 3 }`: they stand on top as `const floor = 3`, and any arg may be `{ is: "floor", plus: 2 }`.
  */
@@ -84,7 +85,8 @@ export class Held {
     const made = [...Object.entries(this.numbers).map(([name, x]) => `const ${name} = ${num(x)}`), ...(live.some((v) => v.way) ? [`const way = [${this.way.join(", ")}]`] : []), ...[...motifs].map((m) => m.rows(m.name, m)), ...Object.entries(this.helpers).filter(([name, { code }]) => code && helpers.has(name)).map(([, { code }]) => code)];
     if (made.length) group.push(made.join("\n"));
     const maker = (v) => { const row = `const ${v.name} = ${v.make}`; if (row.length <= WIDE) return row; const at = row.includes(", {") ? row.indexOf(", {") : row.lastIndexOf(", ", WIDE - 1); return `${row.slice(0, at + 1)}\n  ${row.slice(at + 2)}`; };
-    const body = (v) => [...(v.fn ? [v.fn(this)] : []), maker(v), v.calls ? wrapped("  .play(", v.calls.map((c) => this.spelt(c)), ")") : v.rows(this), ...v.tail].filter(Boolean).join("\n");
+    const sung = ({ sings: [turn, sing], calls }) => [wrapped(`const ${turn} = () => [`, calls.map((c) => (c.rest ? "" : "...") + this.spelt(c)), "]", 2), `function* ${sing}() { for (;;) yield* ${turn}() }`];
+    const body = (v) => [...(v.fn ? [v.fn(this)] : []), ...(v.sings ? sung(v) : []), maker(v), v.sings ? `  .play(${v.sings[1]}())${v.fresh ? ".anew()" : ""}` : v.calls ? wrapped("  .play(", v.calls.map((c) => this.spelt(c)), ")") : v.rows(this), ...v.tail].filter(Boolean).join("\n");
     for (const v of live) if (v.place !== "after") group.push(body(v));
     group.push(...this.middle());
     for (const v of live) if (v.place === "after") group.push(body(v));
@@ -104,7 +106,7 @@ export class Held {
     this.time += (bars * this.head.meter * 60) / this.head.bpm;
     if (text === this.commits.at(-1)?.text) { this.commits.at(-1).bars += bars; return; }
     this.commits.push(this.now({ bars, what, text, drop, unfinished: false }));
-    this.hush = 0; this.came = null;
+    this.hush = 0; this.came = null; for (const v of this.voices) v.fresh = false;
   }
   now(more) { const { bpm, key, meter } = this.head; return { ...more, heat: this.heat, bpm, key, meter, loud: this.loud(), high: this.reach(), state: this.keeps() }; }
   /** All that a text is made of, as it is now. A genre that holds more than this keeps that too. (A motif whose body changes has to be another: what is changed in its place is not to be had back.) */

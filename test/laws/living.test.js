@@ -63,6 +63,13 @@ test("a drummer who lives strikes what he yields, and is heard by it", () => {
   near(begins(low), [0, 0.5, 1.5, 2, 3, 3.5]);
 });
 
+test("who lives may cut a tape, piece by piece, and is heard by the eighth it is from", () => {
+  const { tape, him, light } = played([1, `function* cuts() { for (let k = 0;; k++) yield k % 3 === 2 ? slice(2, { times: 2, long: 2 }) : k % 3 }\nfunction* asks() { for (;;) yield [tape.at() + 1, 1/2] }\nconst tape = drums("break").kick([0]).snare([4]).record(120)\ntape.play(cuts())\nconst him = organ("flute").play(asks())`]);
+  near(begins(tape), [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
+  assert.deepEqual(him.map(([, x]) => x), [69, 71, 72, 72, 69, 71, 72, 72]);
+  assert.ok(light.at[0].length >= 16, "what it cuts is lit");
+});
+
 test("a written line can be heard: its steps, where they begin, and all of it as notes", () => {
   begin();
   const { names } = run(`const a = organ("flute").play([[5, 1], [rest, 1/2], [[1, 3], 1/2]])\nconst b = organ("flute").play(a.tune.map(([n, x]) => [n && n + 2, x]))\nconst heard = [0, 0.5, 1, 1.5, 2, -0.5].map(t => a.at(t)), says = [0, 0.5, 1, 1.5, 2].map(t => a.speaks(t))\nconst d = drums("tight").kick(() => a.speaks())`);

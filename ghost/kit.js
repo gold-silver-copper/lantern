@@ -215,10 +215,10 @@ export const DRAWN = ["open", "grit", "turn", "rate", "glide", "into", "bright",
 /** Somebody who plays. All that he is asked for changes him, and gives him back. */
 export class Voice {
   constructor(who, args, reel = null) { Object.assign(this, { who, args, reel, world, notes: null, given: [], stream: null, rule: null, drums: [], drawn: [], knobs: new Map(), said: {}, stopped: false }); }
-  /** Lines one after another, round and round: arrays of notes, or `bar => notes`; or a generator, `play(walk())`: a player who lives (see `live`). Of a tape: its eighths, or `(i, bar) => eighth`. */
+  /** Lines one after another, round and round: arrays of notes, or `bar => notes`; or a generator, `play(walk())`: a player who lives (see `live`). Of a tape: its eighths, or `(i, bar) => eighth`, or a generator of them. */
   play(...all) {
     const [x] = all, one = all.length === 1;
-    Object.assign(this, { given: all, known: null, notes: null, stream: !this.reel && one && typeof x?.next === "function" ? x : null, rule: this.reel && one && typeof x === "function" ? x : null });
+    Object.assign(this, { given: all, known: null, notes: null, stream: one && typeof x?.next === "function" ? x : null, rule: this.reel && one && typeof x === "function" ? x : null });
     if (!this.stream && !this.rule) this.notes = this.reel ? cutUp(this.reel, all) : played(all);
     return this;
   }
@@ -239,7 +239,7 @@ export class Voice {
   }
 
   // ---- What others hear of him ----
-  /** His notes, `{ from, to, is, src }`: in beats of his line, or of the song for who lives, as far as he has played. `is` is a step, of a chord the highest; of a drummer who lives his strokes, `{ kick: true }`. */
+  /** His notes, `{ from, to, is, src }`: in beats of his line, or of the song for who lives, as far as he has played. `is` is a step, of a chord the highest; of a drummer who lives his strokes, `{ kick: true }`; of a tape that is cut by who lives the eighth it is from. */
   get heard() {
     if (this.life) return this.life.past;
     if (!this.notes || this.reel) fail("only who plays notes can be listened to, and only once he plays");
@@ -332,8 +332,8 @@ export const KIT = {
   show: (what, notes) => {
     const site = within?.call;
     if (notes === undefined) { sights.push({ site, fn: SITES.get(what)?.site, what }); return what; }
-    const one = (note) => { const copy = [...note]; MARKS.set(copy, { ...MARKS.get(note), show: [site, String(value(what))] }); return copy; };
-    return isNote(notes) ? one(notes) : notes.map(one);
+    const one = (note) => { const copy = Array.isArray(note) ? [...note] : typeof note === "number" ? slice(note) : { ...note }; MARKS.set(copy, { ...MARKS.get(note), show: [site, String(value(what))] }); return copy; };
+    return isNote(notes) || !Array.isArray(notes) ? one(notes) : notes.map(one);
   },
   /** So many strokes in the time of one. */
   roll: (times, vel = 0.75) => ({ [ROLL]: true, times, vel }),
@@ -375,7 +375,7 @@ export const begin = () => (sounds = []);
 /** The most that the living may do in one commit. */
 const STEPS = 50000;
 /**
- * Players who are generators play together, in the order of time; at the same moment in that of the text. Each yields a note, or on drums `[{ kick: true, hat: 0.7 }, 1/4]`. He goes on through commits and drops, his
+ * Players who are generators play together, in the order of time; at the same moment in that of the text. Each yields a note; on drums `[{ kick: true, hat: 0.7 }, 1/4]`; of a tape a piece, `3` or `slice(2, { times: 4 })`. He goes on through commits and drops, his
  * note over their borders, for as long as his function and its call stand there letter for letter: what else the program says he finds as it is by then. `.stop()` lets him wait, and he goes on at the bar where it is
  * gone. Else he is born anew, as he is by `.anew()`. What he has played is kept by his name (`lives`), whoever he is: who listens hears it, now or from before. Gives the names of those who lived and begin anew.
  */
@@ -397,9 +397,11 @@ function live({ names, sites }, text, lives) {
     if (++steps > STEPS) fail("somebody who lives does too much in one commit");
     const { name, voice, call, life } = next, at = life.end, from = Number(at), [{ done, value: note }, ears] = asked(from, () => inside({ call }, (node) => [life.it.next(), node.ears]));
     if (done) { life.end = end; life.waits = false; continue; }
-    if (!Array.isArray(note) || !(note[1] > 0)) fail(`who lives yields a note that lasts, and this is ${shown(note)}`);
-    const mark = { ...MARKS.get(note), lives: name, ...(ears && { ears }) }, [what, beats] = note, src = sounds.length;
-    if (voice.who === "drums") for (const [hit, how] of Object.entries(what ?? {})) voice.played.push(...struck(hit, how, from, mark));
+    const { reel } = voice, mark = { ...(note && typeof note === "object" && MARKS.get(note)), lives: name, ...(ears && { ears }) }, src = sounds.length;
+    if (!reel && (!Array.isArray(note) || !(note[1] > 0))) fail(`who lives yields a note that lasts, and this is ${shown(note)}`);
+    const cut = reel && piece(reel, note, mark.site === undefined ? { ...mark, within: { call } } : mark), [what, beats] = reel ? [note?.from ?? note, cut.len] : note;
+    if (reel) voice.played.push(...cut.events.map((e) => ({ ...e, at: e.at.plus(at) })));
+    else if (voice.who === "drums") for (const [hit, how] of Object.entries(what ?? {})) voice.played.push(...struck(hit, how, from, mark));
     else {
       MARKS.set(note, mark);
       for (const { ...e } of line([note]).events) {
@@ -408,7 +410,7 @@ function live({ names, sites }, text, lives) {
       }
     }
     life.end = at.plus(beats);
-    life.past.push({ from, to: Number(life.end), is: voice.who === "drums" ? what : Array.isArray(what) ? Math.max(...what) : what?.degree ?? what, ...(sounds.length > src && { src: { from: src } }) });
+    life.past.push({ from, to: Number(life.end), is: reel || voice.who === "drums" ? what : Array.isArray(what) ? Math.max(...what) : what?.degree ?? what, ...(sounds.length > src && { src: { from: src } }) });
   }
   for (const { life } of due) life.waits = false;
   return born;
