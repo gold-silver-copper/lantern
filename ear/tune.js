@@ -1,43 +1,108 @@
-// What somebody sings, note by note: how high his voice is a hundred times a second (what of it comes again after how long), and from that a step of the key for each sixteenth of the song.
-
+// Follow the strongest continuous pitch, then find the line of steps that best fits it.
+import { Fft } from "./fft.js";
 import { SCALES } from "./listen.js";
+import { RATE } from "./file.js";
+import { clamp } from "../players/dsp.js";
 
-const RATE = 48000, DOWN = 4, OWN = RATE / DOWN, HOP = 120, WIDE = 480;
-/** From how low to how high anybody sings (Hz), as so many samples that one turn lasts. */
-const LAGS = [Math.floor(OWN / 1000), Math.ceil(OWN / 80)];
-/** How like itself a voice has to be one turn later, and how loud against where it is loudest, before it is a note. */
-const LIKE = 0.72, LOUD = 0.06;
+const SLOW = 12000, HOP = 240;
+/** Looks a second. */
+const EACH = SLOW / HOP;
+/** The lowest and the highest that anybody leads (midi). */
+const LOWEST = 40, HIGHEST = 91;
+const midi = (hz) => 69 + 12 * Math.log2(hz / 440);
 
-/** `[[beat, beats, step, how loud], ...]`, counted from the first beat of the first whole bar; step 1 is home in octave 4. `voice` is two sides of a tape, `heard` what has been found of the song. */
-export function tuneOf([l, r], { beats, first, bars, key, tuning, words }) {
-  const n = Math.floor(l.length / DOWN), x = new Float32Array(n);
-  for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < DOWN; k++) s += l[i * DOWN + k] + r[i * DOWN + k]; x[i] = s; }
-  const looks = Math.max(0, Math.floor((n - WIDE - LAGS[1]) / HOP)), high = new Float32Array(looks), loud = new Float32Array(looks);
-  let top = 1e-9;
-  for (let t = 0; t < looks; t++) { let e = 0; for (let i = t * HOP; i < t * HOP + WIDE; i += 2) e += x[i] * x[i]; loud[t] = Math.sqrt(e); if (loud[t] > top) top = loud[t]; }
-  const like = new Float32Array(LAGS[1] + 2);
-  for (let t = 0; t < looks; t++) {
-    if (loud[t] < LOUD * top) continue;
-    const a = t * HOP;
-    let most = 0;
-    for (let lag = LAGS[0]; lag <= LAGS[1]; lag++) { let xy = 0, yy = 1e-9; for (let i = a; i < a + WIDE; i += 2) { const y = x[i + lag]; xy += x[i] * y; yy += y * y; } like[lag] = (2 * xy) / (loud[t] ** 2 + yy); if (like[lag] > most) most = like[lag]; }
-    if (most < LIKE) continue;
-    // (After two turns it is as like as after one: the first that is nearly as good is the true one.)
-    for (let lag = LAGS[0] + 1; lag < LAGS[1]; lag++) if (like[lag] > 0.9 * most && like[lag] >= like[lag - 1] && like[lag] >= like[lag + 1]) { const d = (0.5 * (like[lag - 1] - like[lag + 1])) / (like[lag - 1] - 2 * like[lag] + like[lag + 1] || 1); high[t] = 69 + 12 * Math.log2(OWN / (lag + d) / 440) - tuning; break; }
+/** Of what might be meant at each look, the way that leaps least. `silent` is how much must speak for a note. */
+function followed(all, silent) {
+  let was = [0], states = [[]];
+  const back = [];
+  for (const now of all) {
+    const from = [], next = [];
+    // (The first state is silence.)
+    let [b, k] = [was[0], 0];
+    states.forEach((_, j) => { const s = was[j + 1] - 0.35; if (s > b) { b = s; k = j + 1; } });
+    next.push(b + silent); from.push(k);
+    for (const [m, much] of now) {
+      let [b, k] = [was[0] - 0.35, 0];
+      states.forEach((o, j) => { if (o[0] === undefined) return; const s = was[j + 1] - Math.min(0.9, 0.09 * Math.abs(o[0] - m)); if (s > b) { b = s; k = j + 1; } });
+      next.push(b + much); from.push(k);
+    }
+    const top = Math.max(...next);
+    was = next.map((x) => x - top); states = now.length ? now : []; back.push(from);
   }
-  const scale = SCALES[key.mode], step = (midi) => { let best = 0, off = 99; const from = 12 * Math.floor((midi - 60 - key.tonic) / 12); for (let o = -1; o <= 1; o++) scale.forEach((s, k) => { const d = Math.abs(midi - 60 - key.tonic - from - 12 * o - s); if (d < off) { off = d; best = 1 + k + 7 * (from / 12 + o); } }); return best; };
-  const at = (b) => { const k = Math.min(beats.length - 2, Math.max(0, Math.floor(b + first))); return beats[k] + (beats[k + 1] - beats[k]) * (b + first - k); }, out = [];
-  // A look belongs to the note at its centre. A pickup can fall before the first sample.
-  const index = (beat) => Math.max(0, Math.ceil((at(beat) / DOWN - WIDE / 2) / HOP));
-  for (let c = 0; c < 16 * bars; c++) {
-    const a = index(c / 4), z = Math.max(a + 1, index((c + 1) / 4)), own = [...high.subarray(a, z)].filter((m) => m > 0).sort((p, q) => p - q);
-    if (own.length < 0.45 * (z - a)) continue;
-    const d = step(own[own.length >> 1]), much = Math.max(...loud.subarray(a, z)) / top, last = out.at(-1), begins = c % 2 === 0 && (words[2 * first + c / 2] ?? 0) > 0.35;
-    if (last && last[2] === d && Math.abs(last[0] + last[1] - c / 4) < 1e-9 && !begins) { last[1] += 1 / 4; last[3] = Math.max(last[3], much); } else out.push([c / 4, 1 / 4, d, much]);
+  const pitch = new Float32Array(all.length), sure = new Float32Array(all.length);
+  let k = was.indexOf(Math.max(...was));
+  for (let t = all.length - 1; t >= 0; t--) { if (k > 0) { pitch[t] = all[t][k - 1][0]; sure[t] = all[t][k - 1][1]; } k = back[t][k]; }
+  return { pitch, sure };
+}
+
+/** A voice by itself: how far a wave lies from its next (McLeod and Wyvill 2005). */
+function sung([l, r]) {
+  const x = Float32Array.from({ length: Math.floor(l.length / 4) }, (_, i) => { let v = 0; for (let j = 4 * i; j < 4 * i + 4; j++) v += l[j] + r[j]; return v; }), n = 2048, w = 1024, half = w >> 1, fft = new Fft(n), re = new Float64Array(n), im = new Float64Array(n), many = Math.floor(x.length / HOP) + 1, least = Math.floor(SLOW / 1500), most = Math.floor(SLOW / 80);
+  const level = new Float32Array(many), all = new Array(many), sum = [0, 1].map(() => new Float64Array(w + 1));
+  const put = (to, s, t) => { to.fill(0); const at = t * HOP - half; for (let i = Math.max(0, -at), end = Math.min(w, x.length - at); i < end; i++) to[i] = x[at + i]; for (let i = 0; i < w; i++) s[i + 1] = s[i] + to[i] * to[i]; level[t] = Math.sqrt(s[w] / w); };
+  const peaks = (ac, s, t) => {
+    const like = (lag) => { const m = s[w - lag] + s[w] - s[lag]; return m > 1e-9 ? (2 * ac[lag]) / n / m : 0; }, out = [];
+    let [a, b] = [like(least - 1), like(least)], top = 0;
+    for (let lag = least; lag < most; lag++) {
+      const c = like(lag + 1);
+      if (b > 0.35 && b >= a && b > c) { const d = clamp((0.5 * (a - c)) / (a - 2 * b + c - 1e-9), -0.5, 0.5); out.push([midi(SLOW / (lag + d)), b]); top = Math.max(top, b); }
+      a = b; b = c;
+    }
+    // (Twice as long a wave is as like: the shortest that is nearly as good is meant.)
+    return out.filter(([m, b]) => b > top - 0.25 && m >= LOWEST && m <= HIGHEST).map(([m, b]) => [m, b - 0.0035 * (HIGHEST - m)]).sort((p, q) => q[1] - p[1]).slice(0, 5);
+  };
+  for (let t = 0; t < many; t += 2) {
+    put(re, sum[0], t); if (t + 1 < many) put(im, sum[1], t + 1); else im.fill(0);
+    fft.run(re, im);
+    // What each is like, moved against itself: both at once, for both are even.
+    const p = new Float64Array(n / 2 + 1), q = new Float64Array(n / 2 + 1);
+    for (let k = 0; k <= n / 2; k++) { const j = (n - k) & (n - 1); p[k] = ((re[k] + re[j]) ** 2 + (im[k] - im[j]) ** 2) / 4; q[k] = ((im[k] + im[j]) ** 2 + (re[j] - re[k]) ** 2) / 4; }
+    for (let k = 0; k <= n / 2; k++) { re[k] = p[k]; im[k] = q[k]; if (k && k < n / 2) { re[n - k] = p[k]; im[n - k] = q[k]; } }
+    fft.run(re, im);
+    all[t] = peaks(re, sum[0], t); if (t + 1 < many) all[t + 1] = peaks(im, sum[1], t + 1);
   }
-  // (One that is there for a sixteenth only, between two others, is a slide from the one to the other.)
-  // (And an ear slips by an octave: nobody sings much more than one over and under where he mostly is.)
-  const all = out.map(([, , d]) => d).sort((p, q) => p - q), middle = all[all.length >> 1] ?? 0;
-  for (const note of out) { while (note[2] > middle + 7) note[2] -= 7; while (note[2] < middle - 7) note[2] += 7; }
-  return out.filter(([a, b], i) => b > 1 / 4 || !(out[i - 1] && Math.abs(out[i - 1][0] + out[i - 1][1] - a) < 1e-9 && out[i + 1] && Math.abs(a + b - out[i + 1][0]) < 1e-9)).map(([a, b, d, m]) => [a, b, d, Math.round(100 * m) / 100]);
+  const loud = level.slice().sort()[Math.floor(many * 0.95)], line = followed(all.map((x, t) => (level[t] > 0.03 * loud ? x : [])), 0.62);
+  return { ...line, level, loud };
+}
+
+/** Notes as [beat, length, step, loudness], counted from the first whole bar. */
+export function tuneOf(voice, { beats, first, bars, key, tuning, words }) {
+  const { pitch, sure, level, loud } = sung(voice), scale = SCALES[key.mode];
+  const steps = [0], notes = [0];
+  for (let d = -21; d < 21; d++) {
+    const note = 60 + key.tonic + 12 * Math.floor(d / 7) + scale[(d + 21) % 7];
+    if (note >= LOWEST - 1 && note <= HIGHEST + 1) { steps.push(d + 1); notes.push(note + tuning); }
+  }
+  const look = (c) => {
+    const b = c / 4 + first, i = Math.min(Math.floor(b), beats.length - 2);
+    return clamp(Math.round((beats[i] + (beats[i + 1] - beats[i]) * (b - i)) * EACH / RATE), 0, pitch.length);
+  };
+  const back = [], levels = [];
+  let was = new Float32Array(notes.length);
+  for (let c = 0; c < bars * 16; c++) {
+    const a = look(c), b = look(c + 1), now = new Float32Array(notes.length), from = new Uint8Array(notes.length);
+    let high = 0;
+    for (let t = a; t < b; t++) {
+      high = Math.max(high, level[t]);
+      if (!pitch[t]) { now[0] += 0.9; continue; }
+      for (let j = 1; j < notes.length; j++) now[j] += Math.min(1, sure[t] + 0.1) * Math.max(0, 1 - 0.7 * Math.abs(pitch[t] - notes[j]) ** 1.5);
+    }
+    const top = was.indexOf(Math.max(...was));
+    for (let j = 0; j < notes.length; j++) {
+      const stays = was[j] >= was[top] - 0.36;
+      from[j] = stays ? j : top;
+      now[j] = now[j] / Math.max(1, b - a) + (j ? 0 : 0.02) + (stays ? was[j] : was[top] - 0.36);
+    }
+    back.push(from); levels.push(Math.min(1, high / (loud || 1))); was = now;
+  }
+  const path = new Uint8Array(back.length), out = [];
+  let j = was.indexOf(Math.max(...was));
+  for (let i = path.length - 1; i >= 0; i--) { path[i] = j; j = back[i][j]; }
+  for (let c = 0; c < path.length; c++) if (path[c]) {
+    const last = out.at(-1), d = steps[path[c]], much = Math.round(100 * levels[c]) / 100;
+    if (last && last[2] === d && last[0] + last[1] === c / 4 && !(c % 2 === 0 && words[2 * first + c / 2] > 0.35)) {
+      last[1] += 0.25; last[3] = Math.max(last[3], much);
+    } else out.push([c / 4, 0.25, d, much]);
+  }
+  return out;
 }

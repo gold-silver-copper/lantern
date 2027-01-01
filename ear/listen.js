@@ -175,7 +175,12 @@ function* beaten(struck, period, from, to) {
   for (let t = 0; t < n; t++) {
     const p = period[t], a = Math.max(0, Math.round(t - 2 * p)), b = Math.round(t - p / 2);
     let [top, who] = [0, -1];
-    for (let i = a; i <= b; i++) { const x = best[i] - 100 * Math.log((t - i) / p) ** 2; if (x > top) { top = x; who = i; } }
+    // A return to tempo may land between two soft beats. Their offbeat can still be quite clear.
+    for (let i = a; i <= b; i++) {
+      const mid = (t + i) >> 1, half = Math.max(struck[mid], 0.8 * (struck[mid - 1] ?? 0), 0.8 * (struck[mid + 1] ?? 0));
+      const x = best[i] + 0.42 * half - 115 * Math.log((t - i) / p) ** 2;
+      if (x > top) { top = x; who = i; }
+    }
     best[t] = top + struck[t] + 0.5 * ((struck[t - 1] ?? 0) + (struck[t + 1] ?? 0)); back[t] = who;
     if (t % 2000 === 0) yield from + ((to - from) * t) / n;
   }
@@ -257,8 +262,10 @@ function loopOf(frames, grid) {
 // ---- Its notes ----
 
 /** The scales a track may be in, and how gladly one believes it of each: what is rare has to be plain to hear. */
-export const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10] };
-const BELIEVED = { major: 0, minor: 0, harmonic: -0.03, dorian: -0.04, phrygian: -0.04 };
+export const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], harmonic: [0, 2, 3, 5, 7, 8, 11], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], mixolydian: [0, 2, 4, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11] };
+const BELIEVED = { major: 0, minor: 0, harmonic: -0.03, dorian: -0.04, phrygian: -0.04, mixolydian: -0.04, lydian: -0.04 };
+// Krumhansl's profiles vote for home and the third; the notes of the song decide its mode.
+const PROFILE = { major: [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], minor: [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17] };
 /** How much of each note there is in a scale: its home, its fifth and its third before the others, and of what is not in it still a little. */
 const weightsOf = (scale) => Array.from({ length: 12 }, (_, i) => (i === 0 ? 6.3 : i === 7 ? 5 : i === scale[2] ? 4.6 : scale.includes(i) ? 3.4 : 2));
 export function like(a, b) {
@@ -319,7 +326,8 @@ function keyOf(chroma, bass) {
   let best = { tonic: 9, mode: "minor", sure: -1 };
   // (Two keys may have the same notes: which of them is home, a bass says.)
   for (const [mode, scale] of Object.entries(SCALES)) for (let k = 0; k < 12; k++) {
-    const at = (p) => p.map((_, i) => p[(i - k + 12) % 12]), sure = like(own, off(at(weightsOf(scale)))) + 0.3 * like(low, at(feet)) + BELIEVED[mode];
+    const at = (p) => p.map((_, i) => p[(i - k + 12) % 12]), home = at(scale[2] === 3 ? PROFILE.minor : PROFILE.major);
+    const sure = 0.55 * like(own, off(at(weightsOf(scale)))) + 0.45 * like(own, off(home)) + 0.4 * like(low, at(feet)) + 0.55 * BELIEVED[mode];
     if (sure > best.sure) best = { tonic: k, mode, sure };
   }
   return best;
@@ -369,7 +377,7 @@ function barsOf(seen, chroma, beats) {
   };
   const about = (all, meter, first) => { let [on, n, off, m] = [0, 0, 0, 0]; all.forEach((x, b) => { if ((b - first + meter) % meter === 0) { on += x; n++; } else { off += x; m++; } }); return on / Math.max(1, n) - off / Math.max(1, m); };
   // (Its parts say which beat is the first, but not how many there are: of three beats each has more of them by chance than of four.)
-  const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0)), whole = all.map((x, i) => x + PARTS * parts(meter, i)), first = whole.indexOf(Math.max(...whole)); return { meter, first, much: Math.max(...all) }; };
+  const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0)), whole = all.map((x, i) => x + PARTS * parts(meter, i) + (i === 0 && Math.abs(beats[0]) < 0.15 * (beats[1] - beats[0]) ? 1.25 : 0)), first = whole.indexOf(Math.max(...whole)); return { meter, first, much: Math.max(...all) }; };
   const four = best(4), three = best(3);
   return many > 24 && three.much > 0.35 && three.much > 1.5 * four.much ? three : four;
 }

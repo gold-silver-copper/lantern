@@ -71,4 +71,4 @@ export async function compare(folder, name, previous) {
     report(name, which, truth, h.bpm * meter / 4, meter, bars, h.key, h.somebody, tune);
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) for (const name of process.argv.slice(2)) await compare("../scores", name, true);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) for (const name of process.argv.slice(2)) await compare("../scores", name, !process.env.NOW);

@@ -64,7 +64,7 @@ export function prepared({ l, r = l }, parts = null, tell = () => {}) {
   const nobody = told && !sings(clean, told), guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
   const pieces = told && nobody ? { voice: { l: guess.voice.l.map((x) => x / told.grain), r: guess.voice.r.map((x) => x / told.grain) }, drums: told.drums, grain: told.grain } : told ?? guess;
   const tape = taped(clean, pieces), heard = listened(tape, grid, (x) => tell(0.65 + 0.25 * x));
-  if (nobody) heard.somebody = Math.min(heard.somebody, 0.3);
+  if (nobody) heard.somebody = 0;
   const tune = heard.somebody > 0.35 ? tuneOf(tape.v, heard) : [];
   tell(1);
   return { heard, tape: { ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gains: heard.gains, hits: heard.hits }, who: guestOf(heard, tune) };
