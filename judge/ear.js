@@ -198,14 +198,16 @@ export function blows({ l, r }, each) {
  */
 export function holes(each, lufs, bar) {
   const slow = each.map((_, i) => 10 * Math.log10(mean(each.slice(i, i + 40).map((x) => 10 ** (x / 10))))), top = at(slow, 0.9); let [worst, breaths] = [0, 0];
-  for (let i = 10; i < each.length - 30; i++) {
+  // (It is over where it is heard for the last time: what runs out behind that is no hole.)
+  const over = each.findLastIndex((x) => x >= lufs - 35) + 1;
+  for (let i = 10; i < over; i++) {
     if (each[i] >= lufs - 35) continue;
-    let to = i; while (to < each.length - 30 && each[to] < lufs - 35) to++;
+    let to = i; while (to < over && each[to] < lufs - 35) to++;
     const blow = (to - i) / 10 + 0.3 <= bar + 0.15 && slow.slice(to - 1, Math.max(to + 3, i + Math.ceil(10 * bar) + 1)).some((x) => x > top - 3);
     if (blow) breaths++; else worst = Math.max(worst, to - i);
     i = to;
   }
-  return { hole: worst / 10, breaths };
+  return { hole: worst / 10, breaths, tail: (each.length - over) / 10 };
 }
 /** How unlike two records are: by what begins when, and by what is heard, moment by moment. 0 the same, 1 nothing in common. */
 export function unlike(a, b) {

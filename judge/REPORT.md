@@ -7,7 +7,7 @@ There is no sum here and no winner. All of this was measured and none of it was 
 ## Each app, in words
 
 **amenable** (breakcore only)
-- Best: it is heard as breakcore in 15 of 16, it never falls silent, and on `heavy`, `band` and `drift` its new strokes lie clearly on her beat with both seeds. On `pop` more of it is surely hers than in any other app.
+- Best: it is heard as breakcore in 15 of 16, and on `heavy`, `band` and `drift` its new strokes lie clearly on her beat with both seeds. On `pop` more of it is surely hers than in any other app.
 - Worst: on `rap` its two seeds are two different things, 9 % or 51 % surely hers. On `choir` its bass leaves her key more than anybody's (0.82 / 0.63), and its strokes lie steadily beside her beat. One take of `three` has 38 clicks, the other none; `slow` has 10 and none.
 
 **chorus**
@@ -41,7 +41,7 @@ There is no sum here and no winner. All of this was measured and none of it was 
 - **choir.** now and ear are more hers than amenable (0.86 / 0.83 and 0.73 / 0.78 against 0.50 / 0.46), chorus too; guest once equal, once far more (0.50 / 0.90). amenable has the worst bass here and is the most breakcore with seed 1 (0.84); with seed 2 it is level with guest (0.52 and 0.54). The hook is not judged.
 - **heavy.** amenable is the only one clearly on her beat with both seeds (0.77 / 0.51). What is hers is about equal in amenable, ear and now; guest is equal once and lower once. Her voice is much clearer in ear, guest and now than in amenable. amenable's hook is there once more (0.26 / 0.52), ear's both times (0.39 / 0.30). How long her voice goes on is not judged.
 
-In all eight songs amenable never falls silent, and nearly every take of ear, guest, now and producer does, and most of chorus, mostly for 1.6 s. The judge does not know whether that is the breath before a blow or a hole.
+**Corrected.** Here stood that nearly every take of ours falls silent once, mostly for 1.6 s. That was the run-out behind the last note, about 5 s long, of which the judge left out only 3. Measured again from all 416 recordings, a silence of a second or more in the music itself, with no blow within a bar, is in no breakcore take of amenable, chorus, ear or now, in 2 of 16 of guest (both `drift`, 1.5 and 1.3 s) and in 2 of 16 of producer (both `rap`, 1.3 and 1.4 s; that song pauses for a second itself). Over all five genres it is in 6 of 80 takes of chorus, 0 of ear, 11 of guest (7 of them `drift`), 11 of now (all witch-house) and 4 of producer. Those of guest on `drift` lie in the midst of the song, before it comes back loud: a breath held a little longer than a bar. The tables "longest silence" below are from before this, and are not to be read.
 
 ## The other four genres, among our five
 
@@ -62,6 +62,21 @@ Read from the apps' own notes, against the true pace (half or double counts as r
 
 **Corrected.** Here stood that guest and producer misheard `three`, which goes 86 (172) in three, because both name 114.7. That is exactly 86 × 4/3: a bar of hers laid over four beats of theirs. Measured on the song itself guest heard 86 in three, its bars within 5 to 7 ms. producer has the same listener, so it is most likely the same there. What reads low "on her beat" for the two on `three` is this cross rhythm, and no miss.
 - amenable's notes do not name the pace it heard.
+
+## guest and amenable, judged again
+
+Run 53217338210 on `a7bae03`, the same commits and seeds, with the measures mended (README.md says how). In all 112 takes every old measure reads as it did. What the mended ones say, seed 1 / seed 2:
+
+| breakcore, on her beat* | pop | rap | three | band | drift | slow | choir | heavy |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| amenable, as before | 0.28 / 0.27 | 0.34 / 0.28 | 0.01 / -0.06 | 0.49 / 0.50 | 0.66 / 0.42 | 0.30 / 0.33 | -0.11 / -0.14 | 0.77 / 0.51 |
+| guest, before | 0.52 / 0.27 | 0.98 / 0.14 | -0.31 / -0.29 | 0.47 / 0.47 | 0.08 / -0.03 | 0.30 / -0.22 | -0.12 / 0.02 | 0.34 / 0.25 |
+| guest, now | 0.52 / 0.27 | 1.06 / 0.74 | 0.92 / 0.79 | 0.47 / 0.47 | 0.10 / -0.03 | 0.69 / 0.91 | -0.41 / -0.33 | 0.48 / 0.19 |
+
+- guest was wronged on `three`, where it plays four against three, and on `rap` and `slow`, where it goes in double time. It misses the beat of `drift`, which amenable follows.
+- amenable does not state how its beat goes to hers: a low number of it may still be a cross rhythm or double time.
+- On `choir` both lie steadily beside her written beat. Most likely soft voices are heard later than they are written; it is not to be held against either.
+- Heard as its genre, of 16: amenable breakcore 16 (15 before); guest breakcore 16 (12), witch-house 16 (16), dubstep 15 (16), black metal 16 (14). Trap is not judged: our own trap songs with a guest over them are told right in 65 % only.
 
 ## What fell over
 
