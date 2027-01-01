@@ -81,7 +81,7 @@ const CELLAR = { title: "two chords and a cellar", code: KARL[0].text, commits: 
 
 /**
  * A moon that is itself and its own mirror image, over and over (`face`), and a tarn that lives: it hears the moon and plays it upside down about the waterline. What it has seen it keeps.
- * So when the moon is reverted it still reflects. `water` is where the waterline lies.
+ * So when the moon is reverted it still reflects; and water that has never seen one is silent. `water` is where the waterline lies.
  */
 const night = (bars, why, { heat = 1, bpm = 190, key = "bb minor", moon = 2, over = 0, water = 5, tarn = null, shore = true, her = null, cry = false, beat = "blast", soft = null, hush = 0, drop = false } = {}) => {
   const level = soft === null ? "" : `.level(${soft})`, rows = [`// revert the moon
@@ -100,9 +100,9 @@ const face = n => n < 1
   for (let i = 0;; i++) {
     const is = moon?.at() ?? null
     if (is !== null) seen.push(is)
-    const now = is ?? seen[i % seen.length]
+    const now = is ?? seen[i % seen.length] ?? null
     yield show(is === null ? "remembers" : "sees",
-      [2 * water - now, 1/2])
+      [now === null ? rest : 2 * water - now, 1/2])
   }
 }`);
   rows.push(moon === null ? "const moon = null" : `const moon = guitar("black", { pan: -0.75 })
