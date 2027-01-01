@@ -8,7 +8,7 @@ import { WIDE, dec, num, some, weighed, wrapped } from "./deal.js";
 import { endless } from "./endless.js";
 import { Held, grounded, raised, seated, unfit } from "./held.js";
 import { bars as barsOf, lived } from "./pair.js";
-import { PACTS, pact } from "./breakcore-pacts.js";
+import { FAMILIES, PACTS, pact } from "./breakcore-pacts.js";
 import { THREADS } from "./breakcore-threads.js";
 import { motif } from "./tune.js";
 
@@ -130,10 +130,10 @@ function written(rand, cards) {
   for (const k of [...has, "half"]) { const free = KNIVES[k].names.filter((x) => !s.names.has(x)); names[k] = rand.pick(free.length ? free : [`${k}s`]); s.names.add(names[k]); }
   s.brk = { name: s.name("drums"), b, p: parts(b), knives: has, names, cut: straight(parts(b)), filter: null, is: "gone", bars: null };
   // (Where two breaks are at each other there is no room for a third who listens.)
-  const crowded = cards.pact === "steal";
+  const kind = rand.pick(FAMILIES[cards.family]), crowded = kind === "steal" || cards.family === "machines";
   s.styles = basses(rand, meter, !crowded);
   const her = s.name("lead"); s.leads = her;
-  s.pact = pact(rand.fork("pact"), cards.pact, { her, many: s.brk.p.many, snares: s.brk.p.snares, name: one });
+  s.pact = pact(rand.fork("pact"), kind, { her, many: s.brk.p.many, snares: s.brk.p.snares, name: one });
   for (const x of s.styles) { if (s.names.has(x.name)) { const other = `${x.name}s`; x.code = x.code?.replaceAll(x.name, other); x.name = other; } s.names.add(x.name); }
   const { p } = s.brk, plain = (filter) => { s.brk.bars = null; setCut(s, straight(p), filter); }, dull = () => dec(rand.int(30, 38) / 100);
   const slowed = (from) => Array.from({ length: p.many / 2 }, (_, i) => ({ knife: "half", args: [from + i] }));
@@ -307,10 +307,10 @@ function judged(s) {
 export default endless({
   genre: "breakcore", write: written, judge: judged, prove: proved,
   packs: {
-    thread: THREADS, pact: Object.keys(PACTS), lead: LEADS, second: SECONDS, pad: PADS, kit: KITS, mode: MODES, pace: [172, 188, 166, 200, 178, 194, 160, 184, 206, 174], metre: [4, 4, 4, 3, 4, 4, 4, 4, 5, 4, 4],
+    thread: THREADS, family: Object.keys(FAMILIES), lead: LEADS, second: SECONDS, pad: PADS, kit: KITS, mode: MODES, pace: [172, 188, 166, 200, 178, 194, 160, 184, 206, 174], metre: [4, 4, 4, 3, 4, 4, 4, 4, 5, 4, 4],
     kind: ["open", "gaps", "figure", "open", "over", "folds", "open"], open: OPENS, rise: RISES, fall: FALLS, ends: ENDS, blows: [2, 3, 2, 3, 4, 2, 3, 2], span: SPANS,
   },
-  counts: { lead: 4, pact: 3, open: 2, mode: 1, kit: 1.5, second: 1.5, kind: 1, metre: 0.5, fall: 0.5, rise: 0.5, ends: 0.5, span: 1, pace: 0.5 },
+  counts: { lead: 4, family: 3, open: 2, mode: 1, kit: 1.5, second: 1.5, kind: 1, metre: 0.5, fall: 0.5, rise: 0.5, ends: 0.5, span: 1, pace: 0.5 },
   // (A form that comes to no length gives way first, and then who plays it.)
   redraw: [[10, ["open", "rise", "fall", "ends", "blows", "span"]], [30, ["lead", "second", "kind"]]],
 });
