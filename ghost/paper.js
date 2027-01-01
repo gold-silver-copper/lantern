@@ -10,7 +10,7 @@ const CLOSES = 0.35, GREEN = 2.2;
 /** How much larger a row stands while it is worked on, and the seconds it takes to. */
 const LARGE = 0.42, GROWS = 0.16;
 /** Letters a row has at most. */
-const WIDE = 54;
+const WIDE = 54, TAU = 2 * Math.PI;
 
 export class Paper {
   /** What somebody types: `{ text, top, left, slip }`, or nothing. */
@@ -51,7 +51,7 @@ export class Paper {
   }
 
   /** What the song says of the places in its texts. */
-  lights(light) { try { this.light = JSON.parse(light); } catch { this.light = null; } this.slots = new Map(); }
+  lights(light) { try { this.light = JSON.parse(light); } catch { this.light = null; } this.slots = new Map(); this.kept = new Map(); }
   /** What a sound lights in the text of commit `k`: `{ l, c, v }`, where it is written, who asked for it and with what. */
   mark(k, slot) {
     if (!this.light) return null;
@@ -154,18 +154,29 @@ export class Paper {
       }
     }
 
+    // ---- A function that calls itself, behind all of it: each depth a band of the page, each call a piece of that, and which are at work ----
+    let bar = 0;
+    if (score) { while (bar + 2 < score.at.length && score.at[bar + 1] <= frame) bar++; bar += clamp((frame - score.at[bar]) / Math.max(1, score.at[bar + 1] - score.at[bar])); }
+    const round = (a, n) => (((bar - a) / n) % 1 + 1) % 1;
+    for (const t of score ? this.light?.trees ?? [] : []) {
+      if (t.k !== k) continue;
+      const x = round(t.a, t.n), high = height / t.y.length, all = width - gutter, top = this.top - edge;
+      g.fillStyle = c.tune;
+      t.y.forEach((row, i) => { for (const [x0, x1] of row) { const W = (x1 - x0) * all; g.globalAlpha = x >= x0 && x < x1 ? 0.2 : x >= x1 ? 0.07 : 0.03; g.fillRect(gutter + x0 * all, top + i * high, W > 3 ? W - 2 : W * 0.7, high - 2); } });
+      g.globalAlpha = 1;
+    }
+
     // ---- What sounds ----
     const marks = new Map(), here = this.places[k], says = new Map();
     /** A small number over a word: what it is just now; of two the later. */
     const tells = (at, text, a, age) => { const id = at[0]; if (!says.has(id) || says.get(id).age > age) says.set(id, { at, text, a, age }); };
     const upon = (at, f) => { for (const w of here.pieces(...at)) { const d = byRow.get(w.row); if (d && d.high >= 0.9 && seenY(d)) f(gutter + w.col * d.wide, d.y * step + d.high * step * 0.1, w.n * d.wide, d.high * step * 0.8, d, w); } };
-    let bar = 0;
-    if (score) { while (bar + 2 < score.at.length && score.at[bar + 1] <= frame) bar++; bar += clamp((frame - score.at[bar]) / Math.max(1, score.at[bar + 1] - score.at[bar])); }
     if (this.warm?.k !== k) this.warm = { k, rows: {} };
     for (const r in this.warm.rows) this.warm.rows[r] *= Math.exp(-dt / 1.5);
     for (const x of lit) {
       const m = this.mark(k, x.a);
       if (!m) continue;
+      if (m.w) { const id = `${k}/${m.w[0]}`, was = this.kept?.get(id); if (!was || x.f >= was.f || was.f > frame) this.kept?.set(id, { f: x.f, k, w: m.w }); }
       const stroke = !!x.what, a = stroke ? Math.max(0, 1 - x.age / 9000) : (x.over ? 1 - x.over / 12000 : 1) ** 2;
       if (a <= 0) continue;
       for (const at of [m.l[0], ...m.c]) if (at) for (const w of here.pieces(...at)) this.warm.rows[w.row] = Math.min(1, (this.warm.rows[w.row] ?? 0) + dt * 2);
@@ -239,6 +250,35 @@ export class Paper {
     });
     g.textAlign = "left"; g.globalAlpha = 1;
 
+    // ---- What is kept in sight beside its row ----
+    const beside = (p, text, hot = -1) => {
+      const w = here.pieces(...p).at(-1), first = here.pieces(...p)[0], d = (p[2] ? byRow.get(first?.row) : w && byRow.get(w.row));
+      if (!d || d.high < 0.9 || !seenY(d)) return;
+      const x = gutter + (d.text.length + 2) * d.wide, mid = (d.y + d.high / 2) * step + d.size * 0.04;
+      g.fillStyle = c.dim; g.globalAlpha = 0.16; g.fillRect(x - d.wide * 0.35, d.y * step + step * 0.1, (text.length + 0.7) * d.wide, step * 0.8);
+      g.font = font(d, true); g.globalAlpha = 0.92; g.fillStyle = c.ink; g.fillText(text, x, mid);
+      if (hot >= 0 && hot < text.length) { g.globalAlpha = 1; g.fillStyle = c.tune; g.fillRect(x + hot * d.wide, d.y * step + step * 0.1, d.wide, step * 0.8); g.fillStyle = c.paper; g.fillText(text[hot], x + hot * d.wide, mid); }
+      g.globalAlpha = 1;
+    };
+    for (const v of score ? this.light?.sights ?? [] : []) if (v.k === k) beside(v.p, ...[v.v[clamp(Math.floor((bar - v.a) * v.s), 0, v.v.length - 1)]].flat());
+    for (const { k: own, w: [a, b, text] } of this.kept?.values() ?? []) if (own === k) beside([a, b, true], text);
+    // (Who lived and has been born anew says so, for as long as what came is green.)
+    if (since < GREEN) for (const name of this.light?.born?.[k] ?? []) { const d = byRow.get(here.heads[name]); if (d && seenY(d)) { g.font = font(d, true); g.fillStyle = c.come; g.globalAlpha = 1 - since / GREEN; g.fillText("anew", gutter + (d.text.length + 2) * d.wide, (d.y + d.high / 2) * step); g.globalAlpha = 1; } }
+
+    // ---- Who keeps a time of his own: a dial, and the hand at 12 where his bar or his round begins ----
+    const R = step * 0.92, hung = new Map();
+    for (const { k: own, v, a, n, w } of score ? this.light?.dials ?? [] : []) {
+      const d = own === k && byRow.get(here.heads[v]), nth = hung.get(v) ?? 0;
+      if (!d || !seenY(d)) continue;
+      hung.set(v, nth + 1);
+      const u = round(a, n), i = Math.max(1, w.findIndex(([t], i) => t >= u || i === w.length - 1)), [t0, x0] = w[i - 1], [t1, x1] = w[i], waits = u < w[0][0], x = waits ? w[0][1] : t1 > t0 ? x0 + (x1 - x0) * clamp((u - t0) / (t1 - t0)) : x1;
+      const turn = TAU * x, X = Math.min(width - 8, gutter + WIDE * wide) - R - nth * 2.3 * R, Y = (d.y + 0.9) * step, near = waits ? 0 : Math.max(0, 1 - (x - Math.floor(x + 1e-6)) * 6), disc = (size, fill, alpha) => { g.globalAlpha = alpha; g.fillStyle = fill; g.beginPath(); g.arc(X, Y, size, 0, TAU); g.fill(); };
+      disc(R * 1.12, c.paper, 0.9); disc(R, c.tune, 0.45 * near);
+      g.globalAlpha = waits ? 0.5 : 1; g.strokeStyle = waits ? c.dim : c.ink; g.lineWidth = Math.max(1, size / 11); g.beginPath(); g.arc(X, Y, R, 0, TAU); g.moveTo(X, Y - R); g.lineTo(X, Y - R * 0.74); g.stroke();
+      g.strokeStyle = waits ? c.dim : c.tune; g.lineWidth = Math.max(2, size / 6); g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.sin(turn) * R * 0.8, Y - Math.cos(turn) * R * 0.8); g.stroke();
+    }
+    g.globalAlpha = 1;
+
     // ---- The voices' waves, behind their names ----
     if (trace && score) {
       const many = trace.scope.length / score.players.length;
@@ -246,7 +286,7 @@ export class Paper {
       for (const [name, row] of Object.entries(this.places[k].heads)) {
         const d = byRow.get(row);
         if (!d || !seenY(d) || !score.players.some((p) => p.replace(/_\d+$/, "") === name)) continue;
-        const x0 = gutter + (d.text.length + 2) * wide, x1 = Math.min(width - 12, gutter + WIDE * wide), ps = score.players.map((p, i) => (p.replace(/_\d+$/, "") === name ? i : -1)).filter((i) => i >= 0), n = Math.min(many, Math.floor((x1 - x0) / 1.5));
+        const x0 = gutter + (d.text.length + 2) * wide, x1 = Math.min(width - 12, gutter + WIDE * wide) - (hung.get(name) ?? 0) * 2.4 * R, ps = score.players.map((p, i) => (p.replace(/_\d+$/, "") === name ? i : -1)).filter((i) => i >= 0), n = Math.min(many, Math.floor((x1 - x0) / 1.5));
         if (n < 24) continue;
         let most = 0; const ys = new Float32Array(n);
         for (let i = 0; i < n; i++) { for (const p of ps) ys[i] += trace.scope[p * many + i]; most = Math.max(most, Math.abs(ys[i])); }

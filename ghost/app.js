@@ -7,7 +7,9 @@ import { FACE, Paper } from "./paper.js";
 import { pack, unpack } from "./link.js";
 import { HOLD, held, received, resumed, touched, which, written } from "./timeline.js";
 
-const GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore"], path = (genre) => `songs/${genre}.js`;
+const GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore", "technical"], path = (genre) => `songs/${genre}.js`;
+/** What is there by its address only. */
+const HIDDEN = ["etude"];
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const paper = new Paper($("code"));
 /** What the page is at: the genre, the number, its commits, and the score once there is one. */
@@ -18,7 +20,7 @@ const host = new Host((m) => {
   if (m.playing) playing(m.playing);
   else if (m.fault !== undefined) fault(m.fault, m.line);
   else if (m.ended) { if (hand) again(); else next(); }
-}, GENRES.map(path));
+}, [...GENRES, ...HIDDEN].map(path));
 
 /** Watched without a sound (`?mute=SECONDS`): the frame goes by the clock, from so many seconds in. */
 const mute = new URLSearchParams(location.search).get("mute"), clock = { from: 0, still: null };
@@ -71,15 +73,15 @@ const next = () => go(at.genre, at.after ?? 1, { on: true });
 let turn = 0;
 async function go(genre, n, { keep = false, sent = null, on = false } = {}) {
   const mine = ++turn;
-  let title, commits, after, song;
-  try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits } = song.story(`${genre}/${n}`)); hears(genre, n); after = song.fresh?.(heard[genre], Math.random) ?? song.next(n); } catch (e) { $("why").textContent = e.message; return; }
+  let title, commits, after, song, own;
+  try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); after = song.fresh?.(heard[genre], Math.random) ?? song.next(n); } catch (e) { $("why").textContent = e.message; return; }
   // `6.xY…`: what somebody has written at the ghost's sixth commit.
   const [k, said] = sent?.split(".") ?? [], theirs = said && commits[k] && !commits[k].unfinished ? await unpack(commits[k].text, said) : null;
   if (mine !== turn) return;
   if (hand) leave();
   Object.assign(at, { genre, n, after, song, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
   if (theirs) { commits = received(commits, Number(k), { ...theirs, hash: hashed(theirs.text, 0) }); Object.assign(at, { commits, sent, first: Number(k), starts: about(commits) }); }
-  const look = LOOKS[genre.replace("-", " ")];
+  const look = LOOKS[own ?? genre.replace("-", " ")];
   root.style.setProperty("--weight", look.weight); root.style.setProperty("--loud", look.loud);
   paper.open(commits, look); paper.rests = null; paper.eye = undefined;
   $("title").textContent = title; document.title = `${title} · Muzyka`;
@@ -240,7 +242,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "e") { e.preventDefault(); enter(); }
   else if (e.key === "Escape") release();
 });
-const address = () => { const [, genre, n, sent] = /^#([a-z-]+)(?:\/(\d+))?(?:\/(\d+\.[\w-]+))?/.exec(location.hash) ?? []; return [GENRES.includes(genre) ? genre : "trap", Number(n) || 1, sent ?? null]; };
+const address = () => { const [, genre, n, sent] = /^#([a-z-]+)(?:\/(\d+))?(?:\/(\d+\.[\w-]+))?/.exec(location.hash) ?? []; return [[...GENRES, ...HIDDEN].includes(genre) ? genre : "trap", Number(n) || 1, sent ?? null]; };
 addEventListener("hashchange", () => { const [genre, n, sent] = address(); if (genre !== at.genre || n !== at.n || sent !== at.sent) go(genre, n, { keep: true, sent }); });
 new ResizeObserver(() => paper.fit()).observe($("code"));
 

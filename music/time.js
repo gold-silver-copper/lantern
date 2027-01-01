@@ -29,7 +29,7 @@ export class Q {
 
 export const ZERO = new Q(0);
 
-const COARSEST = 1920;
+const COARSEST = 16384;
 
 /** A time from a `Q`, a number (`1/3` is a third exactly) or text ("3/4"). */
 export function q(x) {
