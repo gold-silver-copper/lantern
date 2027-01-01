@@ -5,9 +5,12 @@
 // It is written for `her` (the name of who leads), a tape of two bars with `many` eighths each, and `snare`, the first eighth on which one lies.
 
 /** So many times as often as she has leapt far; a piece that is left alone is the one that belongs there. */
+import { STEAL } from "./breakcore-steal.js";
+
 const own = (many) => `i + ${many}*(now.bar % 2)`;
 
 export const PACTS = {
+  ...STEAL,
   // A wrong bit stays: where she leaps an eighth is hurt, and only another leap mends it.
   scar: {
     letter: ["leap", "bruise", "jolt"], values: [3, 2, 4],
@@ -69,10 +72,11 @@ export function pact(rand, kind, { her, many, snares, name }) {
   const own = PACTS[kind], letter = name(own.letter), cuts = name(["cuts", "blade", "spin", "hand", "knife"]), order = rand.shuffle(own.values), snare = snares[0], row = Array.from({ length: many }, (_, i) => i);
   // (Where it begins he has some bars of work before him: a few pairs in the wrong order, and the snares where they belong.)
   for (let k = rand.int(3, 6); k > 0; k--) { const i = rand.int(0, many - 2); [row[i], row[i + 1]] = [row[i + 1], row[i]]; }
+  const more = own.prep?.(rand, name) ?? {};
   let at = 0;
   return {
     kind, letter, get value() { return order[at]; },
     turn() { if (order.length < 2) return false; at = (at + 1) % order.length; return true; },
-    cut: { uses: [], lives: () => `const ${letter} = ${order[at]}\n${own.code({ her, many, snare, letter, cuts, row })}`, code: () => `${cuts}()` },
+    cut: { uses: [], lives: () => `const ${letter} = ${order[at]}\n${own.code({ her, many, snare, letter, cuts, row, ...more })}`, code: () => `${cuts}()` },
   };
 }
