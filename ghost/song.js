@@ -86,7 +86,7 @@ export function genre(kind, programs, { master = {}, house = {}, endless = null 
 }
 
 /** The texts of a song run one after another in their one world: what each has come to, who has lived (`lives`), and how many beats it all was. */
-function gone(commits) {
+export function gone(commits) {
   const sounds = begin(), all = [], lives = new Map();
   let time = 0, bar = 0, beats = null, anew = null;
   for (const [k, c] of commits.entries()) {
