@@ -38,8 +38,9 @@ function whose({ l, r, score, balance }) {
 async function phase(genre, each, bpm, key) {
   const { default: own } = await import(`../songs/${genre}.js`), made = write(() => told(genre, { title: "x", guest: who, commits: [{ bars: 8, bar: 0, why: "x", text: `const bpm = ${bpm}\nconst key = "${key}"\nconst all = song.all.play(song.hook(0, 8))` }] }, desked(own.usual)), "x/1"), s = plain(made, perform(made)), r = new Renderer(...staged(s, tape)), len = s.sounding, l = new Float32Array(len), x = new Float32Array(len); r.fill(l, x);
   const step = 96, e = new Float32Array(Math.floor(len / step)); let low = 0; for (let t = 0; t < e.length; t++) { let a = 0; for (let i = t * step; i < (t + 1) * step; i++) { const y = l[i] + x[i], h = y - low; low = y; a += h * h; } e[t] = Math.log1p(1e4 * a); }
-  const eighth = (30 * RATE) / bpm / step, sums = new Float64Array(40), many = new Float64Array(40); for (let t = 2; t < e.length; t++) { const k = Math.floor(40 * ((t / eighth) % 1)); sums[k] += Math.max(0, e[t] - Math.max(e[t - 1], e[t - 2])); many[k]++; }
-  const mean = sums.map((x, k) => x / Math.max(1, many[k])), top = mean.indexOf(Math.max(...mean)), all = mean.reduce((a, b) => a + b) / 40; return `most begins ${f(((top > 20 ? top - 40 : top) / 40) * (30000 / bpm), 0)} ms from our eighths, ${f(mean[top] / all, 1)} times as much as elsewhere`;
+  // (By the eighths of the song itself: a band that goes across it has others.)
+  const eighth = (30 * RATE * each) / bpm / step, sums = new Float64Array(40), many = new Float64Array(40); for (let t = 2; t < e.length; t++) { const k = Math.floor(40 * ((t / eighth) % 1)); sums[k] += Math.max(0, e[t] - Math.max(e[t - 1], e[t - 2])); many[k]++; }
+  const mean = sums.map((x, k) => x / Math.max(1, many[k])), top = mean.indexOf(Math.max(...mean)), all = mean.reduce((a, b) => a + b) / 40; return `most begins ${f(((top > 20 ? top - 40 : top) / 40) * ((30000 * each) / bpm), 0)} ms from its eighths, ${f(mean[top] / all, 1)} times as much as elsewhere`;
 }
 // ---- What becomes of it ----
 const song_ = looks(song), lay = new Map();

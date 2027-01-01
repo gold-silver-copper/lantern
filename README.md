@@ -18,15 +18,15 @@ the arrows go from commit to commit, `n` is another song, and the browser's way 
 ## Your own song
 
 Drop an MP3 or a WAV on the page, or press `o`: it is taken apart, listened to, and remixed in the genre you are in. `next` is another remix of it, another genre takes it along, `s`
-saves a WAV. It never leaves your device. The remix is a program like any other, and she who was dropped is a player in it:
+saves a WAV. It never leaves your device. The remix is a program like any other, and who leads in your song is a player in it:
 
-    const part = song.hook(0, 4)                 // four bars of her hook
-    const her = song.voice.play(part)
-    const him = sub808().play(knows())           // who lives hears her: her.at(), her.speaks(), her.tune
+    const part = song.hook(0, 4)                 // four bars of the hook
+    const lead = song.voice.play(part)
+    const him = sub808().play(knows())           // who lives hears it: lead.at(), lead.speaks()
 
-`song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `aloud` (where she sings most), `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are her chords and `song.words(part)`
-the eighths on which she begins a word. At a tempo of her own, times `2 ** (semitones / 12)`, the tape runs as it was sung, only faster, and her key goes along.
-What takes her voice from the band is a net of 23 MB (`models/`, SCNet by Tong and others, MIT, in ONNX Runtime Web, `vendor/ort`, MIT), fetched when the first song is dropped; who does not want to wait has it guessed at.
+`song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `aloud` (where there is most singing), `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are its chords and `song.words(part)`
+the eighths on which a word begins. At a tempo of its own, times `2 ** (semitones / 12)`, the tape runs as it was played, only faster, and its key goes along.
+What takes the voice from the band is a net of 23 MB (`models/`, SCNet by Tong and others, MIT, in ONNX Runtime Web, `vendor/ort`, MIT), fetched when the first song is dropped; who does not want to wait has it guessed at.
 
 ## A song
 

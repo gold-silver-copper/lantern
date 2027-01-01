@@ -206,7 +206,7 @@ try {
     }
     const a = await state(), blow = await f.run(() => { const k = globalThis.ghost.at.commits.findIndex((c) => c.drop); document.querySelectorAll("#log button")[k].click(); return k; }), b = await until((s) => s.now > a.now && s.k === blow && s.frame > 0, 60000);
     await wait(2500); const c = await state(), lit = await f.run(() => { const { at, host } = globalThis.ghost; return at.heard.at(host.frame).map((x) => x.who); });
-    check("one goes to its blow: it sounds, nothing is lost, and she is in it", b && c.peak > 0.05 && c.lost === b.lost && lit.includes("her"), `peak ${c.peak?.toFixed(2)}; ${[...new Set(lit)].join(", ")}; ${(c.cost / 10).toFixed(1)}% of a core`);
+    check("one goes to its blow: it sounds, nothing is lost, and she is in it", b && c.peak > 0.05 && c.lost === b.lost && lit.includes("lead"), `peak ${c.peak?.toFixed(2)}; ${[...new Set(lit)].join(", ")}; ${(c.cost / 10).toFixed(1)}% of a core`);
     await f.picture("out/yours.png", 1280, 800);
     await f.run(() => { globalThis.ghost.enter(); }); const held = await until((s) => s.now > c.now && s.typing, 30000), level = await row("heat");
     await type(level, "const heat = 0.6"); const typed = await until((s) => s.now > held.now && s.log.at(-1).startsWith("you: "), 30000);

@@ -3,7 +3,7 @@
 import { Unfit, kindOf, readMp3 } from "../ear/file.js";
 
 const $ = (id) => document.getElementById(id);
-const DOING = { read: "reading it", apart: "telling her voice and the drums from the band", listen: "listening: her beat, her key, her hook" };
+const DOING = { read: "reading it", apart: "taking it apart: who leads, the drums, the band", listen: "listening: the beat, the key, the hook" };
 /** Seconds of songs that are kept as they were heard: the others are heard again when they are gone to. */
 const KEPT = 900;
 

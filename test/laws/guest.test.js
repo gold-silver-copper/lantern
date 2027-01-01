@@ -22,13 +22,14 @@ test("in every genre, of every song, a remix is a program that runs, fits the pa
     for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const at = `${name}, song ${i + 1}, seed ${seed}`;
       try {
-        const it = made(how), what = written(name, it, seed), wide = what.commits.flatMap((c) => c.text.split("\n")).filter((r) => r.length > WIDE), high = Math.max(...what.commits.map((c) => c.text.split("\n").length));
+        const it = made(how); it.who.tuned = seed % 2 === 0; const what = written(name, it, seed), wide = what.commits.flatMap((c) => c.text.split("\n")).filter((r) => r.length > WIDE), high = Math.max(...what.commits.map((c) => c.text.split("\n").length));
         if (wide.length) wrong.push(`${at}: ${wide[0].length} letters: ${wide[0]}`); if (high > 60) wrong.push(`${at}: ${high} rows`);
         const score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`)), seconds = score.sounding / 48000, { bpm, each, up } = what.about;
         if (!(seconds >= 60 && seconds <= 235)) wrong.push(`${at}: ${seconds.toFixed(0)} s`);
         if (!(bpm >= is.range[0] - 0.01 && bpm <= is.range[1] + 0.01)) wrong.push(`${at}: ${bpm} BPM`);
         const fit = fitted(it.who, bpm, what.about.key); if (fit.each !== each || fit.up !== up) wrong.push(`${at}: the kit has her ${fit.up} up and ${fit.each} beats, and he meant ${up} and ${each}`);
         const hers = score.events.filter((e) => e.tape?.song), blow = score.sections.filter((s) => s.heat >= 0.95); if (!blow.length || blow.some((s) => !hers.some((e) => e.f < s.f + s.n && e.f + e.n > s.f))) wrong.push(`${at}: a blow without her`);
+        for (const c of what.commits) { const said = /\b(she|her|hers|singer)\b/.exec(`${c.why}\n${c.text}`); if (said) wrong.push(`${at}: says "${said[0]}" in "${c.why}"`); }
         if (what.commits.length < 12) wrong.push(`${at}: ${what.commits.length} commits`);
       } catch (e) { wrong.push(`${at}: ${e.message.slice(0, 200)}`); }
     }
@@ -55,15 +56,19 @@ test("a beat that trembles is evened, a machine's stays where it is, and a tempo
   let at = 0; const turns = Float64Array.from({ length: 80 }, (_, i) => (at += i <= 40 ? 24000 : 26400)), own = evened(turns); own.forEach((b, i) => assert.ok(Math.abs(b - turns[i]) < (Math.abs(i - 40) < 8 ? 1500 : 60), `${i}: ${b - turns[i]}`));
 });
 
-test("where she is silent nobody waits for her: no run-up and no last word before a blow is silence", async () => {
+test("no remix is silent for longer than a breath before a blow, though who leads is silent for bars", async () => {
   const wrong = [];
-  for (const name of Object.keys(GENRES)) for (const seed of [1, 2, 3, 4, 5, 6]) {
-    const { usual } = await genre(name), it = made({}), silent = [[16, 20], [64, 68], [128, 132], [32, 36]]; it.who.heard.voice = it.who.heard.voice.filter(([a, b]) => !silent.some(([x, y]) => a < y && a + b > x)); for (const h of it.who.words.keys()) if (silent.some(([x, y]) => h / 2 >= x && h / 2 < y)) it.who.words[h] = 0;
-    it.who.places = { ...it.who.places, hook: 17, verse: 9, other: 33 };
-    for (const c of written(name, it, seed).commits) if (c.bars === 2 && /song\.voice/.test(c.text) && /song\.(hook|verse|other)\(0, 1\)/.test(c.text)) wrong.push(`${name} ${seed}: "${c.why}"`);
-    assert.ok(usual);
-  }
-  assert.ok(!wrong.length, wrong.slice(0, 8).join("\n"));
+  for (const name of Object.keys(GENRES)) { const { usual } = await genre(name); for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    const it = made({ seed: 1 + (seed % 3) }), gaps = [[16, 20], [64, 68], [128, 132], [32, 36], [44, 64], [180, 200]]; it.who.heard.voice = it.who.heard.voice.filter(([a, b]) => !gaps.some(([x, y]) => a < y && a + b > x)); it.who.words = it.who.words.map((w, h) => (gaps.some(([x, y]) => h / 2 >= x && h / 2 < y) ? 0 : w));
+    const what = written(name, it, seed), score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`), 48000, { still: true }), { each, bpm } = what.about, beat = (60 * 48000) / bpm, whole = 4 * it.who.bars, heard = [];
+    for (const e of score.events) {
+      if (e.tape?.song !== "voice") { heard.push([e.f, e.f + e.n]); continue; }
+      const a = e.from / each, long = e.n / beat / (e.slow ?? 1) / each; for (const again of [0, whole]) for (const [b, d] of it.who.heard.voice) { const x = Math.max(a, b + again), y = Math.min(a + long, b + d + again); if (y > x) { const at = (t) => e.f + (e.rev ? a + long - t : t - a) * each * (e.slow ?? 1) * beat; heard.push([Math.min(at(x), at(y)), Math.max(at(x), at(y))]); } }
+    }
+    heard.sort((p, q) => p[0] - q[0]); let at = 0; const most = 11 * beat;
+    for (const [a, b] of [...heard, [score.sounding, score.sounding]]) { if (a - at > most) { const s = score.sections.findLast((s) => s.f <= at + 1); wrong.push(`${name} ${seed}: ${((a - at) / 48000).toFixed(1)} s from ${(at / 48000).toFixed(0)} s on, in "${s?.name}"`); } at = Math.max(at, b); }
+  } }
+  assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 14).join("\n")}`);
 });
 
 test("who writes remixes takes turns: each of them has every number of his own, once", () => {
