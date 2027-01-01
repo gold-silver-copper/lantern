@@ -11,7 +11,7 @@ const kind = (e) => JSON.stringify([e.hit ?? "", e.tone ?? "", !!e.tape, !!e.sli
 export function refused(made, score) {
   const { rate, bpm, players, events, sections } = score, wrong = [];
   for (const [p, name] of players.entries()) {
-    const own = events.filter((e) => e.p === p), says = (what, e) => wrong.push(`${name}${e ? `, "${sections.findLast((s) => s.f <= e.f)?.name}"` : ""}: ${what.message}`), make = () => made.players[name].make({ rate, bpm, clock: score.clock });
+    const own = events.filter((e) => e.p === p), says = (what, e) => wrong.push(`${name}${e ? `, "${sections.findLast((s) => s.f <= e.f)?.name}"` : ""}: ${what.message}`), make = () => made.players[name].make({ rate, bpm, clock: score.clock, ...(score.tape && { tape: score.tape }) });
     let inst;
     try { inst = make(); inst.ready?.(own, 0); } catch (e) {
       // (Whose note it was he does not say: so each is asked alone.)

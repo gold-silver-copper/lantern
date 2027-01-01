@@ -12,18 +12,23 @@ const f = await firefox();
 
 async function diag() {
   try {
-    return await f.run(() => ({
+    const d = await f.run(() => ({
       title: globalThis.ghost?.at?.title,
       genre: globalThis.ghost?.at?.genre,
       score: !!globalThis.ghost?.at?.score,
       commits: globalThis.ghost?.at?.commits?.length,
       why: document.getElementById("why")?.textContent,
+      broken: globalThis.ghost?.broken ?? null,
+      ready: globalThis.ghost?.ready ?? null,
+      mute: globalThis.ghost?.mute ?? null,
       slip: document.body.classList.contains("slip"),
       git: document.getElementById("git")?.textContent,
       active: globalThis.ghost?.remixed?.active?.name ?? null,
       seed: globalThis.ghost?.remixed?.seed,
+      trace: (globalThis.ghost?.remixed?.trace ?? []).slice(-10),
     }));
-  } catch (e) { return { diagError: e.message }; }
+    return { ...d, console: f.log.slice(-10) };
+  } catch (e) { return { diagError: e.message, console: f.log.slice(-10) }; }
 }
 
 try {
@@ -53,9 +58,9 @@ try {
   });
   assert.ok(wavBytes > 44, "WAV file built");
 
-  for (let i = 0; i < 250; i++) {
-    const st = await f.run(() => ({ active: !!globalThis.ghost.remixed.active, title: globalThis.ghost.at.title, score: !!globalThis.ghost.at.score }));
-    if (st.active && st.score && st.title.includes("demo-track")) break;
+  for (let i = 0; i < 300; i++) {
+    const st = await f.run(() => ({ active: !!globalThis.ghost.remixed.active, title: globalThis.ghost.at.title, score: !!globalThis.ghost.at.score, broken: globalThis.ghost.broken }));
+    if ((st.active && st.score && st.title.includes("demo-track")) || st.broken) break;
     await new Promise((r) => setTimeout(r, 150));
   }
   const bc = await diag();
@@ -105,7 +110,7 @@ try {
 
   // 6. Save WAV directly through the worker path
   const wavLen = await f.run(async () => {
-    const code = `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(globalThis.ghost.at.genre)}, ${JSON.stringify({ title: globalThis.ghost.at.title, commits: globalThis.ghost.at.commits.slice(0, 2) })}, { master: { loud: 0, top: 0 }, house: ${JSON.stringify(globalThis.ghost.remixed.house)} });\n`;
+    const code = `import { told } from "../ghost/song.js";\nexport default () => told(${JSON.stringify(globalThis.ghost.at.genre)}, ${JSON.stringify({ title: globalThis.ghost.at.title, commits: globalThis.ghost.at.commits.slice(0, 2) })}, { master: { loud: 0, top: 0 }, house: ${JSON.stringify(globalThis.ghost.remixed.house)} });\n`;
     const buf = await globalThis.ghost.host.saveWav("songs/yours.js", code, "remix/save-test");
     const hdr = String.fromCharCode(...new Uint8Array(buf, 0, 4));
     return { hdr, bytes: buf.byteLength };

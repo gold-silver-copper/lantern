@@ -33,6 +33,7 @@ function open({ id, name, code, seed }, port) {
   try {
     const url = link(name, code);
     const worker = new Worker(start);
+    worker.onerror = (e) => port.postMessage({ fault: e.message || "worker error" });
     workers.set(id, worker);
     worker.postMessage({ engine: module("engine/worker.js"), url, seed, ...(songTape && { tape: songTape, songInfo }) }, [port]);
   } catch (e) { port.postMessage({ fault: e.message }); }

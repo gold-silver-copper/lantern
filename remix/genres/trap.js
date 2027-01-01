@@ -5,9 +5,9 @@ import { random } from "../../music/random.js";
 import { fitTempo, safeBar, stemLines, targetBars, wayAt } from "../common.js";
 
 const PRODUCERS = [
-  { key: "atlanta", called: "Atlanta", pace: 140, kit: "tight", sub: "sub808({ drive: 2.0, ring: 2.6 })", color: 'bell({ octave: 5 })' },
+  { key: "atlanta", called: "Atlanta", pace: 140, kit: "tight", sub: "sub808({ drive: 2.0, ring: 2.6 })", color: 'bell("glass", { octave: 5 })' },
   { key: "phonk", called: "Phonk", pace: 132, kit: "dusty", sub: "sub808({ drive: 2.5, ring: 2.2 })", color: 'organ("reed", { octave: 4 })' },
-  { key: "rage", called: "Rage", pace: 154, kit: "heavy", sub: "sub808({ drive: 2.6, ring: 2.0 })", color: 'synth("saw", { octave: 4 })' },
+  { key: "rage", called: "Rage", pace: 154, kit: "heavy", sub: "sub808({ drive: 2.6, ring: 2.0 })", color: 'supersaw({ octave: 4 })' },
   { key: "cloud", called: "Cloud", pace: 128, kit: "machine", sub: "sub808({ drive: 1.7, ring: 3.0 })", color: 'haze("strings")' },
 ];
 

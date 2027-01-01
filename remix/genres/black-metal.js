@@ -8,7 +8,7 @@ const PRODUCERS = [
   { key: "raw", called: "Raw frost", pace: 178, kit: "blast", atmos: 'choir({ octave: 3, singers: 3 })', room: 3.4 },
   { key: "atmos", called: "Atmos", pace: 162, kit: "metal", atmos: 'haze("strings")', room: 4.8 },
   { key: "symph", called: "Symphonic", pace: 170, kit: "blast", atmos: 'organ("full", { octave: 3 })', room: 4.2 },
-  { key: "gaze", called: "Blackgaze", pace: 156, kit: "room", atmos: 'strings({ octave: 4 })', room: 5.0 },
+  { key: "gaze", called: "Blackgaze", pace: 156, kit: "room", atmos: 'strings("violin", { octave: 4 })', room: 5.0 },
 ];
 
 export function composeBlackMetal(heard, seed = 1) {

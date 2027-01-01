@@ -8,7 +8,7 @@ const PRODUCERS = [
   { key: "shrine", called: "Shrine", pace: 68, kit: "cellar", wall: 'organ("full", { octave: 3 })', worn: 0.45, crush: 1 },
   { key: "coven", called: "Coven", pace: 64, kit: "hall", wall: 'haze("strings")', worn: 0.55, crush: 2 },
   { key: "velvet", called: "Velvet", pace: 74, kit: "room", wall: 'choir({ octave: 3, singers: 3 })', worn: 0.35, crush: 1 },
-  { key: "static", called: "Static", pace: 70, kit: "dusty", wall: 'synth("saw", { octave: 3 })', worn: 0.65, crush: 3 },
+  { key: "static", called: "Static", pace: 70, kit: "dusty", wall: 'supersaw({ octave: 3, open: 2600 })', worn: 0.65, crush: 3 },
 ];
 
 export function composeWitchHouse(heard, seed = 1) {

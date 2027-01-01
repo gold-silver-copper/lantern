@@ -16,7 +16,7 @@ const paper = new Paper($("code"));
 const at = { genre: "trap", n: 1, commits: [], score: null, heard: null, starts: [], shown: -1, hot: null, asked: 0 };
 let ready = false, broken = null;
 const REMIX_GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore"];
-const remixed = { queue: [], index: 0, job: 0, worker: null, active: null, seed: 1, house: null, saving: false };
+const remixed = { queue: [], index: 0, job: 0, worker: null, active: null, seed: 1, house: null, saving: false, trace: [] };
 
 const host = new Host((m) => {
   if (m.playing) playing(m.playing);
@@ -39,7 +39,7 @@ const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 /** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
 function programCode(commits) {
   if (remixed.active) {
-    return `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(at.genre)}, ${JSON.stringify({ title: at.title, commits })}, { master: { loud: 0, top: 0 }, house: ${JSON.stringify(remixed.house)} });\n`;
+    return `import { told } from "../ghost/song.js";\nexport default () => told(${JSON.stringify(at.genre)}, ${JSON.stringify({ title: at.title, commits })}, { master: { loud: 0, top: 0 }, house: ${JSON.stringify(remixed.house)} });\n`;
   }
   const own = commits === at.story && at.n <= at.song.many, seed = `${at.genre}/${at.n}`;
   return own ? host.files[path(at.genre)] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
@@ -50,13 +50,14 @@ async function launch(commits, { keep = false, bar = 0 } = {}) {
   const code = programCode(commits);
   at.next = commits === at.commits ? null : commits;
   if (mute === null) { host.open(name, code, seed, { keep, bar }); return; }
-  try { const score = await host.look(name, code, seed); if (at.next !== commits && commits !== at.commits) return; playing(score); if (!keep) clock.from = performance.now() - score.at[bar] / 48; } catch (e) { fault(e.message); }
+  if (remixed.active) remixed.trace.push(`look:${name}:${seed}`);
+  try { const score = await host.look(name, code, seed); if (remixed.active) remixed.trace.push(`look:ok:${score.frames}`); if (at.next !== commits && commits !== at.commits) return; playing(score); if (!keep) clock.from = performance.now() - score.at[bar] / 48; } catch (e) { if (remixed.active) remixed.trace.push(`look:err:${e.message}`); fault(e.message); }
 }
 /** What is wrong, in one line; what was heard goes on. */
 function fault(what, row) {
   // (What somebody has sent and is no song is let go: his is played.)
   if (!hand && at.sent) { at.sent = null; go(at.genre, at.n); return; }
-  if (!hand) { broken = what; $("why").textContent = what; return; }
+  if (!hand) { broken = what; remixed.trace.push(`fault:${what}`); $("why").textContent = what; return; }
   // (A name in quotes at its head is the commit's own, and he knows which.)
   hand.slip = { says: what.replace(/^"[^"]*", (?:row \d+: )?/, ""), row: row ?? Number(/row (\d+):/.exec(what)?.[1] ?? 0) }; at.next = null; slip();
 }
@@ -441,7 +442,7 @@ addEventListener("dragover", (e) => { if (e.dataTransfer?.types?.includes("Files
 addEventListener("dragleave", () => { if (dragDepth > 0 && --dragDepth === 0) $("veil").hidden = true; });
 addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("veil").hidden = true; if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files); });
 
-globalThis.ghost = { host, at, paper, seek, enter, release, typed: $("hand"), still: (seconds) => { clock.still = seconds * 48000; }, remixed, handleFiles, openRemix, leaveRemix, saveCurrentWav };
+globalThis.ghost = { host, at, paper, seek, enter, release, typed: $("hand"), still: (seconds) => { clock.still = seconds * 48000; }, remixed, handleFiles, openRemix, leaveRemix, saveCurrentWav, get broken() { return broken; }, get ready() { return ready; }, get mute() { return mute; } };
 const opened = () => { const [genre, n, sent] = address(); return go(genre, n, { keep: true, sent }); };
 await opened();
 requestAnimationFrame(draw);

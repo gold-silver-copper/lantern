@@ -3,7 +3,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { remix } from "../remix.js";
-import { GENRES } from "../remix/produce.js";
+import { Renderer } from "../engine/render.js";
+import { view } from "../engine/view.js";
+import { setSong } from "../ghost/kit.js";
+import { told } from "../ghost/song.js";
+import { perform, write } from "../music/song.js";
+import { prepare } from "../remix/ear.js";
+import { compose, GENRES, HOUSE } from "../remix/produce.js";
+import { refused } from "./wake.js";
 
 const RATE = 48000;
 
@@ -154,4 +161,42 @@ test("edge cases: 3/4 waltz, drifting tempo, instrumental, short jingle", async 
     assert.ok(s.peak < 1.0, `${label}: clipped`);
     assert.ok(s.secs >= 60 && s.secs <= 240, `${label}: duration ${s.secs}s`);
   }
+});
+
+test("law: every producer across all 5 genres builds valid score, view, and instruments (no render)", () => {
+  const tracks = [
+    makeTrack({ seconds: 20, bpm: 126, meter: 4, vocal: true }),
+    makeTrack({ seconds: 20, bpm: 168, meter: 4, vocal: false }),
+    makeTrack({ seconds: 20, bpm: 112, meter: 3, vocal: true }),
+  ].map(({ song, parts }) => prepare(song, parts));
+  const counts = { breakcore: 9, trap: 4, "witch-house": 4, dubstep: 4, "black-metal": 4 };
+  let checked = 0;
+  for (const tr of tracks) {
+    for (const genre of GENRES) {
+      for (let seed = 1; seed <= counts[genre]; seed++) {
+        const built = compose(tr.heard, tr.songInfo, { genre, seed });
+        assert.ok(Math.abs(built.herSpeed - 1) <= 0.08, `${genre}#${seed} (${built.producer}): herSpeed ${built.herSpeed.toFixed(3)} off by >8%`);
+        for (const c of built.commits) {
+          for (const line of c.text.split("\n")) assert.ok(line.length <= 54, `${genre}#${seed}: line >54: ${line}`);
+        }
+        setSong(built.songInfo);
+        try {
+          const ps = told(built.genre, { title: built.title, commits: built.commits }, { master: { loud: 0, top: 0 }, house: HOUSE });
+          const made = write(ps, `remix/${genre}/${seed}`);
+          const score = perform(made, RATE);
+          score.tape = tr.reel;
+          const v = view(score);
+          new Renderer(score, made, 0, null, 0);
+          assert.deepEqual(refused(made, score), [], `${genre}#${seed} (${built.producer}): refused instrument args`);
+          const light = JSON.parse(score.light);
+          assert.deepEqual(light.born.flat(), [], `${genre}#${seed} (${built.producer}): living voice reborn`);
+          assert.ok(v.at.length >= 2 && v.at[0] === 0 && v.frames / RATE >= 60 && v.frames / RATE <= 240, `${genre}#${seed}: invalid score bounds`);
+          checked++;
+        } finally {
+          setSong(null);
+        }
+      }
+    }
+  }
+  console.log(`all-producers law: ${checked} scores verified (all 25 producers x 3 tracks, Renderer + view + refused + width + born)`);
 });

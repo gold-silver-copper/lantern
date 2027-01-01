@@ -25,7 +25,7 @@ const BREAK_PATTERNS = {
   threes: { kick: "[0, 6, 12, 18, 24, 30]", snare: "[4, 12, 20, 28]", ghost: "[7, 15, 23, 31]", top: "hat", topFn: "n => n % 3 === 0" },
 };
 
-const VALID_KITS = new Set(["break", "studio", "room", "wood", "steel", "tight-heavy", "cellar", "metal", "dub", "dusty", "gabber", "blast", "press", "tight", "machine", "wide", "heavy", "march", "hand", "hall"]);
+const VALID_KITS = new Set(["break", "studio", "room", "wood", "steel", "tight-heavy", "cellar", "metal", "dub", "dusty", "gabber", "blast", "press", "tight", "machine", "wide", "heavy", "hall"]);
 const pickKit = (rand, list, fallback = "break") => {
   const ok = (list ?? []).filter((k) => VALID_KITS.has(k));
   return rand.pick(ok.length ? ok : [fallback]);

@@ -50,7 +50,7 @@ export function fitTempo(heard, rand, { low, high, target, firm = 40, pitch = 0,
   const bpm = Math.abs(cand / best.raw - 1) <= 0.07 ? cand : best.bpm;
   const herSpeed = bpm / best.raw;
   const natural = Math.round(12 * Math.log2(herSpeed));
-  const up = clamp(pitch ? pitch : heard.sings ? clamp(Math.round(natural * 0.5), -2, 2) : clamp(natural, -3, 3), -3, 3);
+  const up = Math.round(clamp(pitch ? pitch : heard.sings ? clamp(Math.round(natural * 0.5), -2, 2) : clamp(natural, -3, 3), -3, 3));
   const tonic = mod((heard.key?.tonic ?? 9) + up, 12);
   const mode = heard.key?.mode ?? "minor";
   return { bpm, each: best.each, eachName: best.eachName, herSpeed, up, tonic, mode, key: `${TONICS[tonic]} ${mode}` };
@@ -119,7 +119,7 @@ export const HOUSE = {
   haze: { level: -7.5, room: -12, duck: 0.45 },
   choir: { level: -7.5, room: -10, duck: 0.4 },
   organ: { level: -7.0, room: -12, duck: 0.4 },
-  synth: { level: -6.5, room: -14, duck: 0.35 },
+  supersaw: { level: -6.5, room: -14, duck: 0.35 },
   witch: { level: -6.5, room: -12, echo: -16, duck: 0.35 },
   bell: { level: -7.0, room: -12, echo: -16, duck: 0.35 },
   piano: { level: -6.5, room: -14, duck: 0.35 },
