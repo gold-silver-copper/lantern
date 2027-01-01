@@ -13,7 +13,7 @@ const midi = (hz) => 69 + 12 * Math.log2(hz / 440);
 
 /** Of what might be meant at each look, the way that leaps least. `silent` is how much must speak for a note. */
 function followed(all, silent) {
-  let was = [0], states = [[]];
+  let was = [0], states = [];
   const back = [];
   for (const now of all) {
     const from = [], next = [];
@@ -23,11 +23,11 @@ function followed(all, silent) {
     next.push(b + silent); from.push(k);
     for (const [m, much] of now) {
       let [b, k] = [was[0] - 0.35, 0];
-      states.forEach((o, j) => { if (o[0] === undefined) return; const s = was[j + 1] - Math.min(0.9, 0.09 * Math.abs(o[0] - m)); if (s > b) { b = s; k = j + 1; } });
+      states.forEach((o, j) => { const s = was[j + 1] - Math.min(0.9, 0.09 * Math.abs(o[0] - m)); if (s > b) { b = s; k = j + 1; } });
       next.push(b + much); from.push(k);
     }
     const top = Math.max(...next);
-    was = next.map((x) => x - top); states = now.length ? now : []; back.push(from);
+    was = next.map((x) => x - top); states = now; back.push(from);
   }
   const pitch = new Float32Array(all.length), sure = new Float32Array(all.length);
   let k = was.indexOf(Math.max(...was));
@@ -65,14 +65,10 @@ function sung([l, r]) {
   return { ...line, level, loud };
 }
 
-/** Notes as [beat, length, step, loudness], counted from the first whole bar. */
-export function tuneOf(voice, { beats, first, bars, key, tuning, words }) {
-  const { pitch, sure, level, loud } = sung(voice), scale = SCALES[key.mode];
-  const steps = [0], notes = [0];
-  for (let d = -21; d < 21; d++) {
-    const note = 60 + key.tonic + 12 * Math.floor(d / 7) + scale[(d + 21) % 7];
-    if (note >= LOWEST - 1 && note <= HIGHEST + 1) { steps.push(d + 1); notes.push(note + tuning); }
-  }
+/** Notes as [beat, length, MIDI, loudness], counted from the first whole bar. */
+export function melody(voice, { beats, first, bars, tuning, words }) {
+  const { pitch, sure, level, loud } = sung(voice);
+  const notes = Array.from({ length: HIGHEST - LOWEST + 3 }, (_, i) => LOWEST - 1 + i + tuning);
   const look = (c) => {
     const b = c / 4 + first, i = Math.min(Math.floor(b), beats.length - 2);
     return clamp(Math.round((beats[i] + (beats[i + 1] - beats[i]) * (b - i)) * EACH / RATE), 0, pitch.length);
@@ -85,13 +81,13 @@ export function tuneOf(voice, { beats, first, bars, key, tuning, words }) {
     for (let t = a; t < b; t++) {
       high = Math.max(high, level[t]);
       if (!pitch[t]) { now[0] += 0.9; continue; }
-      for (let j = 1; j < notes.length; j++) now[j] += Math.min(1, sure[t] + 0.1) * Math.max(0, 1 - 0.7 * Math.abs(pitch[t] - notes[j]) ** 1.5);
+      for (let j = 1; j < notes.length; j++) now[j] += Math.min(1, sure[t] + 0.1) * Math.max(0, 1 - 1.4 * Math.abs(pitch[t] - notes[j]) ** 1.5);
     }
     const top = was.indexOf(Math.max(...was));
     for (let j = 0; j < notes.length; j++) {
-      const stays = was[j] >= was[top] - 0.36;
+      const stays = was[j] >= was[top] - 0.42;
       from[j] = stays ? j : top;
-      now[j] = now[j] / Math.max(1, b - a) + (j ? 0 : 0.02) + (stays ? was[j] : was[top] - 0.36);
+      now[j] = now[j] / Math.max(1, b - a) + (j ? 0 : 0.02) + (stays ? was[j] : was[top] - 0.42);
     }
     back.push(from); levels.push(Math.min(1, high / (loud || 1))); was = now;
   }
@@ -99,10 +95,23 @@ export function tuneOf(voice, { beats, first, bars, key, tuning, words }) {
   let j = was.indexOf(Math.max(...was));
   for (let i = path.length - 1; i >= 0; i--) { path[i] = j; j = back[i][j]; }
   for (let c = 0; c < path.length; c++) if (path[c]) {
-    const last = out.at(-1), d = steps[path[c]], much = Math.round(100 * levels[c]) / 100;
+    const last = out.at(-1), d = LOWEST - 1 + path[c], much = Math.round(100 * levels[c]) / 100;
     if (last && last[2] === d && last[0] + last[1] === c / 4 && !(c % 2 === 0 && words[2 * first + c / 2] > 0.35)) {
       last[1] += 0.25; last[3] = Math.max(last[3], much);
     } else out.push([c / 4, 0.25, d, much]);
   }
   return out;
+}
+
+/** A song's notes as steps of the key. */
+export function tuneOf(voice, heard) {
+  const { key } = heard, scale = SCALES[key.mode];
+  return melody(voice, heard).map(([a, n, midi, loud]) => {
+    let best = 0, off = Infinity;
+    for (let d = -21; d < 21; d++) {
+      const note = 60 + key.tonic + 12 * Math.floor(d / 7) + scale[(d + 21) % 7];
+      if (Math.abs(midi - note) < off) { off = Math.abs(midi - note); best = d + 1; }
+    }
+    return [a, n, best, loud];
+  });
 }

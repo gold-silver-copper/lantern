@@ -240,7 +240,24 @@ function gridOf(x, looks, period, struck) {
     // (A beat and a half is easily taken for a beat, where a tune goes in threes over it: then the pace is two thirds of a whole number.)
     if (!set(first)) for (const by of [4 / 3, 2 / 3]) if (bpm(first.pace * by) > 60 && bpm(first.pace * by) < 180) tried.push(steady(struck, first.pace * by));
     const one = tried.find((x) => set(x) && x.hit > 0.47 * own) ?? (first.hit > 0.8 * own ? first : null);
-    if (one) beats = Array.from({ length: Math.floor((struck.length - 1 - one.from) / one.pace) + 1 }, (_, i) => (one.from + i * one.pace) * HOP);
+    if (one) {
+      // A machine apparently running at a half-integer pace may be striking every other beat.
+      const double = set(one) && Math.abs(bpm(one.pace) % 1 - 0.5) < 0.03 && bpm(one.pace) < 112;
+      let pace = one.pace, from = one.from;
+      if (double) {
+        pace /= 2;
+        const phases = [from % pace, (from + pace / 2) % pace];
+        const score = (start) => {
+          let sum = 0;
+          for (let t = start; t < struck.length; t += pace) {
+            const i = Math.round(t); sum += Math.max(struck[i] ?? 0, struck[i - 1] ?? 0, struck[i + 1] ?? 0);
+          }
+          return sum * (Math.min(start, pace - start) < 2 ? 1.3 : 1);
+        };
+        from = score(phases[0]) >= score(phases[1]) ? phases[0] : phases[1];
+      }
+      beats = Array.from({ length: Math.floor((struck.length - 1 - from) / pace) + 1 }, (_, i) => (from + i * pace) * HOP);
+    }
   }
   const late = middle(beats.map((b) => { const a = attackNear(x, b, 1600); return a ? a.at - b : 0; }));
   beats = beats.map((b) => b + late);
@@ -327,7 +344,7 @@ function keyOf(chroma, bass) {
   // (Two keys may have the same notes: which of them is home, a bass says.)
   for (const [mode, scale] of Object.entries(SCALES)) for (let k = 0; k < 12; k++) {
     const at = (p) => p.map((_, i) => p[(i - k + 12) % 12]), home = at(scale[2] === 3 ? PROFILE.minor : PROFILE.major);
-    const sure = 0.55 * like(own, off(at(weightsOf(scale)))) + 0.45 * like(own, off(home)) + 0.4 * like(low, at(feet)) + 0.55 * BELIEVED[mode];
+    const sure = 0.35 * like(own, off(at(weightsOf(scale)))) + 0.65 * like(own, off(home)) + 0.45 * like(low, at(feet)) + 0.38 * BELIEVED[mode];
     if (sure > best.sure) best = { tonic: k, mode, sure };
   }
   return best;
@@ -419,13 +436,16 @@ export class Heard {
  * Listens to a cleaned track.
  * @returns {Heard}
  */
-export function* listen({ l, r }) {
+export function* listen({ l, r }, parts) {
   const x = yield* single({ l, r }), seen = yield* looked(x, 0, 0.35);
   const period = yield* paced(seen.struck, 0.35, 0.55), found = yield* beaten(seen.struck, period, 0.55, 0.65);
   const grid = gridOf(x, found, period, seen.struck), loop = loopOf(x.length, grid);
   const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   // Its notes are read a quarter of a beat at a time, so that they can be put together again for beats of another length.
-  const quarters = Float64Array.from({ length: 4 * (there.length - 1) + 1 }, (_, i) => { const k = Math.min(there.length - 2, i >> 2); return there[k] + ((there[k + 1] - there[k]) * (i - 4 * k)) / 4; }), notes = yield* sung(x, quarters, 0.65, 0.95);
+  const quarters = Float64Array.from({ length: 4 * (there.length - 1) + 1 }, (_, i) => { const k = Math.min(there.length - 2, i >> 2); return there[k] + ((there[k + 1] - there[k]) * (i - 4 * k)) / 4; });
+  // The lead can dwell on one note of the chord for a whole verse. Ask the rest of the band where home is.
+  const band = parts ? x.map((v, i) => v - 0.5 * parts.grain * (parts.voice.l[i] + parts.voice.r[i])) : x;
+  const notes = yield* sung(band, quarters, 0.65, 0.95);
   const laid = (from, long) => {
     const many = Math.floor((quarters.length - 1 - from) / long), sum = (rows) => Array.from({ length: many }, (_, b) => { const out = new Float32Array(12); for (let q = 0; q < long; q++) for (let i = 0; i < 12; i++) out[i] += rows[from + b * long + q][i]; return out; });
     return { beats: Float64Array.from({ length: many + 1 }, (_, b) => quarters[from + b * long]), chroma: sum(notes.chroma), bass: sum(notes.bass), pure: Float32Array.from({ length: many }, (_, b) => { let p = 0; for (let q = 0; q < long; q++) p += notes.pure[from + b * long + q] / long; return p; }) };

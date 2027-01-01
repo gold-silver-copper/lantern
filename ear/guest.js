@@ -59,9 +59,10 @@ export function prepared({ l, r = l }, parts = null, tell = () => {}) {
   // (How much louder it has been made: its parts have to be by as much, or nothing would be left when they are taken from it.)
   let gain = 1, most = 0; raw.forEach((x, i) => { if (Math.abs(x) > most) { most = Math.abs(x); gain = own.l[Math.floor(((i + 1) * whole) / 66)] / x; } });
   const cut = (x) => fitting(x, x.constructor).subarray(off, off + n), told = parts && { voice: { l: cut(parts.voice.l), r: cut(parts.voice.r) }, drums: { l: cut(parts.drums.l), r: cut(parts.drums.r) }, grain: (parts.grain ?? 1) * gain };
-  const grid = through(listen(clean), tell, 0.03, 0.4); grid.beats = evened(grid.beats);
   // (A net knows singers only: where it has found nobody, he who leads is guessed at.)
-  const nobody = told && !sings(clean, told), guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
+  const nobody = told && !sings(clean, told);
+  const grid = through(listen(clean, nobody ? null : told), tell, 0.03, 0.4); grid.beats = evened(grid.beats);
+  const guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
   const pieces = told && nobody ? { voice: { l: guess.voice.l.map((x) => x / told.grain), r: guess.voice.r.map((x) => x / told.grain) }, drums: told.drums, grain: told.grain } : told ?? guess;
   const tape = taped(clean, pieces), heard = listened(tape, grid, (x) => tell(0.65 + 0.25 * x));
   if (nobody) heard.somebody = 0;
@@ -72,7 +73,7 @@ export function prepared({ l, r = l }, parts = null, tell = () => {}) {
 /** What a program is told of a song: numbers and words, a few thousand of them. */
 export function guestOf({ bpm, bars, key, first, each, places, words, hits, tops, tuning }, tune) {
   const halves = 8 * bars, from = 2 * first, near = (x) => Math.round(100 * x) / 100, lead = [];
-  if (tune.length > bars / 4) lead.push(...tune.map(([a, b, d]) => [a, b, d]));
+  if (tune.length) lead.push(...tune.map(([a, b, d]) => [a, b, d]));
   else for (let h = 0; h < halves; h++) { const d = tops[from + h] ?? 0, last = lead.at(-1); if (!d) continue; if (last && last[2] === d && last[0] + last[1] === h / 2) last[1] += 1 / 2; else lead.push([h / 2, 1 / 2, d]); }
   // Where she sings by herself she has to sing, and where it ends something has to sound.
   const sure = { ...Object.fromEntries(Object.entries(places).map(([name, { bar }]) => [name, bar])) }, best = (long, worth) => { let top = -Infinity, at = 0; for (let b = 0; b + long <= bars || !b; b++) { const own = each.slice(b, b + long), x = worth(own, b); if (x > top) { top = x; at = b; } } return at + 1; };

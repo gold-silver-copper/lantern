@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 export const RATE = 48000, COMMIT = "db3aba61c812556c4f2bcb11d7fcf65527deb792";
 /** `of` which song; `sings` who in it is the voice, and by whom; `hook` what its loudest parts are called; `drifts` how far its pace wanders, both ways. */
 export const SONGS = {
-  spring: { of: "dungeon-synth 2" }, cradle: { of: "dungeon-synth 5" }, older: { of: "trap 6" }, dance: { of: "dubstep 1" },
+  spring: { of: "dungeon-synth 2" }, cradle: { of: "dungeon-synth 5" }, older: { of: "trap 6", sings: ["hook", "voice", ["oo"]] }, dance: { of: "dubstep 1" },
   pop: { of: "breakcore 10", says: "dense pop, major, fast, sung", sings: ["tune", "singer", ["soprano"]] },
   rap: { of: "trap 2", says: "slow rap, the tune in an autotuned voice", sings: ["hook", "voice", ["oh"]] },
   three: { of: "black-metal 10", says: "black metal in three, screamed", sings: null },
@@ -42,6 +42,7 @@ export async function songOf(folder, name) {
 
 // Compare the two earlier listeners in separate worktrees, never loaded by the page.
 import { prepared } from "../ear/guest.js";
+import { melody } from "../ear/tune.js";
 import { cleaned, listen, SCALES } from "../ear/listen.js";
 const through = (work) => { for (;;) { const now = work.next(); if (now.done) return now.value; } };
 const nearest = (a, b) => Math.min(...a.map((x) => Math.abs(x - b)));
@@ -55,6 +56,7 @@ function report(name, which, truth, bpm, meter, bars, key, somebody, tune) {
   }
   console.log(`${name} ${which} bpm ${bpm.toFixed(1)}/${truth.bpm} metre ${meter}/${truth.meter} bars ms 50/90 ${percentile(errors, 0.5)}/${percentile(errors, 0.9)} key ${key.tonic}:${key.mode}/${truth.tonic}:${truth.key} singer ${Number(somebody).toFixed(2)}/${Number(!!truth.melody.length)} notes ${right}/${truth.melody.length}`);
   if (name === "spring") console.log(which, errors.join(" "));
+  return { truth, bpm, meter, errors, key, somebody, right };
 }
 export async function compare(folder, name, previous) {
   const { song, voice, truth } = await songOf(folder, name), silent = new Float32Array(song.l.length), drums = { l: silent, r: silent }, parts = { voice: voice ?? drums, drums };
@@ -66,9 +68,17 @@ export async function compare(folder, name, previous) {
   const clean = through(cleaned({ l: song.l.slice(), r: song.r.slice() })), off = clean.l.byteOffset / 4;
   for (const which of previous ? ["guest", "now"] : ["now"]) {
     const { prepared: prepare } = which === "guest" ? await import("../../old-guest/ear/guest.js") : { prepared }, { listen: read } = which === "guest" ? await import("../../old-guest/ear/listen.js") : { listen };
-    const grid = through(read(clean)), { heard: h, who } = prepare(song, parts), { meter } = grid;
+    const grid = through(read(clean)), { heard: h, who, tape } = prepare(song, parts), { meter } = grid;
+    grid.beats = h.beats; grid.first = h.first;
     const at = (t) => off + grid.at(t), bars = h.each.map((b) => b.from * RATE + off), tune = who.heard.voice.map(([t, n, d]) => [at(t), at(t + n), h.key.tonic + SCALES[h.key.mode][((d - 1) % 7 + 7) % 7]]);
-    report(name, which, truth, h.bpm * meter / 4, meter, bars, h.key, h.somebody, tune);
+    const result = report(name, which, truth, h.bpm * meter / 4, meter, bars, h.key, h.somebody, tune);
+    if (which === "now" && voice) {
+      const raw = melody(tape.v, h).map(([t, n, midi]) => [at(t), at(t + n), midi]);
+      const inKey = truth.melody.filter((e) => SCALES[h.key.mode].includes((e.midi - h.key.tonic + 12) % 12)).length;
+      const notes = truth.melody.filter((e) => raw.some(([a, b, m]) => a <= e.f + e.n / 2 && e.f + e.n / 2 < b && (e.midi - m) % 12 === 0)).length;
+      console.log(`${name} raw ${notes} in-key ceiling ${inKey}/${truth.melody.length}`);
+    }
+    if (which === "now") return result;
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) for (const name of process.argv.slice(2)) await compare("../scores", name, !process.env.NOW);
