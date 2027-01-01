@@ -57,7 +57,7 @@ export function* cleaned({ l, r }) {
     for (let i = 0; i < edge; i++) { x[i] *= i / edge; x[x.length - 1 - i] *= i / edge; }
     yield 0.8;
   }
-  return { l: cut[0], r: cut[1] ?? cut[0] };
+  return { l: cut[0], r: cut[1] ?? cut[0], gain };
 }
 
 /** One side to listen to. (Two that are each other's opposite would leave nothing in the middle.) */
@@ -438,13 +438,24 @@ export class Heard {
  */
 export function* listen({ l, r }, parts) {
   const x = yield* single({ l, r }), seen = yield* looked(x, 0, 0.35);
-  const period = yield* paced(seen.struck, 0.35, 0.55), found = yield* beaten(seen.struck, period, 0.55, 0.65);
+  const period = yield* paced(seen.struck, 0.35, 0.55);
+  // A soft foot still marks the beat when a louder player anticipates it.
+  const foot = seen.struck.map((x, i) => Math.min(6, x) + 0.75 * Math.min(5, seen.low[i]));
+  const found = yield* beaten(foot, period, 0.55, 0.65);
   const grid = gridOf(x, found, period, seen.struck), loop = loopOf(x.length, grid);
   const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   // Its notes are read a quarter of a beat at a time, so that they can be put together again for beats of another length.
   const quarters = Float64Array.from({ length: 4 * (there.length - 1) + 1 }, (_, i) => { const k = Math.min(there.length - 2, i >> 2); return there[k] + ((there[k + 1] - there[k]) * (i - 4 * k)) / 4; });
   // The lead can dwell on one note of the chord for a whole verse. Ask the rest of the band where home is.
-  const band = parts ? x.map((v, i) => v - 0.5 * parts.grain * (parts.voice.l[i] + parts.voice.r[i])) : x;
+  let band = x;
+  if (parts) {
+    const { voice, grain } = parts;
+    let all = 0, rest = 0;
+    for (let i = 0; i < x.length; i += 7) {
+      all += x[i] ** 2; rest += (x[i] - 0.5 * grain * (voice.l[i] + voice.r[i])) ** 2;
+    }
+    if (rest > 0.02 * all) band = x.map((v, i) => v - 0.5 * grain * (voice.l[i] + voice.r[i]));
+  }
   const notes = yield* sung(band, quarters, 0.65, 0.95);
   const laid = (from, long) => {
     const many = Math.floor((quarters.length - 1 - from) / long), sum = (rows) => Array.from({ length: many }, (_, b) => { const out = new Float32Array(12); for (let q = 0; q < long; q++) for (let i = 0; i < 12; i++) out[i] += rows[from + b * long + q][i]; return out; });

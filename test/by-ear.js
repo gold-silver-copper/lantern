@@ -68,8 +68,13 @@ export async function compare(folder, name, previous) {
   const clean = through(cleaned({ l: song.l.slice(), r: song.r.slice() })), off = clean.l.byteOffset / 4;
   for (const which of previous ? ["guest", "now"] : ["now"]) {
     const { prepared: prepare } = which === "guest" ? await import("../../old-guest/ear/guest.js") : { prepared }, { listen: read } = which === "guest" ? await import("../../old-guest/ear/listen.js") : { listen };
-    const grid = through(read(clean)), { heard: h, who, tape } = prepare(song, parts), { meter } = grid;
+    const cut = (x) => x.subarray(off, off + clean.l.length);
+    const grid = through(read(clean, voice ? { grain: clean.gain, voice: { l: cut(voice.l), r: cut(voice.r) } } : null)), { heard: h, who, tape } = prepare(song, parts), { meter } = grid;
     grid.beats = h.beats; grid.first = h.first;
+    if (name === "spring" && which === "now") {
+      const delta = truth.beats.slice(92, 128).map((t, i) => Math.round((off + grid.at(i + 92) - t * RATE) / 48));
+      console.log(`return ms ${delta.join(" ")}`);
+    }
     const at = (t) => off + grid.at(t), bars = h.each.map((b) => b.from * RATE + off), tune = who.heard.voice.map(([t, n, d]) => [at(t), at(t + n), h.key.tonic + SCALES[h.key.mode][((d - 1) % 7 + 7) % 7]]);
     const result = report(name, which, truth, h.bpm * meter / 4, meter, bars, h.key, h.somebody, tune);
     if (which === "now" && voice) {

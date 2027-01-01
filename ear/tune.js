@@ -104,9 +104,9 @@ export function melody(voice, { beats, first, bars, tuning, words }) {
 }
 
 /** A song's notes as steps of the key. */
-export function tuneOf(voice, heard) {
-  const { key } = heard, scale = SCALES[key.mode];
-  return melody(voice, heard).map(([a, n, midi, loud]) => {
+export function tuneOf(line, key) {
+  const scale = SCALES[key.mode];
+  return line.map(([a, n, midi, loud]) => {
     let best = 0, off = Infinity;
     for (let d = -21; d < 21; d++) {
       const note = 60 + key.tonic + 12 * Math.floor(d / 7) + scale[(d + 21) % 7];

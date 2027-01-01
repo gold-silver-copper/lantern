@@ -1,7 +1,7 @@
 // The scores of the old bands run in the Lab, with their own renderer in a second worktree.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { prepared } from "../../ear/guest.js";
+import { guestOf, prepared } from "../../ear/guest.js";
 import { compare, RATE } from "../by-ear.js";
 
 test("a quiet answer in two bars is a voice, a little of the band left in the voice is not", () => {
@@ -13,7 +13,8 @@ test("a quiet answer in two bars is a voice, a little of the band left in the vo
   }
   const stereo = (l) => ({ l, r: l }), drums = stereo(new Float32Array(n));
   const answer = prepared(stereo(band.map((x, i) => x + voice[i])), { voice: stereo(voice), drums });
-  assert.ok(answer.heard.somebody > 0.35);
+  assert.ok(answer.heard.somebody > 0.35, `singer ${answer.heard.somebody}`);
+  assert.equal(answer.who.tuned, true);
   assert.ok(answer.who.heard.voice.length >= 2);
   for (const [t] of answer.who.heard.voice) {
     const at = answer.heard.beats[answer.heard.first + Math.floor(t)] / RATE;
@@ -32,4 +33,14 @@ if (process.env.SCORES) for (const name of process.env.SCORES.split(",")) test(`
   if (name !== "pop") assert.equal(key.tonic, truth.tonic);
   if (name === "spring") assert.ok(Math.max(...errors.slice(26, 29)) < 100);
   if (["three", "band", "rap", "slow"].includes(name)) assert.ok(errors.filter((x) => x < 50).length >= 0.85 * errors.length);
+});
+
+test("a scream keeps its words on the root, even between pitched phrases", () => {
+  const heard = { bpm: 120, bars: 1, first: 0, tuning: 0, places: {}, somebody: 0.8, each: [{ chord: 5, sung: 0.8, loud: 0 }], words: [0, 1, 1, 0, 0, 0, 0, 0], sung: [0, 0.8, 0.8, 0.8, 0, 0, 0, 0], hits: [] };
+  const scream = guestOf(heard, [[1, 0.25, 2]]);
+  assert.equal(scream.tuned, false);
+  assert.deepEqual(scream.heard.voice, [[0.5, 0.5, 5], [1, 1, 5]]);
+  const answer = guestOf(heard, [[1, 1, 2]]);
+  assert.equal(answer.tuned, true);
+  assert.deepEqual(answer.heard.voice, [[0.5, 0.5, 5], [1, 1, 2]]);
 });
