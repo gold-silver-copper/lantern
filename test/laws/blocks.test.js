@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { begins, canon, odd, turn } from "../../ghost/endless/clocks.js";
-import { num } from "../../ghost/endless/deal.js";
+import { WIDE, num } from "../../ghost/endless/deal.js";
+import { house, word } from "../../ghost/endless/selves.js";
 import { told } from "../../ghost/song.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
@@ -50,4 +51,27 @@ test("a tempo that turns: what was the pulse is the beat", () => {
     assert.ok(Math.abs(eval(t.says) - t.bpm) < 1e-9); assert.deepEqual(eval(t.rows), t.pulse);
   }
   assert.equal(turn(random("x"), 140, { low: 139, high: 141 }), null);
+});
+
+const fits = (code) => code.split("\n").forEach((row) => assert.ok(row.length <= WIDE, `${row.length}: ${row}`)), lasts = (notes) => notes.reduce((n, [, b]) => n + b, 0);
+
+test("a house in which every room is the house: at each depth it gives what is said, as a tune and as strokes, and its smallest change is heard at every depth", () => {
+  for (let i = 0; i < 16; i++) {
+    const h = house(random(`house/${i}`)), play = (code, n) => heard([4, `${code}\nconst a = organ("flute").play(${h.call(n)})\nconst d = drums("tight").kick(${h.call(Math.min(h.deepest, n + 1))})`]);
+    fits(h.code); assert.ok(h.deepest >= 2, `${h.deepest}`);
+    for (let n = 0; n <= Math.min(3, h.deepest); n++) {
+      assert.ok(Math.abs(lasts(h.given(n)) - 16) < 1e-9);
+      const { a, d } = play(h.code, n); near(at(a), begins(h.given(n))); near(at(d), begins(h.given(Math.min(h.deepest, n + 1))));
+    }
+    for (const { from, to, given } of h.changes) { assert.equal(h.code.split(from).length, 2, from); const code = h.code.replace(from, () => to); fits(code); const { a } = play(code, 2); near(at(a), begins(given(2))); assert.notDeepEqual(a, play(h.code, 2).a); }
+    const form = h.form(96); assert.equal(form.reduce((n, x) => n + x.bars, 0), 96); assert.ok(form.every((x) => x.bars >= 2 && Number.isInteger(x.bars) && x.rooms.length === 2)); assert.ok(form.length >= 6);
+  }
+});
+
+test("a word that grows by its rules gives the lengths that are said, for a drum and for who plays", () => {
+  for (let i = 0; i < 12; i++) {
+    const w = word(random(`word/${i}`), { steps: i % 2 ? [1, 3, 5] : null }), n = w.aged(8), long = w.beats(n); fits(w.code); assert.ok(long >= 8 && long < 40, `${long}`);
+    const { a, d } = heard([Math.ceil(long / 4), `${w.code}\nconst a = organ("flute").play(${w.line(n)})\nconst d = drums("tight").rim(${w.line(n)})`]);
+    const own = begins(w.given(n)); near(at(a).slice(0, own.length), own); near(at(d).slice(0, own.length), own); assert.equal(new Set(a.map(([, x]) => x)).size > 1, i % 2 === 1);
+  }
 });
