@@ -1,15 +1,23 @@
-// node test/marks.js GENRE [DIR [MANY]]: marks of some songs without end, for test/laws/marks.json. With DIR, another version of this repository: of its songs, and whether those
+// node test/marks.js --write [GENRE...]: marks of some songs without end, written into test/laws/marks.json: of these genres, or of all.
+// node test/marks.js GENRE [DIR [MANY]]: the same, told. With DIR, another version of this repository: of its songs, and whether those
 // that are written here are the same, letter for letter, in the first MANY.
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { mark } from "../music/random.js";
-import { genre } from "./songs.js";
+import { WRITTEN, genre } from "./songs.js";
 
 /** The songs that are marked. */
 export const MARKED = Array.from({ length: 40 }, (_, i) => (i < 20 ? i : i * 7919));
 export const marked = ({ title, code, commits }) => mark(JSON.stringify([title, code, commits]));
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const asked = process.argv[1] === fileURLToPath(import.meta.url);
+if (asked && process.argv[2] === "--write") {
+  const file = new URL("./laws/marks.json", import.meta.url), all = JSON.parse(readFileSync(file, "utf8"));
+  for (const one of process.argv.length > 3 ? process.argv.slice(3) : WRITTEN) { const { endless } = await genre(one); if (endless) { all[one] = MARKED.map((n) => marked(endless.write(n))); console.log(`${one}: ${MARKED.length} marks`); } }
+  const rows = (x) => Array.from({ length: Math.ceil(x.length / 8) }, (_, i) => `    ${x.slice(8 * i, 8 * i + 8).map((y) => JSON.stringify(y)).join(", ")}`).join(",\n");
+  writeFileSync(file, `{\n${Object.entries(all).map(([one, x]) => `  "${one}": [\n${rows(x)}\n  ]`).join(",\n")}\n}\n`);
+} else if (asked) {
   const [file, dir, many = 500] = process.argv.slice(2), { write } = (await genre(file)).endless;
   let was = write, other = 0;
   if (dir) {

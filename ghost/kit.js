@@ -52,7 +52,7 @@ const stand = (names) => { for (const x in WORLD) delete WORLD[x]; Object.assign
 export function amid(at, f) { if (at === world) return f(); const was = world, names = { ...WORLD }; world = at; stand(at.names); try { return f(); } finally { world = was; stand(names); } }
 /** The moment for which somebody is asked what he does, while he is: its beat in the song. */
 let now = null;
-const asked = (time, f) => { const was = now; now = time; try { return f(); } finally { now = was; } };
+export const asked = (time, f) => { const was = now; now = time; try { return f(); } finally { now = was; } };
 /** What a rule gives at a step of a bar (bars since all began anew), and its mark, with what it has heard. */
 const ruled = (f, at, step, bar, mark) => inside({}, (node) => { const is = asked(at.anew.time + at.meter * bar + step, f); return [is, node.ears ? { ...mark, ears: node.ears } : mark]; });
 /** Where a function that calls itself has got to: each of its calls that this was made in, the outermost first, or nothing. (Of several the deepest.) */
@@ -245,24 +245,26 @@ export class Voice {
     if (!this.notes || this.reel) fail("only who plays notes can be listened to, and only once he plays");
     return (this.known ??= this.notes.events.map((e) => ({ from: Number(e.at), to: Number(e.at.plus(e.dur)), is: e.chord ? Math.max(...e.chord) : e.degree, src: e.src })).sort((a, b) => a.from - b.from));
   }
-  /** Beats that his line is long; or that he has lived. */
-  get beats() { return this.life ? this.life.end - (this.heard[0]?.from ?? this.life.end) : (this.heard, Number(this.notes.len)); }
-  /** His line as it is written, `[[1, 1/2], [null, 1], ...]`, to be mapped and turned as any other; of one who lives all that he has ever played. */
+  /** How many beats his line is long. */
+  get beats() { return this.tune.reduce((n, [, b]) => n + b, 0); }
+  /** His line as it is written, `[[1, 1/2], [null, 1], ...]`, to be mapped and turned as any other; of one who lives all that he has ever played. (The time in which he was stopped is no rest of his.) */
   get tune() {
-    const out = [], first = this.life ? this.heard[0]?.from ?? 0 : 0;
-    let at = first;
-    for (const { from, to, is, src } of [...this.heard, { from: first + this.beats, to: first + this.beats }]) {
-      if (from > at + 1e-9) out.push([null, from - at]);
-      if (to > from && from >= at - 1e-9) { const note = [is, to - from]; if (src) MARKS.set(note, sounds[src.from]); out.push(note); }
-      at = Math.max(at, to);
+    const out = [], rest = (from, to) => { if (to > from + 1e-9) out.push([null, to - from]); };
+    let at = 0;
+    for (const { from, to, is, src } of this.heard) {
+      if (to <= from || (!this.life && from < at - 1e-9)) continue;
+      if (!this.life) rest(at, from);
+      const note = [is, to - from]; if (src) MARKS.set(note, sounds[src.from]);
+      out.push(note); at = to;
     }
+    if (!this.life) rest(at, Number(this.notes.len));
     return out;
   }
   /** A beat in what is heard of him: of his line, round and round; or of the song, for who lives. Without one it is now. */
   when(beat) {
     if (beat === undefined && now === null) fail("there is no now here: say at which beat, her.at(3)");
     if (this.life) return beat ?? now;
-    const t = beat ?? now - world.anew.time, long = this.beats;
+    const t = beat ?? now - world.anew.time, long = (this.heard, Number(this.notes.len));
     return ((t % long) + long) % long;
   }
   /** What he has at a beat, or now: a step, or `null` where he is silent. (Who is asked for the very moment and comes later in the text has not played it yet: he has what he had.) */
@@ -271,7 +273,7 @@ export class Voice {
     return (is ?? (this.life?.waits && t >= this.life.end - 1e-6 ? all.at(-1) : null))?.is ?? null;
   }
   /** How many beats ago, counted from a beat or from now, his last note began. */
-  since(beat) { const t = this.when(beat), last = this.heard.findLast((e) => e.from <= t + 1e-6 && e.is !== null); return last ? t - last.from : this.life ? Infinity : t + this.beats - (this.heard.at(-1)?.from ?? -Infinity); }
+  since(beat) { const t = this.when(beat), last = this.heard.findLast((e) => e.from <= t + 1e-6 && e.is !== null); return last ? t - last.from : this.life ? Infinity : t + Number(this.notes.len) - (this.heard.at(-1)?.from ?? -Infinity); }
   /** Whether a note of his begins there, or now. */
   speaks(beat) { const t = this.when(beat); return this.heard.some((e) => Math.abs(e.from - t) < 1e-6 && e.is !== null); }
 

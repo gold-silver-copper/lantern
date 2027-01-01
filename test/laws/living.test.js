@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { begin, run } from "../../ghost/kit.js";
+import { apart, lived, pair, still } from "../../ghost/endless/pair.js";
 import { told } from "../../ghost/song.js";
 import { perform, write } from "../../music/song.js";
 
@@ -31,6 +32,13 @@ test("who is stopped waits and comes in again at the bar; who is born anew begin
   const again = played([1, WALK(1)], [1, WALK(1, ".anew()")], [1, WALK(1).replace("x = 1", "x = 3")]);
   assert.deepEqual(again.her.map(([, x]) => x), [69, 71, 72, 69, 71, 72, 72, 74, 76]);
   assert.deepEqual(again.light.born, [[], ["her"], ["her"]]);
+});
+
+test("the time in which somebody was stopped is no rest of hers; and what is kept in sight has its moment too", () => {
+  const text = `function* walk() { let x = 1; for (;;) yield [x++, 2] }\nfunction* all() { for (;;) yield [her.tune.length, 4] }\nconst her = organ("flute").play(walk())\nconst him = organ("flute").play(all())\nshow((n, bar) => \`\${now.bar}:\${now.beat}\`)`, { him, light } = played([1, text], [1, `${text}\nher.stop()`, { drop: true }], [1, text]);
+  // (One note, then two, and the third that she has just begun.)
+  assert.deepEqual(him.map(([, x]) => x), [69, 71, 72]);
+  assert.deepEqual(light.sights.map(({ v }) => [v[0], v[5]]), [["0:0", "0:1.25"], ["1:0", "1:1.25"], ["2:0", "2:1.25"]]);
 });
 
 test("two who live hear each other, each what the other has played: at the same moment the order of the text counts", () => {
@@ -89,4 +97,16 @@ test("whoever does too much, or yields no note, is told so with his name for it"
   assert.throws(live("for (;;) yield [1, 1 / 15000]"), /too much|simple fraction/);
   assert.throws(live("yield 3"), /yields a note/);
   assert.throws(live("yield [1, 0]"), /yields a note/);
+});
+
+test("a song can be played out silently, and what has become of two is told in numbers", () => {
+  const text = (by) => `const by = ${by}\nfunction* walk() { let x = 1; for (;;) { yield [x, 1]; yield [x + 2, 1]; x = Math.min(5, x + by) } }\nfunction* learn() { yield [rest, 4]; for (;;) yield [her.at(), 1] }\nconst her = piano().play(walk())\nconst him = cello().play(learn())`, commits = (by) => [{ bars: 2, text: text(1) }, { bars: 4, text: text(by), drop: true }], { her, him } = lived(commits(1)), other = lived(commits(2));
+  assert.deepEqual(her.slice(0, 4), [{ from: 0, to: 1, is: 1 }, { from: 1, to: 2, is: 3 }, { from: 2, to: 3, is: 2 }, { from: 3, to: 4, is: 4 }]);
+  assert.deepEqual(pair(her, him, { from: 0, to: 6 }), { had: 20 / 24, steps: 20 / 24, whole: 1, beside: 0, often: 20 / 6, unlike: 3, again: 0 });
+  // (From the third bar on she has come to five, and so has he.)
+  assert.equal(still(him, { from: 0, to: 6, round: 1 }), 3);
+  assert.equal(still(him, { from: 0, to: 3, round: 1 }), 3);
+  assert.equal(apart(her, other.her, { from: 0, to: 6 }), 0);
+  const slow = lived([{ bars: 1, text: text(1) }, { bars: 1, text: text(0) }]);
+  assert.equal(apart(her, slow.her, { from: 0, to: 2 }), 1 / 2);
 });

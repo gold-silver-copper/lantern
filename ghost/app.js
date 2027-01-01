@@ -27,6 +27,7 @@ const mute = new URLSearchParams(location.search).get("mute"), clock = { from: 0
 function playing(score) {
   if (at.next) { at.commits = at.next; at.next = null; paper.follow(at.commits); log(); at.shown = -1; if (hand) addressed(at.commits.at(-1)); }
   if (hand) { hand.slip = null; slip(); }
+  prepare();
   at.score = score; at.heard = new Heard(score); paper.lights(score.light); at.starts = at.commits.map((c) => score.at[c.bar]);
 }
 
@@ -35,8 +36,9 @@ const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 
 /** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
 async function launch(commits, { keep = false, bar = 0 } = {}) {
-  const own = commits === at.story, name = own ? path(at.genre) : "songs/yours.js", seed = `${at.genre}/${at.n}`;
-  const code = own ? host.files[name] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits })});\n`;
+  // (One without end is not written a second time.)
+  const own = commits === at.story && at.n <= at.song.many, name = own ? path(at.genre) : "songs/yours.js", seed = `${at.genre}/${at.n}`;
+  const code = own ? host.files[name] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
   at.next = commits === at.commits ? null : commits;
   if (mute === null) { host.open(name, code, seed, { keep, bar }); return; }
   try { const score = await host.look(name, code, seed); if (at.next !== commits && commits !== at.commits) return; playing(score); if (!keep) clock.from = performance.now() - score.at[bar] / 48; } catch (e) { fault(e.message); }
@@ -67,19 +69,21 @@ function hears(genre, n) {
   heard[genre] = [n, ...(heard[genre] ?? []).filter((x) => x !== n)].slice(0, 80);
   try { localStorage.setItem("heard", JSON.stringify(heard)); } catch { /* It is known for as long as the page is open. */ }
 }
-/** To the next song: where there is no end of them, one that nobody has heard. */
-const next = () => go(at.genre, at.after ?? 1, { on: true });
+/** To the next song: where there is no end of them, one that nobody has heard. It is chosen, and written, while this one plays. */
+const after = () => (at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => go(at.genre, after(), { on: true });
+let soon = 0;
+const prepare = () => { clearTimeout(soon); soon = setTimeout(() => { try { at.song.story(`${at.genre}/${after()}`); } catch { /* It is told when one goes to it. */ } }, 4000); };
 
 let turn = 0;
 async function go(genre, n, { keep = false, sent = null, on = false } = {}) {
   const mine = ++turn;
-  let title, commits, after, song, own;
-  try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); after = song.fresh?.(heard[genre], Math.random) ?? song.next(n); } catch (e) { $("why").textContent = e.message; return; }
+  let title, commits, song, own;
+  try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); } catch (e) { $("why").textContent = e.message; return; }
   // `6.xY…`: what somebody has written at the ghost's sixth commit.
   const [k, said] = sent?.split(".") ?? [], theirs = said && commits[k] && !commits[k].unfinished ? await unpack(commits[k].text, said) : null;
   if (mine !== turn) return;
   if (hand) leave();
-  Object.assign(at, { genre, n, after, song, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
+  Object.assign(at, { genre, n, after: null, song, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
   if (theirs) { commits = received(commits, Number(k), { ...theirs, hash: hashed(theirs.text, 0) }); Object.assign(at, { commits, sent, first: Number(k), starts: about(commits) }); }
   const look = LOOKS[own ?? genre.replace("-", " ")];
   root.style.setProperty("--weight", look.weight); root.style.setProperty("--loud", look.loud);

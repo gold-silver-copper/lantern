@@ -8,7 +8,7 @@ import { mark } from "../music/random.js";
 import { q } from "../music/time.js";
 import { pitch, readKey, voiced } from "../music/song.js";
 import { history } from "./commits.js";
-import { DRAWN, Voice, amid, begin, metred, placed, points, run, value } from "./kit.js";
+import { DRAWN, Voice, amid, asked, begin, metred, placed, points, run, value } from "./kit.js";
 
 /** An instrument as its code names it, on the desk its genre has. */
 function player({ who, args }, house) {
@@ -42,9 +42,15 @@ export function reach(commits, house) {
 }
 
 /** What a line comes to, whoever wrote it and wherever: two that sound the same are the same. */
-const print = (line) => JSON.stringify([`${line.len}`, line.events], (name, x) => (name === "src" ? undefined : x));
+const print = (line) => JSON.stringify([`${line.len}`, line.events], (name, x) => (name === "src" ? undefined : name === "tape" ? taped(x) : x));
+/** A tape is told once, and is a number from then on: each of its pieces has all of it. */
+const TAPES = new WeakMap(), KNOWN = new Map();
+function taped(reel) {
+  if (!TAPES.has(reel)) { const is = JSON.stringify(reel, (name, x) => (name === "src" ? undefined : x)); if (KNOWN.size > 500) KNOWN.clear(); if (!KNOWN.has(is)) KNOWN.set(is, `${KNOWN.size}/${is.length}`); TAPES.set(reel, KNOWN.get(is)); }
+  return TAPES.get(reel);
+}
 /** The numbers of all that sounds of a line, and of what is on its tapes. */
-const numbers = (line) => line.events.flatMap((e) => [e.src?.from ?? -1, ...(e.tape ? e.tape.beat.events.map((s) => s.src?.from ?? -1) : [])]);
+const numbers = (line) => { const tapes = new Set(line.events.map((e) => e.tape).filter(Boolean)); return [...line.events, ...[...tapes].flatMap((t) => t.beat.events)].map((e) => e.src?.from ?? -1); };
 /** Where points stand `x` of the way through them. */
 const along = (all, x) => { const at = Math.min(1, Math.max(0, x)) * (all.length - 1), i = Math.max(0, Math.min(all.length - 2, Math.floor(at))); return all.length > 1 ? all[i] + (all[i + 1] - all[i]) * (at - i) : all[0]; };
 /** Bars that a line of its own length may have to be in the round: any other begins as it is asked for. */
@@ -72,27 +78,35 @@ export function genre(kind, programs, { master = {}, house = {}, endless = null 
   const story = (seed) => { const { title, look, code, commits } = program(seed); return { title, look, commits: history(code, commits).map((c) => ({ ...c, hash: mark(`${c.text}/${c.bar}`).slice(-7).padStart(7, "0") })) }; };
   const desk = (seed) => { const own = program(seed); return { master: own.master ?? master, house: own.house ?? house }; };
   const play = (rand) => told(kind, story(rand.seed), desk(rand.seed));
-  /** The desk of one of its songs under commits that somebody else has had his hand in: `{ title, commits }`. */
-  const from = (what) => (rand) => told(kind, what, desk(rand.seed));
+  /** A song that is there already, or that somebody has had his hand in: `{ title, commits, desk }`, with the `desk(seed)` of the one it is of. */
+  const from = (what) => () => told(kind, what, what.desk);
   /** The number that comes after another; of songs without end one is drawn that is least like what somebody has just heard: `heard` are numbers, the last first. */
   const next = (n) => (endless ? n + 1 : (n % programs.length) + 1), fresh = endless && ((heard, chance) => programs.length + 1 + endless.fresh(heard.filter((n) => n > programs.length).map((n) => n - programs.length - 1), chance));
   return Object.assign(play, { story, desk, from, next, fresh, many: programs.length, programs, house, endless });
 }
 
-/** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */
-export function told(kind, { title, commits }, { master, house }) {
+/** The texts of a song run one after another in their one world: what each has come to, who has lived (`lives`), and how many beats it all was. */
+function gone(commits) {
   const sounds = begin(), all = [], lives = new Map();
-  let time = 0, beats = null, anew = null;
+  let time = 0, bar = 0, beats = null, anew = null;
   for (const [k, c] of commits.entries()) {
     // (What is only typed is not run: the text before it plays on.)
     const text = c.unfinished ? all.at(-1).text : c.text, meter = metred(text);
     // (Where a bar has other beats from here on all rounds begin anew: a round of the old ones is none of the new.)
-    if (!anew || c.drop || c.anew || meter !== beats) anew = { time, bar: c.bar };
+    if (!anew || c.drop || c.anew || meter !== beats) anew = { time, bar };
     beats = meter;
-    try { all.push({ ...c, k, text, beats, anew, ...run(text, `commit-${k + 1}`, { time, bar: c.bar, bars: c.bars, anew }, lives), ...(c.unfinished && { sites: [], sights: [], hush: 0 }) }); }
+    try { all.push({ ...c, bar, k, text, beats, anew, ...run(text, `commit-${k + 1}`, { time, bar, bars: c.bars, anew }, lives), ...(c.unfinished && { sites: [], sights: [], hush: 0 }) }); }
     catch (e) { throw Object.assign(e, { message: `${commits.length > 1 ? `"${c.why}", ` : ""}${e.row ? `row ${e.row}: ` : ""}${e.message}` }); }
-    time += beats * c.bars;
+    time += beats * c.bars; bar += c.bars;
   }
+  return { sounds, all, lives, time };
+}
+/** What those who live do in a song, played out without a sound or a score: by each name his past, `[{ from, to, is }, ...]`, in beats of the song (`is` a step, `null`, or a drummer's strokes). `commits` are `{ bars, text, drop }`. */
+export const lived = (commits) => Object.fromEntries([...gone(commits).lives].map(([name, { past }]) => [name, past.map(({ from, to, is }) => ({ from, to, is }))]));
+
+/** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */
+export function told(kind, { title, commits }, { master, house }) {
+  const { sounds, all, time } = gone(commits);
   /** Who plays in a text, each by his first name. */
   const voices = ({ names }) => { const seen = new Set(); return Object.entries(names).filter(([, x]) => x instanceof Voice && (x.notes || x.rule || x.stream || x.drums.length) && !seen.has(x) && seen.add(x)); };
   // Each instrument has a strip of its own: who is exchanged for another leaves his and it rings on.
@@ -136,7 +150,7 @@ export function told(kind, { title, commits }, { master, house }) {
     if (!known.has(key)) known.set(key, marks.push(is) - 1);
     return known.get(key);
   };
-  const shows = (k, slot, now) => { if (slot >= 0 && now >= 0 && sounds[now]) at[k].push(slot, place(k, sounds[now])); };
+  const shown = all.map(() => new Set()), shows = (k, slot, now) => { if (slot >= 0 && now >= 0 && sounds[now] && !shown[k].has(slot)) { shown[k].add(slot); at[k].push(slot, place(k, sounds[now])); } };
 
   // ---- The sections ----
   /** What each voice plays, and since which bar; and what each drum does that goes by a line. */
@@ -203,7 +217,7 @@ export function told(kind, { title, commits }, { master, house }) {
     if (tree) trees.push({ k, a: base, n: tree.beats / beats, y: tree.rows.map((row) => row.map((x) => x.map((y) => Math.round(1e4 * y) / 1e4))) });
     for (const { site, fn, what } of c.sights) {
       const s = c.sites[site], many = (c.sites[fn]?.inputs?.length ?? what.length) > 1 ? 4 * beats : 1;
-      if (s) sights.push({ k, p: [s.at, s.end], a: bar, s: many, v: Array.from({ length: many * bars }, (_, i) => { const is = many > 1 ? what(i % many, bar - base + Math.floor(i / many)) : what(bar - base + i); return Array.isArray(is) ? [String(is[0]), Number(is[1])] : String(is); }) });
+      if (s) sights.push({ k, p: [s.at, s.end], a: bar, s: many, v: Array.from({ length: many * bars }, (_, i) => { const own = bar - base + Math.floor(i / many), is = asked(anew.time + (beats * (own * many + (i % many))) / many, () => (many > 1 ? what(i % many, own) : what(own))); return Array.isArray(is) ? [String(is[0]), Number(is[1])] : String(is); }) });
     }
     const again = desked(names, "echo")?.again;
     if (delay && again !== undefined && again !== delay.again) (move.echo ??= {}).again = [again];
