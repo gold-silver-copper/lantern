@@ -15,7 +15,9 @@ import { marked, tops } from "./tokens.js";
 // A mark says nothing of what is computed: it is remembered beside the value it is of.
 
 /** Of an array: the site it was written at (`site`), what was being called meanwhile (`within`), and the note it was made of (`of`). */
-const MARKS = new WeakMap();
+const OWN = new WeakMap(), HEARD = Symbol("heard");
+// (A note that is heard of somebody carries its mark itself: a tune is asked for very often, and all of its notes are new each time, so that whoever changes them changes nothing of what was played.)
+const MARKS = { get: (x) => OWN.get(x) ?? x?.[HEARD], has: (x) => OWN.has(x) || x?.[HEARD] !== undefined, set: (x, mark) => OWN.set(x, mark) };
 /** Of a function: its site, and what was being called when it was made. */
 const SITES = new WeakMap();
 /** What is being called just now, the last first: `{ call | fn, inputs, first, up }`. */
@@ -258,7 +260,7 @@ export class Voice {
     for (const { from, to, is, src } of this.heard) {
       if (to <= from || (!this.life && from < at - 1e-9)) continue;
       if (!this.life) rest(at, from);
-      const note = [is, to - from]; if (src) MARKS.set(note, sounds[src.from]);
+      const note = [is, to - from]; if (src) note[HEARD] = sounds[src.from];
       out.push(note); at = to;
     }
     if (!this.life) rest(at, Number(this.notes.len));
@@ -273,13 +275,15 @@ export class Voice {
   }
   /** What he has at a beat, or now: a step, or `null` where he is silent. (Who is asked for the very moment and comes later in the text has not played it yet: he has what he had.) */
   at(beat) {
-    const t = this.when(beat), all = this.heard, is = all.findLast((e) => e.from <= t + 1e-6 && e.to > t + 1e-6);
-    return (is ?? (this.life?.waits && t >= this.life.end - 1e-6 ? all.at(-1) : null))?.is ?? null;
+    const t = this.when(beat), all = this.heard;
+    // (Of one who lives each note is over before the next: where one was over by then, all before it were.)
+    for (let i = all.length - 1; i >= 0; i--) if (all[i].from <= t + 1e-6) { if (all[i].to > t + 1e-6) return all[i].is ?? null; if (this.life) break; }
+    return (this.life?.waits && t >= this.life.end - 1e-6 ? all.at(-1)?.is : null) ?? null;
   }
   /** How many beats ago, counted from a beat or from now, his last note began. */
   since(beat) { const t = this.when(beat), last = this.heard.findLast((e) => e.from <= t + 1e-6 && e.is !== null); return last ? t - last.from : this.life || this.rule ? Infinity : t + Number(this.notes.len) - (this.heard.at(-1)?.from ?? -Infinity); }
   /** Whether a note of his begins there, or now. */
-  speaks(beat) { const t = this.when(beat); return this.heard.some((e) => Math.abs(e.from - t) < 1e-6 && e.is !== null); }
+  speaks(beat) { const t = this.when(beat), all = this.heard; for (let i = all.length - 1; i >= 0 && !(t - all[i].from >= 1e-6); i--) if (Math.abs(all[i].from - t) < 1e-6 && all[i].is !== null) return true; return false; }
 
   /** The hours of his line, or of one that he strikes, if it goes by another clock. */
   get hours() { return [this.given[0], ...this.drums.flatMap(({ how }) => how)].map((x) => x && typeof x === "object" && MARKS.get(x)?.time).find(Boolean); }
