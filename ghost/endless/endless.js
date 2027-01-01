@@ -18,20 +18,19 @@ export function endless({ genre, packs, counts = {}, write, judge, redraw = [], 
   const names = Object.keys(packs), all = { ...packs, telling: Array.from({ length: TELLINGS }, (_, i) => i) }, dealt = (n) => Object.fromEntries([...names, "telling"].map((name) => [name, deal(all[name], n, name)]));
   return {
     packs, plain, named,
-    /** A song that has as little as can be of those that were heard, the last of them first: out of some numbers that `chance()` (0 to 1) draws. */
+    /**
+     * A song that has as little as can be of those that were heard, the last of them first. Out of many numbers that `chance()` (0 to 1) draws first those are kept whose story was told longest ago, or
+     * otherwise: few threads are free at a time, and few of their numbers have another telling. Of these it is the one whose cards are least like those before.
+     */
     fresh(heard, chance) {
-      const before = heard.slice(0, LONG).map(dealt), apart = Math.min(APART, packs.thread.length - 2);
-      let best = null;
-      for (let i = 0; i < 100; i++) {
-        const n = Math.floor(chance() * 999000), own = dealt(n);
-        let y = 0;
-        before.forEach((was, k) => {
-          if (was.thread === own.thread) y += k < apart ? 1000 : was.telling === own.telling ? 40 * (1 - k / LONG) : 0;
-          if (k < 11) for (const card in counts) if (was[card] === own[card]) y += counts[card] * (1 - k / 16);
-        });
-        if (!heard.includes(n) && (!best || y < best.y)) best = { n, y };
+      const story = (n) => [deal(all.thread, n, "thread"), deal(all.telling, n, "telling")], told = heard.slice(0, LONG).map(story), before = heard.slice(0, 11).map(dealt), apart = Math.min(APART, packs.thread.length - 2), known = new Set(heard), drawn = [];
+      for (let i = 0; i < 1500; i++) {
+        const n = Math.floor(chance() * 999000), [thread, telling] = story(n);
+        if (!known.has(n)) drawn.push({ n, y: told.reduce((y, [t, how], k) => y + (t !== thread ? 0 : k < apart ? 1000 : how === telling ? 40 * (1 - k / LONG) : 0), 0) });
       }
-      return best.n;
+      const few = drawn.sort((a, b) => a.y - b.y).slice(0, 40);
+      for (const it of few) { const own = dealt(it.n); before.forEach((was, k) => { for (const card in counts) if (was[card] === own[card]) it.y += counts[card] * (1 - k / 16); }); }
+      return few.reduce((a, b) => (b.y < a.y ? b : a)).n;
     },
     /** Song `n`, from 0 on: `{ title, code, commits }`, as one that somebody has written; `about` is for who measures it. */
     write(n) {
