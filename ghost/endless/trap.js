@@ -148,7 +148,7 @@ function goesTo(r, from, to) {
 
 /** Each: how he is asked for, his octave, from where to where he is good (midi), how he is meant; and how loud he stands, what else he is told, and a row behind him. */
 const LIGHT = [
-  ["bell", '"glass"', 5, 60, 98, "", { level: -2 }], ["musicbox", "", 5, 67, 101, "", { level: 2 }], ["lead", "", 5, 60, 92, "", { level: -1.5, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 55, 88, "", { level: -2.5 }], ["pluck", "", 5, 60, 98, "", { level: 1.5 }],
+  ["bell", '"glass"', 5, 60, 98, "", { level: -2 }], ["musicbox", "", 5, 67, 101, "", { level: -1 }], ["lead", "", 5, 60, 92, "", { level: -1.5, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 55, 88, "", { level: -2.5 }], ["pluck", "", 5, 60, 98, "", { level: 1.5 }],
   ["harp", "", 5, 60, 98, "", { level: 7, row: "  .bright(1)" }], ["kanun", "", 5, 64, 94, "", { level: 7, row: "  .bright(0.9)" }], ["koto", "", 5, 60, 90, "", { level: 5, row: "  .bright(0.9)" }], ["harpsichord", "", 5, 57, 86, "", { level: -1 }], ["glockenspiel", "", 5, 72, 101, "", { level: -1.5 }], ["clavinet", "", 5, 55, 86, "", { level: -0.5 }],
 ].map((x) => Object.assign(x, { light: true }));
 const SHADE = [
@@ -230,8 +230,8 @@ class Trap extends Held {
 
 /** One candidate of two who live. */
 function living(rand, cards, words) {
-  const [mode, ways] = cards.mode, tone = rand.int(0, 11), up = rand.pick(0, 0, 1, 2, 2, 3) * ((tone + 8) % 12 < 9 ? 1 : 0), way = rand.pick(ways), key = (by) => `${TONES[(tone + by) % 12]} ${mode}`;
-  // (Up, but not over the e: one of the two keys would have its lowest bass an octave higher than the other.)
+  const [mode, ways] = cards.mode, up = rand.pick(0, 0, 1, 2, 2, 3), tone = rand.int(0, 11 - up), way = rand.pick(ways), key = (by) => `${TONES[(tone + by) % 12]} ${mode}`;
+  // (Up, but not over the c, where the octaves are counted: all would fall by an octave there, and the bass that is right for one key lies too high in the other.)
   // (A tale has no rest in it: he would not know how long she is silent. It is held instead.)
   const held = (m) => line(m.inputs, m.kept.reduce((all, x) => { if (x.rest && all.length) all[all.length - 1] = { ...all.at(-1), b: all.at(-1).b + x.b }; else if (!x.rest) all.push({ ...x }); return all; }, []));
   return pair(rand, cards, words, {
@@ -245,9 +245,10 @@ function write(rand, cards, words) {
   if (cards.pair) return living(rand, cards, words);
   const s = new Trap(rand, cards, words), { form } = cards, [mode, ways] = cards.mode, few = form === "few", counts = form === "count", draws = rand.fork("curves");
   // (A bass that is held wants a key that lies low for it.)
-  const tone = few ? rand.pick(4, 5, 6, 7, 8, 9, 10, 4, 5, 6) : rand.int(0, 11), other = form === "rooms" ? rand.pick(3, 5, 2, 1) : counts || rand.chance(0.6) ? 0 : rand.pick(1, 2, 2, 3);
+  // (Up, but not over the c, where the octaves are counted: there all falls by an octave.)
+  const other = few || counts ? 0 : form === "rooms" ? rand.pick(3, 5, 2, 1) : rand.chance(0.6) ? 0 : rand.pick(1, 2, 2, 3), tone = few ? rand.pick(4, 5, 6, 7, 8, 9, 10, 4, 5, 6) : rand.int(0, 11 - other);
   s.head = { bpm: (form === "slow" ? rand.pick(SLOWER) : cards.pace) + rand.int(-3, 3), key: `${TONES[tone]} ${mode}`, meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 2 / 3, 1), dec(rand.int(32, 48) / 100)] };
-  s.keys = [s.head.key, ...(other ? [`${TONES[(tone + other) % 12]} ${mode}`] : [])]; s.way = rand.pick(ways); if (few) s.peak = [-13.5, -8.5];
+  s.keys = [s.head.key, ...(other ? [`${TONES[tone + other]} ${mode}`] : [])]; s.way = rand.pick(ways); if (few) s.peak = [-13.5, -8.5];
   for (const x of ["tick", ...WAYS_OF_808.map(([, name]) => name), "stay", "sink", "yell", "it"]) s.names.add(x);
   // ---- What it is about ----
   const h = sings(rand.fork("tune"), s.way, few);
