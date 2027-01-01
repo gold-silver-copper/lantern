@@ -27,4 +27,9 @@ export const LOOKS = {
     still: { paper: "#ffd7e4", ink: "#1a1fae", dim: "#8f78bd", tune: "#e4005a", gone: "#c70039", come: "#00745a" },
     hot: { paper: "#1a1fae", ink: "#ffe9f0", dim: "#a3a3f2", tune: "#ff4d92", gone: "#ff8f9f", come: "#7df0c0" },
   },
+  fractal: {
+    weight: 450, loud: 750, slant: "normal", lead: 1.6,
+    still: { paper: "#0d2b33", ink: "#e9dfc6", dim: "#5f8285", tune: "#ffb347", gone: "#ff6f61", come: "#8fd6a8" },
+    hot: { paper: "#ffb347", ink: "#0d2b33", dim: "#9a6418", tune: "#0d2b33", gone: "#a3241b", come: "#0f5a4a" },
+  },
 };

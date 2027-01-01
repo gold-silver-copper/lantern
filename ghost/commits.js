@@ -13,15 +13,15 @@ function instead(text, [old, now], why) {
 }
 
 /** The whole text after each commit, with its bar. `change` is `[["ask(8)", "ask(10)"], …]`, `add` what is written at the end, `text` the whole of it anew; with `drop` it is thrown in at once, and all begins anew there;
- * one that is `unfinished` is only typed, and what was there before it plays on. */
+ * with `anew` all begins anew and nothing is thrown in; one that is `unfinished` is only typed, and what was there before it plays on. */
 export function history(code, commits) {
   let text = code.trim(), bar = 0;
-  return commits.map(({ bars, why, change = [], add = "", text: whole, drop = false, unfinished = false }) => {
+  return commits.map(({ bars, why, change = [], add = "", text: whole, drop = false, anew = false, unfinished = false }) => {
     text = whole ?? change.reduce((text, one) => instead(text, one, why), text);
     // (One who falls silent stands under the last who did.)
     if (add) text += `${/^\w+(\.stop)?\(/.test(add.trim()) && /^\w+(\.stop)?\([^\n]*$/.test(text.split("\n").at(-1)) ? "\n" : "\n\n"}${add.trim()}`;
     text = text.replace(/\n{3,}/g, "\n\n").trim();
     bar += bars;
-    return { bars, why, drop, unfinished, text, bar: bar - bars };
+    return { bars, why, drop, ...(anew && { anew }), unfinished, text, bar: bar - bars };
   });
 }

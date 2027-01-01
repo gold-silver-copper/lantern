@@ -7,7 +7,7 @@ import { FACE, Paper } from "./paper.js";
 import { pack, unpack } from "./link.js";
 import { HOLD, held, received, resumed, touched, which, written } from "./timeline.js";
 
-const GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore"], path = (genre) => `songs/${genre}.js`;
+const GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore", "fractal"], path = (genre) => `songs/${genre}.js`;
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const paper = new Paper($("code"));
 /** What the page is at: the genre, the number, its commits, and the score once there is one. */

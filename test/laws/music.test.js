@@ -10,7 +10,7 @@ import { bass, clean, drums, epiano, gaida, guitar, lead, organ, pad, pluck, ree
 import { Renderer } from "../../engine/render.js";
 import { sources } from "../../studio/host.js";
 import { view } from "../../engine/view.js";
-import { WRITTEN, genre, of } from "../songs.js";
+import { ALONE, WRITTEN, genre, of } from "../songs.js";
 
 const RATE = 48000;
 const played = (made, seconds, start = 0, score = perform(made)) => {
@@ -219,7 +219,7 @@ test("a note held where one goes to is heard at once, and the next goes on from 
 test("every player can play what its songs ask of it", async () => {
   const L = new Float32Array(128), R = new Float32Array(128);
   const wrong = [];
-  for (const file of WRITTEN) for (let n = 1; n <= (await genre(file)).many; n++) {
+  for (const file of [...WRITTEN, ...ALONE]) for (let n = 1; n <= (await genre(file)).many; n++) {
     const made = await of(file, n), score = perform(made);
     score.players.forEach((name, p) => {
       // One of each thing it is ever asked for; of a tape, what is on it, and of a copy what is on the tape it is made from.

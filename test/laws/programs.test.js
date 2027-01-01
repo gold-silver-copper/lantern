@@ -10,7 +10,7 @@ import { held, received, resumed, touched, written } from "../../ghost/timeline.
 import { perform, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { KITS } from "../../players/drums-kits.js";
-import { WRITTEN, genre, of } from "../songs.js";
+import { ALONE, WRITTEN, genre, of } from "../songs.js";
 
 /** A song as a score that knows its players; and who one of them is, by the maker's name. */
 const heard = async (file, n) => { const made = await of(file, n); return { ...perform(made), made }; }, plays = ({ made, players }, p) => asked.get(made.players[players[p]].make)?.name;
@@ -27,7 +27,7 @@ function least(song, n, commits) {
 test("every text of every commit runs, fits the page, and does what it says", async () => {
   // (All that is wrong is told, and not only the first of it.)
   const wrong = [];
-  for (const file of WRITTEN) { const song = await genre(file); for (const n of lawful(song)) {
+  for (const file of [...WRITTEN, ...ALONE]) { const song = await genre(file); for (const n of lawful(song)) {
     let told;
     try { told = song.story(`${file}/${n}`); } catch (e) { wrong.push(`${file} ${n}, "${song.programs[n - 1]?.title ?? "no end"}": ${e.message}`); continue; }
     const { title, commits } = told, wide = new Set();
@@ -51,7 +51,7 @@ test("every text of every commit runs, fits the page, and does what it says", as
 });
 
 test("every program is a song, its sections its commits, all that sounds is lit, and nobody sings higher than he can", async () => {
-  for (const file of WRITTEN) { const song = await genre(file); for (const n of lawful(song)) {
+  for (const file of [...WRITTEN, ...ALONE]) { const song = await genre(file); for (const n of lawful(song)) {
     const score = await heard(file, n), { commits } = song.story(`${file}/${n}`), { marks, at } = JSON.parse(score.light);
     assert.deepEqual(score.sections.map((s) => s.bar), commits.map((c) => c.bar), `${file} ${n}`);
     const seconds = score.sounding / 48000;
@@ -121,7 +121,7 @@ test("a visitor's hand: the ghost waits, what was written is heard, and he goes 
 });
 
 test("what somebody has written goes into an address and comes out of it, and what is none does nothing", async () => {
-  for (const file of WRITTEN) {
+  for (const file of [...WRITTEN, ...ALONE]) {
     const { commits } = (await genre(file)).story(`${file}/1`), base = commits[4].text, texts = [`${base}\nhush(1)`, base.replace("const heat", "const own = 1\nconst heat"), base.split("\n").slice(3).join("\n"), commits[9].text];
     for (const text of texts) { const said = await pack(base, { text, why: "somebody: x" }); assert.match(said, /^[\w-]+$/); assert.deepEqual(await unpack(base, said), { text, why: "somebody: x" }); assert.equal(await unpack(commits[2].text, said), null, "it was written over another text"); }
     const short = await pack(base, { text: texts[1], why: "somebody: heat" });

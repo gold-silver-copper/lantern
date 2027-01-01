@@ -154,6 +154,16 @@ export class Paper {
       }
     }
 
+    // ---- A function that calls itself, behind all of it: each depth a band of the page, each call a piece of that, and which are at work ----
+    for (const t of score ? this.light?.trees ?? [] : []) {
+      if (t.k !== k) continue;
+      let b = 0; while (b + 2 < score.at.length && score.at[b + 1] <= frame) b++;
+      const now = (((b + clamp((frame - score.at[b]) / Math.max(1, score.at[b + 1] - score.at[b])) - t.a) / t.n) % 1 + 1) % 1, high = height / t.y.length, all = width - gutter, top = this.top - edge;
+      g.fillStyle = c.tune;
+      t.y.forEach((row, i) => { for (const [x0, x1] of row) { const W = (x1 - x0) * all; g.globalAlpha = now >= x0 && now < x1 ? 0.2 : now >= x1 ? 0.07 : 0.03; g.fillRect(gutter + x0 * all, top + i * high, W > 3 ? W - 2 : W * 0.7, high - 2); } });
+      g.globalAlpha = 1;
+    }
+
     // ---- What sounds ----
     const marks = new Map(), here = this.places[k], says = new Map();
     /** A small number over a word: what it is just now; of two the later. */

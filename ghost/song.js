@@ -45,7 +45,7 @@ const print = (line) => JSON.stringify([`${line.len}`, line.events], (name, x) =
 /** The numbers of all that sounds of a line, and of what is on its tapes. */
 const numbers = (line) => line.events.flatMap((e) => [e.src?.from ?? -1, ...(e.tape ? e.tape.beat.events.map((s) => s.src?.from ?? -1) : [])]);
 /** A number as one writes it: a third is 1/3. */
-const written = (x) => { if (typeof x !== "number" || Number.isInteger(x)) return String(x).slice(0, 12); for (let d = 2; d <= 16; d++) if (Math.abs(x * d - Math.round(x * d)) < 1e-9) return `${Math.round(x * d)}/${d}`; return x.toFixed(2); };
+const written = (x) => { if (Array.isArray(x)) return x.map(written).join("›"); if (typeof x !== "number" || Number.isInteger(x)) return String(x).slice(0, 12); for (let d = 2; d <= 16; d++) if (Math.abs(x * d - Math.round(x * d)) < 1e-9) return `${Math.round(x * d)}/${d}`; return x.toFixed(2); };
 /** Where points stand `x` of the way through them. */
 const along = (all, x) => { const at = Math.min(1, Math.max(0, x)) * (all.length - 1), i = Math.max(0, Math.min(all.length - 2, Math.floor(at))); return all.length > 1 ? all[i] + (all[i + 1] - all[i]) * (at - i) : all[0]; };
 /** Bars that a line of its own length may have to be in the round: any other begins as it is asked for. */
@@ -109,7 +109,7 @@ export function told(kind, { title, commits }, { master, house }) {
   }
 
   // ---- What a page may light: places in each text, by the number a sound has ----
-  const marks = [], known = new Map(), at = all.map(() => []), curves = [];
+  const marks = [], known = new Map(), at = all.map(() => []), curves = [], trees = [];
   const place = (k, mark) => {
     const { sites } = all[k], spot = (s) => { const site = sites[Array.isArray(s) ? s[0] : s]; if (!site) return null; const part = Array.isArray(s) ? site.parts?.[s[1]] : null; return part ?? [site.at, site.end]; }, input = (f, i) => { const x = sites[f]?.inputs?.[i]; return x ? [x.at, x.end] : null; };
     const { at, by, has } = placed(mark), is = { l: at.map(spot).filter(Boolean), c: by.map(spot).filter(Boolean), v: has.map(([f, i, v]) => { const p = input(f, i); return p && [...p, written(v)]; }).filter(Boolean) };
@@ -128,7 +128,7 @@ export function told(kind, { title, commits }, { master, house }) {
     const { names, bar, bars, k } = c, scene = {}, sweep = {}, move = {}, awake = new Set();
     // (Where a bar has other beats from here on all begins anew as well: a round of the old ones is none of the new.)
     const own = names.meter ?? 4;
-    if (c.drop || own !== beats) { base = bar; beats = own; playing.clear(); }
+    if (c.drop || c.anew || own !== beats) { base = bar; beats = own; playing.clear(); }
     for (const [name, x] of voices(c)) {
       if (x.stopped) continue;
       const lane = strip(name, x), said = [];
@@ -156,11 +156,14 @@ export function told(kind, { title, commits }, { master, house }) {
       }
     }
     for (const name of playing.keys()) if (!awake.has(name)) playing.delete(name);
+    // (What has been made by a function that calls itself: of all that plays what went deepest.)
+    const tree = voices(c).filter(([, x]) => !x.stopped).map(([, x]) => x.tree).filter(Boolean).reduce((a, b) => ((b?.rows.length ?? 0) > (a?.rows.length ?? 0) ? b : a), null);
+    if (tree) trees.push({ k, a: base, n: tree.beats / beats, y: tree.rows.map((row) => row.map((x) => x.map((y) => Math.round(1e4 * y) / 1e4))) });
     const again = desked(names, "echo")?.again;
     if (delay && again !== undefined && again !== delay.again) (move.echo ??= {}).again = [again];
     sections.push({ name: c.why.slice(0, 40), bars, heat: names.heat ?? 0.7, key: names.key ?? key, pace: (names.bpm ?? bpm) / bpm, gap: c.hush, sweep, move, ...((names.meter ?? 4) !== 4 || meter !== 4 ? { meter: names.meter ?? 4 } : {}), ...scene });
   }
-  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
+  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves, ...(trees.length && { trees }) }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
 }
 /** A curve with no more points than an eye needs. */
 const thin = (all) => { const many = Math.min(48, all.length - 1); return Array.from({ length: many + 1 }, (_, i) => Math.round(100 * along(all, many ? i / many : 0)) / 100); };

@@ -39,7 +39,14 @@ const HOOKS = {
   $f: (site, f) => { const g = (...all) => inside({ fn: site, first: MARKS.get(all[0]) }, () => f(...all)); SITES.set(g, { site, within }); return g; },
   $v: (inputs, f) => { if (within) within.inputs = inputs; return f?.(); },
 };
-/** A mark as places: what is written (`at`), who asked (`by`), and what each input is (`has`: site, which, value). */
+/** Where a function that calls itself has got to: what it was called with at each depth, the outermost first, or nothing. (Of several the deepest.) */
+function dived(mark) {
+  const all = new Map();
+  for (let m = mark; m; m = m.of) for (const from of [m.within, m.was]) for (let x = from; x; x = x.up) if (x.inputs) { const own = all.get(x.fn) ?? all.set(x.fn, new Set()).get(x.fn); own.add(x); }
+  const deepest = [...all.values()].reduce((a, b) => (b.size > a.size ? b : a), new Set());
+  return deepest.size > 1 ? [...deepest].reverse() : null;
+}
+/** A mark as places: what is written (`at`), who asked (`by`), and what each input is (`has`: site, which, value; the first of a function that calls itself is a list, a value for each depth). */
 export function placed(mark) {
   const at = [], by = [], has = [];
   const look = (m) => {
@@ -52,6 +59,10 @@ export function placed(mark) {
     }
   };
   look(mark);
+  const deep = dived(mark);
+  // (And what it has gone through on its way there, one thing at each depth.)
+  if (deep) for (let x = deep.at(-1); x; x = x.up) if (x.first?.site !== undefined && !at.includes(x.first.site)) at.push(x.first.site);
+  if (deep) has.forEach((x) => { if (x[0] === deep[0].fn && x[1] === 0) x[2] = deep.map((d) => d.inputs[0]); });
   return { at, by, has };
 }
 
@@ -116,6 +127,11 @@ function strokes(what, how, from, bars, meter) {
     if (typeof x === "function") {
       const mark = { ...SITES.get(x), step: 4 };
       for (let i = 0; i < steps * bars; i++) events.push(...struck(what, x(i % steps, from + Math.floor(i / steps)), i / 4, mark));
+    } else if (Array.isArray(x) && x.length && x.every(isNote)) {
+      // (A line of notes: each is a stroke where it begins, on the sixteenths or off them, and harder or softer if that is said of it.)
+      const own = line(x), end = meter * bars, start = from * meter;
+      if (!(own.len > 0)) fail(`.${what} is given a line that does not last`);
+      for (const e of own.events) for (let at = e.at.plus(own.len.times(Math.ceil((start - e.at) / own.len))).minus(start); at < end; at = at.plus(own.len)) events.push({ at, dur: e.dur < 1 / 4 ? e.dur : q(1 / 4), hit: what, vel: "vel" in e && e.vel !== 0.75 ? e.vel : LOUD, src: e.src });
     } else {
       const list = typeof x === "number" ? [x] : x;
       if (!Array.isArray(list) || !list.every((y) => Number.isInteger(y) && y >= 0)) fail(`.${what} wants a function of the step, step => step % 4 === 0, or a list of steps`);
@@ -162,9 +178,9 @@ export const DRAWN = ["open", "grit", "turn", "rate", "glide", "into", "bright",
 
 /** Somebody who plays. All that he is asked for changes him, and gives him back. */
 export class Voice {
-  constructor(who, args, reel = null) { Object.assign(this, { who, args, reel, meter, notes: null, drums: [], drawn: [], knobs: new Map(), said: {}, stopped: false }); }
+  constructor(who, args, reel = null) { Object.assign(this, { who, args, reel, meter, notes: null, told: [], drums: [], drawn: [], knobs: new Map(), said: {}, stopped: false }); }
   /** Lines one after another, round and round: arrays of notes, or `bar => notes`. Of a tape: its eighths. */
-  play(...all) { this.notes = this.reel ? cutUp(this.reel, all) : played(all); return this; }
+  play(...all) { this.told = all; this.notes = this.reel ? cutUp(this.reel, all) : played(all); return this; }
   /** These lines at once with those that are there. */
   and(...all) { const more = this.reel ? cutUp(this.reel, all) : played(all); this.notes = this.notes ? stack(this.notes, more.loop(this.notes.len)) : more; return this; }
   /** Every note picked so many times a beat for as long as it lasts. */
@@ -177,6 +193,18 @@ export class Voice {
   record(at = null, how = {}) {
     if (this.who !== "drums") fail("only drums are recorded");
     return new Voice("drums", this.args, tape(this.line(0, 2), this.args[0], { bpm: at, ...how }));
+  }
+  /** Where a function that calls itself made his line, of several the deepest: `{ fn, beats, rows }`, a row for each depth, in it `[from, to]` for each call, from 0 to 1. Nothing, if none did. */
+  get tree() {
+    let best = null;
+    for (const all of [this.told.flatMap((x) => (Array.isArray(x) ? (isNote(x) ? [x] : x) : [null])), ...this.drums.flatMap(({ how }) => how)]) {
+      if (!Array.isArray(all) || !all.length || !all.every((x) => isNote(x))) continue;
+      const rows = [], beats = all.reduce((n, x) => n + x[1], 0);
+      let at = 0, fn = null;
+      for (const x of all) { dived(MARKS.get(x))?.forEach((call, k) => { fn ??= call.fn; const row = (rows[k] ??= new Map()); row.set(call, [row.get(call)?.[0] ?? at / beats, (at + x[1]) / beats]); }); at += x[1]; }
+      if (rows.length > (best?.rows.length ?? 1)) best = { fn, beats, rows: rows.map((row) => [...row.values()]) };
+    }
+    return best;
   }
   /** What he plays: `from` is the bar it is, counted from where all began anew, for who strikes by the bar. */
   line(from, bars) {
