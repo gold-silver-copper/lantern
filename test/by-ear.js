@@ -79,6 +79,9 @@ export async function compare(folder, name, previous) {
     const result = report(name, which, truth, h.bpm * meter / 4, meter, bars, h.key, h.somebody, tune);
     if (which === "now" && voice) {
       const raw = melody(tape.v, h).map(([t, n, midi]) => [at(t), at(t + n), midi]);
+      const counts = new Float32Array(12);
+      for (const [a, b, m] of raw) counts[m % 12] += Math.min(1, (b - a) * h.bpm / (60 * RATE));
+      console.log(`${name} C to B ${Array.from(counts, (n) => n.toFixed(1)).join(" ")}`);
       const inKey = truth.melody.filter((e) => SCALES[h.key.mode].includes((e.midi - h.key.tonic + 12) % 12)).length;
       const notes = truth.melody.filter((e) => raw.some(([a, b, m]) => a <= e.f + e.n / 2 && e.f + e.n / 2 < b && (e.midi - m) % 12 === 0)).length;
       console.log(`${name} raw ${notes} in-key ceiling ${inKey}/${truth.melody.length}`);

@@ -439,9 +439,7 @@ export class Heard {
 export function* listen({ l, r }, parts) {
   const x = yield* single({ l, r }), seen = yield* looked(x, 0, 0.35);
   const period = yield* paced(seen.struck, 0.35, 0.55);
-  // A soft foot still marks the beat when a louder player anticipates it.
-  const foot = seen.struck.map((x, i) => Math.min(6, x) + 0.75 * Math.min(5, seen.low[i]));
-  const found = yield* beaten(foot, period, 0.55, 0.65);
+  const found = yield* beaten(seen.struck, period, 0.55, 0.65);
   const grid = gridOf(x, found, period, seen.struck), loop = loopOf(x.length, grid);
   const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   // Its notes are read a quarter of a beat at a time, so that they can be put together again for beats of another length.
