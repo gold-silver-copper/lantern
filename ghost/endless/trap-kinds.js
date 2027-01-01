@@ -135,6 +135,8 @@ export function clocks(rand, cards, words, tools) {
   const agrees = `${base.row}\nconst both = t =>\n  ${n.her}.speaks(t) && ${n.two}.speaks(t)\n// the root; where two agree he falls into the hook\nfunction* agrees() {\n  for (;;) {\n    const t = now.time, root = way[now.bar % 4]\n    let long = 1/4\n    while (!${n.her}.speaks(t + long)) long += 1/4\n    yield both(t) ? show("they agree", [deep(\n      ${n.her}.at(t)) + 7, long, bend(-12)])\n      : [deep(root), long, hard]\n  }\n}`;
   const him = (soft) => ({ ...who.low(agrees, "agrees()", { soft, less: 1 }), way: true }), kick = `() => ${n.him}.speaks()`, tick = () => hats[asks++ % hats.length];
   const quiet = (what, bars, more = []) => { rate = rates[++moved % rates.length]; say(what, bars, 0.46, [one(), other(), him(true), ...more]); };
+  /** Three bars by themselves and one in which nobody is left. */
+  const rests = (i) => { quiet("slowly", 3, [who.pad(i)]); say("hole", 1, 0.4, [one()], { hush: 3 }); };
   /** Before a blow: whole fours of bars, the last of them goes still. */
   const away = (i) => { const bars = form.pick([4], [4], [4, 4]); bars.forEach((b, k) => { const end = k === bars.length - 1; if (!end) quiet("slowly", b, [who.pad(i % 2)]); else { quiet("alone", 2); rate = rates[moved % rates.length]; say("rise", 1, 0.46, [one(), other(), who.rush(1)]); say("hole", 1, 0.4, [one()], { hush: 3 }); } }); };
   const tempo = (x) => { s.head.bpm = x; };
@@ -155,7 +157,7 @@ export function clocks(rand, cards, words, tools) {
   const lift = () => { if (s.keys[1]) s.head.key = s.keys[1]; }, falls = () => { s.head.key = s.keys[0]; }, over = begins === "slow" ? "fast" : "slow";
   const ways = {
     // The turn stands in the middle of a blow, with no breath before it.
-    through: () => { goes(begins, true, 8); goes(over, false, 8, { turns: true, drop: false }); away(1); lift(); goes(over, false, long(), { pad: true }); quiet("slowly", 4, [who.pad(1)]); falls(); goes(begins, true, long(), { turns: true }); },
+    through: () => { goes(begins, true, 8); goes(over, false, 8, { turns: true, drop: false }); away(1); lift(); goes(over, false, long(), { pad: true }); rests(1); falls(); goes(begins, true, long(), { turns: true }); },
     // A breath before each.
     breath: () => { goes(begins, true, long()); away(1); goes(over, false, 12, { turns: true }); away(0); lift(); goes(begins, true, long(), { turns: true, pad: true }); },
     // There and back and there again, each only a moment.
@@ -165,7 +167,7 @@ export function clocks(rand, cards, words, tools) {
     // Nobody strikes for long, and the clocks have the time to themselves.
     empty: () => { quiet("slowly", 4, [who.pad(1)]); quiet("verse", 4); away(0); goes(over, true, long()); quiet("slowly", 4, [who.pad(0)]); away(1); lift(); goes(begins, false, long(), { turns: true, pad: true }); },
     // It is long in coming.
-    late: () => { quiet("slowly", 4, [who.pad(0)]); goes(begins, true, 12); away(0); lift(); goes(begins, false, 8); goes(over, false, 12, { turns: true, drop: false, pad: true }); },
+    late: () => { rests(0); goes(begins, true, 12); away(0); lift(); goes(begins, false, 8); goes(over, false, 12, { turns: true, drop: false, pad: true }); },
   };
   const course = form.pick(Object.keys(ways)); ways[course]();
   if (s.time < 112) { away(1); falls(); goes(over, s.time < 90, s.time < 90 ? 12 : 8, { pad: true }); }
