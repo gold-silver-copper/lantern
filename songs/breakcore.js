@@ -1,11 +1,12 @@
 // Breakcore: programs. A break is recorded and cut by living players, bit registers, recursive folds, and shifting clocks.
 import endless from "../ghost/endless/breakcore.js";
 import { genre } from "../ghost/song.js";
+import fold from "./breakcore/fold-until-it-sings.js";
 import wire from "./breakcore/on-the-wire.js";
 import paper from "./breakcore/paper-cuts.js";
 import wrongBit from "./breakcore/wrong-bit.js";
 
-export default genre("breakcore", [wrongBit, paper, wire], {
+export default genre("breakcore", [wrongBit, paper, wire, fold], {
   endless,
   master: { loud: 0.8, top: 0 },
   house: {
