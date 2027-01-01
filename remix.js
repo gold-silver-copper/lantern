@@ -13,5 +13,11 @@ export async function remix(song, { parts = null, genre = "breakcore", seed = 1 
   const made = write(() => band(last.record, program), `${genre}/${seed}`), score = perform(made);
   const l = new Float32Array(score.frames), r = new Float32Array(score.frames);
   new Renderer(score, made).fill(l, r);
-  return { l, r, notes: program.notes, program };
+  // The drummer may be playing three against her two. Measure her actual speed between the endpoints of intact phrases.
+  let from = 0, to = 0;
+  for (const e of score.events) if (e.sample?.path.length > 2) {
+    from += e.sample.to - e.sample.from; to += e.n;
+  }
+  const pace = to ? ` Uncut voice ${(from / to).toFixed(3)}×.` : "";
+  return { l, r, notes: program.notes + pace, program };
 }

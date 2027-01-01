@@ -13,6 +13,9 @@ for (const genre of ["trap", "witch-house", "dubstep", "black-metal", "breakcore
   const first = arrange(record, genre, 1), second = arrange(record, genre, 2);
   assert.deepEqual(first, arrange(record, genre, 1));
   assert.notDeepEqual(first.commits.map(c => c.bars), second.commits.map(c => c.bars));
+  const firstOf = (p, re) => re.exec(p.commits.map(c => c.text).join("\n"))?.[1];
+  assert.notEqual(firstOf(first, /const bpm = (\d+)/), firstOf(second, /const bpm = (\d+)/));
+  assert.notEqual(firstOf(first, /drums\("([a-z]+)"/), firstOf(second, /drums\("([a-z]+)"/));
   for (const program of [first, second]) {
     const { frames, events, sections, players } = score(program), singer = players.indexOf("singer");
     assert.ok(singer >= 0);
