@@ -5,7 +5,7 @@ import { pitch, readKey } from "../../music/song.js";
 import { SINGS } from "../song.js";
 import { WIDE, dec, num, some, wrapped } from "./deal.js";
 import { endless } from "./endless.js";
-import { Held, grounded, raised, unfit } from "./held.js";
+import { Held, ROWS, grounded, raised, unfit } from "./held.js";
 import { bars as barred, lived, still, within } from "./pair.js";
 import { THREADS } from "./black-metal-threads.js";
 import { sung } from "./tune.js";
@@ -223,7 +223,7 @@ class Metal extends Held {
     // (Who hears him goes where he goes.)
     if (!this.playing("left")) for (const v of this.voices) if (v.hears || v.leaves) v.is = "gone";
     if (!this.playing("low") && this.get("ropes")) this.get("ropes").is = "gone";
-    const { numbers } = this, live = this.voices.filter((v) => v.is !== "gone"), said = ((this.numbers = Object.fromEntries(Object.entries(numbers).filter(([name]) => live.some((v) => v.reads?.includes(name))))), this.rendered()), left = this.get("left"), text = left && left.is !== "gone" ? said : said.replaceAll("left.speaks()", "wall.speaks()");
+    const { numbers } = this, live = this.voices.filter((v) => v.is !== "gone"), said = ((this.numbers = Object.fromEntries(Object.entries(numbers).filter(([name]) => live.some((v) => v.reads?.includes(name))))), this.rendered()), left = this.get("left"), there = (v) => v && v.is !== "gone", text = there(left) ? said : there(this.get("wall")) ? said.replaceAll("left.speaks()", "wall.speaks()") : said.replaceAll("() => left.speaks()", "n => n % 4 === 0").replaceAll(" && !left.speaks()", "");
     this.numbers = numbers;
     if (!this.close) return text;
     const [head, ...more] = text.split("\n\n");
@@ -235,7 +235,8 @@ class Metal extends Held {
     const [v] = off, { needs } = v; v.needs = [...(needs ?? []), "quiet"];
     const text = super.render(); v.needs = needs; return text;
   }
-  spare() { return ["pad", "voice", "guest", "throat", "cold"].map((id) => () => this.loses(id)); }
+  // (Where somebody lives a text may be some rows longer before anybody has to go.)
+  spare() { return ["pad", "voice", "guest", "throat", "cold", "floor"].map((id) => () => (this.close && this.render().split("\n").length <= ROWS + 4 ? false : this.loses(id))); }
   // (By the eight that were rendered: all of it -9, a guitar told to be soft -17, the cold passages -15 to -20.)
   loud() { return 10 * Math.log10(this.power()) + 14 * Math.log10(0.46 + 0.54 * this.heat); }
 }
@@ -287,13 +288,18 @@ const GUESS = `function* guess(by) {
       [says + by, 1/2])
   }
 }`;
-/** They wait until he holds a note, and sing what he had so long ago. */
-const RECALL = `function* recall(by) {
+/** He hears nobody: always the same steps, and he believes that they are two beats. */
+const DEAF = `function* deaf() {
+  for (let i = 0;; i++)
+    yield show("la la", [lick[i % 8], step])
+}`;
+/** They wait until he holds a note, and sing what he had so long ago, in the one octave that is theirs from `low` on. */
+const RECALL = (turn, low) => `function* recall() {
   for (const heard = [];;) {
     heard.push(left.at())
     const says = heard.at(-1 - late) ?? null
     yield [left.since() < 1 || says === null
-      ? rest : says + by, 1]
+      ? rest : (says + ${turn}) % 7 + ${low}, 1]
   }
 }`;
 
@@ -352,8 +358,8 @@ function written(rand, cards, words) {
     against: { code: "const against = (line, axis = 9) =>\n  line.map(([n, b]) => [n === null ? n : axis - n, b])", of: (line, axis = 9) => line.map(([n, b]) => [n === null ? n : axis - n, b]) },
   };
   s.helpers.first = { get code() { return `${wrapped("const tune = [", (s.tune ?? []).map(String), "]", 2)}\n${FIRST(4 * M)}`; }, of: (x) => x }; s.helpers.walk = { code: WALK(4 * M), of: (x) => x };
-  s.helpers.guess = { code: GUESS, of: (x) => x }; s.helpers.recall = { code: RECALL, of: (x) => x };
-  for (const x of ["left", "right", "wall", "ground", "against", "crack", "quiet", "tune", "first", "walk", "guess", "recall", "sway", "ear", "stride", "mind", "late", "know", "past", "heard", "says", "pace", "front", "own"]) s.names.add(x);
+  s.helpers.guess = { code: GUESS, of: (x) => x };
+  for (const x of ["left", "right", "wall", "ground", "against", "crack", "quiet", "tune", "first", "walk", "guess", "recall", "sway", "ear", "stride", "mind", "late", "know", "past", "heard", "says", "pace", "front", "own", "deaf", "lick", "step"]) s.names.add(x);
   // ---- Key and chords ----
   const mode = raw ? rand.pick("phrygian", "phrygian", "minor") : cards.mode, at = raw ? rand.int(6, 9) : rand.int(0, 11), lift = rand.pick([3, 2, 1, -2, 5].filter((x) => at + x >= 0 && at + x < 12)), home = `${TONES[at]} ${mode}`, away = `${TONES[at + lift]} ${mode}`, pace = Math.round(rand.between(...temper.pace));
   s.keys = [home, away];
@@ -393,11 +399,22 @@ function written(rand, cards, words) {
   s.bond = bond ?? null;
   /** The other guitar says with the first what he thinks that comes next. */
   const setPupil = () => { s.close = true; s.numbers.mind = s.heat > 0.97 ? 8 : few; s.put({ id: "right", name: "right", make: `guitar("${other}", { pan: 0.7, octave: 3 })`, calls: undefined, range: undefined, needs: ["guess"], reads: ["mind"], hears: true, way: true, loud: 0.3, rows: () => `  .play(guess(${under})).pick(${strokes === 4 ? "" : strokes})`, tail: [] }); s.rel = second; };
-  const [who, octave, more_] = rand.fork("answer").pick(["choir", 3, ""], ["organ", 3, '"reed", '], ["bell", 4, '"dark", '], ["horn", 3, ""], ["strings", 3, '"viola", ']), over = octave === 3 ? rand.pick(7, 9) : 2;
-  const setAnswer = () => { s.close = true; s.numbers.late = s.numbers.late ?? M * s.way.length; s.put({ id: "answer", name: s.get("answer")?.name ?? s.name("voice"), make: `${who}(${more_}{ octave: ${octave} })`, needs: ["recall"], reads: ["late"], hears: true, loud: 0.12, rows: () => `  .play(recall(${over}))`, tail: [] }); };
+  const [who, octave, more_, top_] = rand.fork("answer").pick(["choir", 3, "", 77], ["organ", 3, '"reed", ', 82], ["bell", 4, '"dark", ', 88], ["horn", 3, "", 74], ["strings", 3, '"viola", ', 81]);
+  let sits = 12; while (sits > 1 && Math.max(...s.keys.map((k) => pitch(readKey(k), sits + 6, octave))) > top_) sits--;
+  // (A third over what he had, whatever octave it was in.)
+  s.helpers.recall = { code: RECALL((((2 - sits) % 7) + 7) % 7 + 14, sits), of: (x) => x };
+  // Somebody has the tune in steps of his own, and the cymbal strikes where he does: so it was meant. The last time all of it comes his step is right.
+  const notes_ = sings.flatMap((c) => s.given(c)).map(([d]) => d).filter((d) => d !== null), lick = Array.from({ length: 8 }, (_, i) => notes_[i % notes_.length]), deafly = seated(s, cards.guest, [{ m: { notes: () => lick.map((d) => [d, 1]), inputs: [], name: "" }, args: [] }], s.keys), shift = deafly.calls[0].args?.[0] ?? 0, wrong = rand.fork("deaf").pick("7/4", "7/4", "5/4", "9/4");
+  s.helpers.deaf = { code: `${wrapped("const lick = [", lick.map((d) => String(d + shift)), "]", 2)}\n${DEAF}`, of: (x) => x };
+  if (bond === "deaf" && deafly.mouth && Math.max(...lick.flatMap((d) => s.keys.map((k) => pitch(readKey(k), d + shift, deafly.octave)))) > 86) return Object.assign(s, { none: "too high" });
+  const setDeaf = () => { s.close = true; s.numbers.step = blows > 1 && (rights ||= rand.chance(0.5)) ? M / 2 : Number(wrong.split("/")[0]) / 4; s.put({ id: "deaf", name: s.get("deaf")?.name ?? s.name("lead"), make: deafly.make, needs: ["deaf"], reads: ["step"], hears: true, loud: 0.14, rows: () => "  .play(deaf())", tail: [] }); };
+  let rights = false;
+  const setAnswer = () => { s.close = true; s.numbers.late = s.numbers.late ?? M * s.way.length; s.put({ id: "answer", name: s.get("answer")?.name ?? s.name("voice"), make: `${who}(${more_}{ octave: ${octave} })`, needs: ["recall"], reads: ["late"], hears: true, loud: 0.12, rows: () => "  .play(recall())", tail: [] }); };
   const wallKind = raw ? rand.pick("crunch", "wall", "crunch") : sunk ? rand.pick("doom", "wall") : rand.pick("wall", "wall", "doom", "hollow"), lowPick = sunk ? 2 : rand.pick(2, 2, 1);
   const setWall = (calls = null) => s.put({ id: "wall", name: "wall", make: `guitar("${wallKind}", { octave: 2 })`, loud: 0.42, ...(calls ? { calls, needs: undefined, way: false, tail: [`  .and(${calls.map((c) => s.spelt(raised(c, 4))).join(", ")})`] } : { calls: undefined, needs: ["ground"], way: true, rows: () => "  .play(ground()).and(ground(4))", tail: [`  ${pick}`] }) });
   const setLow = (calls = null, more = []) => s.put({ id: "low", name: s.get("low")?.name ?? s.name("low"), make: raw ? "bass({ octave: 1, grit: 0.9 })" : "bass({ octave: 1 })", octave: 1, loud: more.length ? 0.04 : 0.3, lows: () => (calls ? calls.flatMap((c) => s.given(c)).map(([d]) => d) : s.way), ...(calls ? { calls, needs: undefined, way: false, tail: more } : { calls: undefined, needs: ["ground"], way: true, rows: () => "  .play(ground())", tail: [`  .pick(${lowPick})`, ...more] }) });
+  /** What one feels of it, under all that is loud. */
+  const setFloor = (calls) => s.put({ id: "floor", name: s.get("floor")?.name ?? s.name("low"), make: calls ? "sub808()" : "sub808().play(ground())", calls: calls ?? undefined, loud: 0.25, needs: calls ? undefined : ["ground"], way: !calls, rows: () => "", tail: [] });
   const plays = drummer(rand.fork("drummer"), M), crawls = new Set(plays.slow);
   // (One who drums what he hears: a foot for every note of the first guitar, or hands that fill what it leaves.)
   if (cards.bond === "follow") { plays.middle = [["() => left.speaks()", rand.pick(HANDS[M]), 0.42], ["() => left.speaks()", "n => n % 4 === 2", 0.45], ...plays.middle.slice(0, 1)]; plays.fast = [["() => left.speaks()", ODD, 0.56], [ODD, "n => n % 2 === 0 && !left.speaks()", 0.5], ...plays.fast.slice(0, 2)]; }
@@ -406,7 +423,7 @@ function written(rand, cards, words) {
   const setBeat = (beat, top) => {
     const [kick, snare, much] = beat, loud = top === "crash" || top === "china"; if (!crawls.has(beat)) s.beats = beat;
     // (Who has no room over him and a dull guitar has an open hat as well.)
-    s.put({ id: "beat", name: s.get("beat")?.name ?? s.name("drums"), make: `drums("${cards.kit}")`, place: "after", loud: much + (top === "crash" ? 0.1 : 0), fn: undefined, rows: () => [`  .kick(${kick})`, `  .snare(${snare})`, `  .${top}(${loud ? hard : easy})`, ...(loud && (raw || sunk) ? [`  .open(${BEAT})`] : [])].join("\n"), tail: [] });
+    s.put({ id: "beat", name: s.get("beat")?.name ?? s.name("drums"), make: `drums("${cards.kit}")`, place: "after", loud: much + (top === "crash" ? 0.1 : 0), fn: undefined, rows: () => [`  .kick(${kick})`, `  .snare(${snare})`, `  .${top}(${s.playing("deaf") ? `() => ${s.get("deaf").name}.speaks()` : loud ? hard : easy})`, ...(loud && (raw || sunk) ? [`  .open(${BEAT})`] : [])].join("\n"), tail: [] });
   };
   const taps = (rows, { cracks = false, loud = 0.05 } = {}) => s.put({ id: "beat", name: s.get("beat")?.name ?? s.name("drums"), make: `drums("${cards.kit}")`, place: "after", loud, fn: cracks ? () => "const crack = every => n => n % every === 0" : undefined, rows: () => rows, tail: [] });
   const [coldWho, coldOctave, coldKind] = raw ? ["clean", 3] : cards.cold, arps = eighths(rand.fork("cold"), M).map((n) => (n === "K" ? 9 : n));
@@ -430,8 +447,8 @@ function written(rand, cards, words) {
   const quietAll = (...but) => { for (const v of s.voices) if (!but.includes(v.id)) s.off(v.id); };
   let blows = 0, highest_ = 0, slowed = false, gone = 1;
   const tempo = (x = 1) => { s.head.bpm = Math.round(pace * gone * x); slowed = x < 1; };
-  const wallAs = (riff) => { if (raw && riff) { const calls = asks(teeth); setWall(calls); setLow(calls); } else { setWall(); setLow(); } };
-  const full = (kind, top, { riff = false } = {}) => { s.eased = false; if (slowed) tempo(); s.off("cold", "pad", "voice"); if (!raw || !riff) setLeft({ calls: s.now_ ?? left.calls }); else s.off("left"); if (bond === "guess" && s.playing("left")) setPupil(); else if (bond === "guess") s.off("right"); else if (!raw) setRight(s.rel ?? second); if (bond === "recall" && blows && s.playing("left")) setAnswer(); else s.off("answer"); wallAs(riff); setBeat(kind, top); };
+  const wallAs = (riff) => { const calls = raw && riff ? asks(teeth) : null; setWall(calls); setLow(calls); if (s.heat > 0.93) setFloor(calls); else s.off("floor"); };
+  const full = (kind, top, { riff = false } = {}) => { s.eased = false; if (slowed) tempo(); s.off("cold", "pad", "voice"); if (!raw || !riff) setLeft({ calls: s.now_ ?? left.calls }); else s.off("left"); if (bond === "guess" && s.playing("left")) setPupil(); else if (bond === "guess") s.off("right"); else if (!raw) setRight(s.rel ?? second); if (bond === "recall" && blows && s.playing("left")) setAnswer(); else s.off("answer"); if (bond === "deaf" && blows && s.playing("left")) setDeaf(); else s.off("deaf"); wallAs(riff); setBeat(kind, top); };
   const fast = () => rand.pick(plays.fast.filter((x) => x !== s.beats)), middle = () => rand.pick(plays.middle.filter((x) => x !== s.beats)), same = () => s.beats ?? fast();
   const soft = () => (s.heat = dec(rand.between(0.34, 0.42)) * 1);
   /** In the middle of something long one thing moves, so that there is something to read: an argument, and no new scene. */
@@ -463,10 +480,10 @@ function written(rand, cards, words) {
       const opened = s.commits.length; full(s.cracked ? BOMB : fast(), cymbal(), { riff: raw && rand.chance(0.6) }); s.cracked = false; if (raw && !opened) s.off("throat"); if (last && vast) setGuest();
       if (b >= 12) { s.say("blow", 8, { drop: true }); moved(); s.say("feet", b - 8); } else s.say("blow", b, { drop: true });
     },
-    riff: (b) => { s.heat = raw ? 0.94 : 0.9; full(middle(), raw ? "china" : softly(), { riff: true }); s.off("guest"); if (raw && teeth.others.length) { const calls = [{ m: teeth, args: [] }, { m: teeth, args: rand.pick(teeth.others) }].map((c) => (c.args.length ? c : { ...c, args: [teeth.inputs[0][1]] })); setWall(calls); setLow(calls); } s.say("riff", b); },
+    riff: (b) => { s.heat = raw ? 0.94 : 0.9; full(middle(), raw ? "china" : softly(), { riff: true }); s.off("guest"); if (raw && teeth.others.length) { const calls = [{ m: teeth, args: [] }, { m: teeth, args: rand.pick(teeth.others) }].map((c) => (c.args.length ? c : { ...c, args: [teeth.inputs[0][1]] })); setWall(calls); setLow(calls); if (s.playing("floor")) setFloor(calls); } s.say("riff", b); },
     // Half of them, and half the drums.
     ease: (b) => {
-      full(middle(), softly(), { riff: raw && rand.chance(0.5) }); s.off("throat", "guest"); s.heat = dec(rand.between(0.66, 0.76)) * 1;
+      full(middle(), softly(), { riff: raw && rand.chance(0.5) }); s.off("throat", "guest", "floor"); s.heat = dec(rand.between(0.66, 0.76)) * 1;
       const who = s.playing("left") ? rand.pick("one", "two", "low") : "low";
       if (who === "one") { s.off("wall", "right"); setBeat(rand.pick(plays.slow), softly()); } else if (who === "two") { s.off("wall"); taps(`  .kick(${s.beats[0]})\n  .${softly()}(${BEAT})`, { loud: 0.2 }); } else { s.off("left", "right"); setBeat(rand.pick(plays.slow), softly()); if (!raw && rand.chance(0.5)) setGuest(); }
       s.say("riff", b); s.eased = true;
@@ -486,14 +503,14 @@ function written(rand, cards, words) {
     crawl: (b) => { s.heat = 0.92; tempo(sunk ? 0.8 : rand.pick(0.58, 0.64, 0.7)); setLeft({ calls: s.now_ ?? left.calls }); if (bond === "guess") setPupil(); else if (!raw) setRight(s.rel ?? second); wallAs(raw); s.off("throat"); setBeat(rand.pick(plays.slow), rand.pick("ride", "crash", "china")); slowed = true; if (rand.chance(0.4)) setThroat(); s.say("crawl", Math.max(2, b >= 8 ? b / 2 : b)); s.off("throat"); },
     // ---- Down ----
     stop: () => { quietAll(); s.heat = 0.4; s.hush = M - 1; s.say("hole", M === 3 ? 2 : 1); },
-    voice: (b) => { if (slowed) tempo(); s.off("left", "right", "wall", "beat", "throat", "guest"); if (!vast) s.off("low"); soft(); if (!s.playing("cold") && !s.playing("pad") && !vast) setPad(); setVoice(); s.say("alone", b); },
+    voice: (b) => { if (slowed) tempo(); s.off("left", "right", "wall", "beat", "throat", "guest", "floor"); if (!vast) s.off("low"); soft(); if (!s.playing("cold") && !s.playing("pad") && !vast) setPad(); setVoice(); s.say("alone", b); },
     dip: (b) => { if (slowed) tempo(); quietAll(); s.heat = 0.45; setLeft({ calls: s.now_ ?? left.calls, level: -15 }); if (rand.chance(0.6)) setLow(null, ["  .level(-12)"]); s.say("dip", b); },
     curve: () => { s.off("voice", "pad"); s.heat = 0.6; setLeft({ calls: s.now_ ?? left.calls }); Object.assign(s.get("left"), { dim: 0.25, tail: [`  ${pick}`, `  .level(t => ${rand.pick(8, 7)} * t - 15)`] }); setLow(null, ["  .level(-9)"]); taps(`  .kick(${EVEN})\n  .snare(${ODD})\n  .filter(t => 0.25 + 0.35 * t)`, { loud: 0.06 }); s.say("dip", 4); },
     knock: () => { quietAll(rand.chance(0.3) ? "cold" : ""); s.heat = 0.45; taps("  .floor(crack(8))", { cracks: true }); s.say("crack", M === 3 ? 4 : 2); taps("  .floor(crack(4))", { cracks: true }); s.say("crack", M === 3 ? 2 : 1); },
     crack: () => { quietAll(); s.heat = 0.45; s.cracked = true; for (const [every, b] of M === 3 ? [[12, 2], [6, 2], [4, 1], [2, 1]] : [[16, 2], [8, 2], [4, 1], [2, 1]]) { taps(`  .snare(crack(${every}))`, { cracks: true, loud: 0.03 + 0.02 * (16 / every) ** 0.5 }); s.say("crack", b); } },
     gears: () => { for (const x of [0.72, 0.86]) { tempo(x); s.heat = 0.46; taps("  .snare(n => n % 4 === 0)\n  .floor([0, 8])", { loud: 0.08 }); s.say("faster", 2); } tempo(); },
     // (Each takes out what came in with it, until the file is as short as it was.)
-    reverts: () => { s.off("throat", "guest", "pad"); for (const [k, id] of [["left"], ["wall", "right"], ["low"], ["beat"]].entries()) { const there = id.filter((x) => s.get(x)); if (!there.length) continue; for (const x of there) s.get(x).is = "gone"; for (const v of s.voices) if (v.is === "off") v.is = "gone"; s.heat = [0.8, 0.62, 0.5, 0.4][k]; if (!s.voices.some((v) => v.is === "on")) break; if (id[0] === "low") taps("  .kick([0])", { loud: 0.05 }); s.say("revert", M === 3 ? 4 : 2); } },
+    reverts: () => { s.off("throat", "guest", "pad"); for (const [k, id] of [["left"], ["wall", "right"], ["low", "floor"], ["beat"]].entries()) { const there = id.filter((x) => s.get(x)); if (!there.length) continue; for (const x of there) s.get(x).is = "gone"; for (const v of s.voices) if (v.is === "off") v.is = "gone"; s.heat = [0.8, 0.62, 0.5, 0.4][k]; if (!s.voices.some((v) => v.is === "on")) break; if (id[0] === "low") taps("  .kick([0])", { loud: 0.05 }); s.say("revert", M === 3 ? 4 : 2); } },
     hole: () => { const stays = rand.chance(0.3) ? rand.pick("voice", "cold", "bell") : ""; s.heat = 0.38; quietAll(stays); s.hush = s.voices.some((v) => v.is === "on") ? M - 1 : 1; s.say("hole", M === 3 ? 2 : 1); },
     false: (b) => { quietAll(); s.heat = 0.4; s.put({ id: "pad", name: s.get("nuns")?.name ?? s.name("pad"), make: "choir({ octave: 3 })", way: true, loud: 0.08, rows: () => "  .play(way.map(root => chord(root)))", tail: [] }); s.say("false", b, { drop: true }); },
     sinks: (b) => { if (s.eased) full(middle(), softly()); s.heat = 0.9; tempo(sunk ? 0.8 : 0.6); setBeat(rand.pick(plays.slow), "ride"); s.off("throat", "guest"); setPad(); s.say("crawl", Math.max(2, b >= 8 ? b / 2 : b)); },
@@ -501,7 +518,7 @@ function written(rand, cards, words) {
     home: (b) => { s.head.key = home; s.now_ = null; quietAll(); if (slowed) tempo(); s.heat = 0.36; if (main.homes || rand.chance(0.5)) setCold("t => 0.9 - 0.55 * t"); else setLeft({ level: -13, filter: "t => 0.85 - 0.5 * t" }); s.say("last", b); },
     goes: (b) => { s.head.key = home; quietAll(); s.heat = 0.38; if (slowed) tempo(); setCold(); setGuest(guest.calls.map((c) => homeward(c))); s.say("last", b); },
     walks: (b) => { s.head.key = home; quietAll("low"); s.heat = 0.5; setLeft({ calls: left.calls, level: -11 }); setLow(null, ["  .level(-9)"]); s.say("undo", Math.max(2, b / 2)); s.off("low"); s.heat = 0.38; setLeft({ calls: left.calls, level: -14, filter: "t => 0.8 - 0.55 * t" }); s.say("last", Math.max(4, b / 2)); },
-    undone: () => { s.head.key = home; s.off("throat", "guest"); for (const [k, id] of ["right", "wall", "low"].entries()) { if (!s.get(id)) continue; s.get(id).is = "gone"; s.heat = [0.8, 0.62, 0.5][k]; s.say("undo", 2); } for (const v of s.voices) v.is = v.id === "left" ? "on" : "gone"; setLeft({ level: -13 }); s.heat = 0.36; s.say("last", 4); },
+    undone: () => { s.head.key = home; s.off("throat", "guest"); for (const [k, id] of ["right", "wall", "low", "floor"].entries()) { if (!s.get(id)) continue; s.get(id).is = "gone"; s.heat = [0.8, 0.62, 0.5, 0.5][k]; if (id === "low" && s.get("floor")) s.get("floor").is = "gone"; if (id !== "floor") s.say("undo", 2); } for (const v of s.voices) v.is = v.id === "left" ? "on" : "gone"; setLeft({ level: -13 }); s.heat = 0.36; s.say("last", 4); },
     toll: (b) => { s.head.key = home; quietAll(); s.heat = 0.36; const v = s.get("bell"); s.put({ id: "bell", name: v?.name ?? s.name("extra"), make: "churchbell({ octave: 3 })", loud: 0.06, rows: () => "  .play([[8, 16]])", tail: [] }); s.say("last", Math.max(4, b)); },
     dead: () => { s.heat = 1; full(fast(), cymbal(), { riff: raw }); s.hush = rand.pick(1, 2); s.say("undo", 2); s.hush = M - 1; s.say("last", 1); },
     typed: () => { s.heat = 1; full(fast(), cymbal()); s.say("faster", 4); s.typing(s.playing("left") ? "left" : "wall", 3); },
@@ -573,7 +590,7 @@ function alive(s) {
     if (own.length < 3) return no("nobody listens");
     return new Set(own.flatMap((c) => barred(past.right, c))).size < 6 || still(past.right, { from: own[0].from, to: own.at(-1).to, meter: M }) < own[0].from + 8 ? no("he has nothing to learn") : null;
   }
-  if (s.bond === "recall") { const name = s.get("answer")?.name, notes = places.reduce((n, c) => n + of(name, c).length, 0); return notes < 12 ? no("nobody answers") : null; }
+  if (s.bond === "recall" || s.bond === "deaf") { const name = s.get(s.bond === "deaf" ? "deaf" : "answer")?.name, notes = places.reduce((n, c) => n + of(name, c).length, 0); return notes < 12 ? no("nobody answers") : null; }
   return null;
 }
 
@@ -591,7 +608,7 @@ export default endless({
   genre: "black-metal", plain: PLAIN, write: written, judge: judged, prove: alive,
   packs: {
     // (About half of the songs have somebody in them who lives and hears.)
-    bond: ["walk", null, "guess", null, "walk", null, "recall", null, "guess", null, "walk", "follow", null, "guess"],
+    bond: ["walk", null, "guess", null, "recall", null, "walk", null, "deaf", null, "follow", "guess", null, "walk", null, "recall", null, "follow", "guess", null, "deaf", null],
     thread: THREADS, temper: ["raw", "cold", "vast", "dance", "cold", "mass", "sunk", "raw", "cold", "vast", "dance", "sunk", "mass"], left: LEFTS, guest: GUESTS, cold: COLDS, pad: PADS, alone: ALONE, throat: THROATS, kit: KITS,
     mode: ["minor", "harmonic", "dorian", "minor", "phrygian", "major", "minor", "harmonic", "dorian"], kind: ["tune", "gauge", "tune", "step", "tune"],
     // (Which of its temper's ways to begin, and to be over.)
