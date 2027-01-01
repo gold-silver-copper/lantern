@@ -146,13 +146,13 @@ export const raised = (c, by) => { if (c.rest) return c; if (c.wrap === "up" && 
 /** The roots of some chords where a bass has its bottom: each between 41 Hz and the octave over it, in every one of these keys (octave 1). */
 export const grounded = (way, keys) => { const under = (r) => Math.min(...keys.map((k) => pitch(readKey(k), r, 1))), { length } = readKey(keys[0]).scale; return way.map((r) => { while (under(r) >= LOWEST + 12) r -= length; while (under(r) < LOWEST) r += length; return r; }); };
 
-/** Why a song is none, `{ why, soft }`, or nothing: a `soft` one could still be played if there were no other. `seats` are what `seated` gave, `commits` and `seconds` from how many to how many, `over` by how many dB a blow is louder than what was before its hole (nothing: it need not be). */
-export function unfit(s, { seats = [], commits: [few, many] = [16, 38], seconds: [short, long] = [105, 225], over = 4.5 } = {}) {
+/** Why a song is none, `{ why, soft }`, or nothing: a `soft` one could still be played if there were no other. `seats` are what `seated` gave, `commits` and `seconds` from how many to how many, `over` by how many dB a blow is louder than what was before it (null: it need not be), and `aside` the happenings that do not count in that, neither as a blow nor as what was before one: holes, a false blow. */
+export function unfit(s, { seats = [], commits: [few, many] = [16, 38], seconds: [short, long] = [105, 225], over = 4.5, aside = ["hole"] } = {}) {
   const { commits, time } = s, none = (why, soft = false) => ({ y: null, why, soft });
   if (s.slip) return none(s.slip);
   if (seats.some((x) => !x.fits)) return none("nobody can play that");
   if (commits.some((c) => c.high.high > HIGHEST)) return none("too high"); if (commits.some((c) => c.high.low < LOWEST)) return none("too low");
   if (s.most > ROWS + 2) return none(`${s.most} rows`, true); if (commits.length < few || commits.length > many) return none(`${commits.length} commits`, true); if (time < short || time > long) return none(`${time.toFixed(0)} s`, true);
-  if (over !== null) for (const [i, c] of commits.entries()) if (i && c.drop && c.loud - (commits.slice(0, i).findLast((x) => x.what !== "hole")?.loud ?? -99) < over) return none("a blow that is none", true);
+  if (over !== null) for (const [i, c] of commits.entries()) if (i && c.drop && !aside.includes(c.what) && c.loud - (commits.slice(0, i).findLast((x) => !aside.includes(x.what))?.loud ?? -99) < over) return none("a blow that is none", true);
   return null;
 }
