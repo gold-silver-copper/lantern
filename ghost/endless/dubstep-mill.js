@@ -25,7 +25,7 @@ function* strike(w = new Wheel()) {
       const kick = !n || bit && tap
       const hat = bit || n % 4 === 2
       const hit = {kick, hat, snare: n === 8}
-      yield show(bit, [hit, 1/4])
+      yield [hit, 1/4]
     }
   }
 }
