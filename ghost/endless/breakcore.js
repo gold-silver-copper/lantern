@@ -191,7 +191,8 @@ function written(rand, cards) {
     setBass(s, blows > 2 && rand.chance(0.5) ? s.styles[1] : s.get("low")?.style ?? s.styles[0]);
     setLead(blows > 1 && two && rand.chance(0.5) ? octaves(lead.calls) : lead.calls);
     if (blows > 1 || rand.chance(0.4)) setSecond();
-    if (rand.chance(0.3 + 0.2 * blows) || s.get("stomp")) stomp();
+    // (Where the pieces of the break lie about somebody has to hold still.)
+    if (rand.chance(0.3 + 0.2 * blows) || s.get("stomp") || s.pact.kind === "order") stomp();
     if (blows > 1) for (const id of ["tops", "guest"]) if (rand.chance(0.5)) s.on(id);
     s.say("blow", wide(), { drop: true });
   };
