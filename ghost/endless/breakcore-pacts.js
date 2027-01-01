@@ -57,7 +57,8 @@ export const PACTS = {
   row = row.map((x, i) => ${letter} >> 4*row.at(i - 1)
     + 2*x + row[(i + 1) % ${many}] & 1)
   for (let i = 0; i < ${many}; i++) {
-    if (${her}.speaks()) row[i] ^= ${her}.at() % 3 > 0
+    if (${her}.speaks())
+      row[i] ^= ${her}.at() % 3 > 0
     yield show(row.join(""), row[i]
       ? ${own(many)}
       : slice(${snare}, { times: 1 + i%4 }))
