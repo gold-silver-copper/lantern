@@ -5,16 +5,20 @@
 export const NAMED_HERE = new Set(["titles", "motif", "second", "lead", "voice", "low", "drums", "number"]);
 /**
  * All that may happen here, and how a programmer says it when a thread has no more to say. `lean`: the bass does something else; `learn`: it has the hook; `body`: a
- * function is another itself; `count`: the song's number moves; `under`: one held breath; `wrong`: a blow that is none.
+ * function is another itself; `count`: the song's number moves; `under`: one held breath; `wrong`: a blow that is none. And of two who live: `caught`, he has her; `lost`, he falls out; `lets`, she runs no more; `asleep`, she is gone and he goes on.
  */
 export const PLAIN_HERE = {
   open: ["first commit", "four bars, to see", "a tune and a room"], blow: ["808, clap, hats", "all of it", "put the floor back", "now", "from the one", "no filter. go", "uncomment everything", "heat = 1", "there", "everybody in", "the whole file", "this, loud"], join: ["a pad", "somebody under it", "not alone any more", "fill the middle, softly", "add a voice", "one more", "company", "leave room for this one"], light: ["the bright one, higher", "more top", "let it shine"],
-  press: ["hats, closer", "roll into the turn", "move the kick", "one more on fourteen", "faster hats", "sixes", "leave a hole there", "again, not quite", "triplets", "open the hat", "half of it is enough", "keep it"],
+  press: ["hats, closer", "roll into the turn", "one more on fourteen", "faster hats", "sixes", "leave a hole there", "again, not quite", "triplets", "open the hat", "half of it is enough", "keep it", "a click on seven", "every third one", "later. no, earlier", "two instead of four", "tighten the end", "let the tin talk", "less on the left", "ghost of a roll", "nudge", "the small drum wakes", "swap the accents", "push that one", "pull this one", "count it again", "a dent in bar two", "off the grid, a hair", "cheap trick. works", "sharper", "one sixteenth of trouble"],
   lean: ["bass, other jump", "the 808 goes elsewhere", "slide further", "other legs", "the low one wanders", "longer slide, later", "bend it", "a fifth, why not", "let it fall off the end"], learn: ["bass takes the tune", "same notes, down there", "give it to the 808", "the bass has been listening", "two voices, one function"], body: ["change the function, not the calls", "one note, for everybody", "edit it where it is written", "a new middle", "that note was wrong all along", "line two, elsewhere"], count: ["minus one", "one lower", "change the number. only the number", "again, by one", "turn it", "one further", "the same program, next door", "everything reads this", "off by one, on purpose", "number first, then listen", "and one", "a small number"],
   verse: ["no kick", "take the tune off", "just the bass and the hands", "room", "thin it out", "leave them alone for a bit", "without the feet", "half of them sit down", "less is in here somewhere", "air"], slowly: ["half as fast, somebody else", "sing it", "the long version", "times = 2", "take your time", "the same, lying down"], alone: ["only the tune", "solo", "what is left", "comment out the rest", "one voice", "everything else can wait", "so that is how it goes", "bare", "just this line", "without us"],
-  hole: ["nothing", "hush", "wait", "one bar of air", "count to four", "everybody out", "and then not"], rise: ["four to the floor, far off", "open the filter", "closer"], roll: ["twice as many", "eighths, then worse", "hurry", "fill", "closer together", "and quicker", "to the edge", "run up to it"], high: ["up two", "same tune, upstairs", "higher", "lift it", "other key, same trouble", "one floor up"],
+  hole: ["nothing", "hush", "wait", "one bar of air", "count to four", "everybody out", "and then not", "hold it", "breath in", "not a sound", "three beats off", "cut"], rise: ["four to the floor, far off", "open the filter", "closer", "here it comes", "a door, further down", "turn it towards us", "louder by being nearer", "feet on the stairs", "from under water", "wait for it", "up, slowly", "the needle moves"], roll: ["twice as many", "eighths, then worse", "hurry", "fill", "closer together", "and quicker", "to the edge", "run up to it"], high: ["up two", "same tune, upstairs", "higher", "lift it", "other key, same trouble", "one floor up"],
   under: ["one note", "still that note", "keep holding", "sixteen bars, do not touch", "and hold"], wrong: ["no. not yet", "undo that", "too early"], undo: ["less", "and this one", "one fewer", "take that off", "delete a line", "that too", "not needed", "without", "trim"], oops: ["who deleted this", "it was fine before", "nothing is left"],
   revert: ["git revert", "put it back", "as it was"], again: ["once more", "where were we", "and on"], last: ["done", "leave it there", "push"],
+  caught: ["he has it", "every note of hers", "right", "there, and there", "no more surprises", "guessed", "he was there first", "bass: correct", "in step", "he knew", "caught", "match"],
+  lost: ["wrong", "he guessed, and no", "missed", "off by a note", "she was quicker", "he comes in late", "not that one", "mismatch", "a step to the side", "where did she go", "try again", "he has lost her"],
+  lets: ["let him", "trust = 99", "she stops running", "both, from here on", "word for word", "one line, two players", "no more tricks", "together"],
+  asleep: ["her.stop()", "only he is left", "he says it again", "and again", "nobody answers", "the first note. and the first note", "waiting for input", "still listening"],
 };
 
 export const THREADS = [
@@ -42,6 +46,10 @@ export const THREADS = [
     oops: ["he resets the meter by mistake", "he asks me where i got in", "wrong passenger, he says"], revert: ["back to the kerb. we start again", "it is all still on the meter", "i got in at the corner. i say it again"],
     again: ["he has a better idea", "the engine first", "one more bridge"],
     last: ["keep it, he says, and gives me change", "i am home. the meter is not", "he waits until my light goes on"],
+    caught: ["we brake at the same dog", "he says my street before i do", "we cough, both, at the bridge"],
+    lost: ["he indicates. it was the other left", "i had thought of a shorter way", "two people look out of two windows"],
+    lets: ["we both say: here", "he switches the meter off, and we drive on", "nobody counts the corners now"],
+    asleep: ["he waits. i have gone in", "the light in the back goes off by itself", "he says the address once more, to nobody"],
   },
   {
     titles: ["the machine gives two", "{thing}, row {row}", "exact coins only"], thing: ["the blue ones", "something salted", "a small cake"], row: ["d4", "e9", "b2"],
@@ -67,6 +75,10 @@ export const THREADS = [
     oops: ["out of order, it says. since when", "it has given back my first coin", "i leaned on the plug"], revert: ["plug in. it has forgiven me", "it starts again with my coin", "everything back in its row"],
     again: ["i have one more coin", "it has one more idea", "the other machine now"],
     last: ["i leave one on top, for the next", "first train. it gives a third", "it says: have a nice. it has never finished that"],
+    caught: ["it drops what i was about to press", "my finger, and it is already humming", "it knew: e four"],
+    lost: ["it gives me water. nobody wants water", "wrong row. it blinks", "the spiral turns, and nothing comes"],
+    lets: ["everything i want, one after the other", "it gives two, as it did the first night", "no coin. it just opens"],
+    asleep: ["it hums my order, and i have gone to bed", "one spiral turns, slowly, for nobody", "credit: one. it waits"],
   },
   {
     titles: ["night porter", "room {nth} has rung", "no guests until {month}"], nth: ["fourteen", "nine", "three hundred and two"], month: ["april", "the fair", "further notice"],
@@ -92,6 +104,10 @@ export const THREADS = [
     oops: ["i have given him the wrong key", "the book is empty", "wrong hotel, he says"], revert: ["all guests back to their rooms", "i turn the page back", "the right key. it was mine"],
     again: ["they ring for breakfast", "another night, same lamp", "the lift, once more"],
     last: ["six. the day porter does not know me", "i ring for myself", "{nth} has left a tip"],
+    caught: ["he has the key out before they ring", "he says good evening to the right shadow", "third stair. he steps over it in the dark"],
+    lost: ["the bell, and it was the other floor", "he brings a towel. they wanted a taxi", "someone goes down as he goes up"],
+    lets: ["every door, and he has known each of them", "he and the lift arrive", "all the keys, each on its own hook"],
+    asleep: ["he says good night to an empty chair", "room nine does not ring. he listens", "he turns the page, and the page is empty"],
   },
   {
     titles: ["level minus {deep}", "where did i park", "{colour}, i think"], deep: ["four", "six", "three"], colour: ["grey", "dark blue", "it was green"],
@@ -117,6 +133,10 @@ export const THREADS = [
     oops: ["i came by bus", "wrong building", "the key is for my flat"], revert: ["back to the lift. from the beginning", "all levels, all rows", "the lamps, again"],
     again: ["one more level", "he says: try the other ramp", "the heels are back"],
     last: ["{colour}. it was open the whole time", "i walk home. it beeps behind me", "please pay before you leave"],
+    caught: ["i turn, and there is pillar c", "my steps and the echo, one step", "i press, and it answers from where i looked"],
+    lost: ["that was the ticket machine", "one level too far. it smells of other cars", "i follow the arrow, and the arrow is old"],
+    lets: ["it stands exactly where i left it", "the barrier goes up before i have paid", "all of the lamps, as i walk, one by one"],
+    asleep: ["somebody else's engine, far up, and then not", "the lamp waits, in case i come back", "i hear one step. it is the echo"],
   },
   {
     titles: ["six songs left, {who}", "karaoke, and only {who}", "the key is too high for you"], who: ["martin", "mr sato", "denise", "my boss"],
@@ -142,6 +162,10 @@ export const THREADS = [
     oops: ["he has sat on the remote", "language: portuguese", "all songs deleted"], revert: ["same song, same key, from the top", "she finds the list again", "he knows them all by heart anyway"],
     again: ["one more, says one finger", "the song he always does", "he has found his shoe"],
     last: ["she pulls the plug. he goes on", "he says thank you, to the chairs", "the screen: next singer"],
+    caught: ["we breathe in the same places", "he has closed his eyes. he does not need the screen", "the word comes, and he is on it"],
+    lost: ["the words were faster", "he sings the line of the next song", "he starts, and it is the guitar's turn"],
+    lets: ["the whole bar, all of it, and in tune", "he puts the microphone down, and it goes on", "her part as well. nobody minds"],
+    asleep: ["the words run on. no one is there", "the chairs are up. one glass still hums", "the machine gives him ninety. he has left"],
   },
   {
     titles: ["camera six", "nothing on any of them", "{where}, 03:{min}"], where: ["loading bay", "aisle nine", "staff door"], min: ["12", "40", "07"],
@@ -167,6 +191,10 @@ export const THREADS = [
     oops: ["i have recorded over it", "this is the training video", "i was watching last night"], revert: ["the old tape. from midnight", "all cameras back on", "tonight, please"],
     again: ["it knows where i look", "six again", "somebody has moved my chair"],
     last: ["the day man asks: anything", "i wave, at six. just in case", "he shows me the tape. i am not on it"],
+    caught: ["the man scratches his head. so do i", "i say: now, and the cat jumps", "four and seven, and i had my finger on them"],
+    lost: ["i looked at six. it was in five", "it moves when i write that it does not move", "i had him, and he walks out of the picture"],
+    lets: ["we get up at the same moment, he and i", "every picture where i expect it", "he waves. i have waved already"],
+    asleep: ["the night shift ends. the screens do not know", "nothing moves, in nine places", "i have gone. the chair turns a little"],
   },
   {
     titles: ["first night, no furniture", "{thing}, and a lamp", "it echoes, {who}"], thing: ["two boxes", "one mattress", "a saucepan"], who: ["anna", "jo", "love"],
@@ -192,6 +220,10 @@ export const THREADS = [
     oops: ["wrong key. wrong floor", "we have painted the door shut", "that box was not ours"], revert: ["back down. all of it, one floor up", "start with the hall", "the door, again"],
     again: ["one more room", "{who} is back with bulbs", "the neighbour sends her regards, through the wall"],
     last: ["good night, kitchen. good night, says the kitchen", "the sofa comes on thursday. no hurry", "it does not echo where you lie"],
+    caught: ["i say: a lamp, and she has the plug", "we both step over where the table will be", "the stairs creak, and we say: third one"],
+    lost: ["she meant the other wall", "i sit down. there is no chair yet", "hello. that was the neighbours"],
+    lets: ["we carry it in together, in step", "every room, and we know which", "both of us say: here"],
+    asleep: ["she is asleep. i tell the ceiling the rest", "one lamp on the floor, and it stays on", "goodnight, i say. goodnight, says the wall"],
   },
   {
     titles: ["a goldfish for a week", "his name is {fish}", "feed him once, it said"], fish: ["steve", "admiral", "kevin", "baron"],
@@ -217,6 +249,10 @@ export const THREADS = [
     oops: ["this is not {fish}", "salt. it was the salt", "i have fed the plant"], revert: ["the same colour, the same size, from the shop", "fresh water. day one", "the right tin"],
     again: ["he is hungry again", "round", "the cat has an idea"],
     last: ["my neighbour: he has grown. i say nothing", "he looks for me. i am sure of it", "the bowl is empty. i still feed it"],
+    caught: ["i lift the lid, and he is there", "left, i think, and he turns left", "he opens his mouth when i do"],
+    lost: ["i wait at the glass. he is behind the castle", "that was my ring, no flake", "round he goes, and the other way"],
+    lets: ["he swims where my finger goes", "once round, both of us, without looking", "he eats it out of my hand"],
+    asleep: ["his bowl is back with my sister. i say: hello", "the pump runs. i have forgotten why", "a flake goes down, by itself"],
   },
   {
     titles: ["last night of the video shop", "{film}, three days late", "everything must go"], film: ["the one with the boat", "part two", "a western"],
@@ -242,6 +278,10 @@ export const THREADS = [
     oops: ["he has taped over it. a wedding", "the wrong film in the box", "he sold his own"], revert: ["be kind. rewind", "from the lion", "he buys it back. one coin"],
     again: ["the director's cut", "one more, she says. she stays", "side two"],
     last: ["he rewinds it before he locks up", "she takes {film}. due back tuesday", "the end. the sign still buzzes"],
+    caught: ["i say: third shelf, and she laughs", "we say the last line before he does", "her hand and mine, on the same box"],
+    lost: ["we have both forgotten who did it", "that was the sequel", "the tape was not rewound. we are at the end"],
+    lets: ["we know it by heart, both parts", "all the films with a train in them, one after another", "every box goes home"],
+    asleep: ["the screen is blue. we go on sitting", "somebody brings one back, years too late", "the bell over the door, and no door"],
   },
   {
     titles: ["pawned: one ring", "{what}, and no questions", "the shop with the three balls"], what: ["a trumpet", "his father's watch", "a tooth"],
@@ -267,6 +307,10 @@ export const THREADS = [
     oops: ["he has sold it. this morning", "wrong ticket", "i have pawned the ticket"], revert: ["buy it back. all of it", "he has kept it under the counter", "day one. the same handkerchief"],
     again: ["i have something else", "twenty nine days", "the bell. her hand on the door"],
     last: ["she wears it. she does not ask", "it is in the window. i say good evening to it", "keep the ticket, he says, for the other one"],
+    caught: ["i say a number. she has written it", "she nods before i have finished the lie", "i take my hand away, and she takes hers"],
+    lost: ["she looks at me, and not at the ring", "i said ninety. she heard nineteen", "that one is glass, she says"],
+    lets: ["she gives me what i came for, and the ring", "we say: it was never about the money", "it fits. she knew that it would"],
+    asleep: ["the clocks go on without an owner", "she keeps a light on over number forty", "the ticket is in a drawer. nobody asks"],
   },
   {
     titles: ["car wash, two in the morning", "programme {nth}, with wax", "please stay in the vehicle"], nth: ["four", "seven", "one"],
@@ -292,6 +336,10 @@ export const THREADS = [
     oops: ["i touched the brake", "the coin has come back", "emergency stop, it says, and i am leaning on it"], revert: ["he pushes us back to the start", "programme {nth}, from the beginning", "belt on. hands off"],
     again: ["once more, for the salt", "the lamp is green", "there is a second tunnel"],
     last: ["it is raining outside", "the attendant wipes one place, by hand, and nods", "clean. there is still the heart"],
+    caught: ["the brush comes, and i have already ducked", "i hum, and the rollers hum the same", "i know now when the water comes"],
+    lost: ["i shut my eyes too early", "it turned round when i was sure", "that was the door, not the brush"],
+    lets: ["it goes over me, and i do not breathe otherwise", "all its arms, and each where i wait for it", "the whole programme, and i could conduct it"],
+    asleep: ["the belt moves on, empty", "the last drops count themselves", "the lamp says green to an open door"],
   },
   {
     titles: ["a suit, borrowed", "it fits {who} better", "do not lift your arms"], who: ["my brother", "the dead man", "the other one"],
@@ -317,6 +365,10 @@ export const THREADS = [
     oops: ["red wine", "i have said my own name", "the ticket was for the coat, and the coat is gone"], revert: ["salt, water, and in again through the front door", "he lends it to me once more", "button it all up. from the bottom"],
     again: ["there is a second party, downstairs", "they have asked for the other story", "one more, for {who}"],
     last: ["back on the hanger. it keeps my elbows", "i put a ticket in the pocket, for the next one", "in my own shirt, and cold"],
+    caught: ["we bow at the same aunt", "i laugh where he always laughed", "his hand in my pocket finds the door key"],
+    lost: ["that was somebody the suit does not know", "i say his name, and it was his brother's", "left, says the shoe. i go right"],
+    lets: ["it fits. it has always fitted", "we dance, and nobody is inside of whom", "they toast us, and mean both"],
+    asleep: ["it hangs there with its arms down", "a button, on the floor of the ballroom", "the coat check is dark. one number is left"],
   },
   {
     titles: ["he smooths the ice", "nine kilometres an hour", "after the last {guests} have gone"], guests: ["skaters", "children", "couples"],
@@ -342,6 +394,10 @@ export const THREADS = [
     oops: ["he has driven over his own glove", "the tank was warm", "he looked at her and not at the boards"], revert: ["water. wait. and again", "a new coat, over everything", "back in the garage, and out again"],
     again: ["the ice is ready. nobody else is", "another lap, for the look of it", "she asks: once more"],
     last: ["he locks up. it lies there and shines", "one line in it, hers. he leaves it", "the first child falls down on it at nine"],
+    caught: ["he leans, and the machine has leaned", "she jumps, and he has the music ready", "his line lies in hers, edge on edge"],
+    lost: ["she turned inside the corner", "he waited at the goal, and she at the gate", "a skate, and he was looking at the clock"],
+    lets: ["both, around and around, one track", "he lets go of the wheel, and it goes where she goes", "one waltz, four tonnes and a girl"],
+    asleep: ["the ice is smooth. no one has written on it", "one lamp. the cold goes on humming", "he comes back for the flask, and stays a little"],
   },
   {
     titles: ["the exit is part of the game", "sixty minutes, {who}", "room three: the professor"], who: ["team blue", "the smiths", "accounts"],
@@ -367,6 +423,10 @@ export const THREADS = [
     oops: ["we have broken the professor", "that lamp was not part of it", "somebody has pressed reset"], revert: ["everything back where it was. sixty minutes", "once more, without accounts", "he comes in and winds the clock for us"],
     again: ["there is a third room", "the other door, then", "the professor has one more question"],
     last: ["we are out. it looks the same", "a photograph with a sign. nobody is in it", "fifty nine fifty nine. we go back in for the umbrella"],
+    caught: ["i say four, and the lock says four", "we both look at the skull. again", "she has the key before i have the riddle"],
+    lost: ["it was a key, but to a music box", "we were sure. the clock was sure too", "nine. no. six. hold it the other way"],
+    lets: ["every lock, and nobody asks how", "we say the answer together, and it opens", "the professor claps. he was on our side"],
+    asleep: ["the next group comes at nine. until then the skull waits", "the clock counts an empty room", "a voice from the tape: well done. again: well done"],
   },
   {
     titles: ["my twin took the exam", "{which} twin, please", "his tie, my name"], which: ["the other", "the left", "the clever"],
@@ -392,6 +452,10 @@ export const THREADS = [
     oops: ["he has signed with his own name", "they want to see me tomorrow. me", "we have both come home as him"], revert: ["swap back, in the lavatory", "a new sheet. name, please", "from the top, and this time i go in"],
     again: ["the oral part", "the other exam, on friday. his", "she wants to meet my brother"],
     last: ["passed. one of us", "he keeps the jacket", "on the photo i do not know either"],
+    caught: ["i sneeze. bless you, they say to him", "he writes it and i have said it", "we stop, both, at the same comma"],
+    lost: ["he crossed it out. i would not have", "i look up, and he does not", "for a moment there are two of us"],
+    lets: ["one hand, two pens", "nobody knows who began", "they call one name, and we both stand up"],
+    asleep: ["he has gone home as me", "his chair, and i do not know what he is thinking", "the mirror in the hallway, and it takes its time"],
   },
   {
     titles: ["they spelled it wrong", "{word}, for ever", "it says what it says"], word: ["angle", "no regerts", "mohter"],
@@ -417,6 +481,10 @@ export const THREADS = [
     oops: ["it was his shopping list", "wrong arm", "that was the next man's word"], revert: ["he puts the stencil on again. same skin", "the other arm. same word", "shave, spirit, and once more"],
     again: ["now they all want it", "there is room under it", "he has had an idea"],
     last: ["i will change my name. it is easier", "my mother likes it. she has never read it", "in the dark it is spelled right"],
+    caught: ["he lifts the needle as i breathe in", "he asks: here? it was there", "i twitch before it touches"],
+    lost: ["he has gone over the line", "it was an f, he says", "i moved. now it is a comma"],
+    lets: ["letter by letter, and every one sits", "we say it aloud, he and i, as it is written", "he wipes it, and it is beautiful"],
+    asleep: ["the needle is off. it says its word without him", "somewhere i sleep on it", "it will heal, and go on being wrong"],
   },
   {
     titles: ["his bag, my clothes", "belt {nth}, flight from {town}", "it was the black one"], nth: ["three", "nine", "five"], town: ["oslo", "nowhere", "somewhere warm"],
@@ -442,6 +510,10 @@ export const THREADS = [
     oops: ["i have flown to {town} as him", "the trumpet does not go back in", "they have blown mine up, to be safe"], revert: ["everything folded, on the belt, and i stand where i stood", "the form again. colour, black", "back through the flap"],
     again: ["one more flight has landed", "it comes round again, it always does", "the other belt"],
     last: ["we swap, at the bus. he wears my pullover", "i keep one sequin", "his novel ends well. i write to tell him"],
+    caught: ["i take out a shirt, and it is the blue one", "his next page says what i was thinking", "i know which pocket, by now"],
+    lost: ["size forty four. i am not", "a photograph, and it is nobody i have been", "the diary says: turn left. there is a wall"],
+    lets: ["both bags open, and everything changes sides", "he sends me my socks, and a greeting", "we wave, each with the other's hat"],
+    asleep: ["the belt goes round with one glove on it", "the board turns over to tomorrow", "a phone rings in a bag, and stops"],
   },
   {
     titles: ["the bridge goes up at {hour}", "{ship}, and everybody waits", "he lifts the road"], hour: ["ten past four", "six", "every tide"], ship: ["the emma", "a small green tug", "the good intentions"],
@@ -467,6 +539,10 @@ export const THREADS = [
     oops: ["there was still a bicycle on it", "he has pulled the handle, and has the handle", "the fuse. the road hangs in the sky"], revert: ["down, softly, and the two halves find each other", "by hand, then. from the first tooth", "bell, barrier, handle. as one does it"],
     again: ["the next one is at the bend", "she is coming back, and lower in the water", "high water, second time today"],
     last: ["down. one line across the road, and a wheel goes over it", "he writes: {ship}, through. wind, none", "he walks home over it, and jumps once in the middle"],
+    caught: ["she blows her horn, and the bell was quicker", "he has his hand on it before the mast shows", "ship and bridge, as if they had rehearsed"],
+    lost: ["she waits. he thought she was coming", "a yacht, and he had got up for a tanker", "the tide turns earlier than the book says"],
+    lets: ["the road makes room, and she does not slow down", "up as she comes, down as she goes", "both halves, and the ship between them, one breath"],
+    asleep: ["the bridge is down. a lamp goes over the water", "nobody on the river. the handle is warm", "a horn, far off, for some other bridge"],
   },
   {
     titles: ["the barber talks", "{cut}, he says, as always", "do not nod"], cut: ["short at the sides", "like last time", "a little off the top"],
@@ -492,6 +568,10 @@ export const THREADS = [
     oops: ["he has taken it all off", "that was the customer's husband in the door", "he was thinking of somebody else's head"], revert: ["sit down. it grows, he says. from the beginning", "he puts the cloth on again", "like last time. the last time but one"],
     again: ["next, and it is me again", "but wait, he says", "there is a sister in this story"],
     last: ["he holds up the mirror. i say: yes", "keep your hat on till sunday, he says", "the boy sweeps, and hums how it went on"],
+    caught: ["he says: and she, and i say: left him", "i turn my head before he asks", "we laugh in front of the joke"],
+    lost: ["that was another woman, he says", "he has cut where i had nodded", "his father wakes up and says: no"],
+    lets: ["he cuts, i talk, and both are true", "we tell it together, and it gets a better end", "both sides the same. it can be done"],
+    asleep: ["the chair turns once more, slowly", "he tells it to the broom", "the scissors lie there, open, mid word"],
   },
   {
     titles: ["number nine comes home", "pigeons, {who}", "released at {town}, 06:{min}"], who: ["says my grandfather", "and one old man", "on a roof"], town: ["calais", "the coast", "two hundred miles"], min: ["10", "25", "40"],
@@ -517,6 +597,10 @@ export const THREADS = [
     oops: ["i left the hatch open", "he called her by the other one's name", "the wind has turned round"], revert: ["the basket, the early train, the coast. once more", "sunday. they are off", "hatch shut. corn. wait"],
     again: ["one more look", "there is another race in june", "he goes up again after supper"],
     last: ["she comes at dusk. on foot, by the stairs", "nine is in. he does not say anything", "he writes it down: home"],
+    caught: ["he whistles, and she turns", "he looks up where there is nothing. then there is", "nine, he says. and it is nine"],
+    lost: ["that was the neighbour's", "he called, and the wind had turned", "she circles. she is not sure of us today"],
+    lets: ["all sixty of them come down on one breath", "she walks up his arm as if it were a stair", "home, home, home, each with a ring"],
+    asleep: ["he sits up there with an empty tin", "one perch. he leaves the hatch open", "he whistles it again. only the chimneys listen"],
   },
   {
     titles: ["the rabbit has read the contract", "and now, {who}", "pick a card, any card"], who: ["the great zoltan", "madame irma", "uncle bernard"],
@@ -542,6 +626,10 @@ export const THREADS = [
     oops: ["i have eaten the ace", "he has sawn through the table", "it vanished. it was not meant to vanish"], revert: ["one shows that the hat is empty. again", "the late show. same hat", "everything back up the sleeve"],
     again: ["they have clapped, so he does the other one", "a volunteer, please", "from clause one"],
     last: ["i take the bow. he takes the bus", "the hat is for sale, rabbit not included", "he looks in once more, before he turns off the lamp. i wink"],
+    caught: ["he reaches in, and i hold out an ear", "i jump at the word before the word", "i know which card. i have always known"],
+    lost: ["he says presto, and i was at lunch", "that was the dove's cue", "the wrong hat. we both wait"],
+    lets: ["tonight it is no trick", "he bows, i bow, and not one feather falls", "out of the hat, in time, like a sunrise"],
+    asleep: ["the hat stands on the table, with the dark in it", "one dove practises, by herself", "a card turns over. nobody was there"],
   },
   {
     titles: ["grandmother wins", "{sum}, and a cake", "she has always played {nth}"], sum: ["four million", "a great deal", "all of it"], nth: ["seventeen", "her birthday", "the same numbers"],
@@ -567,6 +655,10 @@ export const THREADS = [
     oops: ["the cleaner has washed the apron. with the ticket", "she gave it to the cats' home. all of it", "it was a dream, and she is cross with us"], revert: ["saturday. the blanket. {nth}, she says", "back to the flat. same kettle", "a ticket, dried on the heater, and it can be read"],
     again: ["there is a draw on wednesday too", "she has one more wish", "a new cousin"],
     last: ["she leaves me the blanket", "she plays {nth} again. for the fun", "a small kitchen, a good lamp, a cake. she says: there"],
+    caught: ["she says seven, and seven falls", "she has it marked before the man has read it", "we all look at the kettle. it boils"],
+    lost: ["she wanted tea. we brought champagne", "the cousin laughed too early", "that was last week's ticket"],
+    lets: ["each of her numbers, in her order", "the whole kitchen says it with her", "everybody gets what they wanted, and a cake"],
+    asleep: ["the set is on. she has nodded off", "balls fall, and no one marks them", "her glasses lie on the right numbers"],
   },
   {
     titles: ["inside a snow globe", "somebody shakes us at {hour}", "the house, the tree, the two of us"], hour: ["nine", "supper", "christmas"],
@@ -592,6 +684,10 @@ export const THREADS = [
     oops: ["the tree is upside down", "a bubble. it was not there before", "they have dropped us. we wait"], revert: ["somebody has glued the sky", "right way up. tree, house, us", "the cups, back on the shelf, all of them"],
     again: ["there is a visitor, and they show us to him", "she hears it first", "december"],
     last: ["it settles. it settles on us as well", "the big lamp goes out. good night, giants", "i breathe on our side of the glass, and draw a heart"],
+    caught: ["we hold the cups, and then it comes", "she says: now, and the sky turns over", "i know by the light when somebody will come"],
+    lost: ["i held on, and nothing shook", "it came from below this time", "a knock. it was only snow from the roof"],
+    lets: ["we turn with it, as one learns to", "every flake falls where she says it will", "the whole storm, and not one cup"],
+    asleep: ["they have put us in the cupboard. it is january", "the music has one note left, and it waits", "a flake comes down, the last one, in no hurry"],
   },
   {
     titles: ["a letter in {book}", "due back in {year}", "page {nth}"], book: ["a book about bees", "the atlas", "volume three"], year: ["1961", "1974", "1958"], nth: ["eighty eight", "two hundred", "nineteen"],
@@ -617,6 +713,10 @@ export const THREADS = [
     oops: ["somebody has borrowed it", "i have answered it", "it has been rebound. they cut the margins"], revert: ["the same book, the same page. it is still there", "back on its shelf. i take it down as if for the first time", "dear, it says"],
     again: ["the next shelf", "he comes every thursday", "one more card in the drawer"],
     last: ["i put it back, one page further on", "the old man has gone. {book} is on the desk, returned", "i write under it: and then?"],
+    caught: ["i turn the page, and there is the thursday i expected", "her pencil stops where my eye does", "i say: yours, and it says: yours"],
+    lost: ["it was a shopping list. it began: dear", "two pages stuck together. we had skipped the no", "this is another hand"],
+    lets: ["his line, her line, one letter", "we read it aloud, the old man and i, without looking", "every book says yes, all along the shelf"],
+    asleep: ["the last lamp goes out over an open page", "dear, it says, and the rest is white", "somebody will find this one as well"],
   },
   {
     titles: ["the city forgot one lamp", "the lamp on {street}", "on all day, off all night"], street: ["canal street", "the corner", "mill lane"],
@@ -642,5 +742,9 @@ export const THREADS = [
     oops: ["i have come on at noon. everybody can see", "they have written: defective", "the boy has hit me. right in the middle"], revert: ["a new bulb. the same lamp", "ten to six. once more, all together", "he bangs on the pole, and i remember"],
     again: ["evening. there is always another", "the boy has brought a friend", "they have found me on the list"],
     last: ["it gets light. nobody needs to know", "she waits under me. he comes", "i stay on. somebody may be late"],
+    caught: ["i flicker, and so does she across the street", "she comes at ten past. i am on at nine past", "the tram and i, both of us blue"],
+    lost: ["i lit up, and it was a fox", "a moth goes round the wrong sun", "they have moved the crossing. i light the old place"],
+    lets: ["all of the street, and i among them", "she looks up, and i do not blink", "dark falls, and i fall up"],
+    asleep: ["morning. i am on, and it makes no difference", "one moth still goes round where the light was", "the switch is off. i hum a while longer"],
   },
 ];
