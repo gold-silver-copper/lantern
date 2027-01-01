@@ -76,7 +76,8 @@ export class Host {
     /** The version that is heard, and the one that is to follow it. */
     this.now = this.coming = null;
     /** What the worklet said last. */
-    this.status = { id: 0, frame: 0, have: 0, ended: false, lost: 0, gaps: 0, bad: 0, peak: 0, time: 0 };
+    this.late = 0;
+    this.status = { late: 0, id: 0, frame: 0, have: 0, ended: false, lost: 0, gaps: 0, bad: 0, peak: 0, time: 0 };
     this.cost = null;
     this.volume = 0.81;
   }
@@ -111,7 +112,7 @@ export class Host {
     let plays = port;
     port.onmessage = ({ data }) => {
       // (What stands round somebody's own song is written there, and played by who has the song.)
-      if (data?.plain && guest) { const { port1, port2 } = new MessageChannel(), { plain, ...more } = data; plays = port1; port1.onmessage = ({ data }) => { if (data) on(data); }; this.player.postMessage({ does: "open", id, score: plain, ...guest }, [port2]); on({ ...more, plain }); } else if (data) on(data);
+      if (data?.plain && guest && guest !== "score") { const { port1, port2 } = new MessageChannel(), { plain, ...more } = data; plays = port1; port1.onmessage = ({ data }) => { if (data) on(data); }; this.player.postMessage({ does: "open", id, score: plain, ...guest }, [port2]); on({ ...more, plain }); } else if (data) on(data);
     };
     this.sandbox.postMessage({ id, name, code, seed, plain: !!guest }, "*", [port2]);
     return {
@@ -125,12 +126,13 @@ export class Host {
   /** A song for who plays round it: `tape` as ear/guest.js gives it. It is his from here on. */
   lend(id, tape) {
     this.player ??= Object.assign(new Worker(new URL("engine/guest.js", HOME), { type: "module" }), { onerror: (e) => { e.preventDefault(); this.told({ fault: e.message || "who plays your song did not start" }); } });
-    this.player.postMessage({ does: "song", id, tape }, [...new Set(["a", "v", "d"].flatMap((side) => tape[side].map((x) => x.buffer)))].filter((x) => x instanceof ArrayBuffer));
+    this.player.postMessage({ does: "song", id, tape }, [...new Set(["a", "v", "d"].flatMap((side) => tape[side]?.map((x) => x.buffer) ?? []))].filter((x) => x instanceof ArrayBuffer));
   }
+  stretch(id, from, rows, sings) { this.player.postMessage({ does: "stretch", id, from, rows, sings }, rows.map((x) => x.buffer)); }
   forget(id) { this.player?.postMessage({ does: "forget", id }); }
   /** What is heard now, as a file, from its first bar: `tell` hears how far it is. */
-  save(tell = () => {}) {
-    const { plain, guest } = this.now ?? {};
+  save(tell = () => {}, version = this.now) {
+    const { plain, guest } = version ?? {};
     if (!plain) return Promise.reject(new Error("there is nothing of yours to save"));
     return new Promise((done, no) => {
       const { port1, port2 } = new MessageChannel();
@@ -140,11 +142,11 @@ export class Host {
   }
 
   /** What a page is told of a song, without a sound of it. */
-  async look(name, code, seed) {
+  async look(name, code, seed, plain = false) {
     let song, timer;
     try {
       return await new Promise((done, no) => {
-        song = this.run(name, code, seed, (m) => { if (m.score) try { done(checked(m.score)); } catch (e) { no(e); } else if (m.fault !== undefined) no(new Error(text(m.fault, 500))); });
+        song = this.run(name, code, seed, (m) => { if (m.score) try { done(plain ? m.plain : checked(m.score)); } catch (e) { no(e); } else if (m.fault !== undefined) no(new Error(text(m.fault, 500))); }, plain ? "score" : null);
         timer = setTimeout(() => no(new Error("it never finished writing")), 4 * PATIENCE * 1000);
       });
     } finally { clearTimeout(timer); song?.close(); }
@@ -153,7 +155,7 @@ export class Host {
   /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard. `guest` is whose song it stands round, `{ song, want, key }`: the number it was lent by, how loud it is to be, and a name for the remix. */
   open(name, code, seed, { keep = false, bar = 0, guest = null } = {}) {
     if (this.coming) this.close(this.coming);
-    const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, plain: null, guest, watch: new Watch() };
+    const v = { name, seed, keep, bar, at: null, tries: 0, traces: [], score: null, plain: null, guest, watch: new Watch() };
     v.song = this.run(name, code, seed, (m) => this.heard(v, m), guest);
     this.coming = v;
     v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"));
@@ -189,8 +191,8 @@ export class Host {
     } else if (m.ready && v === this.coming) {
       v.watch.rest();
       // (Too late for its bar: a later one, and more time.)
-      if (v.at !== null && this.status.frame > v.at - 2400 && v.tries++ < 4) { this.begin(v); return; }
-      this.out.port.postMessage({ play: v.song.id, at: v.at });
+      if (v.at !== null && this.status.frame > v.at - 2400 && v.tries++ < 4) { if (v.guest?.blend) this.late++; this.begin(v); return; }
+      this.out.port.postMessage({ play: v.song.id, at: v.at, blend: v.guest?.blend });
       if (v.at !== null) this.told({ from: v.bar + 1 });
     } else if (typeof m.cost === "number") this.cost = m.cost;
   }
@@ -201,7 +203,12 @@ export class Host {
     const { at } = v.score;
     if (v.keep && this.now && !this.status.ended) {
       const heard = this.now.score.at;
-      const bar = Math.ceil(barOf(heard, this.status.frame + MARGIN * 2 ** v.tries * RATE));
+      let bar = Math.ceil(barOf(heard, this.status.frame + (v.guest?.blend ? 2 : MARGIN) * 2 ** v.tries * RATE));
+      if (v.guest?.blend) {
+        const line = v.score.sections.find((s) => s.bar >= bar && !(s.bar % 4) && this.now.score.sections.some((x) => x.bar === s.bar));
+        if (!line) { this.close(v); this.told({ passed: true }); return; }
+        bar = line.bar;
+      }
       [v.bar, v.at] = bar < Math.min(at.length, heard.length) - 1 ? [bar, heard[bar]] : [0, null];
     } else v.at = null;
     v.traces = [];
@@ -213,8 +220,16 @@ export class Host {
 
   /** What the worklet says, some fifty times a second. */
   reported(m) {
+    if (m.event) {
+      const v = m.id === this.coming?.song.id ? this.coming : this.now;
+      console.info(`audio ${JSON.stringify({ ...m, seed: v?.seed, bar: v?.bar, next: this.coming?.seed })}`);
+      if (m.event === "missed" && m.id === this.coming?.song.id) {
+        this.late++; v.tries++; this.begin(v);
+      }
+      return;
+    }
     const was = this.status;
-    this.status = m;
+    this.status = { ...m, late: this.late };
     if (this.coming && m.id === this.coming.song.id) {
       const before = this.now;
       [this.now, this.coming] = [this.coming, null];

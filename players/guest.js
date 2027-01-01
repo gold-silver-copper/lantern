@@ -32,6 +32,8 @@ class Cut {
     const beats = this.beats(n), own = beats / this.slow;
     this.from = e.rev ? e.from + own : e.from;
     const a = this.place(this.from), b = this.place(this.from + this.dir * own), there = Math.abs(b - a);
+    // An entire cut comes from the same take, even while the next stretch is arriving.
+    this.source = machine.net && Math.max(a, b) + ABOUT + LIKE + STRAY < tape.until ? machine.net : machine.guess;
     // A short piece is only cut out; a longer one keeps to the song's beat; a drummer's is cut at each eighth, and goes at his own speed between.
     const short = e.runs || beats <= 0.51;
     this.follows = !e.runs && !(short && n * this.step <= there * 1.04) && !(machine.part === "drums" && short);
@@ -120,6 +122,7 @@ class Cut {
   /** Adds itself; says whether there is more. */
   run(L, R, from, to) {
     const { m } = this, { l, r, ol, or } = m;
+    m.from = this.source;
     if (this.i < 0) { const n = Math.min(-this.i, to - from); this.i += n; from += n; }
     while (from < to) {
       if (this.i >= this.ends) return false;
@@ -159,7 +162,8 @@ export class Machine {
     const p = PARTS[part];
     Object.assign(this, { part, up, worn, crush, rate, tape, perBeat: (60 / bpm) * rate, clock: new Clock({ rate, bpm, clock }), playing: [], runs: new Map() });
     // (A tape that nobody has taken apart has only its whole.)
-    this.from = p.map(([side, much]) => [tape[side], much]).filter(([sides]) => sides);
+    this.guess = p.map(([side, much]) => [tape[side], much]).filter(([sides]) => sides);
+    this.net = tape.net && p.map(([side, much]) => [tape.net[side], much]);
     for (const name of ["l", "r", "ol", "or", "sl", "sr"]) this[name] = new Float32Array(LOOK);
     this.own = new Float32Array(LIKE >> 2); this.other = new Float32Array(LIKE >> 2);
     this.tops = [0, 1].map(() => new Svf(rate, 17000 - 13500 * Math.sqrt(worn), 0.7)); this.lows = [0, 1].map(() => new Svf(rate, 20 + 260 * worn * worn, 0.7)); this.hiss = new Noise(77);

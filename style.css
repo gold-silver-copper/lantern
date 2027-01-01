@@ -22,7 +22,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
 #yours { margin-left: auto; flex: none; }
 #work { position: absolute; left: 1.5rem; right: 1.5rem; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin: 0; padding: .5rem .8rem; background: var(--paper); border: 2px solid var(--tune); }
-#work[hidden], #hurry[hidden], #part[hidden], #save[hidden] { display: none; }
+#work[hidden], #as-is[hidden], #part[hidden], #save[hidden] { display: none; }
 #part { accent-color: var(--tune); width: 12rem; max-width: 40vw; }
 #songs:not(:empty) { margin-bottom: .7rem; font-size: .82rem; }
 #songs span { display: flex; gap: .6ch; }

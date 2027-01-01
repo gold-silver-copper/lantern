@@ -28,20 +28,20 @@ export function tempi({ bpm, tuning }, { range: [low, high], ups: [down, top], a
 
 const SAYS = {
   open: ["this is how i found it", "nothing has been touched yet", "first listen, lights off", "somebody left this on my desk", "play it once as it is"],
-  join: ["one of us starts to nod", "i put a hand on it", "the floor comes in, quietly", "she does not know yet", "testing what it can carry"],
-  alone: ["just her. do not breathe", "listen to what she says", "everybody out but her", "the whole of it, for once"],
-  rise: ["it is coming", "hold the rail", "that word again. and again", "closer", "someone is turning it up"],
+  join: ["one of us starts to nod", "i put a hand on it", "the floor comes in, quietly", "it does not know yet", "testing what it can carry"],
+  alone: ["just this. do not breathe", "listen to what it says", "everybody out but one", "the whole of it, for once"],
+  rise: ["it is coming", "hold the rail", "that bit again. and again", "closer", "someone is turning it up"],
   hole: ["now be quiet", "wait for it", "one word", "nobody move", "and"],
   blow: ["there", "this is what it was for", "all of it, at once", "told you", "the roof has been informed"],
-  press: ["he goes where she goes", "she says it, he hits it", "the same words, another street", "nobody wrote this down", "she breathes, he talks", "it gets closer to her", "further on. she has more to say"],
-  cut: ["i kept the last word", "scissors", "say that again", "she stutters now. my fault", "the end of the line, eight times"],
-  sort: ["her words, out of order", "two of them change places", "nearly. one more", "put back, piece by piece", "and now she says it again"],
-  calm: ["back where it was quiet", "the same room, later", "sit down for a minute", "what is left when they go", "her side of it"],
-  turn: ["the other part, from next door", "she has a second verse", "i had not listened to this bit", "same song, other window"],
+  press: ["where it goes they go", "one says it, one hits it", "the same, another street", "nobody wrote this down", "one breathes, one talks", "they get closer", "further on. there is more to say"],
+  cut: ["i kept the last word", "scissors", "say that again", "it stutters now. my fault", "the end of the line, eight times"],
+  sort: ["the same words, out of order", "two of them change places", "nearly. one more", "put back, piece by piece", "and now it says it again"],
+  calm: ["back where it was quiet", "the same room, later", "sit down for a minute", "what is left when they go", "the other side of it"],
+  turn: ["the other part, from next door", "there is a second verse", "i had not listened to this bit", "same song, other window"],
   last: ["once more, and then i give it back", "last time. properly", "everybody who came", "you know this one now"],
   end: ["i put it back where it was", "that is all i did to it", "yours again", "the door, softly"],
 };
-const TITLES = ["found on a desk", "her, rearranged", "not my song", "borrowed until monday", "the same words", "somebody else's rain", "do not tell her", "one more room", "what she said", "left running", "second hand", "return to sender", "the long way home", "she was here first"];
+const TITLES = ["found on a desk", "rearranged", "not my song", "borrowed until monday", "the same words", "somebody else's rain", "do not tell them", "one more room", "what it said", "left running", "second hand", "return to sender", "the long way home", "it was here first"];
 
 // ---- How it goes ----
 
@@ -80,7 +80,7 @@ export function planned(genre, { heard, who }, seed = 1) {
   const own = `${heard.bars}/${heard.bpm.toFixed(1)}/${heard.places.hook.bar}/${heard.key.tonic}/${genre.kind}`, rand = random(`${own}/${seed}`), nth = Math.max(0, Math.round(seed) - 1), turn = (list, what) => random(`${own}/${what}`).shuffle(list)[nth % list.length];
   const fit = tempi(heard, genre), near = fit.filter((x) => x.off <= fit[0].off + 2), wild = nth % 4 === 3 ? tempi(heard, genre, true) : [], { bpm, each, up } = wild.length ? wild[(nth >> 2) % wild.length] : near[nth % near.length];
   const sings = heard.somebody > 0.35, key = `${TONICS[mod(heard.key.tonic + up, 12)]} ${heard.key.mode}`, title = turn(TITLES, "title"), cards = genre.deal(rand, { turn, sings });
-  const about = { bpm, each, up, speed: 2 ** ((up - heard.tuning) / 12), sings, key, deep: floor(mod(heard.key.tonic + up, 12), heard.key.mode), turn };
+  const about = { bpm, each, up, speed: 2 ** ((up - heard.tuning) / 12), sings, tuned: who.tuned !== false, key, deep: floor(mod(heard.key.tonic + up, 12), heard.key.mode), turn };
   // (So long that one hears it out: a slow one has fewer fours.)
   const way = turn(Object.keys(WAYS), "way"), scenes = WAYS[way].map((x) => [...x]), four = (16 * 60) / bpm, fours = () => scenes.reduce((n, [what, , x = 4]) => n + (what === "lift" ? 1 : what === "blow" || what === "last" ? x : x / 4), 0);
   while (fours() * four > SECONDS[1] && scenes.some(([w, , x]) => w === "blow" && x > 2)) scenes.filter(([w, , x]) => w === "blow" && x > 2)[0][2]--;
@@ -96,7 +96,7 @@ export function planned(genre, { heard, who }, seed = 1) {
   };
   /** The place she is at, in fours of our bars: each time it is gone to she goes on. */
   const on = (place, bars = 4, from = null) => { const long = Math.max(4, Math.floor(8 * each)), at = from ?? (gone[place] ?? 0) % long; gone[place] = at + 4; return `const part = song.${place}(${at}, ${bars})`; };
-  const lead = sings ? "voice" : "groove", her = (more = "", play = "part") => `const her = song.${lead}.play(${play})${more}`, bed = (more = "") => (sings ? `const bed = song.bed.play(part)${more}` : "");
+  const lead = sings ? "voice" : "groove", her = (more = "", play = "part") => `const lead = song.${lead}.play(${play})${more}`, bed = (more = "") => (sings ? `const bed = song.bed.play(part)${more}` : "");
   const way_ = "const way = song.way(part)", CUT = "const cut = (at, times = 4) => slice(at, { times })";
   /** She is cut, in the last bar of four: most of it at the word that is strongest there, some of it all over. Each is `[how many eighths of her stay whole, what comes then, what it needs]`. */
   const ENDS = {
@@ -108,23 +108,30 @@ export function planned(genre, { heard, who }, seed = 1) {
   };
   const cuts = (place, kind) => {
     const [long, end, small] = ENDS[kind];
-    return [`const last = song.${place}(${gone[place] - 1}, 1)\nconst word = last + (song.words(last)[0] ?? 0)${small ? `\n${CUT}` : ""}`, `const her = song.${lead}.play(\n  slice(part, { long: ${long} }),\n  ${end})`];
+    return [`const last = song.${place}(${gone[place] - 1}, 1)\nconst word = last + (song.words(last)[0] ?? 0)${small ? `\n${CUT}` : ""}`, `const lead = song.${lead}.play(\n  slice(part, { long: ${long} }),\n  ${end})`];
   };
   /** Her second and her fourth bar are in pieces that lie wrong; each time two of them change places, and when all is right it stays so. */
-  const SORTS = `function* tidies(row = [${rand.pick("3, 1, 2, 0", "2, 3, 0, 1", "3, 2, 0, 1")}]) {\n  for (;;) for (const bar of [0, 16]) {\n    yield slice(part + bar, { long: 8 })\n    for (const i of row)\n      yield slice(part + bar + 8 + 2*i, { long: 2 })\n    const i = row.findIndex((x, i) => x > row[i + 1])\n    if (i >= 0) row.splice(i, 2, row[i+1], row[i])\n  }\n}\nconst her = song.${lead}.play(tidies())`;
-  /** Who says the first bar of a place by himself: she, or, where she is silent in it, all but the drums. */
-  const begins = (place) => { const from = 4 * (who.places[place] - 1), to = from + 4 / each; return who.heard.voice.reduce((n, [a, b]) => n + Math.max(0, Math.min(to, a + b) - Math.max(from, a)), 0) * each > 0.75 ? lead : "groove"; };
+  const SORTS = `function* tidies(row = [${rand.pick("3, 1, 2, 0", "2, 3, 0, 1", "3, 2, 0, 1")}]) {\n  for (;;) for (const bar of [0, 16]) {\n    yield slice(part + bar, { long: 8 })\n    for (const i of row)\n      yield slice(part + bar + 8 + 2*i, { long: 2 })\n    const i = row.findIndex((x, i) => x > row[i + 1])\n    if (i >= 0) row.splice(i, 2, row[i+1], row[i])\n  }\n}\nconst lead = song.${lead}.play(tidies())`;
+  /** The longest silence of who leads in so many bars of ours from a place on, in beats of ours: for who stands alone must be heard. */
+  const silence = (place, from, bars) => {
+    const whole = 4 * who.bars * each, a = ((4 * (who.places[place] - 1) * each + 4 * from) % whole + whole) % whole, z = a + 4 * bars;
+    let at = a, most = 0;
+    for (const again of [0, whole]) for (const [b, d] of who.heard.voice) { const x = b * each + again, y = x + d * each; if (y <= a || x >= z) continue; most = Math.max(most, x - at); at = Math.max(at, y); }
+    return Math.max(most, z - at);
+  };
+  /** Who says the first bar of a place by himself: who leads, or, where he is silent in it, all but the drums. */
+  const begins = (place) => (silence(place, 0, 1) < 2.5 ? lead : "groove");
   const kinds = rand.shuffle(Object.keys(ENDS)), lifts = rand.shuffle(["words", "zoom", "reel", "drum", "steps", "door", "falls"]), holes = rand.shuffle(["word", "brake", "none", "back"]), sorts = rand.chance(0.55);
   let blows = 0, cut = 0, lifted = 0;
   const soft = (place, heat, more, extra = []) => [on(place), way_, her(more.her), sings && bed(more.bed), ...extra];
   for (const [what, place, many = 4] of scenes) {
     if (what === "open") say("open", many, 0.45, [on(place, many), `const all = song.all.play(part)\n  .filter(t => 0.45 + t / 2)`], { anew: true });
     else if (what === "calm") for (let k = 0; k < many / 4; k++) say("calm", 4, 0.42, [...(k && genre.soft ? soft(place, 0.42, { her: "", bed: ".level(-7)" }, genre.soft({ k }, cards, about)) : [on(place), "const all = song.all.play(part).level(-3.5)"])], { anew: !k });
-    else if (what === "alone") for (let k = 0; k < many / 4; k++) say("alone", 4, 0.45, [on(place), way_, her("\n  .echo(-12).room(-9)"), sings && k > 0 ? bed(".level(-12).filter(0.5)") : ""], { anew: !k });
+    else if (what === "alone") for (let k = 0; k < many / 4; k++) { const where = on(place); say("alone", 4, 0.45, [where, way_, her("\n  .echo(-12).room(-9)"), sings && silence(place, gone[place] - 4, 4) > 5 ? bed(".level(-5)") : sings && k > 0 ? bed(".level(-12).filter(0.5)") : ""], { anew: !k }); }
     else if (what === "join") for (let k = 0; k < many / 4; k++) say("join", 4, 0.55 + 0.05 * k, soft(place, 0.55, { her: "", bed: ".level(-5)" }, genre.join?.({ k }, cards, about) ?? []), { anew: !k });
     else if (what === "end") say("end", many, 0.42, [on(place, many), "const all = song.all.play(part)\n  .filter(t => 1 - 0.6 * t)"], { anew: true });
     else if (what === "lift") {
-      const how = lifts[lifted % lifts.length], hole = holes[lifted++ % holes.length], one = begins(place), first = `const part = song.${place}(0, 1)\nconst word = part + (song.words(part)[0] ?? 0)`, rise = genre.rise?.(cards) ?? "", hers = (play, more = "") => `const her = song.${one}.play(${play})${more}`;
+      const how = lifts[lifted % lifts.length], hole = holes[lifted++ % holes.length], one = begins(place), first = `const part = song.${place}(0, 1)\nconst word = part + (song.words(part)[0] ?? 0)`, rise = genre.rise?.(cards) ?? "", hers = (play, more = "") => `const lead = song.${one}.play(${play})${more}`;
       const all = {
         words: [`${first}\n${CUT}`, hers("\n  [word, null, word, null, word, null, word, null],\n  [word, word, word, word,\n   cut(word, 2), cut(word, 2), cut(word), cut(word)]"), rise],
         zoom: [first, `const zoom = [4, 4, 2, 2, 1, 1, 1/2, 1/2, 1/4, 1/4,\n  1/4, 1/4]\n${hers("\n  zoom.map(long => slice(word, { long }))", "\n  .filter(t => 0.4 + t / 2)")}`, rise],
@@ -145,7 +152,7 @@ export function planned(genre, { heard, who }, seed = 1) {
       gone[place] = 0;
       for (let k = 0; k < many; k++) {
         const tidy = sorts && what === "last" && k > 0, where = on(place, 4, tidy ? 0 : null), scissors = !tidy && k > 0 && (k + blows) % 2 === 1, scene = { k, n: blows, thin: k > 1 && k === many - 2, last: what === "last" }, own = tidy ? [SORTS] : scissors ? cuts(place, kinds[cut++ % kinds.length]) : [her()];
-        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && bed(genre.bed ?? ".level(-3)"), scene.last && k && !tidy ? `// and she once more, over herself\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k });
+        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && bed(genre.bed ?? ".level(-3)"), scene.last && k && !tidy ? `// and the same once more, an octave over it\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k });
       }
       blows++;
     }
