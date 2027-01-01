@@ -49,8 +49,9 @@ const FAULTS = {
   "no louder anywhere": [(s) => remixed(s, { flat: true }), { range: (x, g) => x.range < g.range - 2, blows: (x, g) => x.blows < g.blows }],
   "thirty clicks": [(s, o, g) => { const y = copy(g); for (let i = 0; i < 30; i++) y.l[Math.round(RATE * (3.1 + 2.3 * i))] += 0.5; return y; }, { clicks: (x, g) => x.clicks > g.clicks + 15 && g.clicks < 10 }],
   "a hole of three seconds": [(s, o, g) => each(g, (x, i) => (i > 40 * RATE && i < 43 * RATE ? 0 : x)), { hole: (x, g) => x.hole > g.hole + 1.3 }],
-  "a bar's breath before a blow": [(s, o, g) => silenced(s, g, 24, 0.9, 0, true), { breath: (x, g) => x.hole <= g.hole + 0.1 && x.breaths > g.breaths }],
-  "a bar's silence, and nothing behind it": [(s, o, g) => silenced(s, g, 17, 0.95, 1.6, false), { hole: (x, g) => x.hole > g.hole + 0.9 }],
+  // (Some of these songs hold their breath themselves, for a second: so what is asked is not by how much there is more of it.)
+  "a bar's breath before a blow": [(s, o, g) => silenced(s, g, 24, 0.9, 0, true), { breath: (x, g) => x.hole <= g.hole + 0.1 && x.hole0 > x.hole && x.breaths > 0 }],
+  "a bar's silence, and nothing behind it": [(s, o, g) => silenced(s, g, 17, 0.95, 1.6, false), { hole: (x, g) => x.hole >= 1.2 && x.hole > g.hole + 0.3 }],
   "three against two, and says so": [crossed(3 / 2), { cross32: (x) => x.on > 0.3 && x.high > 0.4 }],
   "three against two, late": [crossed(3 / 2, { behind: 0.5 }), { cross32: (x) => x.on < -0.1 && x.high < -0.1 }],
   "three against two, and says nothing": [unsaid(crossed(3 / 2)), { cross32: unheeded }],

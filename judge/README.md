@@ -28,7 +28,7 @@ see theirs in every song, or nobody is judged at all. Bass, low strokes, her voi
 Low strokes read less than they are wherever a new kick falls on one of hers: what is not new is not counted. So strokes, likeness and voice stand beside what the faultless remix of the same song reads (`*`).
 On her beat asks for her sixteenths, or, where the program says that it plays 3:2, 4:3 or double time and does, for the sixteenths of that, hung on her true beats. It says so by its notes (`she at BPM, N of our beats to one of hers`) and by its `score` (`at`, when each bar begins). Who plays across her and does not say so is heard against her sixteenths. `on0`, `high0`, `low0` are as they were measured up to REPORT.md, against her sixteenths alone: there only a high number says something.
 
-A silence is a fault unless it is no longer than a bar and it is as loud as it gets within that bar: then it is the breath before a blow (`breaths`). A drop-out of less than a bar in the midst of what is loud is taken for one as well. `hole0` is any silence.
+A silence is a fault unless it is no longer than a bar and it is as loud as it gets within that bar: then it is the breath before a blow (`breaths`). A drop-out of less than a bar in the midst of what is loud is taken for one as well. `hole0` is any silence. `rap` and `slow` hold their breath for about a second themselves, so up to 1.0 s in a remix of those may be hers.
 
 "That genre" is told by our songs with somebody's own song laid over them (`over.js`), and for each song of hers by who never heard that one. A genre that is not told right in three of four there, of songs and guests unknown, is not judged. `genre0` is as learnt from our songs alone.
 
