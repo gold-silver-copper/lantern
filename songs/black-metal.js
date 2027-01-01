@@ -453,7 +453,83 @@ const beat = drums("blast")
   ],
 };
 
-export default genre("black metal", [DAM, SHELTER, LUCY, BARROW, THRONE, SEA, TARN], {
+/**
+ * Karl hears nobody: he plays in steps of 7/4 and believes they are two beats. Mrs Lind hears everybody: she has the riff by ear, and where he strikes she strikes with him, so that it was meant.
+ * Before she comes there is no bass. Thrown in with the first bar, and over in the middle of a line.
+ */
+const cellar = (bars, why, { bpm = 208, heat = 0.8, chords = ["2"], raised = false, step = "7/4", karl = null, lind = false, cry = null, voice = "fry", beat = "slow", soft = "", hush = 0, drop = false } = {}) => {
+  const riff = chords.map((x) => `...both(${x === "2" ? "" : x})`).join(", "), off = [karl === null && "karl", soft === "out" && "wall", lind === null && "lind"].filter(Boolean), quiet = typeof soft === "number" ? `.level(${soft})` : "";
+  const rows = [`// two chords and a cellar
+const bpm = ${bpm}
+const key = "f# phrygian"
+const heat = ${heat}
+const hall = room({ seconds: 0.7, dark: 0.55 })
+
+const both = (last = 2) =>
+  [[1, 1], [1, 1/2], [2, 1/2], ${raised ? "[3, 1], [2, 1]" : "[1, 1], [0, 1]"},
+   [1, 1], [3, 1], [last, 2]]
+const riff = [${riff}]
+const sting = [12, 13, 12, 11, 12, 14, 13, 13]
+function* solo() {
+  for (let i = 0;; i++)
+    yield show("la la", [sting[i % 8] + turn, step])
+}`];
+  if (lind !== false) rows.push(`function* ears() {
+  for (;;) {
+    const his = karl.speaks() ? karl.at() : null
+    yield show(his === null ? "riff" : "karl!", [
+      his === null ? wall.at() - 4
+        : (his - 1) % 7 + 8, 1/4,
+      his === null ? soft(0.7) : hard])
+  }
+}`);
+  rows.push(`
+const turn = ${karl?.turn ?? 0}, step = ${step}
+const wall = guitar("crunch", { octave: 2 })
+  .play(riff.map(([n, b]) => [[n, n + 4], b]))${quiet ? `\n  ${quiet}` : ""}
+const karl = guitar("fuzz", { octave: 3 })
+  .play(solo()).pick()${karl?.more ?? ""}`);
+  if (lind !== false) rows.push("const lind = bass({ octave: 1, grit: 0.9 })\n  .play(ears())\nconst shelf = sub808().play(riff)");
+  if (cry) rows.push(`const shout = (what, then) =>
+  [[what, 1], [rest, 1], [what, 1], [rest, 1],
+   [then, 3], [rest, 1]]
+const cry = scream("${voice}")
+  .play(${cry.map((x) => `shout(${x})`).join(", ")})${quiet}`);
+  const beats = { slow: ".kick([0, 4, 8, 12, 14])\n  .snare([2, 6, 10, 14])\n  .china(n => n % 4 === 0)", blast: ".kick(n => n % 2 === 0)\n  .snare(n => n % 2 === 1)\n  .crash(n => n % 4 === 0)", walk: ".kick([0, 6, 8, 14])\n  .snare([4, 12])\n  .china(n => n % 4 === 0)", knock: ".kick([0, 10, 12])", crawl: ".kick([0, 8, 10])\n  .snare([8])\n  .china(n => n % 4 === 0)", all: ".kick(n => true)\n  .snare(n => n % 2 === 0)\n  .crash(n => n % 4 === 0)" };
+  if (beat) rows.push(`const beat = drums("break")\n  ${beats[beat]}${quiet ? `\n  ${quiet}` : ""}`);
+  if (soft === "out" && lind) off.push("shelf");
+  if (off.length) rows.push(off.map((x) => `${x}.stop()`).join("\n"));
+  if (hush) rows.push(`hush(${hush})`);
+  return { bars, why, drop, text: rows.join("\n") };
+};
+const before = { soft: -12 }, full = { heat: 1, lind: true }, vote = ["4", "6"];
+const KARL = [
+  cellar(4, "no intro. the neighbours are asleep", { ...before, drop: true }),
+  cellar(4, "they were asleep", { ...before, cry: ["1, 2", "1, 3"] }),
+  cellar(4, "karl has bought a pedal", { ...before, karl: { more: ".level(-14)" }, beat: "blast" }),
+  cellar(4, "karl has turned the pedal", { ...before, karl: { turn: 3, more: ".level(-13)" }, beat: "blast" }),
+  cellar(4, "we have told karl. karl has the pedal on", { ...before, karl: { turn: 3, more: ".level(-13)" }, cry: ["1, 2", "1, 3"], beat: "walk" }),
+  cellar(4, "a third chord. there was a vote", { ...before, chords: vote, cry: ["1, 4", "3, 6"], beat: "walk" }),
+  cellar(2, "the fuse", { heat: 0.4, soft: "out", beat: null, hush: 7 }),
+  cellar(4, "one candle. karl can not see his pedal", { heat: 0.45, soft: "out", karl: { more: "\n  .filter(0.4).level(-16)" }, beat: null }),
+  cellar(2, "mrs lind from the second floor is at the door", { heat: 0.45, soft: "out", karl: { more: "\n  .filter(0.4).level(-16)" }, beat: "knock" }),
+  cellar(4, "she has a bass. she listens to karl for a while", { heat: 0.5, soft: "out", lind: true, karl: { more: "\n  .filter(0.4).level(-16)" }, beat: null }),
+  cellar(1, "she", { heat: 0.4, soft: "out", lind: null, beat: null, hush: 3 }),
+  cellar(8, "is so much better than karl", { ...full, drop: true }),
+  cellar(4, "and she can scream", { ...full, cry: ["3, 4", "3, 5"], voice: "shriek" }),
+  cellar(4, "crawl. her idea", { ...full, bpm: 112, cry: ["3, 4", "3, 5"], voice: "shriek", beat: "crawl" }),
+  cellar(4, "plaster", { ...full, bpm: 112, karl: {}, beat: "crawl" }),
+  cellar(8, "whatever karl hits, she hits it with him. now it was meant", { ...full, bpm: 214, karl: {}, beat: "all" }),
+  cellar(4, "karl thinks that is him", { ...full, bpm: 214, karl: { turn: 3 }, cry: ["3, 4", "3, 5"], voice: "shriek", beat: "all" }),
+  cellar(4, "all three chords, all three of us, and karl", { ...full, bpm: 214, chords: vote, karl: {} }),
+  cellar(4, "they are knocking on the ceiling. on ours", { ...full, bpm: 214, heat: 0.7, chords: vote, raised: true, soft: -10, beat: "walk" }),
+  cellar(4, "for four bars karl is right. nobody says anything", { ...full, bpm: 214, chords: vote, karl: {}, step: "2", drop: true }),
+  cellar(4, "faster than we can", { ...full, bpm: 236, karl: { turn: 3 }, beat: "all" }),
+];
+KARL.push({ bars: 3, unfinished: true, why: "and the best thing about it is that we never", text: KARL.at(-1).text.split("\n").slice(0, 8).join("\n").replace(/ \[1, 1\], \[0, 1\],$/, "") });
+const CELLAR = { title: "two chords and a cellar", code: KARL[0].text, commits: KARL };
+
+export default genre("black metal", [DAM, SHELTER, LUCY, BARROW, THRONE, SEA, CELLAR, TARN], {
   endless,
   master: { loud: 1.7, top: -2 },
   house: {
