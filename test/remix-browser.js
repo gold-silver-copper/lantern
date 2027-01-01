@@ -27,15 +27,19 @@ try {
     const { wav } = await import("/engine/wav.js"), data = new DataTransfer();
     const x = Float32Array.from({ length: 48000 * 22 }, (_, i) => (0.15 + 0.35 * Math.exp(-(i%24000)/2000)) * Math.sin(i*2*Math.PI*220/48000));
     for (const name of ["first.wav", "second.wav"]) data.items.add(new File([wav([[x,x]], 48000)], name));
-    HTMLAnchorElement.prototype.click = async function () { if (this.download) window.bytes = (await (await fetch(this.href)).blob()).size; };
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = async function () {
+      if (!this.download) return click.call(this);
+      window.bytes = (await (await fetch(this.href)).blob()).size;
+    };
     window.dispatchEvent(new DragEvent("drop", { dataTransfer: data, cancelable: true }));
   }, net);
   const first = await until((s) => s.name === "first.wav" && s.playing && s.frame > 2400);
   console.log(`first sound ${Date.now()-t} ms`); assert(first.width <= 375);
-  if (net) await until((s) => s.status === "voice and band" && !s.waiting, 120000);
+  if (net) await until((s) => s.status === "voice and band" && !s.waiting && s.peak > 0.01, 120000);
   const a = await until((s) => !s.waiting && s.commits > 2);
   await f.run(() => document.querySelector('[data-genre="breakcore"]').click());
-  const b = await until((s) => s.genre === "breakcore" && s.id > a.id && !s.waiting);
+  const b = await until((s) => s.genre === "breakcore" && s.id > a.id && !s.waiting && s.peak > 0.01);
   assert(b.frame > 0 && b.bad === 0);
   await f.picture("out/remix.png", 375, 812);
   await press("play"); await until((s) => !s.playing); await press("play");

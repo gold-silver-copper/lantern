@@ -45,6 +45,7 @@ function reel({ track, parts, memories }, layer) {
       const way = Array.from({ length: Math.max(2, Math.ceil(beats * 2) + 1) }, (_, i) => sample(first + (at + beats - first) * i / Math.max(1, Math.ceil(beats * 2))));
       const plain = speed === 1 && beats >= 0.75;
       head = new Cut(tapes, { n, from: speed < 0 ? way.at(-1) : way[0], rate: speed, way: plain ? way : null, gain: 0.65 + 0.35 * e.heat, into: 160, out: 240 });
+      return head;
     }
     return { note: strike, resume: strike, run(L, R, a, b) { if (head && !head.run(L, R, a, b-a)) head = null; } };
   }, { cut: layer === "voice" ? 80 : 65, duck: layer === "voice" ? 0.08 : 0.32 });
