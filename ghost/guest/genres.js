@@ -15,19 +15,23 @@ const WEIGHTS = [
   { line: "(a) => [[0, 4], [a, 1/2]]", on: "on(6, 7)", kick: "[0, 10]" },
   { line: "(a) => [[0, 3/4], [3/4, 3/4], [a, 1],\n  [15/2, 1/2, 7]]", on: "on(5/2, 4)", kick: "[0, 3, 22]" },
 ];
+/** What a dark bell says, four notes over the root of the bar: `[how high, how long]`, four beats in all. */
+const OMENS = ["[[4, 3/2], [5, 1/2], [4, 1], [2, 1]]", "[[7, 1], [4, 1/2], [2, 1/2], [0, 2]]", "[[0, 1/2], [2, 1/2], [4, 1], [7, 2]]", "[[4, 3/2], [4, 1/2], [2, 1], [0, 1]]", "[[7, 3/2], [8, 1/2], [7, 1], [4, 1]]", "[[2, 1], [4, 1], [7, 3/2], [4, 1/2]]"];
+/** Hats that think in two bars: plain in the first, and at the turn of the second one roll, or a few strokes against the beat. */
+const TURNS = ["(n, bar) =>\n    bar % 2 && n > 13 ? roll(6) : n % 2 === 0", "(n, bar) =>\n    bar % 2 && n > 11 ? roll(3) : n % 2 === 0", "(n, bar) =>\n    bar % 2 && n > 9 ? n % 3 === 0 : n % 2 === 0", "(n, bar) => bar % 2 && n === 10\n    ? roll(8) : n % 2 === 0", "(n, bar) =>\n    bar % 2 && n > 13 ? roll(4) : n % 4 !== 1", "(n, bar) => bar % 2 && n === 6\n    ? roll(6) : n % 2 ? 0.3 : 1"];
 /** The 808 has a line of its own, hangs the free strokes of it on words of who leads, and is silent for the rest; the band of the record stands far behind, with its bass cut away. */
 export const TRAP = {
   kind: "trap", range: [128, 156], ups: [-3, 3], room: "2", bed: ".level(-10)", behind: 200,
-  deal: (rand, { turn }) => ({ kit: turn(["tight", "dusty", "machine", "tight"], "kit"), weight: turn(WEIGHTS, "weight"), other: turn(WEIGHTS, "weight 2"), hats: rand.shuffle(hats), answer: turn(["glass", "dark"], "bell"), hands: turn(["[8]", "[8, 28]", "[8, 24, 30]"], "hands") }),
+  deal: (rand, { turn }) => ({ kit: turn(["tight", "dusty", "machine", "tight"], "kit"), weight: turn(WEIGHTS, "weight"), other: turn(WEIGHTS, "weight 2"), hats: rand.shuffle([...TURNS]), omen: turn(OMENS, "omen"), hands: turn(["[8]", "[8, 28]", "[8, 24, 30]"], "hands") }),
   join: ({ k }, { kit, hats }) => [`const tick = drums("${kit}").hat(${hats[k % 4]})\n  .level(-8)`],
   soft: () => ["const night = haze(\"strings\")\n  .play(way.map(root => chord(root))).level(-4)"],
   rise: ({ kit }) => snares(kit),
-  blow({ k, n, thin, last }, { kit, weight, other, hats, answer, hands }, { deep, tuned }) {
+  blow({ k, n, thin, last }, { kit, weight, other, hats, omen, hands }, { deep }) {
     // (A second blow may have the other line: one is learnt by heart, and then it is another.)
     const { line, on, kick } = n % 2 && other !== weight ? other : weight;
-    return [`${deep}\nconst line = ${line}\n// the one, a word or two, then nothing\nfunction* weighs() {\n  for (;;) {\n    const t = now.time, on = (x, to) => {\n      while (x < to && !lead.speaks(t + x)) x += 1/2\n      return x }\n    let at = 0\n    for (const [x, long, up = 0]\n      of line(${on})) {\n      if (x > at) yield [rest, x - at]\n      const root = deep(way[now.bar % 4])\n      yield [root + up, long, up ? slide : hard]\n      at = x + long\n    }\n    if (at < 8) yield [rest, 8 - at]\n  }\n}\nconst him = sub808().play(weighs())${last && k % 2 ? "\n  .grit(0.6)" : ""}`,
-      `const beat = drums("${kit}")\n  .kick(${thin ? "[0]" : kick})\n  .clap(${hands}).snare([8])\n  .hat(${thin ? "n => n % 4 === 0" : (k + n) % 2 ? "(n, bar) => lead.at() === null && n % 4 > 1\n    ? roll(3) : n % 2 === 0" : hats[k % 4]})`,
-      !(k > 1 || n) ? "" : !tuned ? `// in every silence a bell, over the chord\nfunction* after() {\n  for (let i = 0;;)\n    yield [lead.at() === null ? way[now.bar % 4]\n      + [0, 4, 7, 9][i++ % 4] : rest, 1/2]\n}\nconst chime = bell("${answer}").play(after())\n  .level(-7)` : `// in every silence a bell says it once more\nfunction* after() {\n  for (;;) yield [lead.at() === null\n    ? lead.at(now.time - 4) ?? rest : rest, 1/2]\n}\nconst chime = bell("${answer}").play(after())\n  .level(-7)`];
+    return [`${deep}\nconst line = ${line}\nconst on = (x, to) => x === to\n  || lead.speaks(now.time + x) ? x : on(x + 1/2, to)\n// the one, a word or two, then nothing\nfunction* weighs() { for (let at = 0;; at = 0) {\n  for (const [x, long, up = 0]\n      of line(${on})) {\n    if (x > at) yield [rest, x - at]\n    yield [deep(way[now.bar % 4]) + up, long,\n      up ? slide : hard]\n    at = x + long }\n  if (at < 8) yield [rest, 8 - at] } }\nconst him = sub808().play(weighs())${last && k % 2 ? "\n  .grit(0.6)" : ""}`,
+      `const beat = drums("${kit}")\n  .kick(${thin ? "[0]" : kick})\n  .clap(${hands}).snare([8])\n  .hat(${thin ? "n => n % 4 === 0" : hats[k % hats.length]})`,
+      `const omen = ${omen}\n// it waits until nobody speaks; but not for ever\nfunction* tolls() { for (;;) {\n  const t = now.time, wait = [0, 1, 2, 3, 4].find(\n    x => x === 4 || lead.at(t + x) === null)\n  if (wait) yield [rest, wait]\n  for (const [n, b] of omen)\n    yield [way[now.bar % 4] + n, b]\n  if (wait < 4) yield [rest, 4 - wait] } }\nconst chime = bell("dark", { octave: 4 })\n  .play(tolls()).level(${thin ? -4 : -6})`];
   },
 };
 
