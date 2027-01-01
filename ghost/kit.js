@@ -239,11 +239,12 @@ export class Voice {
   }
 
   // ---- What others hear of him ----
-  /** His notes, `{ from, to, is, src }`: in beats of his line, or of the song for who lives, as far as he has played. `is` is a step, of a chord the highest; of a drummer who lives his strokes, `{ kick: true }`; of a tape that is cut by who lives the eighth it is from. */
+  /** His notes, `{ from, to, is, src }`: in beats of his line, or of the song for who lives, as far as he has played. `is` is a step, of a chord the highest; of a drummer who lives his strokes, `{ kick: true }`; of a tape the eighth it is from (of one that is cut by a rule nothing is known beforehand). */
   get heard() {
     if (this.life) return this.life.past;
-    if (!this.notes || this.reel) fail("only who plays notes can be listened to, and only once he plays");
-    return (this.known ??= this.notes.events.map((e) => ({ from: Number(e.at), to: Number(e.at.plus(e.dur)), is: e.chord ? Math.max(...e.chord) : e.degree, src: e.src })).sort((a, b) => a.from - b.from));
+    if (this.rule) return [];
+    if (!this.notes) fail("only who plays notes can be listened to, and only once he plays");
+    return (this.known ??= this.notes.events.map((e) => ({ from: Number(e.at), to: Number(e.at.plus(e.dur)), is: e.tape ? Math.floor(2 * e.from + 1e-6) : e.chord ? Math.max(...e.chord) : e.degree, src: e.src })).sort((a, b) => a.from - b.from));
   }
   /** How many beats his line is long. */
   get beats() { return this.tune.reduce((n, [, b]) => n + b, 0); }
@@ -263,7 +264,7 @@ export class Voice {
   /** A beat in what is heard of him: of his line, round and round; or of the song, for who lives. Without one it is now. */
   when(beat) {
     if (beat === undefined && now === null) fail("there is no now here: say at which beat, her.at(3)");
-    if (this.life) return beat ?? now;
+    if (this.life || this.rule) return beat ?? now;
     const t = beat ?? now - world.anew.time, long = (this.heard, Number(this.notes.len));
     return ((t % long) + long) % long;
   }
@@ -273,7 +274,7 @@ export class Voice {
     return (is ?? (this.life?.waits && t >= this.life.end - 1e-6 ? all.at(-1) : null))?.is ?? null;
   }
   /** How many beats ago, counted from a beat or from now, his last note began. */
-  since(beat) { const t = this.when(beat), last = this.heard.findLast((e) => e.from <= t + 1e-6 && e.is !== null); return last ? t - last.from : this.life ? Infinity : t + Number(this.notes.len) - (this.heard.at(-1)?.from ?? -Infinity); }
+  since(beat) { const t = this.when(beat), last = this.heard.findLast((e) => e.from <= t + 1e-6 && e.is !== null); return last ? t - last.from : this.life || this.rule ? Infinity : t + Number(this.notes.len) - (this.heard.at(-1)?.from ?? -Infinity); }
   /** Whether a note of his begins there, or now. */
   speaks(beat) { const t = this.when(beat); return this.heard.some((e) => Math.abs(e.from - t) < 1e-6 && e.is !== null); }
 
