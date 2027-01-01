@@ -145,7 +145,7 @@ const low = ${bassKind}
 
   // 1. Cold/filtered intro: immediate song recognition
   push(4, `${maker.called}: out of the dark`, [
-    head(0.42),
+    head(0.34),
     stemLines({ sings, up, each, worn, crush, partAt: introBar, bars: 4, meter, bedFilter: "0.45" }),
     break1,
     `amen.play((i, bar) => i + ${many} * (bar % 2))\n  .filter(0.38)`,
@@ -153,7 +153,7 @@ const low = ${bassKind}
 
   // 2. Verse: clean voice whole over filtered groove + light bass
   push(dropLen, "her voice on the beat", [
-    head(0.5),
+    head(0.44),
     stemLines({ sings, up, each, worn, crush, partAt: verseBar, bars: dropLen, meter, bedFilter: "0.62" }),
     break1,
     `amen.play((i, bar) => i + ${many} * (bar % 2))\n  .filter(0.65)`,
@@ -170,7 +170,7 @@ const low = ${bassKind}
 
   // 4. Pre-drop hole: voice alone + hush(3) for maximum drop contrast!
   push(1, "hold your breath", [
-    head(0.4),
+    head(0.3),
     stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: 1, meter, bedMode: sings ? "off" : "run", bedFilter: "0.35" }),
     `hush(${Math.min(meter - 1, 3)})`,
   ].join("\n\n"));
@@ -207,7 +207,7 @@ const low = ${bassKind}
 
   // 8. Breakdown: half-speed tape + clean voice / quiet moment for huge contrast
   push(dropLen, "breath: half as fast", [
-    head(0.44),
+    head(0.34),
     stemLines({ sings, up, each, worn: Math.max(worn, 0.35), crush, partAt: quietBar, bars: dropLen, meter, bedMode: "half", bedFilter: "0.52" }),
     break1,
     `amen.play(i => slice(i & 7, { slow: 2, long: 2 }))\n  .filter(0.55)`,
@@ -223,7 +223,7 @@ const low = ${bassKind}
   ].join("\n\n"));
 
   push(1, "cut the floor", [
-    head(0.38),
+    head(0.28),
     stemLines({ sings, up, each, worn, crush, partAt: hookBar, bars: 1, meter, bedMode: sings ? "off" : "run", bedFilter: "0.3" }),
     `hush(${Math.min(meter - 1, 3)})`,
   ].join("\n\n"));

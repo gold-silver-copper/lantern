@@ -5,7 +5,6 @@ import { Host } from "../studio/host.js";
 import { LOOKS } from "./looks.js";
 import { FACE, Paper } from "./paper.js";
 import { pack, unpack } from "./link.js";
-import { counted } from "./commits.js";
 import { HOLD, held, received, resumed, touched, which, written } from "./timeline.js";
 
 const GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore", "technical"], path = (genre) => `songs/${genre}.js`;
@@ -40,7 +39,7 @@ const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 /** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
 function programCode(commits) {
   if (remixed.active) {
-    return `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(at.genre)}, ${JSON.stringify({ title: at.title, commits })}, { master: { loud: 0.8, top: 0 }, house: ${JSON.stringify(remixed.house)} });\n`;
+    return `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(at.genre)}, ${JSON.stringify({ title: at.title, commits })}, { master: { loud: 2.0, top: 0.4 }, house: ${JSON.stringify(remixed.house)} });\n`;
   }
   const own = commits === at.story && at.n <= at.song.many, seed = `${at.genre}/${at.n}`;
   return own ? host.files[path(at.genre)] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
@@ -338,7 +337,7 @@ async function openRemix(genre, seed = 1) {
   remixed.seed = seed;
   remixed.house = HOUSE;
   const built = compose(remixed.active.heard, remixed.active.songInfo, { genre: g, seed });
-  const commits = counted(built.commits.map((c) => ({ ...c, text: c.text })));
+  const commits = built.commits.map((c) => ({ ...c, hash: hashed(c.text, c.bar) }));
   const title = `${remixed.active.name} · ${built.producer}`;
   host.setSong(remixed.active.reel, built.songInfo);
   Object.assign(at, { genre: g, n: seed, after: null, song: null, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null });

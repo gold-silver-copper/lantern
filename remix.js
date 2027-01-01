@@ -26,7 +26,7 @@ export async function remix(song, { parts = null, genre = "breakcore", seed = 1 
   let made, score;
   try {
     const programSong = told(built.genre, { title: built.title, commits: built.commits }, {
-      master: { loud: 0.8, top: 0 },
+      master: { loud: 2.0, top: 0.4 },
       house: HOUSE,
     });
     made = write(programSong, `remix/${built.genre}/${seed}`);

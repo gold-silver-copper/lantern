@@ -62,8 +62,8 @@ export function targetBars(heard, bpm, meter, rand) {
 
 /** Unified desk house levels for remixes across all 5 genres. */
 export const HOUSE = {
-  "reel voice": { level: -1.5, room: -14, echo: -20, duck: 0.14, cut: 140 },
-  "reel bed": { level: -5.5, room: -16, echo: -22, duck: 0.44, cut: 130 },
+  "reel voice": { level: -0.5, room: -14, echo: -20, duck: 0.12, cut: 140 },
+  "reel bed": { level: -6.2, room: -16, echo: -22, duck: 0.48, cut: 130 },
   "reel groove": { level: -3.2, room: -16, echo: -22, duck: 0.36, cut: 110 },
   "reel band": { level: -5, room: -16, echo: -22, duck: 0.42, cut: 130 },
   "reel all": { level: -3.5, room: -16, echo: -22, duck: 0.32, cut: 100 },

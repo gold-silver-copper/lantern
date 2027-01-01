@@ -1,6 +1,6 @@
 // Real Firefox end-to-end test of the unified app:
 // 1. Confirms Muzyka opens cleanly WITHOUT fetching models/ or vendor/ort/
-// 2. Drops a synthesized WAV file, checks remix playback across genres, `next`, live code edit, WAV save, and 375px layout.
+// 2. Drops a synthesized WAV file, checks remix playback across all 5 genres, `next`, live code editing, WAV export, 375px mobile fit, and clean return to Muzyka.
 import assert from "node:assert/strict";
 import { serve } from "../serve.js";
 import { firefox } from "./firefox.js";
@@ -15,9 +15,11 @@ try {
   for (let i = 0; i < 200 && !(await f.run(() => !!globalThis.ghost?.at.score)); i++) await new Promise((r) => setTimeout(r, 100));
   const initialTitle = await f.run(() => globalThis.ghost.at.title);
   assert.ok(initialTitle && initialTitle.length > 0, "normal Muzyka did not open");
-  console.log("1. Normal Muzyka opened:", initialTitle);
+  const lazyCheck = await f.run(() => performance.getEntriesByType("resource").some((r) => /models\/|vendor\/ort/.test(r.name)));
+  assert.equal(lazyCheck, false, "models/ or vendor/ort/ was fetched before dropping a song!");
+  console.log("1. Normal Muzyka opened (zero net fetched):", initialTitle);
 
-  // 2. Drop a synthesized 14s WAV file (with skipNet fallback so browser test is fast & deterministic)
+  // 2. Drop a synthesized 14s WAV file (with skipNet fallback so browser test is deterministic)
   const wavBytes = await f.run(async () => {
     const rate = 48000, n = rate * 14, l = new Float32Array(n), r = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -36,7 +38,7 @@ try {
 
   // Wait for analysis + breakcore remix score
   for (let i = 0; i < 250; i++) {
-    const st = await f.run(() => ({ active: !!globalThis.ghost.remixed.active, title: globalThis.ghost.at.title, score: !!globalThis.ghost.at.score, why: document.getElementById("why").textContent }));
+    const st = await f.run(() => ({ active: !!globalThis.ghost.remixed.active, title: globalThis.ghost.at.title, score: !!globalThis.ghost.at.score }));
     if (st.active && st.score && st.title.includes("demo-track")) break;
     await new Promise((r) => setTimeout(r, 150));
   }
@@ -45,7 +47,7 @@ try {
   assert.ok(bc.score && bc.commits >= 10, "breakcore remix score failed");
   console.log("2. Breakcore remix live:", bc);
 
-  // 3. Switch genre to dubstep & trap — song must travel along!
+  // 3. Switch genre to all other 4 genres — song must travel along!
   for (const target of ["dubstep", "trap", "witch-house", "black-metal"]) {
     await f.run((g) => globalThis.ghost.openRemix(g, 1), target);
     for (let i = 0; i < 150; i++) {
@@ -71,18 +73,32 @@ try {
   assert.ok(s2.score, "next remix failed");
   console.log("4. Next remix (seed 2) live:", s2.title);
 
-  // 5. Save WAV directly through the worker path
+  // 5. Live-edit the remix program on the page (`enter` -> edit -> `input` -> verify clean compile!)
+  await f.run(async () => {
+    await globalThis.ghost.enter();
+    const ta = globalThis.ghost.typed;
+    ta.value = ta.value.replace(/const heat = [\d.]+/, "const heat = 0.85");
+    ta.dispatchEvent(new Event("input"));
+  });
+  await new Promise((r) => setTimeout(r, 1400));
+  const editCheck = await f.run(() => ({ slip: document.body.classList.contains("slip"), score: !!globalThis.ghost.at.score }));
+  assert.equal(editCheck.slip, false, "live edit of remix code had a fault");
+  assert.equal(editCheck.score, true, "live edit lost score");
+  await f.run(() => globalThis.ghost.release());
+  console.log("5. Live code edit of remix verified cleanly");
+
+  // 6. Save WAV directly through the worker path
   const wavLen = await f.run(async () => {
-    const code = `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(globalThis.ghost.at.genre)}, ${JSON.stringify({ title: globalThis.ghost.at.title, commits: globalThis.ghost.at.commits.slice(0, 2) })}, { master: { loud: 0.8, top: 0 }, house: ${JSON.stringify(globalThis.ghost.remixed.house)} });\n`;
+    const code = `import { told } from "../ghost/song.js";\nexport default told(${JSON.stringify(globalThis.ghost.at.genre)}, ${JSON.stringify({ title: globalThis.ghost.at.title, commits: globalThis.ghost.at.commits.slice(0, 2) })}, { master: { loud: 2.0, top: 0.4 }, house: ${JSON.stringify(globalThis.ghost.remixed.house)} });\n`;
     const buf = await globalThis.ghost.host.saveWav("songs/yours.js", code, "remix/save-test");
     const hdr = String.fromCharCode(...new Uint8Array(buf, 0, 4));
     return { hdr, bytes: buf.byteLength };
   });
   assert.equal(wavLen.hdr, "RIFF");
   assert.ok(wavLen.bytes > 100000, "saved WAV too small");
-  console.log("5. WAV export verified:", wavLen);
+  console.log("6. WAV export verified:", wavLen);
 
-  // 6. Leave remix and return to normal Muzyka cleanly
+  // 7. Leave remix and return to normal Muzyka cleanly
   await f.run(() => document.getElementById("clear").click());
   for (let i = 0; i < 100; i++) {
     const ok = await f.run(() => !globalThis.ghost.remixed.active && !!globalThis.ghost.at.score);
@@ -90,7 +106,7 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   assert.equal(await f.run(() => globalThis.ghost.remixed.active), null);
-  console.log("6. Returned cleanly to endless Muzyka");
+  console.log("7. Returned cleanly to endless Muzyka");
 } finally {
   await f.close();
   server.close();

@@ -49,7 +49,7 @@ export function composeBlackMetal(heard, seed = 1) {
   const guitars = (way, full = true) => `const way = [${way.join(", ")}]
 const riff = r => [[r, ${meter / 2}], [r + 4, ${meter / 2}]]
 const gL = guitar("black", { octave: 3 })
-  .play(way.flatMap(riff)).pick(4).pan(-0.65)
+  .play(way.flatMap(riff)).pick(4).pan(-0.65)${full ? "" : ".filter(0.55)"}
 const gR = guitar("black", { octave: 3 })
   .play(way.flatMap(r =>
     [[r + 7, ${meter / 2}], [r + 4, ${meter / 2}]]))
@@ -73,20 +73,20 @@ const kit = drums("${prod.kit}").play(storm())`;
   const push = (bars, why, text, extra = {}) => commits.push({ bars, why, text, ...extra });
 
   push(4, `${prod.called}: cold guitar over the song`, [
-    head(0.44),
+    head(0.34),
     stemLines({ sings, up, each, partAt: introBar, bars: 4, meter, bedFilter: "0.48" }),
     atmosLine(verseWay),
   ].join("\n\n"));
 
   push(dropLen, "d-beat verse: tremolo guitars enter", [
-    head(0.62),
+    head(0.46),
     stemLines({ sings, up, each, partAt: verseBar, bars: dropLen, meter, bedFilter: "0.68" }),
     guitars(verseWay, true),
     liveBlasts(false),
   ].join("\n\n"));
 
   push(1, "cut the storm before the hook", [
-    head(0.4),
+    head(0.32),
     stemLines({ sings, up, each, partAt: hookBar, bars: 1, meter, bedMode: sings ? "off" : "run", bedFilter: "0.4" }),
     `hush(${Math.min(meter - 1, 2)})`,
   ].join("\n\n"));
@@ -107,13 +107,13 @@ const kit = drums("${prod.kit}").play(storm())`;
   ].join("\n\n"));
 
   push(dropLen, "acoustic breath in the nave", [
-    head(0.42),
+    head(0.32),
     stemLines({ sings, up, each, worn: 0.25, partAt: quietBar, bars: dropLen, meter, bedFilter: "0.46" }),
     atmosLine(verseWay),
   ].join("\n\n"));
 
   push(1, "hold the breath", [
-    head(0.38),
+    head(0.3),
     stemLines({ sings, up, each, partAt: hookBar, bars: 1, meter, bedMode: sings ? "off" : "run", bedFilter: "0.35" }),
     `hush(${Math.min(meter - 1, 2)})`,
   ].join("\n\n"));
