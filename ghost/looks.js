@@ -2,6 +2,11 @@
 // ink the code, dim what is asleep or only holds it together, tune the notes that sound, gone and come the two sides of a change.
 
 export const LOOKS = {
+  solve: {
+    weight: 500, loud: 800, slant: "normal", lead: 1.55,
+    still: { paper: "#101525", ink: "#ebe5d5", dim: "#82899b", tune: "#ffc055", gone: "#ff7279", come: "#68dfba" },
+    hot: { paper: "#ffc055", ink: "#101525", dim: "#775023", tune: "#8d132c", gone: "#a32431", come: "#00504a" },
+  },
   trap: {
     weight: 500, loud: 750, slant: "normal", lead: 1.62,
     still: { paper: "#f1ede3", ink: "#23201b", dim: "#a39b8b", tune: "#d8431f", gone: "#c5291f", come: "#1d7a46" },
