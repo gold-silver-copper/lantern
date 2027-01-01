@@ -1,4 +1,5 @@
 // Trap: programs, each with what somebody does to it while it plays.
+import endless from "../ghost/endless/trap.js";
 import { genre } from "../ghost/song.js";
 
 const VOICEMAIL = {
@@ -720,6 +721,7 @@ hum.stop()`]] },
 };
 
 export default genre("trap", [VOICEMAIL, HOLD, HARP, DOOR, POOL, DECK, UNCLE, COIN, BORDER], {
+  endless,
   master: { loud: 0.5, top: 1 },
   house: {
     drums: { level: -3.5, press: 0.45, room: -60 }, sub808: { level: -4.5, grit: 1.15, duck: { by: "kick", under: 120, much: 0.45 } },
