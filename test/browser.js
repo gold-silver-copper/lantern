@@ -91,6 +91,7 @@ try {
     const { many, endless: has } = await genre(endless);
     if (!has) continue;
     await goes(`#${endless}/1`);
+    const began = Date.now(), written = (await goes(`#${endless}/2`)) && Date.now() - began, took = [];
     const went = [`#${endless}/1`];
     for (let i = 0; i < 4; i++) {
       const a = await state(), t = Date.now();
@@ -100,18 +101,15 @@ try {
       const title = await f.run(() => document.getElementById("title").textContent), says = (s) => !!s.why && s.log.some((x) => x.startsWith(s.why)), told = b && (await until((s) => s.hash === b.hash && says(s), 2000));
       const wrong = !b ? ["it does not play"] : [!(n > many) && "it is one of the written", went.includes(b.hash) && "it was there before", b.log.length < 5 && `${b.log.length} commits`, b.why !== title && !says(b) && `it begins under "${b.why}"`, !told && "none of its messages is shown"].filter(Boolean);
       check(`${endless}, next, ${i + 1}: a song that was not there before, it plays and says what it does`, !wrong.length, `${b?.hash} "${title}", ${ms} ms${wrong.length ? `: ${wrong.join(", ")}; the page says "${(await state()).why}"` : `, "${told.why}"`}`);
-      went.push(b?.hash);
+      went.push(b?.hash); took.push(ms);
     }
+    // (How long it takes until it is heard, beside one that is there already; and what of that is writing and choosing.)
+    const own = await f.run(() => { const { song, n } = globalThis.ghost.at, t = performance.now(); for (let i = 1; i <= 8; i++) song.endless.write(n + 7919 * i); const w = performance.now(); for (let i = 0; i < 8; i++) song.fresh([n], Math.random); return { writes: (w - t) / 8, draws: (performance.now() - w) / 8 }; });
+    check(`${endless}: the next is there soon`, Math.max(...took) < 5000, `next ${took.join(", ")} ms, a written one ${written} ms; of that ${own.writes.toFixed(0)} ms to write it and ${own.draws.toFixed(0)} to choose it`);
     const there = await state();
     await f.run(() => { history.back(); });
     check("and a step back is the song before", await until((s) => s.hash === went.at(-2) && s.now > there.now && s.frame > 0, 30000), `${went.at(-1)} to ${(await state()).hash}`);
   }
-
-  // ---- A song again, in another key ----
-  const many = await f.run(async (genre) => (await import(`./songs/${genre}.js`)).default.many, WRITTEN[0]);
-  await goes(`#${WRITTEN[0]}/${many + 1}`);
-  const fork = await f.run(() => { const { at } = globalThis.ghost, key = (t) => /const key = "([^"]+)"/.exec(t)[1]; return { heard: at.score.key, says: key(at.commits[0].text), was: key(at.song.story(`${at.genre}/1`).commits[0].text), moves: at.moves }; });
-  check("a fork's text says the key it is heard in", fork.heard === fork.says && (fork.moves === 0) === (fork.says === fork.was), JSON.stringify(fork));
 
   // ---- For as long as he likes ----
   // (A quick song: sixty-four of its bars are over in fifty seconds.)

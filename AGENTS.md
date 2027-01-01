@@ -10,7 +10,10 @@ No other runtime dependency, no build step, no framework, no WASM.
 ## How it hangs together
 
 - `songs/` the programs, a file a genre. `ghost/` what runs them and shows them: `kit.js` what a program finds, `song.js` from commits to a song,
-  `tokens.js` marks and colours, `commits.js` history and order, `timeline.js` the visitor's hand, `link.js` what he sends, `paper.js` the drawing, `app.js` the page.
+  `tokens.js` marks and colours, `commits.js` from changes to texts, `timeline.js` the visitor's hand, `link.js` what he sends, `paper.js` the drawing, `app.js` the page.
+- `ghost/endless/` who writes songs without end: `endless.js` deals, tries and chooses, `held.js` is a song as he holds it, `stories.js` what the commits say; and two files a genre,
+  how it is made and what it tells. Nothing that is heard is run there. A number is one song for ever, for its address is sent about: what changes the songs of
+  a genre on purpose writes its marks anew (`node test/marks.js GENRE`, into `test/laws/marks.json`).
 - `music/` phrases, songs, the desk. `players/` instruments. `engine/` renderer, worker, worklet. `studio/` the sandbox and the page's side of the sound.
 - The renderer works on blocks of 128 frames at 48 kHz, in a worker, seconds
   ahead of what is heard. A block may take long now and then; the mean may not.

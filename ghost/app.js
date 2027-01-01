@@ -15,23 +15,14 @@ const at = { genre: "trap", n: 1, commits: [], score: null, heard: null, starts:
 let ready = false, broken = null;
 
 const host = new Host((m) => {
-  if (m.written) settled(m.written);
-  else if (m.playing) playing(m.playing);
+  if (m.playing) playing(m.playing);
   else if (m.fault !== undefined) fault(m.fault, m.line);
   else if (m.ended) { if (hand) again(); else next(); }
 }, GENRES.map(path));
 
 /** Watched without a sound (`?mute=SECONDS`): the frame goes by the clock, from so many seconds in. */
 const mute = new URLSearchParams(location.search).get("mute"), clock = { from: 0, still: null };
-/** A fork's key is known once its texts have been run: from then on they say it. */
-function settled(score) {
-  const moves = Number(/^\{"moves":(-?\d+)/.exec(score.light)?.[1] ?? 0), was = at.story;
-  if (!moves || at.moves === moves) return;
-  at.moves = moves; at.story = at.song.story(`${at.genre}/${at.n}`, moves).commits;
-  if (at.commits === was) { at.commits = at.story; paper.follow(at.commits); log(); at.shown = -1; }
-}
 function playing(score) {
-  settled(score);
   if (at.next) { at.commits = at.next; at.next = null; paper.follow(at.commits); log(); at.shown = -1; if (hand) addressed(at.commits.at(-1)); }
   if (hand) { hand.slip = null; slip(); }
   at.score = score; at.heard = new Heard(score); paper.lights(score.light); at.starts = at.commits.map((c) => score.at[c.bar]);
@@ -80,14 +71,13 @@ const next = () => go(at.genre, at.after ?? 1, { on: true });
 let turn = 0;
 async function go(genre, n, { keep = false, sent = null, on = false } = {}) {
   const mine = ++turn;
-  let title, commits, after, fork, song, moves = 0;
-  try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, fork } = song.story(`${genre}/${n}`)); hears(genre, n); after = song.fresh?.(heard[genre], Math.random) ?? song.next(n); } catch (e) { $("why").textContent = e.message; return; }
+  let title, commits, after, song;
+  try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits } = song.story(`${genre}/${n}`)); hears(genre, n); after = song.fresh?.(heard[genre], Math.random) ?? song.next(n); } catch (e) { $("why").textContent = e.message; return; }
   // `6.xY…`: what somebody has written at the ghost's sixth commit.
-  if (sent && fork && ready) try { moves = JSON.parse((await host.look(path(genre), host.files[path(genre)], `${genre}/${n}`)).light).moves; ({ commits } = song.story(`${genre}/${n}`, moves)); } catch { /* It is told when it is opened. */ }
   const [k, said] = sent?.split(".") ?? [], theirs = said && commits[k] && !commits[k].unfinished ? await unpack(commits[k].text, said) : null;
   if (mine !== turn) return;
   if (hand) leave();
-  Object.assign(at, { genre, n, after, song, moves, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
+  Object.assign(at, { genre, n, after, song, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
   if (theirs) { commits = received(commits, Number(k), { ...theirs, hash: hashed(theirs.text, 0) }); Object.assign(at, { commits, sent, first: Number(k), starts: about(commits) }); }
   const look = LOOKS[genre.replace("-", " ")];
   root.style.setProperty("--weight", look.weight); root.style.setProperty("--loud", look.loud);

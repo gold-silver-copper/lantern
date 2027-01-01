@@ -70,10 +70,11 @@ test("the same seed is the same song, and another is another", async () => {
   }
 });
 
-test("no two songs of a genre are alike, nor their forks, and all of each is there", async () => {
+test("no two songs of a genre are alike, and all of each is there", async () => {
   for (const g of WRITTEN) {
     const all = new Map();
-    for (let n = 1; n <= 2 * (await genre(g)).many; n++) {
+    const { many, endless } = await genre(g);
+    for (let n = 1; n <= (endless ? 2 : 1) * many; n++) {
       const s = perform(await of(g, n)), v = view(s), notes = JSON.stringify(s.events.map(({ f, n, p, midi, hit }) => [f, n, p, midi, hit]));
       assert.ok(!all.has(notes), `${g}: ${n} is ${all.get(notes)} again`);
       all.set(notes, n);

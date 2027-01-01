@@ -1,10 +1,10 @@
 // What has to be true of every program: at each commit its text is JavaScript that runs, and is what one hears.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WIDE, alike, order } from "../../ghost/commits.js";
+import { WIDE } from "../../ghost/commits.js";
 import { Voice, begin, run } from "../../ghost/kit.js";
 import { marked } from "../../ghost/tokens.js";
-import { BASSES, HIGHEST, LOWEST, SINGS, told } from "../../ghost/song.js";
+import { HIGHEST, SINGS, told } from "../../ghost/song.js";
 import { pack, patch, unpack } from "../../ghost/link.js";
 import { held, received, resumed, touched, written } from "../../ghost/timeline.js";
 import { perform, write } from "../../music/song.js";
@@ -63,24 +63,6 @@ test("every program is a song, its sections its commits, all that sounds is lit,
     for (const [k, all] of at.entries()) for (let i = 1; i < all.length; i += 2) for (const [a, b] of [...marks[all[i]].l, ...marks[all[i]].c]) assert.ok(a >= 0 && b > a && b <= commits[k].text.length, `${file} ${n}: a place outside of the text`);
     for (const e of score.events) if (e.midi !== undefined && SINGS.has(plays(score, e.p))) assert.ok(e.midi <= HIGHEST, `${file} ${n}: ${score.players[e.p]} sings ${e.midi}`);
   } }
-});
-
-test("a fork is in another key where that can be, nobody in it sings too high and no bass is too low, and its texts say what is played", async () => {
-  const wrong = [];
-  for (const file of WRITTEN) { const song = await genre(file); if (song.endless) continue; for (let n = 1; n <= song.many; n++) {
-    const where = `${file} ${n + song.many}`, [own, fork] = [await heard(file, n), await heard(file, n + song.many)], { moves } = JSON.parse(fork.light), { commits } = song.story(`${file}/${n + song.many}`, moves), before = song.story(`${file}/${n}`).commits;
-    assert.equal(JSON.parse(own.light).moves, 0);
-    const of_ = (score, all) => score.events.filter((e) => e.midi !== undefined && all.has(plays(score, e.p))).map((e) => e.midi);
-    const high = Math.max(...of_(fork, SINGS)), low = Math.min(...of_(fork, BASSES)), was = Math.min(...of_(own, BASSES));
-    if (high > HIGHEST) wrong.push(`${where}, ${moves} away: somebody sings ${high}`);
-    if (low < Math.min(LOWEST, was)) wrong.push(`${where}, ${moves} away: a bass at ${low}, and ${was} in the song it is of`);
-    if (Math.abs(moves) > 5) wrong.push(`${where}: ${moves} away`);
-    // (By how much everybody is higher is by how much the texts say.)
-    const key = (text) => /^const key = "([^"]+)"/m.exec(text)[1];
-    if (moves && !commits.every((c, k) => key(c.text) !== key(before[k].text))) wrong.push(`${where}: a text that says the old key`);
-    if (of_(own, BASSES).length && low - was !== moves) wrong.push(`${where}: its bass is ${low - was} away and not ${moves}`);
-  } }
-  assert.ok(!wrong.length, `\n${wrong.join("\n")}`);
 });
 
 test("the beats of a bar may change in a song: bars, strokes and rounds go by those of their own commit", () => {
@@ -154,14 +136,4 @@ test("what somebody has written goes into an address and comes out of it, and wh
 test("what somebody has sent comes in where the ghost would go on, stays a while, and he goes on", () => {
   const story = [0, 4, 8].map((bar, i) => ({ bar, bars: 4, why: `w${i}`, text: `// ${i}` }));
   assert.deepEqual(received(story, 1, { text: "// theirs", why: "theirs", hash: "x" }).map((c) => [c.bar, c.bars, c.why]), [[0, 4, "w0"], [4, 4, "w1"], [8, 32, "theirs"], [40, 4, 'revert "theirs"'], [44, 4, "w2"]]);
-});
-
-test("the next song is never much like the one before, and all come round", async () => {
-  for (const file of WRITTEN) {
-    const song = await genre(file), seen = [];
-    for (let n = 1, i = 0; i < song.many; i++, n = song.next(n)) seen.push(n);
-    assert.deepEqual([...seen].sort((a, b) => a - b), Array.from({ length: song.many }, (_, i) => i + 1), file);
-    assert.equal(song.next(seen.at(-1)), song.many + 1);
-    if (song.many >= 6) order(song.programs).forEach((a, i, all) => { const x = alike(song.programs[a], song.programs[all[(i + 1) % all.length]]); assert.ok(x < 0.6, `${file}: ${a + 1} and the one after it are ${x.toFixed(2)} alike`); });
-  }
 });
