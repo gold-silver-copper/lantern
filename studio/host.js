@@ -69,7 +69,7 @@ class Watch {
 }
 
 export class Host {
-  /** `songs`: the files of all songs, from the root (`apps/x/songs/trap.js`); a song is opened by that path. After `start()` their texts are in `files`. `told` hears `{ written }`, `{ playing }`, `{ from }` (a bar), `{ fault, line }` and `{ ended }`. */
+  /** `songs`: the files of all songs, from the root (`apps/x/songs/trap.js`); a song is opened by that path. After `start()` their texts are in `files`. `told` hears `{ playing }`, `{ from }` (a bar), `{ fault, line }` and `{ ended }`. */
   constructor(told, songs) {
     this.told = told; this.songs = songs;
     this.next = 1;
@@ -158,7 +158,6 @@ export class Host {
     else if (m.score) {
       try { v.score = checked(m.score); } catch (e) { this.failed(v, e.message); return; }
       v.watch.rest();
-      this.told({ written: v.score });
       this.begin(v);
     } else if (m.trace) {
       const { f, scope, seen } = m.trace, many = v.score?.players.length;

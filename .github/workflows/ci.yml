@@ -49,31 +49,7 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts playwright-core@1.56.1
           python3 -m http.server 8000 --bind 127.0.0.1 --directory _site &
-          node --input-type=module <<'JS'
-          import { chromium } from "playwright-core";
-          const browser = await chromium.launch({ channel: "chrome" });
-          try {
-            const page = await browser.newPage({ viewport: { width: 375, height: 812 }, hasTouch: true });
-            page.on("console", msg => console.log(msg.text()));
-            page.on("pageerror", error => { throw error; });
-            page.on("response", r => { if (r.status() >= 400) throw Error(r.url()); });
-            await page.goto("http://127.0.0.1:8000/muzyka/");
-            const ready = async condition => {
-              await page.waitForFunction(condition, undefined, { timeout: 30000 }).catch(async error => {
-                throw Error(await page.locator("#why").innerText(), { cause: error });
-              });
-            };
-            await ready(() => window.ghost?.host.sandbox);
-            await page.locator("#run").tap();
-            await ready(() => window.ghost.host.status.frame > 0);
-            // (Every commit is there; and a finger in the code has the ghost wait.)
-            await page.evaluate(() => { if (document.querySelectorAll("#log li").length !== window.ghost.at.score.sections.length) throw Error("a commit is missing"); });
-            await page.locator("#code").tap({ position: { x: 120, y: 200 } });
-            await ready(() => !window.ghost.typed.hidden && window.ghost.at.commits.length < window.ghost.at.story.length);
-          } finally {
-            await browser.close();
-          }
-          JS
+          node test/phone.js http://127.0.0.1:8000/muzyka/
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
         with:
