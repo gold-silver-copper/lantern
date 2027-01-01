@@ -5,21 +5,23 @@
 import { SCALES } from "../../ear/listen.js";
 import { random } from "../../music/random.js";
 import { WIDE } from "../commits.js";
+import { EACH } from "../kit.js";
 
 const TONICS = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"], mod = (x, n) => ((x % n) + n) % n;
 /** Lower than that no bass goes (midi). */
 const LOWEST = 28;
 
-/** All tempi of a genre at which the song is as it was sung, only faster or slower: `{ bpm, each, up, off }`, `off` how far that is from what the genre likes. */
-function tempi({ bpm, tuning }, { range: [low, high], ups: [down, top], at }) {
+/**
+ * All tempi of a genre at which the song is as it was sung, only faster or slower, the nearest first: `{ bpm, each, up, off }`, `off` how far that is from what the genre likes. Where neither her own pace nor twice or half of it will do without moving her far, the band goes across her: three beats
+ * against two of hers, or four against three. So there is one for every song, and she is never stretched. `across` is by how many semitones a genre would rather move her than do that: few where the break runs on by itself, many where one nods with her.
+ * She is moved by `NEAR` semitones at most wherever there is a tempo for that, straight or across; by `FAR` where there is none. `wild` are those that go further, for who wants one of them now and then.
+ */
+const NEAR = 2, FAR = 3;
+export function tempi({ bpm, tuning }, { range: [low, high], ups: [down, top], at = 0, across: dear = 5 }, wild = false) {
   const all = [];
-  for (const each of [1 / 2, 1, 2]) for (let up = down; up <= top; up++) { const now = bpm * each * 2 ** ((up - tuning) / 12); if (now >= low && now <= high) all.push({ bpm: Math.round(100 * now) / 100, each, up, off: Math.abs(up - (at ?? 0)) + (each === 1 ? 0 : 0.4) }); }
-  return all.sort((a, b) => a.off - b.off);
-}
-/** And where none is near enough, one in the middle of it: her pitch goes half of the way, and her time is stretched. */
-function between({ bpm }, { range: [low, high] }) {
-  const middle = Math.sqrt(low * high), each = 2 ** Math.round(Math.log2(middle / bpm)), now = Math.min(high, Math.max(low, bpm * each)), semis = 12 * Math.log2(now / (bpm * each));
-  return [{ bpm: Math.round(100 * now) / 100, each, up: Math.round(semis / 2), off: 0 }];
+  for (const each of EACH) for (let up = down; up <= top; up++) { const now = bpm * each * 2 ** ((up - tuning) / 12), across = !Number.isInteger(Math.log2(each)); if (now >= low && now <= high && Math.abs(up) > FAR === wild) all.push({ bpm: Math.round(100 * now) / 100, each, up, off: Math.abs(up - at) + (across ? dear : each === 1 ? 0 : 0.4) }); }
+  const near = all.filter((x) => Math.abs(x.up) <= NEAR);
+  return (near.length ? near : all).sort((a, b) => a.off - b.off);
 }
 
 // ---- What he says ----
@@ -33,6 +35,7 @@ const SAYS = {
   blow: ["there", "this is what it was for", "all of it, at once", "told you", "the roof has been informed"],
   press: ["he goes where she goes", "she says it, he hits it", "the same words, another street", "nobody wrote this down", "she breathes, he talks", "it gets closer to her", "further on. she has more to say"],
   cut: ["i kept the last word", "scissors", "say that again", "she stutters now. my fault", "the end of the line, eight times"],
+  sort: ["her words, out of order", "two of them change places", "nearly. one more", "put back, piece by piece", "and now she says it again"],
   calm: ["back where it was quiet", "the same room, later", "sit down for a minute", "what is left when they go", "her side of it"],
   turn: ["the other part, from next door", "she has a second verse", "i had not listened to this bit", "same song, other window"],
   last: ["once more, and then i give it back", "last time. properly", "everybody who came", "you know this one now"],
@@ -48,6 +51,10 @@ const WAYS = {
   cold: [["blow", "hook", 3], ["calm", "quiet", 8], ["join", "verse", 8], ["lift", "other"], ["blow", "other", 4], ["alone", "aloud", 4], ["lift", "hook"], ["last", "hook", 5], ["end", "end", 4]],
   hers: [["alone", "aloud", 8], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 4], ["calm", "quiet", 4], ["lift", "hook"], ["blow", "hook", 4], ["calm", "start", 4], ["join", "other", 4], ["lift", "hook"], ["last", "hook", 4], ["end", "quiet", 4]],
   waves: [["open", "quiet", 4], ["lift", "hook"], ["blow", "hook", 2], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 4], ["lift", "other"], ["blow", "other", 2], ["alone", "aloud", 8], ["lift", "hook"], ["last", "hook", 4], ["end", "end", 4]],
+  stairs: [["calm", "quiet", 4], ["join", "start", 4], ["lift", "verse"], ["blow", "verse", 2], ["lift", "other"], ["blow", "other", 2], ["lift", "hook"], ["blow", "hook", 4], ["alone", "aloud", 8], ["join", "verse", 4], ["lift", "hook"], ["last", "hook", 4], ["end", "end", 4]],
+  late: [["open", "start", 8], ["alone", "aloud", 4], ["join", "verse", 8], ["calm", "quiet", 4], ["lift", "hook"], ["blow", "hook", 6], ["calm", "other", 4], ["last", "hook", 5], ["end", "quiet", 4]],
+  twice: [["lift", "hook"], ["blow", "hook", 4], ["blow", "other", 2], ["alone", "aloud", 8], ["calm", "quiet", 4], ["lift", "verse"], ["blow", "verse", 3], ["last", "hook", 4], ["end", "end", 4]],
+  letter: [["alone", "aloud", 4], ["lift", "hook"], ["blow", "hook", 2], ["alone", "verse", 4], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 8], ["join", "other", 4], ["lift", "hook"], ["last", "hook", 5], ["alone", "aloud", 4]],
 };
 const SECONDS = [105, 195];
 
@@ -71,16 +78,17 @@ function folded(row) {
 /** A remix: `{ title, commits, about }`. `heard` is what `listened` gives and `who` what a program is told of her, `seed` 1, 2, 3 …: another each. */
 export function planned(genre, { heard, who }, seed = 1) {
   const own = `${heard.bars}/${heard.bpm.toFixed(1)}/${heard.places.hook.bar}/${heard.key.tonic}/${genre.kind}`, rand = random(`${own}/${seed}`), nth = Math.max(0, Math.round(seed) - 1), turn = (list, what) => random(`${own}/${what}`).shuffle(list)[nth % list.length];
-  const all = tempi(heard, genre), fit = (all.length ? all : between(heard, genre)), near = fit.filter((x) => x.off <= fit[0].off + 2), { bpm, each, up } = near[nth % near.length];
+  const fit = tempi(heard, genre), near = fit.filter((x) => x.off <= fit[0].off + 2), wild = nth % 4 === 3 ? tempi(heard, genre, true) : [], { bpm, each, up } = wild.length ? wild[(nth >> 2) % wild.length] : near[nth % near.length];
   const sings = heard.somebody > 0.35, key = `${TONICS[mod(heard.key.tonic + up, 12)]} ${heard.key.mode}`, title = turn(TITLES, "title"), cards = genre.deal(rand, { turn, sings });
-  const about = { bpm, each, up, sings, key, deep: floor(mod(heard.key.tonic + up, 12), heard.key.mode), turn };
+  const about = { bpm, each, up, speed: 2 ** ((up - heard.tuning) / 12), sings, key, deep: floor(mod(heard.key.tonic + up, 12), heard.key.mode), turn };
   // (So long that one hears it out: a slow one has fewer fours.)
   const way = turn(Object.keys(WAYS), "way"), scenes = WAYS[way].map((x) => [...x]), four = (16 * 60) / bpm, fours = () => scenes.reduce((n, [what, , x = 4]) => n + (what === "lift" ? 1 : what === "blow" || what === "last" ? x : x / 4), 0);
   while (fours() * four > SECONDS[1] && scenes.some(([w, , x]) => w === "blow" && x > 2)) scenes.filter(([w, , x]) => w === "blow" && x > 2)[0][2]--;
   while (fours() * four < SECONDS[0]) scenes.filter(([w]) => w === "blow" || w === "last").sort((a, b) => a[2] - b[2])[0][2]++;
 
   // ---- The texts ----
-  const unsaid = new Map(), says = (what) => { if (!unsaid.get(what)?.length) unsaid.set(what, rand.shuffle([...SAYS[what]])); return unsaid.get(what).pop(); };
+  let sorted = 0;
+  const unsaid = new Map(), says = (what) => { if (what === "sort") return SAYS.sort[Math.min(sorted++, SAYS.sort.length - 1)]; if (!unsaid.get(what)?.length) unsaid.set(what, rand.shuffle([...SAYS[what]])); return unsaid.get(what).pop(); };
   const commits = [], gone = {}, hall = `const hall = room({ seconds: ${genre.room ?? rand.pick("1.8", "2.4", "3")}, dark: 0.5 })\nconst delay = echo({ beats: ${rand.pick("3/4", "1/2", "3/2")}, again: ${rand.pick("0.3", "0.4")} })`;
   const say = (what, bars, heat, blocks, { drop = false, anew = false, hush = 0 } = {}) => {
     const text = [`// ${title}\nconst bpm = ${bpm}\nconst key = "${key}"\nconst heat = ${heat}\n${hall}`, ...blocks.filter(Boolean), hush ? `hush(${hush})` : ""].filter(Boolean).reduce((a, b) => `${a}${/^const (way|her|bed|all|last)\b/.test(b) ? "\n" : "\n\n"}${b}`).split("\n").map(folded).join("\n");
@@ -90,15 +98,23 @@ export function planned(genre, { heard, who }, seed = 1) {
   const on = (place, bars = 4, from = null) => { const long = Math.max(4, Math.floor(8 * each)), at = from ?? (gone[place] ?? 0) % long; gone[place] = at + 4; return `const part = song.${place}(${at}, ${bars})`; };
   const lead = sings ? "voice" : "groove", her = (more = "", play = "part") => `const her = song.${lead}.play(${play})${more}`, bed = (more = "") => (sings ? `const bed = song.bed.play(part)${more}` : "");
   const way_ = "const way = song.way(part)", CUT = "const cut = (at, times = 4) => slice(at, { times })";
-  /** She is cut: in the last bar of four, at the word that is strongest there. */
-  const cuts = (place, kind) => {
-    const at = gone[place] - 4, last = `const last = song.${place}(${at + 3}, 1)\nconst word = last + (song.words(last)[0] ?? 0)`;
-    const end = { eight: "[cut(word, 2), cut(word, 2),\n   cut(word), cut(word, 8)]", back: "slice(word, { back: true, long: 2 }),\n  [word, cut(word, 3)]", climb: "slice(word, { times: 8, climb: 12, long: 4 })", thrice: "[word, word, cut(word, 3), cut(word, 3)]", brake: "brake(part + 28, 4)" }[kind];
-    return [`${last}\n${CUT}`, `const her = song.${lead}.play(\n  slice(part, { long: 28 }),\n  ${end})`];
+  /** She is cut, in the last bar of four: most of it at the word that is strongest there, some of it all over. Each is `[how many eighths of her stay whole, what comes then, what it needs]`. */
+  const ENDS = {
+    eight: [28, "[cut(word, 2), cut(word, 2),\n   cut(word), cut(word, 8)]", 1], thrice: [28, "[word, word, cut(word, 3), cut(word, 3)]", 1], back: [28, "slice(word, { back: true, long: 2 }),\n  [word, cut(word, 3)]", 1],
+    climb: [28, "slice(word, { times: 8, climb: 12, long: 4 })"], brake: [28, "brake(part + 28, 4)"], mirror: [24, "slice(last, { long: 4 }),\n  slice(last, { long: 4, back: true })"],
+    stairs: [26, "[1, 2, 3].map(n => slice(word, {\n    times: 2 * n, climb: 4 * n, long: 2 }))"], thumb: [24, "slice(last, { long: 4 }), brake(last + 4, 2),\n  spin(last + 4, 2)"],
+    threes: [24, "[0, 1, 2, 3, 4].map(i =>\n    slice(last + i, { long: 3/2 })),\n  slice(word, { times: 2, long: 1/2 })"], deal: [24, "[0, 5, 2, 7, 1, 6, 4, 3].map(i => last + i)"],
+    zoom: [24, "[2, 2, 1, 1, 1/2, 1/2, 1/2, 1/4, 1/4]\n    .map(long => slice(word, { long }))"], sprint: [24, "[0, 4, 2, 6].map((i, k) => slice(last + i, {\n    times: 2 + 2 * k, up: 12, long: 2, loud: 0.7 }))"],
   };
+  const cuts = (place, kind) => {
+    const [long, end, small] = ENDS[kind];
+    return [`const last = song.${place}(${gone[place] - 1}, 1)\nconst word = last + (song.words(last)[0] ?? 0)${small ? `\n${CUT}` : ""}`, `const her = song.${lead}.play(\n  slice(part, { long: ${long} }),\n  ${end})`];
+  };
+  /** Her second and her fourth bar are in pieces that lie wrong; each time two of them change places, and when all is right it stays so. */
+  const SORTS = `function* tidies(row = [${rand.pick("3, 1, 2, 0", "2, 3, 0, 1", "3, 2, 0, 1")}]) {\n  for (;;) for (const bar of [0, 16]) {\n    yield slice(part + bar, { long: 8 })\n    for (const i of row)\n      yield slice(part + bar + 8 + 2*i, { long: 2 })\n    const i = row.findIndex((x, i) => x > row[i + 1])\n    if (i >= 0) row.splice(i, 2, row[i+1], row[i])\n  }\n}\nconst her = song.${lead}.play(tidies())`;
   /** Who says the first bar of a place by himself: she, or, where she is silent in it, all but the drums. */
   const begins = (place) => { const from = 4 * (who.places[place] - 1), to = from + 4 / each; return who.heard.voice.reduce((n, [a, b]) => n + Math.max(0, Math.min(to, a + b) - Math.max(from, a)), 0) * each > 0.75 ? lead : "groove"; };
-  const kinds = rand.shuffle(["eight", "back", "climb", "thrice", "brake"]), lifts = rand.shuffle(["words", "zoom", "reel", "drum"]);
+  const kinds = rand.shuffle(Object.keys(ENDS)), lifts = rand.shuffle(["words", "zoom", "reel", "drum", "steps", "door", "falls"]), holes = rand.shuffle(["word", "brake", "none", "back"]), sorts = rand.chance(0.55);
   let blows = 0, cut = 0, lifted = 0;
   const soft = (place, heat, more, extra = []) => [on(place), way_, her(more.her), sings && bed(more.bed), ...extra];
   for (const [what, place, many = 4] of scenes) {
@@ -108,18 +124,28 @@ export function planned(genre, { heard, who }, seed = 1) {
     else if (what === "join") for (let k = 0; k < many / 4; k++) say("join", 4, 0.55 + 0.05 * k, soft(place, 0.55, { her: "", bed: ".level(-5)" }, genre.join?.({ k }, cards, about) ?? []), { anew: !k });
     else if (what === "end") say("end", many, 0.42, [on(place, many), "const all = song.all.play(part)\n  .filter(t => 1 - 0.6 * t)"], { anew: true });
     else if (what === "lift") {
-      const how = lifts[lifted++ % lifts.length], one = begins(place), first = `const part = song.${place}(0, 1)\nconst word = part + (song.words(part)[0] ?? 0)`;
-      if (how === "words") say("rise", 2, 0.5, [`${first}\n${CUT}`, `const her = song.${one}.play(\n  [word, null, word, null, word, null, word, null],\n  [word, word, word, word,\n   cut(word, 2), cut(word, 2), cut(word), cut(word)])`, genre.rise?.(cards) ?? ""], { anew: true });
-      else if (how === "zoom") say("rise", 2, 0.5, [first, `const zoom = [4, 4, 2, 2, 1, 1, 1/2, 1/2, 1/4, 1/4,\n  1/4, 1/4]\nconst her = song.${one}.play(\n  zoom.map(long => slice(word, { long })))\n  .filter(t => 0.4 + t / 2)`, genre.rise?.(cards) ?? ""], { anew: true });
-      else if (how === "reel") say("rise", 2, 0.5, [`const part = song.${place}(0, 2)`, "const all = song.all.play(\n  slice(part, { back: true, long: 16 }))\n  .filter(t => 0.25 + 0.7 * t * t)"], { anew: true });
-      else say("rise", 2, 0.5, [first, `const her = song.${one}.play(\n  [word, ...Array(7).fill(null)])\n  .echo(-6).room(-6)`, genre.rise?.(cards) ?? ""], { anew: true });
-      say("hole", 2, 0.42, [first, `const her = song.${one}.play(\n  slice(part, { long: 8 }), Array(8).fill(null))\n  .echo(-9)`], { hush: rand.pick(3, 4, 5) });
+      const how = lifts[lifted % lifts.length], hole = holes[lifted++ % holes.length], one = begins(place), first = `const part = song.${place}(0, 1)\nconst word = part + (song.words(part)[0] ?? 0)`, rise = genre.rise?.(cards) ?? "", hers = (play, more = "") => `const her = song.${one}.play(${play})${more}`;
+      const all = {
+        words: [`${first}\n${CUT}`, hers("\n  [word, null, word, null, word, null, word, null],\n  [word, word, word, word,\n   cut(word, 2), cut(word, 2), cut(word), cut(word)]"), rise],
+        zoom: [first, `const zoom = [4, 4, 2, 2, 1, 1, 1/2, 1/2, 1/4, 1/4,\n  1/4, 1/4]\n${hers("\n  zoom.map(long => slice(word, { long }))", "\n  .filter(t => 0.4 + t / 2)")}`, rise],
+        reel: [`const part = song.${place}(0, 2)`, "const all = song.all.play(\n  slice(part, { back: true, long: 16 }))\n  .filter(t => 0.25 + 0.7 * t * t)"],
+        drum: [first, hers("\n  [word, ...Array(7).fill(null)]", "\n  .echo(-6).room(-6)"), rise],
+        steps: [first, hers("\n  [0, 2, 4, 5, 7, 9, 11, 12].map(up =>\n    slice(word, { up, long: 2 }))"), rise],
+        door: [`const part = song.${place}(0, 2)`, "const all = song.all.play(part)\n  .filter(t => 0.75 - 0.5 * t)", rise],
+        falls: [first, hers("\n  [0, -2, -5, -12].map(up =>\n    slice(word, { up, times: 2, long: 4 }))", "\n  .echo(-9)"), rise],
+      }[how];
+      say("rise", 2, 0.5, all, { anew: true });
+      // (Before a blow it is not always still: now a hand lies on the reel, now it goes straight in.)
+      if (hole === "word") say("hole", 2, 0.42, [first, hers("\n  slice(part, { long: 8 }), Array(8).fill(null)", "\n  .echo(-9)")], { hush: rand.pick(3, 4, 5) });
+      else if (hole === "brake") say("hole", 2, 0.5, [`const part = song.${place}(0, 2)`, "const all = song.all.play(\n  slice(part, { long: 8 }), brake(part + 8, 8))"], { hush: 1 });
+      else if (hole === "back") say("hole", 2, 0.45, [first, hers("\n  slice(part, { long: 8 }),\n  slice(part, { long: 8, back: true })", "\n  .filter(t => 1 - 0.5 * t)")], { hush: 2 });
+      else say("rise", 2, 0.6, [`${first}\n${CUT}`, hers("\n  [word, word, word, word, word, word, word, word],\n  [2, 2, 3, 3, 4, 4, 6, 8].map(n => cut(word, n))"), rise], { hush: 1 / 2 });
     } else {
       // (The hook begins where it begins, whenever it falls.)
       gone[place] = 0;
       for (let k = 0; k < many; k++) {
-        const where = on(place), scissors = k > 0 && (k + blows) % 2 === 1, scene = { k, n: blows, thin: k > 1 && k === many - 2, last: what === "last" }, own = scissors ? cuts(place, kinds[cut++ % kinds.length]) : [her()];
-        say(what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && bed(genre.bed ?? ".level(-3)"), scene.last && k ? `// and she once more, over herself\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k });
+        const tidy = sorts && what === "last" && k > 0, where = on(place, 4, tidy ? 0 : null), scissors = !tidy && k > 0 && (k + blows) % 2 === 1, scene = { k, n: blows, thin: k > 1 && k === many - 2, last: what === "last" }, own = tidy ? [SORTS] : scissors ? cuts(place, kinds[cut++ % kinds.length]) : [her()];
+        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && bed(genre.bed ?? ".level(-3)"), scene.last && k && !tidy ? `// and she once more, over herself\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k });
       }
       blows++;
     }
