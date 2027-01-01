@@ -49,6 +49,11 @@ const hiss = drums("tight").clap([8])
 const before = (ear, heat, left, right) => pair.replace("ear = 0", `ear = ${ear}`).replace("heat = 0.7", `heat = ${heat}`).replace("speak(1))", `speak(1)).level(${left})`) + `.level(${right})`;
 const quiet = `${before(0, 0.35, -6, -6)}\nshe.stop()\nhe.stop()\nhush(3)`;
 const full = `${before(0, 1, -11, -11)}\n${booth}`;
+const plugs = full.replace("\n\nfunction* speak", "\nconst db = 3 * ear\nfunction* speak")
+  .replaceAll("level(-11)", "level(db-11)")
+  .replace(".play(relay())", ".play(relay()).level(0.5 - db)")
+  .replace(".snare([8])", ".snare([8]).level(1 - db)")
+  .replace(".clap([8])", ".clap([8]).level(-db)");
 const words = ["[8, 9, 8, 5, 6, 5, 3, 1]", "[5, 3, 5, 1, 8, 7, 6, 1]"];
 
 export default {
@@ -76,9 +81,9 @@ export default {
     { bars: 4, why: "he asks me the same thing", text: before(0, 0.74, -60, -1) },
     { bars: 2, why: "there are two plugs on my desk", text: before(0.6, 0.52, -6, -6) },
     { bars: 1, why: "one fits the other", text: quiet },
-    { bars: 6, why: "and here we go again", text: full, drop: true },
+    { bars: 6, why: "and here we go again", text: plugs, drop: true },
     { bars: 4, why: "i put the two plugs together", change: [["ear = 0", "ear = 1"]] },
-    { bars: 4, why: "she changes her mind", change: [words, ["speak(1)).level(-11)", "speak(1)).level(-4)"]] },
+    { bars: 4, why: "she changes her mind", text: `${before(1, 1, -4, -11).replace(...words)}\n${booth}` },
     { bars: 4, why: "the words don't change", change: [["speak(-1)).level(-11)", "speak(-1)).level(-3)"], [".snare([8])", ".snare([])"], [".clap([8])", ".clap([])"]] },
     { bars: 4, why: "i pull out the plug", text: full.replace(...words) },
     { bars: 4, why: "they finish each other's sentence", change: [["ear = 0", "ear = 1"]] },
