@@ -182,8 +182,8 @@ function* tells() {
 }`;
   // (Over 52 Hz each step is heard as louder than the one under it.)
   const lies = best.it.him.reduce((n, x) => n + Math.min(...s.keys.map((k) => pitch(readKey(k), x.is, 1))), 0) / best.it.him.length;
-  // (Who strikes seldom and lies low comes out softer, for the weight of it goes into the glue: such a song is driven harder.)
-  const often = best.it.him.length / new Set(best.it.him.map((x) => Math.floor(x.from / 4))).size;
+  // (Who strikes seldom, in the blow where he does least, and lies low comes out softer, for the weight of it goes into the glue: such a song is driven harder.)
+  const often = Math.min(...best.all.filter((c) => c.scene === "blow").map((c) => came(best.it, deep, c.at, c.at + c.bars).often));
   s.master = { loud: Number(dec(Math.min(3.2, 0.5 + 1.8 * (0.7 * Math.max(0, 3.6 - often) + 0.35 * Math.max(0, 33 - lies))))), top: 1 };
   const sets = { level: dec(-4.2 - 0.3 * Math.max(0, lies - 32)), drive: dec(rand.int(20, 32) / 10), ring: dec(rand.int(15, 21) / 10) }, soft = "  .level(-13)";
   const his_ = (tail = [], loud = 0.8) => s.put({ id: "low", name: him, octave: 1, make: `sub808({ level: ${sets.level}, drive: ${sets.drive}, ring: ${sets.ring} })`, fn: () => knows, rows: () => "  .play(knows())", lows: () => [low], tail, loud });
