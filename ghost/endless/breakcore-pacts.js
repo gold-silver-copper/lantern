@@ -9,6 +9,9 @@ import { STEAL } from "./breakcore-steal.js";
 
 const own = (many) => `i + ${many}*(now.bar % 2)`;
 
+/** A piece that is hurt: now the snare, now another, and every other one from behind. (The one of a bar is never hurt: it is where the foot is.) */
+const torn = (snare) => `slice(i & 2 ? ${snare} : i,\n      { times: 2 + i%3, back: i%2 > 0 })`;
+
 export const PACTS = {
   ...STEAL,
   // A wrong bit stays: where she leaps an eighth is hurt, and only another leap mends it.
@@ -20,22 +23,22 @@ export const PACTS = {
     w ^= 1 << (3*n + now.bar + ${7 * many}) % ${many}
   was = n
   yield show(w.toString(2).padStart(${many}, 0),
-    w >> ${many - 1} - i & 1 ? slice(${snare}, { times: 2 + i%3 })
+    i && w >> ${many - 1} - i & 1 ? ${torn(snare)}
       : ${own(many)})
 } }`,
   },
-  // Out of order: she throws two pieces about in every bar, and he puts some back.
+  // Out of order: he puts pieces back where they belong, and for each that he has put back she throws two about.
   order: {
-    letter: ["mends", "tidies", "sorts"], values: [1, 2, 0],
+    letter: ["mends", "tidies", "sorts"], values: [1, 2, 3],
     code: ({ her, many, letter, cuts, row }) => `function* ${cuts}(row = [..."${row.join("")}"]) { for (;;) {
   const swap = k => row.splice(k, 2, row[k+1], row[k])
   for (const [i, x] of row.entries()) yield show(
     row.join(""), +x === i ? ${own(many)}
       : slice(+x, { times: 1 + i%2 }))
-  swap(((${her}.at() ?? 3) + now.bar + ${7 * (many - 1)}) % ${many - 1})
   for (let k = ${letter}; k--;) {
     const i = row.findIndex((x, i) => x > row[i + 1])
     if (i >= 0) swap(i)
+    swap((${her}.at() + now.bar + k + ${7 * (many - 1)}) % ${many - 1})
   }
 } }`,
   },
@@ -60,7 +63,7 @@ export const PACTS = {
   for (let i = 0; i < ${many}; i++) {
     row[i] ^= ${her}.speaks() && ${her}.at()%3>0
     yield show(row.join(""),
-      !row[i] ? slice(${snare}, { times: 1 + i%4 })
+      i && !row[i] ? ${torn(snare)}
         : ${own(many)})
   }
 } }`,

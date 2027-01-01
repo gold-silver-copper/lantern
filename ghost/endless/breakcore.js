@@ -64,7 +64,7 @@ class Broken extends Held {
 // ---- What he can do to it ----
 
 /** The basses: each a function of the root, as it is written and as it goes. */
-function basses(rand, meter) {
+function basses(rand, meter, hears = true) {
   const M = meter, hop = rand.pick(4, 4, 7, 2, 5), twelve = Array.from({ length: 2 * M }, (_, i) => (i % 4 === 0 ? 0 : rand.pick(0, 0, 0, 2, 4, 1, 7))), name = rand.pick("dig", "step", "pull", "walk", "lean", "haul"), run = rand.pick("run", "tread", "chase", "legs");
   const first = weighed(rand, [
     [3, { name, code: `const ${name} = (root, hop = ${hop}) =>\n  [[hard(root), ${M - 1}], [slide(root + hop), 1]]`, lows: (r) => [r, r + hop] }],
@@ -82,6 +82,7 @@ function basses(rand, meter) {
   const root = [${s.roots.join(", ")}][(i / ${2 * M} | 0) % ${s.roots.length}]
   yield ${s.brk.is === "gone" ? "" : `i % ${2 * M} && ${s.brk.name}.at() === ${s.brk.p.snares[0]} ? [rest, 1/2]\n    : `}[${s.leads}.speaks() ? hard(root) : root, 1/2]
 } }`; }, lows: (r) => [r] };
+  if (!hears) return [first, second];
   return rand.chance(0.4) ? [ears, second] : [first, rand.chance(0.6) ? ears : second];
 }
 function setBass(s, style) {
@@ -118,7 +119,7 @@ function written(rand, cards) {
   const spaced = (calls, late) => calls.flatMap((c) => (late ? [{ rest: m.bars * M }, c] : [c, { rest: m.bars * M }]));
   const few = ask.slice(0, Math.max(1, ask.length / 2)), long = m.even ? few.map((c) => ({ wrap: "slow", of: c })) : ask, theirs = part === "answers" ? spaced(few, true) : part === "over" ? long.map((c) => raised(c, 2)) : long.map((c) => raised(c, -2)), second = seated(s, cards.second, theirs, s.keys);
   // (Who can take two notes at once may have his tune in octaves.)
-  const two = !lead.means && !m.gaps && !["flute", "sitar", "theremin"].includes(cards.lead[0]), octaves = (calls) => calls.map((c) => (c.rest ? c : { wrap: "both", of: c })), half = (calls) => calls.slice(0, Math.max(1, calls.length / 2));
+  const two = cards.pact !== "steal" && !lead.means && !m.gaps && !["flute", "sitar", "theremin"].includes(cards.lead[0]), octaves = (calls) => calls.map((c) => (c.rest ? c : { wrap: "both", of: c })), half = (calls) => calls.slice(0, Math.max(1, calls.length / 2));
   const one = (all) => { const x = rand.pick(all.filter((x) => !s.names.has(x))) ?? `more${s.names.size}`; s.names.add(x); return x; }, sings = [one(["verse", "words", "phrase", "story", "saying"]), one(["sings", "tells", "goes", "keeps", "speaks"])];
   // (She lives: what she sings is asked for anew each time round. Who comes in again begins it at its beginning.)
   const setLead = (calls = lead.calls, more = []) => s.put({ id: "lead", name: s.leads, ...lead, calls, sings, fresh: s.get("lead")?.fresh || (s.commits.length > 0 && !s.playing("lead")), loud: 0.3, tail: [...(lead.means ? [`  .means("${lead.means}")`] : []), ...more] });
@@ -128,7 +129,9 @@ function written(rand, cards) {
   const b = played(rand.fork("break"), meter, cards.kit), has = ["chop", ...some(rand, ["flip", "climb", "tuned", "three", "duck"], rand.int(1, 3))], names = {};
   for (const k of [...has, "half"]) { const free = KNIVES[k].names.filter((x) => !s.names.has(x)); names[k] = rand.pick(free.length ? free : [`${k}s`]); s.names.add(names[k]); }
   s.brk = { name: s.name("drums"), b, p: parts(b), knives: has, names, cut: straight(parts(b)), filter: null, is: "gone", bars: null };
-  s.styles = basses(rand, meter);
+  // (Where two breaks are at each other there is no room for a third who listens.)
+  const crowded = cards.pact === "steal";
+  s.styles = basses(rand, meter, !crowded);
   const her = s.name("lead"); s.leads = her;
   s.pact = pact(rand.fork("pact"), cards.pact, { her, many: s.brk.p.many, snares: s.brk.p.snares, name: one });
   for (const x of s.styles) { if (s.names.has(x.name)) { const other = `${x.name}s`; x.code = x.code?.replaceAll(x.name, other); x.name = other; } s.names.add(x.name); }

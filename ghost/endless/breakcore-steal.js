@@ -19,10 +19,9 @@ export const STEAL = {
 function* ${cuts}(g = [..."${seq}"]) { for (;;) {
   const i = 2*now.beat, rob = ${twin}.at()
   if (rob !== null) g[(i+${letter})%${many}] = rob
-  const s = +g[i]
   yield rob !== null ? null : show(g.join(""),
-    s === i ? i + ${many}*(now.bar % 2)
-      : slice(s,{back:s>i,times:s<i?3:1})) } }`;
+    +g[i] === i ? i + ${many}*(now.bar % 2) : slice(+g[i],
+      { back: g[i] > i, times: g[i] < i ? 3:1 })) } }`;
     },
   },
 };
