@@ -48,7 +48,7 @@ export class Record {
   clear() {
     this.turn = {}; this.saving?.abort(); clearTimeout(this.late);
     for (const w of this.jobs) w.terminate();
-    this.listening = null; this.jobs.clear(); this.input = null; this.active = null; this.full = this.waiting = false;
+    this.listening = null; this.jobs.clear(); this.input = this.latest = null; this.pending = this.active = null; this.full = this.waiting = false;
   }
   stop() { this.clear(); this.files = null; $("record").replaceChildren(); $("deck").hidden = true; }
   load(files, genre) {
@@ -61,7 +61,8 @@ export class Record {
     const finish = () => { worker.terminate(); this.jobs.delete(worker); };
     worker.onerror = () => { if (this.jobs.has(worker)) { finish(); bad(); } };
     worker.onmessage = ({ data }) => { if (!this.jobs.has(worker)) return; if (got(data, worker)) finish(); };
-    worker.postMessage(data); return finish;
+    const { l, r } = data.track;
+    worker.postMessage(data, [...new Set([l.buffer, r.buffer])]); return finish;
   }
   async choose(i) {
     this.clear(); this.index = i; this.seed = 1;
@@ -71,58 +72,74 @@ export class Record {
       await this.host.resume();
       const track = await read(this.files[i], this.host.context);
       if (turn !== this.turn) return;
-      const hear = (parts) => this.worker("hear.js", { track, parts }, ({ memories, complete, fault }, worker) => {
+      // The immutable copy is shared by every version. Workers pass the decoded buffers on by transfer.
+      const tape = { l: new Blob([track.l]), r: new Blob([track.r]) };
+      this.worker("hear.js", { track }, ({ track: source, memories, complete, fault }, worker) => {
         if (fault) { this.tell(fault); return true; }
         if (!complete) this.listening = worker;
-        const first = !this.input;
-        this.input = { track, parts, memories }; this.full = complete;
-        if (first || this.host.now && !this.host.coming) this.take(!first);
+        this.input = { track: tape, memories }; this.full = complete;
+        if (!complete || this.host.now && !this.host.coming) this.take(complete);
         else this.waiting = true;
-        if (complete) {
-          $("save").disabled = false;
-          this.tell(parts ? "voice and band" : "learning the voice…");
-          if (!parts) this.separate(track, hear);
-        } else this.tell("listening for the hook…");
+        this.tell(complete ? "learning the voice…" : "listening for the hook…");
+        if (complete) this.separate(source);
         return complete;
       }, () => this.tell("I couldn't read that song. Try a different MP3 or WAV."));
-      hear(null);
     } catch (e) { if (turn === this.turn) this.tell(e.message); }
   }
-  playing() {
+  playing(editing) {
+    this.active = this.pending;
+    $("save").disabled = !this.active?.full || !!this.saving;
     this.listening?.postMessage("go"); this.listening = null;
-    if (this.waiting) this.take(true);
+    if (this.waiting && !editing) this.take(true, this.waiting === "stems");
   }
-  separate(track, hear) {
-    const offline = () => this.tell("playing the full mix");
-    const stop = this.worker("separate.js", track, ({ part, parts, offline: bad }) => {
-      if (part !== undefined) { this.tell(`voice ${Math.floor(part * 100)}%`); return false; }
+  separate(track) {
+    const ends = this.input.memories.map((m) => m.marks.at(-1));
+    let known = 0, rows = [null, null, null, null];
+    const offline = () => { clearTimeout(this.late); this.tell(known ? "playing with some voices" : "playing the full mix"); };
+    const watch = () => {
       clearTimeout(this.late);
-      if (bad) offline(); else hear(parts);
-      return true;
+      this.late = setTimeout(() => { stop(); offline(); }, 180000);
+    };
+    const stop = this.worker("separate.js", { track, ends }, ({ part, rows: fresh, heard, grain, complete, offline: bad, why }) => {
+      if (bad) { console.info("separation unavailable", why); offline(); return true; }
+      clearTimeout(this.late);
+      if (!complete) watch();
+      rows = rows.map((old, i) => new Blob(old ? [old, fresh[i]] : [fresh[i]]));
+      if (heard.length) {
+        const [vl, vr, dl, dr] = rows, memories = (this.latest ?? this.input).memories.slice();
+        for (const m of heard) memories[known++] = m;
+        const parts = { voice: { l: vl, r: vr }, drums: { l: dl, r: dr }, grain, known };
+        this.latest = { track: this.input.track, memories, parts };
+        if (this.host.coming) this.waiting = "stems"; else this.take(true, true);
+      }
+      this.tell(complete ? "voice and band" : `voice ${Math.floor(part * 100)}%`);
+      return complete;
     }, offline);
-    this.late = setTimeout(() => { stop(); offline(); }, 360000);
+    watch();
   }
-  take(keep) {
+  take(keep, stems = false) {
     if (!this.input) return;
     this.waiting = false;
-    const program = arrange(this.input.memories, this.genre, this.seed, this.full);
-    this.play({ ...program, title: this.files[this.index].name }, this.seed, keep);
+    const input = stems || !keep ? this.latest ?? this.input : this.input;
+    const program = arrange(input.memories, this.genre, this.seed, this.full);
+    this.play({ ...program, title: this.files[this.index].name }, this.seed, keep, stems);
   }
   ended() { if (this.files.length > 1) this.choose((this.index+1) % this.files.length); else this.next(); }
   next() { this.seed++; this.take(false); }
-  version(program, seed) {
-    const code = `import { concert } from "./reel.js";\nexport default input => concert(input, ${JSON.stringify(program)});`;
-    return (this.active = { input: this.input, name: "remix/yours.js", seed, code });
+  version(program, seed, update) {
+    if (update && this.latest) { this.input = this.latest; this.latest = null; }
+    const code = `import { concert } from "./reel.js";\nexport default (input, late) => concert(input, ${JSON.stringify(program)}, late);`;
+    return (this.pending = { input: this.input, full: this.full, name: "remix/yours.js", seed, code });
   }
   async save() {
     if (!this.active || this.saving) return;
-    const task = this.saving = new AbortController(), label = `${this.genre}-${this.seed}.wav`;
+    const task = this.saving = new AbortController(), label = `${this.active.seed.replace("/", "-")}.wav`;
     $("save").disabled = true; this.tell("saving…");
     try {
       const bytes = await bounce(this.host, this.active, task.signal, (t) => this.tell(t));
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
       a.download = label; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); this.tell("saved");
     } catch (e) { if (!task.signal.aborted) this.tell(e.message); }
-    finally { this.saving = null; $("save").disabled = !this.full; }
+    finally { this.saving = null; $("save").disabled = !this.active?.full; }
   }
 }

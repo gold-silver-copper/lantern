@@ -49,8 +49,8 @@ export function sounded(said, part, fft) {
 }
 
 /**
- * The voice and the drums of a track at 48 kHz, each side in 16 bits: `{ vl, vr, dl, dr }`. `run(spec)` is the net: it takes `[4, 2049, 476]` numbers and
- * promises `[16, 2049, 476]`. `tell` hears how far it is, 0 to 1.
+ * The voice and the drums of a track at 48 kHz, each side in 16 bits: `[vl, vr, dl, dr]`. `run(spec)` is the net: it takes `[4, 2049, 476]` numbers and
+ * promises `[16, 2049, 476]`. `tell` receives the four buffers, their common filled length and whether this is the last stretch.
  */
 export async function apart({ l, r }, run, tell = () => {}) {
   const down = new Resampler(RATE, OWN, 2, Math.ceil((l.length * OWN) / RATE)), most = 1 << 16;
@@ -66,18 +66,26 @@ export async function apart({ l, r }, run, tell = () => {}) {
     if (carried) now.forEach((x, s) => { for (let i = 0; i < LAP; i++) x[i] = carried[s][i] + (x[i] - carried[s][i]) * (i / LAP); });
     carried = now.map((x) => x.slice(STEP));
     up.push(now.map((x) => x.subarray(0, STEP)));
-    tell(Math.min(1, (from + STEP) / a.length));
+    if (from + STEP + LAP < a.length) tell(up.out, up.at, false);
   }
   up.push(carried);
-  const [vl, vr, dl, dr] = up.done();
-  return { vl, vr, dl, dr };
+  up.done();
+  tell(up.out, up.at, true);
 }
 
 /** What it says, if it can be true: the parts of a band are together about what it was: 0.74 alike as a rule, for each look at them is weighted otherwise than it was given. (There are chips that reckon wrong and do not say so.) */
-export function sane(spec, said) {
+function sane(spec, said) {
   const one = spec.length;
   let [xy, xx, yy] = [0, 0, 0];
   for (let i = 0; i < one; i += 31) { const x = spec[i], y = said[i] + said[one + i] + said[2 * one + i] + said[3 * one + i]; xy += x * y; xx += x * x; yy += y * y; }
   if (!Number.isFinite(yy) || (xx > 1e-3 && !(xy > 0.4 * Math.sqrt(xx * yy)))) throw new Error("what it says cannot be true");
   return said;
+}
+/** A net that is run the quick way as long as that can be had and says what can be true, and the slow way from then on. Each promises how it is run. */
+export function trusted(quickly, slowly) {
+  let quick, slow;
+  return async (spec) => {
+    if (quick !== null) try { return sane(spec, await (await (quick ??= quickly()))(spec)); } catch (error) { console.info(`The net does without the graphics chip: ${error?.message ?? error}`); quick = null; }
+    return sane(spec, await (await (slow ??= slowly()))(spec));
+  };
 }

@@ -1,5 +1,5 @@
 // Only the count-in and the phrase being cued are on the music stand. The hook is elected again after each four bars.
-import { RATE } from "./file.js";
+import { LONGEST, RATE } from "./file.js";
 import { glance, like, mean, whole } from "./glance.js";
 import { Fft, hann } from "./fft.js";
 
@@ -79,7 +79,7 @@ export function* learn(track, parts = null) {
   const grid = [Math.max(0, start + first.at(0))], high = row(), low = row(), memories = [];
   let best = -1, hook = 0, gain = Math.min(10, first.gain);
   for (let id = 0; id < 64; id++) {
-    if (id && grid.at(-1) + step * n > Math.min(track.l.length, RATE * 240)) break;
+    if (id && grid.at(-1) + step * n > Math.min(track.l.length, RATE * LONGEST)) break;
     if (!id) for (let j = 1; j <= n; j++) grid.push(start + first.at(j));
     else nextGrid(track, grid, n, step);
     const marks = grid.slice(-n-1), tune = [], soloTune = [], roots = [], face = [], loud = [], voice = [];

@@ -271,7 +271,7 @@ export class Renderer {
   /** Does a little of what will be needed, the soonest first; `now` only what cannot wait. Whether there was any. */
   prepare(now = false) {
     const [a] = this.first, [b] = this.later, jobs = a && (now || !b || a.at <= b.at) ? this.first : this.later;
-    if (!jobs.length) return false;
+    if (!jobs.length || !now && jobs[0].after > this.at) return false;
     if (!jobs[0].make()) jobs.shift();
     return true;
   }

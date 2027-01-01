@@ -6,7 +6,7 @@
 /** Samples a second of everything after this file. */
 export const RATE = 48000;
 /** The most seconds of a track that are listened to, and the fewest that can be cut up. */
-export const LONGEST = 480, SHORTEST = 0.8;
+export const LONGEST = 240, SHORTEST = 0.8;
 
 /** Something about the file that whoever dropped it can understand and change. */
 export class Unfit extends Error {}

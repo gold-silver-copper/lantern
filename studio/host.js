@@ -76,7 +76,8 @@ export class Host {
     /** The version that is heard, and the one that is to follow it. */
     this.now = this.coming = null;
     /** What the worklet said last. */
-    this.status = { id: 0, frame: 0, have: 0, ended: false, lost: 0, gaps: 0, bad: 0, peak: 0, time: 0 };
+    this.late = 0;
+    this.status = { late: 0, id: 0, frame: 0, have: 0, ended: false, lost: 0, gaps: 0, bad: 0, peak: 0, time: 0 };
     this.cost = null;
     this.volume = 0.81;
   }
@@ -137,9 +138,9 @@ export class Host {
   }
 
   /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard. */
-  open(name, code, seed, { keep = false, bar = 0, input } = {}) {
+  open(name, code, seed, { keep = false, bar = 0, input, stems = false } = {}) {
     if (this.coming) this.close(this.coming);
-    const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, watch: new Watch() };
+    const v = { name, keep, bar, stems, at: null, tries: 0, traces: [], score: null, watch: new Watch() };
     v.song = this.run(name, code, seed, (m) => this.heard(v, m), input);
     this.coming = v;
     v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"));
@@ -161,7 +162,8 @@ export class Host {
 
   /** What a version's worker says; none of it is trusted. */
   heard(v, m) {
-    if (m.alive) { v.watch.word(); if (v === this.now) this.spoke = this.status.time; }
+    if (m.late) this.late++;
+    else if (m.alive) { v.watch.word(); if (v === this.now) this.spoke = this.status.time; }
     else if (m.fault !== undefined) this.failed(v, text(m.fault, 500), Number.isInteger(m.line) ? m.line : null);
     else if (m.score) {
       try { v.score = checked(m.score); } catch (e) { this.failed(v, e.message); return; }
@@ -176,7 +178,7 @@ export class Host {
       v.watch.rest();
       // (Too late for its bar: a later one, and more time.)
       if (v.at !== null && this.status.frame > v.at - 2400 && v.tries++ < 4) { this.begin(v); return; }
-      this.out.port.postMessage({ play: v.song.id, at: v.at });
+      this.out.port.postMessage({ play: v.song.id, at: v.at, blend: v.stems });
       if (v.at !== null) this.told({ from: v.bar + 1 });
     } else if (typeof m.cost === "number") this.cost = m.cost;
   }
@@ -187,7 +189,9 @@ export class Host {
     const { at } = v.score;
     if (v.keep && this.now && !this.status.ended) {
       const heard = this.now.score.at;
-      const bar = Math.ceil(barOf(heard, this.status.frame + MARGIN * 2 ** v.tries * RATE));
+      const step = v.stems ? 4 : 1;
+      const bar = step * Math.ceil(barOf(heard, this.status.frame + MARGIN * 2 ** v.tries * RATE) / step);
+      if (v.stems && bar >= Math.min(at.length, heard.length) - 1) { this.close(v); return; }
       [v.bar, v.at] = bar < Math.min(at.length, heard.length) - 1 ? [bar, heard[bar]] : [0, null];
     } else v.at = null;
     v.traces = [];
@@ -200,7 +204,7 @@ export class Host {
   /** What the worklet says, some fifty times a second. */
   reported(m) {
     const was = this.status;
-    this.status = m;
+    this.status = { ...m, late: this.late };
     if (this.coming && m.id === this.coming.song.id) {
       const before = this.now;
       [this.now, this.coming] = [this.coming, null];

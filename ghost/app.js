@@ -31,7 +31,7 @@ function playing(score) {
   if (!local()) prepare();
   else {
     $("position").max = score.at.length - 2;
-    if (!hand) record.playing();
+    record.playing(!!hand);
   }
   at.score = score; at.heard = new Heard(score); paper.lights(score.light); at.starts = at.commits.map((c) => score.at[c.bar]);
 }
@@ -40,12 +40,13 @@ function playing(score) {
 const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 
 /** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
-async function launch(commits, { keep = false, bar = 0 } = {}) {
+async function launch(commits, { keep = false, bar = 0, stems = false } = {}) {
   // (One without end is not written a second time.)
   if (local()) {
-    const { name, code, seed, input } = record.version({ title: at.title, genre: at.genre, commits }, `${at.genre}/${at.n}`);
+    if (!record.input) return;
+    const { name, code, seed, input } = record.version({ title: at.title, genre: at.genre, commits }, `${at.genre}/${at.n}`, stems || !keep && bar === 0);
     at.next = commits === at.commits ? null : commits;
-    host.open(name, code, seed, { keep, bar, input });
+    host.open(name, code, seed, { keep, bar, input, stems });
     return;
   }
   const own = commits === at.story && at.n <= at.song.many, name = own ? path(at.genre) : "songs/yours.js", seed = `${at.genre}/${at.n}`;
@@ -197,7 +198,7 @@ const taken = () => at.commits.findLast((c) => c.by && c.work >= hand.first)?.wh
 function release() { if (!hand) return; const { k } = hand, what = taken(), bar = now(1.2); leave(); addressed(at.commits[0]); launch(resumed(at.commits, bar, at.story, k, what), { keep: true }); }
 function slip() { document.body.classList.toggle("slip", !!hand?.slip); $("git").textContent = hand?.slip ? `${hand.slip.row ? `${hand.slip.row}: ` : ""}${hand.slip.says}` : "git commit -m"; scrolled(); }
 let waits = 0;
-typed.addEventListener("input", () => { if (hand.slip) { hand.slip = null; slip(); } scrolled(); clearTimeout(waits); waits = setTimeout(commit, 700); });
+typed.addEventListener("input", () => { if (!hand) return; if (hand.slip) { hand.slip = null; slip(); } scrolled(); clearTimeout(waits); waits = setTimeout(commit, 700); });
 typed.addEventListener("scroll", scrolled);
 typed.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); release(); }
@@ -271,8 +272,8 @@ requestAnimationFrame(draw);
 try { await host.start(); ready = true; opened(); } catch (e) { broken = e.message; $("why").textContent = e.message; }
 
 // Recordings are never addresses. They travel only to the listening worker and to the sandbox that plays this page.
-function playRecord(program, seed, keep) {
-  if (keep && hand) { record.waiting = true; return; }
+function playRecord(program, seed, keep, stems) {
+  if (keep && hand) { record.waiting = stems ? "stems" : true; return; }
   if (hand) leave();
   ++turn; clearTimeout(soon); broken = null;
   const { genre, title, commits } = program, look = LOOKS[genre.replace("-", " ")];
@@ -285,7 +286,7 @@ function playRecord(program, seed, keep) {
   for (const link of $("files").children) link.ariaCurrent = link.dataset.genre === genre ? "page" : null;
   $("title").textContent = title; document.title = `${title} · Muzyka`;
   history.replaceState(null, "", `#${genre}/1`);
-  launch(commits, { keep });
+  launch(stems && at.commits.some((c) => c.by) ? at.commits : commits, { keep, stems });
 }
 let opening;
 async function choose(files) {

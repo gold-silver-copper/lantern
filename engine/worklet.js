@@ -38,11 +38,12 @@ class Out extends AudioWorkletProcessor {
     // What is heard, what fades out behind it, and what waits for its frame.
     this.now = this.old = this.next = null;
     this.lost = this.gaps = this.bad = this.turns = this.peak = this.left = 0;
+    this.blends = this.step = 0;
     this.s = new Float64Array(2); this.o = new Float64Array(2); this.last = new Float64Array(2);
     this.port.onmessage = ({ data }) => {
       if (data.add) { this.next?.close(); this.next = new Stream(data.add, data.start, data.port); }
       // `at` is a frame of the song being heard; without one it is now.
-      else if (data.play) { if (this.next?.id === data.play) this.next.due = data.at ?? -1; }
+      else if (data.play) { if (this.next?.id === data.play) { this.next.due = data.at ?? -1; this.next.blend = data.blend; } }
       else if (data.drop) { this.next?.close(); this.next = null; }
       else if (data.stop) this.turn(null);
     };
@@ -53,6 +54,7 @@ class Out extends AudioWorkletProcessor {
     this.old = this.now;
     this.now = next;
     this.left = FADE;
+    if (next?.blend) { this.blends++; next.gain = 1; }
     // (Told at once.)
     this.turns = 0;
   }
@@ -64,6 +66,7 @@ class Out extends AudioWorkletProcessor {
       const due = this.next?.due ?? Infinity;
       if (due < Infinity && (!this.now || this.now.frame >= due || this.now.over)) { this.turn(this.next); this.next = null; }
       let a = 0, b = 0;
+      const joining = this.now?.blend && this.left === FADE, beforeL = last[0], beforeR = last[1];
       const n = this.now;
       if (n?.next(s)) {
         if (n.short) { n.short = false; n.gain = 0; }
@@ -75,9 +78,14 @@ class Out extends AudioWorkletProcessor {
         a = last[0] *= 0.99; b = last[1] *= 0.99;
       }
       if (this.old) {
-        if (this.left > 0 && this.old.next(o)) { const g = this.left-- / FADE; a += o[0] * g; b += o[1] * g; }
+        if (this.left > 0 && this.old.next(o)) {
+          const g = this.left-- / FADE;
+          if (n?.blend) { a *= 1-g; b *= 1-g; }
+          a += o[0] * g; b += o[1] * g;
+        }
         else { this.old.close(); this.old = null; }
       }
+      if (joining) this.step = Math.max(this.step, Math.abs(a-beforeL), Math.abs(b-beforeR));
       if (!(a > -4 && a < 4 && b > -4 && b < 4)) { a = b = 0; this.bad++; }
       L[i] = a > 1 ? 1 : a < -1 ? -1 : a; R[i] = b > 1 ? 1 : b < -1 ? -1 : b;
       this.peak = Math.max(this.peak, Math.abs(a), Math.abs(b));
@@ -87,7 +95,7 @@ class Out extends AudioWorkletProcessor {
     if (this.turns++ % 8 === 0) {
       this.port.postMessage({
         id: n?.id ?? 0, frame: n?.frame ?? 0, have: n?.have ?? 0, ended: !!n?.over,
-        lost: this.lost, gaps: this.gaps, bad: this.bad + (n?.bad ?? 0), peak: this.peak, time: currentTime,
+        blends: this.blends, step: this.step, lost: this.lost, gaps: this.gaps, bad: this.bad + (n?.bad ?? 0), peak: this.peak, time: currentTime,
       });
       this.peak = 0;
     }

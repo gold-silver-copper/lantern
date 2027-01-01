@@ -31,31 +31,58 @@ function listen(memories, from, home, meter, key) {
   return { voice: line(heard.tune), hook: line(hook.tune), bass, chords, cut };
 }
 
-function reel({ track, parts, memories }, layer) {
+function reel({ track, parts, memories }, layer, late) {
   return player(() => {
-    let head;
+    let head, cue = 0;
+    const cues = [];
+    function ready(events, begin) {
+      if (!(track.l instanceof Blob)) return [];
+      const reader = new FileReaderSync();
+      for (const e of events) {
+        if (e.f + e.n <= begin) continue;
+        const { from } = e.tone;
+        if (cues.at(-1)?.from === from) continue;
+        const marks = memories[from].marks, start = Math.max(0, Math.floor(marks[0])-4096), end = Math.ceil(marks.at(-1))+4096;
+        const read = (side, Type) => new Type(reader.readAsArrayBuffer(side.slice(start*Type.BYTES_PER_ELEMENT, end*Type.BYTES_PER_ELEMENT)));
+        const both = (x, Type) => ({ l: read(x.l, Type), r: read(x.r, Type) });
+        const job = { from, f: e.f, start, first: true, at: e.f - 96000, after: e.f - 144000, make() {
+          if (layer === "band") job.track = both(track, Float32Array);
+          if (from < parts?.known) {
+            if (layer === "band") job.drums = both(parts.drums, Int16Array);
+            if (memories[from].sung) job.voice = both(parts.voice, Int16Array);
+          }
+          job.ready = true;
+        } };
+        cues.push(job);
+      }
+      return cues;
+    }
     function strike(e, elapsed = 0) {
       if (e.whole) return strike(e.whole, e.f - e.began);
       const { from, at, length, speed, beats } = e.tone, { marks, gain, sung } = memories[from], n = e.n - elapsed;
-      const tapes = [], add = (x, g) => tapes.push({ l: x.l, r: x.r, g: g * gain * (x === track ? 1 : parts.grain ?? 1) });
-      if (layer === "voice") { if (!sung || !parts) return; add(parts.voice, 1.25); }
-      else { add(track, 1); if (parts) { add(parts.drums, -0.73); if (sung) add(parts.voice, -1); } }
-      const sample = (x) => { const t = x * (marks.length - 1) / length, i = Math.max(0, Math.min(marks.length - 2, Math.floor(t))); return marks[i] + (t - i) * (marks[i+1] - marks[i]); };
+      while (cues[cue+1]?.f <= e.f) cues[cue++] = null;
+      const job = cues[cue];
+      if (job && !job.ready) { late(); job.make(); }
+      const source = job ? job.track : track, stems = job ? job : parts;
+      const tapes = [], add = (x, g) => tapes.push({ l: x.l, r: x.r, g: g * gain * (x === source ? 1 : parts.grain ?? 1) });
+      if (layer === "voice") { if (!sung || !stems?.voice) return; add(stems.voice, 1.25); }
+      else { add(source, 1); if (stems?.drums) { add(stems.drums, -0.73); if (sung) add(stems.voice, -1); } }
+      const sample = (x) => { const t = x * (marks.length - 1) / length, i = Math.max(0, Math.min(marks.length - 2, Math.floor(t))); return marks[i] + (t - i) * (marks[i+1] - marks[i]) - (job?.start ?? 0); };
       const first = at + elapsed / e.n * beats;
       const way = Array.from({ length: Math.max(2, Math.ceil(beats * 2) + 1) }, (_, i) => sample(first + (at + beats - first) * i / Math.max(1, Math.ceil(beats * 2))));
       const plain = speed === 1 && beats >= 0.75;
       head = new Cut(tapes, { n, from: speed < 0 ? way.at(-1) : way[0], rate: speed, way: plain ? way : null, gain: 0.65 + 0.35 * e.heat, into: 160, out: 240 });
       return head;
     }
-    return { note: strike, resume: strike, run(L, R, a, b) { if (head && !head.run(L, R, a, b-a)) head = null; } };
+    return { ready, note: strike, resume: strike, run(L, R, a, b) { if (head && !head.run(L, R, a, b-a)) head = null; } };
   }, { cut: layer === "voice" ? 80 : 65, duck: layer === "voice" ? 0.08 : 0.32 });
 }
 
-export function concert(input, program) {
+export function concert(input, program, late) {
   const kit = ({ bar }) => {
     const heard = input.memories.slice(0, Math.floor(bar / 4) + 1);
     return { listen: (...args) => listen(heard, ...args), reel: (layer) => new Voice("reel", [layer]) };
   };
-  const instruments = { reel: (layer) => reel(input, layer) };
+  const instruments = { reel: (layer) => reel(input, layer, late) };
   return () => told(program.genre, program, { kit, instruments, master: { loud: 1, top: -1.5 }, house: { drums: { level: -4, press: 0.24, room: -20 } } });
 }
