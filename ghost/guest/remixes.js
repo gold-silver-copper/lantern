@@ -9,7 +9,7 @@ export const WANT = DESK.want;
 /** The desk of a genre, with a place at it for who is a guest there. `usual` is the genre's own, `{ master, house }`. */
 export const desked = ({ master, house }) => ({ master, house: { ...house, ...DESK.house } });
 /**
- * Who writes remixes: families, each with a way of its own to go about a song. One is `(genre, { heard, who }, seed) => { title, code, commits, about }`: `genre` its name ("trap"), `heard` and `who` what ear/guest.js knows of the song, `seed` 1, 2, 3 … counted for him alone; `commits` as
+ * Who writes remixes: families, each with a way of its own to go about a song. One is `(genre, { heard, who, how }, seed) => { title, code, commits, about }`: `genre` its name ("trap"), `heard` and `who` what ear/guest.js knows of the song, `how` "net" or (while the voice is guessed at, and nobody may be left alone with it) "ear" or "part", `seed` 1, 2, 3 … counted for him alone; `commits` as
  * in a file in songs/, `about` at least `{ bpm, each, up, key }`. He writes of her with the kit's `song`, and has nothing else of her. To join he is put into this list, and that is all.
  */
 export const FAMILIES = [(genre, song, seed) => planned(GENRES[genre], song, seed)];

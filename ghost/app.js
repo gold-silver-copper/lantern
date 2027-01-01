@@ -291,7 +291,7 @@ function revised({ genre, n, commits, story, mine }, data) {
   const heard = { ...mine.original.heard, somebody: data.heard.somebody };
   const next = { mine: { ...mine, data, who, how: data.how }, commits, story };
   if (mine.how === "net" || data.how !== "net" && data.heard.somebody === mine.data.heard.somebody) return next;
-  const fresh = mine.written(genre, { who, heard }, n).commits;
+  const fresh = mine.written(genre, { who, heard, how: data.how }, n).commits;
   const replace = new Map(story.map((c, i) => [c.hash, fresh[i]?.text]));
   const update = (c) => {
     const text = replace.get(c.hash);
