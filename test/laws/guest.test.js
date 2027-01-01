@@ -22,14 +22,15 @@ test("in every genre, of every song, a remix is a program that runs, fits the pa
     for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const at = `${name}, song ${i + 1}, seed ${seed}`;
       try {
-        const it = made(how); it.who.tuned = seed % 2 === 0; const what = written(name, it, seed), wide = what.commits.flatMap((c) => c.text.split("\n")).filter((r) => r.length > WIDE), high = Math.max(...what.commits.map((c) => c.text.split("\n").length));
+        const it = made(how); it.who.tuned = (seed >> 1) % 2 === 0; const what = written(name, it, seed), wide = what.commits.flatMap((c) => c.text.split("\n")).filter((r) => r.length > WIDE), high = Math.max(...what.commits.map((c) => c.text.split("\n").length));
         if (wide.length) wrong.push(`${at}: ${wide[0].length} letters: ${wide[0]}`); if (high > 60) wrong.push(`${at}: ${high} rows`);
         const score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`)), seconds = score.sounding / 48000, { bpm, each, up } = what.about;
         if (!(seconds >= 60 && seconds <= 235)) wrong.push(`${at}: ${seconds.toFixed(0)} s`);
         if (!(bpm >= is.range[0] - 0.01 && bpm <= is.range[1] + 0.01)) wrong.push(`${at}: ${bpm} BPM`);
         const fit = fitted(it.who, bpm, what.about.key); if (fit.each !== each || fit.up !== up) wrong.push(`${at}: the kit has her ${fit.up} up and ${fit.each} beats, and he meant ${up} and ${each}`);
         const hers = score.events.filter((e) => e.tape?.song), blow = score.sections.filter((s) => s.heat >= 0.95); if (!blow.length || blow.some((s) => !hers.some((e) => e.f < s.f + s.n && e.f + e.n > s.f))) wrong.push(`${at}: a blow without her`);
-        for (const c of what.commits) { const said = /\b(she|her|hers|singer)\b/.exec(`${c.why}\n${c.text}`); if (said) wrong.push(`${at}: says "${said[0]}" in "${c.why}"`); }
+        // (Who leads may be anybody, or an instrument: so plan.js and genres.js call him nothing. Families that tell of people of their own say of those what they like.)
+        if (!what.about.by) for (const c of what.commits) { const said = /\b(she|her|hers|singer)\b/.exec(`${c.why}\n${c.text}`); if (said) wrong.push(`${at}: says "${said[0]}" in "${c.why}"`); }
         if (what.commits.length < 12) wrong.push(`${at}: ${what.commits.length} commits`);
       } catch (e) { wrong.push(`${at}: ${e.message.slice(0, 200)}`); }
     }
