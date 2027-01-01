@@ -46,14 +46,14 @@ class Broken extends Held {
     if (brk.cut.lives) return [recorded(brk.b, brk.name), `${brk.cut.lives()}\n${brk.name}.play(${brk.cut.code()})${brk.filter ? `.filter(${brk.filter})` : ""}`];
     return [recorded(brk.b, brk.name), [...brk.cut.uses.map((k) => KNIVES[k].code(brk.names[k])), `${brk.name}.play(\n${brk.cut.code(brk.names)}\n)${brk.filter ? `.filter(${brk.filter})` : ""}`].join("\n")];
   }
-  stops() { return [...super.stops(), ...(this.brk?.is === "off" ? [`${this.brk.name}.stop()`] : [])]; }
+  stops() { const more = this.brk?.is === "off" && this.brk.cut.lives ? (this.pact?.others ?? []).map((n) => `${n}.stop()`) : []; return [...super.stops(), ...(this.brk?.is === "off" ? [`${this.brk.name}.stop()`, ...more] : [])]; }
   /** Whether the bass has ears, and is there. */
   get hearing() { const low = this.get("low"); return !!low?.style?.lives && low.is !== "gone"; }
   needs(v) { return v.id === "lead" && ((!!this.brk?.cut.lives && this.brk.is !== "gone") || this.hearing); }
   spare() {
     const { brk } = this, one = (id) => () => this.loses(id);
     return [
-      () => brk?.is === "off" && !this.hearing && !!(brk.is = "gone"), one("tops"), one("pad"), one("guest"),
+      () => brk?.is === "off" && !this.hearing && !!(brk.is = "gone"), one("pre2"), one("pre"), one("tops"), one("pad"), one("guest"),
       // (Of four bars of cuts the first and the last will do.)
       () => { if (brk?.is !== "on" || !(brk.bars?.length > 2)) return false; brk.bars = [brk.bars[0], brk.bars.at(-1)]; brk.cut = rowed(brk.bars); return true; }, one("stomp"), one("second"),
     ];
@@ -130,10 +130,12 @@ function written(rand, cards) {
   for (const k of [...has, "half"]) { const free = KNIVES[k].names.filter((x) => !s.names.has(x)); names[k] = rand.pick(free.length ? free : [`${k}s`]); s.names.add(names[k]); }
   s.brk = { name: s.name("drums"), b, p: parts(b), knives: has, names, cut: straight(parts(b)), filter: null, is: "gone", bars: null };
   // (Where two breaks are at each other there is no room for a third who listens.)
-  const kind = rand.pick(FAMILIES[cards.family]), crowded = kind === "steal" || cards.family === "machines";
+  const list = FAMILIES[cards.family], kind = list[cards.sub % list.length], crowded = kind === "steal" || cards.family !== "bonds";
   s.styles = basses(rand, meter, !crowded);
   const her = s.name("lead"); s.leads = her;
-  s.pact = pact(rand.fork("pact"), kind, { her, many: s.brk.p.many, snares: s.brk.p.snares, name: one });
+  s.pact = pact(rand.fork("pact"), kind, { her, many: s.brk.p.many, snares: s.brk.p.snares, name: one, pace });
+  const mod = kind === "mod" ? s.pact.more : null;
+  if (mod) { s.head.bpm = cards.open === "blow" ? mod.hi : mod.lo; }
   for (const x of s.styles) { if (s.names.has(x.name)) { const other = `${x.name}s`; x.code = x.code?.replaceAll(x.name, other); x.name = other; } s.names.add(x.name); }
   const { p } = s.brk, plain = (filter) => { s.brk.bars = null; setCut(s, straight(p), filter); }, dull = () => dec(rand.int(30, 38) / 100);
   const slowed = (from) => Array.from({ length: p.many / 2 }, (_, i) => ({ knife: "half", args: [from + i] }));
@@ -151,7 +153,7 @@ function written(rand, cards) {
   else if (open === "break") { plain(dull()); s.say("open", wide()); setLead(); s.say("join", span()); }
   else if (open === "pad") { setPad(); setSecond(); s.say("open", wide()); setLead(); s.say("join", span()); plain(dull()); s.say("beat", span()); }
   else if (open === "voice") { setSecond(); s.say("open", wide()); setLead(); s.say("join", 4); plain(dull()); s.say("beat", span()); }
-  else if (open === "slow") { s.head.bpm = Math.round(pace * 0.68); setLead(); s.say("open", 4); setCut(s, rowed([slowed(0)]), "0.6"); s.say("beat", 4); s.head.bpm = pace; plain(dull()); s.say("fast", span()); }
+  else if (open === "slow") { s.head.bpm = Math.round((mod ? mod.lo : pace) * 0.68); setLead(); s.say("open", 4); setCut(s, rowed([slowed(0)]), "0.6"); s.say("beat", 4); s.head.bpm = pace; plain(dull()); s.say("fast", span()); }
   else if (open === "low") { setBass(s, s.styles[0]); Object.assign(s.get("low"), { tail: ["  .filter(0.3)"], dim: 0.35 }); setLead(half(lead.calls)); s.say("open", wide()); plain(dull()); setLead(); s.say("beat", span()); }
   else if (open === "stack") { s.heat = 0.36; setLead(half(lead.calls)); s.say("open", 4); setPad(); s.say("join", 2); setLead(); setSecond(); s.say("join", wide()); }
   else if (open === "hit") { s.heat = 1; setLead(); cutLive(s, false); setBass(s, s.styles[0]); s.hush = M - 1; s.say("open", 1); quietAll("lead"); s.heat = 0.38; s.say("breathe", wide()); plain(dull()); s.say("beat", span()); }
@@ -162,10 +164,11 @@ function written(rand, cards) {
   const hole = (stays) => { s.heat = 0.4; quietAll(...(stays ? [stays] : [])); s.hush = Math.min(M - 1, rand.pick(2, 3, 3)); s.say("hole", 1); };
   const rising = (kind) => {
     s.off("low", "stomp", "tops", "guest", "wub");
-    if (kind === "none") { hole(rand.chance(0.5) ? "lead" : null); return; }
+    if (kind === "none" && !mod && s.pact.kind !== "canon") { hole(rand.chance(0.5) ? "lead" : null); return; }
     s.heat = 0.44; s.brk.bars = null;
     const { many } = p, loop = rowed([Array.from({ length: many }, (_, i) => (i < many - 2 ? i % 2 : { knife: "chop", args: [p.snares[0]] }))]), up = `t => ${rand.pick(0.25, 0.3, 0.35)} + ${rand.pick(0.45, 0.5, 0.55)} * t`, on = `t => 0.5 + ${rand.pick(0.35, 0.4, 0.45)} * t`, rolls = (filter) => { setCut(s, roll(rand, p, has), filter); s.say("roll", 1); };
-    if (kind === "swell") {
+    if (kind === "none") { /* handled below for mod/canon */ }
+    else if (kind === "swell") {
       // (Nobody strikes: those who sing go up to it alone.)
       if (s.brk.is === "on") s.brk.is = "off"; setSecond(); s.heat = 0.5; s.say("rise", 2); setPad(); setLead(lead.calls.map((c) => raised(c, 2))); s.heat = 0.62; s.say("rise", 2);
       if (rand.chance(0.5)) rolls(on);
@@ -182,7 +185,23 @@ function written(rand, cards) {
       s.say(kind === "speed" ? "fast" : "rise", 2); s.head.bpm = pace; s.off("second"); rolls(on);
       if (kind === "double") rolls(null);
     }
-    s.head.bpm = pace; hole(rand.chance(0.3) ? "lead" : null);
+    if (mod) {
+      s.head.says = null; s.head.bpm = mod.lo; s.heat = 0.42;
+      if (s.brk.is === "on") s.brk.is = "off";
+      s.put({ id: "pre", name: mod.tick, make: 'drums("tight")', place: "after", loud: 0.08, rows: () => `  .hat(${mod.prePulse}).level(-6)` });
+      s.say("fast", 2); s.off("pre"); hole(rand.chance(0.3) ? "lead" : null);
+      return;
+    }
+    if (s.pact.kind === "canon") {
+      const { peal, c1, c2, who } = s.pact.more, L = 4 * M, line = M === 3 ? "[[5, 1], [6, 1/2], [8, 1/2], [7, 1]]" : M === 5 ? "[[5, 3/2], [6, 1/2], [8, 2], [7, 1]]" : "[[5, 3/2], [6, 1/2], [8, 1], [7, 1]]";
+      s.off("pad", "second"); if (s.brk.is === "on") s.brk.is = "off";
+      s.put({ id: "pre", name: c1, fn: () => `const ${peal} = ${line}`, make: `${who}.level(-10)`, place: "after", loud: 0.08, rows: () => `  .play(timed([...${peal}, ...${peal}],\n    x => ${L} - (${L} - x)))` });
+      s.put({ id: "pre2", name: c2, fn: () => (s.get("pre")?.is === "gone" ? `const ${peal} = ${line}` : ""), make: `${who}.level(-10)`, place: "after", loud: 0.08, rows: () => `  .play(timed([...${peal}, ...${peal}],\n    x => ${L} - (${L} - x) / ${s.pact.value}))` });
+      s.heat = 0.42; s.say("rise", 3); if (s.commits.length) s.commits.at(-1).anew = true;
+      s.off("pre", "pre2"); hole(rand.chance(0.3) ? "lead" : null);
+      return;
+    }
+    s.head.says = null; s.head.bpm = pace; hole(rand.chance(0.3) ? "lead" : null);
   };
   // ---- A blow ----
   let lifted = false, blows = 0;
@@ -192,12 +211,14 @@ function written(rand, cards) {
   };
   const strikes = () => {
     blows++; s.heat = 1;
+    for (const id of ["pre", "pre2"]) if (s.get(id)) s.get(id).is = "gone";
+    if (mod) { s.head.bpm = mod.hi; s.head.says = mod.says; } else { s.head.says = null; s.head.bpm = pace; }
     cutLive(s, blows > 1); for (const id of ["lead", "low"]) { const v = s.get(id); if (v && (id === "lead" || v.style.lives)) v.fresh = true; }
     setBass(s, blows > 2 && rand.chance(0.5) ? s.styles[1] : s.get("low")?.style ?? s.styles[0]);
     setLead(blows > 1 && two && rand.chance(0.5) ? octaves(lead.calls) : lead.calls);
     if ((blows > 1 || rand.chance(0.4)) && s.room(4)) setSecond();
     // (Where the pieces of the break lie about somebody has to hold still.)
-    if (s.pact.kind === "order" || ((rand.chance(0.3 + 0.2 * blows) || s.get("stomp")) && s.room(3))) stomp();
+    if (s.pact.kind !== "odd" && (s.pact.kind === "order" || ((rand.chance(0.3 + 0.2 * blows) || s.get("stomp")) && s.room(3)))) stomp();
     if (blows > 1) for (const id of ["tops", "guest"]) if (rand.chance(0.5)) s.on(id);
     s.say("blow", wide(), { drop: true });
   };
@@ -210,7 +231,7 @@ function written(rand, cards) {
       s.put({ id: "guest", name: s.name("throat"), ...sits, loud: 0.2 }); s.say("guest", 4);
     },
     tops: () => { if (s.get("tops") || !s.room(4)) return false; const every = rand.pick(2, 2, 1, 3), r = rand.pick(3, 3, 6, 4); s.put({ id: "tops", name: s.name("extra"), make: 'drums("tight")', place: "after", loud: 0.06, rows: () => `  .hat((n, bar) =>\n    bar % 2 && n > ${4 * M - 5} ? roll(${r}) : n % ${every} === 0)` }); cutLive(s); s.say("press", span()); },
-    stomp: () => { if (!s.playing("stomp") && !s.room(3)) return false; if (s.playing("stomp")) s.stomps = M === 4 ? rand.pick("n => n % 2 === 0", "n => n % 3 === 0", "n => n % 4 === 0 || n > 13") : "n => n % 2 === 0"; stomp(); s.say("press", span()); },
+    stomp: () => { if (s.pact.kind === "odd" || (!s.playing("stomp") && !s.room(3))) return false; if (s.playing("stomp")) s.stomps = M === 4 ? rand.pick("n => n % 2 === 0", "n => n % 3 === 0", "n => n % 4 === 0 || n > 13") : "n => n % 2 === 0"; stomp(); s.say("press", span()); },
     high: () => { if (lifted) return false; lifted = true; const up = seated(s, cards.lead, ask.map((c) => raised(c, 2)), s.keys); setLead(up.octave === lead.octave ? up.calls : two ? octaves(lead.calls) : lead.calls.map((c) => raised(c, 2))); s.say("high", wide()); },
     body: () => { if (!m.turned || s.turned) return false; s.turned = true; m.turned(); if (rand.chance(0.6)) cutLive(s); s.say("press", 4); },
     asks: () => { if ((m.widens ?? m.folds ?? m.turns) === undefined) return false; const to = m.widens ? 2 : m.folds ? rand.pick([3, 4, 5, 7].filter((x) => x !== m.inputs[1][1])) : -1, change = (c) => (c.rest ? c : c.wrap ? { ...c, of: change(c.of) } : { args: [c.args[0], to] }); s.put({ id: "lead", calls: s.get("lead").calls.map(change) }); s.say("press", 4); },
@@ -238,7 +259,7 @@ function written(rand, cards) {
   const press = (least, until) => { let done = 0; for (const x of rand.shuffle(["cut", "cut", "run", "guest", "tops", "stomp", "high", "body", "asks", "hears", "hears", "key", "nokick", "wub"])) { if (done >= Math.max(6, least) || (done >= least && s.time >= until)) break; if (moves[x]() !== false) done++; } };
   // ---- And what comes after ----
   const falls = (kind) => {
-    s.head.key = home; lifted = false;
+    s.head.key = home; s.head.says = null; if (mod) s.head.bpm = mod.lo; lifted = false;
     if (kind === "alone") { quietAll("lead"); s.heat = 0.4; setLead(m.gaps || rand.chance(0.5) ? lead.calls : half(lead.calls).map((c) => (c.rest ? c : { wrap: "slow", of: c }))); s.say("breathe", wide()); if (rand.chance(0.5)) { setPad(); s.say("join", span()); } }
     else if (kind === "voices") { quietAll(); s.heat = 0.42; setSecond(); setPad(); s.say("breathe", wide()); setLead(); s.say("join", span()); }
     else if (kind === "slow") { quietAll("lead", "pad"); s.heat = 0.42; s.head.bpm = Math.round(pace * rand.pick(0.62, 0.7, 0.75)); setLead(); setPad(); s.say("slow", 4); setSecond(); s.say("join", 4); s.head.bpm = pace; }
@@ -271,7 +292,7 @@ function written(rand, cards) {
   }
   // ---- How it is over ----
   const { ends } = cards;
-  s.head.key = home;
+  s.head.key = home; s.head.says = null; if (mod) s.head.bpm = mod.lo;
   if (ends === "home") { s.off("low", "stomp", "tops", "guest", "wub"); plain(null); s.heat = 0.56; s.say("tidy", 4); quietAll("lead"); s.heat = 0.38; setLead(lead.calls, ["  .filter(t => 0.9 - 0.55 * t)"]); s.say("last", 4); }
   else if (ends === "slow") { s.off("stomp", "tops", "guest"); plain(null); s.heat = 0.6; s.head.bpm = Math.round(pace * 0.8); s.say("slow", 2); s.head.bpm = Math.round(pace * 0.6); s.heat = 0.5; s.off("low"); s.say("tidy", 2); quietAll("lead"); s.heat = 0.36; s.head.bpm = Math.round(pace * 0.45); setLead(half(lead.calls)); s.say("last", 2); }
   else if (ends === "undone") { for (const [i, id] of ["stomp", "tops", "guest", "low", "second"].filter((id) => s.playing(id)).slice(-3).entries()) { s.get(id).is = "gone"; s.heat = [0.8, 0.62, 0.5][i]; s.say("undo", 2); } quietAll("lead"); s.brk.is = "gone"; for (const v of s.voices) if (v.is === "off") v.is = "gone"; s.heat = 0.36; s.say("last", 4); }
@@ -300,14 +321,13 @@ function proved(s) {
 function judged(s) {
   const { commits, time, seats } = s, none = unfit(s, { seats });
   if (none) return none;
-  const blows = commits.filter((c) => c.drop), first = commits.find((c, i) => i && c.drop) ?? blows[0], rows = first.text.split("\n").filter((r) => /^  \[.*\],?$/.test(r)), other = new Set(rows).size;
-  return { y: 0.62 * s.motif.y + 0.16 * Math.min(1, other / 3) + 0.12 * (1 - Math.abs(time - 150) / 120) + 0.1 * Math.min(1, new Set(commits.map((c) => c.what)).size / 14) };
+  return { y: 0.72 * s.motif.y + 0.16 * (1 - Math.abs(time - 150) / 120) + 0.12 * Math.min(1, new Set(commits.map((c) => c.what)).size / 14) };
 }
 
 export default endless({
   genre: "breakcore", write: written, judge: judged, prove: proved,
   packs: {
-    thread: THREADS, family: Object.keys(FAMILIES), lead: LEADS, second: SECONDS, pad: PADS, kit: KITS, mode: MODES, pace: [172, 188, 166, 200, 178, 194, 160, 184, 206, 174], metre: [4, 4, 4, 3, 4, 4, 4, 4, 5, 4, 4],
+    thread: THREADS, family: Object.keys(FAMILIES), sub: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], lead: LEADS, second: SECONDS, pad: PADS, kit: KITS, mode: MODES, pace: [172, 188, 166, 200, 178, 194, 160, 184, 206, 174], metre: [4, 4, 4, 3, 4, 4, 4, 4, 5, 4, 4],
     kind: ["open", "gaps", "figure", "open", "over", "folds", "open"], open: OPENS, rise: RISES, fall: FALLS, ends: ENDS, blows: [2, 3, 2, 3, 4, 2, 3, 2], span: SPANS,
   },
   counts: { lead: 4, family: 3, open: 2, mode: 1, kit: 1.5, second: 1.5, kind: 1, metre: 0.5, fall: 0.5, rise: 0.5, ends: 0.5, span: 1, pace: 0.5 },

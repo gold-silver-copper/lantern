@@ -35,7 +35,7 @@ function* spin() { for (let w = seed, last = 0;;) {
   const p = bit(v,i*2), q = bit(v,i*2+1), r = p & q
   yield tap(bin(df), { hat: r && roll(3), clap: r/2,
     bell: !p*q/4, rim: bit(df, i*2)*!r*.35 }) } }
-const scar = drums("tight").play(spin())
+const scar = drums("tight").play(spin()).level(-2)
 const amen = drums("break").ride(n => ~n & 1)
   .kick([0, 2, 10, 11, 16, 18, 26])
   .snare([4,12,20,30]).ghost([7,9,15,25]).record(138)
@@ -50,13 +50,15 @@ scar.stop()
   ? slice(j, { back: 1 }) : s.rim ? (i*3+b)&15 : j })
   .filter(0.45)`]] },
     { bars: 4, why: "a crease does not iron out", change: [["heat = 0.52", "heat = 0.54"], ["  .filter(0.45)", `  .filter(t => 0.4 + 0.35 * t)
-const bow = violin().play(function* () {
+const bow = violin().level(-1).play(function* () {
   for (;;) yield scar.at()?.clap && her.at()
     ? [her.at() + 2, 2] : [rest, 1/2] }())`]] },
     { bars: 2, why: "two creases touch", change: [["heat = 0.54", "heat = 0.44"], ["leap = 3", "leap = 2"], ["  .filter(t => 0.4 + 0.35 * t)", "  .filter(t => 0.35 + 0.55 * t).level(-4.5)"], ["? [her.at() + 2, 2] : [rest, 1/2] }())", "? [her.at() + 2, 2] : [rest, 1/2] }())\nbow.stop()"]] },
     { bars: 1, why: "stop the capstan", change: [["gate = 0xffff", "gate = 0x0000"], ["\n  .filter(t => 0.35 + 0.55 * t).level(-4.5)", ""], ["bow.stop()", "bow.stop(); amen.stop(); her.stop()\nscar.stop(); hush(3)"]] },
-    { bars: 8, drop: true, why: "let it run", change: [["heat = 0.44", "heat = 1"], ["leap = 2", "leap = 3"], ["gate = 0x0000", "gate = 0xffff"], ["bow.stop(); amen.stop(); her.stop()\nscar.stop(); hush(3)", `const nod = drums("studio").snare([4,12]).hat(n=>~n&1)
-const low = sub808().play(function* () { for (;;) {
+    { bars: 8, drop: true, why: "let it run", change: [["heat = 0.44", "heat = 1"], ["leap = 2", "leap = 3"], ["gate = 0x0000", "gate = 0xffff"], ["bow.stop(); amen.stop(); her.stop()\nscar.stop(); hush(3)", `const nod = drums("studio").snare([4,12])
+  .hat(n=>~n&1).level(-2.5)
+const low = sub808({ drive: 1.7, ring: 2.3 })
+  .play(function* () { for (;;) {
   const s = scar.at(), r = [1, 3, 4, 5][now.bar & 3]
   yield now.beat < 2 ? [hard(r), 2] : s?.clap||s?.rim
   ? [hard(r + 4 * !!s.clap), 1/2] : [rest, 1/2] } }())`]] },
@@ -85,14 +87,4 @@ const low = sub808().play(function* () { for (;;) {
   ],
 };
 
-export default {
-  ...WRONG, look: "breakcore",
-  master: { loud: 0.8, top: 0 },
-  house: {
-    drums: { level: -2.5, press: 0.4, room: -60 }, "drums gabber": { level: -8, press: 0, room: -60 },
-    "drums tight": { level: -7, press: 0.25, room: -60 }, "drums studio": { level: -5, press: 0.3, room: -60 },
-    sub808: { level: -4, drive: 1.7, ring: 2.3, duck: 0.4 },
-    harp: { level: -2.5, room: -11, echo: -16, duck: 0.15 },
-    violin: { level: -4, room: -7, echo: -14, duck: 0.15 },
-  },
-};
+export default WRONG;
