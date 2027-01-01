@@ -287,7 +287,7 @@ addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.class
 addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("over"); dropped(e.dataTransfer.files); });
 // Keep this take’s deck of cards, clock and places. Only the lead and its accompaniment change; what was typed is never regenerated.
 function revised({ genre, n, commits, story, mine }, data) {
-  const who = { ...data.who, places: mine.original.who.places };
+  const who = { ...data.take, places: mine.original.who.places };
   const heard = { ...mine.original.heard, somebody: data.heard.somebody };
   const next = { mine: { ...mine, data, who, how: data.how }, commits, story };
   if (mine.how === "net" || data.how !== "net" && data.heard.somebody === mine.data.heard.somebody) return next;

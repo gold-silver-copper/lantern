@@ -76,8 +76,8 @@ export class Yours {
           console.info(`SCNet ${data.report.path ?? "off"} ${data.report.seconds.toFixed(2)}s`, data.report.why ?? "");
         }
         if (!data.tape) { this.stop(); return; }
-        const { heard, who, tape, how } = data;
-        this.host.lend(song.id, tape); song.data = { heard, who, how, report: song.report }; song.at = performance.now();
+        const { heard, who, take, tape, how } = data;
+        this.host.lend(song.id, tape); song.data = { heard, who, take, how, report: song.report }; song.at = performance.now();
         if (how === "net") { this.stop(); this.changed(song); return; }
         for (let kept = this.all.filter((s) => s.data).sort((a, b) => b.at - a.at); kept.reduce((n, s) => n + s.data.heard.seconds, 0) > KEPT && kept.length > 1;) { const old = kept.pop(); old.data = null; this.host.forget(old.id); }
         this.now = song; this.shown(); this.heard(song);
