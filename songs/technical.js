@@ -9,8 +9,7 @@ import listen from "./technical/listen.js";
 import machines from "./technical/machines.js";
 import procession from "./technical/procession.js";
 import solve from "./technical/solve.js";
-import witch from "./technical/witch-house.js";
 import wrongBit from "./technical/wrong-bit.js";
 import { genre } from "../ghost/song.js";
 
-export default genre("technical", [knows, witch, interpreter, procession, wrongBit, clocks, listen, fractal, machines, solve, bits]);
+export default genre("technical", [knows, interpreter, procession, wrongBit, clocks, listen, fractal, machines, solve, bits]);

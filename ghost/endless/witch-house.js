@@ -346,7 +346,6 @@ const round = tune.map((d, i) => [d, time[i]])
 const all = Array(count).fill(round).flat()
 function* ask() {
   for (;;) for (const [d, b] of round) {
-  const clock = ["drift", "catch", "swing"].includes(relation);
     const age = ${right}.since()
     const same = ${right}.at() === d
     const n = age && same ? rest : d
@@ -402,6 +401,7 @@ function write(rand, cards, words) {
   for (const word of "sink show now time tune note ask reply retry ahead wait turn ago row last quiet j age d old gift mine long wear".split(" ")) s.names.add(word);
   const band = { lead: s.name("lead"), second: s.name("voice"), wall: s.name("pad"), low: s.name("low"), beat: s.name("drums"), hats: s.name("extra") };
   const bars = cuts(rand, cards, bpm), sorting = ["left", "right", "inside"].includes(relation);
+  const clock = ["drift", "catch", "swing"].includes(relation);
   const pair = clock ? canon(s, roots, band.second, bars) : sorting ? ropes(s, roots, band.lead, bars) : duet(s, roots, band.lead, band.second);
   if (sorting) s.head.echo = null;
   const bright = ["musicbox", "harpsichord", "glockenspiel"].includes(cards.lead[0]) || cards.lead[1] === '"glass"';
@@ -420,7 +420,7 @@ function write(rand, cards, words) {
     `  .filter(t => 0.5 + 0.35 * Math.sin(${turns} * t))`,
     `  .pan(t => 0.6 * Math.sin(${turns} * t))`,
     `  .room(t => -11 + 5 * Math.cos(${turns} * t))`,
-    `  .echo(t => -19 + 9 * t ** ${swell})`);
+    `  .room(t => -19 + 9 * t ** ${swell})`);
   const acts = Object.keys(plain);
   for (const [k, what] of acts.entries()) {
     const quiet = k === 12 || k === 4 && two, naked = k === expose && !(two && k === 5) || k === 8 || k === 19 && ends !== "hit";
