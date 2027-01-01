@@ -210,43 +210,36 @@ const TEMPERS = {
   raw: { pace: [196, 214], lasts: [94, 118], commits: [12, 22], seconds: [84, 128] }, cold: { pace: [168, 202], lasts: [134, 164], commits: [14, 28], seconds: [112, 190] }, vast: { pace: [136, 164], lasts: [178, 212], commits: [10, 19], seconds: [150, 236] },
   sunk: { pace: [64, 86], lasts: [160, 205], commits: [10, 20], seconds: [140, 236] }, dance: { pace: [136, 166], lasts: [132, 164], commits: [14, 27], seconds: [110, 190] }, mass: { pace: [182, 206], lasts: [132, 168], commits: [15, 28], seconds: [112, 192] },
 };
-/** How each of them may go: scenes, and how much of the time each has. Those without a number have their own length. */
-const PLANS = {
-  raw: [
-    "blow 1, throat 1, sting 1, climb 1, riff 1, chords 1, stop, one 1, knock, hole, blow 1, feet 1, crawl 1, throat 1, sting 1, climb 1, typed",
-    "one 0.8, blow 1, riff 1, throat 1, feet 1, sting 1, crawl 1.2, climb 1, stop, low 1, knock, hole, blow 1.2, chords 1, throat 1, faster 1, dead",
-    "drums 0.7, low 0.8, hole, blow 1, throat 1, sting 1, chords 1, crawl 1, crack, hole, blow 1, feet 1, climb 1, riff 1, throat 1, dead",
-    "blow 1, riff 1, feet 1, throat 1, crawl 1.3, stop, one 0.8, hole, blow 1, sting 1, climb 1, chords 1, faster 1, throat 1, typed",
-  ],
-  cold: [
-    "one 1, blow 1.2, throat 1, climb 1, chords 1, feet 1, cold 1, voice 1, crack, hole, blow 1, against 1, guest 1, climb 1, crawl 1, home 1",
-    "cold 1, one 0.7, hole, blow 1.2, riff 1, throat 1, against 1, reverts, cold 1, guest 0.8, knock, hole, blow 1.2, chords 1, climb 1, throat 0.8, undone",
-    "one 1, join 0.8, verse 1, hole, blow 1, climb 1, throat 1, crawl 1.2, cold 1, voice 0.9, hole, blow 1, guest 1, feet 1, climb 1, walks 1",
-    "blow 1, throat 1, riff 1, climb 1, reverts, cold 1, voice 1, crack, hole, blow 1, against 1, chords 1, guest 1, feet 1, crawl 1, home 1",
-    "weather 1.3, verse 1, throat 1, stop, cold 1, guest 0.8, gears, hole, blow 1.2, climb 1, against 1, feet 1, chords 1, undone",
-  ],
-  vast: [
-    "one 1, join 0.8, join 0.8, verse 1, guest 1.2, throat 0.9, chords 1, dip 1, voice 1, curve, blow 1.4, guest 1, climb 1, crawl 1, walks 1",
-    "weather 1.6, guest 1.2, against 1, dip 1, curve, blow 1.4, throat 1, chords 1, climb 1, feet 1, crawl 1, walks 1",
-    "cold 1, join 0.9, verse 1.2, guest 1.2, feet 1, dip 1.2, curve, blow 1.4, climb 1, throat 1, guest 1, sinks 1, walks 1",
-    "drums 0.8, join 0.8, join 0.8, verse 1, chords 1, throat 1, dip 1, voice 0.9, curve, blow 1.5, guest 1.2, climb 1, crawl 1, home 1",
-  ],
-  sunk: [
-    "cold 1, join 1, verse 1.2, throat 1, chords 1, cold 1, voice 1, crack, hole, blow 1.2, guest 1, feet 1, crawl 1, goes 1, home 0.8",
-    "one 1, join 0.8, verse 1.1, guest 1, throat 1, stop, voice 1, cold 0.9, knock, hole, blow 1.2, feet 1, throat 1, sinks 0.9, goes 1",
-    "drone 1, cold 1, join 0.9, verse 1.2, against 1, dip 0.9, voice 1, crack, hole, blow 1.3, throat 1, guest 1, crawl 1, goes 1",
-  ],
-  dance: [
-    "cold 1, guest 1, claps 0.9, hole, blow 1, guest 1, throat 1, faster 1, chords 1, cold 1, voice 0.9, knock, hole, blow 1, faster 1, feet 1, faster 1, guest 1, home 0.7",
-    "one 0.8, claps 0.8, blow 1, climb 1, feet 1, faster 1, crawl 1, cold 1, guest 0.9, crack, hole, blow 1.1, against 1, faster 1, throat 1, climb 1, faster 1, dead",
-    "cold 1, voice 1, hole, blow 1.1, feet 1, against 1, guest 1, faster 1, reverts, cold 1, knock, hole, blow 1, faster 1, climb 1, chords 1, sinks 1, home 0.8",
-  ],
-  mass: [
-    "bell 1, guest 0.7, hole, false 1, voice 0.8, hole, blow 1, throat 1, climb 1, feet 1, cold 1, voice 0.9, hole, blow 1.1, guest 1, against 1, crawl 1, toll 0.7",
-    "bell 1, join 0.7, gears, hole, false 0.9, knock, hole, blow 1, guest 1, chords 1, throat 1, crawl 1, voice 1, crack, hole, blow 1.1, climb 1, feet 1, toll 0.8",
-    "drone 1, voice 0.9, hole, blow 1, guest 1, throat 1, reverts, false 1, cold 0.8, hole, blow 1.1, against 1, climb 1, guest 1, crawl 1, toll 0.7",
-  ],
+const listed = (text) => text.split(" | ").map((row) => row.split(" "));
+/** How each of them may begin, to its first blow or to where the band is together; what it may do at full height; how often it falls, and how many things happen between; and how it may be over. */
+const WAYS_ON = {
+  raw: { opens: listed("blow | one blow | drums low hole blow | low hole blow | drums one hole blow | one low hole blow | cold hole blow"), high: listed("throat sting climb riff chords feet crawl faster")[0], falls: [1, 1, 2], first: [3, 6], then: [2, 5], ends: ["typed", "dead", "walks", "dead", "undone"] },
+  cold: { opens: listed("one blow | cold one hole blow | one join hole blow | blow | weather verse | cold guest hole blow | drums join join verse | cold join verse | voice one hole blow"), high: listed("throat climb riff chords feet against guest crawl")[0], falls: [1, 1, 2], first: [2, 5], then: [2, 5], ends: ["home", "walks", "undone", "goes", "dead", "toll"] },
+  vast: { opens: listed("one join join verse | weather guest | cold join verse | drums join join verse | drone one join verse | cold voice one join verse | weather against"), high: listed("throat climb riff chords feet against guest sinks")[0], falls: [1], first: [1, 4], then: [2, 5], ends: ["walks", "home", "goes", "walks", "dead"] },
+  sunk: { opens: listed("cold join verse | one join verse | drone cold join verse | bell one verse | drums join verse | one verse | drone voice verse"), high: listed("throat chords feet against guest crawl climb")[0], falls: [1], first: [1, 3], then: [2, 4], ends: ["goes", "home", "toll", "undone", "walks"] },
+  dance: { opens: listed("cold guest claps hole blow | one claps blow | cold voice hole blow | blow | drums one hole blow | cold one claps hole blow | bell claps hole blow"), high: listed("throat climb chords feet against guest crawl riff")[0], falls: [1, 1, 2], first: [2, 4], then: [2, 4], ends: ["home", "dead", "undone", "goes", "walks"] },
+  mass: { opens: listed("bell guest hole false | bell join gears hole false | drone voice hole blow | bell voice hole blow | bell one hole blow | voice bell hole false | drone one hole blow"), high: listed("throat climb chords feet against guest crawl riff")[0], falls: [1, 1, 2], first: [2, 4], then: [2, 4], ends: ["toll", "toll", "goes", "walks", "dead"] },
 };
+/** The ways down from there, all of them to something soft; and the ways back up. */
+const DOWNS = { raw: listed("stop one | one | stop low | low | dip | reverts one | stop cold"), all: listed("cold | cold voice | stop voice | stop one | reverts cold | cold guest | dip voice | voice | stop cold voice | dip") }, BACKS = listed("hole | knock hole | crack hole | gears hole | hole");
+/** What lasts as long as it lasts; all else has a share of the time. */
+const OWN = new Set(["stop", "knock", "hole", "crack", "gears", "reverts", "curve", "undone", "dead", "typed"]);
+/** The scenes of one song, `[name, share]`. */
+function planned(rand, cards) {
+  const { temper } = cards, { opens, high, falls, first, then, ends } = WAYS_ON[temper], raw = temper === "raw", plan = [...opens[cards.first % opens.length]], downs = rand.shuffle(DOWNS[raw ? "raw" : "all"]), backs = rand.shuffle(BACKS);
+  let deck = [];
+  const highs = (from, to) => Array.from({ length: rand.int(from, to) }, (_, i) => { if (!deck.length) deck = rand.shuffle(high); return temper === "dance" && i % 2 ? ["faster", deck.pop()] : [deck.pop()]; }).flat();
+  // (A false blow is believed for a moment; then somebody is alone, and then it is true.)
+  const truth = () => [rand.pick("voice", "cold", "knock"), "hole", "blow"];
+  if (plan.at(-1) === "false") plan.push(...truth());
+  const many = rand.pick(falls);
+  for (let k = 0; k < many; k++) {
+    plan.push(...highs(first[0], Math.max(first[0], first[1] + 1 - many)), ...downs.pop());
+    if (temper === "mass" && !plan.includes("false")) plan.push("hole", "false", ...truth()); else plan.push(...(temper === "vast" && rand.chance(0.7) ? ["curve"] : backs.pop()), "blow");
+  }
+  plan.push(...highs(then[0], Math.max(then[0], then[1] + 1 - many)), ends[cards.over % ends.length]);
+  return plan.map((name) => (OWN.has(name) ? [name] : [name, rand.pick(0.6, 0.8, 1, 1, 1.5)]));
+}
 
 /** One whole song, as long as its temper plays. */
 function written(rand, cards, words) {
@@ -310,7 +303,7 @@ function written(rand, cards, words) {
   if (!cries) return Object.assign(s, { none: "nobody can scream that" });
 
   // ---- How long ----
-  const plan = rand.pick(PLANS[cards.temper]).split(", ").map((x) => x.split(" ")).filter(([name]) => !(raw && ["guest", "voice", "against"].includes(name))), lasts = rand.between(...temper.lasts), beat = 60 / pace, weight = plan.reduce((x, [, w]) => x + Number(w ?? 0), 0), fixed = plan.filter(([, w]) => !w).length * 3.2;
+  const plan = planned(rand.fork("plan"), cards), lasts = rand.between(...temper.lasts), beat = 60 / pace, weight = plan.reduce((x, [, w]) => x + Number(w ?? 0), 0), fixed = plan.filter(([, w]) => !w).length * 3.2;
   /** So many bars for a scene that has this much of the time: a length one can count. */
   const bars = (w) => { const want = ((lasts - fixed) * Number(w)) / weight / (M * beat), all = M === 3 ? [4, 8, 12, 16] : sunk ? [2, 4, 8] : [2, 4, 8, 12, 16]; return all.reduce((a, b) => (Math.abs(Math.log(b / want)) < Math.abs(Math.log(a / want)) ? b : a)); };
 
@@ -388,7 +381,6 @@ function written(rand, cards, words) {
     typed: () => { s.heat = 1; full(fast(), cymbal()); s.say("faster", 4); s.typing(s.playing("left") ? "left" : "wall", 3); },
   };
   const higher = (c, by) => (c.wrap ? { ...c, of: higher(c.of, by) } : { ...c, args: [c.args[0] + by, ...c.args.slice(1)] }), homeward = (c) => (c.wrap ? { ...c, of: homeward(c.of) } : song.homes ? { ...c, args: [1] } : c);
-  if (plan[0][0] === "guest") plan.shift();
   for (const [name, w] of plan) { if (!scenes[name]) throw new Error(`no scene is called ${name}`); scenes[name](w ? bars(w) : 0); }
   s.stays(["cold", "blow", "riff", "guest", "climb", "alone", "open"], temper.seconds[0] + 6, 8);
   return Object.assign(s, { temper, seats: [left, ...(s.voices.some((v) => v.id === "guest") ? [guest] : []), ...(s.voices.some((v) => v.id === "voice") ? [alone] : [])], tuneful: (main.y + song.y) / 2, rough: second.bad });
@@ -399,7 +391,7 @@ function judged(s) {
   if (s.none) return { y: null, why: s.none };
   const none = unfit(s, { seats: s.seats, commits: s.temper.commits, seconds: s.temper.seconds, over: 4.5, aside: ["hole", "false"] });
   if (none) return none;
-  return { y: 0.66 * s.tuneful + 0.14 * (1 - Math.min(1, 4 * s.rough)) + 0.2 * Math.min(1, new Set(s.commits.map((c) => c.what)).size / 11) };
+  return { y: 0.74 * s.tuneful + 0.16 * (1 - Math.min(1, 4 * s.rough)) + 0.1 * Math.min(1, new Set(s.commits.map((c) => c.what)).size / 9) };
 }
 
 export default endless({
@@ -407,11 +399,13 @@ export default endless({
   packs: {
     thread: THREADS, temper: ["raw", "cold", "vast", "dance", "cold", "mass", "sunk", "raw", "cold", "vast", "dance", "sunk", "mass"], left: LEFTS, guest: GUESTS, cold: COLDS, pad: PADS, alone: ALONE, throat: THROATS, kit: KITS,
     mode: ["minor", "harmonic", "dorian", "minor", "phrygian", "major", "minor", "harmonic", "dorian"], kind: ["tune", "gauge", "tune", "step", "tune"],
+    // (Which of its temper's ways to begin, and to be over.)
+    first: Array.from({ length: 63 }, (_, i) => i), over: Array.from({ length: 30 }, (_, i) => i),
     // (Two cells together are a tune's own: they come again when all the others have.)
     pair: Array.from({ length: 75 }, (_, i) => [(i * 4) % 15, (i * 8 + Math.floor(i / 21)) % 21]),
   },
   counts: { temper: 4, left: 2, guest: 1.5, kit: 1, mode: 1, kind: 2, cold: 0.5, throat: 0.5, pad: 0.5 },
   // (What a song fails by is mostly somebody who cannot play its tune, and then its tune.)
-  redraw: [[8, ["guest", "alone"]], [16, ["pair", "kind", "mode"]], [40, ["left", "throat"]]],
+  redraw: [[8, ["guest", "alone", "first", "over"]], [16, ["pair", "kind", "mode"]], [40, ["left", "throat"]]],
 });
 
