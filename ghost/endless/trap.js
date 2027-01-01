@@ -145,13 +145,13 @@ function goesTo(r, from, to) {
 
 /** Each: how he is asked for, his octave, from where to where he is good (midi), how he is meant; and how loud he stands, what else he is told, and a row behind him. */
 const LIGHT = [
-  ["bell", '"glass"', 5, 60, 98, "", { level: -3 }], ["musicbox", "", 5, 67, 101, "", { level: -2 }], ["lead", "", 5, 60, 92, "", { level: -5, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 55, 88, "", { level: -6 }], ["pluck", "", 5, 60, 98, "", { level: -3 }],
-  ["harp", "", 5, 60, 98, "", { level: 3, row: "  .bright(0.8)" }], ["kanun", "", 5, 64, 94, "", { level: 3, row: "  .bright(0.9)" }], ["koto", "", 5, 60, 90, "", { level: 1, row: "  .bright(0.7)" }], ["harpsichord", "", 5, 57, 86, "", { level: -4 }], ["glockenspiel", "", 5, 72, 101, "", { level: -6 }], ["steelpan", "", 5, 62, 91, "", { level: -4 }], ["clavinet", "", 5, 55, 86, "", { level: -4 }],
+  ["bell", '"glass"', 5, 60, 98, "", { level: -2 }], ["musicbox", "", 5, 67, 101, "", { level: 2 }], ["lead", "", 5, 60, 92, "", { level: -1.5, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 55, 88, "", { level: -2.5 }], ["pluck", "", 5, 60, 98, "", { level: 1.5 }],
+  ["harp", "", 5, 60, 98, "", { level: 7, row: "  .bright(1)" }], ["kanun", "", 5, 64, 94, "", { level: 7, row: "  .bright(0.9)" }], ["koto", "", 5, 60, 90, "", { level: 5, row: "  .bright(0.9)" }], ["harpsichord", "", 5, 57, 86, "", { level: -1 }], ["glockenspiel", "", 5, 72, 101, "", { level: -1.5 }], ["clavinet", "", 5, 55, 86, "", { level: -0.5 }],
 ].map((x) => Object.assign(x, { light: true }));
 const SHADE = [
   ["bell", '"dark"', 4, 50, 91, "", { level: -2 }], ["epiano", "", 4, 48, 90, "", { level: -2 }], ["flute", "", 4, 60, 90, "", { level: -5 }], ["marimba", "", 4, 45, 88, "", { level: -2 }], ["oud", "", 3, 43, 76, "", { level: -1, row: "  .bright(0.5)" }], ["nylon", "", 4, 45, 84, "", { level: -2 }],
   ["trombone", "", 3, 43, 74, "", { level: -3 }], ["trumpet", "", 4, 56, 84, "shines", { level: -6 }], ["violin", "", 4, 57, 90, "sings", { level: -5 }], ["kora", "", 4, 48, 88, "", { level: -2 }], ["voice", '"oo"', 4, 52, 81, "sings", { level: -6 }], ["voice", '"ah"', 4, 52, 81, "sings", { level: -7 }], ["erhu", "", 4, 62, 90, "sings", { level: -6 }],
-  ["piano", "", 4, 50, 92, "", { level: -3 }], ["vibraphone", "", 4, 53, 89, "", { level: -3 }], ["clarinet", "", 4, 52, 88, "sings", { level: -5 }], ["accordion", "", 4, 52, 88, "sings", { level: -8 }], ["shakuhachi", "", 4, 55, 84, "sings", { level: -5 }], ["sitar", "", 3, 48, 79, "", { level: -3 }],
+  ["piano", "", 4, 50, 92, "", { level: -3 }], ["vibraphone", "", 4, 53, 89, "", { level: -3 }], ["clarinet", "", 4, 52, 88, "sings", { level: -5 }], ["accordion", "", 4, 52, 88, "sings", { level: -8 }], ["shakuhachi", "", 4, 55, 84, "sings", { level: -5 }], ["sitar", "", 3, 48, 79, "", { level: -3 }], ["steelpan", "", 4, 60, 88, "", { level: -5 }],
 ];
 /** Who says the hook slowly when nobody strikes. */
 const SLOW = [["voice", '"oo"', 4, 50, 81, "aches", { level: -6 }], ["voice", '"ah"', 4, 50, 81, "aches", { level: -7 }], ["voice", '"eh"', 4, 52, 81, "sings", { level: -7 }], ["violin", "", 4, 57, 90, "aches", { level: -6 }], ["strings", '"cello"', 3, 40, 72, "aches", { level: -7 }], ["ney", "", 4, 57, 88, "sings", { level: -6 }], ["flute", "", 4, 60, 90, "aches", { level: -6 }], ["trumpet", "", 4, 56, 84, "aches", { level: -7, more: 'mute: "harmon"' }], ["horn", "", 3, 45, 74, "sings", { level: -5 }], ["clarinet", "", 4, 52, 86, "aches", { level: -5 }], ["shakuhachi", "", 4, 55, 84, "aches", { level: -5 }], ["erhu", "", 4, 62, 90, "aches", { level: -6 }]];
@@ -228,7 +228,8 @@ class Trap extends Held {
 /** One candidate: a whole song, as long as it means to be. */
 function write(rand, cards, words) {
   const s = new Trap(rand, cards, words), { form } = cards, [mode, ways] = cards.mode, few = form === "few", counts = form === "count", draws = rand.fork("curves");
-  const tone = rand.int(0, 11), other = form === "rooms" ? rand.pick(3, 5, 2, 1) : counts || rand.chance(0.6) ? 0 : rand.pick(1, 2, 2, 3);
+  // (A bass that is held wants a key that lies low for it.)
+  const tone = few ? rand.pick(4, 5, 6, 7, 8, 9, 10, 4, 5, 6) : rand.int(0, 11), other = form === "rooms" ? rand.pick(3, 5, 2, 1) : counts || rand.chance(0.6) ? 0 : rand.pick(1, 2, 2, 3);
   s.head = { bpm: (form === "slow" ? rand.pick(SLOWER) : cards.pace) + rand.int(-3, 3), key: `${TONES[tone]} ${mode}`, meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 2 / 3, 1), dec(rand.int(32, 48) / 100)] };
   s.keys = [s.head.key, ...(other ? [`${TONES[(tone + other) % 12]} ${mode}`] : [])]; s.way = rand.pick(ways); if (few) s.peak = [-13.5, -8.5];
   for (const x of ["tick", ...WAYS_OF_808.map(([, name]) => name), "stay", "sink", "yell", "it"]) s.names.add(x);
@@ -242,7 +243,7 @@ function write(rand, cards, words) {
   const ask = h.calls, lead = sits(s, cards.lead, ask), dark = !cards.lead.light, light = dark ? sits(s, cards.light, ask) : null, slow = sits(s, cards.slow, ask.slice(0, 2).map((c) => ({ wrap: "slow", of: c })));
   const names = { lead: s.name("lead"), light: dark ? s.name("lead") : null, slow: s.name("voice"), pad: s.name("voice"), low: s.name("low"), beat: s.name("drums"), tin: s.name("drums") };
   const sing = (calls = lead.calls, more = []) => s.put({ id: "lead", name: names.lead, ...lead, calls: calls.map(W), tail: [...lead.tail, ...more], loud: 0.15 }), half = () => lead.calls.slice(0, 2), word = () => lead.calls.slice(0, 1).concat({ rest: 4 });
-  const shine = (calls = light.calls) => s.put({ id: "light", name: names.light, ...light, calls: calls.map(W), loud: 0.08 });
+  const shine = (calls = light.calls) => s.put({ id: "light", name: names.light, ...light, calls: calls.map(W), loud: 0.12 });
   const slowly = (calls = slow.calls) => s.put({ id: "slow", name: names.slow, ...slow, calls: calls.map(W), loud: 0.1 });
   const breathes = draws.pick("", "", `\n  .filter(${wave(draws, 0.3, 0.9)})`, `\n  .filter(${goesTo(draws, 0.3, 0.8)})`, `\n  .pan(${wave(draws, -0.6, 0.6)})`);
   const pad = () => s.put({ id: "pad", name: names.pad, make: cards.pad[0], way: true, needs: counts ? ["sink"] : [], rows: () => (counts ? "  .play(sink(way.map(at => chord(at))))" : "  .play(way.map(at => chord(at)))") + breathes, loud: 0.1 });
@@ -250,9 +251,12 @@ function write(rand, cards, words) {
   const comes = draws.pick([], [], [`  .filter(${goesTo(draws, 0.5, 1)})`], [`  .filter(${wave(draws, 0.4, 0.9)})`], [`  .pan(${wave(draws, -0.7, 0.7)})`]), leaves = draws.pick([], [`  .filter(${goesTo(draws, 0.9, 0.3)})`], [`  .filter(${goesTo(draws, 0.9, 0.3)})`], [`  .filter(${wave(draws, 0.3, 0.8)})`], [`  .pan(${wave(draws, -0.8, 0.8)})`]);
   // ---- The 808 ----
   const roots = counts ? grounded(s.way.map((r) => r - 3), s.keys).map((r) => r + 3) : grounded(s.way, s.keys), one = weighed(rand, WAYS_OF_808.map((x) => [x[0], x])), two = rand.pick(WAYS_OF_808.filter((x) => x !== one)), styles = [bass(rand, few ? STILL : one), bass(rand, two)];
-  // (Who is struck often rings short; and who lies high is heard as louder than he is.)
-  const often = styles[0].hits.length > 1, make = `sub808({ ${counts || often ? `level: ${dec(-4.5 - (counts ? 0.9 : 0) - (often ? 0.4 : 0))}, ` : ""}drive: ${dec(rand.int(18, often ? 28 : 34) / 10)}, ring: ${dec((often ? rand.int(13, 18) : rand.int(16, 24)) / 10)} })`, lows = (x) => x.get("low").calls.flatMap((c) => x.given(c)).map(([d]) => d).filter((d) => d !== null);
-  const goes = (style, leap) => roots.map((r) => ({ m: style, args: leap === undefined || !style.far ? [r] : [r, leap] })), low = (calls) => { s.put({ id: "low", name: names.low, octave: 1, make, place: "after", calls: calls.map(W), lows, loud: few ? 0.9 : 0.8, tail: [] }); s.turn = calls; };
+  // (Who is struck often rings short. How loud he is goes by his line: one that is held has no hole in it, and over 52 Hz each step is heard as louder than the one under it.)
+  const often = styles[0].hits.length > 1, knobs = `drive: ${dec(rand.int(18, often ? 28 : 34) / 10)}, ring: ${dec((often ? rand.int(13, 18) : rand.int(16, 22)) / 10)}`, level = (calls) => {
+    const [all, beats] = calls.flatMap((c) => s.given(c)).reduce(([y, n], [d, b]) => (d === null ? [y, n] : [y + s.deep(d) * b, n + b]), [0, 0]), strikes = calls.find((c) => c.m?.hits)?.m.hits.length ?? 1;
+    return -4.8 - Math.max(0, all / beats - 32) * (strikes > 1 ? 0.22 : few ? 0.75 : 0.35) - (strikes > 2 ? 0.4 : 0);
+  }, lows = (x) => x.get("low").calls.flatMap((c) => x.given(c)).map(([d]) => d).filter((d) => d !== null);
+  const goes = (style, leap) => roots.map((r) => ({ m: style, args: leap === undefined || !style.far ? [r] : [r, leap] })), low = (calls) => { s.put({ id: "low", name: names.low, octave: 1, make: `sub808({ level: ${Math.round(10 * level(calls)) / 10}, ${knobs} })`, place: "after", calls: calls.map(W), lows, loud: few ? 0.9 : 0.8, tail: [] }); s.turn = calls; };
   const extra = few ? [] : rand.pick(KICKS);
   /** The kick stands where the 808 is struck, and once or twice beside it; in a song of a number the second one goes by that. */
   const feet = (more = []) => {
@@ -354,7 +358,7 @@ function write(rand, cards, words) {
     hole,
     count: (bars) => { const to = s.numbers[named] - 1; if (to < base - 3) return; whole(); s.numbers[named] = to; s.heat = Math.max(0.42, s.heat - 0.18); if (s.heat < 0.6) { s.off("light", "yell"); if (s.playing("beat")) beat({ ...s.blowing, kick: null, open: false }); } s.say("count", bars); },
     back: () => { s.numbers[named] = base + rand.pick(1, 2); s.say("count", 4); s.numbers[named] = base; s.say("again", 4); },
-    duo: (bars) => { const fresh = s.commits.at(-1).what === "hole"; s.heat = 0.9; sing(); low(goes(styles[0])); if (used.has("duo")) { beat(s.blowing); if (dark) shine(); } used.add("duo"); s.say(fresh ? "blow" : "join", bars, { drop: fresh || s.commits.length === 1 }); },
+    duo: (bars) => { const fresh = s.commits.at(-1).what === "hole"; s.heat = 0.9; sing(); low(goes(styles[0])); if (dark) shine(); if (used.has("duo")) beat(s.blowing); used.add("duo"); s.say(fresh ? "blow" : "join", bars, { drop: fresh || s.commits.length === 1 }); },
     under: (bars) => {
       if (!held) {
         const at = s.deep(1) >= 28 ? 1 : 2, [kind, into] = rand.pick(["water", "growl"], ["deep", "tear"], ["hollow", "growl"], ["yoi", "grind"]), k = rand.pick(5, 7, 9);
