@@ -91,7 +91,7 @@ function setBass(s, style) {
   if (!was) {
     s.roots = grounded(way, s.keys);
     const makes = [`reese({ open: ${rand.int(30, 48)}0, sub: 1, level: -5 })`, `sub808({ drive: ${rand.pick(1.7, 2, 2.4)}, ring: ${rand.pick(1.6, 2.4, 3)} })`, `reese({ open: ${rand.int(50, 70)}0, drive: 3, sub: 1, level: -6 })`], make = rand.pick(makes);
-    s.put({ id: "low", name: s.name("low"), octave: 1, make: make.replace(" })", ", octave: 1 })"), place: "after", loud: 0.8, way: true });
+    s.put({ id: "low", name: s.name("low"), octave: 1, make, place: "after", loud: 0.8, way: true });
   }
   const own = s.get("low"), comes = own.is !== "on" || own.style !== style;
   // (Who has ears begins with her, or he would be at another chord.)
