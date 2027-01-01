@@ -82,7 +82,7 @@ export function pact(rand, kind, { her, many, snares, name, pace }) {
   const others = spec.others?.(more) ?? [];
   let at = 0;
   return {
-    kind, letter, others, more, get value() { return order[at]; },
+    kind, letter, others, more, check: spec.check ? () => spec.check(more) : null, get value() { return order[at]; },
     turn() { if (order.length < 2) return false; at = (at + 1) % order.length; return true; },
     cut: { uses: [], lives: () => `const ${letter} = ${order[at]}\n${spec.code({ her, many, snare, letter, cuts, row, ...more })}`, code: () => `${cuts}()` },
   };

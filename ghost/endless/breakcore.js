@@ -43,7 +43,7 @@ class Broken extends Held {
   middle() {
     const { brk } = this;
     if (!brk || brk.is === "gone") return [];
-    if (brk.cut.lives) return [recorded(brk.b, brk.name), `${brk.cut.lives()}\n${brk.name}.play(${brk.cut.code()})${brk.filter ? `.filter(${brk.filter})` : ""}`];
+    if (brk.cut.lives) return [`${recorded(brk.b, brk.name)}\n${brk.cut.lives()}\n${brk.name}.play(${brk.cut.code()})${brk.filter ? `.filter(${brk.filter})` : ""}`];
     return [recorded(brk.b, brk.name), [...brk.cut.uses.map((k) => KNIVES[k].code(brk.names[k])), `${brk.name}.play(\n${brk.cut.code(brk.names)}\n)${brk.filter ? `.filter(${brk.filter})` : ""}`].join("\n")];
   }
   stops() { const more = this.brk?.is === "off" && this.brk.cut.lives ? (this.pact?.others ?? []).map((n) => `${n}.stop()`) : []; return [...super.stops(), ...(this.brk?.is === "off" ? [`${this.brk.name}.stop()`, ...more] : [])]; }
@@ -58,7 +58,7 @@ class Broken extends Held {
       () => { if (brk?.is !== "on" || !(brk.bars?.length > 2)) return false; brk.bars = [brk.bars[0], brk.bars.at(-1)]; brk.cut = rowed(brk.bars); return true; }, one("stomp"), one("second"),
     ];
   }
-  power() { const { brk } = this, e = super.power(); return brk?.is === "on" ? e + 0.8 * (Number(brk.filter) ? Math.min(1, Number(brk.filter) / 0.5) : 1) : e; }
+  power() { const { brk } = this, e = super.power(), odd = brk?.is === "on" && brk.cut.lives && this.pact?.kind === "odd" ? 0.25 : 0; return brk?.is === "on" ? e + odd + 0.8 * (Number(brk.filter) ? Math.min(1, Number(brk.filter) / 0.5) : 1) : e; }
 }
 
 // ---- What he can do to it ----
@@ -216,7 +216,7 @@ function written(rand, cards) {
     cutLive(s, blows > 1); for (const id of ["lead", "low"]) { const v = s.get(id); if (v && (id === "lead" || v.style.lives)) v.fresh = true; }
     setBass(s, blows > 2 && rand.chance(0.5) ? s.styles[1] : s.get("low")?.style ?? s.styles[0]);
     setLead(blows > 1 && two && rand.chance(0.5) ? octaves(lead.calls) : lead.calls);
-    if ((blows > 1 || rand.chance(0.4)) && s.room(4)) setSecond();
+    if ((blows > 1 || rand.chance(0.4)) && s.room(5)) setSecond();
     // (Where the pieces of the break lie about somebody has to hold still.)
     if (s.pact.kind !== "odd" && (s.pact.kind === "order" || ((rand.chance(0.3 + 0.2 * blows) || s.get("stomp")) && s.room(3)))) stomp();
     if (blows > 1) for (const id of ["tops", "guest"]) if (rand.chance(0.5)) s.on(id);
@@ -307,14 +307,13 @@ function written(rand, cards) {
 
 /** What comes of the two of them, played out: nothing, if it is good. He who cuts must not stand still in a blow, nor do as he likes there for the whole of it. */
 function proved(s) {
-  const tape = lived(s.commits)[s.brk.name] ?? [], { metre: meter } = s.cards;
-  let bar = 0;
-  for (const c of s.commits) {
-    const to = bar + c.bars;
-    if (c.drop && c.bars >= 4) { const all = barsOf(tape, { from: bar, to, meter }), unlike = new Set(all).size; if (unlike < Math.min(3, c.bars / 2)) return "a tape that stands still"; }
-    bar = to;
-  }
-  return "";
+  if (s.pact.check && !s.pact.check()) return "a dead or noisy machine";
+  const at = s.commits.findIndex((c) => c.drop && c.bars >= 4);
+  if (at < 0) return "";
+  const cut = s.commits.slice(0, at + 1), tape = lived(cut)[s.brk.name] ?? [], { metre: meter } = s.cards;
+  const bar = cut.slice(0, -1).reduce((n, c) => n + c.bars, 0), c = cut[at];
+  const all = barsOf(tape, { from: bar, to: bar + c.bars, meter }), unlike = new Set(all).size;
+  return unlike < Math.min(3, c.bars / 2) ? "a tape that stands still" : "";
 }
 
 /** How good it is, as far as that can be told by who has not heard it: its tune above all, and how much there is to its first blow. */

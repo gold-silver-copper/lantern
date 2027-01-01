@@ -1,4 +1,4 @@
-// Breaks inside breaks by recursion, down to a pitched drill tone, and L-system words growing across bar lines, crossed with a living tape that reads the recursive tree and her notes.
+// Breaks inside breaks by recursion, down to a pitched drill tone, and L-system words growing across bar lines, crossed with a living tape that caches the recursive tree per depth/age.
 import { num, wrapped } from "./deal.js";
 
 const PLANS = [
@@ -19,7 +19,7 @@ const WORDS = [
 ];
 
 export const NESTED = {
-  // One recursive bar plan drives a drill hat (collapsing to a tone at depth 4), a glass chime, and the living tape cuts.
+  // One recursive bar plan drives a drill hat (collapsing to a tone at depth 4), a glass chime, and the living tape cuts (caching per-eighth density per depth).
   fractal: {
     letter: ["deep", "tier", "fold"],
     values: () => [2, 3, 4],
@@ -39,23 +39,22 @@ const ${nest} = (n, d = 1, b = ${M}) => n === 0 ? [[d, b]]
   : ${pNm}.flatMap(([u, p]) => ${nest}(n-1, d+u, b*p))
 const ${drill} = drums("tight").hat(${nest}(${letter})).level(-8)
 const ${chime} = ${who}.play(${nest}(2)).level(-10)
-function* ${cuts}() { for (;;) {
-  const i = 2*now.beat, g = ${nest}(Math.min(3, ${letter}))
-  let c = 0, t = 0
-  for (const [, b] of g) {
-    if (t >= i/2 && t < (i+1)/2) c++; t += b }
-  const on = c > 1 || ${her}.speaks()
-  yield show("d" + ${letter} + ":" + c, i && on ? slice(
-    ${her}.speaks() ? ${snare} : (i + now.bar) % ${many},
-    { times: Math.min(12, Math.max(2, c * 2)),
-      climb: 12*(c > 2), back: (i+now.bar)%2 > 0 })
-    : i + ${many}*(now.bar % 2)) } }`;
+function* ${cuts}() { for (let a, g;;) {
+  if (a !== ${letter}) { a = ${letter}; g = Array(${many}).fill(0)
+    let t = 0; for (const [,b] of ${nest}(a>3?3:a))
+      { g[Math.floor(2*t) % ${many}]++; t += b } }
+  const i = 2*now.beat, c = g[i]
+  const s = ${her}.speaks()
+  yield show("d" + a + ":" + c, i && (c > 1 || s)
+    ? slice(s ? ${snare} : (i + now.bar) % ${many}, {
+      times: Math.min(12, 2*c||2), climb: 12*(c>2),
+      back: (i+now.bar)%2 }) : i + ${many}*(now.bar%2)) } }`;
     },
   },
-  // L-system rewriting word growing across bar lines: one recursive function makes drill hat, chime, and the living tape's slice word.
+  // L-system rewriting word growing across bar lines: one recursive function makes drill hat, chime, and the living tape's slice word (cached per age).
   word: {
     letter: ["age", "gen", "tier"],
-    values: () => [4, 5, 6],
+    values: () => [3, 4, 5],
     prep: (rand, name) => ({
       spec: rand.pick(WORDS),
       rNm: name(["rules", "laws", "gram"]),
@@ -74,16 +73,16 @@ ${lRow}
 const ${gNm} = (n, s = "a") => n === 0 ? [${lNm}[s]]
   : [...${rNm}[s]].flatMap(x => ${gNm}(n - 1, x))
 const ${drill} = drums("tight").hat(${gNm}(${letter})).level(-8)
-const ${chime} = ${who}.play(${gNm}(4)).level(-10)
-function* ${cuts}() { for (let k = 0;; k++) {
-  const i = 2*now.beat, g = ${gNm}(${letter})
-  const [d, b] = g[k % g.length]
-  const on = ${her}.speaks()
-  yield show(d + "/" + b, i && (b < .5 || on)
-    ? slice(on ? ${snare} : (i + d + now.bar) % ${many},
-      { times: b < .5 ? 3 + k%4 : 2,
-        climb: 12*(d > 4 && i > ${many - 4}),
-        back: d > 4 }) : i + ${many}*(now.bar % 2)) } }`;
+const ${chime} = ${who}.play(${gNm}(3)).level(-10)
+function* ${cuts}() { for (let k = 0, a, g;; k++) {
+  if (a !== ${letter}) g = ${gNm}(a = ${letter})
+  const i = 2*now.beat, [d, b] = g[k % g.length]
+  const s = ${her}.speaks()
+  yield show(d + "/" + b, i && (b < .5 || s)
+    ? slice(s ? ${snare} : (i + d + now.bar) % ${many}, {
+      times: b < .5 ? 3 + k%4 : 2, back: d > 4,
+      climb: 12*(d > 4 && i > ${many - 4}) })
+    : i + ${many}*(now.bar % 2)) } }`;
     },
   },
 };
