@@ -30,6 +30,8 @@ function remixed({ song, voice, truth }, { late = 0, free = 1, off = 0, voiceles
 }
 /** As many of its beats to one of hers as `r`, or half of that where hers are quick. */
 const crossed = (r, more = {}) => (s) => remixed(s, { cross: s.truth.bpm > 150 ? r / 2 : r, ...more }), unsaid = (make) => (s) => ({ ...make(s), band: null });
+/** Who does not say that he plays across her is heard against her sixteenths, and no otherwise. (How that reads is no test: every beat of four against three falls on a sixteenth of hers, of three against two one in three.) */
+const unheeded = (x) => x.went.cross === 0 && x.went.double === 0 && x.on === x.on0 && x.high === x.high0 && x.low === x.low0;
 /** The good remix with a silence of `long` bars (of four of her beats, and at least `least` seconds) that begins or ends at a bar of hers. */
 const silenced = (s, good, bar, long, least, before) => { const k = 2 ** (2 / 12), b = s.truth.beats.map((x) => x / k), i = bar * s.truth.meter, n = Math.max(least, long * (b[i + 4] - b[i])), [from, to] = before ? [b[i] - n, b[i]] : [b[i], b[i] + n]; return { ...each(good, (x, t) => (t > from * RATE && t < to * RATE ? 0 : x)), band: { at: b, each: 1 } }; };
 const each = (x, g) => { const y = copy(x); for (let i = 0; i < y.l.length; i++) { y.l[i] = g(y.l[i], i); y.r[i] = g(y.r[i], i); } return y; };
@@ -51,10 +53,10 @@ const FAULTS = {
   "a bar's silence, and nothing behind it": [(s, o, g) => silenced(s, g, 17, 0.95, 1.6, false), { hole: (x, g) => x.hole > g.hole + 0.9 }],
   "three against two, and says so": [crossed(3 / 2), { cross32: (x) => x.on > 0.3 && x.high > 0.4 }],
   "three against two, late": [crossed(3 / 2, { behind: 0.5 }), { cross32: (x) => x.on < -0.1 && x.high < -0.1 }],
-  "three against two, and says nothing": [unsaid(crossed(3 / 2)), { cross32: (x) => x.went.cross === 0 && x.on < 0.2 }],
+  "three against two, and says nothing": [unsaid(crossed(3 / 2)), { cross32: unheeded }],
   "four against three, and says so": [crossed(4 / 3), { cross43: (x) => x.on > 0.3 && x.high > 0.4 }],
   "four against three, late": [crossed(4 / 3, { behind: 0.5 }), { cross43: (x) => x.on < -0.1 && x.high < -0.1 }],
-  "four against three, and says nothing": [unsaid(crossed(4 / 3)), { cross43: (x) => x.went.cross === 0 && x.high < 0.4 }],
+  "four against three, and says nothing": [unsaid(crossed(4 / 3)), { cross43: unheeded }],
   "clipped": [(s, o, g) => each(g, (x) => Math.max(-1, Math.min(1, 3 * x))), { full: (x, g) => x.full > g.full + 1000 }],
   "sped to between two keys": [(s, o, g) => sped(g, 2 ** (0.45 / 12)), { hers: (x, g) => x.hers > g.hers - 0.1, on: (x, g) => x.on > g.on - 0.2, key: (x, g) => x.key > g.key - 0.08, speed: (x, g) => Math.abs(x.speed / g.speed - 1.026) < 0.01 }],
   "fourteen dB too soft": [(s, o, g) => each(g, (x) => 0.2 * x), { lufs: (x, g) => x.lufs < g.lufs - 12 }],
