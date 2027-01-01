@@ -20,14 +20,14 @@ const pear = (n, top) => [
   if (straw) code.push(`const straw = strings("cello")
   .play(pear(1, ${straw})).level(-4)`);
   if (dad) code.push(`const dad = voice("oh", { octave: 3 })
-  .play(pear(0, ${dad})).level(${hush ? -17 : -4})`);
+  .play(pear(0, ${dad})).level(${hush ? -11 : -4})`);
   if (rows) code.push(`const rows = supersaw({ open: 5800 })
   .play([1, -1, 3, 0].map(n => chord(n)))
-  ${rows === "fade" ? ".filter(t => 0.9 - 0.7 * t).level(-13)" : ".level(-6)"}`);
+  ${rows === "fade" ? ".filter(t => 0.9 - 0.7 * t).level(-13)" : `.level(${straw ? -6 : -4.5})`}`);
   if (root) code.push(`const root = sub808({ drive: 3.7, ring: 2.3 })
   .play([[1, 3, hard], [5, 1, slide], [6, 4]],
         [[3, 3], [1, 1], [2, 2], [2, 2, hard]])
-  .level(${heat === 1 ? -4 : -10})`);
+  .level(${heat === 1 ? -3.5 : -10})`);
   if (beat) code.push(`const beat = drums("machine")
   .kick(n => !n || n > 7 && ${fruit ? "fruit" : "straw"}.speaks())
   .snare([8]).hat(fork(${sparks}, 1))
