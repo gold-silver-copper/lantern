@@ -1,6 +1,6 @@
 // Who writes a remix: he knows of a song what is in numbers (ear/), and writes a program with her in the middle of it. What a genre does with her stands in a file of its own; here is how a song goes, how fast and how high it is, and what he says.
 //
-// A genre is `{ kind, range, ups, house, want, deal(rand, about), blow(scene, cards, about), soft?(scene, cards, about) }`. `blow` gives the blocks of a text that stand under her.
+// A genre is `{ kind, range, ups, bed, behind?, deal(rand, about), blow(scene, cards, about), soft?(scene, cards, about) }`. `blow` gives the blocks of a text that stand under her.
 
 import { SCALES } from "../../ear/listen.js";
 import { random } from "../../music/random.js";
@@ -154,7 +154,7 @@ export function planned(genre, { heard, who, how = "net" }, seed = 1) {
       gone[place] = 0;
       for (let k = 0; k < many; k++) {
         const tidy = sorts && what === "last" && k > 0, where = on(place, 4, tidy ? 0 : null), scissors = !tidy && k > 0 && (k + blows) % 2 === 1, scene = { k, n: blows, thin: k > 1 && k === many - 2, last: what === "last" }, own = tidy ? [SORTS] : scissors ? cuts(place, kinds[cut++ % kinds.length]) : [her()];
-        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && bed(genre.bed ?? ".level(-3)"), scene.last && k && !tidy ? `// and the same once more, an octave over it\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k });
+        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && (genre.behind ? `const bed = song.tape("bed", { cut: ${genre.behind} })\n  .play(part)${genre.bed}` : bed(genre.bed ?? ".level(-3)")), scene.last && k && !tidy ? `// and the same once more, an octave over it\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k });
       }
       blows++;
     }

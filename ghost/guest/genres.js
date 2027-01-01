@@ -3,16 +3,30 @@
 const hats = ["n => n % 2 === 0", "(n, bar) =>\n    bar % 2 && n > 11 ? roll(3) : n % 2 === 0", "n => n > 13 ? roll(6) : n % 4 !== 1", "(n, bar) => (16 * bar + n) % 3 === 0"];
 const snares = (kit, rise = "n => n % 4 === 0 || n > 11") => `const knock = drums("${kit}").snare(${rise})\n  .level(-7).filter(t => 0.4 + t / 2)`;
 
-/** The 808 falls where she begins a word, and the hats run where she breathes. */
+/**
+ * What an 808 plays in two bars, `[when, how long, how high over the root]`: the one, then little, and then nothing, for it is the silence that makes it heavy. `a` and `b` are words of who leads, looked for from the one beat to the other (`on`); what goes up slides into what comes next.
+ * And a kick beside it, that meets it on the one.
+ */
+const WEIGHTS = [
+  { line: "(a) => [[0, 3], [a, 1], [15/2, 1/2, 7]]", on: "on(9/2, 11/2)", kick: "[0, 22]" },
+  { line: "(a, b) => [[0, 3/2], [a, 1/2],\n  [4, 3/2], [b, 1]]", on: "on(5/2, 3), on(13/2, 7)", kick: "[0, 16, 26]" },
+  { line: "(a, b) => [[0, 1], [a, 2],\n  [b, 1/2], [15/2, 1/2, 7]]", on: "on(3/2, 2), on(11/2, 13/2)", kick: "[0, 10, 30]" },
+  { line: "(a) => [[0, 2], [a, 1/2], [4, 3/2],\n  [7, 1/2, 4], [15/2, 1/2, 7]]", on: "on(5/2, 7/2)", kick: "[0, 16, 22]" },
+  { line: "(a) => [[0, 4], [a, 1/2]]", on: "on(6, 7)", kick: "[0, 10]" },
+  { line: "(a) => [[0, 3/4], [3/4, 3/4], [a, 1],\n  [15/2, 1/2, 7]]", on: "on(5/2, 4)", kick: "[0, 3, 22]" },
+];
+/** The 808 has a line of its own, hangs the free strokes of it on words of who leads, and is silent for the rest; the band of the record stands far behind, with its bass cut away. */
 export const TRAP = {
-  kind: "trap", range: [128, 156], ups: [-3, 3], room: "2", bed: ".level(-4)",
-  deal: (rand, { turn }) => ({ kit: turn(["tight", "dusty", "machine", "tight"], "kit"), least: turn(["3/2", "1", "2"], "least"), hats: rand.shuffle(hats), answer: turn(["glass", "dark"], "bell"), hands: turn(["[8]", "[8, 28]", "[8, 24, 30]"], "hands") }),
+  kind: "trap", range: [128, 156], ups: [-3, 3], room: "2", bed: ".level(-10)", behind: 200,
+  deal: (rand, { turn }) => ({ kit: turn(["tight", "dusty", "machine", "tight"], "kit"), weight: turn(WEIGHTS, "weight"), other: turn(WEIGHTS, "weight 2"), hats: rand.shuffle(hats), answer: turn(["glass", "dark"], "bell"), hands: turn(["[8]", "[8, 28]", "[8, 24, 30]"], "hands") }),
   join: ({ k }, { kit, hats }) => [`const tick = drums("${kit}").hat(${hats[k % 4]})\n  .level(-8)`],
   soft: () => ["const night = haze(\"strings\")\n  .play(way.map(root => chord(root))).level(-4)"],
   rise: ({ kit }) => snares(kit),
-  blow({ k, n, thin, last }, { kit, least, hats, answer, hands }, { deep, tuned }) {
-    return [`${deep}\n// he strikes where the lead begins a word\nfunction* knows() {\n  for (;;) {\n    const t = now.time, end = 4 - now.beat\n    let long = ${least}\n    while (long < end && !lead.speaks(t + long))\n      long += 1/2\n    yield [deep(way[now.bar % 4]),\n      Math.min(long, end), hard${last && k % 2 ? ", bend(-5)" : ""}]\n  }\n}\nconst him = sub808().play(knows())`,
-      `const beat = drums("${kit}")\n  .kick(() => him.speaks())\n  .clap(${hands}).snare([8])\n  .hat(${thin ? "n => n % 4 === 0" : (k + n) % 2 ? "(n, bar) => lead.at() === null && n % 4 > 1\n    ? roll(3) : n % 2 === 0" : hats[k % 4]})`,
+  blow({ k, n, thin, last }, { kit, weight, other, hats, answer, hands }, { deep, tuned }) {
+    // (A second blow may have the other line: one is learnt by heart, and then it is another.)
+    const { line, on, kick } = n % 2 && other !== weight ? other : weight;
+    return [`${deep}\nconst line = ${line}\n// the one, a word or two, then nothing\nfunction* weighs() {\n  for (;;) {\n    const t = now.time, on = (x, to) => {\n      while (x < to && !lead.speaks(t + x)) x += 1/2\n      return x }\n    let at = 0\n    for (const [x, long, up = 0]\n      of line(${on})) {\n      if (x > at) yield [rest, x - at]\n      const root = deep(way[now.bar % 4])\n      yield [root + up, long, up ? slide : hard]\n      at = x + long\n    }\n    if (at < 8) yield [rest, 8 - at]\n  }\n}\nconst him = sub808().play(weighs())${last && k % 2 ? "\n  .grit(0.6)" : ""}`,
+      `const beat = drums("${kit}")\n  .kick(${thin ? "[0]" : kick})\n  .clap(${hands}).snare([8])\n  .hat(${thin ? "n => n % 4 === 0" : (k + n) % 2 ? "(n, bar) => lead.at() === null && n % 4 > 1\n    ? roll(3) : n % 2 === 0" : hats[k % 4]})`,
       !(k > 1 || n) ? "" : !tuned ? `// in every silence a bell, over the chord\nfunction* after() {\n  for (let i = 0;;)\n    yield [lead.at() === null ? way[now.bar % 4]\n      + [0, 4, 7, 9][i++ % 4] : rest, 1/2]\n}\nconst chime = bell("${answer}").play(after())\n  .level(-7)` : `// in every silence a bell says it once more\nfunction* after() {\n  for (;;) yield [lead.at() === null\n    ? lead.at(now.time - 4) ?? rest : rest, 1/2]\n}\nconst chime = bell("${answer}").play(after())\n  .level(-7)`];
   },
 };
@@ -90,8 +104,8 @@ export const BREAKCORE = {
   },
 };
 export const GENRES = { trap: TRAP, "witch-house": WITCH, dubstep: DUBSTEP, "black-metal": METAL, breakcore: BREAKCORE };
-/** How she stands at the desk beside what a genre has there already; `want` is how loud all of her is against all of the others where it is loudest, in dB over 200 Hz. */
+/** How she stands at the desk beside what a genre has there already; `want` is how loud all of her is against all of the others where it is loudest, in dB over 200 Hz; `{ lead }` is that of who leads alone, whose own band stands where the text has it. */
 export const DESK = {
   house: { "guest all": { level: -4, room: -26, duck: 0.15 }, "guest voice": { level: -2, room: -15, echo: -20, duck: 0.08, cut: 120 }, "guest groove": { level: -1, room: -22, duck: 0.2, cut: 90 }, "guest bed": { level: -4, room: -22, duck: 0.35, cut: 110 }, "guest band": { level: -2, room: -22, duck: 0.3, cut: 90 }, "guest drums": { level: -5, duck: 0.1 } },
-  want: { trap: 1, "witch-house": 0, dubstep: 0, "black-metal": 0.5, breakcore: 2 },
+  want: { trap: { lead: 0 }, "witch-house": 0, dubstep: 0, "black-metal": 0.5, breakcore: 2 },
 };

@@ -96,3 +96,15 @@ test("there is a tempo for every song in every genre at which she is as she was 
   }
   for (const [name, n] of three) assert.ok(n < 0.1 * (all / Object.keys(GENRES).length), `${name}: of ${n} in ${all / 5} she is moved by three`);
 });
+
+test("the 808 of trap has a line of its own and is silent for a good part of it, even under somebody who never stops talking", async () => {
+  const { usual } = await genre("trap"), lines = new Set();
+  for (let seed = 1; seed <= 6; seed++) {
+    const it = made({ seed }); it.who.heard.voice = Array.from({ length: 8 * it.who.bars }, (_, h) => [h / 2, 1 / 2, 1 + (h % 5)]);
+    const what = written("trap", it, seed), score = perform(write(() => told("trap", what, desked(usual)), `trap/${seed}`), 48000, { still: true }), beat = (60 * 48000) / what.about.bpm, him = score.players.findIndex((p) => p === "him"), blow = score.sections.find((s) => s.heat >= 0.95), own = score.events.filter((e) => e.p === him && e.f >= blow.f && e.f < blow.f + blow.n);
+    const played = own.reduce((n, e) => n + e.n, 0) / blow.n, ones = own.filter((e) => [0, 8].some((one) => Math.abs((e.f - blow.f) / beat - one) < 0.05)).length;
+    assert.ok(own.length && played < 0.75, `${seed}: he plays for ${played.toFixed(2)} of it`); assert.ok(own.length <= 12, `${seed}: ${own.length} strokes in four bars`); assert.equal(ones, 2, `${seed}: the one of each two bars`);
+    lines.add(own.map((e) => ((e.f - blow.f) / beat).toFixed(1)).join(" "));
+  }
+  assert.ok(lines.size >= 4, `${lines.size} lines in six takes`);
+});
