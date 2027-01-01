@@ -285,12 +285,15 @@ function solo(s, roots, name) {
   const breath = rand.pick(`  .pan(t => ${side * 0.55} * Math.sin(${speed} * t))`,
     `  .echo(t => -16 + 7 * Math.sin(${speed} * t))`, `  .room(t => -11 + 6 * t ** ${speed})`,
     `  .filter(t => 0.8 + 0.19 * Math.cos(${speed} * t))`);
-  return (k, drop, quiet) => {
+  // A dying stroke leaves much more air between attacks when the phrase slows down.
+  const brief = ["koto", "marimba", "harp", "pluck"].includes(cards.lead[0]);
+  return (k, drop, quiet, alone) => {
     if (quiet) return;
     let calls = drop || k === 0 ? refrain : rand.pick(paths);
     if (k === 8 || k === 9 || k === 19 && cards.ends === "slow") calls = calls.map((of) => ({ wrap: "slow", of }));
     if (k === 19) calls = calls.slice(0, 1);
-    const level = cards.lead[6] - (s.heat === 1 ? 1 : 3);
+    const lift = brief ? (alone ? 6 : 3) + (calls[0].wrap === "slow" ? 2 : 0) : alone ? 2 : 0;
+    const level = cards.lead[6] + (s.heat === 1 ? -1 : lift - 3);
     const tail = [...(seat.means ? [`  .means("${seat.means}")`] : []), `  .level(${level})`];
     if (s.heat < 0.6) tail.push(breath);
     s.put({ ...seat, id: "lead", name, calls, tail, loud: 0.025 });
@@ -348,6 +351,14 @@ function write(rand, cards, words) {
   const two = cards.blows === 2, held = cards.floor === "hold";
   const firstEnd = rand.pick(6, 7, 7), lastEnd = held ? 17 : rand.pick(15, 16, 17);
   const expose = { tape: 5, mirror: 10, wait: 10, witness: 9, solo: 8 }[relation];
+  const wind = rand.fork("weather"), turns = dec(wind.between(1.5, 9)), swell = dec(wind.between(0.5, 3));
+  const weather = wind.pick(`  .filter(t => 0.2 + 0.65 * t ** ${swell})`,
+    `  .filter(t => 0.86 - 0.64 * t ** ${swell})`,
+    `  .filter(t => 0.6 - 0.3 * Math.cos(${turns} * t))`,
+    `  .filter(t => 0.5 + 0.35 * Math.sin(${turns} * t))`,
+    `  .pan(t => 0.6 * Math.sin(${turns} * t))`,
+    `  .room(t => -11 + 5 * Math.cos(${turns} * t))`,
+    `  .echo(t => -19 + 9 * t ** ${swell})`);
   const acts = Object.keys(plain);
   for (const [k, what] of acts.entries()) {
     const quiet = k === 12 || k === 4 && two, naked = k === expose && !(two && k === 5) || k === 8 || k === 19 && ends !== "hit";
@@ -370,19 +381,20 @@ function write(rand, cards, words) {
         s.put({ id, name: band[id], make, fn: first ? () => code : null, way: true, tail, loud: quiet ? 0 : 0.015,
           rows: () => `  .play(${first ? "ask" : "reply"}())` });
       }
-    } else sing(k, drop, quiet);
+    } else sing(k, drop, quiet, naked || !(beat || low || wall));
     if (quiet) s.hush = m - 1;
     else if (!naked) {
       if (low) {
         const part = k >= 13 && k < 18 ? deep : bass;
         s.put(full ? part : { ...part, loud: 0.008, tail: ["  .level(-11)"] });
       }
-      if (wall) {
+      // Under a turn of only remembered notes, keep a chord even if the tape has worn through.
+      if (wall || !full && (k === 11 || k === 16) && (relation === "tape" || relation === "mirror")) {
         const kind = cards.wall, o = drop ? 4 : octave, cloth = kind === "viola" ? 'strings("viola",' : `haze("${kind}",`;
         const make = kind === "saw" ? `supersaw({ octave: ${o}, detune: ${detune}, open: ${top} })` : `${cloth} { octave: ${o}, duck: 0.7, cut: 160, room: -11 })`;
         const gain = kind === "saw" ? -6 : kind === "glass" || kind === "air" ? -4 : -5;
         s.put({ id: "wall", name: band.wall, make, way: true, loud: full ? 0.026 : 0.006,
-          rows: () => `  .play(way.map(n => chord(n, ${m})))`, tail: full ? [`  .level(${gain + (drop ? 1.5 : 0)})`] : ["  .filter(t => 0.2 + 0.65 * t)", "  .level(-13)"] });
+          rows: () => `  .play(way.map(n => chord(n, ${m})))`, tail: full ? [`  .level(${gain + (drop ? 1.5 : 0)})`] : [weather, "  .level(-13)"] });
       }
       if (beat) {
         const { back, late, hit } = p, busy = k === 7 || k === 16 || stride === "march", kicks = k === lastEnd ? p.end : busy ? p.push : p.foot;
