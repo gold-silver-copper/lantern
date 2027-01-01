@@ -26,7 +26,7 @@ function play(x, from) { stop(); const node = context.createBufferSource(); node
 setInterval(() => { if (playing) { const t = playing.from + context.currentTime - playing.at; playing.x.bar.value = t / playing.x.buffer.duration; if (t > playing.x.buffer.duration) stop(); } }, 200);
 $("go").onclick = async () => {
   const [file] = $("file").files; if (!file) { says("choose a song first"); return; }
-  $("go").disabled = true; stop(); $("all").replaceChildren(); $("end").hidden = true;
+  $("go").disabled = true; stop(); keep(); $("all").replaceChildren(); $("end").hidden = true;
   try {
     await read(file); const genre = $("genre").value, names = shuffled((await (await fetch("/entries")).json()).filter((x) => x !== "amenable" || genre === "breakcore")), seed = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 50);
     round = { when: new Date().toISOString(), genre, seed, net, all: [] };
@@ -43,7 +43,9 @@ $("go").onclick = async () => {
   $("go").disabled = false;
 };
 const said = () => round.all.map((x) => ({ letter: x.letter, name: x.name, wrong: x.wrong, took: x.took && Math.round(x.took), ...Object.fromEntries([...x.box.querySelectorAll("[data-k]")].map((e) => [e.dataset.k, e.value])) }));
-$("tell").onclick = () => { if (!round.told) { kept.push({ when: round.when, genre: round.genre, seed: round.seed, net: round.net, all: said() }); localStorage.setItem("blind", JSON.stringify(kept)); round.told = true; } for (const x of round.all) x.box.querySelector("legend").textContent = `${x.letter}: ${x.name}${x.took ? `, made in ${Math.round(x.took)} s` : ""}`; };
+// What he says counts until he is told the names.
+const keep = () => { if (!round || round.told) return; const now = { when: round.when, genre: round.genre, seed: round.seed, net: round.net, all: said() }, i = kept.findIndex((x) => x.when === now.when); kept.splice(i < 0 ? kept.length : i, 1, now); localStorage.setItem("blind", JSON.stringify(kept)); };
+$("tell").onclick = () => { keep(); round.told = true; for (const x of round.all) x.box.querySelector("legend").textContent = `${x.letter}: ${x.name}${x.took ? `, made in ${Math.round(x.took)} s` : ""}`; };
 // (Saved is what was said, and neither the song nor its name.)
-$("save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(kept, null, 1)], { type: "application/json" })); a.download = "blind.json"; a.click(); };
+$("save").onclick = () => { keep(); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(kept, null, 1)], { type: "application/json" })); a.download = "blind.json"; a.click(); };
 </script></html>
