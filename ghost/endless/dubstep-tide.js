@@ -22,7 +22,8 @@ function* chase(x = 1/8, t = 0) {
   for (;;) {
     for (const [n,b] of ${voice}.tune) {
       t += b / ${beats}
-      const y = Math.min(8, speed(t) / (b*b))
+      const rush = speed(t) / (b*b)
+      const y = Math.max(1/16, Math.min(8, rush))
       yield show(n, [1, b, slide, {rate:[x,y]}])
       x = y
     }
