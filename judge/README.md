@@ -20,6 +20,11 @@ how fast and how high (`traced`); what is not more like her than another song ev
 | that genre | how like our own songs of that genre it is, by how strokes come again, how many there are, and where the sound lies |
 | unlike | five genres of one song, and two seeds, moment by moment |
 
+## What is not judged, and where
+`faults.js` makes of each song a remix without fault, plants one fault after another, and writes down which measure sees its own (`own.json`, out of `out/own`). Beat, high strokes, hers, like her, key, range, blows, clicks, holes, clipping and loudness have to
+see theirs in every song, or nobody is judged at all. Bass, low strokes, her voice and the hook may be blind in some song; there they say nothing about anybody, and the table names them. No bound is moved for that.
+Low strokes read less than they are wherever a new kick falls on one of hers: what is not new is not counted. So strokes, likeness and voice stand beside what the faultless remix of the same song reads (`*`).
+
 ## What none of it can hear
 Whether it is good. Whether the cut is witty or only there; whether the blow comes when one wants it; whether a voice that is whole sounds like her or like a telephone; whether the new chords say something about the old; whether one laughs.
 A scream (it has no pitch: in `three` and `drift` her voice is not measured). A remix that plays her tune on other instruments and nothing of her recording is rightly hers to an ear, and only partly to this. "That genre" is what

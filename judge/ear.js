@@ -128,12 +128,12 @@ export function herVoice(remix, voice, trace) {
     const here = like(x.s), else_ = [7.3, 13.1, -9.7, 21.9].map((d) => like(x.s + d)).filter((y) => y.sings > 5).map((y) => y.c);
     return here.sings < 8 ? null : here.c - (else_.length ? mean(else_) : 0) > 0.12 && here.c > 0.25;
   });
-  let [run, whole, from] = [0, 0, 0];
+  let [run, whole, from, silent] = [0, 0, 0, 0];
   trace.forEach((x, n) => {
     const y = trace[n - 1], goes = y && Math.abs(x.s - y.s - y.speed) < 0.3 && Math.abs(x.up - y.up) < 1;
-    // (Where she takes a breath she goes on, if the song does.)
-    if (has[n] === false || !goes) { run = 0; from = x.s; }
-    if (has[n]) run = x.s - from + 1;
+    // (Where she takes a breath she goes on, if the song does; but not for more than six seconds.)
+    silent = has[n] ? 0 : silent + 1; if (has[n] === false || !goes || silent > 6) { run = 0; from = x.s; }
+    if (has[n]) { if (!run) from = x.s; run = x.s - from + 1; }
     whole = Math.max(whole, run);
   });
   const sings = has.filter((x) => x !== null).length;
