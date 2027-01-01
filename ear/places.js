@@ -126,7 +126,7 @@ export function listened(tape, grid, tell = () => {}) {
   const gains = loudnesses(tape, beats, first, meter, bars);
   tell(1);
   return {
-    seconds: frames / RATE, bpm, beats, first, bars, key: { tonic: key.tonic, mode: key.mode }, tuning: grid.tuning, gains, somebody, beaters, tops,
+    seconds: frames / RATE, bpm, beats, first, bars, key: { tonic: key.tonic, mode: key.mode }, tuning: grid.tuning, sure: grid.sure, gains, somebody, beaters, tops,
     hits: [...hits], sung: [...sung], words: [...words], each: each.map(({ notes, pattern, voiceNotes, ...b }) => b), places,
   };
 }

@@ -2,9 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { WIDE } from "../../ghost/commits.js";
+import { evened } from "../../ear/guest.js";
 import { GENRES } from "../../ghost/guest/genres.js";
 import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
 import { told } from "../../ghost/song.js";
+import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { desked, written } from "../../ghost/guest/remixes.js";
 import { genre } from "../songs.js";
@@ -44,4 +46,10 @@ test("she is heard where she is, however her tape is cut, and whoever lives with
   const living = ask("function* cuts() { for (let i = 0;; i++) yield i }\nfunction* asks() { for (;;) yield [her.at() ?? rest, 1] }\nconst her = song.voice.play(cuts())\nconst him = organ(\"flute\").play(asks())");
   assert.deepEqual(living.him.heard.slice(0, 5).map((e) => e.is), [5, 6, 8, 8, 3]);
   host(null); assert.throws(() => ask("const her = song.voice"), /no song of yours/);
+});
+
+test("a beat that trembles is evened, a machine's stays where it is, and a tempo that turns is followed within two bars", () => {
+  const even = Float64Array.from({ length: 80 }, (_, i) => 1000 + 24000 * i); evened(even).forEach((b, i) => assert.ok(Math.abs(b - even[i]) < 1e-3));
+  const rand = random("tremble"), shaken = evened(even.map((b) => b + 1900 * (rand() - 0.5))); let most = 0; for (let i = 8; i < 72; i++) most = Math.max(most, Math.abs(shaken[i] - even[i])); assert.ok(most < 700, `${most}`);
+  let at = 0; const turns = Float64Array.from({ length: 80 }, (_, i) => (at += i <= 40 ? 24000 : 26400)), own = evened(turns); own.forEach((b, i) => assert.ok(Math.abs(b - turns[i]) < (Math.abs(i - 40) < 8 ? 1500 : 60), `${i}: ${b - turns[i]}`));
 });

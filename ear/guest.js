@@ -18,6 +18,26 @@ function fitting(x, kind = Float32Array) {
 const power = ({ l, r }, by = 7) => { let s = 0; for (let i = 0; i < l.length; i += by) s += l[i] * l[i] + r[i] * r[i]; return s / Math.max(1, l.length / by); };
 
 /**
+ * Beats as somebody nods to them: each on the line through those about it, for a soft stroke may come early or late and the beat does not. Who lies far off has little to say; so the tempo may still turn within a few beats. A machine's stay where they are.
+ */
+export function evened(beats) {
+  const all = Array.from(beats), far = 8;
+  let now = all, sure = all.map(() => 1);
+  for (let turn = 0; turn < 4; turn++) {
+    now = all.map((_, i) => {
+      let [w, x, y, xx, xy] = [0, 0, 0, 0, 0];
+      for (let j = Math.max(0, i - far); j <= Math.min(all.length - 1, i + far); j++) { const u = j - i, v = all[j] - all[i], g = sure[j] * Math.exp(-0.5 * (u / 3.2) ** 2); w += g; x += g * u; y += g * v; xx += g * u * u; xy += g * u * v; }
+      const d = w * xx - x * x;
+      return all[i] + (d > 1e-9 ? (y * xx - x * xy) / d : 0);
+    });
+    sure = all.map((b, i) => 1 / (1 + ((b - now[i]) / 500) ** 2));
+  }
+  // (Where the tempo springs no line goes through: there a beat is moved by a fiftieth of a second at most.)
+  now = now.map((x, i) => all[i] + Math.max(-960, Math.min(960, x - all[i])));
+  return Float64Array.from(now);
+}
+
+/**
  * `song` is `{ l, r }` at 48 kHz, `parts` nothing or `{ voice: { l, r }, drums: { l, r }, grain? }` in steps of `grain`. Gives `{ heard, tape, who }`: what is known of it, what a machine plays (`score.tape`), and what a program is told (`guest`). Its inputs stay as they are.
  */
 export function prepared({ l, r = l }, parts = null, tell = () => {}) {
@@ -26,7 +46,7 @@ export function prepared({ l, r = l }, parts = null, tell = () => {}) {
   // (How much louder it has been made: its parts have to be by as much, or nothing would be left when they are taken from it.)
   let gain = 1, most = 0; raw.forEach((x, i) => { if (Math.abs(x) > most) { most = Math.abs(x); gain = own.l[Math.floor(((i + 1) * whole) / 66)] / x; } });
   const cut = (x) => fitting(x, x.constructor).subarray(off, off + n), told = parts && { voice: { l: cut(parts.voice.l), r: cut(parts.voice.r) }, drums: { l: cut(parts.drums.l), r: cut(parts.drums.r) }, grain: (parts.grain ?? 1) * gain };
-  const grid = through(listen(clean), tell, 0.03, 0.4);
+  const grid = through(listen(clean), tell, 0.03, 0.4); grid.beats = evened(grid.beats);
   // (A net knows singers only: where it has found nobody, he who leads is guessed at.)
   const nobody = told && power(told.voice) * told.grain ** 2 < 0.004 * power(clean), guess = !told || nobody ? guessed(clean, (x) => tell(0.4 + 0.25 * x)) : null;
   const pieces = told && nobody ? { voice: { l: guess.voice.l.map((x) => x / told.grain), r: guess.voice.r.map((x) => x / told.grain) }, drums: told.drums, grain: told.grain } : told ?? guess;
@@ -41,8 +61,12 @@ export function guestOf({ bpm, bars, key, first, each, places, words, hits, tops
   const halves = 8 * bars, from = 2 * first, near = (x) => Math.round(100 * x) / 100, lead = [];
   if (tune.length > bars / 4) lead.push(...tune.map(([a, b, d]) => [a, b, d]));
   else for (let h = 0; h < halves; h++) { const d = tops[from + h] ?? 0, last = lead.at(-1); if (!d) continue; if (last && last[2] === d && last[0] + last[1] === h / 2) last[1] += 1 / 2; else lead.push([h / 2, 1 / 2, d]); }
+  // Where she sings by herself she has to sing, and where it ends something has to sound.
+  const sure = { ...Object.fromEntries(Object.entries(places).map(([name, { bar }]) => [name, bar])) }, best = (long, worth) => { let top = -Infinity, at = 0; for (let b = 0; b + long <= bars || !b; b++) { const own = each.slice(b, b + long), x = worth(own, b); if (x > top) { top = x; at = b; } } return at + 1; };
+  sure.aloud = best(Math.min(8, bars), (own, b) => own.reduce((a, x) => a + Math.min(0.6, x.sung), 0) + 2 * Math.min(...own.map((x) => Math.min(0.4, x.sung))) + (b % 4 ? 0 : 0.4) + (b % 2 ? 0 : 0.2));
+  sure.end = best(Math.min(4, bars), (own, b) => (own.every((x) => x.loud > -14) ? b : b - 1000));
   return {
-    bpm: bpm * 2 ** (-tuning / 12), bars, key, chords: each.map((b) => b.chord), words: Array.from({ length: halves }, (_, h) => near(words[from + h] ?? 0)), places: Object.fromEntries(Object.entries(places).map(([name, { bar }]) => [name, bar])),
+    bpm: bpm * 2 ** (-tuning / 12), bars, key, chords: each.map((b) => b.chord), words: Array.from({ length: halves }, (_, h) => near(words[from + h] ?? 0)), places: sure,
     heard: { voice: lead, band: each.map((b, i) => [4 * i, 4, b.chord]), drums: Array.from({ length: halves }, (_, h) => h).filter((h) => (hits[from + h] ?? 0) > 0.4).map((h) => [h / 2, 1 / 2, { [h % 4 === 2 ? "snare" : "kick"]: true }]) },
   };
 }

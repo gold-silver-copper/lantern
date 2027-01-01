@@ -81,7 +81,7 @@ async function go(genre, n, { keep = false, sent = null, on = false, mine: remix
   const one = remixed && REMIXED.includes(genre) ? yours?.now : null;
   try {
     ({ default: song } = await import(`../songs/${genre}.js`));
-    if (one) { const { WANT, desked, written } = await import("./guest/remixes.js"); ({ title, commits } = written(genre, one.data, n)); commits = commits.map((c) => ({ ...c, hash: hashed(c.text, c.bar) })); guest = { id: one.id, who: one.data.who, want: WANT[genre], desk: desked(song.usual) }; }
+    if (one) { const { WANT, desked, written } = await import("./guest/remixes.js"); ({ title, commits } = written(genre, one.data, n)); commits = commits.map((c) => ({ ...c, hash: hashed(c.text, c.bar) })); guest = { id: one.id, how: one.data.how, who: one.data.who, want: WANT[genre], desk: desked(song.usual) }; }
     else { ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); }
   } catch (e) { $("why").textContent = e.message; return; }
   // `6.xY…`: what somebody has written at the ghost's sixth commit.

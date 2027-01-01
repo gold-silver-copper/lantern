@@ -57,8 +57,8 @@ export class Yours {
         if (!mine()) return;
         if (data.stage) { this.says(DOING[data.stage], data.part, data.stage === "apart"); return; }
         if (data.wrong) { wrong(data.wrong); return; }
-        const { heard, who, tape } = data;
-        this.host.lend(song.id, tape); song.data = { heard, who }; song.at = performance.now();
+        const { heard, who, tape, how } = data;
+        this.host.lend(song.id, tape); song.data = { heard, who, how }; song.at = performance.now();
         // (A telephone has not room for a whole record.)
         for (let kept = this.all.filter((s) => s.data).sort((a, b) => b.at - a.at); kept.reduce((n, s) => n + s.data.heard.seconds, 0) > KEPT && kept.length > 1;) { const old = kept.pop(); old.data = null; this.host.forget(old.id); }
         this.stop(); this.now = song; this.shown(); this.heard(song);

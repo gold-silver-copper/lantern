@@ -385,7 +385,7 @@ const SONG = {
   tape: part,
   bar: (n, bars = 4) => stretch(n, bars),
   hook: (from = 0, bars = 4) => stretch(there().places.hook, bars, from), verse: (from = 0, bars = 4) => stretch(there().places.verse, bars, from), other: (from = 0, bars = 4) => stretch(there().places.other, bars, from),
-  quiet: (from = 0, bars = 4) => stretch(there().places.quiet, bars, from), start: (from = 0, bars = 4) => stretch(there().places.start, bars, from), end: (from = 0, bars = 4) => stretch(there().places.end, bars, from),
+  aloud: (from = 0, bars = 4) => stretch(there().places.aloud, bars, from), quiet: (from = 0, bars = 4) => stretch(there().places.quiet, bars, from), start: (from = 0, bars = 4) => stretch(there().places.start, bars, from), end: (from = 0, bars = 4) => stretch(there().places.end, bars, from),
   way: (x) => { const { each, from, long } = under_(x), { chords } = there(); return Array.from({ length: Math.ceil(long / 8) }, (_, k) => { const b = Math.floor((from / 8 + k) / each + 1e-6); return chords[((b % chords.length) + chords.length) % chords.length]; }); },
   words: (x) => { const { each, from, long } = under_(x), { words, bars } = there(), at = (i) => { const h = (from + i) / each; return Math.abs(h - Math.round(h)) > 1e-6 ? 0 : words[((Math.round(h) % (8 * bars)) + 8 * bars) % (8 * bars)] ?? 0; }; return Array.from({ length: long }, (_, i) => i).filter((i) => at(i) > 0.25).sort((a, b) => at(b) - at(a) || a - b); },
 };

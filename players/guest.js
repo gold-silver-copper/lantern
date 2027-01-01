@@ -12,6 +12,8 @@ const LOOK = 256, STRAY = 620;
 const ABOUT = 500, LIKE = 560, OVER = 480;
 /** A stroke is entered so many samples before it, over so many frames; and what ends is let go over so many. */
 const BEFORE = 72, IN = 60, OUT = 220;
+/** The same where somebody sings or holds a note: there a quick edge is heard as a click. */
+const SOFTLY = { in: 150, out: 420 };
 /** How far its own speed may lie from what the beats ask for, so that the tape simply follows them: a fifth of a semitone, which nobody hears who hears it drift. */
 const NEARLY = 0.012;
 /** How strong a stroke of the song has to be (0 to 1) for the tape to be laid on it anew. */
@@ -38,7 +40,8 @@ class Cut {
     this.locks = this.follows && !this.runs && !e.rev && (this.chops || machine.part === "all" || machine.part === "band");
     // (What is only cut out ends where the next stroke of the song would come.)
     this.ends = short && !e.runs && machine.part === "drums" ? Math.min(n, Math.floor((there - BEFORE) / this.step)) : n;
-    this.edge = Math.max(8, Math.min(OUT, this.ends >> 2));
+    const struck = machine.part === "drums" || machine.part === "all";
+    this.edge = Math.max(8, Math.min(struck ? OUT : SOFTLY.out, this.ends >> 2)); this.enters = Math.min(struck ? IN : SOFTLY.in, this.ends >> 2);
     this.x = a - (e.rev ? 0 : BEFORE); this.old = 0; this.fade = 0; this.long = OVER;
     this.amp = 1; this.falls = 0; this.till = this.chops ? this.place((Math.floor((2 * this.from) / e.tape.each + 1e-6) + 1) * (e.tape.each / 2)) - 270 : Infinity;
     this.heldL = this.heldR = this.count = 0;
@@ -137,7 +140,7 @@ class Cut {
         if (this.falls) this.amp = Math.max(0, this.amp - this.falls);
         const at = i + k, begun = at - (this.since ?? 0);
         let g = gain * this.amp;
-        if (begun < IN) g *= (begun + 1) / IN;
+        if (begun < this.enters) g *= (begun + 1) / this.enters;
         if (ends - at < edge) g *= (ends - at) / edge;
         L[from + k] += u * g; R[from + k] += v * g;
       }

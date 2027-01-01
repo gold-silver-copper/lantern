@@ -24,7 +24,7 @@ saves a WAV. It never leaves your device. The remix is a program like any other,
     const her = song.voice.play(part)
     const him = sub808().play(knows())           // who lives hears her: her.at(), her.speaks(), her.tune
 
-`song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are her chords and `song.words(part)`
+`song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `aloud` (where she sings most), `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are her chords and `song.words(part)`
 the eighths on which she begins a word. At a tempo of her own, times `2 ** (semitones / 12)`, the tape runs as it was sung, only faster, and her key goes along.
 What takes her voice from the band is a net of 23 MB (`models/`, SCNet by Tong and others, MIT, in ONNX Runtime Web, `vendor/ort`, MIT), fetched when the first song is dropped; who does not want to wait has it guessed at.
 

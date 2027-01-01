@@ -34,5 +34,8 @@ export function tuneOf([l, r], { beats, first, bars, key, tuning, words }) {
     if (last && last[2] === d && Math.abs(last[0] + last[1] - c / 4) < 1e-9 && !begins) { last[1] += 1 / 4; last[3] = Math.max(last[3], much); } else out.push([c / 4, 1 / 4, d, much]);
   }
   // (One that is there for a sixteenth only, between two others, is a slide from the one to the other.)
+  // (And an ear slips by an octave: nobody sings much more than one over and under where he mostly is.)
+  const all = out.map(([, , d]) => d).sort((p, q) => p - q), middle = all[all.length >> 1] ?? 0;
+  for (const note of out) { while (note[2] > middle + 7) note[2] -= 7; while (note[2] < middle - 7) note[2] += 7; }
   return out.filter(([a, b], i) => b > 1 / 4 || !(out[i - 1] && Math.abs(out[i - 1][0] + out[i - 1][1] - a) < 1e-9 && out[i + 1] && Math.abs(a + b - out[i + 1][0]) < 1e-9)).map(([a, b, d, m]) => [a, b, d, Math.round(100 * m) / 100]);
 }

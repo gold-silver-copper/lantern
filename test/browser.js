@@ -197,7 +197,8 @@ try {
     if (!byNet) { const waits = await shown((s) => s.hurry, 20000); check("nobody has to wait for the net", waits); await press("hurry"); }
     const hers = await until((s) => s.now > before.now && /^#[\w-]+\/~1$/.test(s.hash) && s.score && s.frame > 0, byNet ? 600000 : 90000), page = await shown((s) => s.mine);
     check("a song of one's own is dropped, and a remix of it plays", hers && page.songs.length === 1 && /song\.\w+/.test(page.text), `${hers?.hash} after ${((Date.now() - began) / 1000).toFixed(0)} s; ${page?.songs}`);
-    check("       its net was asked for only now", byNet ? (await asked()) > 0 : true);
+    // (A page that is not shut off from all others has one processor for the net; and a runner has no graphics chip.)
+    if (byNet) { const way = await f.run(() => ({ gpu: !!navigator.gpu, alone: !!globalThis.crossOriginIsolated, sings: globalThis.ghost.at.mine.how })); check("       the net took it apart", way.sings === "net", `forty seconds of song in ${((Date.now() - began) / 1000).toFixed(0)} s; WebGPU ${way.gpu ? "is" : "is not"} there, ${way.alone ? "several processors" : "one processor"}`); }
     for (const genre of ["breakcore", "dubstep"]) {
       const was = await state();
       await f.run((genre) => [...document.querySelectorAll("#files a")].find((a) => a.dataset.genre === genre).click(), genre);

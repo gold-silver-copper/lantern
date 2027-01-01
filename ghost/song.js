@@ -236,8 +236,9 @@ const thin = (all) => { const many = Math.min(48, all.length - 1); return Array.
 const bare = (all) => { const known = new Map(); return all.map(({ src, ...e }) => { if (!e.tape || e.tape.song) return e; if (!known.has(e.tape)) { const { beat, player: _, ...more } = e.tape; known.set(e.tape, { ...more, beat: { len: Number(beat.len), events: beat.events.map(({ src, ...s }) => ({ ...s, at: Number(s.at), dur: Number(s.dur) })) } }); } return { ...e, tape: known.get(e.tape) }; }); };
 /** A score, and who plays in it, as nothing but numbers and words. */
 export const plain = (made, { light, ...score }) => ({ ...score, events: bare(score.events), who: Object.fromEntries(score.players.map((name) => { const { name: maker, given } = made_.get(made.players[name].make); return [name, [maker, given]]; })), master: made.master });
-/** That as the renderer takes it, `[score, song]`. `tape` is the song that was dropped; `trims` how many dB louder each player of it is than he was asked for, and `top` how much brighter all of it. */
-export function staged(score, tape, { trims = {}, top = 0 } = {}) {
-  const players = Object.fromEntries(score.players.map((name) => { const [maker, given] = score.who[name]; if (!Object.hasOwn(MAKERS, maker) || ["player", "Poly"].includes(maker)) throw new TypeError(`nobody is called ${maker}`); const one = MAKERS[maker](...given); return [name, trims[name] ? { ...one, level: one.level + trims[name] } : one]; }));
-  return [{ ...score, tape }, { players, master: { ...score.master, top: (score.master?.top ?? 0) + top } }];
+/** That as the renderer takes it, `[score, song]`. `tape` is the song that was dropped; `trims` how many dB louder each player of it is than he was asked for, and `top` and `loud` how much brighter and louder all of it. */
+export function staged(score, tape, { trims = {}, top = 0, loud = 0 } = {}) {
+  // (Behind his fader: a text that says how loud he is says it against how loud he was.)
+  const players = Object.fromEntries(score.players.map((name) => { const [maker, given] = score.who[name]; if (!Object.hasOwn(MAKERS, maker) || ["player", "Poly"].includes(maker)) throw new TypeError(`nobody is called ${maker}`); const one = MAKERS[maker](...given); return [name, trims[name] ? { ...one, trim: one.trim + trims[name] } : one]; }));
+  return [{ ...score, tape }, { players, master: { ...score.master, top: (score.master?.top ?? 0) + top, loud: (score.master?.loud ?? 0) + loud } }];
 }

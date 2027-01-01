@@ -17,8 +17,8 @@ export async function remix(song, { parts = null, genre = "breakcore", seed = 1,
   const { heard } = it, { about } = what, near = (x) => Math.round(10 * x) / 10;
   const notes = [
     `"${what.title}", ${genre}: ${about.bpm} BPM in ${about.key}, she at ${near(heard.bpm)}, ${about.each} of our beats to one of hers, ${about.up} semitones; the way "${about.way}", ${what.commits.length} commits; balance ${JSON.stringify(balance)}`,
-    `heard: ${heard.bars} bars, ${heard.key.tonic} ${heard.key.mode}, hook at bar ${heard.places.hook.bar} (${heard.places.hook.times} times), verse ${heard.places.verse.bar}, quiet ${heard.places.quiet.bar}; somebody sings ${near(heard.somebody)}, ${it.who.heard.voice.length} notes of hers`,
+    `heard: ${heard.bars} bars, ${heard.key.tonic} ${heard.key.mode}, hook at bar ${heard.places.hook.bar} (${heard.places.hook.times} times), verse ${heard.places.verse.bar}, quiet ${heard.places.quiet.bar}; somebody sings ${near(heard.somebody)}, her beat is sure by ${near(heard.sure)}, ${it.who.heard.voice.length} notes of hers`,
     what.commits.map((c) => `${Math.round(score.at[c.bar] / RATE)}s ${c.drop ? "+ " : ""}${c.why}`).join(" | "),
   ].join("\n");
-  return { l, r, notes, program: what.commits };
+  return { l, r, notes, program: what.commits, score, balance };
 }

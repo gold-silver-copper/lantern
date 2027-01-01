@@ -44,10 +44,10 @@ const TITLES = ["found on a desk", "her, rearranged", "not my song", "borrowed u
 
 /** Ways through a song: scenes of fours of bars, for whoever lives in it counts them. `[what, place, bars, more]`. */
 const WAYS = {
-  door: [["open", "start", 4], ["join", "start", 4], ["lift", "hook"], ["blow", "hook", 4], ["calm", "quiet", 8], ["join", "verse", 4], ["lift", "verse"], ["blow", "verse", 3], ["alone", "hook", 8], ["lift", "hook"], ["last", "hook", 5], ["end", "end", 4]],
-  cold: [["blow", "hook", 3], ["calm", "quiet", 8], ["join", "verse", 8], ["lift", "other"], ["blow", "other", 4], ["alone", "hook", 4], ["lift", "hook"], ["last", "hook", 5], ["end", "end", 4]],
-  hers: [["alone", "hook", 8], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 4], ["calm", "quiet", 4], ["lift", "hook"], ["blow", "hook", 4], ["calm", "start", 4], ["join", "other", 4], ["lift", "hook"], ["last", "hook", 4], ["end", "quiet", 4]],
-  waves: [["open", "quiet", 4], ["lift", "hook"], ["blow", "hook", 2], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 4], ["lift", "other"], ["blow", "other", 2], ["alone", "hook", 8], ["lift", "hook"], ["last", "hook", 4], ["end", "end", 4]],
+  door: [["open", "start", 4], ["join", "start", 4], ["lift", "hook"], ["blow", "hook", 4], ["calm", "quiet", 8], ["join", "verse", 4], ["lift", "verse"], ["blow", "verse", 3], ["alone", "aloud", 8], ["lift", "hook"], ["last", "hook", 5], ["end", "end", 4]],
+  cold: [["blow", "hook", 3], ["calm", "quiet", 8], ["join", "verse", 8], ["lift", "other"], ["blow", "other", 4], ["alone", "aloud", 4], ["lift", "hook"], ["last", "hook", 5], ["end", "end", 4]],
+  hers: [["alone", "aloud", 8], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 4], ["calm", "quiet", 4], ["lift", "hook"], ["blow", "hook", 4], ["calm", "start", 4], ["join", "other", 4], ["lift", "hook"], ["last", "hook", 4], ["end", "quiet", 4]],
+  waves: [["open", "quiet", 4], ["lift", "hook"], ["blow", "hook", 2], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 4], ["lift", "other"], ["blow", "other", 2], ["alone", "aloud", 8], ["lift", "hook"], ["last", "hook", 4], ["end", "end", 4]],
 };
 const SECONDS = [105, 195];
 
@@ -117,7 +117,7 @@ export function planned(genre, heard, seed = 1) {
       gone[place] = 0;
       for (let k = 0; k < many; k++) {
         const where = on(place), scissors = k > 0 && (k + blows) % 2 === 1, scene = { k, n: blows, thin: k > 1 && k === many - 2, last: what === "last" }, own = scissors ? cuts(place, kinds[cut++ % kinds.length]) : [her()];
-        say(what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && bed(genre.bed ?? ".level(-3)"), ...genre.blow(scene, cards, about)], { drop: !k });
+        say(what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && bed(genre.bed ?? ".level(-3)"), scene.last && k ? `// and she once more, over herself\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k });
       }
       blows++;
     }
