@@ -3,6 +3,7 @@ import { endless } from "./endless.js";
 import { Held, raised, seated, unfit } from "./held.js";
 import { dec, num, some, wrapped } from "./deal.js";
 import { motif } from "./tune.js";
+import { mill, stalled } from "./dubstep-mill.js";
 import { listeners, exchange } from "./dubstep-pair.js";
 import { THREADS } from "./dubstep-threads.js";
 
@@ -38,7 +39,7 @@ const packs = {
   blows: [2, 2, 3, 2, 2, 3, 2, 3], order: ["first", "last", "middle", "last", "first"],
   pulse: ["lunge", "knock", "skip", "drag", "late", "three"],
   motion: ["lungs", "ratchet", "valley", "chase", "stair", "brake", "tide", "fold", "pendulum"],
-  relation: ["learn", "mock", "interrupt", "vote", null, null, null, null],
+  family: ["throats", "mill"], relation: ["learn", "mock", "interrupt", "vote"], motor: ["orbit", "fold", "double", "wave"],
 };
 
 // A repeated note with a space, a held note over the bar, or three tolls against the bar. Keep the answer longer than the pickup.
@@ -138,7 +139,7 @@ class Dub extends Held {
 
 function write(rand, cards, words) {
   const s = new Dub(rand, cards, words), { meter, mode, root, kit, mouth: [first, next, last], blows, open } = cards;
-  for (const name of ["air", "pulse", "bite", "speed", "fast", "show", "now", "ear", "third", "beats", "parts", "mouth", "swing", "learn", "mock", "interrupt", "vote"]) s.names.add(name);
+  for (const name of ["air", "pulse", "bite", "speed", "fast", "show", "now", "ear", "third", "beats", "parts", "mouth", "swing", "learn", "mock", "interrupt", "vote", "gear", "Wheel", "strike", "motor", "sweep"]) s.names.add(name);
   const bpm = cards.pace + rand.int(-2, 2), key = `${root} ${mode}`, name = (id) => s.get(id)?.name ?? s.name(id === "second" ? "voice" : id);
   s.head = { bpm, key, meter, room: [dec(rand.between(1.3, 3.9)), dec(rand.between(0.32, 0.62))], echo: [rand.pick(1/2, 3/4, 3/8, 1/3, 3/2), dec(rand.between(0.32, 0.48))] };
   s.way = rand.pick([1, 1, 3, 1], [1, 4, 3, 1], [1, 3, 7, 1], [1, 6, 5, 1], [1, 2, 1, 5]);
@@ -229,7 +230,7 @@ function write(rand, cards, words) {
     if (taking) {
       // The four commits share one throat. Change only what plays around it until the whole note has passed.
       const spans = rand.pick([4, 4, 4, 4], [4, 4, 8, 4], [5, 5, 5, 5], [4, 8, 4, 8], [4, 6, 4, 4], [7, 4, 6, 4]);
-      if (cards.relation) {
+      if (cards.family === "throats") {
         for (const id of ["lead", "second"]) s.get(id).is = "gone";
         const live = listeners(s, rand.fork("pair"), spans, lead, other, gesture(rand.fork("swing"), cards.motion));
         s.listening = true;
@@ -240,6 +241,16 @@ function write(rand, cards, words) {
           s.put({ id: "extra", rows: () => `${hats}.clap([8])`, tail: [] });
           jaw(live(k));
           s.say(act, spans[k], { drop: k === 0 });
+        }
+        s.listening = false;
+        s.get("throat").is = "gone";
+      } else if (cards.family === "mill") {
+        for (const id of ["lead", "second", "drums", "extra"]) s.get(id).is = "gone";
+        const live = mill(s, rand.fork("mill"), spans, sweep);
+        s.listening = true;
+        for (const [j, act] of ["blow", "breath", "carry", "carry"].entries()) {
+          jaw(live(j));
+          s.say(act, spans[j], { drop: j === 0 });
         }
         s.listening = false;
         s.get("throat").is = "gone";
@@ -292,7 +303,7 @@ function judge(s) {
 
 export default endless({
   genre: "dubstep", packs, write, judge, plain, named,
-  prove: (s) => s.duet && exchange(s) < 0.8 ? "a reply too soon at rest" : null,
-  counts: { relation: 2, lead: 3, mouth: 4, motion: 4, kit: 1, mode: 1, root: 1, kind: 2, second: 1.5, open: 2, fall: 1, rise: 0.5, pulse: 1.5, ends: 1, order: 1, pace: 0.5 },
+  prove: (s) => s.machine && stalled(s) ? "the wheel stands still" : s.duet && exchange(s) < 0.8 ? "a reply too soon at rest" : null,
+  counts: { family: 4, motor: 1, relation: 2, lead: 3, mouth: 4, motion: 4, kit: 1, mode: 1, root: 1, kind: 2, second: 1.5, open: 2, fall: 1, rise: 0.5, pulse: 1.5, ends: 1, order: 1, pace: 0.5 },
   redraw: [[10, ["open", "rise", "fall", "ends", "order", "blows"]], [24, ["kind", "lead", "second", "root", "meter", "pace", "mode"]]],
 });
