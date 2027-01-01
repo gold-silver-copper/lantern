@@ -9,7 +9,7 @@ No other runtime dependency, no build step, no framework, no WASM.
 
 ## How it hangs together
 
-- `songs/` the programs: a file a genre, which says their order; a long one has a file of its own, mostly in `songs/GENRE/`. `ghost/` what runs them and shows them: `kit.js` what a program finds, `song.js` from commits to a song,
+- `songs/` the programs: a file a genre, which says their order; a long one has a file of its own in `songs/GENRE/`. `ghost/` what runs them and shows them: `kit.js` what a program finds, `song.js` from commits to a song,
   `tokens.js` marks and colours, `commits.js` from changes to texts, `timeline.js` the visitor's hand, `link.js` what he sends, `paper.js` the drawing, `app.js` the page.
 - A program's names stand in one world (`WORLD` in `ghost/kit.js`) that each text of a song writes anew; players who are generators go on over the texts (`live`), all others are rounds that begin anew at a drop.
 - `songs/technical/` six songs in which the algorithm is the song, each with its own desk and look; `songs/technical.js` is their order. `#etude/1` has no tab.

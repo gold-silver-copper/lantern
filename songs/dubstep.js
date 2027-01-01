@@ -1,7 +1,7 @@
 // Dubstep. One floor, in the mouth itself.
 import endless from "../ghost/endless/dubstep.js";
 import { genre } from "../ghost/song.js";
-import interpreter from "./dubstep-interpreter.js";
+import interpreter from "./dubstep/interpreter.js";
 
 const DIVER = {
   title: "the bell below",
