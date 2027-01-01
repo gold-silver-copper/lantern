@@ -109,6 +109,17 @@ test("a chord written note for note sounds as it is written, and one that is onl
   assert.deepEqual(heard("up([chord(1), chord(6)], 0)"), named);
 });
 
+test("a line goes by another clock exactly, and strokes go with a line: off the sixteenths, round after round of its own length, and through commits", () => {
+  const text = (more = "") => `const bpm = 120\nconst key = "a minor"\nconst riff = [[1, 3/4], [1, 1/2], [rest, 1/3]]\nconst a = organ("flute").play(timed([[1, 2], [2, 2], [3, 2]], x => 8 - (6 - x) * 2 / 3))\nconst d = drums("tight").kick(riff).hat([[1, 4/5]])${more}`;
+  const score = perform(write(told("x", { title: "x", commits: [{ bars: 2, bar: 0, why: "one", text: text() }, { bars: 3, bar: 2, why: "two", text: text("\n  .snare([8])") }] }, { master: {}, house: {} }), "x/1"), 48000, { still: true }), beat = (e) => e.f / 24000;
+  const near = (is, want) => { assert.equal(is.length, want.length); is.forEach((x, i) => assert.ok(Math.abs(x - want[i]) < 1e-3, `${x}, not ${want[i]}`)); }, on = (hit) => score.events.filter((e) => e.hit === hit).map(beat), round = 19 / 12;
+  near(score.events.filter((e) => e.midi !== undefined).map(beat), [0, 8].flatMap((r) => [4, 16 / 3, 20 / 3].map((x) => r + x)));
+  near(on("kick"), Array.from({ length: 13 }, (_, i) => [i * round, i * round + 3 / 4]).flat().filter((x) => x < 20));
+  near(on("hat"), Array.from({ length: 25 }, (_, i) => i * 4 / 5));
+  assert.equal(JSON.parse(score.light).dials.length, 4);
+  assert.throws(() => run("const a = piano().play(timed([[1, 1]], x => -x))"), /clock/);
+});
+
 test("a visitor's hand: the ghost waits, what was written is heard, and he goes on where he was on the bar he would have", () => {
   const story = [0, 4, 8, 12].map((bar, i) => ({ bar, bars: 4, why: `w${i}`, text: `// ${i}` })), wait = held(story, 6);
   assert.deepEqual(wait.map((c) => [c.bar, c.bars]), [[0, 4], [4, 66]]);

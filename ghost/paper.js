@@ -10,7 +10,7 @@ const CLOSES = 0.35, GREEN = 2.2;
 /** How much larger a row stands while it is worked on, and the seconds it takes to. */
 const LARGE = 0.42, GROWS = 0.16;
 /** Letters a row has at most. */
-const WIDE = 54;
+const WIDE = 54, TAU = 2 * Math.PI;
 
 export class Paper {
   /** What somebody types: `{ text, top, left, slip }`, or nothing. */
@@ -239,17 +239,32 @@ export class Paper {
     });
     g.textAlign = "left"; g.globalAlpha = 1;
 
+    // ---- Who keeps a time of his own: a dial, and the hand at 12 where his bar or his round begins ----
+    const dials = (this.light?.dials ?? []).filter((d) => d.k === k), R = step * 0.92, many = new Map();
+    if (score) for (const { v, a, n, w } of dials) {
+      const d = byRow.get(here.heads[v]), nth = many.get(v) ?? 0;
+      if (!d || !seenY(d)) continue;
+      many.set(v, nth + 1);
+      const u = (((bar - a) / n) % 1 + 1) % 1, i = Math.max(1, w.findIndex(([t], i) => t >= u || i === w.length - 1)), [t0, x0] = w[i - 1], [t1, x1] = w[i], x = u < w[0][0] ? w[0][1] : t1 > t0 ? x0 + (x1 - x0) * clamp((u - t0) / (t1 - t0)) : x1;
+      const waits = u < w[0][0], turn = TAU * x, X = Math.min(width - 8, gutter + WIDE * wide) - R - nth * 2.3 * R, Y = (d.y + 0.9) * step, near = waits ? 0 : Math.max(0, 1 - (x - Math.floor(x + 1e-6)) * 6);
+      g.globalAlpha = 0.9; g.fillStyle = c.paper; g.beginPath(); g.arc(X, Y, R * 1.12, 0, TAU); g.fill();
+      if (near) { g.globalAlpha = 0.45 * near; g.fillStyle = c.tune; g.beginPath(); g.arc(X, Y, R, 0, TAU); g.fill(); }
+      g.globalAlpha = waits ? 0.5 : 1; g.strokeStyle = waits ? c.dim : c.ink; g.lineWidth = Math.max(1, size / 11); g.beginPath(); g.arc(X, Y, R, 0, TAU); g.moveTo(X, Y - R); g.lineTo(X, Y - R * 0.74); g.stroke();
+      g.strokeStyle = waits ? c.dim : c.tune; g.lineWidth = Math.max(2, size / 6); g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.sin(turn) * R * 0.8, Y - Math.cos(turn) * R * 0.8); g.stroke();
+    }
+    g.globalAlpha = 1;
+
     // ---- The voices' waves, behind their names ----
     if (trace && score) {
-      const many = trace.scope.length / score.players.length;
+      const points = trace.scope.length / score.players.length;
       g.lineWidth = Math.max(1, size / 12); g.strokeStyle = c.tune; g.lineJoin = "round";
       for (const [name, row] of Object.entries(this.places[k].heads)) {
         const d = byRow.get(row);
         if (!d || !seenY(d) || !score.players.some((p) => p.replace(/_\d+$/, "") === name)) continue;
-        const x0 = gutter + (d.text.length + 2) * wide, x1 = Math.min(width - 12, gutter + WIDE * wide), ps = score.players.map((p, i) => (p.replace(/_\d+$/, "") === name ? i : -1)).filter((i) => i >= 0), n = Math.min(many, Math.floor((x1 - x0) / 1.5));
+        const x0 = gutter + (d.text.length + 2) * wide, x1 = Math.min(width - 12, gutter + WIDE * wide) - (many.get(name) ?? 0) * 2.4 * R, ps = score.players.map((p, i) => (p.replace(/_\d+$/, "") === name ? i : -1)).filter((i) => i >= 0), n = Math.min(points, Math.floor((x1 - x0) / 1.5));
         if (n < 24) continue;
         let most = 0; const ys = new Float32Array(n);
-        for (let i = 0; i < n; i++) { for (const p of ps) ys[i] += trace.scope[p * many + i]; most = Math.max(most, Math.abs(ys[i])); }
+        for (let i = 0; i < n; i++) { for (const p of ps) ys[i] += trace.scope[p * points + i]; most = Math.max(most, Math.abs(ys[i])); }
         if (most < 2) continue;
         g.beginPath();
         for (let i = 0; i < n; i++) { const X = x0 + ((x1 - x0) * i) / (n - 1), Y = (d.y + 0.5) * step - (ys[i] / 127) * step * 0.95 * Math.min(1, i / 8, (n - 1 - i) / 8); if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }

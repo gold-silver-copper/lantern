@@ -86,6 +86,25 @@ function line(notes) {
   }
   return phrase(events, at);
 }
+/**
+ * A line as another clock has it: `when` says at which beat of ours each beat of its own falls, and it may run at any speed or bend. What he waits for before he begins
+ * is a rest. `timed(tune, x => 32 - (32 - x) / 2)` goes twice as fast, and is over at beat 32. (Both times of each note are remembered: a page may show them.)
+ */
+function timed(notes, when) {
+  let x = 0;
+  const time = [], first = when(0);
+  const all = (isNote(notes) ? [notes] : notes).map((note) => {
+    const [n, b, ...more] = note, from = when(x), to = when(x + b), one = [n, to - from, ...more];
+    if (!(to >= from)) fail(`no clock goes back, and this one is at ${from} and then at ${to}`);
+    time.push([from, x]); x += b;
+    if (MARKS.has(note)) MARKS.set(one, MARKS.get(note));
+    return one;
+  });
+  if (first < 0) fail(`this clock would have to begin ${-first} beats ago`);
+  const out = first > 0 ? [[null, first], ...all] : all;
+  MARKS.set(out, { ...MARKS.get(notes), time: [...time, [when(x), x]] });
+  return out;
+}
 /** What `.play` was given, one after another: lines, single notes, and functions that give each bar its own. */
 const ROUND = 16;
 let meter = 4;
@@ -109,16 +128,26 @@ function struck(what, x, at, mark) {
   if (!(vel > 0 && vel <= 1)) fail(`.${what}: a stroke is true, false, or how hard it is from 0 to 1, and not ${shown(x)}`);
   return [{ at: q(at), dur: q(1 / 4), hit: what, vel, src: lit(mark) }];
 }
-/** The strokes of one drum in so many bars from bar `from` on. */
-function strokes(what, how, from, bars, meter) {
+/** A stroke where each note of a line begins, on a sixteenth or not, round after round of its own length: `.kick(riff)` goes with the riff, `.hat([[1, 4/5]])` is five in four. `gone` says how many beats of one so long have been. */
+function follows(what, notes, beats, gone) {
+  const all = line(notes), hits = phrase(all.events.map((e) => ({ at: e.at, dur: q(1 / 8), hit: what, vel: e.vel, src: e.src })), all.len);
+  if (!(all.len > 0)) fail(`.${what} is given a line that lasts no time`);
+  const since = gone(Number(all.len));
+  return hits.loop(since + beats).skip(since).events;
+}
+/** Whether strokes are told by a line of notes. */
+const isLine = (x) => Array.isArray(x) && x.length > 0 && x.every(isNote);
+/** The strokes of one drum in so many bars from bar `from` on. `since` says at which bar a line of its own length has begun. */
+function strokes(what, how, from, bars, meter, since) {
   const events = [], steps = 4 * meter;
   for (const x of how) {
-    if (typeof x === "function") {
+    if (isLine(x)) events.push(...follows(what, x, meter * bars, (len) => meter * (from - since(what, x, len, MARKS.get(x)?.time))));
+    else if (typeof x === "function") {
       const mark = { ...SITES.get(x), step: 4 };
       for (let i = 0; i < steps * bars; i++) events.push(...struck(what, x(i % steps, from + Math.floor(i / steps)), i / 4, mark));
     } else {
       const list = typeof x === "number" ? [x] : x;
-      if (!Array.isArray(list) || !list.every((y) => Number.isInteger(y) && y >= 0)) fail(`.${what} wants a function of the step, step => step % 4 === 0, or a list of steps`);
+      if (!Array.isArray(list) || !list.every((y) => Number.isInteger(y) && y >= 0)) fail(`.${what} wants a function of the step, step => step % 4 === 0, a list of steps, or a line of notes`);
       const long = 2 ** Math.ceil(Math.log2(Math.max(1, Math.ceil((Math.max(0, ...list) + 1) / steps)))), mark = MARKS.get(list);
       for (let bar = 0; bar < bars; bar++) list.forEach((step, k) => { if (Math.floor(step / steps) === (from + bar) % long) events.push(...struck(what, true, meter * bar + (step % steps) / 4, mark ? { ...mark, part: k } : undefined)); });
     }
@@ -164,7 +193,7 @@ export const DRAWN = ["open", "grit", "turn", "rate", "glide", "into", "bright",
 export class Voice {
   constructor(who, args, reel = null) { Object.assign(this, { who, args, reel, meter, notes: null, drums: [], drawn: [], knobs: new Map(), said: {}, stopped: false }); }
   /** Lines one after another, round and round: arrays of notes, or `bar => notes`. Of a tape: its eighths. */
-  play(...all) { this.notes = this.reel ? cutUp(this.reel, all) : played(all); return this; }
+  play(...all) { this.notes = this.reel ? cutUp(this.reel, all) : played(all); this.time = MARKS.get(all[0])?.time; return this; }
   /** These lines at once with those that are there. */
   and(...all) { const more = this.reel ? cutUp(this.reel, all) : played(all); this.notes = this.notes ? stack(this.notes, more.loop(this.notes.len)) : more; return this; }
   /** Every note picked so many times a beat for as long as it lasts. */
@@ -178,10 +207,10 @@ export class Voice {
     if (this.who !== "drums") fail("only drums are recorded");
     return new Voice("drums", this.args, tape(this.line(0, 2), this.args[0], { bpm: at, ...how }));
   }
-  /** What he plays: `from` is the bar it is, counted from where all began anew, for who strikes by the bar. */
-  line(from, bars) {
+  /** What he plays: `from` is the bar it is, counted from where all began anew, for who strikes by the bar; `since(what, notes, beats, time)` the bar a line of so many beats that he strikes has begun at. */
+  line(from, bars, since = () => 0) {
     if (!this.drums.length) return this.notes;
-    return stack(...this.drums.map(({ what, how }) => strokes(what, how, from, bars, this.meter)));
+    return stack(...this.drums.map(({ what, how }) => strokes(what, how, from, bars, this.meter, since)));
   }
 }
 for (const what of DRUMS) Voice.prototype[what] = function (...how) { if (!how.length) fail(`.${what} is not told when`); this.drums.push({ what, how }); return this; };
@@ -206,7 +235,7 @@ export const KIT = {
   rest: null,
   /** Three steps of the key that stand on `root`, wherever they lie nearest to the chord before. (`[[1, 5, 8], 4]` lies where it is written.) */
   chord: (root, beats = 4, ...more) => [near([root, root + 2, root + 4]), beats, ...more],
-  up, slice,
+  up, slice, timed,
   /** So many strokes in the time of one. */
   roll: (times, vel = 0.75) => ({ [ROLL]: true, times, vel }),
   room: (is = {}) => ({ desk: "room", is }), echo: (is = {}) => ({ desk: "echo", is }),

@@ -27,4 +27,10 @@ export const LOOKS = {
     still: { paper: "#ffd7e4", ink: "#1a1fae", dim: "#8f78bd", tune: "#e4005a", gone: "#c70039", come: "#00745a" },
     hot: { paper: "#1a1fae", ink: "#ffe9f0", dim: "#a3a3f2", tune: "#ff4d92", gone: "#ff8f9f", come: "#7df0c0" },
   },
+  // Enamel and brass.
+  clocks: {
+    weight: 500, loud: 800, slant: "normal", lead: 1.5,
+    still: { paper: "#0f2b33", ink: "#ece5d3", dim: "#64858c", tune: "#f0b23a", gone: "#ff7a5c", come: "#7fd6a8" },
+    hot: { paper: "#f0b23a", ink: "#10262d", dim: "#8a661c", tune: "#a80f2c", gone: "#8a1020", come: "#0b5a45" },
+  },
 };

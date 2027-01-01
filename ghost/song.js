@@ -123,17 +123,30 @@ export function told(kind, { title, commits }, { master, house }) {
   // ---- The sections ----
   let base = 0, beats = meter;
   /** What each voice plays, and since which bar. */
-  const playing = new Map(), sections = [];
+  const playing = new Map(), struck = new Map(), dials = [], sections = [];
+  /** In a song where somebody keeps a time of his own (`timely`) he has a dial beside his name, and so has every line that is no whole bars long: `a` and `n` the bar his round began at and how many it lasts, `w` his hours, `[how far round, turns]`. */
+  let timely = false;
+  const dial = (k, v, from, len, time, beats) => { if (time || !Number.isInteger(len / beats)) dials.push({ k, v, a: from, n: len / beats, w: time ? time.map(([t, x]) => [t / len, x / beats]) : [[0, 0], [1, 1]] }); };
   for (const c of all) {
     const { names, bar, bars, k } = c, scene = {}, sweep = {}, move = {}, awake = new Set();
     // (Where a bar has other beats from here on all begins anew as well: a round of the old ones is none of the new.)
     const own = names.meter ?? 4;
-    if (c.drop || own !== beats) { base = bar; beats = own; playing.clear(); }
+    if (c.drop || own !== beats) { base = bar; beats = own; playing.clear(); struck.clear(); }
     for (const [name, x] of voices(c)) {
       if (x.stopped) continue;
       const lane = strip(name, x), said = [];
       awake.add(name);
-      if (x.drums.length) { const line = x.line(bar - base, bars); scene[lane] = line; if (!c.unfinished) for (const n of numbers(line)) shows(k, n, n); }
+      if (x.drums.length) {
+        const line = x.line(bar - base, bars, (what, notes, len, time) => {
+          const id = JSON.stringify([name, what, notes]), was = struck.get(id), from = was?.to === bar ? was.from : ROUNDS.includes(len / own) ? base : bar;
+          struck.set(id, { from, to: bar + bars });
+          timely = true;
+          if (notes.length > 1) dial(k, name, from, len, time, own);
+          return from - base;
+        });
+        scene[lane] = line;
+        if (!c.unfinished) for (const n of numbers(line)) shows(k, n, n);
+      }
       else {
         const line = drawn(x, x.line(), said), is = JSON.stringify([x.who, x.args, print(line)]);
         let it = playing.get(name);
@@ -143,6 +156,8 @@ export function told(kind, { title, commits }, { master, house }) {
           playing.set(name, it);
         }
         scene[lane] = it.line;
+        timely ||= !!x.time;
+        dial(k, name, it.from, Number(line.len), x.time, own);
         if (!c.unfinished) numbers(line).forEach((n, i) => shows(k, it.numbers[i], n));
         for (const { site, all: pts, long } of said) { const s = c.sites[site]; if (s) curves.push({ k, p: [s.at, s.end], t: s.inputs[0] && [s.inputs[0].at, s.inputs[0].end], a: it.from, n: long / beats, round: 1, y: thin(pts) }); }
       }
@@ -160,7 +175,7 @@ export function told(kind, { title, commits }, { master, house }) {
     if (delay && again !== undefined && again !== delay.again) (move.echo ??= {}).again = [again];
     sections.push({ name: c.why.slice(0, 40), bars, heat: names.heat ?? 0.7, key: names.key ?? key, pace: (names.bpm ?? bpm) / bpm, gap: c.hush, sweep, move, ...((names.meter ?? 4) !== 4 || meter !== 4 ? { meter: names.meter ?? 4 } : {}), ...scene });
   }
-  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
+  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves, ...(timely && { dials }) }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
 }
 /** A curve with no more points than an eye needs. */
 const thin = (all) => { const many = Math.min(48, all.length - 1); return Array.from({ length: many + 1 }, (_, i) => Math.round(100 * along(all, many ? i / many : 0)) / 100); };
