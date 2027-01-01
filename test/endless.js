@@ -7,6 +7,7 @@ import { random } from "../music/random.js";
 import { perform, write } from "../music/song.js";
 import { asked } from "../players/dsp.js";
 import { genre } from "./songs.js";
+import { refused } from "./wake.js";
 
 const args = process.argv.slice(2), shown = args.indexOf("--print");
 const [file = "breakcore", many = 60, from = 0] = args.filter((a, i) => shown < 0 || i < shown), song = await genre(file);
@@ -71,6 +72,9 @@ for (let i = 0; i < Number(many); i++) {
     thrown.push(about.no.length); if (about.spare) { bad++; console.log(`SPARE ${n}: nothing better than one with ${about.spare}`); }
     if (high > HIGHEST || low < LOWEST) { bad++; console.log(`OUT ${n}: sings to ${high}, bass from ${low}`); }
     const link = (await pack(own[4].text, { text: own[4].text.replace(/heat = [\d.]+/, "heat = 0.9"), why: "x" })).length;
+    // (As it is heard, with all its gestures: written is not yet played.)
+    const made = write(song, `${file}/${song.many + 1 + n}`), no = refused(made, perform(made));
+    if (no.length) throw new Error(`nobody can play it: ${no.slice(0, 3).join(" | ")}`);
     all.push({ n, title, ...body(song.many + 1 + n) });
     for (const c of commits) told.set(c.why, (told.get(c.why) ?? 0) + 1);
     console.log(`${String(n).padStart(4)} "${title}": ${own[0].text.match(/bpm = ([\d.]+)/)[1]}, ${own[0].text.match(/key = "([^"]+)"/)[1]}; ${cards(about.cards)}; ${own.length} commits, ${seconds.toFixed(0)} s, ${rows} rows, ${about.no.length} thrown away, ${about.y.toFixed(2)}, ${times.at(-1).toFixed(0)} ms, link ${link}`);

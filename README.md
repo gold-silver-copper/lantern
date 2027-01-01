@@ -6,7 +6,7 @@ needed: there is no recording in it. There is nothing to install and nothing is 
     node serve.js             # http://localhost:8080
     node serve.js 8443 --lan  # for a telephone: https, with a certificate of its own
 
-Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, breakcore; and `technical`, songs in which an algorithm is the song. `#trap/3` is the third song of trap. Some
+Five genres, a file each in `songs/`: trap, witch house, dubstep, black metal, breakcore; and `technical`, six songs in which an algorithm is the song. `#trap/3` is the third song of trap. Some
 are written by hand, and they have the first numbers; past those every number is a song of its own, and there is no last. Its program, its commits and what
 they say are written when it is asked for (`ghost/endless/`), and the same number is the same song for ever. `next` draws one that you have not heard.
 
@@ -89,6 +89,8 @@ The same number is the same score everywhere. The samples are the same within on
 
     npm test                         # what has to be true of every program and player
     node test/endless.js trap 500    # songs without end: whether all can be played, and how alike they are
+    node test/use.js trap            # what of JavaScript the songs stand on
+    node test/wake.js trap           # whether every player can do what he is asked for, without a sound
     node test/app.js trap 1 8        # songs played to their end: how loud each commit is
     npm run test:browser             # the page in a Firefox without a window
     npm run like bowed               # how near an instrument is to recordings of real ones

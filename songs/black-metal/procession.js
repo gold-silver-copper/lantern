@@ -90,9 +90,9 @@ const commits = [
 
 export default {
   title, code: commits[0].text, commits, look: "black metal",
-  master: { loud: 1.7, top: -1 },
+  master: { loud: 1.7, top: 1 },
   house: {
-    "drums blast": { level: -5, press: 0.1, room: -24 },
+    "drums blast": { level: -3.5, press: 0.1, room: -24 },
     guitar: { level: -5, octave: 3, room: -14, cut: 110 }, "guitar cold": { level: -6, octave: 3, room: -14, cut: 110 }, "guitar wall": { level: -8, octave: 2, room: -18, cut: 80 }, "guitar hollow": { level: -7, octave: 3, room: -14, cut: 100 }, "guitar lead": { level: -6, octave: 3, room: -10, echo: -30 },
     bass: { level: -5, grit: 0.6, duck: { by: "kick", under: 120, much: 0.4 } }, sub808: { level: -3, octave: 1, drive: 1.8, ring: 0.7, duck: { by: "kick", under: 120, much: 0.3 } },
     clean: { level: -4, octave: 3, room: -7, echo: -30 }, singer: { level: -6, room: -6 }, scream: { level: -7, room: -10 },

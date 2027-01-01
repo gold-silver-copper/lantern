@@ -9,12 +9,12 @@ No other runtime dependency, no build step, no framework, no WASM.
 
 ## How it hangs together
 
-- `songs/` the programs, a file a genre. `ghost/` what runs them and shows them: `kit.js` what a program finds, `song.js` from commits to a song,
+- `songs/` the programs: a file a genre, which says their order; a long one has a file of its own in `songs/GENRE/`. `ghost/` what runs them and shows them: `kit.js` what a program finds, `song.js` from commits to a song,
   `tokens.js` marks and colours, `commits.js` from changes to texts, `timeline.js` the visitor's hand, `link.js` what he sends, `paper.js` the drawing, `app.js` the page.
 - A program's names stand in one world (`WORLD` in `ghost/kit.js`) that each text of a song writes anew; players who are generators go on over the texts (`live`), all others are rounds that begin anew at a drop.
-- `songs/technical/` songs in which the algorithm is the song, each with its own desk and look; `songs/technical.js` is their order. `#etude/1` has no tab.
-- `ghost/endless/` who writes songs without end: `endless.js` deals, tries and chooses, `held.js` is a song as he holds it, `stories.js` what the commits say; `pair.js` plays two who live out silently and tells in numbers what became of them; and two files a genre,
-  how it is made and what it tells. Nothing that is heard is run there. A number is one song for ever, for its address is sent about: what changes the songs of
+- `songs/technical/` six songs in which the algorithm is the song, each with its own desk and look; `songs/technical.js` is their order. `#etude/1` has no tab.
+- `ghost/endless/` who writes songs without end: `endless.js` deals, tries and chooses, `held.js` is a song as he holds it, `stories.js` what the commits say; `pair.js` plays two who live out silently and tells in numbers what became of them,
+  `clocks.js` has riffs over the bar line and tempos that turn, `machines.js` automata and whether one is dead or noise; and for each genre `GENRE.js`, how it is made, `GENRE-threads.js`, what it tells, and where it has several kinds of song a file for some of them. Nothing that is heard is run there. A number is one song for ever, for its address is sent about: what changes the songs of
   a genre on purpose writes its marks anew (`npm run marks`, or `npm run marks -- GENRE`; they stand in `test/laws/marks.json`).
 - `music/` phrases, songs, the desk. `players/` instruments. `engine/` renderer, worker, worklet. `studio/` the sandbox and the page's side of the sound.
 - The renderer works on blocks of 128 frames at 48 kHz, in a worker, seconds
@@ -61,12 +61,13 @@ Its laws are in `test/laws/FAMILY.test.js`: invariants, never frozen output.
 ## A song
 
 A program is JavaScript and nothing else, run as it stands: no notation in strings, no parser that decides what is heard. Its form is in README.md, its
-models are `voicemail` in `songs/trap.js` and `paper cuts` in `songs/breakcore.js`.
+models are `voicemail` in `songs/trap.js` and `paper cuts` in `songs/breakcore/paper-cuts.js`.
 
 - 15 to 30 commits, which tell a small story in a human voice, dry and short. Each is heard. Rows have 54 letters at most.
 - Motifs are functions whose inputs mean something one hears; several players share them, and most commits turn an input or a body.
 - A hook one can sing, a form of its own, and no two alike in tempo, key, kit and lead.
 - The loudest at -9 to -8.5 LUFS, verses 2 to 3 dB under it, before a drop -15 or less and a hole. One bass, not under 41 Hz. Nobody sings over midi 86.
+- It stands on two powers of the language that need each other: who lives and is heard, a clock of its own, a thing that calls itself, a machine, a class, bits (`test/use.js` counts them, `test/laws/deep.test.js` is the law; `technical` is left out of it).
 
 The laws ask what can be asked (`test/laws/programs.test.js`). Whether it is good is asked by ears. Nothing on the page is explained: at most one hint.
 

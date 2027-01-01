@@ -41,6 +41,26 @@ test("the time in which somebody was stopped is no rest of hers; and what is kep
   assert.deepEqual(light.sights.map(({ v }) => [v[0], v[5]]), [["0:0", "0:1.25"], ["1:0", "1:1.25"], ["2:0", "2:1.25"]]);
 });
 
+test("whoever takes a tune and changes it changes nothing of what was played, nor whoever plays a note of it himself", () => {
+  const { her, him, it } = played([2, `function* walk() { let x = 1; for (;;) yield [x++ % 5 + 1, 1] }
+function* takes() { for (;;) { const all = her.tune, [n, b] = all[0]; all[0][0] = 7; all.at(-1)[1] = 3; all.reverse(); yield [n, b] } }
+function* plays() { for (;;) yield her.tune.at(-1) }
+const her = organ("flute").play(walk())
+const him = organ("flute").play(takes())
+const it = organ("flute").play(plays())`]);
+  assert.deepEqual(him.map(([, x]) => x), Array(8).fill(her[0][1])); near(begins(him), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(it.map(([, x]) => x), her.map(([, x]) => x)); near(begins(it), begins(her));
+});
+
+test("who is asked for a moment says what he had at it, however long ago, and nothing where he was stopped", () => {
+  const text = (stop) => `function* walk() { for (let x = 1;;) { yield [x++, 3/2]; yield [rest, 1/2] } }\nconst her = organ("flute").play(walk())${stop ? ".stop()" : ""}`;
+  begin(); const lives = new Map(), at = (bar) => ({ time: 4 * bar, bar, bars: 1, anew: { time: 0, bar: 0 } });
+  run(text(false), "a", at(0), lives); run(text(true), "b", at(1), lives);
+  const { names: { her } } = run(text(false), "c", at(2), lives), all = [0, 1, 1.5, 1.75, 2, 3, 4, 6, 7.9, 8, 9.25, 9.5, 10, 11.9, 20];
+  assert.deepEqual(all.map((t) => her.at(t)), [1, 1, null, null, 2, 2, null, null, null, 3, 3, null, 4, null, null]);
+  assert.deepEqual(all.map((t) => her.speaks(t)), all.map((t) => [0, 2, 8, 10].includes(t)));
+});
+
 test("two who live hear each other, each what the other has played: at the same moment the order of the text counts", () => {
   const { a, b } = played([1, `function* one() { let n = 1; for (;;) { yield [n, 1]; n = b.at() + 1 } }\nfunction* two() { for (;;) yield [a.at() + 1, 1] }\nconst a = organ("flute").play(one())\nconst b = organ("flute").play(two())`]);
   // (The first hears what the second had, for that one has not played yet; the second what the first has just begun.)
@@ -61,6 +81,13 @@ test("a drummer who lives strikes what he yields, and is heard by it", () => {
   near(begins(d.filter(([, x]) => x === "kick")), [0, 1.5, 3]);
   near(begins(d.filter(([, x]) => x === "hat")), [0, 1, 1.5, 2.5, 3]);
   near(begins(low), [0, 0.5, 1.5, 2, 3, 3.5]);
+});
+
+test("what a drummer who lives thinks can be shown with one stroke of his, and with several", () => {
+  const { d, light } = played([1, `function* feet() { for (let n = 0;; n++) { yield show(n, [{ kick: true, hat: 1 }, 1/2]); yield* show("two", [[{ hat: 1 }, 1/4], [null, 1/4]]) } }\nconst d = drums("tight").play(feet())`]);
+  near(begins(d.filter(([, x]) => x === "kick")), [0, 1, 2, 3]);
+  near(begins(d.filter(([, x]) => x === "hat")), [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
+  assert.deepEqual([...new Set(light.marks.filter((m) => m.w).map((m) => m.w.slice(2).join(" ")))], ["0 d", "two d", "1 d", "2 d", "3 d"]);
 });
 
 test("who lives may cut a tape, piece by piece, and is heard by the eighth it is from", () => {

@@ -18,6 +18,13 @@ const until = async (test, ms = 15000) => { for (const end = Date.now() + ms; Da
 const press = (id) => f.run((id) => document.getElementById(id).click(), id);
 /** One text of what is typed for another, as by a hand. */
 const type = (from, to) => f.run((a, b) => { const c = globalThis.ghost.typed; if (!c.value.includes(a)) throw new Error(`no ${a} in\n${c.value}`); c.value = c.value.replace(a, () => b); c.dispatchEvent(new Event("input", { bubbles: true })); }, from, to);
+/** The row of what is typed that says what a name is: `const bpm = 142`. */
+const row = (name) => f.run((name) => { const { value } = globalThis.ghost.typed, own = value.split("\n").find((r) => r.startsWith(`const ${name} = `)); if (!own) throw new Error(`no ${name} in\n${value}`); return own; }, name);
+/** What each commit of the score that is heard has come to: who began anew in it, and what was shown beside `who`, who lives in it, one note after another. */
+const lives = (who) => f.run((who) => {
+  const { at } = globalThis.ghost, { marks, at: lit, born } = JSON.parse(at.score.light);
+  return at.commits.map(({ why, by, text }, k) => ({ why, by, text, born: born[k], says: lit[k].filter((_, i) => i % 2).map((i) => marks[i].w).filter((w) => w?.[3] === who).map((w) => w[2]) }));
+}, who);
 /** The page's thread held for `ms` each `every`, for so many seconds. */
 const stall = (ms, every, seconds) => f.run(async (ms, every, seconds) => {
   for (const end = performance.now() + seconds * 1000; performance.now() < end;) { const go = performance.now() + ms; while (performance.now() < go); await new Promise((r) => setTimeout(r, Math.max(0, every - ms))); }
@@ -54,7 +61,8 @@ try {
   await wait(1500);
   const before = await state(), began = Date.now();
   await type("const bpm = ", "const own = 1\nconst bpm = ");
-  await type('const key = "f minor"', 'const key = "g minor"');
+  const key = await row("key");
+  await type(key, `const key = "${key.includes('"g minor"') ? "a" : "g"} minor"`);
   const mine = await until((s) => s.now > before.now);
   check("what he types is heard from a bar on, and stands in the log", mine && mine.lost === before.lost && mine.log.at(-1).startsWith("you: "), `${Date.now() - began} ms; ${mine?.log.at(-1)}`);
 
@@ -85,6 +93,34 @@ try {
   const back = await until((s) => s.now > last.now && !s.typing);
   check("and he gives it back: the ghost goes on where he was", back && back.lost === last.lost && back.log.includes('revert "a tone up, please"') && back.log.length > last.log.length + 3, JSON.stringify(back?.log.slice(1, 7)));
   check("       and comes to his next commit", await until((s) => s.k > back.k + 1, 30000));
+
+  // ---- His hand among those who live ----
+  // (She tells, and he guesses each of her notes from what she has told: `then 7`. So what he says beside his name shows what he remembers.)
+  {
+    const { programs } = await genre("trap"), n = programs.findIndex((x) => x.title === "he knows how it ends") + 1, hash = `#trap/${n}`, was = await state();
+    if (!n) throw new Error("the song of the two who live is gone");
+    if (was.hash !== hash) await goes(hash);
+    const there = await state(), blow = await f.run(() => { const k = globalThis.ghost.at.commits.findIndex((c) => c.drop); document.querySelectorAll("#log button")[k].click(); return k; });
+    const on = await until((s) => s.now > there.now && s.k === blow && s.frame > 0, 30000);
+    await f.run(() => { globalThis.ghost.enter(); });
+    const held = await until((s) => s.now > on.now && s.typing, 20000), ends = await row("ends"), old = JSON.parse(ends.split(" = ")[1]);
+    // (A step that she never comes to by herself.)
+    await type(ends, "const ends = [2, 2, 2, 2]");
+    const typed = await until((s) => s.now > held.now && s.log.at(-1).startsWith("you: "), 20000), his = (await lives("him")).at(-1), first = his.says.slice(0, 6);
+    check("he types into a song in which two live: both go on, and nobody begins anew", typed && typed.lost === on.lost && his.by === "you" && !his.born.length, `${typed?.log.at(-1)}; anew: ${his.born.join(", ") || "nobody"}`);
+    check("       he who listens still expects what she told before", old.some((d) => first.includes(`then ${d}`)), first.join(", "));
+    check("       and then he knows what was typed", his.says.includes("then 2"), `${his.says.filter((x) => x === "then 2").length} times in ${his.says.length} notes`);
+    await wait(4000);
+    await type("caught + 1 : 0", "caught + 2 : 0");
+    const other = await until((s) => s.now > typed.now, 20000), hers = (await lives("him")).at(-1);
+    check("whose own function is typed anew begins anew, and only she", other && other.lost === on.lost && hers.by === "you" && hers.born.join() === "her", hers.born.join(", ") || "nobody");
+    await wait(4000);
+    await f.key("\uE00C");
+    const back = await until((s) => s.now > other.now && !s.typing, 20000), all = await lives("him"), k = all.findLastIndex((c) => c.why.startsWith("revert ")), story = await f.run(() => globalThis.ghost.at.story.map(({ why, text }) => ({ why, text }))), rest = all.slice(k + 1), from = story.length - rest.length;
+    check("Escape gives all of it back: the ghost's text, his commits and the address", back && k > 0 && back.lost === on.lost && from > 0 && all[k].text === story[from - 1].text && rest.every((c, i) => c.text === story[from + i].text && c.why === story[from + i].why) && back.hash === hash, `${all[k]?.why}; then ${rest.length} commits; ${back?.hash}`);
+    const after = all[k]?.says.slice(0, 6) ?? [];
+    check("       and he who listens goes on, and remembers what the visitor had her say", k > 0 && !all[k].born.includes("him") && after.includes("then 2"), after.join(", "));
+  }
 
   // ---- Songs without end ----
   for (const endless of WRITTEN) {
@@ -118,7 +154,7 @@ try {
   await f.run(() => { globalThis.ghost.enter(); });
   // (First what the ghost has left standing takes over, on a bar some seconds on. Only then is it typed: or that would be taken for what was typed.)
   const slow = await until((s) => s.now > alone.now && s.typing, 20000);
-  await type("const bpm = 142", "const bpm = 310");
+  await type(await row("bpm"), "const bpm = 310");
   const quickly = await until((s) => s.now > slow.now && s.log.at(-1).startsWith("you: "), 20000);
   const end = await f.run(() => { const { at } = globalThis.ghost; return at.score.at.at(-1); }), left = (end - quickly.frame) / 48000;
   check("what is typed quicker is over sooner, if nobody goes on with it", left > 30 && left < 60, `${left.toFixed(1)} s`);

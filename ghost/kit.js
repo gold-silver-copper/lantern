@@ -9,13 +9,15 @@
 import * as MAKERS from "../players/index.js";
 import { q } from "../music/time.js";
 import { Phrase, join, phrase, rest as silent, stack, tape } from "../music/phrase.js";
-import { marked, tokens } from "./tokens.js";
+import { marked, tops } from "./tokens.js";
 
 // ---- Where things came from ----
 // A mark says nothing of what is computed: it is remembered beside the value it is of.
 
 /** Of an array: the site it was written at (`site`), what was being called meanwhile (`within`), and the note it was made of (`of`). */
-const MARKS = new WeakMap();
+const OWN = new WeakMap(), HEARD = Symbol("heard");
+// (A note that is heard of somebody carries its mark itself: a tune is asked for very often, and all of its notes are new each time, so that whoever changes them changes nothing of what was played.)
+const MARKS = { get: (x) => OWN.get(x) ?? x?.[HEARD], has: (x) => OWN.has(x) || x?.[HEARD] !== undefined, set: (x, mark) => OWN.set(x, mark) };
 /** Of a function: its site, and what was being called when it was made. */
 const SITES = new WeakMap();
 /** What is being called just now, the last first: `{ call | fn, inputs, first, up }`. */
@@ -24,6 +26,8 @@ const inside = (more, f) => { const node = { ...more, up: within }, was = within
 const under = (mark, node) => { for (let x = mark?.within; x; x = x.up) if (x === node) return true; return false; };
 /** Whether an array is one note, and no line of them and no list of numbers. */
 export const isNote = (x) => Array.isArray(x) && x.length >= 2 && typeof x[1] === "number" && (x[0] === null || typeof x[0] === "number" || Array.isArray(x[0]) && x[0].every((y) => typeof y === "number") || x[0]?.degree !== undefined) && !x.slice(2).some((y) => typeof y === "number");
+/** Whether it is one stroke of a drummer who lives: `[{ kick: true }, 1/4]`. */
+const isStroke = (x) => Array.isArray(x) && typeof x[1] === "number" && !!x[0] && typeof x[0] === "object" && !Array.isArray(x[0]);
 /** What a call has given: that it was asked for here is remembered of each note in it. */
 function given(x, node) {
   if (typeof x?.next === "function") SITES.set(x, { site: node.call });
@@ -39,7 +43,7 @@ const HOOKS = {
   $c: (site, f) => inside({ call: site }, (node) => given(f(), node)),
   $f: (site, f) => { const g = (...all) => inside({ fn: site, first: MARKS.get(all[0]) }, () => f(...all)); SITES.set(g, { site, within }); return g; },
   $v: (inputs, f) => { if (within) within.inputs = inputs; return f?.(); },
-  $h: (site, x) => { if (!(x instanceof Voice)) return x; const tells = (what) => (...all) => { const y = x[what](...all), is = what === "at" ? y : x.at(...all); for (let n = within; n; n = n.up) (n.ears ??= new Map()).set(site, is); return y; }; return { at: tells("at"), speaks: tells("speaks") }; },
+  $h: (site, x) => { if (!(x instanceof Voice)) return x; const tells = (what) => (...all) => { x.asked = true; const y = x[what](...all), is = what === "at" ? y : x.at(...all); for (let n = within; n; n = n.up) (n.ears ??= new Map()).set(site, is); return y; }; return { at: tells("at"), speaks: tells("speaks") }; },
 };
 /** Where the text that is run stands in its song: `time` and `bar` are its first, in beats and bars of the song, `bars` how many it has; and `anew`, `{ time, bar }`, where all rounds last began. */
 const FIRST = { time: 0, bar: 0, bars: 16, anew: { time: 0, bar: 0 } };
@@ -250,12 +254,13 @@ export class Voice {
   get beats() { return this.tune.reduce((n, [, b]) => n + b, 0); }
   /** His line as it is written, `[[1, 1/2], [null, 1], ...]`, to be mapped and turned as any other; of one who lives all that he has ever played. (The time in which he was stopped is no rest of his.) */
   get tune() {
+    this.asked = true;
     const out = [], rest = (from, to) => { if (to > from + 1e-9) out.push([null, to - from]); };
     let at = 0;
     for (const { from, to, is, src } of this.heard) {
       if (to <= from || (!this.life && from < at - 1e-9)) continue;
       if (!this.life) rest(at, from);
-      const note = [is, to - from]; if (src) MARKS.set(note, sounds[src.from]);
+      const note = [is, to - from]; if (src) note[HEARD] = sounds[src.from];
       out.push(note); at = to;
     }
     if (!this.life) rest(at, Number(this.notes.len));
@@ -270,16 +275,18 @@ export class Voice {
   }
   /** What he has at a beat, or now: a step, or `null` where he is silent. (Who is asked for the very moment and comes later in the text has not played it yet: he has what he had.) */
   at(beat) {
-    const t = this.when(beat), all = this.heard, is = all.findLast((e) => e.from <= t + 1e-6 && e.to > t + 1e-6);
-    return (is ?? (this.life?.waits && t >= this.life.end - 1e-6 ? all.at(-1) : null))?.is ?? null;
+    const t = this.when(beat), all = this.heard;
+    // (Of one who lives each note is over before the next: where one was over by then, all before it were.)
+    for (let i = all.length - 1; i >= 0; i--) if (all[i].from <= t + 1e-6) { if (all[i].to > t + 1e-6) return all[i].is ?? null; if (this.life) break; }
+    return (this.life?.waits && t >= this.life.end - 1e-6 ? all.at(-1)?.is : null) ?? null;
   }
   /** How many beats ago, counted from a beat or from now, his last note began. */
   since(beat) { const t = this.when(beat), last = this.heard.findLast((e) => e.from <= t + 1e-6 && e.is !== null); return last ? t - last.from : this.life || this.rule ? Infinity : t + Number(this.notes.len) - (this.heard.at(-1)?.from ?? -Infinity); }
   /** Whether a note of his begins there, or now. */
-  speaks(beat) { const t = this.when(beat); return this.heard.some((e) => Math.abs(e.from - t) < 1e-6 && e.is !== null); }
+  speaks(beat) { const t = this.when(beat), all = this.heard; for (let i = all.length - 1; i >= 0 && !(t - all[i].from >= 1e-6); i--) if (Math.abs(all[i].from - t) < 1e-6 && all[i].is !== null) return true; return false; }
 
-  /** The hours of his line, if it goes by another clock. */
-  get hours() { return MARKS.get(this.given[0])?.time; }
+  /** The hours of his line, or of one that he strikes, if it goes by another clock. */
+  get hours() { return [this.given[0], ...this.drums.flatMap(({ how }) => how)].map((x) => x && typeof x === "object" && MARKS.get(x)?.time).find(Boolean); }
   /** Where a function that calls itself made his line, of several the deepest: `{ beats, rows }`, a row for each depth, in it `[from, to]` for each call, from 0 to 1. Nothing, if none did. */
   get tree() {
     let best = null;
@@ -334,7 +341,7 @@ export const KIT = {
     const site = within?.call;
     if (notes === undefined) { sights.push({ site, fn: SITES.get(what)?.site, what }); return what; }
     const one = (note) => { const copy = Array.isArray(note) ? [...note] : typeof note === "number" ? slice(note) : { ...note }; MARKS.set(copy, { ...MARKS.get(note), show: [site, String(value(what))] }); return copy; };
-    return isNote(notes) || !Array.isArray(notes) ? one(notes) : notes.map(one);
+    return isNote(notes) || isStroke(notes) || !Array.isArray(notes) ? one(notes) : notes.map(one);
   },
   /** So many strokes in the time of one. */
   roll: (times, vel = 0.75) => ({ [ROLL]: true, times, vel }),
@@ -420,19 +427,15 @@ function live({ names, sites }, text, lives) {
 function statement(text, name) { const rows = text.split("\n"), from = rows.findIndex((r) => new RegExp(`^(const|let|var|class|function\\*?)\\s+${name}\\b`).test(r)); let to = from + 1; while (to < rows.length && !/^[\w$/]/.test(rows[to])) to++; return rows.slice(Math.max(0, from), to).join("\n").trim(); }
 
 /** A program's names, and the program with its own names set in the world and not in itself: no row moves. */
-function opened(text, code) {
-  const names = [], all = tokens(text).filter((t) => t.kind !== "note"), first = (t) => t && (t.at === 0 || text[t.at - 1] === "\n");
-  for (let i = 0; i < all.length; i++) {
-    if (!first(all[i])) continue;
-    if (["function", "class"].includes(all[i].is)) names.push(all[i + (all[i + 1].is === "*" ? 2 : 1)].is);
-    if (!["const", "let", "var"].includes(all[i].is)) continue;
-    for (let k = i + 1, deep = 0, name = true; k < all.length && !(first(all[k]) && !")]}".includes(all[k].is)); k++) {
-      if (name && all[k].kind === "word") names.push(all[k].is);
-      if ("([{".includes(all[k].is) && all[k].kind === "mark") deep++; else if (")]}".includes(all[k].is) && all[k].kind === "mark") deep--;
-      if (!deep && all[k].is === "=") name = false; else if (!deep && [",", ";"].includes(all[k].is)) name = all[k].is === ",";
-    }
+function opened(code) {
+  const all = tops(code);
+  let out = "", at = 0;
+  for (const t of all) {
+    const own = ["function", "class"].includes(t.is);
+    out += code.slice(at, t.at) + (own ? `;${t.names[0]} = ` : `;(${code.slice(t.at + t.is.length, t.end)})`);
+    at = own ? t.at : t.end;
   }
-  return [[...new Set(names)], code.replace(/^(?:const|let|var)\s+(?=[\w$[])/gm, ";").replace(/^(function\*?|class)\s+([\w$]+)/gm, ";$2 = $1 $2")];
+  return [[...new Set(all.flatMap((t) => t.names))], out + code.slice(at)];
 }
 
 /** A text run: `{ names, sites, hush, shown, born }`, all that it made by its name. `where` it stands in its song is as in `FIRST`, `lives` who lives in it; `born` are those who lived before it and begin anew in it. What goes wrong is told with its `row`. */
@@ -443,7 +446,7 @@ export function run(text, file = "program", where = FIRST, lives = new Map()) {
   const kit = { ...KIT, ...HOOKS }, own = Object.keys(kit);
   const go = (code) => {
     hushed = 0; sights = []; within = null; now = null;
-    [names, code] = opened(text, code);
+    [names, code] = opened(code);
     stand(Object.fromEntries(names.map((x) => [x, undefined])));
     new Function("$world", ...own, `with ($world) {\n${code}\n}\n//# sourceURL=${file}.js`)(WORLD, ...own.map((x) => kit[x]));
     return (world.names = { ...WORLD });
