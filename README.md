@@ -28,6 +28,9 @@ saves a WAV. It never leaves your device. The remix is a program like any other,
 the eighths on which she begins a word. At a tempo of her own, times `2 ** (semitones / 12)`, the tape runs as it was sung, only faster, and her key goes along.
 What takes her voice from the band is a net of 23 MB (`models/`, SCNet by Tong and others, MIT, in ONNX Runtime Web, `vendor/ort`, MIT), fetched when the first song is dropped; who does not want to wait has it guessed at.
 
+Her voice is an instrument too: `words({ octave: 4 }).play(hook())` plays each note with the syllable of hers that is most like it. Every second remix is written by the songs without end themselves (`ghost/guest/endless.js`, `ghost/endless/his.js`): they are
+dealt her tune, her chords, her key and a tempo of hers, so the 808 that guesses guesses her next note, and the tune that sorts itself is her hook.
+
 ## A song
 
 What is on the screen is what runs:

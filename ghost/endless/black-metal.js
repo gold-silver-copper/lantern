@@ -1,6 +1,7 @@
 // A producer of black metal. First he decides what kind of band this is, its temper, and all else hangs on that: how long it plays, how fast, in how many
 // scenes, and which. Then a riff that two guitars share, one list of chords for wall and bass, and a drummer who thinks. The riff goes on; what changes is the world round it.
 
+import { hers, motifOf } from "./his.js";
 import { pitch, readKey } from "../../music/song.js";
 import { SINGS } from "../song.js";
 import { WIDE, dec, num, some, wrapped } from "./deal.js";
@@ -407,6 +408,8 @@ function grown(rand, { temper }) {
 
 /** One whole song, as long as its temper plays. */
 function written(rand, cards, words) {
+  const his = hers();
+  if (his) { const near = (t) => { const [lo, hi] = TEMPERS[t].pace; return Math.max(lo - his.bpm, his.bpm - hi, 0); }, all = ["raw", "cold", "vast", "mass"].filter((t) => near(t) < 12); if (his.meter === 3) cards.temper = "dance"; else if (cards.temper === "sunk") his.slowed(); else if (!all.includes(cards.temper)) cards.temper = all.length ? rand.pick(all) : "cold"; }
   const temper = TEMPERS[cards.temper], raw = cards.temper === "raw", vast = cards.temper === "vast", sunk = cards.temper === "sunk", M = cards.temper === "dance" ? 3 : 4, s = new Metal(rand, cards, words);
   s.helpers = {
     ...s.helpers, ground: { get code() { return `const ground = (over = 0) =>\n  way.map(root => [root + over, ${s.head.meter}])`; }, of: (x) => x },
@@ -417,19 +420,20 @@ function written(rand, cards, words) {
   s.helpers.guess = { code: GUESS, of: (x) => x };
   for (const x of ["left", "right", "wall", "ground", "against", "crack", "quiet", "tune", "first", "walk", "guess", "recall", "sway", "ear", "stride", "mind", "late", "know", "past", "heard", "says", "pace", "front", "own", "deaf", "lick", "step"]) s.names.add(x);
   // ---- Key and chords ----
-  const mode = raw ? rand.pick("phrygian", "phrygian", "minor") : cards.mode, at = raw ? rand.int(6, 9) : rand.int(0, 11), lift = rand.pick([3, 2, 1, -2, 5].filter((x) => at + x >= 0 && at + x < 12)), home = `${TONES[at]} ${mode}`, away = `${TONES[at + lift]} ${mode}`, pace = Math.round(rand.between(...temper.pace));
+  const mode = his ? his.mode : raw ? rand.pick("phrygian", "phrygian", "minor") : cards.mode, at = his ? his.his.tonic : raw ? rand.int(6, 9) : rand.int(0, 11), lift = rand.pick([3, 2, 1, -2, 5].filter((x) => at + x >= 0 && at + x < 12)), home = `${TONES[at]} ${mode}`, away = `${TONES[at + lift]} ${mode}`, pace = his?.bpm ?? Math.round(rand.between(...temper.pace));
   s.keys = [home, away];
   s.head = { bpm: pace, key: home, meter: M, room: [dec({ raw: rand.between(0.6, 1.2), cold: rand.between(1.6, 3.2), vast: rand.between(3, 4.6), sunk: rand.between(4, 6), dance: rand.between(2, 3.4), mass: rand.between(3.6, 5) }[cards.temper]), dec(rand.int(30, 50) / 100)], echo: [rand.pick(3 / 4, 1 / 2, 1), dec(rand.int(25, 42) / 100)] };
-  const four = rand.pick(WAYS[mode]), spread = sunk || vast ? 1 : rand.chance(0.75) ? 2 : 1;
+  const four = his?.way ?? rand.pick(WAYS[mode]), spread = sunk || vast ? 1 : rand.chance(0.75) ? 2 : 1;
   s.way = grounded(four.flatMap((r) => Array(spread).fill(r)), s.keys);
   const how = { meter: M, way: s.way, pair: cards.pair, keys: s.keys, mode };
   // ---- What it is about ----
   const kind = raw || (cards.bond === "snow" && !sunk) ? "tune" : sunk ? "hour" : vast ? "step" : cards.kind === "step" && !["dance", "cold"].includes(cards.temper) ? "gauge" : cards.kind;
-  const main = { tune, hour, gauge, step }[kind](rand.fork("riff"), kind === "gauge" ? { ...how, many: 4 } : how);
+  const sings_ = his && ((r) => motifOf(his, r, { name: "", meter: M }));
+  const main = (sings_ && ["tune", "hour"].includes(kind) && sings_(rand.fork("hers"))) || { tune, hour, gauge, step }[kind](rand.fork("riff"), kind === "gauge" ? { ...how, many: 4 } : how);
   if (!main) return Object.assign(s, { none: "no tune" });
   s.motif = main; main.name = s.name("motif");
   // (Who has a figure for a riff has a tune as well, for those who come to it.)
-  const song = main.flow ? tune(rand.fork("song"), { ...how, asks: 2 }) : main;
+  const song = (sings_ && !main.his && sings_(rand.fork("song"))) || (main.flow ? tune(rand.fork("song"), { ...how, asks: 2 }) : main);
   if (!song) return Object.assign(s, { none: "no tune" });
   if (song !== main) song.name = s.name("motif");
   const teeth = raw ? bite(rand.fork("bite"), how) : null; if (teeth) teeth.name = s.name("motif");
@@ -440,7 +444,7 @@ function written(rand, cards, words) {
   const left = seated(s, ["guitar", `"${cards.left}"`, 3, 48, 88], ask, s.keys, [0]), other = rand.pick(RIGHTS[cards.left]), seatRight = (calls) => seated(s, ["guitar", `"${other}"`, 3, 45, 84], calls, s.keys, [0]), line = (calls) => calls.flatMap((c) => s.given(c));
   // (How the other guitar stands to it: whatever rubs least has the best chance.)
   const ways = [["third", ask.map((c) => raised(c, -2))], ["under", ask.map((c) => raised(c, -7))], ...(main.flow ? [] : [6, 9, 11, 13].map((axis) => ["against", ask.map((c) => ({ wrap: "against", of: c, args: axis === 9 ? [] : [axis] }))]))];
-  if (!main.flow && main.calls[0].length === 2 && !main.gauge) for (const by of [0, 1, 2]) ways.push(["third", ask.map((c) => raised({ ...c, args: [c.args[0], c.args[1] + by] }, -2))]);
+  if (!main.flow && main.calls[0].length === 2 && !main.gauge && !main.his) for (const by of [0, 1, 2]) ways.push(["third", ask.map((c) => raised({ ...c, args: [c.args[0], c.args[1] + by] }, -2))]);
   const own = line(ask), ranked = ways.filter(([name, calls]) => { const sits = seatRight(calls); return sits.fits && (name === "against" || sits.octave === left.octave); }).map(([name, calls]) => ({ name, calls, bad: rubs(home, line(calls), own) + 0.7 * rubs(home, line(calls), ground(s.way, 0, M)) + 0.02 * rand() })).sort((a, b) => a.bad - b.bad), stands = { name: "stands", calls: null, bad: 0 };
   const second = !ranked.length || rand.chance(vast ? 0.6 : 0.2) ? stands : ranked[0], third = [...ranked, stands].find((x) => x.name !== second.name) ?? stands;
   const setLeft = ({ calls = left.calls, level = null, filter = null } = {}) => s.put({ id: "left", name: "left", ...left, make: panned(left.make, -0.7), calls, way: ask.some((c) => c.flow), loud: 0.34, dim: level === null ? 1 : 0.14, tail: [`  ${pick}`, ...((level ?? LOUDER[cards.left]) === undefined ? [] : [`  .level(${level ?? LOUDER[cards.left]})`]), ...(filter ? [`  .filter(${filter})`] : [])] });

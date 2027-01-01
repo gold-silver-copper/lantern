@@ -153,7 +153,7 @@ class Cut {
 }
 
 /** The machine: what is on it is the same for all (`time.tape`), and which part of it one hears is this one's own. */
-class Machine {
+export class Machine {
   constructor(part, { up, worn, crush }, { rate, bpm, clock, tape }) {
     if (!tape) throw new TypeError("there is no song on the tape");
     const p = PARTS[part];
