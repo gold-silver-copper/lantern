@@ -3,6 +3,7 @@ import { endless } from "./endless.js";
 import { Held, raised, seated, unfit } from "./held.js";
 import { dec, num, some, wrapped } from "./deal.js";
 import { motif } from "./tune.js";
+import { listeners, exchange } from "./dubstep-pair.js";
 import { THREADS } from "./dubstep-threads.js";
 
 const plain = {
@@ -37,6 +38,7 @@ const packs = {
   blows: [2, 2, 3, 2, 2, 3, 2, 3], order: ["first", "last", "middle", "last", "first"],
   pulse: ["lunge", "knock", "skip", "drag", "late", "three"],
   motion: ["lungs", "ratchet", "valley", "chase", "stair", "brake", "tide", "fold", "pendulum"],
+  relation: ["learn", "mock", "interrupt", "vote", null, null, null, null],
 };
 
 // A repeated note with a space, a held note over the bar, or three tolls against the bar. Keep the answer longer than the pickup.
@@ -120,18 +122,23 @@ function feet(rand, pulse, meter) {
     const kick = [...new Set([0, bar, ...(i % 2 ? shuffle() : anchors), ...shuffle().map((n) => n + bar)])].sort((a, b) => a - b);
     const hats = some(rand, [0, 2, 3, 4, 6, 7, 10, 11, 12, 14, 16, 18].filter((n) => n < bar), rand.int(4, 7)).sort((a, b) => a - b);
     const hit = rand.pick(hats), roll = rand.pick(2, 3, 3, 4, 6);
-    return { kick: wrapped("  .kick([", kick.map(String), "])") + "\n  .snare([8])", hat: i % 2 ? `  .hat((n, bar) => bar % 2 && n === ${hit}\n    ? roll(${roll}) : n % ${rand.pick(2, 2, 3)} === 0)` : `  .hat([${hats.join(", ")}])` };
+    return { hits: kick, kick: wrapped("  .kick([", kick.map(String), "])") + "\n  .snare([8])", hat: i % 2 ? `  .hat((n, bar) => bar % 2 && n === ${hit}\n    ? roll(${roll}) : n % ${rand.pick(2, 2, 3)} === 0)` : `  .hat([${hats.join(", ")}])` };
   });
 }
 
 // Never discard the clap and hats in a drop. Together with the snare they put the three in front of the jaw.
 class Dub extends Held {
+  render() {
+    const text = super.render();
+    if (!this.listening) return text;
+    return text.replace(/^const (delay|hall) = .*\n/gm, "").replace(/\n\n/g, "\n").replace(/\n  \.level\(/g, ".level(");
+  }
   spare() { return ["second", "lead"].map((id) => () => this.loses(id)); }
 }
 
 function write(rand, cards, words) {
   const s = new Dub(rand, cards, words), { meter, mode, root, kit, mouth: [first, next, last], blows, open } = cards;
-  for (const name of ["air", "pulse", "bite", "speed", "fast"]) s.names.add(name);
+  for (const name of ["air", "pulse", "bite", "speed", "fast", "show", "now", "ear", "third", "beats", "parts", "mouth", "swing", "learn", "mock", "interrupt", "vote"]) s.names.add(name);
   const bpm = cards.pace + rand.int(-2, 2), key = `${root} ${mode}`, name = (id) => s.get(id)?.name ?? s.name(id === "second" ? "voice" : id);
   s.head = { bpm, key, meter, room: [dec(rand.between(1.3, 3.9)), dec(rand.between(0.32, 0.62))], echo: [rand.pick(1/2, 3/4, 3/8, 1/3, 3/2), dec(rand.between(0.32, 0.48))] };
   s.way = rand.pick([1, 1, 3, 1], [1, 4, 3, 1], [1, 3, 7, 1], [1, 6, 5, 1], [1, 2, 1, 5]);
@@ -222,13 +229,29 @@ function write(rand, cards, words) {
     if (taking) {
       // The four commits share one throat. Change only what plays around it until the whole note has passed.
       const spans = rand.pick([4, 4, 4, 4], [4, 4, 8, 4], [5, 5, 5, 5], [4, 8, 4, 8], [4, 6, 4, 4], [7, 4, 6, 4]);
-      jaw(breath(rand.fork("breath"), cards.motion, spans.reduce((a, b) => a + b) * meter));
-      s.say("blow", spans[0], { drop: true });
-      if (rand.chance(0.5)) drums("  .kick([0]).snare([8])"); else stamp(firstKick + 1);
-      say("breath", spans[1]);
-      if (rand.chance(0.5)) answer(); else tune(lead.calls.slice(0, 1));
-      say("carry", spans[2]);
-      s.off("lead", "second"); stamp(firstKick + 2); say("carry", spans[3]);
+      if (cards.relation) {
+        for (const id of ["lead", "second"]) s.get(id).is = "gone";
+        const live = listeners(s, rand.fork("pair"), spans, lead, other, gesture(rand.fork("swing"), cards.motion));
+        s.listening = true;
+        for (const [k, act] of ["blow", "breath", "carry", "carry"].entries()) {
+          const kick = k === 1 ? [0] : beat[(firstKick + k) % beat.length].hits;
+          drums(`  .kick([${kick.join(", ")}]).snare([8])`);
+          const hats = beat[2 * k % beat.length].hat;
+          s.put({ id: "extra", rows: () => `${hats}.clap([8])`, tail: [] });
+          jaw(live(k));
+          s.say(act, spans[k], { drop: k === 0 });
+        }
+        s.listening = false;
+        s.get("throat").is = "gone";
+      } else {
+        jaw(breath(rand.fork("breath"), cards.motion, spans.reduce((a, b) => a + b) * meter));
+        s.say("blow", spans[0], { drop: true });
+        if (rand.chance(0.5)) drums("  .kick([0]).snare([8])"); else stamp(firstKick + 1);
+        say("breath", spans[1]);
+        if (rand.chance(0.5)) answer(); else tune(lead.calls.slice(0, 1));
+        say("carry", spans[2]);
+        s.off("lead", "second"); stamp(firstKick + 2); say("carry", spans[3]);
+      }
       if (k === blows - 1 || rand.chance(0.5)) { jaw(speak(i)); stamp(firstKick + 3); say("answer", full()); }
     } else {
       jaw(speak(i)); if (rand.chance(0.3)) tune();
@@ -269,6 +292,7 @@ function judge(s) {
 
 export default endless({
   genre: "dubstep", packs, write, judge, plain, named,
-  counts: { lead: 3, mouth: 4, motion: 4, kit: 1, mode: 1, root: 1, kind: 2, second: 1.5, open: 2, fall: 1, rise: 0.5, pulse: 1.5, ends: 1, order: 1, pace: 0.5 },
+  prove: (s) => s.duet && exchange(s) < 0.8 ? "a reply too soon at rest" : null,
+  counts: { relation: 2, lead: 3, mouth: 4, motion: 4, kit: 1, mode: 1, root: 1, kind: 2, second: 1.5, open: 2, fall: 1, rise: 0.5, pulse: 1.5, ends: 1, order: 1, pace: 0.5 },
   redraw: [[10, ["open", "rise", "fall", "ends", "order", "blows"]], [24, ["kind", "lead", "second", "root", "meter", "pace", "mode"]]],
 });
