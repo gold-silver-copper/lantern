@@ -99,6 +99,7 @@ export function finds(rand, cards, words, tools) {
     first: () => { found(); flip(form.pick(2, 3)); quiet(); found(1); s.numbers.speed = form.pick(1, 2); spills(form.int(5, 8)); loud("lost"); found(2); },
     loud: () => { s.numbers.speed = 1; spills(form.int(8, 11)); tell("open", 4, 0.44, [her(opens)]); tell("hole", 2, 0.42, [her()], { hush: 4 }); loud("blow"); found(1); flip(form.pick(4, 5)); quiet(); found(2); },
     twice: () => { spills(form.int(4, 6)); quiet(); found(); spills(form.int(4, 7)); s.numbers.speed = 1; quiet(); found(1); flip(form.pick(3, 4)); loud("blow"); found(2); },
+    again: () => { found(); breath(); s.numbers.speed = 1; spills(form.int(6, 9)); loud("blow"); found(1); flip(form.pick(3, 4)); quiet(); found(2); },
     never: () => { spills(form.int(6, 8)); quiet(); found(); flip(1); blow("lost", form.pick(12, 16), { drop: false }); breath(); s.numbers.speed = 3; loud("blow"); found(2); },
   };
   const course = form.pick(Object.keys(ways)); ways[course]();
@@ -106,7 +107,8 @@ export function finds(rand, cards, words, tools) {
   if (s.time < 118) { flip(form.pick(3, 4)); quiet(); found(2); }
   // ---- The end: it stands; or it begins to fall apart ----
   if (form.chance(0.5)) { tell("undo", 4, 0.45, [her(), him(true)]); tell("last", 4, 0.4, [her(leaves)]); } else { flip(1); tell("undo", 4, 0.45, [her(), him(true)]); tell("last", 4, 0.4, [her()]); }
-  driven(s, notes.length / 2);
+  // (The slower it is the softer it comes out: he strikes as often, but not as often in a second.)
+  s.master = { loud: Number(dec(1 + Math.min(2, Math.max(0, 145 - s.head.bpm) * 0.1))), top: 1 };
   return ready(s, h, seat, { name: "finds", her: n.her, him: n.him, course });
 }
 
@@ -157,6 +159,10 @@ export function clocks(rand, cards, words, tools) {
     breath: () => { goes(begins, true, long()); away(1); goes(over, false, 12, { turns: true }); away(0); lift(); goes(begins, true, long(), { turns: true, pad: true }); },
     // There and back and there again, each only a moment.
     wheel: () => { goes(begins, true, 8); goes(over, false, 4, { turns: true, drop: false }); goes(begins, true, 4, { turns: true, drop: false }); away(0); lift(); goes(over, false, long(), { turns: true }); away(1); falls(); goes(begins, true, long(), { turns: true, pad: true }); },
+    // Each tempo once by itself, and then the one in the other.
+    moments: () => { goes(begins, false, 8); away(0); goes(over, false, 8); away(1); lift(); goes(begins, true, 8); goes(over, false, long(), { turns: true, drop: false, pad: true }); },
+    // Nobody strikes for long, and the clocks have the time to themselves.
+    empty: () => { quiet("slowly", 4, [who.pad(1)]); quiet("verse", 4); away(0); goes(over, true, long()); quiet("slowly", 4, [who.pad(0)]); away(1); lift(); goes(begins, false, long(), { turns: true, pad: true }); },
     // It is long in coming.
     late: () => { quiet("slowly", 4, [who.pad(0)]); goes(begins, true, 12); away(0); lift(); goes(begins, false, 8); goes(over, false, 12, { turns: true, drop: false, pad: true }); },
   };
