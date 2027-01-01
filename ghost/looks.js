@@ -27,4 +27,9 @@ export const LOOKS = {
     still: { paper: "#ffd7e4", ink: "#1a1fae", dim: "#8f78bd", tune: "#e4005a", gone: "#c70039", come: "#00745a" },
     hot: { paper: "#1a1fae", ink: "#ffe9f0", dim: "#a3a3f2", tune: "#ff4d92", gone: "#ff8f9f", come: "#7df0c0" },
   },
+  bits: {
+    weight: 500, loud: 800, slant: "normal", lead: 1.45,
+    still: { paper: "#0c1118", ink: "#d8edf4", dim: "#4d6978", tune: "#ffb020", gone: "#ff4d6d", come: "#3ae39a" },
+    hot: { paper: "#ffb020", ink: "#0c1118", dim: "#7a4f00", tune: "#0c1118", gone: "#9e0b22", come: "#095c38" },
+  },
 };

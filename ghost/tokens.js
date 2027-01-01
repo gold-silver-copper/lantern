@@ -1,7 +1,7 @@
 // The words of a program, for eyes only: what colour each has, where things stand, and where marks go in before it is run.
 // Nothing here decides what is heard. A text that cannot be marked is run as it is, and only its light is missing.
 
-const TOKEN = /\s+|(\/\/[^\n]*)|(`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\d+(?:\.\d+)?(?:e-?\d+)?|\.\d+)|([A-Za-z_$][\w$]*)|(=>|===|!==|\*\*|\.\.\.|&&|\|\||\?\?|\?\.|[<>=!]=|[-+*\/%]=|[-+*\/%(){}[\],.:=;<>!?&|^~])/gy;
+const TOKEN = /\s+|(\/\/[^\n]*)|(`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(0[bB][01_]+|0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|\d[\d_]*(?:\.[\d_]+)?(?:e-?\d+)?|\.\d+)|([A-Za-z_$][\w$]*)|(=>|===|!==|>>>|<<|>>|\*\*|\.\.\.|&&|\|\||\?\?|\?\.|[<>=!]=|[-+*\/%&|^]=|[-+*\/%(){}[\],.:=;<>!?&|^~])/gy;
 const KINDS = [, "note", "string", "number", "word", "mark"];
 const SAYS = new Set(["const", "let", "return", "if", "else", "for", "of", "in", "while", "new", "typeof", "function"]);
 
@@ -44,7 +44,7 @@ function pairs(all) {
 }
 
 /** What goes on after a row has ended: an operator, before or after the break. */
-const GOES_ON = new Set("=> === !== ** ... && || ?? ?. <= >= == != += -= *= /= %= + - * / % ( { [ , . : = < > ? & | ^ ~ !".split(" "));
+const GOES_ON = new Set("=> === !== >>> << >> ** ... && || ?? ?. <= >= == != += -= *= /= %= &= |= ^= + - * / % ( { [ , . : = < > ? & | ^ ~ !".split(" "));
 
 /**
  * A text with marks in it, and what they mean: `{ code, sites }`. Each site is `{ kind, at, end }`, from where to where it stands in the text, and

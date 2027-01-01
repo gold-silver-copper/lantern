@@ -199,7 +199,7 @@ export function points(how, many) {
 
 // ---- The kit ----
 
-let hushed = 0;
+let hushed = 0, watched = [];
 const up = (notes, by) => { const one = (note) => { const more = [note[0] === null ? null : Array.isArray(note[0]) ? (NEAR.has(note[0]) ? near : (x) => x)(note[0].map((d) => d + by)) : note[0] + by, ...note.slice(1)]; if (MARKS.has(note)) MARKS.set(more, MARKS.get(note)); return more; }; return isNote(notes) ? one(notes) : notes.map(one); };
 export const KIT = {
   ...makers, ...HOW,
@@ -212,6 +212,8 @@ export const KIT = {
   room: (is = {}) => ({ desk: "room", is }), echo: (is = {}) => ({ desk: "echo", is }),
   /** The last so many beats of this commit nobody plays. */
   hush: (beats) => { hushed = beats; },
+  /** Live state shown beside this call as it runs: `b => text` per bar, `(n, b) => [text, hot]` per sixteenth. */
+  show: (how) => { watched.push({ site: within?.call, fn: SITES.get(how)?.site, how }); return how; },
   Math: Object.freeze(Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(Math), random: { value: () => fail("a song is the same whenever it is played: there is no Math.random here") } })),
 };
 /** Calls that say nothing by being lit. */
@@ -247,10 +249,10 @@ export function run(text, file = "program") {
   let code = text, sites = [];
   try { ({ code, sites } = marked(text, SILENT)); } catch { /* It is run without marks: whether it is JavaScript is not for them to say. */ }
   const kit = { ...KIT, ...HOOKS }, own = Object.keys(kit), build = (code) => new Function(...own, `${HEAD}\n${code}\nreturn { ${names.join(", ")} };\n})();\n//# sourceURL=${file}.js`);
-  const go = (code) => { hushed = 0; within = null; return build(code)(...own.map((x) => kit[x])); };
+  const go = (code) => { hushed = 0; watched = []; within = null; return build(code)(...own.map((x) => kit[x])); };
   meter = Number(/^const meter = ([\d.]+)/m.exec(text)?.[1] ?? 4);
   // (What is wrong is told of the text as it stands, without our marks; and if it is our marks that are wrong, it is run without them.)
-  try { return { names: go(code), sites, hush: hushed }; } catch { /* Once more. */ }
-  try { return { names: go(text), sites: [], hush: hushed }; }
+  try { return { names: go(code), sites, hush: hushed, shown: watched }; } catch { /* Once more. */ }
+  try { return { names: go(text), sites: [], hush: hushed, shown: [] }; }
   catch (e) { const row = e instanceof SyntaxError ? slip(text) : rowOf(e, `${file}\\.js`); throw Object.assign(e instanceof Error ? e : new Error(String(e)), { row: row === null || e instanceof SyntaxError ? row : row - ahead() }); }
 }

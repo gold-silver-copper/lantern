@@ -239,6 +239,23 @@ export class Paper {
     });
     g.textAlign = "left"; g.globalAlpha = 1;
 
+    // ---- What the machine thinks ----
+    for (const v of this.light?.shows ?? []) {
+      if (v.k !== k || !score) continue;
+      const w = here.pieces(...v.p).at(-1), d = w && byRow.get(w.row);
+      if (!d || d.high < 0.9 || !seenY(d)) continue;
+      const it = v.v[clamp(Math.floor((bar - v.a) * v.s), 0, v.v.length - 1)];
+      const [text, hot] = Array.isArray(it) ? it : [it, -1];
+      const x = gutter + (d.text.length + 2) * d.wide, mid = (d.y + d.high / 2) * step + d.size * 0.04;
+      g.fillStyle = c.dim; g.globalAlpha = 0.16; g.fillRect(x - d.wide * 0.35, d.y * step + step * 0.1, (text.length + 0.7) * d.wide, step * 0.8);
+      g.font = font(d, true); g.globalAlpha = 0.92; g.fillStyle = c.ink; g.fillText(text, x, mid);
+      if (hot >= 0 && hot < text.length) {
+        g.globalAlpha = 1; g.fillStyle = c.tune; g.fillRect(x + hot * d.wide, d.y * step + step * 0.1, d.wide, step * 0.8);
+        g.fillStyle = c.paper; g.fillText(text[hot], x + hot * d.wide, mid);
+      }
+      g.globalAlpha = 1;
+    }
+
     // ---- The voices' waves, behind their names ----
     if (trace && score) {
       const many = trace.scope.length / score.players.length;

@@ -109,7 +109,7 @@ export function told(kind, { title, commits }, { master, house }) {
   }
 
   // ---- What a page may light: places in each text, by the number a sound has ----
-  const marks = [], known = new Map(), at = all.map(() => []), curves = [];
+  const marks = [], known = new Map(), at = all.map(() => []), curves = [], watches = [];
   const place = (k, mark) => {
     const { sites } = all[k], spot = (s) => { const site = sites[Array.isArray(s) ? s[0] : s]; if (!site) return null; const part = Array.isArray(s) ? site.parts?.[s[1]] : null; return part ?? [site.at, site.end]; }, input = (f, i) => { const x = sites[f]?.inputs?.[i]; return x ? [x.at, x.end] : null; };
     const { at, by, has } = placed(mark), is = { l: at.map(spot).filter(Boolean), c: by.map(spot).filter(Boolean), v: has.map(([f, i, v]) => { const p = input(f, i); return p && [...p, written(v)]; }).filter(Boolean) };
@@ -158,9 +158,19 @@ export function told(kind, { title, commits }, { master, house }) {
     for (const name of playing.keys()) if (!awake.has(name)) playing.delete(name);
     const again = desked(names, "echo")?.again;
     if (delay && again !== undefined && again !== delay.again) (move.echo ??= {}).again = [again];
+    if (!c.unfinished && c.shown?.length) for (const { site, fn, how } of c.shown) {
+      const s = c.sites[site];
+      if (!s) continue;
+      const many = (c.sites[fn]?.inputs?.length ?? (typeof how === "function" ? how.length : 0)) >= 2 ? 4 * own : 1;
+      const vals = Array.from({ length: many * bars }, (_, i) => {
+        const v = typeof how === "function" ? (many > 1 ? how(i % many, bar - base + Math.floor(i / many)) : how(bar - base + i)) : how;
+        return Array.isArray(v) ? [String(v[0]), Number(v[1])] : String(v);
+      });
+      watches.push({ k, p: [s.at, s.end], a: bar, n: bars, s: many, v: vals });
+    }
     sections.push({ name: c.why.slice(0, 40), bars, heat: names.heat ?? 0.7, key: names.key ?? key, pace: (names.bpm ?? bpm) / bpm, gap: c.hush, sweep, move, ...((names.meter ?? 4) !== 4 || meter !== 4 ? { meter: names.meter ?? 4 } : {}), ...scene });
   }
-  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
+  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves, ...(watches.length && { shows: watches }) }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
 }
 /** A curve with no more points than an eye needs. */
 const thin = (all) => { const many = Math.min(48, all.length - 1); return Array.from({ length: many + 1 }, (_, i) => Math.round(100 * along(all, many ? i / many : 0)) / 100); };
