@@ -1,6 +1,6 @@
 // What the commits say. A song is told one thread, in one of its three tellings; where that has no more to say, it is said as a programmer says it.
 
-/** The same as a programmer says it, when there is nothing else to say. */
+/** The same as a programmer says it, when there is nothing else to say; and with that all that may happen in a song. A genre in which other things happen has more: `{ ...PLAIN, hold: [...] }`. */
 export const PLAIN = {
   open: ["first commit", "start somewhere", "a new file"], beat: ["add drums, filtered", "drums, from next door", "a loop under it", "count it in", "two bars of somebody"], join: ["add a second voice", "one more", "a line under it", "not alone any more", "and somebody else", "fill the middle", "leave room for this one"],
   cut: ["cut the break", "first cuts", "two bars, in pieces"], rise: ["open the filter", "a little brighter", "more of it", "let the top in", "lean on it", "get on with it", "turn it up, slowly", "here comes the top", "open it", "not yet, but soon", "pull", "closer"], roll: ["snare roll", "sixteenths, then worse", "the same one, faster", "shorter, shorter", "all on one piece", "closer together", "fill", "hurry", "twice as many", "and twice again", "to the edge", "until it blurs"],
@@ -19,12 +19,12 @@ export const TELLINGS = 3;
  * A thread as one song tells it: its `title`, `name(whom)` what somebody is called, and `tell(acts)`, for each thing that happens in the song (the keys of `PLAIN`)
  * a line, `{ why, line }`: as it is said, and as it stands in the thread.
  */
-export function teller(rand, thread, telling) {
-  const own = Object.fromEntries(Object.keys(thread).filter((k) => !(k in PLAIN) && !NAMED.has(k)).map((k) => [k, rand.pick(thread[k])])), filled = (text) => text.replace(/\{(\w+)\}/g, (_, k) => own[k] ?? k);
+export function teller(rand, thread, telling, { plain: says = PLAIN, named = NAMED } = {}) {
+  const own = Object.fromEntries(Object.keys(thread).filter((k) => !(k in says) && !named.has(k)).map((k) => [k, rand.pick(thread[k])])), filled = (text) => text.replace(/\{(\w+)\}/g, (_, k) => own[k] ?? k);
   const lines = (act, many) => {
     const all = thread[act].map((line, i) => ({ line, i })), mine = rand.shuffle(all.filter(({ i }) => i % TELLINGS === telling)).slice(0, many), others = rand.shuffle(all.filter(({ i }) => i % TELLINGS !== telling));
     // (What is wanting is half of another telling and half a programmer's.)
-    const said = [...mine, ...others.slice(0, Math.floor((many - mine.length) / 2))].sort((a, b) => a.i - b.i).map((x) => x.line), plain = rand.shuffle(PLAIN[act]);
+    const said = [...mine, ...others.slice(0, Math.floor((many - mine.length) / 2))].sort((a, b) => a.i - b.i).map((x) => x.line), plain = rand.shuffle(says[act]);
     for (let k = 0; said.length < many; k++) said.splice(rand.int(1, said.length), 0, plain[k % plain.length]);
     return said;
   };
@@ -33,4 +33,5 @@ export function teller(rand, thread, telling) {
     tell(acts) { const left = {}; return acts.map((act) => { const line = (left[act] ??= lines(act, acts.filter((x) => x === act).length)).shift(); return { why: filled(line), line }; }); },
   };
 }
-const NAMED = new Set(["titles", "motif", "lead", "voice", "pad", "low", "drums", "throat", "extra"]);
+/** The lists of a thread that are names for who plays. */
+export const NAMED = new Set(["titles", "motif", "lead", "voice", "pad", "low", "drums", "throat", "extra"]);

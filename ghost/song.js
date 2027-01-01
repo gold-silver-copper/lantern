@@ -77,7 +77,7 @@ function drawn(voice, line, curves) {
 /**
  * A genre: its programs, `{ title, code, commits }`, and its desk, `{ master, house }`. `story(seed)` is what a page shows: the commits, each with its whole text; no
  * text is run for it. A fork's key it learns from its score (`moves` in `light`), and is asked again with that. Where somebody writes on without end, `endless`:
- * `{ write(n), fresh(heard, chance) }`, no number comes back to those programs, and there are no forks.
+ * what ghost/endless/endless.js gives, no number comes back to those programs, and there are no forks.
  */
 export function genre(kind, programs, { master = {}, house = {}, endless = null } = {}) {
   // (What has been written is asked for again at once, by the page and by who plays it.)
@@ -99,7 +99,7 @@ export function genre(kind, programs, { master = {}, house = {}, endless = null 
   const round = order(programs), next = (n) => { const many = programs.length, i = round.indexOf((n - 1) % many) + 1, fork = Math.floor((n - 1) / many) + (i === many ? 1 : 0); return fork * many + round[i % many] + 1; };
   // (Of those without end one is drawn that is least like what somebody has just heard: `heard` are numbers, the last first.)
   const on = endless && { next: (n) => n + 1, fresh: (heard, chance) => programs.length + 1 + endless.fresh(heard.filter((n) => n > programs.length).map((n) => n - programs.length - 1), chance) };
-  return Object.assign(play, { story, from, next, many: programs.length, programs, house, endless: !!endless, ...on });
+  return Object.assign(play, { story, from, next, many: programs.length, programs, house, endless, ...on });
 }
 
 /** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */
@@ -142,12 +142,14 @@ export function told(kind, { title, commits, moves = 0 }, { master, house }) {
   const shows = (k, slot, now) => { if (slot >= 0 && now >= 0 && sounds[now]) at[k].push(slot, place(k, sounds[now])); };
 
   // ---- The sections ----
-  let base = 0;
+  let base = 0, beats = meter;
   /** What each voice plays, and since which bar. */
   const playing = new Map(), sections = [];
   for (const c of all) {
     const { names, bar, bars, k } = c, scene = {}, sweep = {}, move = {}, awake = new Set();
-    if (c.drop) { base = bar; playing.clear(); }
+    // (Where a bar has other beats from here on all begins anew as well: a round of the old ones is none of the new.)
+    const own = names.meter ?? 4;
+    if (c.drop || own !== beats) { base = bar; beats = own; playing.clear(); }
     for (const [name, x] of voices(c)) {
       if (x.stopped) continue;
       const lane = strip(name, x), said = [];
@@ -157,13 +159,13 @@ export function told(kind, { title, commits, moves = 0 }, { master, house }) {
         const line = drawn(x, x.line(), said), is = JSON.stringify([x.who, x.args, print(line)]);
         let it = playing.get(name);
         if (it?.is !== is) {
-          const round = ROUNDS.includes(line.len / meter), gone = round ? ((bar - base) * meter) % line.len : 0;
+          const round = ROUNDS.includes(line.len / beats), gone = round ? ((bar - base) * beats) % line.len : 0;
           it = { is, line: through(gone ? join(line.skip(gone), line.take(gone)) : line), numbers: numbers(line), from: round ? base : bar };
           playing.set(name, it);
         }
         scene[lane] = it.line;
         if (!c.unfinished) numbers(line).forEach((n, i) => shows(k, it.numbers[i], n));
-        for (const { site, all: pts, long } of said) { const s = c.sites[site]; if (s) curves.push({ k, p: [s.at, s.end], t: s.inputs[0] && [s.inputs[0].at, s.inputs[0].end], a: it.from, n: long / meter, round: 1, y: thin(pts) }); }
+        for (const { site, all: pts, long } of said) { const s = c.sites[site]; if (s) curves.push({ k, p: [s.at, s.end], t: s.inputs[0] && [s.inputs[0].at, s.inputs[0].end], a: it.from, n: long / beats, round: 1, y: thin(pts) }); }
       }
       for (const [what, { how, site }] of x.knobs) {
         const own = standing.get(`${name}.${what}`).find((r) => r.from <= bar && r.to > bar), long = own.to - own.from, many = Math.min(63, 2 * bars);

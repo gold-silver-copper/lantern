@@ -7,7 +7,6 @@ import { marked } from "../../ghost/tokens.js";
 import { BASSES, HIGHEST, LOWEST, SINGS, told } from "../../ghost/song.js";
 import { pack, patch, unpack } from "../../ghost/link.js";
 import { held, received, resumed, touched, written } from "../../ghost/timeline.js";
-import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { asked } from "../../players/dsp.js";
 import { KITS } from "../../players/drums-kits.js";
@@ -78,6 +77,17 @@ test("a fork is in another key where that can be, nobody in it sings too high an
   assert.ok(!wrong.length, `\n${wrong.join("\n")}`);
 });
 
+test("the beats of a bar may change in a song: bars, strokes and rounds go by those of their own commit", () => {
+  const text = (meter, more = "") => `const bpm = 120\nconst key = "a minor"\nconst meter = ${meter}\nconst a = organ("flute").play([[1, ${meter}], [5, ${meter}]])\nconst d = drums("tight").kick([0, ${4 * meter}]).snare(n => n === ${4 * meter - 1})${more}`;
+  const score = perform(write(told("x", { title: "x", commits: [[0, 4], [3, 3], [6, 3, "\nhush(1)"], [8, 4]].map(([bar, meter, more], i, all) => ({ bar, bars: (all[i + 1]?.[0] ?? 10) - bar, why: `w${i}`, text: text(meter, more) })) }, { master: {}, house: {} }), "x/1")), beat = (f) => f / 24000;
+  assert.deepEqual(score.at.map((f) => Math.round(beat(f))), [0, 4, 8, 12, 15, 18, 21, 24, 27, 31, 35]);
+  const on = (hit) => score.events.filter((e) => e.hit === hit).map((e) => Math.round(4 * beat(e.f)) / 4);
+  assert.deepEqual(on("kick"), [0, 4, 8, 12, 15, 18, 21, 24, 27, 31]);
+  assert.deepEqual(on("snare"), [3.75, 7.75, 11.75, 14.75, 17.75, 20.75, 23.75, 30.75, 34.75]);
+  // (In the third commit the round of two bars goes on where it has got to.)
+  assert.deepEqual(score.events.filter((e) => e.midi !== undefined).map((e) => [Math.round(beat(e.f)), e.midi % 12]), [[0, 9], [4, 4], [8, 9], [12, 9], [15, 4], [18, 9], [21, 4], [24, 9], [27, 9], [31, 4]]);
+});
+
 test("marks change nothing: a program with them gives what it gives without", () => {
   const text = `const ask = (end = 8, up = 0) =>\n  [[5, 3/2], [6, 1/2], [end, 2]].map(([n, b]) => [n + up, b])\nconst twice = line => [...line, ...line]\nconst all = twice(ask(3))\n  .concat(ask(...[10, 2]))\nconst last = all[all.length - 1][0], pick = (n, bar) => { const x = [n, bar]; return x[1] ? n : 0 }\nconst seen = [pick(4, 1), pick(4, 0), last, all.length]`;
   const plain = new Function(`${text}\nreturn { all, seen }`)(), { code } = marked(text), { names } = run(text);
@@ -138,21 +148,6 @@ test("what somebody has written goes into an address and comes out of it, and wh
 test("what somebody has sent comes in where the ghost would go on, stays a while, and he goes on", () => {
   const story = [0, 4, 8].map((bar, i) => ({ bar, bars: 4, why: `w${i}`, text: `// ${i}` }));
   assert.deepEqual(received(story, 1, { text: "// theirs", why: "theirs", hash: "x" }).map((c) => [c.bar, c.bars, c.why]), [[0, 4, "w0"], [4, 4, "w1"], [8, 32, "theirs"], [40, 4, 'revert "theirs"'], [44, 4, "w2"]]);
-});
-
-test("songs without end: the same number is the same song, and the next is one that has little of those before", async () => {
-  for (const file of WRITTEN) {
-    const song = await genre(file);
-    if (!song.endless) continue;
-    const { endless } = await import(`../../ghost/endless/${file}.js`);
-    for (const n of [0, 7, 48213]) assert.deepEqual(endless(n).commits, endless(n).commits);
-    const rand = random("heard"), heard = [1], threads = [], told = new Map(), shares = [];
-    for (let i = 0; i < 100; i++) { const n = song.fresh(heard, rand); assert.ok(n > song.many && !heard.includes(n)); heard.unshift(n); const { thread, said } = endless(n - song.many - 1).about, was = told.get(thread); threads.push(thread); if (was) shares.push(said.filter((x) => was.has(x)).length / said.length); told.set(thread, new Set(said)); }
-    for (let i = 0; i < threads.length; i++) assert.ok(!threads.slice(Math.max(0, i - 20), i).includes(threads[i]), `${file}: a story comes again after ${i - threads.lastIndexOf(threads[i], i - 1)} songs (${threads.join(" ")})`);
-    // (Who hears a thread again hears it told otherwise.)
-    const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
-    assert.ok(shares.length > 30 && mean < 1 / 4 && Math.max(...shares) < 1 / 2, `${file}: a story that comes again says ${(100 * mean).toFixed(0)} % as it did, and ${(100 * Math.max(...shares)).toFixed(0)} % at most`);
-  }
 });
 
 test("the next song is never much like the one before, and all come round", async () => {

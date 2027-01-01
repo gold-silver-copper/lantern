@@ -2,16 +2,13 @@
 // another to it, and writes the whole text down after each. What he has written is JavaScript like any other program's, and his commits are what is
 // other in it than before. The same number is the same song for ever; he runs nothing, and what he judges he judges by what he has in his head.
 
-import { random } from "../../music/random.js";
 import { pitch, readKey } from "../../music/song.js";
 import { KITS, KNIVES, bar, parts, phrase, played, recorded, roll, rowed, ruled, straight } from "./cuts.js";
-import { WIDE, deal, dec, num, some, weighed, wrapped } from "./deal.js";
-import { TELLINGS, teller } from "./stories.js";
-import { THREADS } from "./threads.js";
+import { dec, num, some, weighed, wrapped } from "./deal.js";
+import { endless } from "./endless.js";
+import { Held, grounded, raised, seated, unfit } from "./held.js";
+import { THREADS } from "./breakcore-threads.js";
 import { motif } from "./tune.js";
-
-/** The widest text, in rows. */
-const ROWS = 45;
 
 // ---- Who there is ----
 
@@ -36,116 +33,29 @@ const WAYS = {
   second: [[1, 2, 7, 1], [1, 1, 2, 1], [1, 7, 2, 1], [1, 2, 3, 2], [4, 2, 1, 1]],
 };
 const MODES = [["minor", "minor"], ["harmonic", "minor"], ["phrygian", "second"], ["dorian", "minor"], ["major", "major"], ["minor", "minor"], ["hijaz", "second"], ["lydian", "major"], ["harmonic", "minor"], ["mixolydian", "major"], ["minor", "minor"], ["pelog", "second"], ["phrygian", "second"], ["hicaz", "second"]];
-/** Words that are taken: what the kit calls its own, and what JavaScript does. */
-const TAKEN = new Set(("bpm key meter heat hall delay way slow both turned rest chord up slice roll room echo hush hard slide mute sharp flat bend shake soft say pick Math piano harpsichord clavinet epiano violin viola cello contrabass erhu strings flute clarinet oboe bassoon recorder shakuhachi ney bansuri gaida " +
-  "horn trumpet trombone tuba harp nylon steel lute oud koto kora kanun tambura sitar tanpura guitar bass clean organ tonewheels accordion bandoneon marimba vibraphone glockenspiel xylophone balafon musicbox steelpan tubular churchbell templebell bowl gong tamtam saron bonang kempul singer choir monks witch scream shout voice talkbox theremin saw " +
-  "drums deck strange sub808 wobble reese acid supersaw haze stab siren drone lead pad bell pluck sweeps n b x i t bar at by end last home close over lift from start top high peak fold every count gap lost holes wide reach stretch turn side times root hop late mirror line new in of do if for let var case void with this").split(" "));
+// ---- A song with a break in it ----
 
-// ---- A song as he holds it ----
-
-class Song {
-  constructor(rand, cards) {
-    Object.assign(this, { rand, cards, tells: teller(rand.fork("story"), cards.thread, cards.telling), heat: 0.45, voices: [], brk: null, hush: 0, commits: [], most: 0, time: 0, slip: false, names: new Set(TAKEN), used: new Map() });
-    this.title = this.tells.title;
-  }
-  /** A name out of the story that nobody has yet. */
-  name(whom) { for (let i = 0; i < 12; i++) { const x = this.tells.name(whom); if (!this.names.has(x) && x.length < 10) { this.names.add(x); return x; } } for (const x of { motif: ["tune", "theme", "ask"], lead: ["hook", "first"], voice: ["second", "other"], pad: ["bed", "air_"], low: ["low", "sub"], drums: ["breaks", "tape"], throat: ["noise", "mouth"], extra: ["feet", "tops", "stomp", "ticks"] }[whom]) if (!this.names.has(x)) { this.names.add(x); return x; } return `more${this.names.size}`; }
-  /** Somebody in the song, by what he is to it. */
-  get(id) { return this.voices.find((v) => v.id === id); }
-  on(...ids) { for (const id of ids) { const v = this.get(id); if (v) v.is = "on"; } return this; }
-  off(...ids) { for (const id of ids) { const v = this.get(id); if (v && v.is === "on") v.is = "off"; } return this; }
-  playing(id) { return this.get(id)?.is === "on"; }
-  put(v) { if (!this.playing(v.id)) this.came = v.id; const was = this.voices.findIndex((x) => x.id === v.id); if (was >= 0) this.voices[was] = { ...this.voices[was], ...v, is: "on" }; else this.voices.push({ tail: [], ...v, is: "on" }); return this; }
-
-  // ---- As a text ----
-  /** A call as it is written, and what it gives. */
-  spelt(c) {
-    if (c.rest) return `[rest, ${num(c.rest)}]`;
-    if (c.wrap) return `${c.wrap}(${[this.spelt(c.of), ...(c.args ?? []).map(num)].join(", ")})`;
-    const m = this.motif, args = [...c.args];
-    while (args.length && args.length <= m.inputs.length && args.at(-1) === m.inputs[args.length - 1][1]) args.pop();
-    return `${m.name}(${args.map(num).join(", ")})`;
-  }
-  given(c) {
-    if (c.rest) return [[null, c.rest]];
-    if (c.wrap) { const line = this.given(c.of), [x = 2] = c.args ?? []; return c.wrap === "up" ? line.map(([n, b]) => [n === null ? null : n + x, b]) : c.wrap === "slow" ? line.map(([n, b]) => [n, b * x]) : c.wrap === "turned" ? [...line].reverse() : line.flatMap(([n, b]) => [[n, b]]); }
-    return this.motif.notes(...c.args);
-  }
-  wraps(c, out = new Set()) { if (c.wrap) { out.add(c.wrap); this.wraps(c.of, out); } return out; }
-  render() {
-    const { head } = this, live = this.voices.filter((v) => v.is !== "gone"), tunes = live.filter((v) => v.calls), group = [];
-    const wraps = new Set(tunes.flatMap((v) => v.calls.flatMap((c) => [...this.wraps(c)])));
-    group.push([`// ${this.title}`, `const bpm = ${head.bpm}`, `const key = "${head.key}"`, ...(head.meter !== 4 ? [`const meter = ${head.meter}`] : []), `const heat = ${dec(this.heat)}`, `const hall = room({ seconds: ${head.room[0]}, dark: ${head.room[1]} })`, `const delay = echo({ beats: ${num(head.echo[0])}, again: ${head.echo[1]} })`].join("\n"));
-    const made = [];
-    if (live.some((v) => v.way)) made.push(`const way = [${this.way.join(", ")}]`);
-    if (tunes.some((v) => v.calls.some((c) => !c.rest)) || live.some((v) => v.asks)) made.push(this.motif.rows(this.motif.name, this.motif));
-    if (wraps.has("slow")) made.push("const slow = (line, times = 2) =>\n  line.map(([n, b]) => [n, b * times])");
-    if (wraps.has("both")) made.push("const both = line =>\n  line.map(([n, b]) => [[n - 7, n], b])");
-    if (wraps.has("turned")) made.push("const turned = line => [...line].reverse()");
-    if (made.length) group.push(made.join("\n"));
-    const maker = (v) => { const row = `const ${v.name} = ${v.make}`; if (row.length <= WIDE) return row; const at = row.includes(", {") ? row.indexOf(", {") : row.lastIndexOf(", ", WIDE - 1); return `${row.slice(0, at + 1)}\n  ${row.slice(at + 2)}`; };
-    const body = (v) => [...(v.fn ? [v.fn(this)] : []), maker(v), v.calls ? wrapped("  .play(", v.calls.map((c) => this.spelt(c)), ")") : v.rows(this), ...v.tail].filter(Boolean).join("\n");
-    for (const v of live) if (v.place !== "after") group.push(body(v));
+/** In the middle of it, `brk`: the break, `{ name, b, p, knives, names, cut, filter, bars, is }`. */
+class Broken extends Held {
+  brk = null;
+  middle() {
     const { brk } = this;
-    if (brk && brk.is !== "gone") {
-      const knives = brk.cut.uses.map((k) => KNIVES[k].code(brk.names[k]));
-      group.push(recorded(brk.b, brk.name));
-      group.push([...knives, `${brk.name}.play(\n${brk.cut.code(brk.names)}\n)${brk.filter ? `.filter(${brk.filter})` : ""}`].join("\n"));
-    }
-    for (const v of live) if (v.place === "after") group.push(body(v));
-    const quiet = [...live.filter((v) => v.is === "off").map((v) => `${v.name}.stop()`), ...(brk?.is === "off" ? [`${brk.name}.stop()`] : []), ...(this.hush ? [`hush(${num(this.hush)})`] : [])];
-    if (quiet.length) group.push(quiet.join("\n"));
-    return group.join("\n\n");
+    if (!brk || brk.is === "gone") return [];
+    return [recorded(brk.b, brk.name), [...brk.cut.uses.map((k) => KNIVES[k].code(brk.names[k])), `${brk.name}.play(\n${brk.cut.code(brk.names)}\n)${brk.filter ? `.filter(${brk.filter})` : ""}`].join("\n")];
   }
-  /** What is there now goes down as a commit, for so many bars: what happened is a word of the story's. */
-  say(what, bars, { drop = false, unfinished = false } = {}) {
-    let text = this.render();
-    // (A text that grows too long loses those who are silent.)
-    for (const v of this.voices) { if (text.split("\n").length <= ROWS) break; if (v.is === "off") { v.is = "gone"; text = this.render(); } }
-    if (this.brk?.is === "off" && text.split("\n").length > ROWS) { this.brk.is = "gone"; text = this.render(); }
-    // (And then whoever is the least of those who play, but not him who has just come.)
-    for (const id of ["tops", "pad", "guest", "bars", "stomp", "second"]) {
-      if (text.split("\n").length <= ROWS) break;
+  stops() { return [...super.stops(), ...(this.brk?.is === "off" ? [`${this.brk.name}.stop()`] : [])]; }
+  spare() {
+    const { brk } = this, one = (id) => () => this.loses(id);
+    return [
+      () => brk?.is === "off" && !!(brk.is = "gone"), one("tops"), one("pad"), one("guest"),
       // (Of four bars of cuts the first and the last will do.)
-      if (id === "bars" && this.brk.is === "on" && this.brk.bars?.length > 2) { this.brk.bars = [this.brk.bars[0], this.brk.bars.at(-1)]; this.brk.cut = rowed(this.brk.bars); text = this.render(); }
-      if (this.playing(id) && this.came !== id) { this.get(id).is = "gone"; text = this.render(); }
-    }
-    const rows = text.split("\n");
-    this.most = Math.max(this.most, rows.length); if (rows.some((r) => r.length > WIDE)) this.slip = `a row of ${Math.max(...rows.map((r) => r.length))}`;
-    this.time += (bars * this.head.meter * 60) / this.head.bpm;
-    if (text === this.commits.at(-1)?.text) { this.commits.at(-1).bars += bars; return; }
-    this.commits.push({ bars, what, text, drop, unfinished, heat: this.heat, bpm: this.head.bpm, key: this.head.key, loud: this.loud(), high: this.reach() });
-    this.hush = 0; this.came = null;
+      () => { if (brk?.is !== "on" || !(brk.bars?.length > 2)) return false; brk.bars = [brk.bars[0], brk.bars.at(-1)]; brk.cut = rowed(brk.bars); return true; }, one("stomp"), one("second"),
+    ];
   }
-  /** About how loud it is, dB: who plays, how much of it there is, and how hot. (By what came out of the first eight that were rendered.) */
-  loud() {
-    let e = 1e-4;
-    for (const v of this.voices) if (v.is === "on") e += (v.loud ?? 0.12) * (v.dim ?? 1);
-    if (this.brk?.is === "on") e += 0.8 * (Number(this.brk.filter) ? Math.min(1, Number(this.brk.filter) / 0.5) : 1);
-    return 10 * Math.log10(e) + 20 * Math.log10(0.46 + 0.54 * this.heat);
-  }
-  /** The highest that anybody with a mouth sings now, the lowest a bass goes, and whether the others are where they are good. */
-  reach() {
-    const key = readKey(this.head.key), out = { high: 0, low: 99, off: 0 };
-    for (const v of this.voices) if (v.is === "on" && v.calls && v.range) for (const [d] of v.calls.flatMap((c) => this.given(c))) { if (d === null) continue; const m = pitch(key, d, v.octave); if (v.mouth) out.high = Math.max(out.high, m); if (m < v.range[0] - 2 || m > v.range[1] + 2) out.off++; }
-    for (const v of this.voices) if (v.is === "on" && v.lows) for (const d of v.lows(this)) out.low = Math.min(out.low, pitch(key, d, v.octave));
-    return out;
-  }
+  power() { const { brk } = this, e = super.power(); return brk?.is === "on" ? e + 0.8 * (Number(brk.filter) ? Math.min(1, Number(brk.filter) / 0.5) : 1) : e; }
 }
 
 // ---- What he can do to it ----
-
-/** How a tune is laid over who plays it: his octave, and steps up or down, that suit him best in every key the song has. */
-function seated(s, [who, kind, octave, low, high, means], calls, keys) {
-  let best = null;
-  for (const o of [octave, octave - 1, octave + 1]) for (const by of [0, -2, 2, -3, 3]) {
-    const all = calls.flatMap((c) => s.given(c)).filter(([d]) => d !== null).flatMap(([d]) => keys.map((k) => pitch(readKey(k), d + by, o))), out = all.filter((m) => m < low || m > high).length / all.length, y = out * 10 + Math.abs(by) * 0.12 + (o === octave ? 0 : 0.25);
-    if (!best || y < best.y) best = { y, o, by, out };
-  }
-  const moved = best.by ? calls.map((c) => raised(c, best.by)) : calls;
-  return { make: `${who}(${[kind, `{ octave: ${best.o} }`].filter(Boolean).join(", ")})`, octave: best.o, range: [low, high], means, calls: moved, fits: best.out < 0.12, mouth: ["singer", "voice", "witch", "scream"].includes(who) };
-}
-const raised = (c, by) => { if (c.rest) return c; if (c.wrap === "up") { const to = c.args[0] + by; return to ? { ...c, args: [to] } : c.of; } return { wrap: "up", of: c, args: [by] }; };
 
 /** The basses: each a function of the root, as it is written and as it goes. */
 function basses(rand, meter) {
@@ -166,9 +76,7 @@ function basses(rand, meter) {
 function setBass(s, style) {
   const { rand, way } = s, was = s.get("low");
   if (!was) {
-    // (Each root where it is between 41 Hz and the octave over it, in every key the song will have: there is the bottom of the blow.)
-    const under = (r) => Math.min(...s.keys.map((k) => pitch(readKey(k), r, 1)));
-    s.roots = way.map((r) => { while (under(r) >= 40) r -= 7; while (under(r) < 28) r += 7; return r; });
+    s.roots = grounded(way, s.keys);
     const makes = [`reese({ open: ${rand.int(30, 48)}0, sub: 1, level: -5 })`, `sub808({ drive: ${rand.pick(1.7, 2, 2.4)}, ring: ${rand.pick(1.6, 2.4, 3)} })`, `reese({ open: ${rand.int(50, 70)}0, drive: 3, sub: 1, level: -6 })`], make = rand.pick(makes);
     s.put({ id: "low", name: s.name("low"), octave: 1, make: make.replace(" })", ", octave: 1 })"), place: "after", loud: 0.8, way: true });
   }
@@ -192,7 +100,7 @@ const OPENS = ["lead", "break", "blow", "pad", "voice", "slow", "low", "stack", 
 
 /** One candidate: a whole song, as long as it means to be. */
 function written(rand, cards) {
-  const s = new Song(rand, cards), { mode: [mode, turn], meter } = cards, M = meter;
+  const s = new Broken(rand, cards), { mode: [mode, turn], metre: meter } = cards, M = meter;
   const pace = cards.pace + rand.int(-4, 4), tonic = rand.pick("e", "f", "f#", "g", "g#", "a", "bb", "b", "d", "c#", "c"), TONES = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"], at = TONES.indexOf(tonic), lifts = [2, 3, -2, 1, 5].filter((x) => at + x >= 0 && at + x < 12), lift = rand.pick(lifts);
   const home = `${tonic} ${mode}`, away = `${TONES[at + lift]} ${mode}`;
   s.head = { bpm: pace, key: home, meter, room: [dec(rand.int(9, 48) / 10), dec(rand.int(3, 6) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 3 / 8, 1, 2 / 3), dec(rand.int(35, 50) / 100)] };
@@ -349,64 +257,26 @@ function written(rand, cards) {
   else if (ends === "hit") { plain(null); s.heat = 0.7; s.off("stomp", "guest"); s.say("tidy", 2); cutMore(s, 0.9); s.heat = 1; s.on("low"); s.hush = M - 1; s.say("last", 1); }
   else if (ends === "drums") { quietAll("brk"); plain(null); s.heat = 0.6; s.say("tidy", 2); setCut(s, rowed([slowed(0), slowed(p.many / 2)]), "t => 0.8 - 0.6 * t"); s.heat = 0.4; s.say("last", 4); }
   else if (ends === "low") { quietAll("lead", "low"); setBass(s, s.styles[0]); setLead(); s.heat = 0.6; s.say("tidy", 4); s.off("lead"); s.get("low").tail = ["  .filter(t => 0.8 - 0.6 * t)"]; s.heat = 0.42; s.say("last", 4); }
-  else { s.off("low", "stomp", "tops", "guest", "wub"); plain(null); s.heat = 0.56; s.say("tidy", 4); quietAll("lead"); s.heat = 0.4; s.say("breathe", 4); setLead(); const v = s.get("lead"), rows = s.render().split("\n"), from = rows.findIndex((r) => r.startsWith(`const ${v.name} =`)), row = rows.findIndex((r, i) => i > from && r.startsWith("  .play(")); rows[row] = `  .play(${m.name}(`; rows.length = row + 1; s.commits.push({ bars: 2, what: "last", text: rows.join("\n"), unfinished: true, drop: false, heat: s.heat, bpm: s.head.bpm, key: home, loud: s.loud(), high: s.reach() }); s.time += (2 * M * 60) / pace; }
-  // (A song that is over too soon stays longer where one likes to be.)
-  const stays = ["breathe", "blow", "high", "key", "open", "run", "join", "half", "again", "press"];
-  for (const c of s.commits.map((c, i) => [c, stays.indexOf(c.what), i]).filter(([c, k]) => k >= 0 && c.bars >= 2 && c.bars <= 4).sort((a, b) => a[1] - b[1] || b[2] - a[2]).map(([c]) => c)) { if (s.time >= 114) break; s.time += (c.bars * M * 60) / c.bpm; c.bars *= 2; }
-  return { ...s, lead, second };
+  else { s.off("low", "stomp", "tops", "guest", "wub"); plain(null); s.heat = 0.56; s.say("tidy", 4); quietAll("lead"); s.heat = 0.4; s.say("breathe", 4); setLead(); s.typing("lead", 2); }
+  s.stays(["breathe", "blow", "high", "key", "open", "run", "join", "half", "again", "press"], 114);
+  return Object.assign(s, { seats: [lead, second] });
 }
 
-/** How good it is, as far as that can be told by who has not heard it; or why it is none, and whether it could still be played if there were no other. */
+/** How good it is, as far as that can be told by who has not heard it: its tune above all, and how much there is to its first blow. */
 function judged(s) {
-  const { commits, time } = s, blows = commits.map((c, i) => [c, i]).filter(([c]) => c.drop), none = (why, soft = false) => ({ y: null, why, soft });
-  if (s.slip) return none(s.slip);
-  if (!s.lead.fits || !s.second.fits) return none("nobody can play that");
-  if (commits.some((c) => c.high.high > 86)) return none("too high"); if (commits.some((c) => c.high.low < 28)) return none("too low");
-  if (s.most > ROWS + 2) return none(`${s.most} rows`, true); if (commits.length < 16 || commits.length > 38) return none(`${commits.length} commits`, true); if (time < 105 || time > 225) return none(`${time.toFixed(0)} s`, true);
-  for (const [c, i] of blows) if (i && c.loud - commits.slice(0, i).findLast((x) => x.what !== "hole").loud < 4.5) return none("a blow that is none", true);
-  const first = blows.find(([, i]) => i) ?? blows[0], rows = first[0].text.split("\n").filter((r) => /^  \[.*\],?$/.test(r)), other = new Set(rows).size;
-  return { y: 0.62 * s.motif.y + 0.16 * Math.min(1, other / 3) + 0.12 * (1 - Math.abs(time - 150) / 120) + 0.1 * Math.min(1, new Set(commits.map((c) => c.what)).size / 14), why: "", soft: false };
+  const { commits, time, seats } = s, none = unfit(s, { seats });
+  if (none) return none;
+  const blows = commits.filter((c) => c.drop), first = commits.find((c, i) => i && c.drop) ?? blows[0], rows = first.text.split("\n").filter((r) => /^  \[.*\],?$/.test(r)), other = new Set(rows).size;
+  return { y: 0.62 * s.motif.y + 0.16 * Math.min(1, other / 3) + 0.12 * (1 - Math.abs(time - 150) / 120) + 0.1 * Math.min(1, new Set(commits.map((c) => c.what)).size / 14) };
 }
 
-/** Packs a song is dealt from: so neighbours have other cards. */
-const PACES = [172, 188, 166, 200, 178, 194, 160, 184, 206, 174], METRES = [4, 4, 4, 3, 4, 4, 4, 4, 5, 4, 4], LOVES = ["open", "gaps", "figure", "open", "over", "folds", "open"], BLOWS = [2, 3, 2, 3, 4, 2, 3, 2];
-/** What song `n` is dealt. */
-const dealt = (n) => ({ thread: deal(THREADS, n, "thread"), telling: deal(Array.from({ length: TELLINGS }, (_, i) => i), n, "telling"), lead: deal(LEADS, n, "lead"), second: deal(SECONDS, n, "second"), pad: deal(PADS, n, "pad"), kit: deal(KITS, n, "kit"), mode: deal(MODES, n, "mode"), pace: deal(PACES, n, "pace"), meter: deal(METRES, n, "metre"), kind: deal(LOVES, n, "kind"), open: deal(OPENS, n, "open"), rise: deal(RISES, n, "rise"), fall: deal(FALLS, n, "fall"), ends: deal(ENDS, n, "ends"), blows: deal(BLOWS, n, "blows"), span: deal(SPANS, n, "span") });
-/** How much it counts that two have a card in common. */
-const COUNTS = { lead: 4, open: 2, mode: 1, kit: 1.5, second: 1.5, kind: 1, meter: 0.5, fall: 0.5, rise: 0.5, ends: 0.5, span: 1, pace: 0.5 };
-/** So many songs at least lie between two of the same thread; and so far back it is known how it was told. */
-const APART = 22, LONG = 72;
-/** A song that has as little as can be of those that were heard, the last of them first: out of some numbers that `chance()` (0 to 1) draws. */
-export function fresh(heard, chance) {
-  const before = heard.slice(0, LONG).map(dealt);
-  let best = null;
-  for (let i = 0; i < 100; i++) {
-    const n = Math.floor(chance() * 999000), own = dealt(n);
-    let y = 0;
-    before.forEach((was, k) => {
-      if (was.thread === own.thread) y += k < APART ? 1000 : was.telling === own.telling ? 40 * (1 - k / LONG) : 0;
-      if (k < 11) for (const card in COUNTS) if (was[card] === own[card]) y += COUNTS[card] * (1 - k / 16);
-    });
-    if (!heard.includes(n) && (!best || y < best.y)) best = { n, y };
-  }
-  return best.n;
-}
-/** Song `n` of those without end, from 0 on: `{ title, code, commits }`, as one that somebody has written. */
-export function endless(n) {
-  const given = dealt(n);
-  let best = null, good = 0, spare = null;
-  const no = [];
-  // (Some are written and the best of them is kept. Where what was dealt does not come to a song, others are drawn: first its form, and then who plays it.)
-  for (let i = 0; i < 160 && good < 8 && !(best && i >= 40); i++) {
-    const rand = random(`endless/breakcore/${n}/${i}`), other = best && best.i < 10 ? 0 : i, draw = rand.fork("cards");
-    const cards = { ...given, ...(other >= 10 && { open: draw.pick(OPENS), rise: draw.pick(RISES), fall: draw.pick(FALLS), ends: draw.pick(ENDS), blows: draw.pick(BLOWS), span: draw.pick(SPANS) }), ...(other >= 30 && { lead: draw.pick(LEADS), second: draw.pick(SECONDS), kind: draw.pick(LOVES) }) };
-    const s = written(rand, cards), { y, why, soft } = judged(s);
-    if (y === null) { no.push(why); if (soft) spare ??= { s, y: 0, cards, why }; continue; }
-    good++; if (!best || y > best.y) best = { s, y, cards, i };
-  }
-  best ??= spare;
-  if (!best) throw new Error(`no song for ${n}: ${[...new Set(no)].join(", ")}`);
-  // (He says what he has done when it is done. What he is still typing he has not said to its end.)
-  const { title, commits, tells } = best.s, says = tells.tell(commits.map((c) => c.what)).map((x, i) => (commits[i].unfinished ? { ...x, why: x.why.slice(0, -4) } : x));
-  return { title, code: commits[0].text, commits: commits.map(({ bars, text, drop, unfinished }, i) => ({ bars, why: says[i].why, ...(i && { text }), ...(drop && { drop }), ...(unfinished && { unfinished }) })), about: { y: best.y, no, spare: best.why ?? "", what: commits.map((c) => c.what), said: says.map((x) => x.line), loud: commits.map((c) => c.loud), thread: THREADS.indexOf(given.thread), cards: best.cards } };
-}
+export default endless({
+  genre: "breakcore", write: written, judge: judged,
+  packs: {
+    thread: THREADS, lead: LEADS, second: SECONDS, pad: PADS, kit: KITS, mode: MODES, pace: [172, 188, 166, 200, 178, 194, 160, 184, 206, 174], metre: [4, 4, 4, 3, 4, 4, 4, 4, 5, 4, 4],
+    kind: ["open", "gaps", "figure", "open", "over", "folds", "open"], open: OPENS, rise: RISES, fall: FALLS, ends: ENDS, blows: [2, 3, 2, 3, 4, 2, 3, 2], span: SPANS,
+  },
+  counts: { lead: 4, open: 2, mode: 1, kit: 1.5, second: 1.5, kind: 1, metre: 0.5, fall: 0.5, rise: 0.5, ends: 0.5, span: 1, pace: 0.5 },
+  // (A form that comes to no length gives way first, and then who plays it.)
+  redraw: [[10, ["open", "rise", "fall", "ends", "blows", "span"]], [30, ["lead", "second", "kind"]]],
+});

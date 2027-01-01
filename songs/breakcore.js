@@ -1,5 +1,5 @@
 // Breakcore: programs. A break is played once and recorded, and put together again by its eighths; against it something that is meant.
-import { endless, fresh } from "../ghost/endless/breakcore.js";
+import endless from "../ghost/endless/breakcore.js";
 import { genre } from "../ghost/song.js";
 
 const PAPER = {
@@ -765,7 +765,7 @@ reed.stop()` },
 };
 
 export default genre("breakcore", [PAPER, VESPERS, CUTOFF, THREAD, WIRE, KITCHEN, HOLD, ASH, DUEL], {
-  endless: { write: endless, fresh },
+  endless,
   master: { loud: 0.8, top: 0 },
   house: {
     drums: { level: -2.5, press: 0.4, room: -60 }, "drums gabber": { level: -8, press: 0, room: -60 },

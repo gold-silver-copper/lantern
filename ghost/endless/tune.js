@@ -3,7 +3,7 @@
 import { num, weighed, wrapped } from "./deal.js";
 
 /** Lengths of so many beats together, `many` notes of them: the last is never the shortest, and no two bars are one even row. */
-function rhythm(rand, beats, lively) {
+export function rhythm(rand, beats, lively) {
   const sizes = lively ? [[3, 1 / 2], [2, 1], [1.4, 3 / 2], [0.5, 2], [0.5, 1 / 4]] : [[1.4, 1 / 2], [2, 1], [1.6, 3 / 2], [1.4, 2], [0.5, 3]];
   for (let tries = 0; tries < 60; tries++) {
     const out = [];
@@ -22,7 +22,7 @@ function rhythm(rand, beats, lively) {
   return beats >= 4 ? [3 / 2, 1 / 2, beats - 2] : [1, beats - 1];
 }
 /** A way through the steps of a key: by steps, with a leap or two that is gone back from, and a top it has once. */
-function contour(rand, many) {
+export function contour(rand, many) {
   const from = rand.pick(5, 5, 3, 8, 1, 6), out = [from];
   let leap = 0;
   for (let i = 1; i < many; i++) {
@@ -108,7 +108,7 @@ const KINDS = {
   },
 };
 /** Notes in rows, a bar a row, or two where they are short. */
-function laidOut(head, lengths, way, end, tail) {
+export function laidOut(head, lengths, way, end, tail) {
   const all = [];
   let k = 0;
   const last = way.length - 1;
@@ -116,15 +116,18 @@ function laidOut(head, lengths, way, end, tail) {
   return all.map((bar, i) => wrapped(i ? " ".repeat(head.length) : head, bar, i === all.length - 1 ? tail : ",")).join("\n");
 }
 
-/** A motif that is sung well enough over these chords, and the calls that make four bars or eight of it: `{ kind, name, inputs, notes, rows, calls }`. */
-export function motif(rand, { name, way, meter, kinds }) {
+/**
+ * A motif that is sung well enough over these chords, a bar each, and the calls that make `over` bars of it: `{ kind, name, inputs, notes, rows, calls }`. `kinds` are names of those above, or a genre's own: functions
+ * `(rand, bars, meter)` that give `{ inputs: [[name, usual], ...], notes(...inputs), rows(name, self) }` (`self.head` is their inputs as they are written); the first input is where it goes. It is one of `lengths` bars long.
+ */
+export function motif(rand, { name, way, meter, kinds, lengths = [1, 2, 2], over = 4 }) {
   let best = null;
   for (let tries = 0; tries < 26; tries++) {
-    const kind = rand.pick(kinds), bars = kind === "folds" ? 1 : rand.pick(1, 2, 2), own = KINDS[kind](rand, bars, meter), calls = [];
+    const kind = rand.pick(kinds), bars = kind === "folds" ? 1 : rand.pick(lengths), own = (KINDS[kind] ?? kind)(rand, bars, meter), calls = [];
     own.head = `(${own.inputs.map(([n, usual]) => `${n} = ${usual}`).join(", ")})`;
     // What it is asked: each time for a step of the chord that is there, near where the tune is, the last time for home.
     let near = own.inputs[0][1];
-    const many = 4 / bars, used = [];
+    const many = over / bars, used = [];
     for (let i = 0; i < many; i++) {
       const root = way[((i + 1) * bars - 1) % way.length], home = i === many - 1, all = home ? [1, 8, 5, 3, 10] : [root, root + 2, root + 4, root + 7, root + 9, root - 3, root - 5];
       const fits = all.filter((x) => x >= (own.even ? 3 : 1) && x <= 11 && !(used.at(-1) === x && many > 1)).sort((a, b) => Math.abs(a - near) - Math.abs(b - near));

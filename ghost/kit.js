@@ -110,7 +110,7 @@ function struck(what, x, at, mark) {
   return [{ at: q(at), dur: q(1 / 4), hit: what, vel, src: lit(mark) }];
 }
 /** The strokes of one drum in so many bars from bar `from` on. */
-function strokes(what, how, from, bars) {
+function strokes(what, how, from, bars, meter) {
   const events = [], steps = 4 * meter;
   for (const x of how) {
     if (typeof x === "function") {
@@ -162,7 +162,7 @@ export const DRAWN = ["open", "grit", "turn", "rate", "glide", "into", "bright",
 
 /** Somebody who plays. All that he is asked for changes him, and gives him back. */
 export class Voice {
-  constructor(who, args, reel = null) { Object.assign(this, { who, args, reel, notes: null, drums: [], drawn: [], knobs: new Map(), said: {}, stopped: false }); }
+  constructor(who, args, reel = null) { Object.assign(this, { who, args, reel, meter, notes: null, drums: [], drawn: [], knobs: new Map(), said: {}, stopped: false }); }
   /** Lines one after another, round and round: arrays of notes, or `bar => notes`. Of a tape: its eighths. */
   play(...all) { this.notes = this.reel ? cutUp(this.reel, all) : played(all); return this; }
   /** These lines at once with those that are there. */
@@ -181,7 +181,7 @@ export class Voice {
   /** What he plays: `from` is the bar it is, counted from where all began anew, for who strikes by the bar. */
   line(from, bars) {
     if (!this.drums.length) return this.notes;
-    return stack(...this.drums.map(({ what, how }) => strokes(what, how, from, bars)));
+    return stack(...this.drums.map(({ what, how }) => strokes(what, how, from, bars, this.meter)));
   }
 }
 for (const what of DRUMS) Voice.prototype[what] = function (...how) { if (!how.length) fail(`.${what} is not told when`); this.drums.push({ what, how }); return this; };

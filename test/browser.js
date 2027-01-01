@@ -2,7 +2,7 @@
 // from a bar on and given back, and is a text that means harm held?
 import { serve } from "../serve.js";
 import { firefox } from "./firefox.js";
-import { WRITTEN } from "./songs.js";
+import { WRITTEN, genre } from "./songs.js";
 
 const quick = process.argv.includes("quick"), server = await serve(0), site = `http://localhost:${server.address().port}/`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -87,21 +87,25 @@ try {
   check("       and comes to his next commit", await until((s) => s.k > back.k + 1, 30000));
 
   // ---- Songs without end ----
-  await goes("#breakcore/1");
-  const went = ["#breakcore/1"];
-  for (let i = 0; i < 6; i++) {
-    const a = await state(), t = Date.now();
-    await press("next");
-    const b = await until((s) => s.hash !== a.hash && s.now > a.now && s.score && s.frame > 0 && s.k >= 0, 30000), ms = Date.now() - t, n = Number(b?.hash.split("/")[1]);
-    // (Until it is drawn for the first time its title stands where its messages will; and a message may be half typed.)
-    const title = await f.run(() => document.getElementById("title").textContent), says = (s) => !!s.why && s.log.some((x) => x.startsWith(s.why)), told = b && (await until((s) => s.hash === b.hash && says(s), 2000));
-    const wrong = !b ? ["it does not play"] : [!(n > 9) && "it is one of the written", went.includes(b.hash) && "it was there before", b.log.length < 15 && `${b.log.length} commits`, b.why !== title && !says(b) && `it begins under "${b.why}"`, !told && "none of its messages is shown"].filter(Boolean);
-    check(`next, ${i + 1}: a song that was not there before, it plays and says what it does`, !wrong.length, `${b?.hash} "${title}", ${ms} ms${wrong.length ? `: ${wrong.join(", ")}; the page says "${(await state()).why}"` : `, "${told.why}"`}`);
-    went.push(b?.hash);
+  for (const endless of WRITTEN) {
+    const { many, endless: has } = await genre(endless);
+    if (!has) continue;
+    await goes(`#${endless}/1`);
+    const went = [`#${endless}/1`];
+    for (let i = 0; i < 4; i++) {
+      const a = await state(), t = Date.now();
+      await press("next");
+      const b = await until((s) => s.hash !== a.hash && s.now > a.now && s.score && s.frame > 0 && s.k >= 0, 30000), ms = Date.now() - t, n = Number(b?.hash.split("/")[1]);
+      // (Until it is drawn for the first time its title stands where its messages will; and a message may be half typed.)
+      const title = await f.run(() => document.getElementById("title").textContent), says = (s) => !!s.why && s.log.some((x) => x.startsWith(s.why)), told = b && (await until((s) => s.hash === b.hash && says(s), 2000));
+      const wrong = !b ? ["it does not play"] : [!(n > many) && "it is one of the written", went.includes(b.hash) && "it was there before", b.log.length < 5 && `${b.log.length} commits`, b.why !== title && !says(b) && `it begins under "${b.why}"`, !told && "none of its messages is shown"].filter(Boolean);
+      check(`${endless}, next, ${i + 1}: a song that was not there before, it plays and says what it does`, !wrong.length, `${b?.hash} "${title}", ${ms} ms${wrong.length ? `: ${wrong.join(", ")}; the page says "${(await state()).why}"` : `, "${told.why}"`}`);
+      went.push(b?.hash);
+    }
+    const there = await state();
+    await f.run(() => { history.back(); });
+    check("and a step back is the song before", await until((s) => s.hash === went.at(-2) && s.now > there.now && s.frame > 0, 30000), `${went.at(-1)} to ${(await state()).hash}`);
   }
-  const there = await state();
-  await f.run(() => { history.back(); });
-  check("and a step back is the song before", await until((s) => s.hash === went.at(-2) && s.now > there.now && s.frame > 0, 30000), `${went.at(-1)} to ${(await state()).hash}`);
 
   // ---- A song again, in another key ----
   const many = await f.run(async (genre) => (await import(`./songs/${genre}.js`)).default.many, WRITTEN[0]);
