@@ -43,21 +43,22 @@ function order(a, b) {
 }
 const PARTS = ["notes", "strokes", "form", "cast"], alike = (a, b) => { const all = [common(a.notes, b.notes), common(a.strokes, b.strokes), order(a.form, b.form), common(a.cast, b.cast)]; return [...all, mean(all)]; };
 
-const all = [], times = [], told = new Map();
+const all = [], times = [], told = new Map(), thrown = [];
 let bad = 0;
 for (let i = 0; i < Number(many); i++) {
   const n = Number(from) + i;
   try {
     const t = performance.now(), { about, title, commits } = endless(n); times.push(performance.now() - t);
     const own = song.story(`${file}/${song.many + 1 + n}`).commits, { high, low } = reach(own, song.house), rows = Math.max(...own.map((c) => c.text.split("\n").length)), meter = (x) => Number(/^const meter = (\d+)/m.exec(x)?.[1] ?? 4), seconds = own.reduce((s, c) => s + (c.bars * meter(c.text) * 60) / Number(/^const bpm = (\d+)/m.exec(c.text)[1]), 0);
+    thrown.push(about.no.length); if (about.spare) { bad++; console.log(`SPARE ${n}: nothing better than one with ${about.spare}`); }
     if (high > HIGHEST || low < LOWEST) { bad++; console.log(`OUT ${n}: sings to ${high}, bass from ${low}`); }
     const link = (await pack(own[4].text, { text: own[4].text.replace(/heat = [\d.]+/, "heat = 0.9"), why: "x" })).length;
     all.push({ n, title, ...body(own) });
     for (const c of commits) told.set(c.why, (told.get(c.why) ?? 0) + 1);
-    console.log(`${String(n).padStart(4)} "${title}": ${about.cards.lead.slice(0, 2).join(" ").trim()}, ${about.cards.second.slice(0, 2).join(" ").trim()}; ${about.cards.kit}, ${own[0].text.match(/bpm = (\d+)/)[1]}, ${own[0].text.match(/key = "([^"]+)"/)[1]}, in ${about.cards.meter}; ${about.cards.kind}; ${about.cards.open}>${about.cards.rise}>${about.cards.fall}>${about.cards.ends}, ${about.cards.blows} blows; ${own.length} commits, ${seconds.toFixed(0)} s, ${rows} rows, ${about.no} thrown away, ${about.y.toFixed(2)}, ${times.at(-1).toFixed(0)} ms, link ${link}`);
+    console.log(`${String(n).padStart(4)} "${title}": ${about.cards.lead.slice(0, 2).join(" ").trim()}, ${about.cards.second.slice(0, 2).join(" ").trim()}; ${about.cards.kit}, ${own[0].text.match(/bpm = (\d+)/)[1]}, ${own[0].text.match(/key = "([^"]+)"/)[1]}, in ${about.cards.meter}; ${about.cards.kind}; ${about.cards.open}>${about.cards.rise}>${about.cards.fall}>${about.cards.ends}, ${about.cards.blows} blows; ${own.length} commits, ${seconds.toFixed(0)} s, ${rows} rows, ${about.no.length} thrown away, ${about.y.toFixed(2)}, ${times.at(-1).toFixed(0)} ms, link ${link}`);
   } catch (e) { bad++; console.log(`FALLS ${n}: ${e.row ? `row ${e.row}, ` : ""}${e.stack.split("\n").slice(0, 4).join(" | ")}`); }
 }
-console.log(`\n${all.length} of ${many} can be played; written in ${middle(times).toFixed(0)} ms, the slowest in ${Math.max(...times).toFixed(0)} ms`);
+console.log(`\n${all.length} of ${many} can be played; written in ${middle(times).toFixed(0)} ms, the slowest in ${Math.max(...times).toFixed(0)} ms; thrown away ${mean(thrown).toFixed(1)} a song, ${Math.max(...thrown)} at most`);
 console.log(`${[...told.values()].reduce((a, b) => a + b, 0)} messages, ${told.size} of them unlike; most often ${[...told].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([x, n]) => `"${x}" ${n}`).join(", ")}`);
 const human = Array.from({ length: song.many }, (_, i) => ({ n: i + 1, title: song.programs[i].title, ...body(song.story(`${file}/${i + 1}`).commits) }));
 const pairs = (a, b) => a.flatMap((x, i) => (a === b ? a.slice(i + 1) : b).map((y) => ({ x, y, is: alike(x, y) })));

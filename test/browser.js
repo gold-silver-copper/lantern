@@ -86,6 +86,20 @@ try {
   check("and he gives it back: the ghost goes on where he was", back && back.lost === last.lost && back.log.includes('revert "a tone up, please"') && back.log.length > last.log.length + 3, JSON.stringify(back?.log.slice(1, 7)));
   check("       and comes to his next commit", await until((s) => s.k > back.k + 1, 30000));
 
+  // ---- Songs without end ----
+  await goes("#breakcore/1");
+  const went = ["#breakcore/1"];
+  for (let i = 0; i < 6; i++) {
+    const a = await state(), t = Date.now();
+    await press("next");
+    const b = await until((s) => s.hash !== a.hash && s.now > a.now && s.score && s.frame > 0 && s.k >= 0, 30000), n = Number(b?.hash.split("/")[1]);
+    check(`next, ${i + 1}: a song that was not there before, and it plays`, b && n > 9 && !went.includes(b.hash) && b.log.length >= 15 && b.log.includes(b.why), b ? `${b.hash} "${await f.run(() => document.getElementById("title").textContent)}", ${Date.now() - t} ms` : (await state()).why);
+    went.push(b?.hash);
+  }
+  const there = await state();
+  await f.run(() => { history.back(); });
+  check("and a step back is the song before", await until((s) => s.hash === went.at(-2) && s.now > there.now && s.frame > 0, 30000), `${went.at(-1)} to ${(await state()).hash}`);
+
   // ---- A song again, in another key ----
   const many = await f.run(async (genre) => (await import(`./songs/${genre}.js`)).default.many, WRITTEN[0]);
   await goes(`#${WRITTEN[0]}/${many + 1}`);

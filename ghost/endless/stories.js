@@ -49,7 +49,7 @@ export const THREADS = [
     breathe: ["it is a minute past. they listen", "{who} sits down by {thing}", "dust falls on the hour"], half: ["the tower clock goes at its own pace", "slow as stone"], undo: ["stop the first", "stop the french one", "stop the cuckoo. please", "stop the one that is not there"], again: ["it is nearly one", "there. the wall ticks"], slow: ["they are winding down", "{who} holds a hand back"], fast: ["they are running fast", "ten minutes in one"], false: ["five to. they were only practising"], tidy: ["back on your stands", "{who} writes: all quiet"], last: ["one clock is still going", "he takes that one home"],
   },
   {
-    titles: ["hail over {where}", "nine hundred panes", "{who}'s glasshouse"], where: ["the nursery", "gerda's tomatoes", "plot eleven"], who: ["gerda", "my uncle", "the gardener", "mr okoro"], plant: ["the lemon tree", "the orchids", "the tomatoes", "one cucumber"],
+    titles: ["hail over {where}", "nine hundred panes", "{who}'s glasshouse"], where: ["the nursery", "gerda's tomatoes", "plot eleven"], who: ["gerda", "my uncle", "the gardener", "mr okoro"], plant: ["the lemon tree", "the orchid", "the last tomato", "one cucumber"],
     motif: ["drip", "pane", "drop2"], lead: ["glass", "vine"], voice: ["bees", "orchid"], pad: ["heatwave", "green"], low: ["soil", "roots2"], drums: ["hailing", "buckets"], throat: ["storm"], extra: ["roof"],
     open: ["warm in here. it smells of tomatoes", "one drop on the glass"], beat: ["it taps along the gutter", "the radio says: some rain"], join: ["{plant} leans toward the door", "{who} talks to {plant}", "the pipes start to sing"],
     cut: ["the size of peas", "three panes, then a pause", "put the buckets out"], rise: ["the sky goes the colour of a bruise", "the size of plums"], roll: ["it has found the roof", "all along the ridge"], hole: ["it stops. {who} looks up", "green light. no wind", "cover your head"],
@@ -76,7 +76,7 @@ export const THREADS = [
     breathe: ["silence, with a hole in it", "i read one line of the book", "{who} coughs"], half: ["he does it by hand now", "slowly, so as not to disturb"], undo: ["he takes a screw out", "and the other one", "fills the hole", "paints over it. almost"], again: ["it is not straight", "he has seen it in another light"], slow: ["the battery is going", "he rests his arm"], fast: ["new battery", "five minutes to curfew"], false: ["a door. it was only a door"], tidy: ["he sweeps. i hear him sweep", "a note under my door: sorry"], last: ["{thing} is lovely, to be fair", "one tap. then nothing. then one tap"],
   },
   {
-    titles: ["letter for {who}", "the dog at number {nth}", "round {nth}"], who: ["the old lady", "anna k.", "the man who moved away", "occupier"], nth: ["thirteen", "forty", "nine"], what: ["a bill", "a wedding", "no stamp on it", "blue ink"],
+    titles: ["letter for {who}", "the dog at number {nth}", "round {nth}"], who: ["the old lady", "anna k.", "the man who moved away", "occupier"], nth: ["thirteen", "forty", "nine"], what: ["a bill", "a wedding", "a divorce", "a love letter"],
     motif: ["letter", "round2", "gate2"], lead: ["postman", "bell2"], voice: ["reader", "lace"], pad: ["hallway", "frost"], low: ["satchel", "gravel"], drums: ["letterbox", "gates"], throat: ["dog"], extra: ["spokes"],
     open: ["six o'clock. a full bag", "the first gate sings. it always has"], beat: ["letterbox, letterbox, letterbox", "the bicycle wants oil"], join: ["{who} is up already, singing", "a curtain moves at number {nth}", "somebody has been waiting for this one"],
     cut: ["left side first, then right", "two for the baker, none for the priest", "wrong house. back"], rise: ["number {nth} is next", "the lead is long enough. i measured"], roll: ["over the gate", "up the path, quick"], hole: ["the hinge", "it has seen me", "one hand on the flap"],
@@ -85,7 +85,7 @@ export const THREADS = [
     breathe: ["the letter is through. i hear it opened", "nobody at the window now", "bread, and a wall to sit on"], half: ["the hill, pushing", "a heavy parcel for the last house"], undo: ["cross out the name", "cross out the street", "cross out the town", "there is only the stamp"], again: ["second post", "he has dug under the fence"], slow: ["an old hand signs for it", "{who} reads it out to me"], fast: ["it starts to snow on the ink", "registered, before nine"], false: ["it was the cat"], tidy: ["pick them up, dry them off", "bag over the chair"], last: ["there is one letter left. it is for me", "i know that hand"],
   },
   {
-    titles: ["the deep end", "{who} learns to swim", "lane {nth}, no lights"], who: ["tomas", "my father", "the twins", "aunt roza"], nth: ["four", "one", "six"], thing: ["a whistle", "a plaster", "one shoe", "somebody's ring"],
+    titles: ["the deep end", "{who} learns to swim", "lane {nth}, no lights"], who: ["tomas", "my father", "my cousin", "aunt roza"], nth: ["four", "one", "six"], thing: ["a whistle", "a plaster", "one shoe", "somebody's ring"],
     motif: ["stroke", "breathe_", "lane"], lead: ["surface", "tiles"], voice: ["lifeguard", "echoes"], pad: ["chlorine", "blue"], low: ["deep", "drain"], drums: ["kicking", "splash"], throat: ["pump"], extra: ["slaps"],
     open: ["the water is flat. somebody will ruin it", "{who} holds on to the edge"], beat: ["feet, somewhere under the blue", "wet steps on tile"], join: ["the lifeguard hums along the wall", "everything one says comes back", "{who} says it is warm. it is not"],
     cut: ["one arm. the other arm", "a breath every three", "{thing} on the bottom"], rise: ["let go of the edge", "toward the rope"], roll: ["kick kick kick kick", "arms, all of them"], hole: ["under", "no floor", "eyes shut"],
@@ -103,7 +103,7 @@ export const THREADS = [
     breathe: ["smoke. they think it is evening", "{who} holds her in one hand", "honey runs down the post"], half: ["they walk in. on foot, like people", "heavy frames, two men"], undo: ["a frame out", "the brood", "the wax", "an empty box, warm"], again: ["they have changed their minds", "a few of them. oh no"], slow: ["thunder in the air. they are heavy", "{who} moves like under water"], fast: ["the lime trees are open", "first sun in a week"], false: ["it was a lawn mower"], tidy: ["count the stings", "lid on. a stone on the lid"], last: ["one of them stays on my sleeve", "toast, and nobody says anything"],
   },
   {
-    titles: ["the carousel has no switch", "after the fair, {town}", "one more round, {who}"], town: ["halle", "the meadow", "vesper street", "dolna"], who: ["lena", "the clown", "the boss", "two soldiers"], beast: ["the swan", "the white horse", "the pig with the crown", "the giraffe"],
+    titles: ["the carousel has no switch", "after the fair, {town}", "one more round, {who}"], town: ["halle", "the meadow", "vesper street", "dolna"], who: ["lena", "the clown", "the boss", "an old soldier"], beast: ["the swan", "the white horse", "the pig with the crown", "the giraffe"],
     motif: ["turning", "horses", "waltz2"], lead: ["lanterns", "organ2"], voice: ["cashier", "painted"], pad: ["mirrors", "sugar"], low: ["axle", "sawdust"], drums: ["ponies", "crank"], throat: ["lion"], extra: ["hooves"],
     open: ["the fair is over. the organ has not heard", "one lamp on the roof, and {beast}"], beat: ["it turns. nobody is on it", "the crank goes round by itself"], join: ["{who} gets on, in a coat", "the painted ladies sing. they have mouths for it", "a second organ, over the field"],
     cut: ["{beast} is a beat behind", "a tooth missing in the wheel", "hold on to the pole"], rise: ["the lamps run into one line", "where is the man who stops it"], roll: ["hooves on the boards", "round round round"], hole: ["the music stops. it does not", "{beast} looks back", "at the top of the pole"],
@@ -115,15 +115,23 @@ export const THREADS = [
 
 /** The same as a programmer says it, when there is nothing else to say. */
 export const PLAIN = {
-  open: ["first commit"], beat: ["add drums, filtered"], join: ["add a second voice"], cut: ["cut the break"], rise: ["open the filter"], roll: ["roll"], hole: ["hush"], blow: ["everything on"], press: ["denser", "swap two bars", "cut the other bar", "again, harder", "move the kick"], run: ["bass in eighths"], guest: ["add noise"], high: ["tune up"], key: ["change key"], nokick: ["mute the kick"], breathe: ["take it all out"], half: ["half time"], undo: ["undo", "undo", "undo", "undo"], again: ["drums back in"], slow: ["slower"], fast: ["faster"], false: ["not yet"], tidy: ["clean up"], last: ["done"],
+  open: ["first commit", "start somewhere", "a new file"], beat: ["add drums, filtered", "drums, from next door", "a loop under it", "count it in", "two bars of somebody"], join: ["add a second voice", "one more", "a line under it", "not alone any more", "and somebody else", "fill the middle", "leave room for this one"],
+  cut: ["cut the break", "first cuts", "two bars, in pieces"], rise: ["open the filter", "a little brighter", "more of it", "let the top in", "lean on it", "get on with it"], roll: ["snare roll", "sixteenths, then worse", "the same one, faster", "shorter, shorter", "all on one piece", "closer together", "fill"],
+  hole: ["hush", "nothing for a bar", "mute everyone", "wait", "three beats off", "not a sound", "stop. count", "empty bar", "hold it", "leave this one out", "breath in", "everybody out", "cut the power", "one bar of air", "and then nothing"],
+  blow: ["everything on", "all of it", "now", "no filter", "from the top, loud", "uncomment the rest", "full", "put it all back", "this is what it was for"],
+  press: ["denser", "swap two bars", "cut the other bar", "again, harder", "move the kick", "less sense, more snare", "not the same twice", "change the ending", "one bar was too good", "push", "try it backwards", "worse. keep it", "break what worked"],
+  run: ["bass in eighths", "the bass gets legs"], guest: ["add noise", "something with teeth"], high: ["tune up", "the tune, higher"], key: ["change key", "same thing, over there"], nokick: ["mute the kick", "without the floor"],
+  breathe: ["take it all out", "only the tune", "what is left", "sit down", "so that was the tune", "quiet again", "back to one"], half: ["half time", "half as fast"], undo: ["undo", "less", "and this one", "without", "one fewer", "drop a line"],
+  again: ["drums back in", "where were we", "once more", "pick it up", "same again, not quite", "start over", "back to work", "the loop, again", "not finished", "and on", "here it comes again", "wind it up"],
+  slow: ["slower", "let it drag", "no hurry"], fast: ["faster", "a notch up", "and another", "up to speed", "quicker"], false: ["not yet", "changed my mind"], tidy: ["clean up", "put things away"], last: ["done", "leave it there"],
 };
 
 /** A thread as one song tells it: `line(what)` gives the next line for that, and `name(whom)` what somebody is called. */
 export function teller(rand, thread) {
   const own = Object.fromEntries(Object.entries(thread).filter(([k]) => !(k in PLAIN) && !NAMED.has(k)).map(([k, all]) => [k, rand.pick(all)])), filled = (text) => text.replace(/\{(\w+)\}/g, (_, k) => own[k] ?? k);
   // (Where there are more lines than will be needed some are left out, but what is left stays in its order.)
-  const left = Object.fromEntries(Object.keys(PLAIN).map((k) => [k, { all: (thread[k] ?? []).filter((_, i, all) => all.length < 3 || k === "undo" || rand.chance(0.75)), plain: [...PLAIN[k]] }])), said = new Set();
-  const line = (what) => { const { all, plain } = left[what]; while (all.length) { const x = filled(all.shift()); if (!said.has(x)) { said.add(x); return x; } } return plain.length > 1 ? plain.shift() : plain[0]; };
+  const left = Object.fromEntries(Object.keys(PLAIN).map((k) => [k, { all: (thread[k] ?? []).filter((_, i, all) => all.length < 4 || k === "undo" || rand.chance(0.8)), plain: rand.shuffle(PLAIN[k]) }])), said = new Set();
+  const line = (what) => { const { all, plain } = left[what]; while (all.length) { const x = filled(all.shift()); if (!said.has(x)) { said.add(x); return x; } } const x = plain.shift(); plain.push(x); return x; };
   return { title: filled(rand.pick(thread.titles)), line, name: (whom) => rand.pick(thread[whom]).replace(/[\d_]+$/, "") };
 }
 const NAMED = new Set(["titles", "motif", "lead", "voice", "pad", "low", "drums", "throat", "extra"]);

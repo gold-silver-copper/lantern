@@ -67,7 +67,7 @@ const KINDS = {
   },
   // The same turned over about its first note by one number.
   over(rand, bars, meter) {
-    const lengths = Array.from({ length: bars }, () => rhythm(rand, meter, rand.chance(0.5))), flat = lengths.flat(), way = contour(rand, flat.length), axis = way[0], end = rand.pick(NAMES.end), turn = rand.pick("turn", "way", "side");
+    const lengths = Array.from({ length: bars }, () => rhythm(rand, meter, rand.chance(0.5))), flat = lengths.flat(), way = contour(rand, flat.length), axis = way[0], end = rand.pick(NAMES.end), turn = rand.pick("turn", "side", "mirror");
     return {
       inputs: [[end, way.at(-1)], [turn, 1]], goes: 0, moves: null, turns: 1,
       notes: (last, side = 1) => flat.map((b, i) => [axis + ((i === flat.length - 1 ? last : way[i]) - axis) * side, b]),
