@@ -1,6 +1,7 @@
 // Trap without end. Two lines one can hum carry it: a hook, whole after two bars, and an 808 that is a tune as well. Of neither a note is drawn by itself: the rhythms are
 // written by hand, the way through the steps follows a shape, and who strikes follows who is struck: the kick stands where the 808 does. In every blow somebody shines.
 
+import { pitch, readKey } from "../../music/song.js";
 import { endless } from "./endless.js";
 import { Held, grounded, raised, seated, unfit } from "./held.js";
 import { dec, num, weighed, wrapped } from "./deal.js";
@@ -103,41 +104,58 @@ function bass(rand, [, name, notes, hits]) {
 
 // ---- The beat ----
 
-/** Hats as functions of the step and the bar: what stands in the text, and what they are asked one after another. Where they roll moves, or how fast. */
+/** Hats as functions of the step and the bar: what stands in the text, and what they are asked one after another. Where they roll, how fast, and who is left out is another thing in each song. */
 const HATS = [
-  { code: "const tick = (every = 2, rolls = 3) =>\n  (n, bar) => bar % 2 && n > 13\n    ? roll(rolls, 1) : n % every === 0 && 1", asks: ["", "2, 6", "1, 4", "2, 8"] },
-  { code: "const tick = (from = 14, rolls = 3) =>\n  (n, bar) => bar % 2 && n >= from\n    ? roll(rolls, 1) : n % 2 === 0 && 1", asks: ["", "12", "12, 6", "10, 4"] },
-  { code: "const tick = (rolls = 3) => n =>\n  n > 13 ? roll(rolls, 1) : n % 8 % 3 === 0 && 1", asks: ["", "6", "4", "8"] },
-  { code: "const tick = (rolls = 3) => (n, bar) =>\n  n === 4 * (bar % 4) + 2\n    ? roll(rolls, 1) : n % 2 === 0 && 1", asks: ["", "6", "8", "4"] },
-  { code: "const tick = (rolls = 3) => n =>\n  n === 15 ? roll(rolls, 1) : n % 4 !== 1 && 1", asks: ["", "6", "2", "8"] },
-  { code: "const tick = (every = 4, rolls = 3) =>\n  (n, bar) => bar % 2 && n === 12\n    ? roll(rolls, 1) : n % every === 0 && 1", asks: ["", "2", "2, 6", "1, 6"] },
+  { name: "turns", of: (r) => ({ code: `const tick = (every = 2, rolls = ${r.pick(3, 4)}) =>\n  (n, bar) => bar % 2 && n > ${r.pick(13, 12, 14)}\n    ? roll(rolls, 1) : n % every === 0 && 1`, asks: ["", "2, 6", "1, 4", r.pick("2, 8", "3, 6")] }) },
+  { name: "sooner", of: (r) => ({ code: `const tick = (from = ${r.pick(13, 14)}, rolls = 3) =>\n  (n, bar) => bar % 2 && n >= from\n    ? roll(rolls, 1) : n % 2 === 0 && 1`, asks: ["", String(r.pick(12, 11, 10)), "12, 6", `${r.pick(8, 10)}, 4`] }) },
+  { name: "threes", of: (r) => ({ code: `const tick = (rolls = 3) => n =>\n  n > ${r.pick(13, 14)} ? roll(rolls, 1) : n % ${r.pick("8 % 3", "16 % 3", "8 % 5", "12 % 5")} === 0 && 1`, asks: ["", "6", "4", "8"] }) },
+  { name: "wanders", of: (r) => ({ code: `const tick = (rolls = 3) => (n, bar) =>\n  n === 4 * (bar % 4) + ${r.pick(1, 2, 3)}\n    ? roll(rolls, 1) : n % ${r.pick(2, 2, 4)} === 0 && 1`, asks: ["", "6", "8", "4"] }) },
+  { name: "gap", of: (r) => ({ code: `const tick = (rolls = ${r.pick(3, 4)}) => n =>\n  n === ${r.pick(15, 11, 7)} ? roll(rolls, 1) : n % 4 !== ${r.pick(1, 3, 2)} && 1`, asks: ["", "6", "2", "8"] }) },
+  { name: "few", of: (r) => ({ code: `const tick = (every = 4, rolls = ${r.pick(3, 6)}) =>\n  (n, bar) => bar % 2 && n === ${r.pick(12, 10, 6, 7)}\n    ? roll(rolls, 1) : n % every === 0 && 1`, asks: ["", "2", "2, 4", "1, 6"] }) },
+  { name: "against", of: (r) => ({ code: `const tick = (fold = ${r.pick(3, 5)}, rolls = ${r.pick(2, 3)}) =>\n  (n, bar) => (16 * bar + n) % fold === 0\n    && (n > ${r.pick(11, 12, 13)} ? roll(rolls, 1) : 1)`, asks: ["", "2", "3, 6", r.pick("2, 4", "7, 8")] }) },
+  { name: "soft", of: (r) => ({ code: `const tick = (rolls = 3, soft = 0.3) => n =>\n  n === ${r.pick(14, 10, 6, 15)} ? roll(rolls, 1) : n % 2 ? soft : 1`, asks: ["", "6", "4, 0.6", "8, 0.1"] }) },
 ];
-const HANDS = [[5, "[8]"], [2, "[8, 28]"], [1, "[4, 12]"]];
+const HANDS = [[5, "[8]"], [2, "[8, 28]"], [1, "[4, 12]"], [1, "[8, 24, 30]"], [1, "[8, 24, 27]"]], KICKS = [[], [], [7], [11], [23], [29], [30], [7, 27], [22, 30], [3, 19]];
 /** The rows of a beat as it is now. */
 function strokes(s, hats) {
-  const { kick, hands, hat, filter, open } = s.b, rows = [];
+  const { kick, hands, hat, filter, open, perc } = s.b, rows = [];
   if (kick) rows.push(`  .kick(${Array.isArray(kick) ? `[${kick.join(", ")}]` : kick})`);
-  if (hands) rows.push(`  .clap(${hands})`, `  .snare(${hands})`);
+  if (hands) rows.push(`  .${s.palms}(${hands})`, `  .snare(${hands})`);
+  if (perc) rows.push(`  .${s.cards.kit === "tight-heavy" ? "rim" : "perc"}([${perc.join(", ")}])`);
   if (hats && hat !== null) rows.push(`  .hat(tick(${hat}))`);
   if (hats && open) rows.push("  .open([14])");
   if (filter) rows.push(`  .filter(${filter})`);
   return rows.length ? rows.join("\n") : "  .kick([])";
 }
 
+// ---- Curves ----
+
+/** A thing that goes round and round between `lo` and `hi`, in tenths: as a wave, as a saw, as a gate. */
+function wave(r, lo, hi) {
+  const k = r.int(3, 9), many = r.int(5, 24), mid = dec((lo + hi) / 2), half = dec((hi - lo) / 2), far = dec(hi - lo);
+  return r.pick(`t => ${mid === "0" ? "" : `${mid} + `}${half} * Math.sin(${many} * t)`, `t => ${dec(lo)} + ${far} * Math.abs(Math.sin(${k} * t))`, `t => ${dec(lo)} + ${far} * (${k} * t % 1)`, `t => ${r.pick(4, 6, 8, 12)} * t % 2 < 1 ? ${dec(hi)} : ${dec(lo)}`);
+}
+/** A way from one to the other: straight, late, in one step, or by stairs. */
+function goesTo(r, from, to) {
+  const by = to - from, sign = by < 0 ? "-" : "+", much = dec(Math.abs(by)), stair = dec(Math.abs(by) / 3);
+  return r.pick(`t => ${dec(from)} ${sign} ${much} * t`, `t => ${dec(from)} ${sign} ${much} * t * t`, `t => t < ${r.pick("1/4", "1/2", "3/4")} ? ${dec(from)} : ${dec(to)}`, `t => ${dec(from)} ${sign} ${stair} * Math.floor(4 * t)`);
+}
+
 // ---- Who there is ----
 
 /** Each: how he is asked for, his octave, from where to where he is good (midi), how he is meant; and how loud he stands, what else he is told, and a row behind him. */
 const LIGHT = [
-  ["bell", '"glass"', 5, 60, 98, "", { level: -6 }], ["musicbox", "", 5, 67, 101, "", { level: -5 }], ["lead", "", 4, 55, 92, "", { level: -8, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 52, 88, "", { level: -9 }], ["pluck", "", 5, 58, 98, "", { level: -6 }],
-  ["harp", "", 4, 55, 98, "", { level: 0, row: "  .bright(0.6)" }], ["kanun", "", 5, 62, 94, "", { level: 0, row: "  .bright(0.8)" }], ["koto", "", 4, 55, 88, "", { level: -2, row: "  .bright(0.5)" }], ["vibraphone", "", 5, 65, 89, "", { level: -3 }], ["piano", "", 5, 60, 98, "", { level: -3 }],
+  ["bell", '"glass"', 5, 60, 98, "", { level: -3 }], ["musicbox", "", 5, 67, 101, "", { level: -2 }], ["lead", "", 5, 60, 92, "", { level: -5, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 55, 88, "", { level: -6 }], ["pluck", "", 5, 60, 98, "", { level: -3 }],
+  ["harp", "", 5, 60, 98, "", { level: 3, row: "  .bright(0.8)" }], ["kanun", "", 5, 64, 94, "", { level: 3, row: "  .bright(0.9)" }], ["koto", "", 5, 60, 90, "", { level: 1, row: "  .bright(0.7)" }], ["harpsichord", "", 5, 57, 86, "", { level: -4 }], ["glockenspiel", "", 5, 72, 101, "", { level: -6 }], ["steelpan", "", 5, 62, 91, "", { level: -4 }], ["clavinet", "", 5, 55, 86, "", { level: -4 }],
 ].map((x) => Object.assign(x, { light: true }));
 const SHADE = [
   ["bell", '"dark"', 4, 50, 91, "", { level: -2 }], ["epiano", "", 4, 48, 90, "", { level: -2 }], ["flute", "", 4, 60, 90, "", { level: -5 }], ["marimba", "", 4, 45, 88, "", { level: -2 }], ["oud", "", 3, 43, 76, "", { level: -1, row: "  .bright(0.5)" }], ["nylon", "", 4, 45, 84, "", { level: -2 }],
   ["trombone", "", 3, 43, 74, "", { level: -3 }], ["trumpet", "", 4, 56, 84, "shines", { level: -6 }], ["violin", "", 4, 57, 90, "sings", { level: -5 }], ["kora", "", 4, 48, 88, "", { level: -2 }], ["voice", '"oo"', 4, 52, 81, "sings", { level: -6 }], ["voice", '"ah"', 4, 52, 81, "sings", { level: -7 }], ["erhu", "", 4, 62, 90, "sings", { level: -6 }],
+  ["piano", "", 4, 50, 92, "", { level: -3 }], ["vibraphone", "", 4, 53, 89, "", { level: -3 }], ["clarinet", "", 4, 52, 88, "sings", { level: -5 }], ["accordion", "", 4, 52, 88, "sings", { level: -8 }], ["shakuhachi", "", 4, 55, 84, "sings", { level: -5 }], ["sitar", "", 3, 48, 79, "", { level: -3 }],
 ];
 /** Who says the hook slowly when nobody strikes. */
-const SLOW = [["voice", '"oo"', 4, 50, 81, "aches", { level: -6 }], ["voice", '"ah"', 4, 50, 81, "aches", { level: -7 }], ["voice", '"eh"', 4, 52, 81, "sings", { level: -7 }], ["violin", "", 4, 57, 90, "aches", { level: -6 }], ["strings", '"cello"', 3, 40, 72, "aches", { level: -7 }], ["ney", "", 4, 57, 88, "sings", { level: -6 }], ["flute", "", 4, 60, 90, "aches", { level: -6 }], ["trumpet", "", 4, 56, 84, "aches", { level: -7, more: 'mute: "harmon"' }], ["horn", "", 3, 45, 74, "sings", { level: -5 }]];
-const PADS = [['haze("dark")', 1], ['haze("strings")', 1], ['haze("air")', 1], ['tonewheels({ octave: 3 })', 1], ['voice("oh", { choir: true, octave: 3 })', 1], ['strings("viola", { octave: 3 })', 1]];
+const SLOW = [["voice", '"oo"', 4, 50, 81, "aches", { level: -6 }], ["voice", '"ah"', 4, 50, 81, "aches", { level: -7 }], ["voice", '"eh"', 4, 52, 81, "sings", { level: -7 }], ["violin", "", 4, 57, 90, "aches", { level: -6 }], ["strings", '"cello"', 3, 40, 72, "aches", { level: -7 }], ["ney", "", 4, 57, 88, "sings", { level: -6 }], ["flute", "", 4, 60, 90, "aches", { level: -6 }], ["trumpet", "", 4, 56, 84, "aches", { level: -7, more: 'mute: "harmon"' }], ["horn", "", 3, 45, 74, "sings", { level: -5 }], ["clarinet", "", 4, 52, 86, "aches", { level: -5 }], ["shakuhachi", "", 4, 55, 84, "aches", { level: -5 }], ["erhu", "", 4, 62, 90, "aches", { level: -6 }]];
+const PADS = [['haze("dark")', 1], ['haze("strings")', 1], ['haze("air")', 1], ['tonewheels({ octave: 3 })', 1], ['voice("oh", { choir: true, octave: 3 })', 1], ['strings("viola", { octave: 3 })', 1], ['haze("warm")', 1], ['organ("principal", { octave: 3, level: -13 })', 1]];
 /** A tune laid over somebody: as `seated` does it, and with what he is told besides. */
 function sits(s, who, calls) {
   const x = seated(s, who, calls, s.keys), { level, more, row } = who[6];
@@ -150,152 +168,230 @@ const PACES = [142, 136, 150, 139, 146, 132, 144, 154], SLOWER = [104, 112, 98, 
 
 // ---- Forms ----
 
-/** Each is a script of its own, scene after scene; what has a `?` is left out where time is short, and `*` is pressed on until it is nearly over. */
+/** What may be there or not; some scenes of a verse; a quiet that ends with one who is nearly alone; and the way from there to the next blow. */
+const maybe = (r, p, ...x) => (r.chance(p) ? x : []), times = (many, x) => Array.from({ length: many }, () => x);
+const verse = (r, few, many) => Array.from({ length: r.int(few, many) }, () => r.pick("press", "press", "press", "press", "body", "lean"));
+const quiet = (r) => r.pick(["alone"], ["slowly"], ["alone", "slowly"], ["verse", "alone"], ["slowly", "alone"], ["floor", "alone"], ["verse", "slowly", "only"], ["floor", "slowly"], ["only"], ["verse", "only"]);
+const away = (r) => [...quiet(r), ...r.pick([], [], ["rise"], ["roll"], ["creep"], ["rise", "roll"]), "hole"];
+const over = (r) => [...r.pick([], ["undo"], ["undo", "undo"], ["undo"], ["verse"], ["undo", "floor"]), "last"];
+/** Each is a grammar of its own: what it is about happens in every song of it, and what stands between is another thing each time. */
 const FORMS = {
-  mail: "open blow press press? verse slowly only hole blow press press learn? alone slowly? rise hole blow body press press* undo last",
-  stop: "open join? rise wrong blow press lean verse? alone hole blow press body slowly rise hole blow learn? press press* undo last",
-  count: "open blow press count count low_ hole blow back press body alone count count count hole blow back press press* undo last",
-  few: "open duo press duo? alone hole duo lean slowly hole blow press press* only last",
-  once: "blow press lean press? undo alone slowly hole blow body press verse? rise hole blow learn? press press* last",
-  breath: "open blow press press? alone hole under under under under only hole blow body press press* undo last",
-  revert: "open blow press join2 press? gone gone gone gone oops revert press learn? alone slowly? rise hole blow body press* undo last",
-  slow: "open blow press lean alone join? hole blow press body slowly hole blow press press* undo last",
+  mail: (r) => ["open", ...maybe(r, 0.3, "join"), "blow", ...verse(r, 1, 3), ...away(r), "blow", ...verse(r, 1, 4), ...maybe(r, 0.5, "learn"), ...away(r), "blow", ...verse(r, 1, 5), ...over(r)],
+  stop: (r) => ["open", ...maybe(r, 0.5, "join"), ...maybe(r, 0.6, "rise"), "wrong", "blow", ...verse(r, 1, 4), ...away(r), "blow", ...maybe(r, 0.5, "learn"), ...verse(r, 1, 3), ...maybe(r, 0.5, ...away(r), "blow", ...verse(r, 1, 2)), ...over(r)],
+  count: (r) => ["open", "blow", ...verse(r, 0, 2), ...times(r.int(1, 3), "count"), ...maybe(r, 0.6, r.pick("floor", "alone")), "hole", "blow", ...maybe(r, 0.6, "back"), ...verse(r, 1, 3), "alone", ...times(r.int(1, 3), "count"), "hole", "blow", ...maybe(r, 0.4, "back"), ...verse(r, 1, 3), ...over(r)],
+  few: (r) => ["open", "duo", ...maybe(r, 0.6, "press"), ...maybe(r, 0.7, "duo"), ...maybe(r, 0.5, "press"), r.pick("alone", "only"), "hole", "duo", ...maybe(r, 0.5, "press"), ...away(r), "blow", ...verse(r, 1, 4), ...over(r)],
+  once: (r) => ["blow", ...verse(r, 1, 3), ...maybe(r, 0.4, "undo"), ...away(r), "blow", ...verse(r, 1, 4), ...away(r), "blow", ...maybe(r, 0.5, "learn"), ...verse(r, 1, 3), ...over(r)],
+  breath: (r) => ["open", ...maybe(r, 0.3, "join"), "blow", ...verse(r, 1, 3), ...quiet(r), "hole", ...times(r.int(2, 4), "under"), "only", ...maybe(r, 0.4, "slowly"), "hole", "blow", ...verse(r, 2, 5), ...over(r)],
+  revert: (r) => ["open", "blow", ...verse(r, 1, 2), ...maybe(r, 0.7, "join"), ...times(r.int(2, 4), "gone"), "oops", "revert", ...verse(r, 1, 4), ...maybe(r, 0.7, ...away(r), "blow", ...verse(r, 1, 4)), ...over(r)],
+  slow: (r) => ["open", "blow", ...verse(r, 1, 2), ...away(r), "blow", ...verse(r, 1, 2), ...away(r), "blow", ...verse(r, 1, 3), ...over(r)],
+  // A little faster after each hole, and none stays long.
+  wheel: (r) => ["open", "blow", ...verse(r, 0, 2), r.pick("alone", "only", "roll"), "hole", "blow", ...verse(r, 1, 3), ...away(r), "blow", ...verse(r, 0, 2), r.pick("alone", "only"), "hole", "blow", ...verse(r, 1, 3), "last"],
+  // The same hook in two rooms, and each has its own key.
+  rooms: (r) => ["open", "blow", ...verse(r, 1, 2), ...away(r), "there", ...verse(r, 1, 3), ...away(r), r.pick("blow", "there"), ...verse(r, 1, 2), ...away(r), r.pick("there", "blow"), ...verse(r, 1, 2), ...over(r)],
+  // One blow, and one waits for it.
+  late: (r) => ["open", ...r.shuffle(["join", "thick", "slowly", r.pick("verse", "alone")]), ...maybe(r, 0.5, "thick"), r.pick("alone", "only"), ...r.pick(["rise", "roll"], ["creep", "roll"], ["rise"]), "hole", "blow", ...verse(r, 4, 7), ...maybe(r, 0.5, "learn"), ...verse(r, 1, 3), "undo", ...over(r)],
 };
 const ENDS = ["home", "typed", "answer", "bass", "cut", "home", "next"];
+/** How long one stays, in bars: the habit of a song. And in what order its verses are full and thin. */
+const HABITS = [[4, 4, 4, 8], [2, 2, 4, 4], [8, 4, 8, 6], [2, 4, 6, 4, 8], [4, 2, 2, 4, 8], [4, 4, 2], [6, 2, 4]], FLOWS = [["up", "up", "thin"], ["up", "thin"], ["thin", "up", "up", "up"], ["up", "thin", "up"], ["up", "up", "up", "thin", "up"]];
+/** Where a verse may grow. */
+const HOT = new Set(["blow", "there", "press", "body", "lean", "learn", "revert"]);
+
+/** A script with its lengths, `[{ name, bars }]`, as long as it is meant to be: what is wanting is played in one verse or another, and what is too much is left out of them. */
+function laid(r, script, habit, want) {
+  const all = script.map((name, i) => {
+    const long = r.pick(habit), calm = r.pick(2, 4, 4), bars = { open: r.pick(2, 4, 4, 8), hole: 1, blow: Math.max(4, long), there: Math.max(4, long), duo: Math.max(4, long), revert: Math.max(4, long), slowly: r.pick(4, 4, 8, 6), alone: calm, verse: r.pick(4, 4, 2, 8), floor: calm, only: 2, rise: r.pick(2, 2, 4), roll: r.pick(1, 1, 2), creep: 2, gone: r.pick(1, 2, 2), undo: r.pick(2, 4, 4), last: r.pick(2, 4, 4), count: r.pick(2, 4, 4), under: r.pick(4, 4, 8), wrong: 2 }[name] ?? long;
+    // (Who stops a bar before the hole makes one phrase with it.)
+    return { name, bars: bars >= 4 && script[i + 1] === "hole" && r.chance(0.4) ? bars - 1 : bars };
+  });
+  const sum = () => all.reduce((n, x) => n + x.bars, 0);
+  for (let i = 0; i < 40 && sum() < want - 3; i++) {
+    const hot = all.flatMap((x, k) => (HOT.has(x.name) ? [k] : [])), at = r.pick(hot), { name, bars } = all[at];
+    if (all.length < 27 && r.chance(0.75)) all.splice(at + 1, 0, { name: "press", bars: r.pick(habit) }); else if (bars <= 4 && name !== "learn") all[at].bars = 2 * bars;
+  }
+  for (let i = 0; i < 40 && (sum() > want + 5 || all.length > 30); i++) {
+    const less = all.flatMap((x, k) => (["press", "body", "lean"].includes(x.name) ? [k] : [])), long = all.filter((x) => x.bars >= 6);
+    if (long.length && r.chance(0.5)) r.pick(long).bars = 4; else if (less.length > 2) all.splice(r.pick(less), 1); else if (long.length) long[0].bars = 4; else break;
+  }
+  return all;
+}
 
 /** A song of this genre: besides what any has, how its beat stands just now, and how it stands in a blow. */
 class Trap extends Held {
   keeps() { return { ...super.keeps(), b: { ...this.b }, blowing: { ...this.blowing }, turn: this.turn }; }
   revert(k) { super.revert(k); this.b = { ...this.b }; this.blowing = { ...this.blowing }; return this; }
   spare() { return ["yell", "pad", "slow"].map((id) => () => this.loses(id)); }
+  /** How low a step lies for the 808, in the lowest of the song's keys. */
+  deep(d) { return Math.min(...this.keys.map((key) => pitch(readKey(key), d, 1))); }
 }
 
 /** One candidate: a whole song, as long as it means to be. */
 function write(rand, cards, words) {
-  const s = new Trap(rand, cards, words), { form } = cards, [mode, ways] = cards.mode, few = form === "few";
-  s.head = { bpm: (form === "slow" ? rand.pick(SLOWER) : cards.pace) + rand.int(-3, 3), key: `${rand.pick(TONES)} ${mode}`, meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 2 / 3, 1), dec(rand.int(32, 48) / 100)] };
-  s.keys = [s.head.key]; s.way = rand.pick(ways); if (few) s.peak = [-13.5, -8.5];
+  const s = new Trap(rand, cards, words), { form } = cards, [mode, ways] = cards.mode, few = form === "few", counts = form === "count", draws = rand.fork("curves");
+  const tone = rand.int(0, 11), other = form === "rooms" ? rand.pick(3, 5, 2, 1) : counts || rand.chance(0.6) ? 0 : rand.pick(1, 2, 2, 3);
+  s.head = { bpm: (form === "slow" ? rand.pick(SLOWER) : cards.pace) + rand.int(-3, 3), key: `${TONES[tone]} ${mode}`, meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 2 / 3, 1), dec(rand.int(32, 48) / 100)] };
+  s.keys = [s.head.key, ...(other ? [`${TONES[(tone + other) % 12]} ${mode}`] : [])]; s.way = rand.pick(ways); if (few) s.peak = [-13.5, -8.5];
   for (const x of ["tick", ...WAYS_OF_808.map(([, name]) => name), "stay", "sink", "yell", "it"]) s.names.add(x);
   // ---- What it is about ----
   const h = sings(rand.fork("tune"), s.way, few);
   if (!h) return Object.assign(s, { slip: "no hook", seats: [], y: 0 });
   s.motif = h.motif; s.motif.name = s.name("motif"); if (h.fall) h.fall.name = s.name("second");
   // (A song that hangs on one number: what is sung, the roots and the second kick all go by it. It goes down three steps at most, and up two.)
-  const counts = form === "count", base = rand.int(7, 9), named = counts ? s.name("number") : null, W = (c) => (counts && !c.rest ? { wrap: "sink", of: c } : c);
+  const base = rand.int(7, 9), named = counts ? s.name("number") : null, W = (c) => (counts && !c.rest ? { wrap: "sink", of: c } : c);
   if (counts) { s.numbers = { [named]: base }; s.helpers = { ...s.helpers, sink: { code: `const sink = (line) => up(line, ${named} - ${base})`, of: (x) => x.map(([n, b]) => [n === null ? null : n + s.numbers[named] - base, b]) } }; }
   const ask = h.calls, lead = sits(s, cards.lead, ask), dark = !cards.lead.light, light = dark ? sits(s, cards.light, ask) : null, slow = sits(s, cards.slow, ask.slice(0, 2).map((c) => ({ wrap: "slow", of: c })));
   const names = { lead: s.name("lead"), light: dark ? s.name("lead") : null, slow: s.name("voice"), pad: s.name("voice"), low: s.name("low"), beat: s.name("drums"), tin: s.name("drums") };
-  const sing = (calls = lead.calls, more = []) => s.put({ id: "lead", name: names.lead, ...lead, calls: calls.map(W), tail: [...lead.tail, ...more], loud: 0.15 });
+  const sing = (calls = lead.calls, more = []) => s.put({ id: "lead", name: names.lead, ...lead, calls: calls.map(W), tail: [...lead.tail, ...more], loud: 0.15 }), half = () => lead.calls.slice(0, 2), word = () => lead.calls.slice(0, 1).concat({ rest: 4 });
   const shine = (calls = light.calls) => s.put({ id: "light", name: names.light, ...light, calls: calls.map(W), loud: 0.08 });
   const slowly = (calls = slow.calls) => s.put({ id: "slow", name: names.slow, ...slow, calls: calls.map(W), loud: 0.1 });
-  const pad = () => s.put({ id: "pad", name: names.pad, make: cards.pad[0], way: true, needs: counts ? ["sink"] : [], rows: () => (counts ? "  .play(sink(way.map(at => chord(at))))" : "  .play(way.map(at => chord(at)))"), loud: 0.1 });
+  const breathes = draws.pick("", "", `\n  .filter(${wave(draws, 0.3, 0.9)})`, `\n  .filter(${goesTo(draws, 0.3, 0.8)})`, `\n  .pan(${wave(draws, -0.6, 0.6)})`);
+  const pad = () => s.put({ id: "pad", name: names.pad, make: cards.pad[0], way: true, needs: counts ? ["sink"] : [], rows: () => (counts ? "  .play(sink(way.map(at => chord(at))))" : "  .play(way.map(at => chord(at)))") + breathes, loud: 0.1 });
+  // (How he comes in and how he goes, before anybody else is there.)
+  const comes = draws.pick([], [], [`  .filter(${goesTo(draws, 0.5, 1)})`], [`  .filter(${wave(draws, 0.4, 0.9)})`], [`  .pan(${wave(draws, -0.7, 0.7)})`]), leaves = draws.pick([], [`  .filter(${goesTo(draws, 0.9, 0.3)})`], [`  .filter(${goesTo(draws, 0.9, 0.3)})`], [`  .filter(${wave(draws, 0.3, 0.8)})`], [`  .pan(${wave(draws, -0.8, 0.8)})`]);
   // ---- The 808 ----
   const roots = counts ? grounded(s.way.map((r) => r - 3), s.keys).map((r) => r + 3) : grounded(s.way, s.keys), one = weighed(rand, WAYS_OF_808.map((x) => [x[0], x])), two = rand.pick(WAYS_OF_808.filter((x) => x !== one)), styles = [bass(rand, few ? STILL : one), bass(rand, two)];
-  const make = `sub808({ drive: ${dec(rand.int(18, 34) / 10)}, ring: ${dec(rand.int(13, 24) / 10)} })`, lows = (x) => x.get("low").calls.flatMap((c) => x.given(c)).map(([d]) => d).filter((d) => d !== null);
+  // (Who is struck often rings short; and who lies high is heard as louder than he is.)
+  const often = styles[0].hits.length > 1, make = `sub808({ ${counts || often ? `level: ${dec(-4.5 - (counts ? 0.9 : 0) - (often ? 0.4 : 0))}, ` : ""}drive: ${dec(rand.int(18, often ? 28 : 34) / 10)}, ring: ${dec((often ? rand.int(13, 18) : rand.int(16, 24)) / 10)} })`, lows = (x) => x.get("low").calls.flatMap((c) => x.given(c)).map(([d]) => d).filter((d) => d !== null);
   const goes = (style, leap) => roots.map((r) => ({ m: style, args: leap === undefined || !style.far ? [r] : [r, leap] })), low = (calls) => { s.put({ id: "low", name: names.low, octave: 1, make, place: "after", calls: calls.map(W), lows, loud: few ? 0.9 : 0.8, tail: [] }); s.turn = calls; };
-  /** The kick stands where the 808 is struck; in a song of a number the second one goes by that. */
-  const feet = (more = []) => { const own = s.turn[0].m?.hits ?? [0, 10]; if (counts) { const k = (own.find((x) => x > 4) ?? 10) - base; return `n => n === 0 || n === ${named}${k ? ` ${k < 0 ? "-" : "+"} ${Math.abs(k)}` : ""}`; } const all = [...own, ...(more.length ? [...own.map((x) => x + 16), ...more.map((x) => x + 16)] : [])]; return [...new Set(all)].sort((a, b) => a - b); };
+  const extra = few ? [] : rand.pick(KICKS);
+  /** The kick stands where the 808 is struck, and once or twice beside it; in a song of a number the second one goes by that. */
+  const feet = (more = []) => {
+    const own = s.turn[0].m?.hits ?? [0, 10];
+    if (counts) { const k = (own.find((x) => x > 4) ?? 10) - base; return `n => n === 0 || n === ${named}${k ? ` ${k < 0 ? "-" : "+"} ${Math.abs(k)}` : ""}`; }
+    const all = [...own, ...(more.length || extra.length ? [...own.map((x) => x + 16), ...more.map((x) => x + 16), ...extra] : [])];
+    return [...new Set(all)].sort((a, b) => a - b);
+  };
   // ---- The beat ----
   let blows = 0;
-  const hats = cards.hats, alone = ["dusty", "wide"].includes(cards.kit), hands = weighed(rand, HANDS);
-  s.b = { kick: null, hands: null, hat: null, filter: null, open: false }; s.turn = goes(styles[0]); s.blowing = { kick: feet(), hands, hat: hats.asks[0], filter: null, open: false };
+  const hats = cards.hats.of(rand.fork("hats")), alone = ["dusty", "wide"].includes(cards.kit), hands = weighed(rand, HANDS), clicks = () => rand.shuffle([3, 5, 6, 7, 11, 13, 15, 19, 21, 22, 23, 27, 29, 31]).slice(0, rand.int(1, 4)).sort((a, b) => a - b);
+  s.palms = cards.kit !== "tight-heavy" && rand.chance(0.25) ? "snap" : "clap";
+  s.b = { kick: null, hands: null, hat: null, filter: null, open: false, perc: null }; s.turn = goes(styles[0]); s.blowing = { kick: feet(), hands, hat: hats.asks[0], filter: null, open: false, perc: !few && rand.chance(0.35) ? clicks() : null };
   const dry = () => few && !blows, beat = (b) => {
-    s.b = { ...b, ...(dry() && { hat: null }) }; b = s.b; s.put({ id: "beat", name: names.beat, make: `drums("${cards.kit}")`, place: "after", fn: (x) => (!alone && x.b.hat !== null ? hats.code : ""), rows: (x) => strokes(x, !alone), loud: b.kick && !b.filter ? 0.8 : 0.25, tail: [] });
+    s.b = { ...b, ...(dry() && { hat: null, perc: null }) }; b = s.b; s.put({ id: "beat", name: names.beat, make: `drums("${cards.kit}")`, place: "after", fn: (x) => (!alone && x.b.hat !== null ? hats.code : ""), rows: (x) => strokes(x, !alone), loud: b.kick && !b.filter ? 0.8 : 0.25, tail: [] });
     if (alone) { if (b.hat === null) s.off("tin"); else s.put({ id: "tin", name: names.tin, make: 'drums("tight")', place: "after", fn: () => hats.code, rows: (x) => `  .hat(tick(${x.b.hat}))${x.b.open ? "\n  .open([14])" : ""}`, loud: 0.05, tail: [] }); }
   };
-  const quiet = (...but) => { for (const v of s.voices) if (!but.includes(v.id)) s.off(v.id); };
+  const hushed = (...but) => { for (const v of s.voices) if (!but.includes(v.id)) s.off(v.id); };
 
   // ---- What he can do in a blow ----
-  let hat = 0, learned = false, raisedBy = 0;
-  const used = new Set(), struck = () => { s.blowing.kick = feet(s.more ?? []); beat(s.blowing); };
+  let hat = 0, learned = false, raisedBy = 0, turns = 0, thinned = false, step = rand.int(0, 3);
+  const flow = rand.pick(FLOWS), used = new Set(), struck = () => { s.blowing.kick = feet(s.more ?? []); beat(s.blowing); }, once = (what) => !used.has(what) && used.add(what), early = () => blows < 2 && form !== "late";
   const moves = {
-    hats: () => { if (dry()) return null; hat = (hat + 1) % hats.asks.length; s.blowing.hat = hats.asks[hat]; beat(s.blowing); return "press"; },
-    faster: () => { if (dry() || used.has("faster")) return null; used.add("faster"); hat = (hat + 1) % hats.asks.length; Object.assign(s.blowing, { hat: hats.asks[hat], open: true }); beat(s.blowing); return "press"; },
-    feet: () => { if (counts || s.more) return null; s.more = [rand.pick(14, 13, 12, 14)]; struck(); return "press"; },
-    lean: () => { const style = s.turn[0].m; if (!style?.far || used.has("lean")) return null; used.add("lean"); low(goes(style, rand.pick(LEAPS.filter((x) => x !== style.inputs[1][1])))); return "lean"; },
-    other: () => { if (few || used.has("other") || blows < 2) return null; used.add("other"); low(goes(styles[1])); struck(); return "lean"; },
-    talk: () => { if (used.has("talk")) return null; used.add("talk"); const word = rand.pick("yeah", "what", "no", "ay", "go", "hey"); s.put({ id: "yell", name: "yell", make: `shout(["${word}"])`, rows: () => `  .play([[rest, ${few ? 15 : 7}], [1, 1]])`, loud: 0.05, tail: [] }); return "press"; },
-    high: () => { if (raisedBy || blows < 2) return null; raisedBy = 2; sing(lead.calls.map((c) => raised(c, 2))); return "high"; },
+    hats: () => { if (dry() || turns > 2) return null; turns++; hat = (hat + 1) % hats.asks.length; s.blowing.hat = hats.asks[hat]; beat(s.blowing); return "press"; },
+    faster: () => { if (dry() || !once("faster")) return null; hat = (hat + 1) % hats.asks.length; Object.assign(s.blowing, { hat: hats.asks[hat], open: true }); beat(s.blowing); return "press"; },
+    clicks: () => { if (dry() || s.blowing.perc && !once("clicks")) return null; s.blowing.perc = clicks(); beat(s.blowing); return "press"; },
+    feet: () => { if (counts || s.more) return null; s.more = rand.pick([14], [13], [12], [14, 15], [6], [13, 14]); struck(); return "press"; },
+    lean: () => { const style = s.turn[0].m; if (!style?.far || !once("lean")) return null; low(goes(style, rand.pick(LEAPS.filter((x) => x !== style.inputs[1][1])))); return "lean"; },
+    other: () => { if (few || early() || !once("other")) return null; low(goes(styles[1])); struck(); return "lean"; },
+    talk: () => { if (!once("talk")) return null; const says = rand.pick("yeah", "what", "no", "ay", "go", "hey"), at = few ? 15 : rand.pick(7, 7, 3, 15, 6); s.put({ id: "yell", name: "yell", make: `shout(["${says}"])`, rows: () => `  .play([[rest, ${at}], [1, 1]])`, loud: 0.05, tail: [] }); return "press"; },
+    high: () => { if (raisedBy || early()) return null; raisedBy = 2; sing(lead.calls.map((c) => raised(c, 2))); return "high"; },
+    key: () => { if (!other || form === "rooms" || early() || s.head.key !== s.keys[0]) return null; s.head.key = s.keys[1]; return "high"; },
     light: () => { if (!dark || used.has("light") || !s.playing("light")) return null; used.add("light"); shine(light.calls.map((c) => raised(c, 2))); return "light"; },
+    join: () => { if (few || early() && !used.has("join")) return null; used.add("join"); if (!s.playing("pad")) pad(); else if (!s.playing("slow")) slowly(); else return null; return "join"; },
+    leave: () => { const who = ["slow", "pad", "yell"].find((id) => s.playing(id)); if (!who) return null; s.off(who); return "undo"; },
     learn: () => {
       // (His hook where it lies for an 808: by octaves, all of it over 41 Hz and not far up.)
-      if (learned || blows < 2) return null;
+      if (learned || early()) return null;
       const style = styles[0], fit = [-7, -14, 0].find((by) => [ask[0], ask[2]].flatMap((c) => s.given(raised(c, by))).every(([d]) => d === null || (s.deep(d) >= 28 + (counts ? 5 : 0) && s.deep(d) <= 58)));
       if (fit === undefined) return null;
       learned = true; const down = (c) => (fit ? raised(c, fit) : c); low([down(ask[0]), { m: style, args: [roots[1]] }, down(ask[2]), { m: style, args: [roots[3]] }]); return "learn";
     },
-    body: () => { const now = s.motif.turned(rand); if (!now || used.has("body")) return null; used.add("body"); s.motif = now; return "body"; },
+    body: () => { const now = s.motif.turned(rand); if (!now || !once("body")) return null; s.motif = now; return "body"; },
     // (For who has hardly anything: the hook said to its half, and the rest left out.)
-    less: () => { if (!dry() || used.has("less")) return null; used.add("less"); sing(lead.calls.slice(0, 2)); return "press"; },
+    less: () => { if (!dry() || !once("less")) return null; sing(half()); return "press"; },
   };
-  s.deep = (d) => { const was = s.voices, v = { octave: 1, id: "deep", is: "on", lows: () => [d] }; s.voices = [v]; const { low: m } = s.reach(); s.voices = was; return m; };
-  const press = (wanted) => { const order = wanted ? [wanted, "hats"] : dry() ? rand.shuffle(["talk", "body", "feet", "less"]) : rand.shuffle(["hats", "hats", "faster", "feet", "lean", "other", "talk", "high", "light"]); for (const x of order) { const what = moves[x](); if (what) { s.say(what, 4); return; } } };
+  /** What is left of a blow for a moment: no feet, no mouths, no tin, or all feet. */
+  const thins = rand.shuffle([
+    () => { s.off("low", "yell"); beat({ ...s.blowing, kick: null, open: false }); s.heat = 0.6; return "verse"; },
+    () => { s.off("lead", "light", "slow"); s.heat = 0.82; return "verse"; },
+    () => { beat({ ...s.blowing, hat: null, open: false, perc: null }); s.off("light", "pad"); s.heat = 0.7; return "undo"; },
+    () => { beat({ ...s.blowing, hands: null, hat: null, perc: null, open: false }); s.off("yell", "slow"); sing(half()); s.heat = 0.55; return "undo"; },
+    () => { s.off("low", "slow", "pad"); beat({ ...s.blowing, kick: "n => n % 2 === 0", hat: null, open: false }); s.heat = 0.75; return "roll"; },
+  ]);
+  let thin = 0;
+  const whole = () => { if (!thinned) return; thinned = false; s.heat = 1; sing(raisedBy ? lead.calls.map((c) => raised(c, 2)) : lead.calls); if (dark) s.on("light"); s.on("low"); beat(s.blowing); };
+  const press = (bars, wanted) => {
+    const way = wanted || dry() ? "up" : flow[step++ % flow.length];
+    if (way === "thin" && !thinned) { const what = thins[thin++ % thins.length](); thinned = true; s.say(what, Math.min(4, bars)); return; }
+    whole(); s.heat = few && !blows ? 0.9 : Math.min(1, s.heat + 0.05);
+    const order = [...(wanted ? [wanted] : []), ...(dry() ? rand.shuffle(["talk", "body", "feet", "less"]) : rand.shuffle(["hats", "hats", "faster", "feet", "clicks", "lean", "other", "talk", "high", "key", "light", "join", "leave"]))];
+    for (const x of order) { const what = moves[x](); if (what) { s.say(what, bars); return; } }
+  };
 
   // ---- Scenes ----
-  const lasts = rand.between(122, 166), nearly = () => s.time > lasts - 22, hole = () => { s.heat = 0.4; quiet(); s.hush = rand.pick(5 / 2, 3, 7 / 2); s.say("hole", 1); };
-  const blow = (what, bars) => {
-    blows++; if (counts) s.numbers[named] = base; s.heat = blows === 1 && !few ? 0.95 : 1; raisedBy = 0; sing(); if (dark) shine(used.has("light") ? light.calls.map((c) => raised(c, 2)) : light.calls);
-    if (!s.get("low") || s.turn[0].m === undefined) low(goes(blows > 2 && used.has("other") ? styles[1] : styles[0])); else s.on("low");
-    s.blowing.kick = feet(s.more ?? []); beat(s.blowing); if (blows > 2) { if (rand.chance(0.6)) slowly(); if (rand.chance(0.5)) pad(); s.on("yell"); } s.say(what, bars, { drop: true });
+  const climbs = form === "wheel" ? rand.int(2, 5) : 0, drags = form !== "wheel" && rand.chance(0.22), pace = s.head.bpm - climbs * 2, adds = rand.chance(0.55), follows = rand.chance(0.5);
+  const hole = () => {
+    // (Nothing at all; or first one word, and then nothing.)
+    const kind = blows ? rand.pick("none", "none", "word", "shout") : "none"; s.heat = 0.4; hushed();
+    if (kind === "word") { sing(word()); s.hush = 4; s.say("hole", 2); return; }
+    if (kind === "shout") { s.put({ id: "yell", name: "yell", make: `shout(["${rand.pick("what", "no", "hey", "ay")}"])`, rows: () => "  .play([[1, 1], [rest, 7]])", loud: 0.05, tail: [] }); s.hush = 3; s.say("hole", 1); used.delete("talk"); return; }
+    s.hush = rand.pick(5 / 2, 3, 7 / 2); s.say("hole", 1);
+  };
+  const blow = (what, bars, key = 0) => {
+    blows++; turns = 0; thinned = false; raisedBy = 0; if (counts) s.numbers[named] = base; if (what !== "wrong") s.head.bpm = pace + climbs * blows; s.head.key = s.keys[key] ?? s.keys[0];
+    s.heat = blows === 1 && !few ? rand.pick(0.9, 0.95) : 1; sing(); if (dark) shine(used.has("light") ? light.calls.map((c) => raised(c, 2)) : light.calls);
+    if (key) low(goes(styles[1])); else if (!s.get("low") || s.turn[0].m === undefined || form === "rooms") low(goes(blows > 2 && used.has("other") ? styles[1] : styles[0])); else s.on("low");
+    if (s.playing("yell") && s.commits.at(-1)?.what === "hole") s.off("yell");
+    s.blowing.kick = feet(s.more ?? []); beat(s.blowing); if (blows > 2) { if (adds) slowly(); if (follows) pad(); } s.say(what, bars, { drop: true });
   };
   let good = 0, gone = 0, held = 0;
+  const grows = draws.pick("floor", "hands", "floor"), opens = [goesTo(draws, 0.2, 0.6), goesTo(draws, 0.5, 0.8)], empty = { kick: null, hands: null, hat: null, open: false, perc: null };
   const scene = {
-    open: () => { s.heat = 0.45; sing(lead.calls, ["  .filter(t => 0.5 + t / 2)"]); s.say("open", 4); },
-    join: () => { s.heat = 0.45; pad(); s.say("join", 4); },
-    join2: () => { pad(); s.say("join", 4); good = s.commits.length - 1; },
-    blow: () => { blow("blow", 4); good = s.commits.length - 1; },
+    open: (bars) => { s.heat = 0.45; sing(lead.calls, comes); s.say("open", bars); },
+    join: (bars) => { if (!blows) s.heat = 0.45; else whole(); pad(); s.say("join", bars); },
+    blow: (bars) => blow("blow", bars), there: (bars) => blow("blow", bars, 1),
     wrong: () => { blow("wrong", 1); hole(); },
-    press: () => press(), lean: () => press("lean"), learn: () => press("learn"), body: () => press("body"),
-    verse: () => { quiet("low"); s.heat = 0.5; beat({ ...s.blowing, kick: null, open: false }); pad(); s.say("verse", 4); },
-    slowly: () => { quiet(); s.heat = 0.42; slowly(); pad(); s.say("slowly", 4); },
-    alone: () => { quiet("lead"); s.heat = 0.42; sing(); s.say("alone", 4); },
-    only: () => { quiet("lead"); s.heat = 0.42; sing(lead.calls.slice(0, 2)); s.say("alone", 2); },
-    low_: () => { quiet("low"); s.heat = 0.55; s.on("lead"); s.say("alone", 2); },
-    rise: () => { quiet("lead"); s.heat = 0.42; beat({ kick: "n => n % 4 === 0", hands: null, hat: null, filter: "t => 0.2 + t / 2", open: false }); s.say("rise", 2); s.off("lead"); beat({ kick: "n => n < 8 ? n % 2 === 0 : 0.6", hands: null, hat: null, filter: "t => 0.5 + t / 3", open: false }); s.say("roll", 1); },
+    press: (bars) => press(bars), lean: (bars) => press(bars, "lean"), learn: (bars) => press(bars, "learn"), body: (bars) => press(bars, "body"),
+    verse: (bars) => { hushed("low"); s.heat = 0.5; beat({ ...s.blowing, kick: null, open: false }); pad(); s.say("verse", bars); },
+    // (Before anything has struck: the floor comes, and no foot yet.)
+    thick: (bars) => { s.heat = Math.min(0.58, s.heat + 0.05); sing(); if (s.playing("low")) beat({ ...s.blowing, kick: null, open: false }); else low(goes(styles[0])); s.say("verse", bars); },
+    slowly: (bars) => { hushed(); s.heat = 0.42; if (drags) s.head.bpm = Math.round(s.head.bpm * 0.84); slowly(); pad(); s.say("slowly", bars); },
+    alone: (bars) => { hushed("lead"); s.heat = 0.42; sing(); s.say("alone", bars); },
+    only: (bars) => { hushed("lead"); s.heat = 0.42; sing(half()); s.say("alone", bars); },
+    floor: (bars) => { hushed("low"); s.heat = 0.5; s.on("lead"); s.say("verse", bars); },
+    rise: (bars) => { hushed("lead"); s.heat = 0.42; beat({ ...empty, [grows === "floor" ? "kick" : "hands"]: "n => n % 4 === 0", filter: opens[0] }); s.say("rise", bars); },
+    roll: (bars) => { hushed(); s.heat = 0.42; beat({ ...empty, [grows === "floor" ? "kick" : "hands"]: "n => n < 8 ? n % 2 === 0 : 0.6", filter: opens[1] }); s.say("roll", bars); },
+    creep: (bars) => { hushed(); s.heat = 0.5; beat({ ...empty, hat: hats.asks[1], filter: alone ? null : opens[0] }); s.say("rise", bars); },
     hole,
-    count: () => { const to = s.numbers[named] - 1; if (to < base - 3) return; s.numbers[named] = to; s.heat = Math.max(0.42, s.heat - 0.18); if (s.heat < 0.6) { s.off("light", "yell"); if (s.playing("beat")) beat({ ...s.blowing, kick: null, open: false }); } s.say("count", 4); },
-    back: () => { if (rand.chance(0.5)) { s.numbers[named] = base + rand.pick(1, 2); s.say("count", 4); s.numbers[named] = base; s.say("again", 4); } },
-    duo: () => { const fresh = s.commits.at(-1).what === "hole"; s.heat = 0.9; sing(); low(goes(styles[0])); if (used.has("duo")) { beat(s.blowing); if (dark) shine(); } used.add("duo"); s.say("join", 4, { drop: fresh || s.commits.length === 1 }); },
-    under: () => {
-      if (!held) { const at = s.deep(1) >= 28 ? 1 : 2; quiet(); s.heat = 0.95; beat({ ...s.blowing }); const [kind, into] = rand.pick(["water", "growl"], ["deep", "tear"], ["hollow", "growl"], ["yoi", "grind"]), much = rand.pick(4, 5, 6), waves = rand.pick(7, 9, 11); s.put({ id: "it", name: "it", make: `wobble("${kind}", { into: "${into}", sub: 1, octave: ${at} })`, place: "after", octave: at, lows: () => [1], rows: () => `  .play([[1, 64]])\n  .rate(t => 1/4 + ${much} * t * Math.abs(Math.sin(${waves} * t)))\n  .open(t => 1.4 * t - 0.8)\n  .into(t => t * t)`, loud: 0.9, tail: [] }); s.say("under", 4, { drop: true }); }
-      else if (held === 1) { moves.hats(); s.say("under", 4); }
-      else if (held === 2) { sing(lead.calls.slice(0, 2)); s.say("under", 4); }
-      else { s.heat = 1; sing(); if (dark) shine(); moves.hats(); s.say("under", 4); }
-      held++; if (held === 4) s.off("it");
+    count: (bars) => { const to = s.numbers[named] - 1; if (to < base - 3) return; whole(); s.numbers[named] = to; s.heat = Math.max(0.42, s.heat - 0.18); if (s.heat < 0.6) { s.off("light", "yell"); if (s.playing("beat")) beat({ ...s.blowing, kick: null, open: false }); } s.say("count", bars); },
+    back: () => { s.numbers[named] = base + rand.pick(1, 2); s.say("count", 4); s.numbers[named] = base; s.say("again", 4); },
+    duo: (bars) => { const fresh = s.commits.at(-1).what === "hole"; s.heat = 0.9; sing(); low(goes(styles[0])); if (used.has("duo")) { beat(s.blowing); if (dark) shine(); } used.add("duo"); s.say(fresh ? "blow" : "join", bars, { drop: fresh || s.commits.length === 1 }); },
+    under: (bars) => {
+      if (!held) {
+        const at = s.deep(1) >= 28 ? 1 : 2, [kind, into] = rand.pick(["water", "growl"], ["deep", "tear"], ["hollow", "growl"], ["yoi", "grind"]), k = rand.pick(5, 7, 9);
+        const how = [draws.pick(`t => 1/4 + ${rand.int(4, 6)} * t * Math.abs(Math.sin(${k} * t))`, `t => 1/2 + ${rand.int(3, 6)} * (${k} * t % 1)`, "t => 2 ** Math.floor(4 * t) / 2"), draws.pick("t => 1.2 * t - 0.3", `t => 0.2 + 0.6 * Math.sin(${draws.int(4, 20)} * t)`, "t => t < 1/2 ? -0.1 : 0.8"), draws.pick("t => t * t", `t => Math.abs(Math.sin(${k} * t))`, "t => t < 1/2 ? 0.2 : 1")];
+        hushed(); s.heat = 1; beat({ ...s.blowing }); s.put({ id: "it", name: "it", make: `wobble("${kind}", { into: "${into}", sub: 1, octave: ${at}, level: -3.5 })`, place: "after", octave: at, lows: () => [1], rows: () => `  .play([[1, 64]])\n  .rate(${how[0]})\n  .open(${how[1]})\n  .into(${how[2]})`, loud: 0.9, tail: [] });
+      } else if (held === 1) sing(half()); else if (held === 2) { sing(); if (dark) shine(); } else moves.hats();
+      s.say("under", bars, { drop: !held }); held++;
     },
-    gone: () => {
+    gone: (bars) => {
       // (Somebody cleans up, and it gets poorer each time.)
-      const steps = [() => { sing(ask.map(() => ask[0]).map((c) => (lead.calls[0].wrap ? raised(c, lead.calls[0].args[0]) : c))); s.off("light"); }, () => { low(goes(styles[0]).map((c) => ({ ...c, args: [roots[0]] }))); s.off("pad"); }, () => beat({ kick: [0], hands: s.blowing.hands, hat: null, filter: null, open: false }), () => { s.off("low"); sing(lead.calls.slice(0, 1).concat({ rest: 4 })); }];
-      s.heat = [0.85, 0.75, 0.6, 0.5][gone]; steps[gone++](); s.say("undo", 2);
+      const steps = [() => { sing(ask.map(() => (lead.calls[0].wrap ? raised(ask[0], lead.calls[0].args[0]) : ask[0]))); s.off("light"); }, () => { low(goes(styles[0]).map((c) => ({ ...c, args: [roots[0]] }))); s.off("pad"); }, () => beat({ ...empty, kick: [0], hands: s.blowing.hands, filter: null }), () => { s.off("low", "light", "pad"); beat({ ...empty, hands: s.blowing.hands, filter: null }); sing(word()); }];
+      if (!gone) { whole(); good = s.commits.length - 1; }
+      const many = plan.filter((x) => x.name === "gone").length, last = gone === many - 1; s.heat = last ? 0.5 : 0.85 - 0.1 * gone; steps[last ? 3 : gone](); gone++; s.say("undo", bars);
     },
-    oops: () => { quiet(); s.heat = 0.4; s.hush = 3; s.say("oops", 1); },
-    revert: () => { s.revert(good); s.heat = 1; s.say("revert", 4, { drop: true }); },
-    undo: () => { for (const [i, id] of ["yell", "slow", "pad", "light", "low"].filter((x) => s.playing(x)).slice(-2).entries()) { s.off(id); s.heat = [0.6, 0.5][i]; if (id === "low") beat({ ...s.blowing, kick: null, open: false }); s.say("undo", 4); } },
-    last: () => {
+    oops: () => { hushed(); s.heat = 0.4; s.hush = 3; s.say("oops", 1); },
+    revert: (bars) => { s.revert(good); thinned = false; s.heat = 1; s.say("revert", bars, { drop: true }); },
+    undo: (bars) => { const id = ["low", "light", "pad", "slow", "yell"].findLast((x) => s.playing(x)); if (!id) return; s.off(id); s.heat = Math.max(0.5, Math.min(0.8, s.heat) - 0.15); if (id === "low" || s.heat < 0.56) beat({ ...s.blowing, kick: null, open: false }); s.say("undo", bars); },
+    last: (bars) => {
       const { ends } = cards;
-      quiet("lead"); s.heat = 0.4;
+      hushed("lead"); s.heat = 0.4; s.head.key = s.keys[0];
       if (ends === "typed") { sing(); s.say("alone", 2); s.typing("lead", 2); }
-      else if (ends === "answer") { sing(lead.calls.slice(0, 2)); s.say("alone", 2); s.off("lead"); slowly(slow.calls.slice(0, 1)); s.say("last", 2); }
-      else if (ends === "bass") { s.off("lead"); low(goes(styles[0])); s.get("low").tail = ["  .filter(t => 0.7 - 0.5 * t)"]; s.say("last", 4); }
-      else if (ends === "cut") { s.heat = 1; s.on("low"); beat(s.blowing); sing(); s.hush = 3; s.say("again", 1); quiet("lead"); s.heat = 0.4; sing(lead.calls.slice(0, 1).concat({ rest: 4 })); s.say("last", 2); }
-      else if (ends === "next") { sing(lead.calls.slice(0, 1).concat({ rest: 4 })); s.say("last", 4); }
-      else { sing(lead.calls, ["  .filter(t => 0.9 - 0.55 * t)"]); s.say("last", 4); }
+      else if (ends === "answer") { sing(half()); s.say("alone", 2); s.off("lead"); slowly(slow.calls.slice(0, 1)); s.say("last", 2); }
+      else if (ends === "bass") { s.off("lead"); low(goes(styles[0])); s.get("low").tail = leaves.length && leaves[0].includes("filter") ? leaves : []; s.say("last", bars); }
+      else if (ends === "cut") { s.heat = 1; s.on("low"); beat(s.blowing); sing(); s.hush = 3; s.say("again", 1); hushed("lead"); s.heat = 0.4; sing(word()); s.say("last", 2); }
+      else if (ends === "next") { sing(word()); s.say("last", bars); }
+      else { sing(lead.calls, leaves); s.say("last", 4); }
     },
   };
-  const script = FORMS[form].split(" "), must = script.filter((x) => !/[?*]$/.test(x)).length;
-  for (const [i, said] of script.entries()) {
-    const name = said.replace(/[?*]$/, ""), before = script.slice(0, i).includes(name);
-    if (said.endsWith("*")) { for (let k = 0; k < 7 && !nearly() && s.commits.length < 30; k++) press(k === 1 && !learned ? "learn" : undefined); continue; }
-    // (What may be left out is, where the time that is gone is more than its share.)
-    if (said.endsWith("?") && (s.time / lasts > (i / script.length) * 1.05 || must + s.commits.length - i > 31)) continue;
-    if (name in scene) scene[name](before);
-  }
+  const plan = laid(rand.fork("form"), FORMS[form](rand.fork("script")), form === "wheel" ? [2, 2, 4] : form === "slow" ? [4, 4, 8] : rand.pick(HABITS), (rand.between(118, 168) * s.head.bpm) / 240);
+  s.head.bpm = pace;
+  for (const { name, bars } of plan) { if (!["hole", "last"].includes(name)) s.head.bpm = pace + climbs * blows; scene[name](bars); }
   s.stays(["open", "alone", "verse", "slowly", "last"], 112);
   return Object.assign(s, { seats: [lead, slow, ...(light ? [light] : [])], y: h.y });
 }
 
 /** How good it is, as far as that can be told by who has not heard it. */
-const judge = (s) => (s.seats.length ? unfit(s, { seats: s.seats, commits: [15, 34], seconds: [105, 205], over: s.cards.form === "few" ? 3 : 4.5, aside: ["hole", "wrong", "oops"] }) : { y: null, why: s.slip, soft: false }) ?? { y: 0.75 * s.y + 0.15 * (1 - Math.abs(s.time - 145) / 120) + 0.1 * Math.min(1, new Set(s.commits.map((c) => c.what)).size / 12), why: "", soft: false };
+const judge = (s) => (s.seats.length ? unfit(s, { seats: s.seats, commits: [15, 34], seconds: [105, 205], over: s.cards.form === "few" ? 3 : 4.5, aside: ["hole", "wrong", "oops"] }) : { y: null, why: s.slip, soft: false }) ?? { y: 0.85 * s.y + 0.15 * Math.min(1, new Set(s.commits.map((c) => c.what)).size / 10), why: "", soft: false };
 
 export default endless({
   genre: "trap", plain: PLAIN_HERE, named: NAMED_HERE, write, judge,
