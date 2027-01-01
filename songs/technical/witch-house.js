@@ -44,7 +44,7 @@ const mum = singer("alto", { octave: 4 })
   .play([[1, 6], [5, 2, slide], [6, 4], [1, 4]])${heat === 1 ? "" : "\n  .level(-11)"}`);
   if (wall) code.push(`const rain = supersaw({ open: 6700 })
   .play([1, 3, 6, 4].map(n => chord(n)))
-  ${wall === "rise" ? ".filter(t => 0.2 + 0.75 * t).level(-12)" : ".level(-7)"}`);
+  ${wall === "rise" ? ".filter(t => 0.2 + 0.75 * t).level(-12)" : drop ? ".level(-4)" : ".level(-7)"}`);
   if (beat) code.push(`const heart = drums("machine")
   .kick([${beat === "late" ? "0, 7, 12, 16, 22, 29" : "0, 6, 16, 19, 28"}]).snare([8])
   .hat(n => ${beat === "late" ? "n > 13 ? roll(4) : n % 2" : "n % 4 === 2"})${heat === 1 ? ".level(-0.5)" : ".level(-11)"}`);
@@ -78,7 +78,7 @@ const commits = [
 ];
 export default {
   title, code: commits[0].text, commits, look: "witch house",
-  master: { loud: 2.3, top: 0 },
+  master: { loud: 3.6, top: 0 },
   house: {
     drums: { press: 0.2, room: -16 },
     sub808: { level: -4, duck: 0.8 },
