@@ -96,6 +96,8 @@ export class Held {
     if (quiet.length) group.push(quiet.join("\n"));
     return group.join("\n\n");
   }
+  /** Whether so many rows more would still fit, once those who are silent have gone. */
+  room(rows) { const was = this.voices.map((v) => v.is); for (const v of this.voices) if (v.is === "off" && !this.needs(v)) v.is = "gone"; const { length } = this.render().split("\n"); this.voices.forEach((v, i) => { v.is = was[i]; }); return length + rows <= ROWS; }
   /** What is there now goes down as a commit, for so many bars. `what` is what happened, a key of the lines in stories.js: what is said of it is found when the song is done. */
   say(what, bars, { drop = false } = {}) {
     let text = this.render();

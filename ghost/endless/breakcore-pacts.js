@@ -5,9 +5,15 @@
 // It is written for `her` (the name of who leads), a tape of two bars with `many` eighths each, and `snare`, the first eighth on which one lies.
 
 /** So many times as often as she has leapt far; a piece that is left alone is the one that belongs there. */
+import { STEAL } from "./breakcore-steal.js";
+
 const own = (many) => `i + ${many}*(now.bar % 2)`;
 
+/** A piece that is hurt: now the snare, now another, and every other one from behind. (The one of a bar is never hurt: it is where the foot is.) */
+const torn = (snare) => `slice(i & 2 ? ${snare} : i,\n      { times: 2 + i%3, back: i%2 > 0 })`;
+
 export const PACTS = {
+  ...STEAL,
   // A wrong bit stays: where she leaps an eighth is hurt, and only another leap mends it.
   scar: {
     letter: ["leap", "bruise", "jolt"], values: [3, 2, 4],
@@ -17,24 +23,22 @@ export const PACTS = {
     w ^= 1 << (3*n + now.bar + ${7 * many}) % ${many}
   was = n
   yield show(w.toString(2).padStart(${many}, 0),
-    w >> ${many - 1} - i & 1 ? slice(${snare}, { times: 2 + i%3 })
+    i && w >> ${many - 1} - i & 1 ? ${torn(snare)}
       : ${own(many)})
 } }`,
   },
-  // Out of order: she throws two pieces about in every bar, and he puts some back.
+  // Out of order: he puts pieces back where they belong, and for each that he has put back she throws two about.
   order: {
-    letter: ["mends", "tidies", "sorts"], values: [1, 2, 0],
-    code: ({ her, many, letter, cuts, row }) => `function* ${cuts}(
-  row = [${row.join(", ")}]) { for (;;) {
+    letter: ["mends", "tidies", "sorts"], values: [1, 2, 3],
+    code: ({ her, many, letter, cuts, row }) => `function* ${cuts}(row = [..."${row.join("")}"]) { for (;;) {
   const swap = k => row.splice(k, 2, row[k+1], row[k])
-  for (const [i, x] of row.entries())
-    yield show(row.join(" "), x === i
-      ? ${own(many)}
-      : slice(x, { times: 1 + i%2 }))
-  swap(((${her}.at() ?? 3) + now.bar + ${7 * (many - 1)}) % ${many - 1})
-  for (let k = 0; k < ${letter}; k++) {
+  for (const [i, x] of row.entries()) yield show(
+    row.join(""), +x === i ? ${own(many)}
+      : slice(+x, { times: 1 + i%2 }))
+  for (let k = ${letter}; k--;) {
     const i = row.findIndex((x, i) => x > row[i + 1])
     if (i >= 0) swap(i)
+    swap((${her}.at() + now.bar + k + ${7 * (many - 1)}) % ${many - 1})
   }
 } }`,
   },
@@ -57,11 +61,10 @@ export const PACTS = {
   row = row.map((x, i) => ${letter} >> 4*row.at(i - 1)
     + 2*x + row[(i + 1) % ${many}] & 1)
   for (let i = 0; i < ${many}; i++) {
-    if (${her}.speaks())
-      row[i] ^= ${her}.at() % 3 > 0
-    yield show(row.join(""), row[i]
-      ? ${own(many)}
-      : slice(${snare}, { times: 1 + i%4 }))
+    row[i] ^= ${her}.speaks() && ${her}.at()%3>0
+    yield show(row.join(""),
+      i && !row[i] ? ${torn(snare)}
+        : ${own(many)})
   }
 } }`,
   },
@@ -69,13 +72,14 @@ export const PACTS = {
 
 /** A pact as one song has it: its names, its number, and how it stands in the text. `turn()` gives the number its next value, and says whether there was one. */
 export function pact(rand, kind, { her, many, snares, name }) {
-  const own = PACTS[kind], letter = name(own.letter), cuts = name(["cuts", "blade", "spin", "hand", "splice"]), order = rand.shuffle(own.values), snare = snares[0], row = Array.from({ length: many }, (_, i) => i);
+  const own = PACTS[kind], letter = name(own.letter), cuts = name(["cuts", "blade", "spin", "hand", "knife"]), order = rand.shuffle(own.values), snare = snares[0], row = Array.from({ length: many }, (_, i) => i);
   // (Where it begins he has some bars of work before him: a few pairs in the wrong order, and the snares where they belong.)
   for (let k = rand.int(3, 6); k > 0; k--) { const i = rand.int(0, many - 2); [row[i], row[i + 1]] = [row[i + 1], row[i]]; }
+  const more = own.prep?.(rand, name) ?? {};
   let at = 0;
   return {
     kind, letter, get value() { return order[at]; },
     turn() { if (order.length < 2) return false; at = (at + 1) % order.length; return true; },
-    cut: { uses: [], lives: () => `const ${letter} = ${order[at]}\n${own.code({ her, many, snare, letter, cuts, row })}`, code: () => `${cuts}()` },
+    cut: { uses: [], lives: () => `const ${letter} = ${order[at]}\n${own.code({ her, many, snare, letter, cuts, row, ...more })}`, code: () => `${cuts}()` },
   };
 }
