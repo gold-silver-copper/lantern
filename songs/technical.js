@@ -4,7 +4,8 @@ import clocks from "./technical/clocks.js";
 import fractal from "./technical/fractal.js";
 import listen from "./technical/listen.js";
 import machines from "./technical/machines.js";
+import procession from "./technical/procession.js";
 import solve from "./technical/solve.js";
 import { genre } from "../ghost/song.js";
 
-export default genre("technical", [clocks, listen, fractal, machines, solve, bits]);
+export default genre("technical", [clocks, listen, fractal, machines, solve, bits, procession]);
