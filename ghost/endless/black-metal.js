@@ -327,7 +327,7 @@ function written_(rand, mode) {
 const TURNS = { slow: [["2/3", 3 / 2, "3/2"], ["4/5", 5 / 4, "5/4"], ["3/4", 4 / 3, "4/3"]], middle: [["4/5", 5 / 4, "5/4"], ["3/4", 4 / 3, "4/3"], ["4/3", 3 / 4, "3/4"]], quick: [["4/3", 3 / 4, "3/4"], ["3/2", 2 / 3, "2/3"], ["5/4", 4 / 5, "4/5"]] };
 /** Three branches: how many steps each stands over where it grows, and its part of the time. */
 const BRANCHES = [[0, 4, 2], [0, 2, 4], [2, 0, 4], [0, 4, 1], [4, 0, 2], [0, 2, 1], [0, 3, 4], [1, 0, 4], [0, 4, 3]], PARTS = [["1/2", "1/4", "1/4"], ["1/4", "1/2", "1/4"], ["1/4", "1/4", "1/2"], ["1/2", "1/4", "1/4"]];
-/** A row of cells: what stands in it comes of the three over it, by one number; and where the guitar strikes one is filled. */
+/** A row of cells: what stands in it comes of the three over it, by one number; and where the guitar strikes one turns over. */
 const SNOW = (kick, snare, M) => `class Snow {
   row = Array(${4 * M}).fill(0)
   fall = law => this.row = this.row.map((x, i, a) =>
@@ -336,13 +336,13 @@ const SNOW = (kick, snare, M) => `class Snow {
 function* snow(sky = new Snow()) {
   for (let n = 0;; n = (n + 1) % ${4 * M}) {
     if (!n) sky.fall(law)
-    if (left.speaks()) sky.row[n] = 1
+    if (left.speaks()) sky.row[n] ^= 1
     yield show(sky.row.join(""), [{ ${kick}: sky.row[n],
       ${snare}, crash: n % 4 === 0 }, 1/4])
   }
 }`;
-/** The laws by which snow neither melts nor lies still. */
-const LAWS = [30, 45, 73, 90, 105, 110, 150, 106];
+/** The laws by which snow neither melts nor lies still, where it falls on a tune: 16 to 32 unlike bars of 32. (On even eighths it freezes by any law.) */
+const LAWS = [30, 45, 54, 62, 73, 105, 106, 110, 150];
 
 // ---- What kinds of band there are ----
 
@@ -424,7 +424,7 @@ function written(rand, cards, words) {
   s.way = grounded(four.flatMap((r) => Array(spread).fill(r)), s.keys);
   const how = { meter: M, way: s.way, pair: cards.pair, keys: s.keys, mode };
   // ---- What it is about ----
-  const kind = raw ? "tune" : sunk ? "hour" : vast ? "step" : cards.kind === "step" && !["dance", "cold"].includes(cards.temper) ? "gauge" : cards.kind;
+  const kind = raw || (cards.bond === "snow" && !sunk) ? "tune" : sunk ? "hour" : vast ? "step" : cards.kind === "step" && !["dance", "cold"].includes(cards.temper) ? "gauge" : cards.kind;
   const main = { tune, hour, gauge, step }[kind](rand.fork("riff"), kind === "gauge" ? { ...how, many: 4 } : how);
   if (!main) return Object.assign(s, { none: "no tune" });
   s.motif = main; main.name = s.name("motif");
@@ -472,7 +472,7 @@ function written(rand, cards, words) {
   /** What one feels of it, under all that is loud. */
   const setFloor = (calls) => s.put({ id: "floor", name: s.get("floor")?.name ?? s.name("low"), make: calls ? "sub808()" : "sub808().play(ground())", calls: calls ?? undefined, loud: 0.25, needs: calls ? undefined : ["ground"], way: !calls, rows: () => "", tail: [] });
   const laws = rand.fork("snow").shuffle(LAWS), snows = rand.fork("flake").pick([["kick", "snare: n % 2 === 1"], ["kick", `snare: n % 8 === ${M === 4 ? 4 : 0}`], ["snare", "kick: n % 2 === 0"]]).flat();
-  s.helpers.snow = { code: SNOW(snows[0], snows[1], M), of: (x) => x };
+  s.cells = snows[0]; s.helpers.snow = { code: SNOW(snows[0], snows[1], M), of: (x) => x };
   const plays = drummer(rand.fork("drummer"), M), crawls = new Set(plays.slow);
   // (One who drums what he hears: a foot for every note of the first guitar, or hands that fill what it leaves.)
   if (cards.bond === "follow") { plays.middle = [["() => left.speaks()", rand.pick(HANDS[M]), 0.42], ["() => left.speaks()", "n => n % 4 === 2", 0.45], ...plays.middle.slice(0, 1)]; plays.fast = [["() => left.speaks()", ODD, 0.56], [ODD, "n => n % 2 === 0 && !left.speaks()", 0.5], ...plays.fast.slice(0, 2)]; }
@@ -625,7 +625,8 @@ function written(rand, cards, words) {
     };
     /** Who keeps to the riff with his feet, and to the beat with his hands. */
     const feet = (top, hands, soft_ = false) => plain_("beat", s.get("beat")?.name ?? s.name("drums"), `drums("${cards.kit}")`, [`  .kick(${name}(1))`, `  .snare(${hands})`, `  ${top}`, ...(soft_ ? ["  .room(-40).level(-9)"] : [])].join("\n"), { needs: ["riff"], place: "after", loud: soft_ ? 0.08 : 0.6 });
-    const hands = () => (pace > 150 || rand.chance(0.3) ? rand.pick(ODD, ODD, EVEN) : rand.pick(HANDS[M])), calm = () => rand.pick(HANDS[M]), crash = () => `.crash(${hard})`;
+    // (His feet go with the riff and seldom with the beat: so mostly the hands do.)
+    const hands = () => (pace > 150 || rand.chance(0.3) ? rand.pick(EVEN, EVEN, EVEN, ODD) : rand.pick(HANDS[M])), calm = () => rand.pick(HANDS[M]), crash = () => `.crash(${hard})`;
     let many = 1; const loudly = (top = crash(), by = hands()) => { all(many); feet(top, by); };
     Object.assign(scenes, {
       kVerse: (b) => { s.heat = 0.64; all(s.commits.length ? 1 : 0, { level: -9, feel: false }); feet(`.ride(${easy})`, calm(), true); s.say(s.commits.length ? "riff" : "open", b); },
@@ -671,7 +672,7 @@ function written(rand, cards, words) {
       plain_("wall", "wall", `guitar("${kind}", { octave: 2 })`, `  .play(wood(deep - 2)).pick()${more}`, { needs: ["frost"], loud: 0.42, dim });
       plain_("low", s.get("low")?.name ?? s.name("low"), `bass({ octave: 1${raw ? ", grit: 0.9" : ""} })`, `  .play(wood(deep - 1).map(root))${more}`, { needs: ["frost", "root"], loud: 0.3, dim });
       if (feel) plain_("floor", s.get("floor")?.name ?? s.name("low"), "sub808()", "  .play(wood(deep - 1).map(root))", { needs: ["frost", "root"], loud: 0.25 });
-      plain_("beat", s.get("beat")?.name ?? s.name("drums"), `drums("${cards.kit}")`, [`  .kick(${melts("wood(deep)", melt)})`, `  .snare(${by_ ?? (pace > 130 ? rand.pick(ODD, ODD, EVEN) : rand.pick(HANDS[M]))})`, `  ${top ?? `.crash(${hard})`}`, ...(level === null ? [] : ["  .room(-40).level(-9)"])].join("\n"), { needs: need, place: "after", loud: level === null ? 0.6 : 0.08 });
+      plain_("beat", s.get("beat")?.name ?? s.name("drums"), `drums("${cards.kit}")`, [`  .kick(${melts("wood(deep)", melt)})`, `  .snare(${by_ ?? (pace > 130 ? rand.pick(EVEN, EVEN, EVEN, ODD) : rand.pick(HANDS[M]))})`, `  ${top ?? `.crash(${hard})`}`, ...(level === null ? [] : ["  .room(-40).level(-9)"])].join("\n"), { needs: need, place: "after", loud: level === null ? 0.6 : 0.08 });
     };
     Object.assign(scenes, {
       fNone: (b) => { soft(); still_(0, false); s.say(s.commits.length ? "cold" : "open", b); },
@@ -743,6 +744,7 @@ function written(rand, cards, words) {
 
 /** Whether what should happen between them does: what is wrong, or nothing. It is played out silently, and counted. */
 function alive(s) {
+  const snowy = (is) => ((s.cells === "kick" ? is?.kick : is?.snare) ? "on" : "no");
   const all = s.commits.filter((c) => !c.unfinished), M = s.head.meter, past = lived(all), no = (why) => why;
   let bar = 0;
   const places = all.map((c) => { const from = bar; bar += c.bars; return { ...c, from, to: bar, meter: M }; }), of = (name, c) => within(past[name] ?? [], c), feet = (name, c) => new Set(of(name, c).map((e) => e.from.toFixed(3)));
@@ -758,6 +760,10 @@ function alive(s) {
     const own = places.filter((c) => of("right", c).length);
     if (own.length < 3) return no("nobody listens");
     return new Set(own.flatMap((c) => barred(past.right, c))).size < 6 || still(past.right, { from: own[0].from, to: own.at(-1).to, meter: M }) < own[0].from + 8 ? no("he has nothing to learn") : null;
+  }
+  if (s.bond === "snow") {
+    const name = s.get("beat")?.name, own = places.filter((c) => of(name, c).length), fell = own.flatMap((c) => barred((past[name] ?? []).map((e) => ({ ...e, is: { [snowy(e.is)]: true } })), c)), much = fell.reduce((n, x) => n + x.split("on").length - 1, 0) / (fell.length || 1);
+    return new Set(fell).size < 6 ? "snow that lies still" : much < 2.5 || much > 3.4 * M ? "too little snow, or too much" : null;
   }
   if (s.bond === "recall" || s.bond === "deaf") { const name = s.get(s.bond === "deaf" ? "deaf" : "answer")?.name, notes = places.reduce((n, c) => n + of(name, c).length, 0); return notes < 12 ? no("nobody answers") : null; }
   return null;
