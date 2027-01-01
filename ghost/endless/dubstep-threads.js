@@ -212,7 +212,7 @@ export const THREADS = [
     turn: ["try the next lot", "turn it round", "bid against myself", "in dollars now", "check the underside", "raise the other hand", "switch currencies", "change hats", "bid with my left"],
     last: ["the lot was the hammer", "we stood all night", "she bought the street"],
   }),
-  thread(["throw", "clay", "thumb", "pedal", "glaze", "wheel"], {
+  thread(["spin", "clay", "thumb", "pedal", "glaze", "wheel"], {
     titles: ["a pot for two", "evening class", "the potter's thumb"],
     open: ["a lump of river clay", "an apron too big", "one print in the bowl"],
     join: ["two hands meet", "the teacher leans over", "a second thumb", "our thumbs touch", "another pupil", "a third mark"],

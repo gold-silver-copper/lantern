@@ -54,6 +54,22 @@ function hook(kind) {
   };
 }
 
+// Draw a gesture from 0 to 1. A jaw keeps its own way of opening across all its replies.
+function gesture(rand, kind) {
+  const teeth = rand.int(2, 7), speed = rand.int(5, 24), at = rand.pick(0.2, 0.4, 0.6, 0.8);
+  return {
+    lungs: `Math.sin(${speed} * t) ** 2`,
+    ratchet: rand.pick(`(${teeth} * t) % 1`, `1 - (${teeth} * t) % 1`),
+    valley: `Math.abs(t - ${at})`,
+    chase: `Math.cos(${speed} * t * t) ** 2`,
+    stair: `Math.floor(t * ${teeth}) / ${teeth}`,
+    brake: `1 / (1 + ${speed} * t)`,
+    tide: `Math.sin(${speed} * t) ** 2 * t`,
+    fold: `Math.abs(1 - 2 * (t * ${teeth} % 1))`,
+    pendulum: `Math.cos(${speed} * Math.sqrt(t)) ** 4`,
+  }[kind];
+}
+
 // Every rate curve visits a crawl and a rush. These are different motions, not different speeds of one oscillator.
 function breath(rand, kind, beats) {
   const k = rand.int(2, 5), fast = rand.pick(4, 6, 8), slow = rand.pick("1/16", "1/8", "1/4"), triangle = "1 - Math.abs(2 * t - 1)";
@@ -62,17 +78,18 @@ function breath(rand, kind, beats) {
     chase: `Math.abs(Math.sin(${k * 4} * t * t))`, stair: `Math.floor(${k} * t) / ${k}`, brake: `1 / (1 + ${rand.pick(31, 63, 95)} * t)`,
     tide: `Math.abs(Math.cos(${k} * t) * Math.sin(13 * t))`, fold: `(${triangle}) ** 3`, pendulum: `Math.cos(${k * 2} * Math.sqrt(t)) ** 4`,
   }[kind];
-  const teeth = rand.pick(`t => 2 * t`, `t => 2 - 2 * t`, `t => 1 - Math.cos(${k * 2} * t)`, `t => 2 * pulse(1 - t)`, `t => t < 0.5 ? 4 * t : 4 - 4 * t`, `t => 2 * ((${k} * t) % 1)`);
-  const depth = rand.pick(`t => 0.6 - pulse(t)`, `t => 0.8 * t * t`, `t => 0.6 * Math.sin(${k * 3} * t)`, `t => 0.8 * pulse(t) - 0.2`, `t => 0.7 - ${rand.pick(1, 1.2)} * t`);
+  const teeth = rand.chance(0.3) ? "2 * pulse(1 - t)" : `2 * (${gesture(rand, kind)})`;
+  const depth = rand.pick("0.6 - pulse(t)", "pulse(t) - 0.25", gesture(rand, kind));
+  const bend = [0, ...rand.shuffle([0, 0, rand.pick(2, 3, 5), rand.pick(5, 7), ...Array(rand.int(0, 5)).fill(0)]), 0];
   return {
     fn: () => `const pulse = t =>\n  ${shape}\nconst air = (fast, slow) => t =>\n  slow + (fast - slow) * pulse(t)`,
-    rows: () => `  .play([[1, ${beats}, hard]])\n  .rate(air(${fast}, ${slow}))\n  .into(${teeth})\n  .open(${depth})`,
-    tail: [`  .glide([0, 0, ${rand.pick(2, 3, 5)}, 0, 0, ${rand.pick(5, 7)}, 0])`, `  .grit(t => 0.5 + 0.45 * pulse(t))`],
+    rows: () => `  .play([[1, ${beats}, hard]])\n  .rate(air(${fast}, ${slow}))\n  .into(t => ${teeth})\n  .open(t => ${depth})`,
+    tail: [...(["valley", "stair", "brake"].includes(kind) ? [] : [`  .glide([${bend.join(", ")}])`]), `  .grit(t => ${rand.chance(0.5) ? "0.45 + 0.4" : "0.85 - 0.4"} * pulse(t))`],
   };
 }
 
 // Two halves of a sentence, of unequal lengths, pass from one throat to another. The last can cut the first short.
-function speech(rand, meter) {
+function speech(rand, meter, kind) {
   const size = rand.pick(3, 7/2, 4, 5, 11/2), length = rand.pick(7, 8, 9, meter * 2, 11), first = rand.pick(1/2, 1, 3/2), step = rand.pick(2, 3, 5), skip = rand.pick(1, 1, 2, 3);
   const shape = rand.pick("trip", "twice", "lean", "draw", "hop");
   const question = {
@@ -80,15 +97,16 @@ function speech(rand, meter) {
     lean: `[1, ${num(first)}, slide], [${step}, ${num(2 - first)}]`, draw: "[1, 2, hard, shake(1)]", hop: `[1, 1, hard], [${skip}, 1, shake(4)]`,
   }[shape];
   const fn = `const bite = (speed, end = 1) =>\n  [[1, ${num(size - 2)}, shake(speed)],\n   ${question},\n   [${step}, 1, shake(3)],\n   [end, ${num(length - size - 1)}, shake(speed)]]`;
-  const order = rand.pick([0, 1, 0, 2], [0, 2, 1, 2], [0, 1, 2, 1], [0, 2, 0, 1]), speed = rand.pick(1, 2, 3, 4), high = rand.pick(4, 6, 8), pitch = rand.pick(2, 3, 5);
+  const [one, two, three] = rand.shuffle([0, 1, 2]);
+  const order = rand.pick([one, two, one, three], [one, two, three, one], [one, two, three, two]), speed = rand.pick(1, 2, 3, 4), high = rand.pick(4, 6, 8), pitch = rand.pick(2, 3, 5);
+  const tilt = gesture(rand, kind), grain = rand.shuffle([0.35, 0.6, 0.9, 0.5, 0.8]).slice(0, rand.int(3, 5));
   return (i) => {
     const [a, b, c] = [[speed, step, 2], [high, 1, 3], [3, pitch, high], [2, skip, 6]][i % 4], [x, y, z, w] = i % 2 ? order.slice().reverse() : order;
     const split = size / length, border = dec(split / 2), back = dec((1 + split) / 2);
-    const tilt = rand.pick("t => 0.75 - t", "t => 0.5 * Math.sin(13 * t)", "t => 0.65 * t", "t => 0.65 - t * t", "t => 0.8 * Math.cos(9 * t)");
     return {
       fn: () => fn,
       rows: () => `  .play(bite(${a}, ${b}), bite(${c}))\n  .into(t => t < ${border} ? ${x} : t < 0.5 ? ${y}\n    : t < ${back} ? ${z} : ${w})`,
-      tail: [`  .open(${tilt})`, `  .grit([0.45, ${rand.pick(0.7, 0.9, 1)}, 0.6])`],
+      tail: [`  .open(t => ${tilt})`, `  .grit([${grain.join(", ")}])`],
     };
   };
 }
@@ -134,18 +152,21 @@ function write(rand, cards, words) {
     sing("lead", fit, fit.calls, [`  .echo(${rand.pick(-8, -10, -12)})`]);
   };
   const allOff = () => s.off("drums", "extra", "throat", "lead", "second");
-  const beat = feet(rand.fork("feet"), cards.pulse, meter), speak = speech(rand.fork("jaw"), meter);
+  const beat = feet(rand.fork("feet"), cards.pulse, meter), speak = speech(rand.fork("jaw"), meter, cards.motion);
+  const sweep = gesture(rand.fork("filter"), cards.motion);
+  const filter = ["stair", "brake", "valley"].includes(cards.motion) ? [] : [`  .filter(t => 0.4 + 0.6 *\n    (${sweep}))`];
   const drums = (rows, tail = [], loud = 0.45) => s.put({ id: "drums", name: name("drums"), make: `drums("${kit}")`, rows: () => rows, tail, loud });
-  const hat = (i, crack = true) => s.put({ id: "extra", name: name("extra"), make: 'drums("tight")', rows: () => beat[i % beat.length].hat, loud: 0.09, tail: crack ? ["  .clap([8]).level(-1)"] : ["  .level(-6)"] });
+  const hat = (i, crack = true) => s.put({ id: "extra", name: name("extra"), make: 'drums("tight")', rows: () => beat[i % beat.length].hat, loud: 0.09, tail: crack ? ["  .clap([8]).level(1)"] : ["  .level(-5)"] });
   const stamp = (i) => { drums(beat[i % beat.length].kick); hat(i); };
   const jaw = (what, quiet = false) => {
-    const level = { water: -1, radio: 0, horn: -1, hollow: -1 }[first], make = `wobble("${first}", { into: ["${next}", "${last}"] })`;
+    const level = { water: -1, radio: 0, horn: -1, hollow: -1, bark: -1, yoi: -1 }[first], make = `wobble("${first}", { into: ["${next}", "${last}"] })`;
     const tail = [...what.tail];
     if (quiet || level !== undefined) tail.push(`  .level(${quiet ? -9 : level})`);
     s.put({ id: "throat", name: name("throat"), make, ...what, tail, octave: 1, loud: quiet ? 0.22 : 1.1, lows: () => [1] });
   };
   const say = (act, bars) => s.say(act, bars), span = () => rand.pick(2, 4, 4, 6), full = () => rand.pick(4, 4, 6, 8);
   const starts = rand.pick(0, 1, 2, 3);
+  s.heat = 0.65;
   if (open === "slow") s.head.bpm = Math.round(bpm * 0.75);
   if (open === "stranger" || open === "duet") answer();
   if (open === "foot") drums("  .kick([0, 10])", ["  .level(-5)"], 0.2);
@@ -166,20 +187,20 @@ function write(rand, cards, words) {
   if (rand.chance(0.5)) { turn(); say("turn", span()); }
 
   function rise(kind) {
-    allOff(); s.heat = 0.43;
+    allOff(); s.heat = 0.54;
     if (kind === "voice") answer();
     else if (kind === "empty") tune(lead.calls.slice(0, 1));
-    else if (kind === "wind") tune(lead.calls, ["  .filter(t => 0.3 + t / 2)"]);
+    else if (kind === "wind") tune(lead.calls, filter);
     else {
       const hit = kind === "tap" ? "[0, 8]" : kind === "stairs" ? "(n, bar) => n % (bar ? 2 : 4) === 0" : `n => n < 12 ? !(n % 2) : roll(${rand.pick(2, 3, 4)})`;
       drums(`  .snare(${hit})`, ["  .level(-9)"], 0.13);
-      if (rand.chance(0.5)) tune(lead.calls.slice(-1), ["  .filter(t => 1 - t / 2)"]);
+      if (rand.chance(0.5)) tune(lead.calls.slice(-1), filter);
     }
     say("rise", kind === "roll" ? rand.pick(1, 2) : rand.pick(2, 3, 4));
     allOff(); s.heat = 0.32; s.hush = meter - 1; say("hole", 1);
   }
   function fall(kind) {
-    allOff(); s.heat = 0.44;
+    allOff(); s.heat = 0.79;
     if (kind === "waltz") s.head.meter = 3;
     if (kind === "slow") s.head.bpm = Math.round(bpm * 0.7);
     if (kind === "other" || kind === "echo") answer();
@@ -197,7 +218,7 @@ function write(rand, cards, words) {
   for (let k = 0; k < blows; k++) {
     rise(rises[k]);
     const taking = k === holding, i = (starts + k) % 4, firstKick = rand.int(0, 5);
-    stamp(firstKick); s.heat = 1;
+    stamp(firstKick); s.heat = k === blows - 1 ? 1 : 0.92;
     if (taking) {
       // The four commits share one throat. Change only what plays around it until the whole note has passed.
       const spans = rand.pick([4, 4, 4, 4], [4, 4, 8, 4], [5, 5, 5, 5], [4, 8, 4, 8], [4, 6, 4, 4], [7, 4, 6, 4]);
@@ -223,17 +244,17 @@ function write(rand, cards, words) {
     }
     if (k < blows - 1) fall(falls[k]);
   }
-  allOff(); s.heat = 0.48;
+  allOff(); s.heat = cards.ends === "feet" ? 0.48 : 0.78;
   if (cards.ends === "feet") stamp(0);
   else if (cards.ends === "reply") answer();
   else if (cards.ends === "cut") { jaw(speak(2), true); s.hush = meter - 1; }
   else tune();
   say("fall", cards.ends === "cut" ? 1 : span());
-  allOff(); s.heat = 0.36;
+  allOff(); s.heat = 0.72;
   if (cards.ends === "slow") s.head.bpm = Math.round(bpm * 0.63);
   if (cards.ends === "toll") tune([lead.calls[0], { rest: 3 * meter }]);
   else if (cards.ends === "wait") answer();
-  else tune(lead.calls.slice(-1), ["  .filter(t => 1 - 0.65 * t)"]);
+  else tune(lead.calls.slice(-1), filter);
   if (cards.ends === "typed") s.typing("lead", 2); else say("last", 4);
   s.stays(["join", "answer", "turn", "beat", "open", "fall", "press"], 122);
   return s;
