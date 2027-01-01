@@ -10,98 +10,72 @@ const key = "f# minor"
 const heat = 0.44
 const hall = room({ seconds: 3.2, dark: 0.5 })
 const delay = echo({ beats: 3/4, again: 0.42 })
-
-const seed = 0b1010_0000_1011_0010
-const turn = 0, flip = 0
-const mix = 0, gate = 0xffff
-const rot = n => x =>
+const seed = 0b1010_0000_1011_0010, gate = 0xffff
+const turn = 0, flip = 0, mix = 0
+const rot = (x, n) =>
   (x >>> (n & 15) | x << 16 - (n & 15)) & 0xffff
-const xor = m => x => (x ^ m) & 0xffff
-const mask = m => x => x & m
 const pipe = (...f) => x => f.reduce((v,g) => g(v), x)
-const bit = (x, n) => (x >>> 15 - (n & 15)) & 1
-const bin = x => x.toString(2).padStart(16, "0")
-const flow = b => pipe(
-  rot(b*turn), xor(flip ^ b*mix), mask(gate))(seed)
+const bit = (x, n) => x >>> 15 - (n & 15) & 1
+const bin = x => x.toString(2).padStart(16, 0)
+const flow = b => pipe(x => rot(x, b * turn),
+  x => x ^ flip ^ b * mix, x => x & gate)(seed)
 show((n, b) => [bin(flow(b)), n])
-
-const way = [1, -1, -3, -2], sub = [1, 3, 1, 2]
-const deg = [4, 5, 7, 9]
-const fold = (w, at, on = 0xff) => {
-  const o = []
-  for (let i = 0; i < 8; i++)
-    if (!i || (bit(w, i * 2) && on >> 7 - i & 1))
-      o.push([at(i), 1/2])
-    else o.at(-1)[1] += 1/2
-  return o
-}
-const read = (w, b) =>
-  fold(w, i => way[b & 3] + deg[(w >>> 13 - i) & 3])
-
+const fold = (w, at, on = 0xff, o = []) => {
+  for (let i = 0; i < 8; i++) !i || (bit(w, i * 2)
+    && on >> 7 - i & 1) ? o.push([at(i), 1/2])
+    : (o.at(-1)[1] += 1/2); return o }
+const read = (w, b) => fold(w, i =>
+  [1,-1,-3,-2][b & 3] + [4,5,7,9][w >>> 13 - i & 3])
 const keys = piano({ octave: 4 })
   .play(b => read(flow(b), b))
-const amen = drums("break")
-  .ride(n => !(n & 1))
+const amen = drums("break").ride(n => !(n & 1))
   .kick(n => bit(seed, n) * (n & 3 ? 0.75 : 1))
-  .snare(n => bit(rot(4)(seed), n) && (n & 7) === 4)
-  .ghost(n => bit(seed ^ rot(3)(seed), n) & !(~n & 3))
+  .snare(n => bit(rot(seed, 4), n) && (n & 7) === 4)
+  .ghost(n => bit(seed ^ rot(seed, 3), n) & !(~n & 3))
   .record(138)
-amen.play((i, b) => i + 8 * (b & 1))
-  .filter(0.4)
+  .play((i, b) => i + 8 * (b & 1)).filter(0.4)
 `,
   commits: [
-    { bars: 4, why: "sixteen bits, clean" },
-    { bars: 4, why: "a violin reads the same word, rotated four", change: [["heat = 0.44", "heat = 0.52"]], add: `
-const bow = violin({ octave: 4 })
-  .play(b => read(rot(4)(flow(b)), b)).means("sings")` },
-    { bars: 2, why: "mask off the low byte", change: [["heat = 0.52", "heat = 0.5"], ["gate = 0xffff", "gate = 0xff00"], [".filter(0.4)", ".filter(t => 0.35 + 0.55 * t)"], ["amen.play((i, b) => i + 8 * (b & 1))", `const cut = (w, i, b) => {
-  if (!w) return null
-  const op = bit(w, i * 2) * 2 | bit(w, i * 2 + 1)
-  const at = op > 1 ? (w >>> 8 - i ^ i) & 15
-                    : i + 8 * (b & 1)
-  return op === 3 ? slice(at, {
-    times: 4 + 4 * bit(w, i), climb: i > 5 ? 12 : 0 })
-    : op === 1 ? slice(at, { back: true }) : at
-}
-amen.play((i, b) => cut(flow(b), i, b))`]] },
-    { bars: 1, why: "all ones", change: [["flip = 0", "flip = 0xffff"], ["gate = 0xff00", "gate = 0xffff"]], add: "bow.stop()" },
-    { bars: 1, why: "zero", change: [["gate = 0xffff", "gate = 0x0000"]], add: "amen.stop()\nkeys.stop()\nhush(3)" },
-    { bars: 8, drop: true, why: "carry flag", change: [["heat = 0.5", "heat = 1"], ["turn = 0, flip = 0xffff", "turn = 1, flip = 0"], ["gate = 0x0000", "gate = 0xffff"], ["bow.stop()\namen.stop()\nkeys.stop()\nhush(3)", ""], ["\n  .filter(t => 0.35 + 0.55 * t)", ""]], add: `
+    { bars: 4, why: "he pulls the EPROM off the shelf at two a.m." },
+    { bars: 4, why: "his sister's violin is still in the next room", change: [["heat = 0.44", "heat = 0.52"], [".filter(0.4)", ".filter(0.4)\nconst bow = violin({ octave: 4 })\n  .play(b => read(rot(flow(b), 4), b)).means(\"sings\")"]] },
+    { bars: 2, why: "he tapes over the bottom eight pins", change: [["heat = 0.52", "heat = 0.42"], ["gate = 0xffff", "gate = 0xff00"], ["  .play((i, b) => i + 8 * (b & 1)).filter(0.4)", `  .play((i, b) => cut(flow(b), i, b))
+  .filter(t => 0.35 + 0.55 * t).level(-4.5)`], ["const keys =", `const cut = (w, i, b) => { const p = bit(w, i * 2),
+  q = bit(w, i * 2 + 1); return !w ? null : slice(p
+  ? (w >>> 8 - i ^ i) & 15 : i + 8 * (b & 1), {
+  back: !p && !!q, times: p & q ? 4+4*bit(w, i) : 1,
+  climb: p & q && i > 5 ? 12 : 0 }) }
+const keys =`]] },
+    { bars: 1, why: "every LED on the bench comes on at once", change: [["flip = 0", "flip = 0xffff"], ["gate = 0xff00", "gate = 0xffff"]], add: "bow.stop()" },
+    { bars: 1, why: "pull the power", change: [["gate = 0xffff", "gate = 0x0000"]], add: "amen.stop()\nkeys.stop()\nhush(3)" },
+    { bars: 8, drop: true, why: "it boots anyway", change: [["heat = 0.42", "heat = 1"], ["turn = 0, flip = 0xffff, mix = 0", "turn = 1, flip = 0, mix = 0"], ["gate = 0x0000", "gate = 0xffff"], ["\nbow.stop()\namen.stop()\nkeys.stop()\nhush(3)", ""], ["\n  .filter(t => 0.35 + 0.55 * t).level(-4.5)", ""], [".means(\"sings\")", `.means("sings")
 const low = sub808({ drive: 1.7, ring: 2.3 })
-  .play(b => fold(flow(b), i =>
-    hard(sub[b & 3] + 2 * bit(flow(b), i * 2 + 1)),
-    0x0f))
-const pulse = drums("tight")
-  .hat((n, b) => bit(flow(b) & flow(b) << 1, n)
-    ? roll(3) : !(n & 1))
-  .clap((n, b) => bit(flow(b) & rot(8)(flow(b)), n))` },
-    { bars: 4, why: "flip bit fifteen", change: [["0b1010_0000_1011_0010", "0b1010_0000_1011_0011"]] },
-    { bars: 4, why: "rotate three every bar", change: [["turn = 1", "turn = 3"]] },
-    { bars: 4, why: "xor with the bar", change: [["mix = 0", "mix = 0x1041"]] },
-    { bars: 4, why: "cello reads the complement", add: `
+  .play(b => fold(flow(b), i => hard([1, 3, 1, 2][b&3]
+    + 2 * bit(flow(b), i * 2 + 1)), 0x0f))
+const pulse = drums("tight").hat((n, b) =>
+  bit(flow(b) & flow(b) << 1, n) ? roll(3) : !(n & 1))
+  .clap((n, b) => bit(flow(b) & rot(flow(b), 8), n))`]] },
+    { bars: 4, why: "he nudges the last dip-switch with a biro", change: [["0b1010_0000_1011_0010", "0b1010_0000_1011_0011"]] },
+    { bars: 4, why: "the clock drifts three steps every bar", change: [["turn = 1", "turn = 3"]] },
+    { bars: 4, why: "he wires the bar counter into the bus", change: [["mix = 0", "mix = 0x1041"]] },
+    { bars: 4, why: "the radiator pipes answer in the rests", change: [[".clap((n, b) => bit(flow(b) & rot(flow(b), 8), n))", `.clap((n, b) => bit(flow(b) & rot(flow(b), 8), n))
 const cell = cello({ octave: 3 })
-  .play(b => read(~flow(b) & 0xffff, b))` },
-    { bars: 8, why: "half the clock, growl in the register", change: [["heat = 1", "heat = 0.65"], ["amen.play((i, b) => cut(flow(b), i, b))", "amen.play((i, b) => slice(i & 3, { slow: 2 }))"]], add: `
+  .play(b => read(~flow(b) & 0xffff, b))`]] },
+    { bars: 8, why: "he halves the crystal to see what it is doing", change: [["heat = 1", "heat = 0.65"], ["  .play((i, b) => cut(flow(b), i, b))", "  .play((i, b) => slice(i & 3, { slow: 2 }))"], [".play(b => read(~flow(b) & 0xffff, b))", `.play(b => read(~flow(b) & 0xffff, b))
 const jaw = wobble("yoi", { into: "tear", sub: 1 })
-  .play([[1, 32]])
-  .rate(t => 4 * (1 - t) + 1/4).into(t => t)
-
-low.stop()
-pulse.stop()` },
-    { bars: 8, why: "invert the melody", change: [["heat = 0.65", "heat = 0.42"], ["const keys = piano({ octave: 4 })\n  .play(b => read(flow(b), b))", "const keys = piano({ octave: 4 })\n  .play(b => read(~flow(b) & 0xffff, b))"], ["const jaw = wobble(\"yoi\", { into: \"tear\", sub: 1 })\n  .play([[1, 32]])\n  .rate(t => 4 * (1 - t) + 1/4).into(t => t)\n\n", ""]], add: "amen.stop()" },
-    { bars: 4, why: "n & bar", change: [["heat = 0.42", "heat = 0.56"], ["amen.stop()", "bow.stop()"], ["amen.play((i, b) => slice(i & 3, { slow: 2 }))", "amen.play((i, b) =>\n  cut(flow(b) & (b & 1 ? 0xf0f0 : 0x0f0f), i, b))"]] },
-    { bars: 2, why: "shift left", change: [["heat = 0.56", "heat = 0.62"], ["turn = 3", "turn = 7"], ["amen.play((i, b) =>\n  cut(flow(b) & (b & 1 ? 0xf0f0 : 0x0f0f), i, b))", "amen.play((i, b) => cut(flow(b), i, b))\n  .filter(t => 0.3 + 0.6 * t)"]], add: "cell.stop()" },
-    { bars: 1, why: "overflow", change: [["flip = 0", "flip = 0xffff"]] },
-    { bars: 1, why: "reset", change: [["gate = 0xffff", "gate = 0x0000"]], add: "amen.stop()\nkeys.stop()\nhush(3)" },
-    { bars: 8, drop: true, why: "two's complement", change: [["heat = 0.62", "heat = 1"], ["turn = 7, flip = 0xffff", "turn = 5, flip = 0"], ["mix = 0x1041, gate = 0x0000", "mix = 0x15a5, gate = 0xffff"], ["low.stop()\npulse.stop()\nbow.stop()\ncell.stop()\namen.stop()\nkeys.stop()\nhush(3)", ""], ["\n  .filter(t => 0.3 + 0.6 * t)", ""], ["const keys = piano({ octave: 4 })\n  .play(b => read(~flow(b) & 0xffff, b))", "const keys = piano({ octave: 4 })\n  .play(b => read(flow(b), b))"]], add: `
-const stomp = drums("gabber")
-  .kick((n, b) => bit(flow(b), n) && !(n & 3))` },
-    { bars: 4, why: "flip bit six", change: [["0b1010_0000_1011_0011", "0b1010_0010_1011_0011"]] },
-    { bars: 4, why: "up a tone. keep the bits", change: [["\"f# minor\"", "\"g# minor\""], ["turn = 5", "turn = 2"], ["roll(3)", "roll(4)"]] },
-    { bars: 4, why: "mask the bass out, hear the gates", change: [["heat = 1", "heat = 0.55"], ["gate = 0xffff", "gate = 0xaa55"], ["cut(flow(b), i, b))", "cut(flow(b), i, b))\n  .level(-7)"]], add: "low.stop()\nstomp.stop()\nhush(1)" },
-    { bars: 4, why: "all bits open", change: [["heat = 0.55", "heat = 1"], ["gate = 0xaa55", "gate = 0xffff"], ["flip = 0", "flip = 0x5555"], ["\n  .level(-7)", ""], ["low.stop()\nstomp.stop()\nhush(1)", ""]] },
-    { bars: 4, why: "shift right to zero", change: [["\"g# minor\"", "\"f# minor\""], ["heat = 1", "heat = 0.54"], ["flip = 0x5555", "flip = 0"], ["gate = 0xffff", "gate = 0xf000"]], add: "stomp.stop()\nlow.stop()\npulse.stop()" },
-    { bars: 4, why: "one bit left", change: [["heat = 0.54", "heat = 0.36"], ["turn = 2", "turn = 0"], ["mix = 0x15a5", "mix = 0"], ["gate = 0xf000", "gate = 0x8000"], [".play(b => read(flow(b), b))", ".play(b => read(flow(b), b))\n  .filter(t => 0.9 - 0.55 * t)"]], add: "amen.stop()\nbow.stop()\ncell.stop()" },
+  .play([[1, 32]]).rate(t => 4*(1-t)+1/4).into(t => t)
+low.stop(); pulse.stop()`]] },
+    { bars: 8, why: "now it is playing her tune upside down", change: [["heat = 0.65", "heat = 0.42"], ["const keys = piano({ octave: 4 })\n  .play(b => read(flow(b), b))", "const keys = piano({ octave: 4 })\n  .play(b => read(~flow(b) & 0xffff, b))"], ["const jaw = wobble(\"yoi\", { into: \"tear\", sub: 1 })\n  .play([[1, 32]]).rate(t => 4*(1-t)+1/4).into(t => t)\n", ""], ["low.stop(); pulse.stop()", "low.stop(); pulse.stop(); amen.stop()"]] },
+    { bars: 4, why: "his thumb slips across the address pins", change: [["heat = 0.42", "heat = 0.56"], ["low.stop(); pulse.stop(); amen.stop()", "low.stop(); pulse.stop(); bow.stop()"], ["  .play((i, b) => slice(i & 3, { slow: 2 }))", "  .play((i, b) =>\n    cut(flow(b) & (b & 1 ? 0xf0f0 : 0x0f0f), i, b))"]] },
+    { bars: 2, why: "the heatsink smells like toast", change: [["heat = 0.56", "heat = 0.48"], ["turn = 3", "turn = 7"], ["  .play((i, b) =>\n    cut(flow(b) & (b & 1 ? 0xf0f0 : 0x0f0f), i, b))", "  .play((i, b) => cut(flow(b), i, b))\n  .filter(t => 0.3 + 0.6 * t).level(-4.5)"], ["bow.stop()", "bow.stop(); cell.stop()"]] },
+    { bars: 1, why: "all sixteen lamps white hot", change: [["flip = 0", "flip = 0xffff"]] },
+    { bars: 1, why: "breaker", change: [["gate = 0xffff", "gate = 0x0000"], ["bow.stop(); cell.stop()", "bow.stop(); cell.stop()\namen.stop(); keys.stop(); hush(3)"]] },
+    { bars: 8, drop: true, why: "it remembered everything from the capacitor", change: [["heat = 0.48", "heat = 1"], ["turn = 7, flip = 0xffff, mix = 0x1041", "turn = 5, flip = 0, mix = 0x15a5"], ["gate = 0x0000", "gate = 0xffff"], ["low.stop(); pulse.stop(); bow.stop(); cell.stop()\namen.stop(); keys.stop(); hush(3)", "const stomp = drums(\"gabber\")\n  .kick((n, b) => bit(flow(b), n) && !(n & 3))"], ["\n  .filter(t => 0.3 + 0.6 * t).level(-4.5)", ""], ["const keys = piano({ octave: 4 })\n  .play(b => read(~flow(b) & 0xffff, b))", "const keys = piano({ octave: 4 })\n  .play(b => read(flow(b), b))"]] },
+    { bars: 4, why: "he flips pin six just to prove he is in charge", change: [["0b1010_0000_1011_0011", "0b1010_0010_1011_0011"]] },
+    { bars: 4, why: "he is not in charge", change: [["\"f# minor\"", "\"g# minor\""], ["turn = 5", "turn = 2"], ["roll(3)", "roll(4)"], ["  .play((i, b) => cut(flow(b), i, b))", "  .play((i, b) => cut(flow(b), i, b)).level(-3.2)"]] },
+    { bars: 4, why: "unplug the woofer. listen to the relays", change: [["heat = 1", "heat = 0.55"], ["gate = 0xffff", "gate = 0xaa55"], [".level(-3.2)", ".level(-7)"], [".kick((n, b) => bit(flow(b), n) && !(n & 3))", ".kick((n, b) => bit(flow(b), n) && !(n & 3))\nlow.stop(); stomp.stop(); hush(1)"]] },
+    { bars: 4, why: "plug it back in. it likes that", change: [["heat = 0.55", "heat = 1"], ["gate = 0xaa55", "gate = 0xffff"], ["flip = 0", "flip = 0x5555"], [".level(-7)", ".level(-3.2)"], ["\nlow.stop(); stomp.stop(); hush(1)", ""]] },
+    { bars: 4, why: "he pulls the switches down, four at a time", change: [["\"g# minor\"", "\"f# minor\""], [".level(-3.2)", ""], ["heat = 1", "heat = 0.54"], ["flip = 0x5555", "flip = 0"], ["gate = 0xffff", "gate = 0xf000"], ["const stomp = drums(\"gabber\")\n  .kick((n, b) => bit(flow(b), n) && !(n & 3))", "low.stop(); pulse.stop()"]] },
+    { bars: 4, why: "one lamp left on in the workshop", change: [["heat = 0.54", "heat = 0.36"], ["turn = 2", "turn = 0"], ["mix = 0x15a5", "mix = 0"], ["gate = 0xf000", "gate = 0x8000"], [".play(b => read(flow(b), b))", ".play(b => read(flow(b), b))\n  .filter(t => 0.9 - 0.55 * t)"], ["low.stop(); pulse.stop()", "low.stop(); pulse.stop()\namen.stop(); bow.stop(); cell.stop()"]] },
   ],
 };
 
