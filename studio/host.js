@@ -155,7 +155,7 @@ export class Host {
   /** Opens a version of a song, and gives it. `keep` has it take over at a bar of what is heard. `guest` is whose song it stands round, `{ song, want, key }`: the number it was lent by, how loud it is to be, and a name for the remix. */
   open(name, code, seed, { keep = false, bar = 0, guest = null } = {}) {
     if (this.coming) this.close(this.coming);
-    const v = { name, keep, bar, at: null, tries: 0, traces: [], score: null, plain: null, guest, watch: new Watch() };
+    const v = { name, seed, keep, bar, at: null, tries: 0, traces: [], score: null, plain: null, guest, watch: new Watch() };
     v.song = this.run(name, code, seed, (m) => this.heard(v, m), guest);
     this.coming = v;
     v.watch.begin(() => this.failed(v, "it never finished writing: is there a loop without an end?"));
@@ -220,6 +220,14 @@ export class Host {
 
   /** What the worklet says, some fifty times a second. */
   reported(m) {
+    if (m.event) {
+      const v = m.id === this.coming?.song.id ? this.coming : this.now;
+      console.info(`audio ${JSON.stringify({ ...m, seed: v?.seed, bar: v?.bar, next: this.coming?.seed })}`);
+      if (m.event === "missed" && m.id === this.coming?.song.id) {
+        this.late++; v.tries++; this.begin(v);
+      }
+      return;
+    }
     const was = this.status;
     this.status = { ...m, late: this.late };
     if (this.coming && m.id === this.coming.song.id) {

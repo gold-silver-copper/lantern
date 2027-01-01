@@ -13,7 +13,7 @@ const check = (what, holds, seen = "") => { if (!holds) failed++; console.log(`$
 const f = await firefox();
 const state = () => f.run(() => {
   const { host, at, typed } = globalThis.ghost ?? {}, by = (id) => document.getElementById(id);
-  return { ...host?.status, now: host?.now?.song.id ?? 0, score: !!at?.score, hash: location.hash, k: at?.shown, log: [...document.querySelectorAll("#log li:not([hidden])")].map((li) => li.lastChild.lastChild.textContent), slip: document.body.classList.contains("slip") ? by("git").textContent : "", why: by("why").textContent, typing: !!typed && !typed.hidden, label: by("play").textContent, cost: host?.cost };
+  return { ...host?.status, now: host?.now?.song.id ?? 0, how: at?.mine?.how, score: !!at?.score, hash: location.hash, k: at?.shown, log: [...document.querySelectorAll("#log li:not([hidden])")].map((li) => li.lastChild.lastChild.textContent), slip: document.body.classList.contains("slip") ? by("git").textContent : "", why: by("why").textContent, typing: !!typed && !typed.hidden, label: by("play").textContent, cost: host?.cost };
 });
 const until = async (test, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const s = await state(); if (test(s)) return s; } return null; };
 const press = (id) => f.run((id) => document.getElementById(id).click(), id);
@@ -244,9 +244,9 @@ try {
       const waits = await shown((s) => s.save === "waiting for stems" || /%/.test(s.save));
       check("the WAV waits for the rest of her voice", waits, waits?.save);
       const whole = await shown((s) => !s.doing, 480000);
-      await until((s) => s.blends > 0, 30000);
+      await until((s) => s.blends > 0 && s.how === "net", 45000);
       const way = await f.run(() => ({ how: ghost.at.mine.how, report: ghost.at.mine.data.report, ...ghost.host.status }));
-      check("the net has finished and stems have entered on a line", whole && way.blends > 0 && way.step < 0.35 && !way.late && !way.gaps && !way.lost, JSON.stringify(way));
+      check("the net has finished and stems have entered on a line", whole && way.how === "net" && way.blends > 0 && way.step < 0.35 && !way.late && !way.gaps && !way.lost, JSON.stringify(way));
     }
     await shown((s) => /%/.test(s.save), 30000); const done = await shown((s) => s.save === "save", 300000), saved = await f.run(() => globalThis.saved), long = await f.run(() => globalThis.ghost.at.score.frames);
     check("it is saved as a WAV, all of it, while it plays", done && saved[0] === 44 + 4 * long && /^a tune of mine \(dubstep 1\)\.wav$/.test(saved[1]) && (await state()).lost === back.lost, `${saved.join(", ")}; ${(await state()).lost - back.lost} frames lost`);
@@ -273,6 +273,7 @@ try {
   const errors = f.log.filter((l) => l.startsWith("error") && !/Content-Security|NetworkError|XMLHttpRequest/.test(l));
   check("the page has nothing to complain of", !errors.length, errors.slice(0, 3).join(" | "));
 } catch (e) { failed++; console.log(`FAILS  ${e.stack}`); console.log(f.log.slice(-5).join("\n")); }
+for (const line of f.log) if (/audio {|SCNet /.test(line)) console.log(line);
 await f.close();
 server.close();
 process.exitCode = failed ? 1 : 0;

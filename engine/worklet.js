@@ -2,14 +2,14 @@
 // workers rendered ahead, fades from one to the next, and counts what was
 // missing. What it is sent is not trusted.
 
-const FADE = 480;
+const FADE = 480, READY = sampleRate / 2;
 /** The most one stream may keep here, in frames. */
 const MOST = sampleRate * 30;
 
 class Stream {
   /** `due` is the frame of the song before it that it takes over at: none until it is said. */
   constructor(id, start, port) {
-    Object.assign(this, { id, frame: start, port, chunks: [], at: 0, have: 0, ended: false, gain: 0, bad: 0, owes: 0, due: Infinity, short: false });
+    Object.assign(this, { id, start, frame: start, port, chunks: [], at: 0, have: 0, ended: false, gain: 0, bad: 0, owes: 0, due: Infinity, short: false });
     port.onmessage = ({ data }) => {
       if (data?.end) { this.ended = true; return; }
       const { l, r } = data ?? {};
@@ -28,6 +28,7 @@ class Stream {
     this.have--; this.frame++; this.owes++;
     return true;
   }
+  get ready() { return this.have >= READY || this.ended; }
   get over() { return this.ended && !this.have; }
   close() { this.port.onmessage = null; this.port.close(); this.chunks.length = 0; this.have = 0; }
 }
@@ -43,10 +44,18 @@ class Out extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => {
       if (data.add) { this.next?.close(); this.next = new Stream(data.add, data.start, data.port); }
       // `at` is a frame of the song being heard; without one it is now.
-      else if (data.play) { if (this.next?.id === data.play) { this.next.due = data.at ?? -1; this.next.blend = data.blend; } }
+      else if (data.play && this.next?.id === data.play) {
+        this.next.due = data.at ?? -1; this.next.blend = data.blend;
+        this.tell("asked", this.next);
+      }
       else if (data.drop) { this.next?.close(); this.next = null; }
       else if (data.stop) this.turn(null);
     };
+  }
+
+  tell(event, stream) {
+    const { id, start, frame, have, due, blend } = stream;
+    this.port.postMessage({ event, id, start, frame, have, due, blend, playing: this.now?.id, at: this.now?.frame, time: currentTime });
   }
 
   turn(next) {
@@ -64,7 +73,14 @@ class Out extends AudioWorkletProcessor {
     const { s, o, last } = this;
     for (let i = 0; i < L.length; i++) {
       const due = this.next?.due ?? Infinity;
-      if (due < Infinity && (!this.now || this.now.frame >= due || this.now.over)) { this.turn(this.next); this.next = null; }
+      // The command and the chunks come over different ports, in either order.
+      if (due < Infinity && (!this.now || this.now.frame >= due || this.now.over)) {
+        if (due >= 0 && (!this.next.ready || this.now?.frame > due)) {
+          this.tell("missed", this.next); this.next.close(); this.next = null;
+        } else if (this.next.ready) {
+          this.tell("began", this.next); this.turn(this.next); this.next = null;
+        }
+      }
       let a = 0, b = 0;
       const joining = this.now?.blend && this.left === FADE, beforeL = last[0], beforeR = last[1];
       const n = this.now;
@@ -73,7 +89,7 @@ class Out extends AudioWorkletProcessor {
         n.gain = Math.min(1, n.gain + 1 / 48);
         a = last[0] = s[0] * n.gain; b = last[1] = s[1] * n.gain;
       } else if (n && !n.ended) {
-        if (!n.short) { n.short = true; this.gaps++; }
+        if (!n.short) { n.short = true; this.gaps++; this.tell("gap", n); }
         this.lost++;
         a = last[0] *= 0.99; b = last[1] *= 0.99;
       }
