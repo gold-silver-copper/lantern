@@ -30,14 +30,14 @@ function* reflect() {
   }
 }
 const sky = flute({ octave: 4 })
-  .play(breathe()).means("aches").level(-3)
+  .play(breathe()).means("aches").level(${mute === "him" ? 0 : -3})
 const him = strings("cello", { octave: 3 })
   .play(reflect()).means("sings").level(-2)`];
   if (low) rows.push(`const deep = reese({ drive: 2.2, open: 480 })
   .play([[1, 7], [5, 1], [1, 4], [3, 4]])
   .level(${heat === 1 ? -4 : -10})`);
   if (rings) rows.push(`const rings = supersaw({ open: 6200 })
-  .play([1, 3, 1, 5].map(n => chord(n))).level(-6)`);
+  .play([1, 3, 1, 5].map(n => chord(n))).level(-5)`);
   if (oar) rows.push(`const oar = drums("wide")
   .kick([${oar}]).snare([8]).level(${heat === 1 ? -1 : -8})`);
   if (rain) rows.push(`const rain = drums("tight")

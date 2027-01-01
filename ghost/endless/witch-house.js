@@ -270,24 +270,20 @@ function ropes(s, roots, left, bars) {
         row.splice(j, 2, row[j + 1], row[j]); swaps++;
       }
     }
-    return `const seed = [${seed.join(", ")}]
-const begin = ${begin * m}, seek = ${seek}
+    const order = [0, 1, 2, 3, 4, 5, 6].sort((a, b) => Math.abs(a - seek) - Math.abs(b - seek));
+    return `const seek = [${order.join(", ")}], begin = ${begin * m}
+class Ropes extends Array { wrong() {
+  return seek.find(i => this[i] > this[i+1]) ?? -1
+}}
+const seed = new Ropes(${seed.join(", ")})
 const tune = [0, ${tune.join(", ")}]
-const time = [${time.map(num).join(", ")}]
-class Ropes extends Array {
-  wrong() {
-    const far = i => Math.abs(i - seek)
-    return this.reduce((p, x, i) =>
-      x > this[i+1] && far(i) < far(p) ? i : p, -9)
-  }
-}
+let time = [${time.map(num).join(", ")}], solved = false
 function* ask() {
   let r = new Ropes(1, 2, 3, 4, 5, 6, 7, 8)
   for (let i = 0;; i = (i + 1) % 8) {
-    if (now.time === begin) {
-      r = new Ropes(...seed); i = 0
-    }
+    if (now.time === begin) { r = seed; i = 0 }
     const j = r.wrong(), tag = r.join("")
+    solved = now.time >= begin && j < 0
     const p = tag.slice(j, j+2)
     const sign = j < 0 ? tag : tag.replace(p, "[$&]")
     yield show(sign, [tune[r[i]], time[i % ${time.length}]])
@@ -398,7 +394,7 @@ function write(rand, cards, words) {
   const roots = [1, rand.pick(6, 4, 3, 1), rand.pick(1, 1, 3, 6), rand.pick(7, 5, 4, 1)];
   if (cards.mode === "phrygian" || cards.mode === "hijaz") roots[rand.pick(1, 3)] = 2;
   s.way = grounded(roots, [key]);
-  for (const word of "sink show now time tune note ask reply retry ahead wait turn ago row last quiet j age d old gift mine long wear".split(" ")) s.names.add(word);
+  for (const word of "sink show now time tune note ask reply retry ahead wait turn ago row last quiet j age d old gift mine long wear seed begin seek solved rise clock round slip turns all".split(" ")) s.names.add(word);
   const band = { lead: s.name("lead"), second: s.name("voice"), wall: s.name("pad"), low: s.name("low"), beat: s.name("drums"), hats: s.name("extra") };
   const bars = cuts(rand, cards, bpm), sorting = ["left", "right", "inside"].includes(relation);
   const clock = ["drift", "catch", "swing"].includes(relation);
@@ -444,19 +440,25 @@ function write(rand, cards, words) {
           rows: () => !first && clock ? "  .play(timed(all, clock))" : `  .play(${first ? "ask" : "reply"}())` });
       }
     }
+    // A fading tape needs a chord under it. For the ropes the wall waits in silence for the last swap itself.
+    const worn = !full && (k === 11 || k === 16) && (relation === "tape" || relation === "mirror");
+    if (sorting ? k <= 13 || full : !quiet && !naked && (wall || worn)) {
+      const kind = cards.wall, o = drop || sorting ? 4 : octave, cloth = kind === "viola" ? 'strings("viola",' : `haze("${kind}",`;
+      const make = kind === "saw" ? `supersaw({ octave: ${o}, detune: ${detune}, open: ${top} })` : `${cloth} { octave: ${o}, duck: 0.7, cut: 160, room: -11 })`;
+      const gain = kind === "saw" ? -6 : kind === "glass" || kind === "air" ? -4 : -5;
+      const rise = () => `function* rise() { for (let i = 0;;) {
+  if (!solved) i = 0
+  yield solved ? chord(way[i++ % 4], ${m}) : [rest, ${m}]
+}}`;
+      s.put({ id: "wall", name: band.wall, make, way: true, loud: full ? 0.026 : sorting ? 0 : 0.006,
+        fn: sorting ? rise : null, rows: () => sorting ? "  .play(rise())" : `  .play(way.map(n => chord(n, ${m})))`,
+        tail: full || sorting ? [`  .level(${gain + (drop ? 1.5 : 0)})`] : [weather, "  .level(-13)"] });
+    }
     if (quiet) s.hush = m - 1;
     else if (!naked) {
       if (low) {
         const part = k >= 13 && k < 18 ? deep : bass;
         s.put(full ? part : { ...part, loud: 0.008, tail: ["  .level(-11)"] });
-      }
-      // Under a turn of only remembered notes, keep a chord even if the tape has worn through.
-      if (wall || !full && (k === 11 || k === 16) && (relation === "tape" || relation === "mirror")) {
-        const kind = cards.wall, o = drop ? 4 : octave, cloth = kind === "viola" ? 'strings("viola",' : `haze("${kind}",`;
-        const make = kind === "saw" ? `supersaw({ octave: ${o}, detune: ${detune}, open: ${top} })` : `${cloth} { octave: ${o}, duck: 0.7, cut: 160, room: -11 })`;
-        const gain = kind === "saw" ? -6 : kind === "glass" || kind === "air" ? -4 : -5;
-        s.put({ id: "wall", name: band.wall, make, way: true, loud: full ? 0.026 : 0.006,
-          rows: () => `  .play(way.map(n => chord(n, ${m})))`, tail: full ? [`  .level(${gain + (drop ? 1.5 : 0)})`] : [weather, "  .level(-13)"] });
       }
       if (beat) {
         const { back, late, hit } = p, busy = k === 7 || k === 16 || stride === "march", kicks = k === lastEnd ? p.end : busy ? p.push : p.foot;
