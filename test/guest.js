@@ -47,7 +47,7 @@ for (const g of genres.split(",")) for (let seed = 1; seed <= Number(seeds); see
   const t = performance.now();
   try {
     const x = await remix(song, { parts, genre: g, seed, ready }), took = (performance.now() - t) / 1000, s = sound(x), look = looks(x), k = known(look, song_), b = pace(x), [, bpm, key, each] = /: ([\d.]+) BPM in ([^,]+), .*?, ([\d.]+) of our/.exec(x.notes);
-    console.log(`REMIX ${name} ${g} ${seed}: ${f(s.seconds, 0)} s in ${f(took, 0)}; like her ${f(k.like)} (best ${f(k.top)}); sure of its pace ${f(b.sure)} at ${f(b.bpm, 0)}; loud ${f(s.loud, 1)}, peak ${f(s.peak, 1)}, range ${f(s.range, 1)}; clicks ${s.clicks}, hole ${f(s.hole, 1)}, bad ${s.bad}; ${await phase(g, Number(each), Number(bpm), key)}\n  ${x.notes.replaceAll("\n", "\n  ")}`);
+    console.log(`REMIX ${name} ${g} ${seed}, she at ${/her speed ([\d.]+)/.exec(x.notes)?.[1]}: ${f(s.seconds, 0)} s in ${f(took, 0)}; like her ${f(k.like)} (best ${f(k.top)}); sure of its pace ${f(b.sure)} at ${f(b.bpm, 0)}; loud ${f(s.loud, 1)}, peak ${f(s.peak, 1)}, range ${f(s.range, 1)}; clicks ${s.clicks}, hole ${f(s.hole, 1)}, bad ${s.bad}; ${await phase(g, Number(each), Number(bpm), key)}\n  ${x.notes.replaceAll("\n", "\n  ")}`);
     const levels = x.program.map((c, i, all) => { const a = x.score.at[c.bar], z = x.score.at[c.bar + c.bars]; let e = 0; for (let i = a; i < z; i += 3) e += x.l[i] ** 2 + x.r[i] ** 2; return `${c.drop ? "+" : ""}${f(10 * Math.log10(e / (2 * (z - a) / 3) + 1e-9), 0)}`; }); console.log(`  levels ${levels.join(" ")}`);
     for (const [other, y] of lay) console.log(`  unlike ${other}: ${f(unlike(look, y))}`); lay.set(`${g} ${seed}`, look);
     if (s.clicks) console.log(`  clicks ${whose(x).join(" | ")}`);

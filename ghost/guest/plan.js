@@ -14,11 +14,14 @@ const LOWEST = 28;
 /**
  * All tempi of a genre at which the song is as it was sung, only faster or slower, the nearest first: `{ bpm, each, up, off }`, `off` how far that is from what the genre likes. Where neither her own pace nor twice or half of it will do without moving her far, the band goes across her: three beats
  * against two of hers, or four against three. So there is one for every song, and she is never stretched. `across` is by how many semitones a genre would rather move her than do that: few where the break runs on by itself, many where one nods with her.
+ * She is moved by `NEAR` semitones at most wherever there is a tempo for that, straight or across; by `FAR` where there is none. `wild` are those that go further, for who wants one of them now and then.
  */
-export function tempi({ bpm, tuning }, { range: [low, high], ups: [down, top], at = 0, across: dear = 5 }) {
+const NEAR = 2, FAR = 3;
+export function tempi({ bpm, tuning }, { range: [low, high], ups: [down, top], at = 0, across: dear = 5 }, wild = false) {
   const all = [];
-  for (const each of EACH) for (let up = down; up <= top; up++) { const now = bpm * each * 2 ** ((up - tuning) / 12), across = !Number.isInteger(Math.log2(each)); if (now >= low && now <= high) all.push({ bpm: Math.round(100 * now) / 100, each, up, off: Math.abs(up - at) + (across ? dear : each === 1 ? 0 : 0.4) }); }
-  return all.sort((a, b) => a.off - b.off);
+  for (const each of EACH) for (let up = down; up <= top; up++) { const now = bpm * each * 2 ** ((up - tuning) / 12), across = !Number.isInteger(Math.log2(each)); if (now >= low && now <= high && Math.abs(up) > FAR === wild) all.push({ bpm: Math.round(100 * now) / 100, each, up, off: Math.abs(up - at) + (across ? dear : each === 1 ? 0 : 0.4) }); }
+  const near = all.filter((x) => Math.abs(x.up) <= NEAR);
+  return (near.length ? near : all).sort((a, b) => a.off - b.off);
 }
 
 // ---- What he says ----
@@ -75,9 +78,9 @@ function folded(row) {
 /** A remix: `{ title, commits, about }`. `heard` is what `listened` gives and `who` what a program is told of her, `seed` 1, 2, 3 …: another each. */
 export function planned(genre, { heard, who }, seed = 1) {
   const own = `${heard.bars}/${heard.bpm.toFixed(1)}/${heard.places.hook.bar}/${heard.key.tonic}/${genre.kind}`, rand = random(`${own}/${seed}`), nth = Math.max(0, Math.round(seed) - 1), turn = (list, what) => random(`${own}/${what}`).shuffle(list)[nth % list.length];
-  const fit = tempi(heard, genre), near = fit.filter((x) => x.off <= fit[0].off + 2), { bpm, each, up } = near[nth % near.length];
+  const fit = tempi(heard, genre), near = fit.filter((x) => x.off <= fit[0].off + 2), wild = nth % 4 === 3 ? tempi(heard, genre, true) : [], { bpm, each, up } = wild.length ? wild[(nth >> 2) % wild.length] : near[nth % near.length];
   const sings = heard.somebody > 0.35, key = `${TONICS[mod(heard.key.tonic + up, 12)]} ${heard.key.mode}`, title = turn(TITLES, "title"), cards = genre.deal(rand, { turn, sings });
-  const about = { bpm, each, up, sings, key, deep: floor(mod(heard.key.tonic + up, 12), heard.key.mode), turn };
+  const about = { bpm, each, up, speed: 2 ** ((up - heard.tuning) / 12), sings, key, deep: floor(mod(heard.key.tonic + up, 12), heard.key.mode), turn };
   // (So long that one hears it out: a slow one has fewer fours.)
   const way = turn(Object.keys(WAYS), "way"), scenes = WAYS[way].map((x) => [...x]), four = (16 * 60) / bpm, fours = () => scenes.reduce((n, [what, , x = 4]) => n + (what === "lift" ? 1 : what === "blow" || what === "last" ? x : x / 4), 0);
   while (fours() * four > SECONDS[1] && scenes.some(([w, , x]) => w === "blow" && x > 2)) scenes.filter(([w, , x]) => w === "blow" && x > 2)[0][2]--;

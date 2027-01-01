@@ -15,8 +15,9 @@ export async function remix(song, { parts = null, genre = "breakcore", seed = 1,
   const score = plain(made, perform(made, RATE)), balance = balanced(score, it.tape, WANT[genre]), player = new Renderer(...staged(score, it.tape, balance)), l = new Float32Array(score.frames), r = new Float32Array(score.frames);
   for (let at = 0; at < l.length; at += RATE) player.fill(l.subarray(at, Math.min(l.length, at + RATE)), r.subarray(at, Math.min(l.length, at + RATE)));
   const { heard } = it, { about } = what, near = (x) => Math.round(10 * x) / 10;
+  // (A judge reads `she at 119, 1.5 of our beats to one of hers` and measures by it, whoever wrote the remix; and the score beside it.)
   const notes = [
-    `"${what.title}", ${genre}: ${about.bpm} BPM in ${about.key}, she at ${near(heard.bpm)}, ${about.each} of our beats to one of hers, ${about.up} semitones; the way "${about.way}", ${what.commits.length} commits; balance ${JSON.stringify(balance)}`,
+    `"${what.title}", ${genre}: ${about.bpm} BPM in ${about.key}, she at ${near(heard.bpm)}, ${about.each} of our beats to one of hers, ${about.up} semitones, her speed ${about.speed?.toFixed(2)}; the way "${about.way}", ${what.commits.length} commits; balance ${JSON.stringify(balance)}`,
     `heard: ${heard.bars} bars, ${heard.key.tonic} ${heard.key.mode}, hook at bar ${heard.places.hook.bar} (${heard.places.hook.times} times), verse ${heard.places.verse.bar}, quiet ${heard.places.quiet.bar}; somebody sings ${near(heard.somebody)}, her beat is sure by ${near(heard.sure)}, ${it.who.heard.voice.length} notes of hers`,
     what.commits.map((c) => `${Math.round(score.at[c.bar] / RATE)}s ${c.drop ? "+ " : ""}${c.why}`).join(" | "),
   ].join("\n");
