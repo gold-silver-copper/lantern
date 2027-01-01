@@ -83,9 +83,9 @@ export function genre(kind, programs, { master = {}, house = {}, endless = null 
 
 /** Commits, each `{ bars, bar, why, drop, text }`, as a song. One that is `unfinished` is seen and not run: what was there before it plays on. */
 export function told(kind, { title, commits }, { master, house }) {
-  const sounds = begin(), all = [];
+  const sounds = begin(), all = [], streams = new Map();
   for (const [k, c] of commits.entries()) {
-    try { all.push({ ...c, k, ...(c.unfinished ? all.at(-1) && { names: all.at(-1).names, sites: [], hush: 0 } : run(c.text, `commit-${k + 1}`)) }); }
+    try { all.push({ ...c, k, ...(c.unfinished ? all.at(-1) && { names: all.at(-1).names, sites: [], hush: 0 } : run(c.text, `commit-${k + 1}`, c.bars, streams)) }); }
     catch (e) { throw Object.assign(e, { message: `${commits.length > 1 ? `"${c.why}", ` : ""}${e.row ? `row ${e.row}: ` : ""}${e.message}` }); }
   }
   /** Who plays in a text, each by his first name. */
@@ -133,7 +133,7 @@ export function told(kind, { title, commits }, { master, house }) {
       if (x.stopped) continue;
       const lane = strip(name, x), said = [];
       awake.add(name);
-      if (x.drums.length) { const line = x.line(bar - base, bars); scene[lane] = line; if (!c.unfinished) for (const n of numbers(line)) shows(k, n, n); }
+      if (x.drums.length || x.stream) { const line = x.stream ? drawn(x, x.notes, said) : x.line(bar - base, bars); scene[lane] = line; if (!c.unfinished) for (const n of numbers(line)) shows(k, n, n); }
       else {
         const line = drawn(x, x.line(), said), is = JSON.stringify([x.who, x.args, print(line)]);
         let it = playing.get(name);

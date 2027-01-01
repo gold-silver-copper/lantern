@@ -3,7 +3,7 @@
 
 const TOKEN = /\s+|(\/\/[^\n]*)|(`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\d+(?:\.\d+)?(?:e-?\d+)?|\.\d+)|([A-Za-z_$][\w$]*)|(=>|===|!==|\*\*|\.\.\.|&&|\|\||\?\?|\?\.|[<>=!]=|[-+*\/%]=|[-+*\/%(){}[\],.:=;<>!?&|^~])/gy;
 const KINDS = [, "note", "string", "number", "word", "mark"];
-const SAYS = new Set(["const", "let", "return", "if", "else", "for", "of", "in", "while", "new", "typeof", "function"]);
+const SAYS = new Set(["const", "let", "return", "if", "else", "for", "of", "in", "while", "new", "typeof", "function", "yield", "class"]);
 
 /** `{ kind, is, at, end }` one after another; what is between them is left out. */
 export function tokens(text) {
@@ -102,6 +102,7 @@ export function marked(text, silent = new Set()) {
       }
       wrap(i, end, `$a(${site("array", i, end, { parts: spread ? [] : parts })}, `, ")");
     } else if (t.kind === "word" && !SAYS.has(t.is) && !silent.has(t.is) && is(i + 1, "(") && !is(i - 1, ".") && !is(i - 1, "?.") && all[i - 1]?.is !== "function" && all[i - 1]?.is !== "new" && !is(pair.get(i + 1) + 1, "=>")) {
+      if (is(pair.get(i + 1) + 1, "{") || (is(i - 1, "*") && is(i - 2, "function"))) return;
       wrap(i, pair.get(i + 1), `$c(${site("call", i, pair.get(i + 1))}, () => `, ")");
     }
   });

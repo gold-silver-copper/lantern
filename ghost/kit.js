@@ -26,6 +26,7 @@ const under = (mark, node) => { for (let x = mark?.within; x; x = x.up) if (x ==
 export const isNote = (x) => Array.isArray(x) && x.length >= 2 && typeof x[1] === "number" && (x[0] === null || typeof x[0] === "number" || Array.isArray(x[0]) && x[0].every((y) => typeof y === "number") || x[0]?.degree !== undefined) && !x.slice(2).some((y) => typeof y === "number");
 /** What a call has given: that it was asked for here is remembered of each note in it. */
 function given(x, node) {
+  if (x && typeof x.next === "function") SITES.set(x, { site: node.call });
   if (!Array.isArray(x)) return x;
   const one = (note) => { if (!note || typeof note !== "object" || under(MARKS.get(note), node)) return note; const more = Array.isArray(note) ? [...note] : { ...note }; MARKS.set(more, { ...MARKS.get(note), within: node, was: MARKS.get(note)?.within }); return more; };
   if (isNote(x)) return one(x);
@@ -163,8 +164,12 @@ export const DRAWN = ["open", "grit", "turn", "rate", "glide", "into", "bright",
 /** Somebody who plays. All that he is asked for changes him, and gives him back. */
 export class Voice {
   constructor(who, args, reel = null) { Object.assign(this, { who, args, reel, meter, notes: null, drums: [], drawn: [], knobs: new Map(), said: {}, stopped: false }); }
-  /** Lines one after another, round and round: arrays of notes, or `bar => notes`. Of a tape: its eighths. */
-  play(...all) { this.notes = this.reel ? cutUp(this.reel, all) : played(all); return this; }
+  /** Lines in a round, a tape's eighths, or a generator of notes, advanced with the other players. */
+  play(...all) {
+    this.stream = all.length === 1 && typeof all[0]?.next === "function" ? all[0] : null;
+    this.notes = this.stream ? null : this.reel ? cutUp(this.reel, all) : played(all);
+    return this;
+  }
   /** These lines at once with those that are there. */
   and(...all) { const more = this.reel ? cutUp(this.reel, all) : played(all); this.notes = this.notes ? stack(this.notes, more.loop(this.notes.len)) : more; return this; }
   /** Every note picked so many times a beat for as long as it lasts. */
@@ -241,16 +246,62 @@ function slip(text) {
 
 /** Before the first text of a song: nothing has sounded yet. Gives the list that the sounds of all its texts go into. */
 export const begin = () => (sounds = []);
+/** A generator yields one note at a time, or `[{ kick: true, hat: 0.7 }, 1/4]` on drums.
+ * At each yield it receives the current text's names. The first due plays first, ties in declaration order.
+ * An unchanged generator call keeps its place across commits. A stop pauses it. Notes end at the border. */
+function advance({ names, sites }, text, bars, kept) {
+  const due = [], end = meter * bars;
+  let steps = 0;
+  for (const [name, voice] of Object.entries(names)) {
+    if (!(voice instanceof Voice) || !voice.stream || voice.stopped || due.some((d) => d.voice === voice)) continue;
+    const it = voice.stream, call = SITES.get(it)?.site, here = sites[call];
+    const fn = Object.values(names).find((f) => typeof f === "function" && f.prototype === Object.getPrototypeOf(it));
+    const key = `${fn}:${here && text.slice(here.at, here.end)}`;
+    if (kept.get(name)?.key !== key) kept.set(name, { key, it });
+    due.push({ voice, call, it: kept.get(name).it, at: q(0), events: [] });
+  }
+  for (;;) {
+    let next;
+    for (const d of due) if (d.at < end && (!next || d.at < next.at)) next = d;
+    if (!next) break;
+    if (++steps > 50000) fail("too many generator steps in a commit");
+    const { voice, call, it, at, events } = next;
+    const { done, value } = inside({ call }, () => it.next(names));
+    if (done) { next.at = q(end); continue; }
+    if (!Array.isArray(value) || !(value[1] > 0)) fail("a generator yields a note that lasts");
+    const [what, beats] = value;
+    if (voice.who === "drums") {
+      for (const [hit, how] of Object.entries(what)) events.push(...struck(hit, how, Number(at), MARKS.get(value)));
+    } else {
+      for (const e of line([value]).events) {
+        const note = { ...e, at };
+        for (const k of DRAWN) if (note[k] !== undefined) {
+          (note.how ??= {})[k] = { points: points(note[k], 16), from: 0, to: 1 };
+          delete note[k];
+        }
+        events.push(note);
+      }
+    }
+    next.at = at.plus(beats);
+    if (next.at.is(at)) fail("a generator did not advance");
+  }
+  for (const { voice, events, at } of due) voice.notes = phrase(events, at).take(end);
+}
+
 /** A text run: `{ names, sites, hush }`, all that it made by its name. What goes wrong is told with its `row`. */
-export function run(text, file = "program") {
-  const names = [...new Set([...text.matchAll(/^(?:const|let|var|function)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]))];
+export function run(text, file = "program", bars = ROUND, kept = new Map()) {
+  const names = [...new Set([...text.matchAll(/^(?:const|let|var|function\*?)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]))];
   let code = text, sites = [];
   try { ({ code, sites } = marked(text, SILENT)); } catch { /* It is run without marks: whether it is JavaScript is not for them to say. */ }
   const kit = { ...KIT, ...HOOKS }, own = Object.keys(kit), build = (code) => new Function(...own, `${HEAD}\n${code}\nreturn { ${names.join(", ")} };\n})();\n//# sourceURL=${file}.js`);
   const go = (code) => { hushed = 0; within = null; return build(code)(...own.map((x) => kit[x])); };
   meter = Number(/^const meter = ([\d.]+)/m.exec(text)?.[1] ?? 4);
   // (What is wrong is told of the text as it stands, without our marks; and if it is our marks that are wrong, it is run without them.)
-  try { return { names: go(code), sites, hush: hushed }; } catch { /* Once more. */ }
-  try { return { names: go(text), sites: [], hush: hushed }; }
-  catch (e) { const row = e instanceof SyntaxError ? slip(text) : rowOf(e, `${file}\\.js`); throw Object.assign(e instanceof Error ? e : new Error(String(e)), { row: row === null || e instanceof SyntaxError ? row : row - ahead() }); }
+  try {
+    let result;
+    try { result = { names: go(code), sites, hush: hushed }; }
+    catch { result = { names: go(text), sites: [], hush: hushed }; }
+    advance(result, text, bars, kept);
+    return result;
+  } catch (e) { const row = e instanceof SyntaxError ? slip(text) : rowOf(e, `${file}\\.js`); throw Object.assign(e instanceof Error ? e : new Error(String(e)), { row: row === null || e instanceof SyntaxError ? row : row - ahead() }); }
 }

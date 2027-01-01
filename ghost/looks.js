@@ -12,6 +12,11 @@ export const LOOKS = {
     still: { paper: "#17131b", ink: "#cfc3cf", dim: "#665a6b", tune: "#b79cff", gone: "#e0566a", come: "#7fc7a0" },
     hot: { paper: "#b79cff", ink: "#17131b", dim: "#594393", tune: "#17131b", gone: "#8c1230", come: "#0d4a33" },
   },
+  machines: {
+    weight: 600, loud: 850, slant: "normal", lead: 1.54,
+    still: { paper: "#07161c", ink: "#d8edec", dim: "#668789", tune: "#5bffdc", gone: "#fd738b", come: "#c1f054" },
+    hot: { paper: "#5bffdc", ink: "#07161c", dim: "#247966", tune: "#07161c", gone: "#941351", come: "#0c4480" },
+  },
   dubstep: {
     weight: 650, loud: 850, slant: "normal", lead: 1.5,
     still: { paper: "#101512", ink: "#dbe5dc", dim: "#56645a", tune: "#c8f031", gone: "#ff5a45", come: "#4fd58a" },
