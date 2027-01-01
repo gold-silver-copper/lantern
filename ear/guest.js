@@ -38,7 +38,7 @@ export function evened(beats) {
 }
 
 /**
- * `song` is `{ l, r }` at 48 kHz, `parts` nothing or `{ voice: { l, r }, drums: { l, r }, grain? }` in steps of `grain`. Gives `{ heard, tape, who }`: what is known of it, what a machine plays (`score.tape`), and what a program is told (`guest`). Its inputs stay as they are.
+ * `song` is `{ l, r }` at 48 kHz, `parts` nothing or `{ voice: { l, r }, drums: { l, r }, grain? }` in steps of `grain`. Gives `{ how, heard, tape, who }`: whether the voice was told apart ("net") or guessed at ("ear"), what is known of it, what a machine plays (`score.tape`), and what a program is told (`guest`). Its inputs stay as they are.
  */
 export function prepared({ l, r = l }, parts = null, tell = () => {}) {
   return separated(studied({ l, r }, tell), parts, tell);
@@ -65,7 +65,7 @@ export function separated({ clean, grid, off, n, gain }, parts, tell = () => {})
   if (nobody) heard.somebody = Math.min(heard.somebody, 0.3);
   const tune = heard.somebody > 0.35 ? tuneOf(tape.v, heard) : [];
   tell(1);
-  return { heard, tape: { ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gains: heard.gains, hits: heard.hits, ...syllables(heard, tune) }, who: guestOf(heard, tune) };
+  return { how: told ? "net" : "ear", heard, tape: { ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gains: heard.gains, hits: heard.hits, ...syllables(heard, tune) }, who: guestOf(heard, tune) };
 }
 /** Her syllables, for who plays on them: `words`, each `{ from, long, midi, sure, hook }` in her beats, and which part of the tape they are on, `who`. Of a song that nobody sings it is whoever leads, on all but the voice and the drums. */
 function syllables({ key, bars, places, tops, first }, tune) {

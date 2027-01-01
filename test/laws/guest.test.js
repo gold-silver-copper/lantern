@@ -59,18 +59,29 @@ test("a beat that trembles is evened, a machine's stays where it is, and a tempo
   let at = 0; const turns = Float64Array.from({ length: 80 }, (_, i) => (at += i <= 40 ? 24000 : 26400)), own = evened(turns); own.forEach((b, i) => assert.ok(Math.abs(b - turns[i]) < (Math.abs(i - 40) < 8 ? 1500 : 60), `${i}: ${b - turns[i]}`));
 });
 
+/** The stretches of a remix in which nobody is heard for longer than a breath before a blow: `who` is what is true of the song, whatever its text was written from. */
+function silences(name, usual, what, who, seed) {
+  const score = perform(write(() => told(name, { ...what, guest: who }, desked(usual)), `${name}/${seed}`), 48000, { still: true }), { each, bpm } = what.about, beat = (60 * 48000) / bpm, whole = 4 * who.bars, heard = [];
+  for (const e of score.events) {
+    if (e.tape?.song !== "voice") { heard.push([e.f, e.f + e.n]); continue; }
+    const a = e.from / each, long = e.n / beat / (e.slow ?? 1) / each; for (const again of [0, whole]) for (const [b, d] of who.heard.voice) { const x = Math.max(a, b + again), y = Math.min(a + long, b + d + again); if (y > x) { const at = (t) => e.f + (e.rev ? a + long - t : t - a) * each * (e.slow ?? 1) * beat; heard.push([Math.min(at(x), at(y)), Math.max(at(x), at(y))]); } }
+  }
+  heard.sort((p, q) => p[0] - q[0]); let at = 0; const out = [];
+  for (const [a, b] of [...heard, [score.sounding, score.sounding]]) { if (a - at > 11 * beat) { const s = score.sections.findLast((s) => s.f <= at + 1); out.push(`${name} ${seed}: ${((a - at) / 48000).toFixed(1)} s from ${(at / 48000).toFixed(0)} s on, in "${s?.name}"`); } at = Math.max(at, b); }
+  return out;
+}
+/** Somebody who is silent for bars, in many places. */
+const GAPS = [[16, 20], [64, 68], [128, 132], [32, 36], [44, 64], [180, 200]], silent = (who) => ({ ...who, heard: { ...who.heard, voice: who.heard.voice.filter(([a, b]) => !GAPS.some(([x, y]) => a < y && a + b > x)) }, words: who.words.map((w, h) => (GAPS.some(([x, y]) => h / 2 >= x && h / 2 < y) ? 0 : w)) });
+
 test("no remix is silent for longer than a breath before a blow, though who leads is silent for bars", async () => {
   const wrong = [];
-  for (const name of Object.keys(GENRES)) { const { usual } = await genre(name); for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-    const it = made({ seed: 1 + (seed % 3) }), gaps = [[16, 20], [64, 68], [128, 132], [32, 36], [44, 64], [180, 200]]; it.who.heard.voice = it.who.heard.voice.filter(([a, b]) => !gaps.some(([x, y]) => a < y && a + b > x)); it.who.words = it.who.words.map((w, h) => (gaps.some(([x, y]) => h / 2 >= x && h / 2 < y) ? 0 : w));
-    const what = written(name, it, seed), score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`), 48000, { still: true }), { each, bpm } = what.about, beat = (60 * 48000) / bpm, whole = 4 * it.who.bars, heard = [];
-    for (const e of score.events) {
-      if (e.tape?.song !== "voice") { heard.push([e.f, e.f + e.n]); continue; }
-      const a = e.from / each, long = e.n / beat / (e.slow ?? 1) / each; for (const again of [0, whole]) for (const [b, d] of it.who.heard.voice) { const x = Math.max(a, b + again), y = Math.min(a + long, b + d + again); if (y > x) { const at = (t) => e.f + (e.rev ? a + long - t : t - a) * each * (e.slow ?? 1) * beat; heard.push([Math.min(at(x), at(y)), Math.max(at(x), at(y))]); } }
-    }
-    heard.sort((p, q) => p[0] - q[0]); let at = 0; const most = 11 * beat;
-    for (const [a, b] of [...heard, [score.sounding, score.sounding]]) { if (a - at > most) { const s = score.sections.findLast((s) => s.f <= at + 1); wrong.push(`${name} ${seed}: ${((a - at) / 48000).toFixed(1)} s from ${(at / 48000).toFixed(0)} s on, in "${s?.name}"`); } at = Math.max(at, b); }
-  } }
+  for (const name of Object.keys(GENRES)) { const { usual } = await genre(name); for (let seed = 1; seed <= 10; seed++) { const it = made({ seed: 1 + (seed % 3) }), who = silent(it.who); wrong.push(...silences(name, usual, written(name, { ...it, who }, seed), who, seed)); } }
+  assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 14).join("\n")}`);
+});
+
+test("nor is one that was written while the voice was only guessed at, once the true voice has come in and is silent where the guess sang", async () => {
+  const wrong = [];
+  for (const name of Object.keys(GENRES)) { const { usual } = await genre(name); for (const how of ["ear", "part"]) for (let seed = 1; seed <= 10; seed++) { const it = made({ seed: 1 + (seed % 3) }); wrong.push(...silences(name, usual, written(name, { ...it, how }, seed), silent(it.who), seed)); } }
   assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 14).join("\n")}`);
 });
 
@@ -99,6 +110,15 @@ test("who writes without end is dealt her: she is in nearly all of it, whole for
     if (name === "black-metal" ? mouths : mouths < many / 6 || mouths > 0.9 * many) wrong.push(`${name}: ${mouths} of ${many} are sung by her syllables`);
   }
   assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 24).join("\n")}`);
+});
+
+test("while the voice is only guessed at, who writes without end has it no instrument, and never alone", () => {
+  const wrong = [];
+  for (const name of Object.keys(GENRES)) for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3]) {
+    const { commits, code } = endlessly(name, { ...made(how), how: "ear" }, seed), all = [code, ...commits.slice(1).map((c) => c.text)];
+    for (const text of all) if (/= words\(/.test(text) || (/= song\.voice\b/.test(text) && !/= song\.(bed|all|groove)\b/.test(text))) wrong.push(`${name}, song ${i + 1}, seed ${seed}`);
+  }
+  assert.ok(!wrong.length, `${wrong.length}: ${wrong.slice(0, 8).join("; ")}`);
 });
 
 test("her syllables are an instrument: each note is the one that is most like it, those she sang one after another are not cut, and a tape that runs faster is not bent for it", () => {

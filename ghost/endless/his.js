@@ -48,20 +48,20 @@ function taleOf(who, from, beats, each, { most = 14, grid = 1 / 4 } = {}) {
   return all.map((e, i) => { let d = e.d + by; while (d > 13) d -= 7; while (d < 1) d += 7; return [d, (all[i + 1]?.at ?? beats) - e.at]; });
 }
 
-/** All that is dealt of a song in a genre. */
-function dealt({ heard, who }, genre, rand) {
+/** All that is dealt of a song in a genre. (While her voice is only guessed at, `how` is not "net": then she is no instrument, and is never left alone. What was taken for her may be silence once she is known.) */
+function dealt({ heard, who, how = "net" }, genre, rand) {
   const { bpm, each, up, meter } = paced(heard, genre, rand), { mode } = heard.key, tonic = mod(heard.key.tonic + up, 12), tone = TONES[tonic], four = (4 * meter) / each, hook = who.places.hook, beat = (bar) => 4 * (bar - 1), sings = heard.somebody > 0.35;
   // (Of the halves of the hook the one in which there is more of a tune.)
   const much = (bar) => { const all = who.heard.voice.filter(([a]) => a >= beat(bar) && a < beat(bar) + four); return singing(who, beat(bar), four) + 0.12 * Math.min(6, new Set(all.map(([, , d]) => d)).size); };
   const half = hook + four / 4, best = half + four / 4 <= who.bars + 1 && much(half) > much(hook) + 0.25 ? half : hook;
   const deal = {
     // (As those who write know a song: its key is the one it is lifted to.)
-    his: { tonic, mode, meter }, who, genre, bpm, each, up, meter, speed: bpm / (heard.bpm * each), tone, mode, key: `${tone} ${mode}`, hook: best, sings,
+    his: { tonic, mode, meter }, who, genre, bpm, each, up, meter, speed: bpm / (heard.bpm * each), tone, mode, key: `${tone} ${mode}`, hook: best, sings, known: how === "net",
     get way() { return [0, 1, 2, 3].map((b) => who.chords[mod(Math.floor(best - 1 + (b * meter) / 4 / this.each + 1e-6), who.chords.length)]); },
     /** Half as fast, for who walks. */
     slowed() { this.bpm = Math.round(50 * this.bpm) / 100; this.each /= 2; return this; },
     /** Whether she is an instrument here, or is heard whole beside one that plays her tune. */
-    mouth: sings && who.tuned !== false && much(best) > 0.7 && !(each % 1 && each !== 1 / 2 && meter === 4) && rand.chance(0.6),
+    mouth: sings && how === "net" && who.tuned !== false && much(best) > 0.7 && !(each % 1 && each !== 1 / 2 && meter === 4) && rand.chance(0.6),
     tale(beats = 4 * meter, more = {}) { const all = taleOf(who, beat(best), beats, this.each, more); return all.length > 3 ? all : taleOf(who, beat(who.places.verse), beats, this.each, more); },
     /** The weightiest notes of four bars of her, so many, each between 1 and 8: for who has a place for just so many. */
     bones(many, r) { const all = this.tale(4 * meter, { most: many + r.int(0, 3) }).map(([d]) => (d > 8 ? d - 7 : d)), from = r.int(0, Math.max(0, all.length - many)); return all.length ? Array.from({ length: many }, (_, i) => all[(from + i) % all.length]) : null; },
@@ -118,7 +118,7 @@ function others({ who, hook, each, way, sings, meter }) {
  * heard in her place.
  */
 export function joined(s, deal, rand) {
-  const { who, hook, sings, genre } = deal, { leads } = WAYS[genre], { meter } = deal, out = [], texts = s.commits.map((c) => c.text).join("\n"), free = (...names) => names.find((x) => !new RegExp(`\\b${x}\\b`).test(texts)) ?? names[0];
+  const { who, hook, sings, known, genre } = deal, { leads } = WAYS[genre], { meter } = deal, out = [], texts = s.commits.map((c) => c.text).join("\n"), free = (...names) => names.find((x) => !new RegExp(`\\b${x}\\b`).test(texts)) ?? names[0];
   const [whole, band, she] = [free("all", "record", "original"), free("band", "others", "behind"), free("lead", "voice_", "melody")], per = (text) => Number(/^const meter = (\d+)/m.exec(text)?.[1] ?? 4), long = (text) => text.split("\n").length;
   // (What goes round is whole bars of hers and of ours: eight of hers, or four where they are long here.)
   const turns = deal.each >= 2 ? 4 : deal.each === 3 / 2 && meter === 3 ? 4 : deal.each === 4 / 3 ? 6 : deal.each === 2 / 3 ? 12 : deal.each <= 1 / 2 ? 16 : 8, span = (hook + turns <= who.bars + 1 ? turns : turns / 2) * deal.each, left = others(deal), elsewhere = () => { const b = left.shift(); left.push(b); return b; };
@@ -151,8 +151,9 @@ export function joined(s, deal, rand) {
     // (A tape does not play softer because the others do: so it is told to, the more the cooler it is there. Without that a blow would not be one.)
     const soft = -Math.round(Math.min(15, Math.max(4, 4 + 18 * (0.93 - heat))) + (leads ? 3 : 0));
     // (What is heard of her there, the most first; the first that the text has room for is taken. Where the jaw leads nothing low of hers is in its way.)
-    const ways = still && !loud && heat < 0.9 ? [] : loud ? (leads ? [now ? high(mouths ? -4 : -1) : low(-4, "groove")] : !sings || !now ? [low(mouths ? -5 : -3, "groove")] : mouths && !(blows === drops && place.gone < span) ? [low(-5)] : [both(low(-7), high(2)), high(2)])
-      : mouths ? [low(soft - 2, "bed", { bar: hook, gone: place.gone, span })] : now ? [both(low(soft - 5), high(soft + 2)), high(soft + 2)] : [low(soft, "groove")];
+    const ways = still && !loud && heat < 0.9 ? [] : loud ? (leads ? [now && known ? high(mouths ? -4 : -1) : low(-4, "groove")] : !sings || !now ? [low(mouths ? -5 : -3, "groove")] : mouths && !(blows === drops && place.gone < span) ? [low(-5)] : [both(low(-7), high(2)), ...(known ? [high(2)] : [])])
+      : mouths ? [low(soft - 2, "bed", { bar: hook, gone: place.gone, span })] : now ? [both(low(known ? soft - 5 : soft - 1), high(soft + 2)), ...(known ? [high(soft + 2)] : [])] : [low(soft, "groove")];
+    if (!known && ways.length) ways.push(low(loud ? -4 : soft, "groove"));
     const room = (rows) => long(c.text) + 1 + long(rows.join("\n")) <= ROWS, own = ways.find(room) ?? (!mouths || loud ? ways.at(-1)?.filter((r) => !r.startsWith("  .level")) : null);
     out.push({ ...c, text: with_(c.text, own?.join("\n")) });
     gone(bars);

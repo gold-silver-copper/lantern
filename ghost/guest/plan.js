@@ -75,8 +75,8 @@ function folded(row) {
   return at > 0 ? `${row.slice(0, at)}\n${folded(pad + row.slice(at))}` : row;
 }
 
-/** A remix: `{ title, commits, about }`. `heard` is what `listened` gives and `who` what a program is told of her, `seed` 1, 2, 3 …: another each. */
-export function planned(genre, { heard, who }, seed = 1) {
+/** A remix: `{ title, commits, about }`. `heard` is what `listened` gives and `who` what a program is told of her; `how` is "net" once her voice is known, and anything else while it is guessed at; `seed` 1, 2, 3 …: another each. */
+export function planned(genre, { heard, who, how = "net" }, seed = 1) {
   const own = `${heard.bars}/${heard.bpm.toFixed(1)}/${heard.places.hook.bar}/${heard.key.tonic}/${genre.kind}`, rand = random(`${own}/${seed}`), nth = Math.max(0, Math.round(seed) - 1), turn = (list, what) => random(`${own}/${what}`).shuffle(list)[nth % list.length];
   const fit = tempi(heard, genre), near = fit.filter((x) => x.off <= fit[0].off + 2), wild = nth % 4 === 3 ? tempi(heard, genre, true) : [], { bpm, each, up } = wild.length ? wild[(nth >> 2) % wild.length] : near[nth % near.length];
   const sings = heard.somebody > 0.35, key = `${TONICS[mod(heard.key.tonic + up, 12)]} ${heard.key.mode}`, title = turn(TITLES, "title"), cards = genre.deal(rand, { turn, sings });
@@ -114,6 +114,8 @@ export function planned(genre, { heard, who }, seed = 1) {
   const SORTS = `function* tidies(row = [${rand.pick("3, 1, 2, 0", "2, 3, 0, 1", "3, 2, 0, 1")}]) {\n  for (;;) for (const bar of [0, 16]) {\n    yield slice(part + bar, { long: 8 })\n    for (const i of row)\n      yield slice(part + bar + 8 + 2*i, { long: 2 })\n    const i = row.findIndex((x, i) => x > row[i + 1])\n    if (i >= 0) row.splice(i, 2, row[i+1], row[i])\n  }\n}\nconst lead = song.${lead}.play(tidies())`;
   /** The longest silence of who leads in so many bars of ours from a place on, in beats of ours: for who stands alone must be heard. */
   const silence = (place, from, bars) => {
+    // (Who is only guessed at is never left alone: what was taken for the voice and is none is in the band when the true one comes, and both together are the song in any case.)
+    if (how !== "net") return Infinity;
     const whole = 4 * who.bars * each, a = ((4 * (who.places[place] - 1) * each + 4 * from) % whole + whole) % whole, z = a + 4 * bars;
     let at = a, most = 0;
     for (const again of [0, whole]) for (const [b, d] of who.heard.voice) { const x = b * each + again, y = x + d * each; if (y <= a || x >= z) continue; most = Math.max(most, x - at); at = Math.max(at, y); }
