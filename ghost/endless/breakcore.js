@@ -81,8 +81,7 @@ function basses(rand, meter) {
   const ears = { name: run, lives(s) { return `function* ${this.name}() {
   for (;;) for (const root of [${s.roots.join(", ")}])
     for (let i = 0; i < ${2 * M}; i++)
-      yield i && ${s.brk.name}.at() === ${s.brk.p.snares[0]} ? [rest, 1/2] :
-        [${s.leads}.speaks() ? hard(root) : root, 1/2]
+      yield${s.brk.is === "gone" ? "" : ` i && ${s.brk.name}.at() === ${s.brk.p.snares[0]} ? [rest, 1/2] :\n       `} [${s.leads}.speaks() ? hard(root) : root, 1/2]
 }`; }, lows: (r) => [r] };
   return rand.chance(0.4) ? [ears, second] : [first, rand.chance(0.6) ? ears : second];
 }
