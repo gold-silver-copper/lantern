@@ -8,7 +8,7 @@ import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
 import { told } from "../../ghost/song.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
-import { desked, written } from "../../ghost/guest/remixes.js";
+import { FAMILIES, desked, turnOf, written } from "../../ghost/guest/remixes.js";
 import { genre } from "../songs.js";
 import { made } from "../guests.js";
 
@@ -63,4 +63,9 @@ test("where she is silent nobody waits for her: no run-up and no last word befor
     assert.ok(usual);
   }
   assert.ok(!wrong.length, wrong.slice(0, 8).join("\n"));
+});
+
+test("who writes remixes takes turns: each of them has every number of his own, once", () => {
+  assert.ok(FAMILIES.length >= 1);
+  for (const many of [1, 2, 3]) { const all = Array.from({ length: 12 * many }, (_, i) => turnOf(i + 1, many)); for (let by = 0; by < many; by++) assert.deepEqual(all.filter((t) => t.by === by).map((t) => t.seed), Array.from({ length: 12 }, (_, i) => i + 1)); if (many > 1) for (let i = 1; i < all.length; i++) assert.notEqual(all[i].by, all[i - 1].by); }
 });
