@@ -34,11 +34,21 @@ function playing(score) {
 /** Where the commits lie before anybody has reckoned the song. */
 const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 
-/** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
-async function launch(commits, { keep = false, bar = 0 } = {}) {
+let record = null;
+function version(commits) {
+  if (record) {
+    const program = { title: at.title, genre: at.genre, commits };
+    return ["songs/record.js", `import { band } from "../ear/record.js";\nexport default record => band(record, ${JSON.stringify(program)});`, `${at.genre}/${at.n}`];
+  }
   // (One without end is not written a second time.)
   const own = commits === at.story && at.n <= at.song.many, name = own ? path(at.genre) : "songs/yours.js", seed = `${at.genre}/${at.n}`;
   const code = own ? host.files[name] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
+  return [name, code, seed];
+}
+
+/** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. */
+async function launch(commits, { keep = false, bar = 0 } = {}) {
+  const [name, code, seed] = version(commits);
   at.next = commits === at.commits ? null : commits;
   if (mute === null) { host.open(name, code, seed, { keep, bar }); return; }
   try { const score = await host.look(name, code, seed); if (at.next !== commits && commits !== at.commits) return; playing(score); if (!keep) clock.from = performance.now() - score.at[bar] / 48; } catch (e) { fault(e.message); }
@@ -70,15 +80,24 @@ function hears(genre, n) {
   try { localStorage.setItem("heard", JSON.stringify(heard)); } catch { /* It is known for as long as the page is open. */ }
 }
 /** To the next song: where there is no end of them, one that nobody has heard. It is chosen, and written, while this one plays. */
-const after = () => (at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => go(at.genre, after(), { on: true });
+const after = () => record ? at.n + 1 : (at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => go(at.genre, after(), { on: true });
 let soon = 0;
-const prepare = () => { clearTimeout(soon); soon = setTimeout(() => { try { at.song.story(`${at.genre}/${after()}`); } catch { /* It is told when one goes to it. */ } }, 4000); };
+const prepare = () => { clearTimeout(soon); if (!record) soon = setTimeout(() => { try { at.song.story(`${at.genre}/${after()}`); } catch { /* It is told when one goes to it. */ } }, 4000); };
 
 let turn = 0;
 async function go(genre, n, { keep = false, sent = null, on = false } = {}) {
   const mine = ++turn;
   let title, commits, song, own;
-  try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); } catch (e) { $("why").textContent = e.message; return; }
+  try {
+    if (record) {
+      if (!GENRES.includes(genre) || genre === "technical") genre = "breakcore";
+      sent = null;
+      ({ commits } = record.arrange(record.heard, genre, n));
+      title = `${record.title} · ${n}`;
+    } else {
+      ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n);
+    }
+  } catch (e) { $("why").textContent = e.message; return; }
   // `6.xY…`: what somebody has written at the ghost's sixth commit.
   const [k, said] = sent?.split(".") ?? [], theirs = said && commits[k] && !commits[k].unfinished ? await unpack(commits[k].text, said) : null;
   if (mine !== turn) return;
@@ -167,6 +186,7 @@ function named() {
 }
 /** Whoever copies the address sends what is written there: his commit stands in it for as long as it is the one that is heard. */
 async function addressed(c) {
+  if (record) return;
   const plain = `#${at.genre}/${at.n}`, { story } = at, said = c?.work ? await pack(story[c.k].text, { text: c.text, why: c.why.replace(/^you: /, "somebody: ") }) : null;
   if (story === at.story && at.commits.includes(c)) history.replaceState(null, "", said ? `${plain}/${c.k}.${said}` : plain);
 }
@@ -235,10 +255,30 @@ function draw(time) {
   if (hand && at.score && !at.next && (now(0) > at.score.at.length - 10 || at.score.at.at(-1) - frame < SOON * 48000)) { const more = held(at.commits, now(1.2)); if (more.at(-1).bars > at.commits.at(-1).bars + 8) launch(more, { keep: true }); }
 }
 
+let crate;
+async function drop(files) {
+  if (!files.length) return;
+  try {
+    const { crate: create } = await import("../ear/crate.js");
+    await started;
+    crate ??= create(host, value => {
+      record = value; host.record = value?.heard;
+      document.body.classList.toggle("record", !!record);
+      go(at.genre, 1, { keep: true });
+    }, () => ({ call: version(at.commits), name: `${record.title} - ${at.genre} ${at.n}.wav` }));
+    crate(files);
+  } catch (e) { $("why").textContent = `Cannot open a record: ${e.message}`; }
+}
+$("choose").onclick = () => $("local").click();
+$("local").onchange = () => { drop([...$("local").files]); $("local").value = ""; };
+addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); document.body.classList.add("dragging"); } });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("dragging"); drop([...e.dataTransfer.files]); });
+
 $("files").append(...GENRES.map((genre) => { const a = Object.assign(document.createElement("a"), { href: `#${genre}/1`, textContent: `${genre}.js` }); a.dataset.genre = genre; return a; }));
 $("run").onclick = sound; $("play").onclick = toggle; $("next").onclick = next;
 addEventListener("keydown", (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target === typed || e.target === mine) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target === typed || e.target === mine || e.target.closest("#crate, #choose, #local")) return;
   if (e.key === " ") { e.preventDefault(); toggle(); }
   else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); if (at.shown + 1 < at.commits.length) seek(at.shown + 1); }
   else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); seek(Math.max(0, at.shown - 1)); }
@@ -254,4 +294,5 @@ globalThis.ghost = { host, at, paper, seek, enter, release, typed: $("hand"), st
 const opened = () => { const [genre, n, sent] = address(); return go(genre, n, { keep: true, sent }); };
 await opened();
 requestAnimationFrame(draw);
-try { await host.start(); ready = true; opened(); } catch (e) { broken = e.message; $("why").textContent = e.message; }
+const started = host.start();
+try { await started; ready = true; opened(); } catch (e) { broken = e.message; $("why").textContent = e.message; }

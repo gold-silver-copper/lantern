@@ -18,6 +18,15 @@
   <a id="home" href="https://mogy.la/" aria-label="mogy.la">☦</a>
   <span id="name">muzyka</span>
   <nav id="files" aria-label="genres"></nav>
+  <button id="choose" title="Drop or choose MP3 or WAV files. They stay on this device.">+ remix</button>
+  <input id="local" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" multiple hidden>
+  <div id="crate" hidden>
+    <select id="tracks" aria-label="your songs"></select>
+    <span role="status" id="progress"></span>
+    <button id="skip" hidden>skip separation</button>
+    <button id="save" hidden>save WAV</button>
+    <button id="eject" aria-label="remove songs">eject</button>
+  </div>
 </header>
 <main>
   <canvas id="code" role="img" aria-label="The song's code, edited while it plays"></canvas>

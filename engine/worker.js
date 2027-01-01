@@ -80,7 +80,12 @@ addEventListener("message", async ({ data, ports }) => {
   [page] = ports;
   try {
     alive();
-    song = write((await import(url)).default, data.seed);
+    const program = (await import(url)).default;
+    if (data.record) {
+      const record = data.record;
+      record.tracks = await Promise.all(record.tracks.map(async side => new Int16Array(await side.arrayBuffer())));
+      song = write(() => program(record), data.seed);
+    } else song = write(program, data.seed);
     alive();
     score = perform(song, RATE, { on: alive });
     page.onmessage = begin;

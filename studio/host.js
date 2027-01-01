@@ -109,7 +109,8 @@ export class Host {
   run(name, code, seed, on) {
     const id = this.next++, { port1: port, port2 } = new MessageChannel();
     port.onmessage = ({ data }) => { if (data) on(data); };
-    this.sandbox.postMessage({ id, name, code, seed }, "*", [port2]);
+    const record = name === "songs/record.js" ? this.record : undefined;
+    this.sandbox.postMessage({ id, name, code, seed, record }, "*", [port2]);
     return {
       id,
       begin: (begin, sound, trace, before) => port.postMessage({ begin, trace, before }, [sound]),
