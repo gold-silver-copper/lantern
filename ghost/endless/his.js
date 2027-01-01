@@ -134,7 +134,7 @@ export function joined(s, deal, rand) {
   // (Her opening comes to what is there: where all of it would be too long the longest stretches are shorter, but for the blows. And what is meant as a meeting, and not as a blow, is none: there all only begin anew.)
   const heatOf = (c) => Number(/^const heat = ([\d.]+)/m.exec(c.text)?.[1] ?? 0.7), all = s.commits.map((c) => (c.drop && heatOf(c) < 0.7 ? { ...c, drop: false, anew: true } : { ...c })), seconds = (c) => (c.bars * per(c.text) * 60) / Number(/^const bpm = ([\d.]+)/m.exec(c.text)?.[1] ?? deal.bpm), sum = () => all.reduce((n, c) => n + seconds(c), 0);
   const opens = deal.bpm >= 100 ? 8 : 4, again = deal.mouth ? 8 : 4, opening = (opens * 240) / deal.bpm, more = (again * 240) / deal.bpm;
-  for (let i = 0; i < 30 && sum() + opening + (deal.mouth ? more : 0) > LONGEST; i++) { const c = all.filter((c) => !c.drop && !c.unfinished && c.bars >= 8).sort((a, b) => seconds(b) - seconds(a))[0]; if (!c) break; c.bars -= 4; }
+  for (let i = 0; i < 60 && sum() + opening + (deal.mouth ? more : 0) > LONGEST; i++) { const c = all.filter((c) => !c.drop && !c.unfinished && c.bars >= 4).sort((a, b) => seconds(b) - seconds(a))[0]; if (!c) break; c.bars -= c.bars >= 8 ? 4 : 2; }
   const comes = deal.mouth || sum() + opening + more < LONGEST + 10;
   // ---- Before anything is done to it ----
   alone(all[0], opens, 0.5, "all", "\n  .filter(t => 0.4 + 0.6 * t)");

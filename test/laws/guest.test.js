@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { WIDE } from "../../ghost/commits.js";
 import { evened } from "../../ear/guest.js";
 import { GENRES } from "../../ghost/guest/genres.js";
+import { tempi } from "../../ghost/guest/plan.js";
 import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
 import { told } from "../../ghost/song.js";
 import { random } from "../../music/random.js";
@@ -20,7 +21,7 @@ test("in every genre, of every song, a remix is a program that runs, fits the pa
   const wrong = [];
   for (const [name, is] of Object.entries(GENRES)) {
     const { usual } = await genre(name);
-    for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3, 4]) {
+    for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const at = `${name}, song ${i + 1}, seed ${seed}`;
       try {
         const it = made(how), what = written(name, it, seed), wide = what.commits.flatMap((c) => c.text.split("\n")).filter((r) => r.length > WIDE), high = Math.max(...what.commits.map((c) => c.text.split("\n").length));
@@ -98,4 +99,11 @@ test("her syllables are an instrument: each note is the one that is most like it
   const it = words({ each: 1, lies: 2 }).make({ rate: 48000, bpm: 120, clock: [], tape }), events = [[0, 1, 62], [1, 1, 65], [2, 2, 69]].map(([at, long, midi]) => ({ f: at * 24000, n: long * 24000, midi, vel: 0.75 }));
   it.ready(events); const cuts = events.map((e) => it.cuts.get(e));
   assert.deepEqual(cuts.map((c) => c.from), [0, 1, 2]); assert.ok(cuts.every((c) => c.up === 2 && c.slow === 1)); assert.equal(new Set(events.map((e) => it.m.runs.get(it.cuts.get(e)))).size, 1);
+});
+
+test("there is a tempo for every song in every genre at which she is as she was sung, and the kit finds the same", () => {
+  for (const [name, is] of Object.entries(GENRES)) for (let bpm = 60; bpm <= 185; bpm += 0.7) for (const tuning of [-0.4, 0, 0.45]) {
+    const [best] = tempi({ bpm, tuning }, is); assert.ok(best, `${name} at ${bpm}`);
+    for (const t of tempi({ bpm, tuning }, is).slice(0, 4)) { const tonic = (9 + t.up + 24) % 12, { each, up } = fitted({ bpm: bpm * 2 ** (-tuning / 12), key: { tonic: 9 } }, t.bpm, `${["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"][tonic]} minor`); assert.ok(Math.abs(each - t.each) < 1e-9 && up === t.up, `${name}, she at ${bpm}: ${t.up} up, ${t.each} beats; the kit says ${up} and ${each}`); }
+  }
 });
