@@ -173,7 +173,12 @@ function write(rand, cards, words) {
     if (quiet || level !== undefined) tail.push(`  .level(${quiet ? -9 : level})`);
     s.put({ id: "throat", name: name("throat"), make, ...what, tail, octave: 1, loud: quiet ? 0.22 : 1.1, lows: () => [1] });
   };
-  const say = (act, bars) => s.say(act, bars), span = () => rand.pick(2, 4, 4, 6), full = () => rand.pick(4, 4, 6, 8);
+  const say = (act, bars) => s.say(act, bars);
+  const lengths = {
+    lunge: [[2, 4, 4], [4, 6, 8]], knock: [[2, 2, 4], [4, 8, 8]], skip: [[2, 3, 5], [5, 6, 7]],
+    drag: [[3, 4, 6], [4, 7, 8]], late: [[3, 5, 5], [5, 5, 7]], three: [[2, 3, 6], [3, 6, 9]],
+  }[cards.pulse];
+  const span = () => rand.pick(lengths[0]), full = () => rand.pick(lengths[1]);
   const starts = rand.pick(0, 1, 2, 3);
   s.heat = 0.65;
   if (open === "slow") s.head.bpm = Math.round(bpm * 0.75);
@@ -229,7 +234,10 @@ function write(rand, cards, words) {
     const taking = k === holding, i = (starts + k) % 4, firstKick = rand.int(0, 5);
     stamp(firstKick); s.heat = k === blows - 1 ? 1 : 0.92;
     if (taking) {
-      const spans = rand.pick([4, 4, 4, 4], [4, 4, 8, 4], [6, 4, 6, 4], [4, 8, 4, 8], [4, 6, 4, 4], [8, 4, 6, 4]);
+      // The ring turns in odd runs. The clocks have to meet every two bars.
+      const spans = cards.family === "mill" ? rand.pick([3, 7, 5, 3], [5, 5, 5, 5], [4, 5, 7, 5], [3, 5, 6, 3])
+        : cards.family === "tide" ? rand.pick([4, 4, 8, 4], [6, 4, 6, 4], [4, 8, 4, 8], [8, 4, 6, 4])
+        : rand.pick([4, 4, 4, 4], [7, 4, 6, 4], [4, 6, 4, 4], [5, 3, 8, 5], [3, 6, 6, 3]);
       for (const id of ["lead", "second"]) s.get(id).is = "gone";
       const live = cards.family === "throats" ? listeners(s, rand.fork("pair"), spans, lead, other, gesture(rand.fork("swing"), cards.motion))
         : cards.family === "mill" ? mill(s, rand.fork("mill"), spans, sweep)
