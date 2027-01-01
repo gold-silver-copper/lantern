@@ -53,3 +53,14 @@ test("a beat that trembles is evened, a machine's stays where it is, and a tempo
   const rand = random("tremble"), shaken = evened(even.map((b) => b + 1900 * (rand() - 0.5))); let most = 0; for (let i = 8; i < 72; i++) most = Math.max(most, Math.abs(shaken[i] - even[i])); assert.ok(most < 700, `${most}`);
   let at = 0; const turns = Float64Array.from({ length: 80 }, (_, i) => (at += i <= 40 ? 24000 : 26400)), own = evened(turns); own.forEach((b, i) => assert.ok(Math.abs(b - turns[i]) < (Math.abs(i - 40) < 8 ? 1500 : 60), `${i}: ${b - turns[i]}`));
 });
+
+test("where she is silent nobody waits for her: no run-up and no last word before a blow is silence", async () => {
+  const wrong = [];
+  for (const name of Object.keys(GENRES)) for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const { usual } = await genre(name), it = made({}), silent = [[16, 20], [64, 68], [128, 132], [32, 36]]; it.who.heard.voice = it.who.heard.voice.filter(([a, b]) => !silent.some(([x, y]) => a < y && a + b > x)); for (const h of it.who.words.keys()) if (silent.some(([x, y]) => h / 2 >= x && h / 2 < y)) it.who.words[h] = 0;
+    it.who.places = { ...it.who.places, hook: 17, verse: 9, other: 33 };
+    for (const c of written(name, it, seed).commits) if (c.bars === 2 && /song\.voice/.test(c.text) && /song\.(hook|verse|other)\(0, 1\)/.test(c.text)) wrong.push(`${name} ${seed}: "${c.why}"`);
+    assert.ok(usual);
+  }
+  assert.ok(!wrong.length, wrong.slice(0, 8).join("\n"));
+});
