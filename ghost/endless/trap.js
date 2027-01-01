@@ -6,6 +6,7 @@ import { endless } from "./endless.js";
 import { Held, grounded, raised, seated, unfit } from "./held.js";
 import { dec, num, weighed, wrapped } from "./deal.js";
 import { NAMED_HERE, PLAIN_HERE, THREADS } from "./trap-threads.js";
+import { ANSWERS, pair } from "./trap-pairs.js";
 import { sung } from "./tune.js";
 
 // ---- Lines as functions ----
@@ -16,7 +17,7 @@ const text = ({ rest, k, and, plus = 0, b, more }) => `[${rest ? "rest" : k ? `$
 /** A line as a function with inputs, as `Held` wants a motif. `turned(rand)` is another one of the same name, with one note of it elsewhere. */
 function line(inputs, notes, name = "") {
   return {
-    name, inputs,
+    name, inputs, kept: notes,
     notes: (...args) => { const env = Object.fromEntries(inputs.map(([n, usual], i) => [n, args[i] ?? usual])); return notes.map((x) => [x.rest ? null : value(x, env), x.b]); },
     rows: (called) => `const ${called} = (${inputs.map(([n, usual]) => (usual === undefined ? n : `${n} = ${usual}`)).join(", ")}) =>\n${wrapped("  [", notes.map(text), "]")}`,
     turned(rand) {
@@ -225,8 +226,20 @@ class Trap extends Held {
   deep(d) { return Math.min(...this.keys.map((key) => pitch(readKey(key), d, 1))); }
 }
 
+/** One candidate of two who live. */
+function living(rand, cards, words) {
+  const [mode, ways] = cards.mode, tone = rand.int(0, 11), up = rand.pick(0, 0, 1, 2, 2, 3), way = rand.pick(ways), key = (by) => `${TONES[(tone + by) % 12]} ${mode}`;
+  // (A tale has no rest in it: he would not know how long she is silent. It is held instead.)
+  const held = (m) => line(m.inputs, m.kept.reduce((all, x) => { if (x.rest && all.length) all[all.length - 1] = { ...all.at(-1), b: all.at(-1).b + x.b }; else if (!x.rest) all.push({ ...x }); return all; }, []));
+  return pair(rand, cards, words, {
+    way, other: up ? key(up) : null, hats: cards.hats.of(rand.fork("hats")), hands: weighed(rand, HANDS), sits,
+    head: { bpm: cards.pace + rand.int(-3, 3), key: key(0), meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 1), dec(rand.int(32, 48) / 100)] },
+    hook: (rand) => { const h = sings(rand, way, false); if (!h) return null; const all = new Map(), other = (m) => { if (!all.has(m)) all.set(m, held(m)); return all.get(m); }; if ([h.motif, h.fall].some((m) => m?.kept[0].rest)) return null; return { ...h, motif: other(h.motif), fall: h.fall && other(h.fall), calls: h.calls.map((c) => (c.m ? { ...c, m: other(c.m) } : c)) }; },
+  });
+}
 /** One candidate: a whole song, as long as it means to be. */
 function write(rand, cards, words) {
+  if (cards.pair) return living(rand, cards, words);
   const s = new Trap(rand, cards, words), { form } = cards, [mode, ways] = cards.mode, few = form === "few", counts = form === "count", draws = rand.fork("curves");
   // (A bass that is held wants a key that lies low for it.)
   const tone = few ? rand.pick(4, 5, 6, 7, 8, 9, 10, 4, 5, 6) : rand.int(0, 11), other = form === "rooms" ? rand.pick(3, 5, 2, 1) : counts || rand.chance(0.6) ? 0 : rand.pick(1, 2, 2, 3);
@@ -395,11 +408,12 @@ function write(rand, cards, words) {
 }
 
 /** How good it is, as far as that can be told by who has not heard it. */
-const judge = (s) => (s.seats.length ? unfit(s, { seats: s.seats, commits: [15, 34], seconds: [105, 205], over: s.cards.form === "few" ? 3 : 4.5, aside: ["hole", "wrong", "oops"] }) : { y: null, why: s.slip, soft: false }) ?? { y: 0.85 * s.y + 0.15 * Math.min(1, new Set(s.commits.map((c) => c.what)).size / 10), why: "", soft: false };
+const judge = (s) => (s.duet ? unfit(s, { seats: s.seats, commits: [12, 36], seconds: [105, 210], over: 4 }) : s.seats.length ? unfit(s, { seats: s.seats, commits: [15, 34], seconds: [105, 205], over: s.cards.form === "few" ? 3 : 4.5, aside: ["hole", "wrong", "oops"] }) : { y: null, why: s.slip, soft: false }) ?? { y: 0.85 * s.y + 0.15 * Math.min(1, new Set(s.commits.map((c) => c.what)).size / 10), why: "", soft: false };
 
 export default endless({
   genre: "trap", plain: PLAIN_HERE, named: NAMED_HERE, write, judge,
-  packs: { thread: THREADS, form: Object.keys(FORMS), lead: [...LIGHT, ...SHADE], light: LIGHT, slow: SLOW, pad: PADS, kit: KITS, hats: HATS, mode: MODES, pace: PACES, ends: ENDS },
-  counts: { lead: 4, form: 3, hats: 1.5, slow: 1.5, light: 1, kit: 1, mode: 1, pace: 0.5, ends: 0.5, pad: 0.5 },
-  redraw: [[20, ["lead", "slow", "light"]], [40, ["mode", "pace", "ends"]], [70, ["form"]]],
+  // (Two of five songs are of two who live.)
+  packs: { pair: [...ANSWERS, null, ...ANSWERS, ...Array(20).fill(null)], thread: THREADS, form: Object.keys(FORMS), lead: [...LIGHT, ...SHADE], light: LIGHT, slow: SLOW, pad: PADS, kit: KITS, hats: HATS, mode: MODES, pace: PACES, ends: ENDS },
+  counts: { pair: 2, lead: 4, form: 3, hats: 1.5, slow: 1.5, light: 1, kit: 1, mode: 1, pace: 0.5, ends: 0.5, pad: 0.5 },
+  redraw: [[12, ["pair"]], [20, ["lead", "slow", "light"]], [40, ["mode", "pace", "ends"]], [70, ["form"]]],
 });

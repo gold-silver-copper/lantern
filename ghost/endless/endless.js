@@ -47,7 +47,7 @@ export function endless({ genre, packs, counts = {}, write, judge, redraw = [], 
       if (!best) throw new Error(`no song for ${n}: ${[...new Set(no)].join(", ")}`);
       // (He says what he has done when it is done. What he is still typing he has not said to its end.)
       const { title, commits, tells } = best.s, says = tells.tell(commits.map((c) => c.what)).map((x, i) => (commits[i].unfinished ? { ...x, why: x.why.slice(0, -4) } : x));
-      return { title, code: commits[0].text, commits: commits.map(({ bars, text, drop, unfinished }, i) => ({ bars, why: says[i].why, ...(i && { text }), ...(drop && { drop }), ...(unfinished && { unfinished }) })), about: { y: best.y, no, peak: best.s.peak ?? null, few: best.s.few ?? null, spare: best.why ?? "", what: commits.map((c) => c.what), said: says.map((x) => x.line), loud: commits.map((c) => c.loud), thread: packs.thread.indexOf(given.thread), cards: best.cards } };
+      return { title, code: commits[0].text, commits: commits.map(({ bars, text, drop, unfinished }, i) => ({ bars, why: says[i].why, ...(i && { text }), ...(drop && { drop }), ...(unfinished && { unfinished }) })), about: { y: best.y, no, ...(best.s.duet && { duet: best.s.duet }), peak: best.s.peak ?? null, few: best.s.few ?? null, spare: best.why ?? "", what: commits.map((c) => c.what), said: says.map((x) => x.line), loud: commits.map((c) => c.loud), thread: packs.thread.indexOf(given.thread), cards: best.cards } };
     },
   };
 }
