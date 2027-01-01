@@ -6,6 +6,7 @@ One app is to remix anybody's song in five genres. Five made one; here they are 
     node judge/faults.js LANTERN pop three                 # is the judge to be trusted? faults are planted, and each has to be seen
     node judge/run.js ENTRY LANTERN AMENABLE SONG 2        # one app, one song, every genre, two seeds: out/judge
     node judge/table.js out                                # all of it as a table
+    node judge/report.js out                               # the tables of REPORT.md, with both seeds
     node judge/serve.js                                    # the blind hearing, with one's own files, on this machine alone
 
 Songs (`songs.js`): eight of an older Lantern, rendered from their scores, so that every beat, the key, who sings and the hook are known. `ear.js` first finds which second of her song is heard in each second of a remix, and
@@ -24,6 +25,7 @@ how fast and how high (`traced`); what is not more like her than another song ev
 `faults.js` makes of each song a remix without fault, plants one fault after another, and writes down which measure sees its own (`own.json`, out of `out/own`). Beat, high strokes, hers, like her, key, range, blows, clicks, holes, clipping and loudness have to
 see theirs in every song, or nobody is judged at all. Bass, low strokes, her voice and the hook may be blind in some song; there they say nothing about anybody, and the table names them. No bound is moved for that.
 Low strokes read less than they are wherever a new kick falls on one of hers: what is not new is not counted. So strokes, likeness and voice stand beside what the faultless remix of the same song reads (`*`).
+On her beat, high and low strokes ask for her sixteenths. A band that plays 3:2 or 4:3 against her, or in double time, reads 0 or less though nothing is wrong, and no planted fault had that case: only a high number says something there.
 
 ## What none of it can hear
 Whether it is good. Whether the cut is witty or only there; whether the blow comes when one wants it; whether a voice that is whole sounds like her or like a telephone; whether the new chords say something about the old; whether one laughs.
