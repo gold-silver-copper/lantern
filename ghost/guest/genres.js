@@ -21,7 +21,7 @@ const OMENS = ["[[4, 3/2], [5, 1/2], [4, 1], [2, 1]]", "[[7, 1], [4, 1/2], [2, 1
 const TURNS = ["(n, bar) =>\n    bar % 2 && n > 13 ? roll(6) : n % 2 === 0", "(n, bar) =>\n    bar % 2 && n > 11 ? roll(3) : n % 2 === 0", "(n, bar) =>\n    bar % 2 && n > 9 ? n % 3 === 0 : n % 2 === 0", "(n, bar) => bar % 2 && n === 10\n    ? roll(8) : n % 2 === 0", "(n, bar) =>\n    bar % 2 && n > 13 ? roll(4) : n % 4 !== 1", "(n, bar) => bar % 2 && n === 6\n    ? roll(6) : n % 2 ? 0.3 : 1"];
 /** The 808 has a line of its own, hangs the free strokes of it on words of who leads, and is silent for the rest; the band of the record stands far behind, with its bass cut away. */
 export const TRAP = {
-  kind: "trap", range: [128, 156], ups: [-3, 3], room: "2", bed: ".level(-10)", behind: 200, bare: true,
+  kind: "trap", range: [128, 156], ups: [-3, 3], room: "2", bed: ".level(-10)", behind: 200, bare: true, shade: ".level(-12)",
   deal: (rand, { turn }) => ({ kit: turn(["tight", "dusty", "machine", "tight"], "kit"), weight: turn(WEIGHTS, "weight"), other: turn(WEIGHTS, "weight 2"), hats: rand.shuffle([...TURNS]), omen: turn(OMENS, "omen"), hands: turn(["[8]", "[8, 28]", "[8, 24, 30]"], "hands") }),
   join: ({ k }, { kit, hats }) => [`const tick = drums("${kit}").hat(${hats[k % 4]})\n  .level(-8)`],
   soft: () => ["const night = haze(\"strings\")\n  .play(way.map(root => chord(root))).level(-4)"],

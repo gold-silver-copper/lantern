@@ -56,8 +56,8 @@ const WAYS = {
   twice: [["lift", "hook"], ["blow", "hook", 4], ["blow", "other", 2], ["alone", "aloud", 8], ["calm", "quiet", 4], ["lift", "verse"], ["blow", "verse", 3], ["last", "hook", 4], ["end", "end", 4]],
   letter: [["alone", "aloud", 4], ["lift", "hook"], ["blow", "hook", 2], ["alone", "verse", 4], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 8], ["join", "other", 4], ["lift", "hook"], ["last", "hook", 5], ["alone", "aloud", 4]],
 };
-/** How many dB the first blow stands under the last one, and every other: in the first there are few, and all of them only in the last. */
-export const GAINS = [-2, -1.2];
+/** How many dB under the last blow the first one comes out, and every other: in the first there are few, and all of them only in the last. */
+export const GAINS = [-4, -2];
 const SECONDS = [105, 195];
 
 /** The steps of a bass in a key, none under 41 Hz: as it is written. */
@@ -123,6 +123,8 @@ export function planned(genre, { heard, who, how = "net" }, seed = 1) {
     for (const again of [0, whole]) for (const [b, d] of who.heard.voice) { const x = b * each + again, y = x + d * each; if (y <= a || x >= z) continue; most = Math.max(most, x - at); at = Math.max(at, y); }
     return Math.max(most, z - at);
   };
+  /** For how much of so many bars of ours from a place on who leads is heard, 0 to 1. */
+  const heardFor = (place, bars) => { const from = 4 * (who.places[place] - 1), to = from + (4 * bars) / each, whole = 4 * who.bars; let n = 0; for (const again of [0, whole]) for (const [b, d] of who.heard.voice) n += Math.max(0, Math.min(to, b + d + again) - Math.max(from, b + again)); return n / (to - from); };
   /** Who says the first bar of a place by himself: who leads, or, where he is silent in it or stops before it is over, all but the drums. */
   const begins = (place) => (silence(place, 0, 1) < 2.5 && silence(place, 1, 1 / 4) < 0.75 ? lead : "groove");
   const kinds = rand.shuffle(Object.keys(ENDS)), lifts = rand.shuffle(["words", "zoom", "reel", "drum", "steps", "door", "falls"]), holes = rand.shuffle(["word", "brake", "none", "back"]), sorts = rand.chance(0.55);
@@ -156,7 +158,7 @@ export function planned(genre, { heard, who, how = "net" }, seed = 1) {
       gone[place] = 0;
       for (let k = 0; k < many; k++) {
         const tidy = sorts && what === "last" && k > 0, where = on(place, 4, tidy ? 0 : null), scissors = !tidy && k > 0 && (k + blows) % 2 === 1, scene = { k, n: blows, thin: k > 1 && k === many - 2, last: what === "last", stage: what === "last" ? 2 : blows || k > 2 ? 1 : 0 }, own = tidy ? [SORTS] : scissors ? cuts(place, kinds[cut++ % kinds.length]) : [her()];
-        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && (scene.stage || !genre.bare) && (genre.behind ? `const bed = song.tape("bed", { cut: ${genre.behind} })\n  .play(part)${genre.bed}` : bed(genre.bed ?? ".level(-3)")), scene.last && k && !tidy ? `// and the same once more, an octave over it\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k, gain: scene.last ? 0 : GAINS[Math.min(blows, 1)] });
+        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && (scene.stage || !genre.bare || how !== "net" || heardFor(place, 4 * many) < 0.5) && (genre.behind ? `const bed = song.tape("bed", { cut: ${genre.behind} })\n  .play(part)${scene.stage ? genre.bed : genre.shade}` : bed(genre.bed ?? ".level(-3)")), scene.last && k && !tidy ? `// and the same once more, an octave over it\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k, gain: scene.last ? 0 : GAINS[Math.min(blows, 1)] });
       }
       blows++;
     }

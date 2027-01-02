@@ -13,7 +13,7 @@ function instead(text, [old, now], why) {
 }
 
 /** The whole text after each commit, with its bar. `change` is `[["ask(8)", "ask(10)"], …]`, `add` what is written at the end, `text` the whole of it anew; with `drop` it is thrown in at once, and all begins anew there;
- * with `anew` all rounds begin anew and nothing is thrown in; `gain` is how many dB louder all of it is, before the master; one that is `unfinished` is only typed, and what was there before it plays on. */
+ * with `anew` all rounds begin anew and nothing is thrown in; `gain` is how many dB louder all of it comes out, behind the master; one that is `unfinished` is only typed, and what was there before it plays on. */
 export function history(code, commits) {
   let text = code.trim(), bar = 0;
   return commits.map(({ bars, why, change = [], add = "", text: whole, drop = false, anew = false, unfinished = false, gain = 0 }) => {

@@ -5,7 +5,9 @@ import { WIDE } from "../../ghost/commits.js";
 import { evened } from "../../ear/guest.js";
 import { GENRES } from "../../ghost/guest/genres.js";
 import { tempi } from "../../ghost/guest/plan.js";
+import { Renderer } from "../../engine/render.js";
 import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
+import { written as mine } from "../../ghost/timeline.js";
 import { told } from "../../ghost/song.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
@@ -168,8 +170,14 @@ test("the first blow has few, the next more, and all of them are together only i
     const many = blows.map((b) => Math.max(...b.slice(0, 3).map(who))), last = Math.max(...blows.at(-1).map(who)), gains = blows.map((b) => b[0].gain ?? 0);
     // (Who writes without end cannot leave out anybody to whom others listen.)
     if (!(many[0] < last || (what.about.by && many[0] === last))) wrong.push(`${name} ${seed}: ${many.join(", ")}, and ${last} in the last`);
-    if (gains.at(-1) !== 0 || gains.slice(0, -1).some((g) => !(g <= -1 && g >= -2))) wrong.push(`${name} ${seed}: gains ${gains.join(", ")}`);
+    if (gains.at(-1) !== 0 || gains.slice(0, -1).some((g, i) => g !== (i ? -2 : -4))) wrong.push(`${name} ${seed}: gains ${gains.join(", ")}`);
     const out = (score.frames - score.sounding) / 48000; if (out < 1 || out > 2) wrong.push(`${name} ${seed}: ${out} s after the end`);
   } }
   assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 12).join("\n")}`);
+});
+
+test("a blow that stands lower comes out lower by just that, however hard the master holds it; and who types into it is no louder than it was", () => {
+  const tone = (gain) => { const made = write(told("x", { title: "x", commits: [0, gain].map((gain, i) => ({ bars: 2, bar: 2 * i, why: `${i}`, text: `const bpm = 120\nconst key = "a minor"\nconst heat = 1\nconst a = organ("principal", { level: 12 }).play([[[1, 5, 8], 8]])`, ...(gain && { gain }) })) }, { master: { loud: 8, top: 0 }, house: {} }), "x/1"), score = perform(made), r = new Renderer(score, made), l = new Float32Array(score.frames), x = new Float32Array(score.frames); r.fill(l, x); const rms = (a, b) => Math.sqrt(l.subarray(a, b).reduce((s, y) => s + y * y, 0) / (b - a)), { at } = score; return 20 * Math.log10(rms(at[3], at[4] - 4800) / rms(at[1], at[2] - 4800)); };
+  assert.ok(Math.abs(tone(-4) - tone(0) + 4) < 0.15, `${tone(-4) - tone(0)}`);
+  const typed = mine([{ bars: 4, bar: 0, why: "a", text: "x" }, { bars: 4, bar: 4, why: "b", text: "y", gain: -4 }], 6, { text: "z", why: "you" }); assert.equal(typed.at(-1).gain, -4); assert.equal(mine([{ bars: 4, bar: 0, why: "a", text: "x" }], 2, { text: "z", why: "you" }).at(-1).gain, undefined);
 });
