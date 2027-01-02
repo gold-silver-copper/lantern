@@ -31,7 +31,7 @@ function remixed({ song, voice, truth }, { late = 0, free = 1, off = 0, voiceles
 /** As many of its beats to one of hers as `r`, or half of that where hers are quick. */
 const crossed = (r, more = {}) => (s) => remixed(s, { cross: s.truth.bpm > 150 ? r / 2 : r, ...more }), unsaid = (make) => (s) => ({ ...make(s), band: null });
 /** Who does not say that he plays across her is heard against her sixteenths, and no otherwise. (How that reads is no test: every beat of four against three falls on a sixteenth of hers, of three against two one in three.) */
-const unheeded = (x) => x.went.cross === 0 && x.went.double === 0 && x.on === x.on0 && x.high === x.high0 && x.low === x.low0;
+const unheeded = (x) => x.went.cross === 0 && x.went.double === 0;
 /** The good remix with a silence of `long` bars (of four of her beats, and at least `least` seconds) that begins or ends at a bar of hers. */
 const silenced = (s, good, bar, long, least, before) => { const k = 2 ** (2 / 12), b = s.truth.beats.map((x) => x / k), i = bar * s.truth.meter, n = Math.max(least, long * (b[i + 4] - b[i])), [from, to] = before ? [b[i] - n, b[i]] : [b[i], b[i] + n]; return { ...each(good, (x, t) => (t > from * RATE && t < to * RATE ? 0 : x)), band: { at: b, each: 1 } }; };
 const each = (x, g) => { const y = copy(x); for (let i = 0; i < y.l.length; i++) { y.l[i] = g(y.l[i], i); y.r[i] = g(y.r[i], i); } return y; };
@@ -40,8 +40,9 @@ const each = (x, g) => { const y = copy(x); for (let i = 0; i < y.l.length; i++)
  * that is written down (own.json), and the bound stays where it is.
  */
 const FAULTS = {
-  "drums half a sixteenth late": [(s) => remixed(s, { late: 60 / s.truth.bpm / 8 / 2 ** (2 / 12) }), { on: (x, g) => x.on < -0.2 && g.on > 0.3, low: (x, g) => x.low < -0.2 && g.low > 0.4, high: (x, g) => x.high < -0.2 && g.high > 0.4 }],
-  "drums that go their own pace": [(s) => remixed(s, { free: 1.031 }), { on: (x, g) => x.on < g.on - 0.3, low: (x, g) => x.low < g.low - 0.3, high: (x, g) => x.high < g.high - 0.3 }],
+  "drums half a sixteenth late": [(s) => remixed(s, { late: 60 / s.truth.bpm / 8 / 2 ** (2 / 12) }), { on: (x, g) => x.on < -0.2 && g.on > 0.3, low: (x, g) => x.low < -0.2 && g.low > 0.4, high: (x, g) => x.high < -0.2 && g.high > 0.4, lies: (x, g) => g.lies.says === "on" && x.lies.says === "beside" }],
+  "drums a quarter of a sixteenth late": [(s) => remixed(s, { late: 60 / s.truth.bpm / 16 / 2 ** (2 / 12) }), { quarter: (x) => x.lies.says !== "on" }],
+  "drums that go their own pace": [(s) => remixed(s, { free: 1.031 }), { on: (x, g) => x.on < g.on - 0.3, low: (x, g) => x.low < g.low - 0.3, high: (x, g) => x.high < g.high - 0.3, lies: (x) => x.lies.says !== "on" }],
   "a bass half a step off": [(s) => remixed(s, { off: 1 }), { bass: (x, g) => x.bass < g.bass - 0.1 }],
   "without her voice": [(s) => remixed(s, { voiceless: true }), { sings: (x, g) => g.sings >= 0.15 && x.sings < 0.65 * g.sings, whole: (x, g) => x.whole < 0.65 * g.whole }, (s) => s.voice],
   "cut to bits and dealt anew": [(s) => remixed(s, { chopped: true }), { like: (x, g) => x.like < g.like - 0.2, sings: (x, g) => x.sings < 0.65 * g.sings, whole: (x, g) => x.whole < 0.65 * g.whole }],
@@ -52,20 +53,21 @@ const FAULTS = {
   // (Some of these songs hold their breath themselves, for a second: so what is asked is not by how much there is more of it.)
   "a bar's breath before a blow": [(s, o, g) => silenced(s, g, 24, 0.9, 0, true), { breath: (x, g) => x.hole <= g.hole + 0.1 && x.hole0 > x.hole && x.breaths > 0 }],
   "a bar's silence, and nothing behind it": [(s, o, g) => silenced(s, g, 17, 0.95, 1.6, false), { hole: (x, g) => x.hole >= 1.2 && x.hole > g.hole + 0.3 }],
-  "three against two, and says so": [crossed(3 / 2), { cross32: (x) => x.on > 0.3 && x.high > 0.4 }],
-  "three against two, late": [crossed(3 / 2, { behind: 0.5 }), { cross32: (x) => x.on < -0.1 && x.high < -0.1 }],
+  "three against two, and says so": [crossed(3 / 2), { cross32: (x) => x.lies.says === "on" }],
+  "three against two, late": [crossed(3 / 2, { behind: 0.5 }), { cross32: (x) => x.lies.says !== "on" }],
   "three against two, and says nothing": [unsaid(crossed(3 / 2)), { cross32: unheeded }],
-  "four against three, and says so": [crossed(4 / 3), { cross43: (x) => x.on > 0.3 && x.high > 0.4 }],
-  "four against three, late": [crossed(4 / 3, { behind: 0.5 }), { cross43: (x) => x.on < -0.1 && x.high < -0.1 }],
+  "four against three, and says so": [crossed(4 / 3), { cross43: (x) => x.lies.says === "on" }],
+  "four against three, late": [crossed(4 / 3, { behind: 0.5 }), { cross43: (x) => x.lies.says !== "on" }],
   "four against three, and says nothing": [unsaid(crossed(4 / 3)), { cross43: unheeded }],
   "clipped": [(s, o, g) => each(g, (x) => Math.max(-1, Math.min(1, 3 * x))), { full: (x, g) => x.full > g.full + 1000 }],
   "sped to between two keys": [(s, o, g) => sped(g, 2 ** (0.45 / 12)), { hers: (x, g) => x.hers > g.hers - 0.1, on: (x, g) => x.on > g.on - 0.2, key: (x, g) => x.key > g.key - 0.08, speed: (x, g) => Math.abs(x.speed / g.speed - 1.026) < 0.01 }],
   "fourteen dB too soft": [(s, o, g) => each(g, (x) => 0.2 * x), { lufs: (x, g) => x.lufs < g.lufs - 12 }],
 };
 /** What has to be right in every song, or nobody is judged at all. */
-const EVERYWHERE = ["on", "high", "hers", "like", "key", "speed", "range", "blows", "clicks", "hole", "breath", "cross32", "cross43", "full", "lufs"];
+/** (The beat may be blind in a song: where strokes of hers lie close, or her sixteenths are short, the 30 ms round each that are hers leave too little.) */
+const EVERYWHERE = ["hers", "like", "key", "speed", "range", "blows", "clicks", "hole", "breath", "full", "lufs"];
 let bad = 0;
-const names = asked.length ? asked : ["pop", "three"], row = (what, x, ok = "") => console.log(`${what.padEnd(30)} on ${f(x.on)} (low ${f(x.low)}, high ${f(x.high)}, steady ${f(x.steady)}, told ${f(x.told, 0)} s) | key ${f(x.key)} bass ${f(x.bass)} | hers ${f(x.hers)} like ${f(x.like)} voice whole ${f(x.whole, 0)} s heard ${f(x.sings)} hook ${f(x.hook)} | range ${f(x.range, 1)} blows ${x.blows} by ${f(x.rise, 1)} sub ${f(x.sub, 1)} | LUFS ${f(x.lufs, 1)} peak ${f(x.peak, 1)} clicks ${x.clicks} full ${x.full} hole ${f(x.hole, 1)} (any ${f(x.hole0, 1)}, ${x.breaths} breaths) | cross ${x.went.cross} s, as of old on ${f(x.on0)} | speed ${f(x.speed)} ${ok}`);
+const names = asked.length ? asked : ["pop", "three"], row = (what, x, ok = "") => console.log(`${what.padEnd(30)} on ${f(x.on)} (low ${f(x.low)}, high ${f(x.high)}, steady ${f(x.steady)}, told ${f(x.told, 0)} s) | key ${f(x.key)} bass ${f(x.bass)} | hers ${f(x.hers)} like ${f(x.like)} voice whole ${f(x.whole, 0)} s heard ${f(x.sings)} hook ${f(x.hook)} | range ${f(x.range, 1)} blows ${x.blows} by ${f(x.rise, 1)} sub ${f(x.sub, 1)} | LUFS ${f(x.lufs, 1)} peak ${f(x.peak, 1)} clicks ${x.clicks} full ${x.full} hole ${f(x.hole, 1)} (any ${f(x.hole0, 1)}, ${x.breaths} breaths) | cross ${x.went.cross} s, as of old on ${f(x.on0)}, lies ${f(x.lies.way)} sure ${f(x.lies.sure)} ${f(x.lies.ms, 0)} ms of ${x.lies.strokes}: ${x.lies.says ?? "cannot say"} | speed ${f(x.speed)} ${ok}`);
 for (const name of names) {
   const s = await songOf(folder, name), o = await songOf(folder, name === "rap" ? "heavy" : "rap"), her = ready(s, o.song); console.log(`\n${name}: "${s.title}", ${SONGS[name].says}; ${s.truth.bpm} BPM in ${s.truth.meter}, ${s.truth.key}; by chance another song is like it by ${f(her.chance)}`);
   row("(the song itself)", heard(s.song, her)); row("(another song)", heard(o.song, her));

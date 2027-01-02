@@ -96,7 +96,7 @@ export function onBeat(remix, song, trace, known, beats, band = null) {
   };
   const even = (x) => { const y = new Float32Array(x.begun.length); for (let b = 0; b < BANDS; b++) { let s = 0; for (let t = 0; t < x.count; t++) s += x.begun[BANDS * t + b] ** 2; const g = Math.sqrt(s / Math.max(1, x.count)) || 1; for (let t = 0; t < x.count; t++) y[BANDS * t + b] = Math.min(4, x.begun[BANDS * t + b] / g); } return y; }, mine = even(remix), hers = (song.even ??= even(song)), long = 4 * SPS;
   const beatAt = (s) => { let [a, z] = [0, beats.length - 1]; if (s < beats[0] || s >= beats[z]) return null; while (z - a > 1) { const m = (a + z) >> 1; if (beats[m] <= s) a = m; else z = m; } return a + (s - beats[a]) / (beats[z] - beats[a]); };
-  let [cos, sin, all, seconds, sharp] = [0, 0, 0, 0, 0]; const each = [], of = { low: [0, 0], high: [0, 0] }, was = { all: [0, 0, 0], low: [0, 0], high: [0, 0] }, went = { straight: 0, double: 0, cross: 0 };
+  let [cos, sin, all, seconds, sharp] = [0, 0, 0, 0, 0]; const each = [], of = { low: [0, 0], high: [0, 0] }, was = { all: [0, 0, 0], low: [0, 0], high: [0, 0] }, went = { straight: 0, double: 0, cross: 0 }, found = [];
   trace.forEach((x, n) => {
     if (!known[n] || n % 2) return;
     // Her own strokes, where the trace says they are: moved until they fit best, by every band but the lowest, which is the new drums'.
@@ -108,23 +108,38 @@ export function onBeat(remix, song, trace, known, beats, band = null) {
     // (Between two looks: where the curve through them is highest.)
     const near = [-1, 1].map((d) => fit(own.d + d, own.quick)), bend = near[0] - 2 * own.s + near[1], exact = own.d + (bend < 0 ? clamp((near[0] - near[1]) / (2 * bend), -0.5, 0.5) : 0), qAt = (k) => (x.s + (k / SPS) * x.speed * own.quick) * SPS + exact * x.speed;
     const [b0, b1] = [beatAt(x.s), beatAt(x.s + 4 * x.speed * own.quick)], grid = gridAt(x.t, b0 === null || b1 === null ? null : b1 - b0); went[grid.by === 4 && !grid.hung ? "straight" : grid.r && kind(grid.r) === 1 ? "double" : "cross"] += 2;
-    for (const [name, from, to] of [["low", 0, 4], ["high", 6, BANDS]]) {
+    // (Once as it was, each stroke of hers covering 10 ms round it; and once 30, for those are what is left over of her: see COVER.)
+    for (const wide of [1, COVER]) for (const [name, from, to] of [["low", 0, 4], ["high", 6, BANDS]]) {
       // What begins in it and not in her, as a line; and of that the peaks: a stroke is one moment.
-      const line = new Float32Array(long); for (let k = 0; k < long; k++) { const q = Math.round(qAt(k)), i = BANDS * (t0 + k); if (q < 1 || q >= song.count - 1 || t0 + k >= remix.count) continue; let [m, h] = [0, 0]; for (let b = from; b < to; b++) { m += mine[i + b]; h += Math.max(hers[BANDS * q + b], hers[BANDS * (q - 1) + b], hers[BANDS * (q + 1) + b]); } line[k] = Math.max(0, m - h) / (to - from); }
+      const line = new Float32Array(long); for (let k = 0; k < long; k++) { const q = Math.round(qAt(k)), i = BANDS * (t0 + k); if (q < 1 || q >= song.count - 1 || t0 + k >= remix.count) continue; let [m, h] = [0, 0]; for (let b = from; b < to; b++) { m += mine[i + b]; { let y = 0; for (let e = -wide; e <= wide; e++) y = Math.max(y, hers[BANDS * (q + e) + b] ?? 0); h += y; } } line[k] = Math.max(0, m - h) / (to - from); }
       const least = Math.max(0.5, 0.4 * at(line, 0.985));
       for (let k = 4; k < long - 4; k++) {
         const g = line[k]; if (g < least || g < line[k - 1] || g <= line[k + 1] || [2, 3, 4].some((d) => line[k - d] > g || line[k + d] > g)) continue;
         // (How deep a kick goes is heard after it has struck: it is there where its attack is, just before, and not one of hers; and if it has none, where it has half risen.)
         let when = k, own_ = line; if (name === "low") { const struck = Float32Array.from({ length: 8 }, (_, d) => { const q = Math.round(qAt(k - 6 + d)); let y = 0; for (let b = 5; b < BANDS; b++) y += Math.max(0, (mine[BANDS * (t0 + k - 6 + d) + b] ?? 0) - Math.max(hers[BANDS * q + b] ?? 0, hers[BANDS * (q - 1) + b] ?? 0, hers[BANDS * (q + 1) + b] ?? 0)); return y / (BANDS - 5); }), top = struck.indexOf(Math.max(...struck)); if (struck[top] > 0.35) { when = k - 6 + top; own_ = { [when - 1]: struck[top - 1] ?? 0, [when]: struck[top], [when + 1]: struck[top + 1] ?? 0 }; } else { while (when > k - 4 && line[when - 1] > 0.5 * g) when--; own_ = {}; } }
         const [a_, b__, c_] = [own_[when - 1] ?? 0, own_[when] ?? 0, own_[when + 1] ?? 0], curve = a_ - 2 * b__ + c_, off = curve < 0 ? clamp((a_ - c_) / (2 * curve), -0.5, 0.5) : 0, beat = beatAt((qAt(when + off) * SHOP + SN / 2) / RATE); if (beat === null) continue;
-        const a0 = 2 * Math.PI * 4 * beat; was.all[0] += g * Math.cos(a0); was.all[1] += g * Math.sin(a0); was.all[2] += g; was[name][0] += g * Math.cos(a0); was[name][1] += g;
+        if (wide === 1) { const a = 2 * Math.PI * 4 * beat; was.all[0] += g * Math.cos(a); was.all[1] += g * Math.sin(a); was.all[2] += g; was[name][0] += g * Math.cos(a); was[name][1] += g; continue; }
         let on = beat; if (grid.hung) { const q = beatOf(((t0 + when + off) * SHOP + SN / 2) / RATE); if (q === null) continue; on -= Math.round(4 * (q - Math.floor(q))) / 4 / grid.r; }
-        const a = 2 * Math.PI * grid.by * on; c += g * Math.cos(a); w += g; cos += g * Math.cos(a); sin += g * Math.sin(a); all += g; of[name][0] += g * Math.cos(a); of[name][1] += g;
+        const a = 2 * Math.PI * grid.by * on; c += g * Math.cos(a); w += g; cos += g * Math.cos(a); sin += g * Math.sin(a); all += g; of[name][0] += g * Math.cos(a); of[name][1] += g; found.push({ t: ((t0 + when + off) * SHOP + SN / 2) / RATE, g, a, long: 4000 / (b1 - b0) / grid.by });
       }
     }
     if (w > 0) each.push(c / w); seconds += 2;
   });
-  return { on: all ? cos / all : null, steady: all ? Math.hypot(cos, sin) / all : null, low: of.low[1] ? of.low[0] / of.low[1] : null, high: of.high[1] ? of.high[0] / of.high[1] : null, told: seconds, worst: at(each, 0.1), clear: sharp / Math.max(1, each.length), went, plain: { on: was.all[2] ? was.all[0] / was.all[2] : null, steady: was.all[2] ? Math.hypot(was.all[0], was.all[1]) / was.all[2] : null, low: was.low[1] ? was.low[0] / was.low[1] : null, high: was.high[1] ? was.high[0] / was.high[1] : null } };
+  return { on: all ? cos / all : null, steady: all ? Math.hypot(cos, sin) / all : null, low: of.low[1] ? of.low[0] / of.low[1] : null, high: of.high[1] ? of.high[0] / of.high[1] : null, told: seconds, worst: at(each, 0.1), clear: sharp / Math.max(1, each.length), went, lies: lie(found), plain: { on: was.all[2] ? was.all[0] / was.all[2] : null, steady: was.all[2] ? Math.hypot(was.all[0], was.all[1]) / was.all[2] : null, low: was.low[1] ? was.low[0] / was.low[1] : null, high: was.high[1] ? was.high[0] / was.high[1] : null } };
+}
+
+/** How many hundredths of a second round a stroke of hers are hers. Found with a band and her apart (faults.js): with one, what is left over of her is a third of what is told and pulls it to -0.2; with three it is little, and lies anywhere. */
+const COVER = 3;
+/**
+ * Where the new strokes lie, however many of them are none: in each eight seconds which way they point together, and how surely more than by chance. `way` 1 on the beat, -1 half a sixteenth beside it; `sure` from 0 to 1; `ms` how late.
+ * `says`: "on" from a way of 0.5, "beside" under 0, and nothing (null) between, or where it is less sure than 0.1.
+ */
+function lie(found) {
+  const once = [], parts = new Map(); for (const x of found.sort((p, q) => p.t - q.t)) { const y = once.at(-1); if (y && x.t - y.t < 0.018) { if (x.g > y.g) once[once.length - 1] = x; } else once.push(x); }
+  for (const x of once) { const k = Math.floor(x.t / 8); (parts.get(k) ?? parts.set(k, []).get(k)).push(x); }
+  let [c, s, all, long, many] = [0, 0, 0, 0, 0];
+  for (const q of parts.values()) { if (q.length < 8) continue; let [a, b, w, w2, l] = [0, 0, 0, 0, 0]; for (const x of q) { a += x.g * Math.cos(x.a); b += x.g * Math.sin(x.a); w += x.g; w2 += x.g ** 2; l += x.long; } const r = Math.hypot(a, b) / w, sure = Math.sqrt(Math.max(0, r * r - w2 / w ** 2)); c += (sure * a) / w / (r || 1); s += (sure * b) / w / (r || 1); all += sure; long += l / q.length; many++; }
+  const way = all ? c / all : null, sure = many ? all / many : 0; return { way, sure, ms: all ? (Math.atan2(s, c) / 2 / Math.PI) * (long / many) : null, strokes: once.length, says: way === null || sure < 0.1 ? null : way >= 0.5 ? "on" : way < 0 ? "beside" : null };
 }
 
 // ---- In her key ----

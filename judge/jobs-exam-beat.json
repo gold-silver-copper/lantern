@@ -1,0 +1,10 @@
+[
+ "sh judge/setup.sh && node judge/faults.js /tmp/lantern pop",
+ "sh judge/setup.sh && node judge/faults.js /tmp/lantern rap",
+ "sh judge/setup.sh && node judge/faults.js /tmp/lantern three",
+ "sh judge/setup.sh && node judge/faults.js /tmp/lantern band",
+ "sh judge/setup.sh && node judge/faults.js /tmp/lantern drift",
+ "sh judge/setup.sh && node judge/faults.js /tmp/lantern slow",
+ "sh judge/setup.sh && node judge/faults.js /tmp/lantern choir",
+ "sh judge/setup.sh && node judge/faults.js /tmp/lantern heavy"
+]
