@@ -7,17 +7,18 @@ import { FACE, Paper } from "./paper.js";
 import { pack, unpack } from "./link.js";
 import { HOLD, held, received, resumed, touched, which, written } from "./timeline.js";
 
-const GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore", "technical"], path = (genre) => `songs/${genre}.js`;
+const GENRES = ["trap", "witch-house", "dubstep", "black-metal", "breakcore", "technical"], REMIXED = GENRES.slice(0, 5), path = (genre) => `songs/${genre}.js`;
 /** What is there by its address only. */
 const HIDDEN = ["etude"];
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const paper = new Paper($("code"));
-/** What the page is at: the genre, the number, its commits, and the score once there is one. */
-const at = { genre: "trap", n: 1, commits: [], score: null, heard: null, starts: [], shown: -1, hot: null, asked: 0 };
+/** What the page is at: the genre, the number, its commits, and the score once there is one; and `mine`, if it is a remix: the visitor's own song, and the desk it is played at. */
+const at = { genre: "trap", n: 1, commits: [], score: null, heard: null, starts: [], shown: -1, hot: null, asked: 0, mine: null };
 let ready = false, broken = null;
 
 const host = new Host((m) => {
   if (m.playing) playing(m.playing);
+  else if (m.passed) { at.next = null; at.upgrade = null; }
   else if (m.fault !== undefined) fault(m.fault, m.line);
   else if (m.ended) { if (hand) again(); else next(); }
 }, [...GENRES, ...HIDDEN].map(path));
@@ -25,22 +26,29 @@ const host = new Host((m) => {
 /** Watched without a sound (`?mute=SECONDS`): the frame goes by the clock, from so many seconds in. */
 const mute = new URLSearchParams(location.search).get("mute"), clock = { from: 0, still: null };
 function playing(score) {
+  if (at.upgrade) { Object.assign(at, at.upgrade); at.upgrade = null; }
   if (at.next) { at.commits = at.next; at.next = null; paper.follow(at.commits); log(); at.shown = -1; if (hand) addressed(at.commits.at(-1)); }
   if (hand) { hand.slip = null; slip(); }
   prepare();
   at.score = score; at.heard = new Heard(score); paper.lights(score.light); at.starts = at.commits.map((c) => score.at[c.bar]);
+  if (at.mine) changed(yours.now);
 }
 
 /** Where the commits lie before anybody has reckoned the song. */
 const about = (commits) => commits.map((c) => c.bar * 48000 * 1.7);
 
 /** Those commits are what is played from here on: from a bar of what is heard, or from bar `bar`. (What nobody has touched is the song as its file has it.) */
-async function launch(commits, { keep = false, bar = 0 } = {}) {
+function script({ genre, title }, commits, mine) {
+  return `import song from "./${genre}.js";\nexport default song.from(${JSON.stringify({ title, commits, desk: mine.desk, guest: mine.who })});\n`;
+}
+const seat = (mine, seed) => ({ song: mine.id, want: mine.want, key: seed, live: mine.live, until: mine.data.until, final: mine.data.how === "net" });
+async function launch(commits, { keep = false, bar = 0, upgrade = null } = {}) {
   // (One without end is not written a second time.)
-  const own = commits === at.story && at.n <= at.song.many, name = own ? path(at.genre) : "songs/yours.js", seed = `${at.genre}/${at.n}`;
-  const code = own ? host.files[name] : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
+  at.upgrade = upgrade;
+  const mine = upgrade?.mine ?? at.mine, own = !mine && commits === at.story && at.n <= at.song.many, name = own ? path(at.genre) : "songs/yours.js", seed = mine ? `${at.genre}/remix ${at.n}` : `${at.genre}/${at.n}`;
+  const code = own ? host.files[name] : mine ? script(at, commits, mine) : `import song from "./${at.genre}.js";\nexport default song.from(${JSON.stringify({ title: at.title, commits, desk: at.song.desk(seed) })});\n`;
   at.next = commits === at.commits ? null : commits;
-  if (mute === null) { host.open(name, code, seed, { keep, bar }); return; }
+  if (mute === null) { host.open(name, code, seed, { keep, bar, guest: mine && { ...seat(mine, seed), blend: !!upgrade } }); return; }
   try { const score = await host.look(name, code, seed); if (at.next !== commits && commits !== at.commits) return; playing(score); if (!keep) clock.from = performance.now() - score.at[bar] / 48; } catch (e) { fault(e.message); }
 }
 /** What is wrong, in one line; what was heard goes on. */
@@ -70,30 +78,36 @@ function hears(genre, n) {
   try { localStorage.setItem("heard", JSON.stringify(heard)); } catch { /* It is known for as long as the page is open. */ }
 }
 /** To the next song: where there is no end of them, one that nobody has heard. It is chosen, and written, while this one plays. */
-const after = () => (at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => go(at.genre, after(), { on: true });
+const after = () => (at.mine ? at.n + 1 : at.after ??= at.song?.fresh?.(heard[at.genre], Math.random) ?? at.song?.next(at.n) ?? 1), next = () => go(at.genre, after(), { on: true, mine: !!at.mine });
 let soon = 0;
-const prepare = () => { clearTimeout(soon); soon = setTimeout(() => { try { at.song.story(`${at.genre}/${after()}`); } catch { /* It is told when one goes to it. */ } }, 4000); };
+const prepare = () => { clearTimeout(soon); soon = setTimeout(() => { if (at.mine) return; try { at.song.story(`${at.genre}/${after()}`); } catch { /* It is told when one goes to it. */ } }, 4000); };
 
 let turn = 0;
-async function go(genre, n, { keep = false, sent = null, on = false } = {}) {
+async function go(genre, n, { keep = false, sent = null, on = false, mine: remixed = false } = {}) {
   const mine = ++turn;
-  let title, commits, song, own;
-  try { ({ default: song } = await import(`../songs/${genre}.js`)); ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); } catch (e) { $("why").textContent = e.message; return; }
+  let title, commits, song, own, guest = null;
+  const one = remixed && REMIXED.includes(genre) ? yours?.now : null;
+  try {
+    ({ default: song } = await import(`../songs/${genre}.js`));
+    if (one) { const { WANT, desked, written } = await import("./guest/remixes.js"); ({ title, commits } = written(genre, one.data, n)); commits = commits.map((c) => ({ ...c, hash: hashed(c.text, c.bar) })); guest = { id: one.id, written, original: one.data, data: one.data, live: one.data.how !== "net", how: one.data.how, who: one.data.who, want: WANT[genre], desk: desked(song.usual) }; }
+    else { ({ title, commits, look: own } = song.story(`${genre}/${n}`)); hears(genre, n); }
+  } catch (e) { $("why").textContent = e.message; return; }
   // `6.xY…`: what somebody has written at the ghost's sixth commit.
   const [k, said] = sent?.split(".") ?? [], theirs = said && commits[k] && !commits[k].unfinished ? await unpack(commits[k].text, said) : null;
   if (mine !== turn) return;
   if (hand) leave();
-  Object.assign(at, { genre, n, after: null, song, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
+  Object.assign(at, { genre, n, mine: guest, after: null, song, title, commits, story: commits, next: null, sent: null, first: 0, score: null, heard: null, starts: about(commits), shown: -1, hot: null }); broken = null;
   if (theirs) { commits = received(commits, Number(k), { ...theirs, hash: hashed(theirs.text, 0) }); Object.assign(at, { commits, sent, first: Number(k), starts: about(commits) }); }
   const look = LOOKS[own ?? genre.replace("-", " ")];
   root.style.setProperty("--weight", look.weight); root.style.setProperty("--loud", look.loud);
   paper.open(commits, look); paper.rests = null; paper.eye = undefined;
+  $("save").hidden = !guest; for (const a of $("files").children) a.href = `#${a.dataset.genre}/${guest && REMIXED.includes(a.dataset.genre) ? "~" : ""}1`;
   $("title").textContent = title; document.title = `${title} · Muzyka`;
   $("why").textContent = title;
   for (const a of $("files").children) if ((a.ariaCurrent = a.dataset.genre === genre ? "page" : null)) $("files").scrollLeft = a.offsetLeft - $("files").offsetLeft - 40;
   log();
   // (The one before is a step back.)
-  if (!keep) history[on ? "pushState" : "replaceState"](null, "", `#${genre}/${n}`);
+  if (!keep) history[on ? "pushState" : "replaceState"](null, "", `#${genre}/${guest ? "~" : ""}${n}`);
   if (!ready) return;
   await launch(commits, { bar: commits[at.first].bar });
   if (mute !== null) { $("run").hidden = true; clock.from -= 1000 * Number(mute); }
@@ -167,6 +181,8 @@ function named() {
 }
 /** Whoever copies the address sends what is written there: his commit stands in it for as long as it is the one that is heard. */
 async function addressed(c) {
+  // (What stands round a song of one's own says nothing to who has not got it.)
+  if (at.mine) return;
   const plain = `#${at.genre}/${at.n}`, { story } = at, said = c?.work ? await pack(story[c.k].text, { text: c.text, why: c.why.replace(/^you: /, "somebody: ") }) : null;
   if (story === at.story && at.commits.includes(c)) history.replaceState(null, "", said ? `${plain}/${c.k}.${said}` : plain);
 }
@@ -184,7 +200,7 @@ const taken = () => at.commits.findLast((c) => c.by && c.work >= hand.first)?.wh
 function release() { if (!hand) return; const { k } = hand, what = taken(), bar = now(1.2); leave(); addressed(at.commits[0]); launch(resumed(at.commits, bar, at.story, k, what), { keep: true }); }
 function slip() { document.body.classList.toggle("slip", !!hand?.slip); $("git").textContent = hand?.slip ? `${hand.slip.row ? `${hand.slip.row}: ` : ""}${hand.slip.says}` : "git commit -m"; scrolled(); }
 let waits = 0;
-typed.addEventListener("input", () => { if (hand.slip) { hand.slip = null; slip(); } scrolled(); clearTimeout(waits); waits = setTimeout(commit, 700); });
+typed.addEventListener("input", () => { if (!hand) return; if (hand.slip) { hand.slip = null; slip(); } scrolled(); clearTimeout(waits); waits = setTimeout(commit, 700); });
 typed.addEventListener("scroll", scrolled);
 typed.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); release(); }
@@ -243,15 +259,105 @@ addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); if (at.shown + 1 < at.commits.length) seek(at.shown + 1); }
   else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); seek(Math.max(0, at.shown - 1)); }
   else if (e.key === "n") next();
+  else if (e.key === "o") $("file").click();
+  else if (e.key === "s") save();
   else if (e.key === "e") { e.preventDefault(); enter(); }
   else if (e.key === "Escape") release();
 });
-const address = () => { const [, genre, n, sent] = /^#([a-z-]+)(?:\/(\d+))?(?:\/(\d+\.[\w-]+))?/.exec(location.hash) ?? []; return [[...GENRES, ...HIDDEN].includes(genre) ? genre : "trap", Number(n) || 1, sent ?? null]; };
-addEventListener("hashchange", () => { const [genre, n, sent] = address(); if (genre !== at.genre || n !== at.n || sent !== at.sent) go(genre, n, { keep: true, sent }); });
+const address = () => { const [, genre, own, n, sent] = /^#([a-z-]+)(?:\/(~?)(\d+))?(?:\/(\d+\.[\w-]+))?/.exec(location.hash) ?? []; return [[...GENRES, ...HIDDEN].includes(genre) ? genre : "trap", Number(n) || 1, sent ?? null, !!own]; };
+addEventListener("hashchange", () => { const [genre, n, sent, mine] = address(); if (genre !== at.genre || n !== at.n || sent !== at.sent || mine !== !!at.mine) go(genre, n, { keep: true, sent, mine }); });
 new ResizeObserver(() => paper.fit()).observe($("code"));
 
-globalThis.ghost = { host, at, paper, seek, enter, release, typed: $("hand"), still: (seconds) => { clock.still = seconds * 48000; } };
+globalThis.ghost = { host, at, dropped, paper, seek, enter, release, typed: $("hand"), still: (seconds) => { clock.still = seconds * 48000; } };
+// ---- A song of the visitor's own ----
+
+/** Who has them (yours.js), from the first one on. */
+let yours = null;
+async function dropped(files) {
+  const all = [...files].filter((f) => f instanceof File);
+  if (!all.length) return;
+  const { Yours } = await import("./yours.js");
+  yours ??= new Yours(host, { changed, heard: () => go(REMIXED.includes(at.genre) ? at.genre : "trap", 1, { on: true, mine: true }), gone: () => { if (at.mine) go(at.genre, 1); } });
+  yours.add(all);
+}
+$("yours").onclick = () => $("file").click();
+$("file").onchange = () => { dropped($("file").files); $("file").value = ""; };
+addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("over"); });
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("over"); });
+addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("over"); dropped(e.dataTransfer.files); });
+// Keep this take’s deck of cards, clock and places. Only the lead and its accompaniment change; what was typed is never regenerated.
+function revised({ genre, n, commits, story, mine }, data) {
+  const who = { ...data.take, places: mine.original.who.places };
+  const heard = { ...mine.original.heard, somebody: data.heard.somebody };
+  const next = { mine: { ...mine, data, who, how: data.how }, commits, story };
+  if (mine.how === "net" || data.how !== "net" && data.heard.somebody === mine.data.heard.somebody) return next;
+  const fresh = mine.written(genre, { who, heard, how: data.how }, n).commits;
+  const replace = new Map(story.map((c, i) => [c.hash, fresh[i]?.text]));
+  const update = (c) => {
+    const text = replace.get(c.hash);
+    return c.by || !text || c.text === text ? c : { ...c, text, hash: hashed(text, c.bar) };
+  };
+  next.story = story.map(update); next.commits = commits.map(update);
+  return next;
+}
+function changed(song) {
+  if (!song || at.mine?.id !== song.id || at.mine.data === song.data || host.coming || hand || !at.score) return;
+  const upgrade = revised(at, song.data);
+  launch(upgrade.commits, { keep: true, upgrade });
+}
+
+let waiting = null;
+/** What is heard now, as a file. */
+async function save() {
+  const { now } = yours ?? {}, name = `${now?.name} (${at.genre} ${at.n})`, b = $("save");
+  if (!now || !at.mine || b.disabled) return;
+  if (waiting) { waiting(); return; }
+  const take = { ...at }, seed = `${at.genre}/remix ${at.n}`, early = $("as-is");
+  try {
+    let asIs = false;
+    if (now.data.how !== "net") {
+      b.textContent = "waiting for stems"; early.hidden = false;
+      const pressed = new Promise((done) => { waiting = early.onclick = () => done(true); });
+      asIs = await Promise.race([now.ready.then(() => false), pressed]);
+      if (!asIs && now.data?.how !== "net" && yours.now === now && !yours.wants) {
+        yours.says("Her voice could not be separated. Save it as you hear it?");
+        b.textContent = "save as heard";
+        asIs = await pressed;
+        yours.says("");
+      }
+      early.hidden = true; waiting = early.onclick = null;
+      if (yours.now !== now || !now.data || (!asIs && now.data.how !== "net")) { b.textContent = "save"; return; }
+    }
+    b.disabled = true; b.textContent = "0 %";
+    const { commits, mine } = asIs ? take : revised(take, now.data);
+    const plain = await host.look("songs/yours.js", script(take, commits, mine), seed, true);
+    const file = await host.save((part) => { b.textContent = `${Math.round(100 * part)} %`; }, { plain, guest: seat(mine, seed) });
+    const url = URL.createObjectURL(new Blob([file], { type: "audio/wav" })), a = Object.assign(document.createElement("a"), { href: url, download: `${name}.wav` });
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  catch (e) { yours.says(`It could not be saved: ${e.message}`); }
+  b.disabled = false; b.textContent = "save";
+}
+$("save").onclick = save;
+
 const opened = () => { const [genre, n, sent] = address(); return go(genre, n, { keep: true, sent }); };
 await opened();
 requestAnimationFrame(draw);
 try { await host.start(); ready = true; opened(); } catch (e) { broken = e.message; $("why").textContent = e.message; }
+
+// ?check times only the net, with forty seconds that never leave this machine.
+if (new URLSearchParams(location.search).has("check")) {
+  const line = document.createElement("output");
+  $("songs").after(line); line.textContent = "SCNet · checking 40\u00a0s…";
+  const net = new Worker(new URL("../ear/band.js", import.meta.url), { type: "module" });
+  const x = Float32Array.from({ length: 40 * 48000 }, (_, i) => 0.24 * Math.sin(i * Math.PI / 100) + 0.45 * Math.sin(i * Math.PI / 400) * Math.exp(-(i % 24000) / 900));
+  const start = performance.now(); let path;
+  const finish = (s) => { line.textContent = `SCNet · ${s} · 40\u00a0s in ${((performance.now() - start) / 1000).toFixed(1)}\u00a0s`; net.terminate(); };
+  net.onerror = (e) => finish(e.message || "unavailable");
+  net.onmessage = ({ data }) => {
+    if (data.path) { path = `${data.path} · ${data.workers}\u00a0worker${data.workers === 1 ? "" : "s"}`; line.textContent = `SCNet · ${path} · checking 40\u00a0s…`; }
+    if (data.wrong || data.vl) finish(data.wrong || path);
+    else if (data.part !== undefined) line.textContent = `SCNet · ${path ?? "starting"} · ${Math.round(data.part * 100)} %`;
+  };
+  net.postMessage({ l: x, r: x }, [x.buffer]);
+}

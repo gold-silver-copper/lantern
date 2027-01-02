@@ -20,6 +20,19 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #run:hover { background: var(--ink); }
 #run[hidden] { display: none; }
 
+#yours { margin-left: auto; flex: none; }
+#work { position: absolute; left: 1.5rem; right: 1.5rem; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin: 0; padding: .5rem .8rem; background: var(--paper); border: 2px solid var(--tune); }
+#work[hidden], #as-is[hidden], #part[hidden], #save[hidden] { display: none; }
+#part { accent-color: var(--tune); width: 12rem; max-width: 40vw; }
+#faster { flex-basis: 100%; color: var(--dim); overflow-wrap: anywhere; }
+#faster:empty { display: none; }
+#songs:not(:empty) { margin-bottom: .7rem; font-size: .82rem; }
+#songs span { display: flex; gap: .6ch; }
+#songs button { font: inherit; color: var(--dim); background: none; border: 0; padding: .2rem 0; cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#songs button:last-child { flex: none; padding: .2rem .5ch; }
+#songs [data-now] button:first-child { color: var(--tune); font-weight: var(--loud); }
+body.over main { outline: 4px dashed var(--tune); outline-offset: -8px; }
+
 #code { cursor: text; }
 #hand { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; background: none; color: transparent; caret-color: var(--tune); white-space: pre; resize: none; outline: 0; overflow: auto; scrollbar-width: none; font-kerning: none; font-variant-ligatures: none; letter-spacing: 0; tab-size: 2; }
 #hand::selection { background: color-mix(in srgb, var(--tune) 30%, transparent); color: transparent; }
@@ -37,7 +50,7 @@ li.now button span:first-child { color: var(--tune); }
 li.drop button span:last-child::before { content: "+ "; color: var(--tune); font-weight: var(--loud); }
 li button:hover { color: var(--tune); }
 
-footer { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto; gap: 1.8rem; align-items: baseline; padding: .8rem 1.6rem 1.2rem; }
+footer { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 1.8rem; align-items: baseline; padding: .8rem 1.6rem 1.2rem; }
 footer .button { color: var(--ink); min-width: 8ch; }
 #says { margin: 0; font-size: clamp(1rem, 1.9vw, 1.6rem); line-height: 1.25; min-height: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #git { color: var(--dim); }
@@ -60,6 +73,9 @@ footer .button { color: var(--ink); min-width: 8ch; }
   nav { margin: 0 -.9rem; padding: 0 .9rem 6px; }
   aside { grid-row: 3; padding: .4rem .9rem 0; }
   h1 { display: none; }
+  #yours { margin: .3rem 0 0; }
+  #songs:not(:empty) { display: flex; gap: 1rem; overflow-x: auto; margin-bottom: .2rem; }
+  #songs span { max-width: 60vw; }
   ol { display: flex; gap: 2px; padding: 0; overflow: visible; flex: none; }
   li { flex: var(--bars) 1 0; min-width: 0; }
   li button { display: block; height: 30px; padding: 0; position: relative; }
@@ -68,7 +84,7 @@ footer .button { color: var(--ink); min-width: 8ch; }
   li.past button::after { background: var(--ink); opacity: 1; }
   li.now button::after { background: var(--tune); opacity: 1; height: 12px; top: 8px; }
   li.drop button::after { height: 12px; top: 8px; }
-  footer { grid-row: 4; gap: .4rem 1rem; grid-template-columns: 1fr auto auto; padding: .1rem .9rem max(.8rem, env(safe-area-inset-bottom)); }
+  footer { grid-row: 4; gap: .4rem 1rem; grid-template-columns: 1fr auto auto auto; padding: .1rem .9rem max(.8rem, env(safe-area-inset-bottom)); }
   #says { grid-column: 1 / -1; grid-row: 1; white-space: normal; min-height: 2.5em; }
   #git { display: none; }
   .slip #git { display: block; white-space: normal; }

@@ -1,11 +1,11 @@
 # Working on Muzyka
 
 Songs are JavaScript, played by JavaScript. **Every sound is mathematics**: no
-recording is ever in this repository or in a song. Recordings are only measured
+recording is ever in this repository or in a song. The one that is heard is that which a visitor drops, on his own device. Recordings are only measured
 against (`test/like.js`; they are fetched into `refs/`, which is ignored).
 The page's letters and buttons come from https://mogy.la/mogy.css, which lies in the
 repository of mogy.la; `style.css` gives them the colours of the song.
-No other runtime dependency, no build step, no framework, no WASM.
+No other runtime dependency but the net for a visitor's own song (`vendor/ort`), no build step, no framework, no WASM of ours.
 
 ## How it hangs together
 
@@ -16,6 +16,8 @@ No other runtime dependency, no build step, no framework, no WASM.
 - `ghost/endless/` who writes songs without end: `endless.js` deals, tries and chooses, `held.js` is a song as he holds it, `stories.js` what the commits say; `pair.js` plays two who live out silently and tells in numbers what became of them,
   `clocks.js` has riffs over the bar line and tempos that turn, `machines.js` automata and whether one is dead or noise; and for each genre `GENRE.js`, how it is made, `GENRE-threads.js`, what it tells, and where it has several kinds of song a file for some of them. Nothing that is heard is run there. A number is one song for ever, for its address is sent about: what changes the songs of
   a genre on purpose writes its marks anew (`npm run marks`, or `npm run marks -- GENRE`; they stand in `test/laws/marks.json`).
+- `ear/` what is known of a song somebody drops: `listen.js` beat and key, `places.js` chords, words and hook, `tune.js` what she sings, `parts.js` the net, `split.js` where there is none; `guest.js` all of it in order. `ghost/guest/` writes remixes round her (`plan.js` how one goes, `genres.js` what
+  each genre does with her), `players/guest.js` is the tape she is on, `engine/guest.js` who plays it: he has the song and never sees a text, and the frame where texts run never has the song. `ghost/yours.js` is the page's side, and `remix.js` the same without a page.
 - `music/` phrases, songs, the desk. `players/` instruments. `engine/` renderer, worker, worklet. `studio/` the sandbox and the page's side of the sound.
 - The renderer works on blocks of 128 frames at 48 kHz, in a worker, seconds
   ahead of what is heard. A block may take long now and then; the mean may not.

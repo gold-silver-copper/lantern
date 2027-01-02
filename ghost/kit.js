@@ -31,9 +31,9 @@ const isStroke = (x) => Array.isArray(x) && typeof x[1] === "number" && !!x[0] &
 /** What a call has given: that it was asked for here is remembered of each note in it. */
 function given(x, node) {
   if (typeof x?.next === "function") SITES.set(x, { site: node.call });
-  if (!Array.isArray(x)) return x;
+  if (!Array.isArray(x) && !x?.[PIECE]) return x;
   const one = (note) => { if (!note || typeof note !== "object" || under(MARKS.get(note), node)) return note; const more = Array.isArray(note) ? [...note] : { ...note }; MARKS.set(more, { ...MARKS.get(note), within: node, was: MARKS.get(note)?.within }); return more; };
-  if (isNote(x)) return one(x);
+  if (!Array.isArray(x) || isNote(x)) return one(x);
   const all = x.map(one);
   MARKS.set(all, { ...MARKS.get(x), within: under(MARKS.get(x), node) ? MARKS.get(x).within : node });
   return all;
@@ -189,16 +189,33 @@ function strokes(what, how, from, bars, at, since) {
 const PIECE = Symbol("piece");
 /** What a tape's list has at `k`: the list's own mark, or that of the call that gave the piece. */
 const ofList = (list, y, k) => { const mark = MARKS.get(list), own = y && typeof y === "object" ? MARKS.get(y) : null; return own ? { ...own, ...(mark?.site !== undefined && { site: mark.site, part: k }) } : mark?.site !== undefined ? { ...mark, part: k } : mark; };
-const slice = (from, { times = 1, back = false, up = 0, climb = 0, long = 1, loud = 1, slow = 1 } = {}) => ({ [PIECE]: true, from, times, back, up, climb, long, loud, slow });
+const slice = (from, { times = 1, back = false, up = 0, climb = 0, long = 1, loud = 1, slow = 1, runs = null, crush = 1 } = {}) => ({ [PIECE]: true, from: Number(from), times, back, up, climb, long, loud, slow, runs, crush, valueOf() { return this.from; } });
+/** A piece of somebody's own song. Its pitch is one thing and how long it lasts another: an eighth lasts an eighth of ours. Past its end the song begins again. */
+function ofSong(reel, s, mark) {
+  const len = q(s.long).over(2), each = len.over(s.times), { slow, up, climb, times } = s, src = lit(mark), whole = 4 * guest.bars * reel.each;
+  if (!(s.long > 0 && s.long <= 512)) fail(`a piece of a tape lasts so many eighths, and not ${shown(s.long)}`);
+  if (!(Number.isInteger(times) && times >= 1 && times <= 64)) fail(`a piece is struck 1 to 64 times, and not ${shown(times)}`);
+  if (!(slow >= 1 / 8 && slow <= 16)) fail(`a tape is slowed 1/8 to 16 times, and not ${shown(slow)}`);
+  const events = [];
+  for (let i = 0; i < times; i++) for (let gone = q(0); gone < each;) {
+    const from = ((((s.from / 2 + gone / slow) % whole) + whole) % whole), dur = s.back || s.runs ? each : q(Math.min(each - gone, (whole - from) * slow));
+    events.push({ at: each.times(i).plus(gone), dur, tape: reel, from, rate: 1, rev: !!s.back, slow, up: up + (climb * i) / times, vel: Math.min(1, s.loud * (times > 3 ? 0.62 + (0.38 * (i + 1)) / times : 1)), ...(s.runs && { runs: s.runs }), ...(s.crush > 1 && { crush: s.crush }), src });
+    gone = gone.plus(dur);
+  }
+  return phrase(events, len);
+}
 function piece(reel, x, mark) {
   const s = typeof x === "number" ? slice(x) : x;
   if (x === null) return silent(1 / 2);
   if (!s?.[PIECE] || !Number.isFinite(s.from)) fail(`a tape is played by its eighths, 0 to 15, or by slice(3, { times: 4 }), and not by ${shown(x)}`);
+  if (reel.song) return ofSong(reel, s, mark);
+  if (s.runs) fail("only a song of your own has a reel to lay a hand on");
   const len = q(s.long).over(2), at = q(s.from).over(2), loop = reel.loop(Math.max(32, Math.ceil(Number(at) + Number(len))));
   let cut = loop.slice(at, at.plus(len.over(s.slow)));
   if (s.slow !== 1) cut = cut.slow(s.slow, 0.05).map((e) => ({ ...e, dur: e.dur.times(s.slow) })).lasting(len);
   if (s.back) cut = cut.reverse();
   if (s.up) cut = cut.pitch(s.up);
+  if (s.crush > 1) cut = cut.crush(s.crush);
   const one = cut.take(len.over(s.times));
   // (A roll is played: it grows.)
   return join(...Array.from({ length: s.times }, (_, i) => one.pitch((s.climb * i) / s.times).loud(s.loud * (s.times > 3 ? 0.6 + (0.4 * (i + 1)) / s.times : 1)))).map((e) => ({ ...e, src: lit(mark) }));
@@ -245,10 +262,29 @@ export class Voice {
   // ---- What others hear of him ----
   /** His notes, `{ from, to, is, src }`: in beats of his line, or of the song for who lives, as far as he has played. `is` is a step, of a chord the highest; of a drummer who lives his strokes, `{ kick: true }`; of a tape the eighth it is from (of one that is cut by a rule nothing is known beforehand). */
   get heard() {
+    if (this.reel?.song) return this.sung;
     if (this.life) return this.life.past;
     if (this.rule) return [];
     if (!this.notes) fail("only who plays notes can be listened to, and only once he plays");
     return (this.known ??= this.notes.events.map((e) => ({ from: Number(e.at), to: Number(e.at.plus(e.dur)), is: e.tape ? Math.floor(2 * e.from + 1e-6) : e.chord ? Math.max(...e.chord) : e.degree, src: e.src })).sort((a, b) => a.from - b.from));
+  }
+  /** What is heard of somebody's own song just there: her tune, whatever has been cut of it, as the key has it; of the band its chords, of the drums their strokes. */
+  get sung() {
+    const { song, each } = this.reel, all = song === "drums" ? guest.heard.drums : song === "bed" || song === "band" ? guest.heard.band : guest.heard.voice;
+    const notes = (events, by, out) => {
+      for (const e of events) {
+        const at = by + Number(e.at), long = Number(e.dur), slow = each * (e.slow ?? 1), a = e.from / each, z = a + long / slow;
+        let low = 0, high = all.length; while (low < high) { const mid = (low + high) >> 1; if (all[mid][0] + all[mid][1] <= a + 1e-6) low = mid + 1; else high = mid; }
+        const own = []; for (let i = low; i < all.length && all[i][0] < z - 1e-6; i++) { const [b, d, is] = all[i], f = Math.max(a, b), t = Math.min(z, b + d); own.push({ from: at + slow * (e.rev ? z - t : f - a), to: at + slow * (e.rev ? z - f : t - a), is, src: e.src }); }
+        out.push(...(e.rev ? own.reverse() : own));
+      }
+      return out;
+    };
+    if (!this.life) { if (this.rule) return []; if (!this.notes) fail("only who plays can be listened to"); return (this.known ??= notes(this.notes.events, 0, [])); }
+    // (What has been played stays as it is: only what has come since is looked up.)
+    const kept = (this.life.sung ??= { all: [], n: 0 });
+    for (; kept.n < this.life.past.length; kept.n++) { const { from, laid } = this.life.past[kept.n]; if (laid) notes(laid, from, kept.all); }
+    return kept.all;
   }
   /** How many beats his line is long. */
   get beats() { return this.tune.reduce((n, [, b]) => n + b, 0); }
@@ -311,7 +347,7 @@ for (const what of DRUMS) Voice.prototype[what] = function (...how) { if (!how.l
 for (const what of DRAWN) Voice.prototype[what] = function (...how) { this.drawn.push({ what, how, site: SITES.get(how[0])?.site }); return this; };
 for (const what of KNOBS) Voice.prototype[what] = function (how) { if (!["number", "function"].includes(typeof how) && !Array.isArray(how)) fail(`.${what} is a number, or a function of t`); this.knobs.set(what, { how, site: SITES.get(how)?.site }); return this; };
 // (A tune played by a bell and a stroke on one are two things.)
-const makers = Object.fromEntries(Object.keys(MAKERS).filter((name) => !["player", "Poly"].includes(name)).map((name) => [name, (...args) => new Voice(name, args)]));
+const makers = Object.fromEntries(Object.keys(MAKERS).filter((name) => !["player", "Poly", "guest", "words"].includes(name)).map((name) => [name, (...args) => new Voice(name, args)]));
 
 /** A curve as points: a number, a list, or a function of t asked at `many` places. */
 export function points(how, many) {
@@ -319,6 +355,42 @@ export function points(how, many) {
   if (!all.length || !all.every(Number.isFinite)) fail(`a curve gives numbers, and not ${shown(all.find((x) => !Number.isFinite(x)))}`);
   return all;
 }
+
+// ---- Somebody's own song ----
+
+/** What has been heard of the song that was dropped (ear/, `guestOf`), or nothing: numbers, and no sound. */
+let guest = null;
+export const host = (who) => { guest = who; };
+const there = () => guest ?? fail("there is no song of yours here: drop one on the page");
+const TONICS = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+/** Beats of ours to one of hers: as she goes, twice, half; or across her, three of ours against two of hers, four against three. */
+export const EACH = [1, 2, 1 / 2, 3 / 2, 4 / 3, 3 / 4, 2 / 3, 3, 8 / 3, 4, 1 / 4];
+/**
+ * How the song goes along with this text: `each`, how many beats of ours one of its own lasts, and `up`, how many semitones it is lifted into this key. Of all that fit the one that is nearest to what a tape does by itself that runs so fast: a tempo of the song's own, times
+ * `2 ** (up / 12)`, leaves it as it was sung. (Six up or six down and twice as long are the same: then down.)
+ */
+export function fitted({ bpm, key: { tonic } }, tempo, key) {
+  const [, name, sign] = /^([a-g])([#b]?)/.exec(String(key ?? "")) ?? [], to = name ? TONICS[name] + (sign === "#" ? 1 : sign === "b" ? -1 : 0) : tonic;
+  let best = null;
+  for (const each of EACH) for (let up = ((to - tonic) % 12) - 24; up <= 24; up += 12) if (Math.abs(up) <= 8) { const natural = 12 * Math.log2(tempo / (bpm * each)), off = Math.abs(natural - up) + 0.02 * Math.abs(up) + (up > 0 ? 0.001 : 0); if (!best || off < best.off) best = { each, up, off }; }
+  return best;
+}
+const fits = () => fitted(there(), WORLD.bpm ?? 120, WORLD.key);
+/** A part of it as somebody who plays: `is` is what more is said of him, `{ worn: 0.5, up: 12 }`. */
+const part = (song, is = {}) => { const { each, up } = fits(); return new Voice("guest", [song, { ...is, up: up + (is.up ?? 0), each }], Object.freeze({ song, each })); };
+/** So many bars of ours from one of its own bars on, `from` bars of ours further: a piece for `.play`, and as a number its first eighth. */
+const stretch = (bar, bars, from = 0) => slice(8 * ((bar - 1) * fits().each + from), { long: 8 * bars });
+/** The chords that lie under a piece, a root for each bar of ours; and on which of its eighths somebody begins a word, the strongest first. */
+const under_ = (x) => { const { each } = fits(), { from, long = 8 } = x?.[PIECE] ? x : { from: Number(x) }; return { each, from, long }; };
+const SONG = {
+  get voice() { return part("voice"); }, get band() { return part("band"); }, get drums() { return part("drums"); }, get bed() { return part("bed"); }, get all() { return part("all"); }, get groove() { return part("groove"); },
+  tape: part,
+  bar: (n, bars = 4) => stretch(n, bars),
+  hook: (from = 0, bars = 4) => stretch(there().places.hook, bars, from), verse: (from = 0, bars = 4) => stretch(there().places.verse, bars, from), other: (from = 0, bars = 4) => stretch(there().places.other, bars, from),
+  height: (from = 0, bars = 4) => stretch(there().places.height, bars, from), aloud: (from = 0, bars = 4) => stretch(there().places.aloud, bars, from), quiet: (from = 0, bars = 4) => stretch(there().places.quiet, bars, from), start: (from = 0, bars = 4) => stretch(there().places.start, bars, from), end: (from = 0, bars = 4) => stretch(there().places.end, bars, from),
+  way: (x) => { const { each, from, long } = under_(x), { chords } = there(); return Array.from({ length: Math.ceil(long / 8) }, (_, k) => { const b = Math.floor((from / 8 + k) / each + 1e-6); return chords[((b % chords.length) + chords.length) % chords.length]; }); },
+  words: (x) => { const { each, from, long } = under_(x), { words, bars } = there(), at = (i) => { const h = (from + i) / each; return Math.abs(h - Math.round(h)) > 1e-6 ? 0 : words[((Math.round(h) % (8 * bars)) + 8 * bars) % (8 * bars)] ?? 0; }; return Array.from({ length: long }, (_, i) => i).filter((i) => at(i) > 0.25).sort((a, b) => at(b) - at(a) || a - b); },
+};
 
 // ---- The kit ----
 
@@ -330,6 +402,12 @@ export const KIT = {
   /** Three steps of the key that stand on `root`, wherever they lie nearest to the chord before. (`[[1, 5, 8], 4]` lies where it is written.) */
   chord: (root, beats = 4, ...more) => [near([root, root + 2, root + 4]), beats, ...more],
   up, slice, timed,
+  /** The song that was dropped: her `voice`, the `band`, the `drums`, the `bed` under both, or `all` of it, each somebody who plays and is heard; `song.hook(0, 8)` eight bars of its hook, `song.bar(33)`; `song.way(piece)` its chords, `song.words(piece)` where words begin. */
+  song: Object.freeze(Object.defineProperties({}, Object.getOwnPropertyDescriptors(SONG))),
+  /** Her voice as an instrument: each note is one of her own syllables, and those that follow each other as she sang them are not cut. `each` and `lies` are how fast and how high her tape runs here. */
+  words: (is = {}) => { const { each, up } = fits(); return new Voice("words", [{ ...is, each, lies: up }]); },
+  /** A hand on the reel: it slows down until it stands; and one that is let go. */
+  brake: (at, long = 4) => slice(at, { long, runs: [1, 0] }), spin: (at, long = 4) => slice(at, { long, runs: [0, 1] }),
   /** The moment, for who lives and for every rule of strokes or cuts: `now.time` in beats and `now.bar` in bars since the song began, `now.beat` how far into the bar. */
   now: {
     get time() { return now ?? fail("there is no now here: it is for who lives, and for rules"); },
@@ -351,7 +429,7 @@ export const KIT = {
   Math: Object.freeze(Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(Math), random: { value: () => fail("a song is the same whenever it is played: there is no Math.random here") } })),
 };
 /** Calls that say nothing by being lit. */
-const SILENT = new Set([...Object.keys(makers), ...Object.keys(HOW), "slice", "roll", "room", "echo", "hush"]);
+const SILENT = new Set([...Object.keys(makers), ...Object.keys(HOW), "slice", "roll", "room", "echo", "hush", "brake", "spin", "words"]);
 
 // ---- Running it ----
 
@@ -418,7 +496,7 @@ function live({ names, sites }, text, lives) {
       }
     }
     life.end = at.plus(beats);
-    life.past.push({ from, to: Number(life.end), is: reel || voice.who === "drums" ? what : Array.isArray(what) ? Math.max(...what) : what?.degree ?? what, ...(sounds.length > src && { src: { from: src } }) });
+    life.past.push({ from, to: Number(life.end), is: reel || voice.who === "drums" ? what : Array.isArray(what) ? Math.max(...what) : what?.degree ?? what, ...(sounds.length > src && { src: { from: src } }), ...(reel?.song && { laid: cut.events }) });
   }
   for (const { life } of due) life.waits = false;
   return born;

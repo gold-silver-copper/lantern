@@ -3,6 +3,7 @@
 
 import { part } from "../music/phrase.js";
 import { Desk, gain, stands, swells } from "./desk.js";
+import { stands as comes } from "./under.js";
 import { Biquad, Svf, clamp, db, keep, soft, yields } from "../players/dsp.js";
 
 /** Frames worked on at a time. */
@@ -108,13 +109,13 @@ function ridden(rides, events, rate) {
 
 /** One player at the desk: his instrument, what he has yet to play, and how his strip stands. */
 class Strip {
-  constructor(name, p, of, { rate, bpm, clock, events, sections, rides = [] }, desk) {
-    Object.assign(this, { name, p, of, perBeat: (60 / bpm) * rate, inst: of.make({ rate, bpm, clock }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: null, until: 0, quiet: 1e9 });
+  constructor(name, p, of, { rate, bpm, clock, events, sections, rides = [], tape = null }, desk) {
+    Object.assign(this, { name, p, of, perBeat: (60 / bpm) * rate, inst: of.make({ rate, bpm, clock, tape }), events: events.filter((e) => e.p === p), next: 0, held: 0, lid: null, until: 0, began: 0, quiet: 1e9 });
     const gain = db(of.level + of.trim), filters = (f) => [new Svf(rate, f), new Svf(rate, f)];
     this.left = gain * Math.min(1, 1 - of.pan); this.right = gain * Math.min(1, 1 + of.pan);
     this.sends = desk.sends(name, of); this.faders = desk.faders(name, of);
     this.cuts = of.cut > 20 ? filters(of.cut) : null; this.lids = filters(1000);
-    // (What the last section leaves shut is still shut while it rings on.)
+    // (What a section leaves shut is still shut while it rings on, in the next one or after the last.)
     this.sweeps = sections.flatMap((s, i) => (name in s.sweep ? [{ f: s.f, n: s.n, of: s.sweep[name], last: i === sections.length - 1 }] : []));
     // A line held through sections goes with their heat, and is still in their gaps.
     this.ride = ridden(rides.filter((x) => x.p === p), this.events, rate); this.rode = 0;
@@ -132,7 +133,7 @@ class Strip {
       const from = e.from + (e.rev ? 0 : elapsed * e.rate / this.perBeat / (e.slow ?? 1));
       this.inst.note({ ...e, from, f: e.f + elapsed, n: e.n - elapsed });
     }
-    this.until = Math.max(this.until, e.f + e.n); this.quiet = 0;
+    this.until = Math.max(this.until, e.f + e.n); this.quiet = 0; this.began = e.f;
   }
 
   /** Rebuild only the strokes still going, yielding to the worker every few blocks. */
@@ -194,7 +195,7 @@ class Strip {
 
   /** The strip's lid: how far it is open where a section moves it, along all of its points. */
   shut(L, R, at) {
-    const w = this.sweeps.find((x) => at >= x.f && (x.last || at < x.f + x.n));
+    const there = (at) => this.sweeps.find((x) => at >= x.f && (x.last || at < x.f + x.n)), w = there(at) ?? (at >= this.until ? there(this.began) : undefined);
     let want = 1;
     if (w) {
       const { of } = w, last = of.length - 1, x = Math.min(1, (at - w.f) / w.n) * last, i = Math.min(x | 0, Math.max(0, last - 1));
@@ -230,7 +231,7 @@ export class Renderer {
    */
   constructor(score, song, start = 0, tell = null, before = BEFORE) {
     const { rate, players } = score, m = song.master;
-    this.score = score; this.tell = tell; this.blocks = 0;
+    this.score = score; this.tell = tell; this.blocks = 0; this.gains = !!score.under || score.sections.some((s) => s.gain);
     // (Where an echo swells it is played from where that begins, unless the machine is slow.)
     const from = Math.min(start - before * rate, before < BEFORE ? start : Math.max(swells(score, start), start - SWELL * rate));
     // (A fader goes straight from block to block: so where one moves the blocks lie as they do for who hears it from the beginning.)
@@ -266,6 +267,8 @@ export class Renderer {
     this.enter = null;
   }
 
+  /** The section of the next `n` frames of which nobody knows yet how loud it is; or -1. */
+  unknown(n) { const { score, position } = this; return score.under ? score.sections.findIndex((s, i) => s.f < position + n + 2 * BLOCK && s.f + s.n > position && comes(score, i) === null) : -1; }
   /** Whether something has to be made before the next `n` frames are played. */
   due(n) { return this.first[0]?.at < this.at + n + BLOCK; }
   /** Does a little of what will be needed, the soonest first; `now` only what cannot wait. Whether there was any. */
@@ -299,6 +302,9 @@ export class Renderer {
       R.set(this.R.subarray(from, from + n), done);
       this.have -= n; done += n;
     }
+    // (One that is over soon after its last note goes out with the room, and is not cut off.)
+    const { frames, fades, rate } = this.score, out = 0.9 * rate;
+    if (fades && this.position + L.length > frames - out) for (let i = 0; i < L.length; i++) { const g = Math.min(1, Math.max(0, (frames - this.position - i) / out)); L[i] *= g; R[i] *= g; }
     this.position += L.length;
   }
 
@@ -317,12 +323,20 @@ export class Renderer {
     for (const s of strips) if (!s.of.drums) this.mix(s, s.near ? 0 : s.of.duck);
     desk.run(L, R, this.sl, this.sr, this.at);
     this.master.run(L, R, BLOCK);
+    // (After the master, or it would give back what is taken away here. What comes out of it is a little late.)
+    if (this.gains) { const a = this.stands(this.at - this.master.ahead), b = this.stands(this.at - this.master.ahead + BLOCK); if (a !== 1 || b !== 1) for (let i = 0; i < BLOCK; i++) { const g = a + ((b - a) * i) / BLOCK; L[i] *= g; R[i] *= g; } }
     this.at += BLOCK;
     if (this.tell && ++this.blocks % TRACE === 0) {
       const seen = Float32Array.from({ length: 2 * strips.length }, (_, i) => strips[i >> 1].inst.seen?.[i & 1 ? "mouth" : "pitch"] ?? 0);
       this.tell({ f: this.at - TRACE * BLOCK, scope: this.scope.slice(), seen });
       this.scope.fill(0);
     }
+  }
+
+  /** How loud all of it is at a frame, by its section: it goes over from one to the next in a hundredth of a second. */
+  stands(frame) {
+    const { score } = this, { sections, rate } = score, k = Math.max(0, sections.findLastIndex((s) => s.f <= frame)), own = comes(score, k) ?? 0, now = db(own), since = (frame - sections[k].f) / (0.01 * rate);
+    return since >= 1 || !k ? now : now + (db(comes(score, k - 1) ?? own) - now) * (1 - Math.max(0, since));
   }
 
   /** Puts a strip into the mix, giving way as far as it does. */

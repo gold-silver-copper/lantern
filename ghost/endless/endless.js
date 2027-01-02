@@ -2,6 +2,7 @@
 
 import { random } from "../../music/random.js";
 import { deal } from "./deal.js";
+import { from, hers, joined } from "./his.js";
 import { NAMED, PLAIN, TELLINGS } from "./stories.js";
 
 /** So many songs at least lie between two of the same thread; and so far back it is known how it was told. */
@@ -35,24 +36,25 @@ export function endless({ genre, packs, counts = {}, write, judge, prove = null,
       for (const it of few) { const own = dealt(it.n); before.forEach((was, k) => { for (const card in counts) if (was[card] === own[card]) it.y += counts[card] * (1 - k / 16); }); }
       return few.reduce((a, b) => (b.y < a.y ? b : a)).n;
     },
-    /** Song `n`, from 0 on: `{ title, code, commits }`, as one that somebody has written; `about` is for who measures it. */
-    write(n) {
+    /** Song `n`, from 0 on: `{ title, code, commits }`, as one that somebody has written; `about` is for who measures it. With `his`, `{ heard, who }` of ear/guest.js, it is a remix of that. */
+    write(n, his = null) {
       const given = dealt(n), no = [];
       let best = null, good = 0, spare = null;
       const all = [];
       for (let i = 0; i < 160 && good < 8 && !(best && i >= 40); i++) {
         const rand = random(`endless/${genre}/${n}/${i}`), other = best && best.i < 10 ? 0 : i, draw = rand.fork("cards"), cards = { ...given };
         for (const [from, which] of redraw) if (other >= from) for (const name of which) cards[name] = draw.pick(packs[name]);
-        const s = write(rand, cards, { plain, named }), { y, why, soft } = judge(s);
+        const s = from(his, genre, rand.fork("his"), n, () => { const s = write(rand, cards, { plain, named }); s.deal = hers(); return s; }), { y, why, soft } = judge(s);
         if (y === null) { no.push(why); if (soft) spare ??= { s, y: 0, cards, why }; continue; }
         good++; all.push({ s, y, cards, i }); if (!best || y > best.y) best = all.at(-1);
       }
       best ??= spare;
       if (prove) best = all.sort((a, b) => b.y - a.y).slice(0, PROVED).find(({ s }) => { const why = prove(s); if (why) no.push(why); return !why; }) ?? best;
       if (!best) throw new Error(`no song for ${n}: ${[...new Set(no)].join(", ")}`);
+      if (his) best.s.commits = joined(best.s, best.s.deal, random(`endless/${genre}/${n}/joined`));
       // (He says what he has done when it is done. What he is still typing he has not said to its end.)
       const { title, commits, tells } = best.s, says = tells.tell(commits.map((c) => c.what)).map((x, i) => (commits[i].unfinished ? { ...x, why: x.why.slice(0, -4) } : x));
-      return { title, ...(best.s.master && { master: best.s.master }), code: commits[0].text, commits: commits.map(({ bars, text, drop, anew, unfinished }, i) => ({ bars, why: says[i].why, ...(i && { text }), ...(drop && { drop }), ...(anew && { anew }), ...(unfinished && { unfinished }) })), about: { y: best.y, no, ...(best.s.duet && { duet: best.s.duet }), peak: best.s.peak ?? null, few: best.s.few ?? null, spare: best.why ?? "", what: commits.map((c) => c.what), said: says.map((x) => x.line), loud: commits.map((c) => c.loud), thread: packs.thread.indexOf(given.thread), cards: best.cards } };
+      return { title, ...(best.s.master && { master: best.s.master }), code: commits[0].text, commits: commits.map(({ bars, text, drop, anew, unfinished }, i) => ({ bars, why: says[i].why, ...(i && { text }), ...(drop && { drop }), ...(anew && { anew }), ...(unfinished && { unfinished }) })), about: { deal: best.s.deal ?? null, y: best.y, no, ...(best.s.duet && { duet: best.s.duet }), peak: best.s.peak ?? null, few: best.s.few ?? null, spare: best.why ?? "", what: commits.map((c) => c.what), said: says.map((x) => x.line), loud: commits.map((c) => c.loud), thread: packs.thread.indexOf(given.thread), cards: best.cards } };
     },
   };
 }

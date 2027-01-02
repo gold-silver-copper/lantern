@@ -4,6 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+/** How long it may take over one thing, in ms. */
+const PATIENCE = 180000;
+
 export async function firefox({ prefix = [], prefs = {} } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "muzyka-"));
   const all = {
@@ -32,7 +35,11 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
     waiting.delete(m.id);
     m.type === "error" ? no?.(new Error(`${m.error}: ${m.message}`)) : done?.(m.result);
   };
-  const send = (method, params = {}) => new Promise((done, no) => { waiting.set(++id, [done, no]); socket.send(JSON.stringify({ id, method, params })); });
+  /** (A browser that hangs says nothing: then it is said here what it was asked.) */
+  const send = (method, params = {}) => new Promise((done, no) => {
+    const own = ++id, late = setTimeout(() => { waiting.delete(own); no(new Error(`firefox has not answered for ${PATIENCE / 1000} s: ${method} ${JSON.stringify(params).slice(0, 300)}`)); }, PATIENCE), over = (f) => (x) => { clearTimeout(late); f(x); };
+    waiting.set(own, [over(done), over(no)]); socket.send(JSON.stringify({ id: own, method, params }));
+  });
   await send("session.new", { capabilities: {} });
   await send("session.subscribe", { events: ["log.entryAdded"] });
   const { contexts: [{ context }] } = await send("browsingContext.getTree");
@@ -70,8 +77,9 @@ export async function firefox({ prefix = [], prefs = {} } = {}) {
     },
     async close() {
       const gone = new Promise((done) => child.once("exit", done));
-      await send("browser.close").catch(() => child.kill());
-      await gone;
+      const kill = setTimeout(() => child.kill("SIGKILL"), 20000);
+      await send("browser.close").catch(() => child.kill("SIGKILL"));
+      await gone; clearTimeout(kill);
       rmSync(profile, { recursive: true, force: true });
     },
   };

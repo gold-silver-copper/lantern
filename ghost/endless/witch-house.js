@@ -1,4 +1,5 @@
 // The question has a hole in it. Who fills it depends on what survived the last turn.
+import { MOUTH, hers } from "./his.js";
 import { mark } from "../../music/random.js";
 import { endless } from "./endless.js";
 import { Held, grounded, unfit } from "./held.js";
@@ -82,7 +83,7 @@ function duet(s, roots, left, right) {
   let hook;
   for (let i = 0; i < 18; i++) {
     const first = rand.pick(1, 3, 5), end = rand.pick(1, 3, 5), top = rand.pick(6, 7, 8);
-    const tune = [first, top, top - 1, rand.pick(1, 2, 3), first, rand.pick(3, 4, 5), rand.pick(2, 3, 5), end];
+    const tune = hers()?.bones(8, rand) ?? [first, top, top - 1, rand.pick(1, 2, 3), first, rand.pick(3, 4, 5), rand.pick(2, 3, 5), end];
     const y = sung(tune.map((d, k) => [d, time[k]]), roots, m);
     if (!hook || y > hook.y) hook = { tune, y };
   }
@@ -240,8 +241,8 @@ function ropes(s, roots, left, bars) {
   const cycle = 8 / time.length, home = { left: 0, right: 6, inside: 3 }[cards.relation];
   let tune, best = -Infinity;
   for (let i = 0; i < 16; i++) {
-    const notes = contour(rand, 8).map((n) => Math.min(n, 8));
-    notes[7] = rand.pick(1, 3, 5);
+    const own = hers()?.bones(8, rand), notes = own ?? contour(rand, 8).map((n) => Math.min(n, 8));
+    if (!own) notes[7] = rand.pick(1, 3, 5);
     const fit = sung(notes.map((n, k) => [n, time[k % time.length]]), roots, m);
     if (fit > best) { tune = notes; best = fit; }
   }
@@ -318,8 +319,8 @@ function canon(s, roots, right, bars) {
   for (let x = 0, i = 0; x < end; x += time[i++ % time.length]) strikes.push(clock(x));
   let best = -Infinity, tune;
   for (let i = 0; i < 16; i++) {
-    const notes = contour(rand, time.length).map((d) => Math.min(8, d));
-    notes[notes.length - 1] = rand.pick(1, 3, 5);
+    const own = hers()?.bones(time.length, rand), notes = own ?? contour(rand, time.length).map((d) => Math.min(8, d));
+    if (!own) notes[notes.length - 1] = rand.pick(1, 3, 5);
     const fit = sung(notes.map((d, k) => [d, time[k]]), roots, m);
     if (fit > best) { tune = notes; best = fit; }
   }
@@ -388,11 +389,14 @@ class House extends Held {
 }
 
 function write(rand, cards, words) {
+  const his = hers();
+  if (his) Object.assign(cards, { meter: his.meter, mode: his.mode, ...(his.mouth && { lead: [...MOUTH(), null, 0] }) });
   const s = new House(rand, cards, words), { meter: m, kit, stride, entry, ends, relation } = cards;
-  const bpm = cards.pace + rand.int(-3, 3), key = `${rand.pick("e", "f", "f#", "g", "g#", "a", "bb")} ${cards.mode}`;
+  const bpm = his?.bpm ?? cards.pace + rand.int(-3, 3), key = `${his?.tone ?? rand.pick("e", "f", "f#", "g", "g#", "a", "bb")} ${cards.mode}`;
   s.head = { bpm, key, meter: m, room: [rand.int(32, 63) / 10, rand.pick(0.4, 0.55, 0.62)], echo: [rand.pick(1/2, 3/4, 1, 3/2), rand.pick(0.38, 0.45, 0.52)] };
   const roots = [1, rand.pick(6, 4, 3, 1), rand.pick(1, 1, 3, 6), rand.pick(7, 5, 4, 1)];
-  if (cards.mode === "phrygian" || cards.mode === "hijaz") roots[rand.pick(1, 3)] = 2;
+  if (his) roots.splice(0, 4, ...his.way);
+  else if (cards.mode === "phrygian" || cards.mode === "hijaz") roots[rand.pick(1, 3)] = 2;
   s.way = grounded(roots, [key]);
   for (const word of "sink show now time tune note ask reply retry ahead wait turn ago row last quiet j age d old gift mine long wear seed begin seek solved rise clock round slip turns all".split(" ")) s.names.add(word);
   const band = { lead: s.name("lead"), second: s.name("voice"), wall: s.name("pad"), low: s.name("low"), beat: s.name("drums"), hats: s.name("extra") };

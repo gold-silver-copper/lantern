@@ -15,6 +15,25 @@ in one line and the music goes on. `git commit -m` is yours too (Ctrl+Enter). Es
 stands in the address: whoever you send that to hears it. Space plays,
 the arrows go from commit to commit, `n` is another song, and the browser's way back leads to the one before.
 
+## Your own song
+
+Drop an MP3 or a WAV on the page, or press `o`: it is taken apart, listened to, and remixed in the genre you are in. `next` is another remix of it, another genre takes it along, `s`
+saves a WAV. It never leaves your device. The remix is a program like any other, and who leads in your song is a player in it:
+
+    const part = song.hook(0, 4)                 // four bars of the hook
+    const lead = song.voice.play(part)
+    const him = sub808().play(knows())           // who lives hears it: lead.at(), lead.speaks()
+
+`song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `aloud` (where there is most singing), `height` (where it is loudest), `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are its chords and `song.words(part)`
+the eighths on which a word begins. At a tempo of its own, times `2 ** (semitones / 12)`, the tape runs as it was played, only faster, and its key goes along.
+On very fast drum music whose pace drifts, the remix can follow the off-beat or begin its bars one beat late.
+It plays at once, with the lead guessed at. Finished stretches of voice and drums enter on four-bar section lines, with the same clock, places and desk and without replacing your edits. Saving waits for all stems. While they arrive or if separation fails, press `save as heard now` for the take already playing. `next` and a change of genre use everything heard by then.
+
+SCNet (Tong and others, MIT) runs on the device in ONNX Runtime Web (MIT). Only after a drop is its model fetched: WebGPU first (38 MB), CPU (23 MB) if the chip is not available or gives an invalid result. Open `?check` to time the selected path on 40 seconds of generated sound.
+
+Her voice is an instrument too: `words({ octave: 4 }).play(hook())` plays each note with the syllable of hers that is most like it. Every second remix is written by the songs without end themselves (`ghost/guest/endless.js`, `ghost/endless/his.js`): they are
+dealt her tune, her chords, her key and a tempo of hers, so the 808 that guesses guesses her next note, and the tune that sorts itself is her hook.
+
 ## A song
 
 What is on the screen is what runs:
@@ -91,6 +110,7 @@ The same number is the same score everywhere. The samples are the same within on
     node test/endless.js trap 500    # songs without end: whether all can be played, and how alike they are
     node test/use.js trap            # what of JavaScript the songs stand on
     node test/wake.js trap           # whether every player can do what he is asked for, without a sound
+    node test/trap.js now 5 12       # endless songs of trap as files, and how long the 808 sounds in their blows
     node test/app.js trap 1 8        # songs played to their end: how loud each commit is
     npm run test:browser             # the page in a Firefox without a window
     npm run like bowed               # how near an instrument is to recordings of real ones

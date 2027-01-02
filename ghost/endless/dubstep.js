@@ -1,4 +1,5 @@
 // The kit keeps four while the voices run long. One mouth owns the floor, even when two others speak through it.
+import { MOUTH, hers } from "./his.js";
 import { endless } from "./endless.js";
 import { Held, raised, seated, unfit } from "./held.js";
 import { dec, num, some, wrapped } from "./deal.js";
@@ -139,11 +140,13 @@ class Dub extends Held {
 }
 
 function write(rand, cards, words) {
+  const his = hers();
+  if (his) Object.assign(cards, { meter: 4, mode: his.mode, root: his.tone, kind: "open", ...(his.mouth && { lead: MOUTH() }) });
   const s = new Dub(rand, cards, words), { meter, mode, root, kit, mouth: [first, next, last], blows, open } = cards;
   for (const name of ["air", "pulse", "bite", "speed", "fast", "show", "now", "ear", "third", "beats", "parts", "mouth", "swing", "learn", "mock", "interrupt", "vote", "gear", "Wheel", "strike", "motor", "sweep", "chase", "clock", "timed", "wave", "rings", "steps", "drift"]) s.names.add(name);
-  const bpm = cards.pace + rand.int(-2, 2), key = `${root} ${mode}`, name = (id) => s.get(id)?.name ?? s.name(id === "second" ? "voice" : id);
+  const bpm = his?.bpm ?? cards.pace + rand.int(-2, 2), key = `${root} ${mode}`, name = (id) => s.get(id)?.name ?? s.name(id === "second" ? "voice" : id);
   s.head = { bpm, key, meter, room: [dec(rand.between(1.3, 3.9)), dec(rand.between(0.32, 0.62))], echo: [rand.pick(1/2, 3/4, 3/8, 1/3, 3/2), dec(rand.between(0.32, 0.48))] };
-  s.way = rand.pick([1, 1, 3, 1], [1, 4, 3, 1], [1, 3, 7, 1], [1, 6, 5, 1], [1, 2, 1, 5]);
+  s.way = his?.way ?? rand.pick([1, 1, 3, 1], [1, 4, 3, 1], [1, 3, 7, 1], [1, 6, 5, 1], [1, 2, 1, 5]);
   const own = ["knock", "signal", "toll"].includes(cards.kind);
   const m = s.motif = motif(rand.fork("tune"), { name: s.name("motif"), way: s.way, meter, kinds: [own ? hook(cards.kind) : cards.kind], lengths: own ? [2] : [1, 2, 2] });
   const ask = m.calls.map((args) => ({ args })), half = ask.slice(0, ask.length / 2), replies = rand.pick(
@@ -168,10 +171,10 @@ function write(rand, cards, words) {
   const hat = (i, crack = true) => s.put({ id: "extra", name: name("extra"), make: 'drums("tight")', rows: () => beat[i % beat.length].hat, loud: 0.09, tail: crack ? ["  .clap([8]).level(1)"] : ["  .level(-5)"] });
   const stamp = (i) => { drums(beat[i % beat.length].kick); hat(i); };
   const jaw = (what, quiet = false) => {
-    const level = { water: -1, radio: 0, horn: -1, hollow: -1, bark: -1, yoi: -1 }[first], make = `wobble("${first}", { into: ["${next}", "${last}"] })`;
+    const level = { water: -1, radio: 0, horn: -1, hollow: -1, bark: -1, yoi: -1 }[first], high = his?.his.tonic < 4, make = `wobble("${first}", { ${high ? "octave: 2, " : ""}into: ["${next}", "${last}"] })`;
     const tail = [...what.tail];
     if (quiet || level !== undefined) tail.push(`  .level(${quiet ? -9 : level})`);
-    s.put({ id: "throat", name: name("throat"), make, ...what, tail, octave: 1, loud: quiet ? 0.22 : 1.1, lows: () => [1] });
+    s.put({ id: "throat", name: name("throat"), make, ...what, tail, octave: high ? 2 : 1, loud: quiet ? 0.22 : 1.1, lows: () => [1] });
   };
   const say = (act, bars) => s.say(act, bars);
   const lengths = {

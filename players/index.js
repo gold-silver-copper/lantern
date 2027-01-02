@@ -1,5 +1,7 @@
 import { named } from "./dsp.js";
 import * as DECK from "./deck.js";
+import { guest as guest_ } from "./guest.js";
+import { words as words_ } from "./words.js";
 import * as DRUMS from "./drums.js";
 import * as BASS from "./bass.js";
 import * as GUITAR from "./guitar.js";
@@ -17,6 +19,7 @@ import * as STRANGE from "./strange.js";
 export { player, Poly } from "./dsp.js";
 export const { drums } = named(DRUMS);
 export const { deck } = named(DECK);
+export const { guest, words } = named({ guest: guest_, words: words_ });
 export const { sub808, wobble, reese } = named(BASS);
 export const { guitar, bass, clean } = named(GUITAR);
 export const { bell, pad, lead, pluck, acid, supersaw, haze, stab, siren, drone, sweeps } = named(SYNTH);
