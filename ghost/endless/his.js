@@ -5,18 +5,18 @@ import { SCALES } from "../../ear/listen.js";
 import * as MAKERS from "../../players/index.js";
 import { GENRES } from "../guest/genres.js";
 import { tempi } from "../guest/plan.js";
-import { mark } from "../../music/random.js";
+import { mark, random } from "../../music/random.js";
 import { WIDE, num, wrapped } from "./deal.js";
 
 /** Who can go across her beat: three against two or four, `threes` in bars of three, so that a bar of hers is two of ours, or one; `fours` in bars of four, where the bass stands on one note. And how often her own syllables have the tune, if not in six of ten. */
 const WAYS = { trap: {}, "witch-house": { threes: true }, dubstep: { fours: true }, "black-metal": { threes: true }, breakcore: { threes: true, wild: 1 / 6, mouth: 0.3 } };
 /**
- * How loud she is, and how much softer the others are beside her than without her, in dB, `[in a blow, where it is cool]`: who has a tune of his own, who strikes, and who has the bass. (Measured by how much of a remix is surely hers: a song is known by its band more than by its voice, and a
+ * How loud she is, and how much softer the others are beside her than without her, in dB, `[in a blow, where it is cool]`: who has a tune of his own, who strikes, and who has the bass. `sings`: her voice by itself over that; `lows`: under how many Hz her band is silent in a blow. (Measured by how much of a remix is surely hers: a song is known by its band more than by its voice, and a
  * filtered break covers a whole band.)
  */
 const BESIDE = {
-  trap: { her: [7, 2], tunes: [-8, -11], drums: [0, -6], bass: [-1, -6] }, "witch-house": { her: [3, 0], tunes: [-6, -9], drums: [0, -6], bass: [-2, -4] }, dubstep: { her: [3, -1], tunes: [-8, -10], drums: [0, -6], bass: [0, -5] },
-  "black-metal": { her: [4, 0], tunes: [-4, -8], drums: [-1, -7], bass: [-2, -5] }, breakcore: { her: [8, 1], tunes: [-12, -12], drums: [-1, -10], bass: [-7, -8] },
+  trap: { her: [7, 2], lows: 150, tunes: [-8, -11], drums: [0, -6], bass: [-1, -6] }, "witch-house": { her: [6, 2], sings: [1, 0], tunes: [-8, -11], drums: [0, -7], bass: [-3, -6] }, dubstep: { her: [3, -1], tunes: [-8, -10], drums: [0, -6], bass: [0, -5] },
+  "black-metal": { her: [4, 0], tunes: [-4, -8], drums: [-1, -7], bass: [-2, -5] }, breakcore: { her: [7, 1], sings: [3], lows: 70, tunes: [-12, -12], drums: [2, -10], bass: [-5, -8] },
 };
 const PLAYERS = new Set(Object.keys(MAKERS));
 const TONES = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"], mod = (x, n) => ((x % n) + n) % n;
@@ -27,15 +27,15 @@ const ROWS = 58, LONGEST = 200;
 let own = null;
 export const hers = () => own;
 /** Has `f` write from a song, `{ heard, who }` as ear/guest.js gives it, in a genre. */
-export function from(song, genre, rand, f) { const was = own; own = song && dealt(song, genre, rand); try { return f(); } finally { own = was; } }
+export function from(song, genre, rand, n, f) { const was = own; own = song && dealt(song, genre, rand, random(`${genre}/${n}/wild`)()); try { return f(); } finally { own = was; } }
 
 /**
- * A tempo of that genre at which she is as she was sung: `{ bpm, each, up, meter }`. All there are, and how far she may be moved, `tempi` of plan.js says. Who cannot go across her beat takes the nearest that is straight; if there is none the genre gives way, and not she.
+ * A tempo of that genre at which she is as she was sung: `{ bpm, each, up, meter }`. All there are, and how far she may be moved, `tempi` of plan.js says. Who cannot go across her beat takes the nearest that is straight; if there is none the genre gives way, and not she. `luck`, 0 to 1, is thrown once for a song and not for each of its drafts: the few who have her far faster are few.
  */
-export function paced(heard, genre, rand = null) {
+export function paced(heard, genre, rand = null, luck = 1) {
   const { threes, fours, wild = 0 } = WAYS[genre], own = GENRES[genre], [low, high] = own.range;
   const fit = (all) => all.filter((x) => x.each < 4 && x.each > 1 / 4).flatMap(({ bpm, each, up, off }) => (Number.isInteger(Math.log2(each)) ? [{ bpm, each, up, meter: 4, off }] : threes && [3 / 2, 3 / 4].includes(each) ? [{ bpm, each, up, meter: 3, off }] : fours ? [{ bpm, each, up, meter: 4, off }] : []));
-  let all = rand?.chance(wild) ? fit(tempi(heard, own, true)) : [];
+  let all = luck < wild ? fit(tempi(heard, own, true)) : [];
   for (let wide = 1; !all.length; wide += 0.05) all = fit(tempi(heard, { ...own, range: [low / wide, high * wide] }));
   const near = all.filter((x) => x.off <= all[0].off + 1), { off, ...it } = rand ? rand.pick(near) : near[0];
   return it;
@@ -59,8 +59,8 @@ function taleOf(who, from, beats, each, { most = 14, grid = 1 / 4 } = {}) {
 }
 
 /** All that is dealt of a song in a genre. (While her voice is only guessed at, `how` is not "net": then she is no instrument, and is never left alone. What was taken for her may be silence once she is known.) */
-function dealt({ heard, who, how = "net" }, genre, rand) {
-  const { bpm, each, up, meter } = paced(heard, genre, rand), { mode } = heard.key, tonic = mod(heard.key.tonic + up, 12), tone = TONES[tonic], four = (4 * meter) / each, hook = who.places.hook, beat = (bar) => 4 * (bar - 1), sings = heard.somebody > 0.35;
+function dealt({ heard, who, how = "net" }, genre, rand, luck) {
+  const { bpm, each, up, meter } = paced(heard, genre, rand, luck), { mode } = heard.key, tonic = mod(heard.key.tonic + up, 12), tone = TONES[tonic], four = (4 * meter) / each, hook = who.places.hook, beat = (bar) => 4 * (bar - 1), sings = heard.somebody > 0.35;
   // (Of the halves of the hook the one in which there is more of a tune.)
   const much = (bar) => { const all = who.heard.voice.filter(([a]) => a >= beat(bar) && a < beat(bar) + four); return singing(who, beat(bar), four) + 0.12 * Math.min(6, new Set(all.map(([, , d]) => d)).size); };
   const half = hook + four / 4, best = half + four / 4 <= who.bars + 1 && much(half) > much(hook) + 0.25 ? half : hook;
@@ -117,12 +117,12 @@ function with_(text, block) {
 /** Who has the bass; and what is hers, or is nobody. */
 const BASS = new Set(["sub808", "reese", "wobble", "bass"]), HERS = new Set(["room", "echo", "words"]);
 /** A text in which whoever has a tune or a chord of his own is `tunes` dB softer, who strikes `drums` and who has the bass `bass`: they go on, and the others hear them as before. Two tunes at once are neither. */
-function hushed(text, tunes, drums, bass) {
+function hushed(text, tunes, drums, bass, words = 0) {
   const rows = text.split("\n"), out = [];
   for (let i = 0; i < rows.length;) {
     const [, name, maker] = /^(?:const (\w+) = )?(\w+)[.(]/.exec(rows[i]) ?? [], from = i++;
     while (i < rows.length && /^[\s)]/.test(rows[i])) i++;
-    const block = rows.slice(from, i), by = !name || HERS.has(maker) || !PLAYERS.has(maker) ? 0 : maker === "drums" ? drums : BASS.has(maker) ? bass : tunes;
+    const block = rows.slice(from, i), by = name && maker === "words" ? words : !name || HERS.has(maker) || !PLAYERS.has(maker) ? 0 : maker === "drums" ? drums : BASS.has(maker) ? bass : tunes;
     if (!by) { out.push(...block); continue; }
     const said = /\.level\((-?[\d.]+)\)/.exec(block.join("\n")), more = `.level(${Number(((said ? Number(said[1]) : 0) + by).toFixed(1))})`;
     if (said) { out.push(...block.flatMap((r) => { const row = r.replace(said[0], more); return row.length <= WIDE ? [row] : [r.replace(said[0], ""), `  ${more}`]; })); continue; }
@@ -179,21 +179,23 @@ export function joined(s, deal, rand) {
   const drops = all.filter((c) => c.drop).length;
   let blows = 0, middle = false, hot = 0;
   for (const [i, c0] of all.entries()) {
-    const at = Number(/^const heat = ([\d.]+)/m.exec(c0.text)?.[1] ?? 1) < 0.7 ? 1 : 0, { her, tunes, drums: strikes, bass } = BESIDE[genre], c = c0.unfinished ? c0 : { ...c0, text: hushed(c0.text, tunes[at], strikes[at], bass[at]) };
+    const at = Number(/^const heat = ([\d.]+)/m.exec(c0.text)?.[1] ?? 1) < 0.7 ? 1 : 0, { her, sings: alone_, lows, tunes, drums: strikes, bass } = BESIDE[genre], over = (loud, at) => alone_?.[loud || !at ? 0 : 1], c = c0.unfinished ? c0 : { ...c0, text: hushed(c0.text, tunes[at], strikes[at], bass[at]) };
     if (c.unfinished) { out.push(c); continue; }
     const heat = heatOf(c), still = /^hush\(/m.test(c.text), bars = (c.bars * per(c.text)) / 4, loud = c.drop || (hot && heat >= hot - 0.12);
     if (c.drop) { blows++; hot = heat; place = { bar: hook, gone: 0, span }; } else if (hot && !loud) { hot = 0; place = { bar: elsewhere(), gone: 0, span: Infinity }; }
     // ---- In the middle it is itself again ----
     if (!middle && comes && i && blows >= (deal.mouth ? 1 : Math.max(1, Math.floor(drops / 2))) && !loud && !still) { middle = true; alone(c, again, 0.45, deal.mouth ? "all" : rand.pick("all", "all", "groove"), "\n  .level(-8)"); }
     const mouths = [...c.text.matchAll(/^const (\w+) = words\(/gm)].some(([, name]) => !new RegExp(`^${name}\\.stop\\(\\)`, "m").test(c.text)), now = sings && singing(who, 4 * (place.bar - 1 + (place.gone % place.span) / deal.each), (4 * bars) / deal.each) > 0.15;
-    const player = (name, part, at, level) => { const head = `const ${name} = song.${loud && genre === "trap" && part !== "voice" ? `tape("${part}", { cut: 150 })` : part}`, plays = runs(deal, at.bar, at.gone, bars, at.span), one = head + plays.trim(), rows = plays.includes("\n") || one.length > WIDE ? [head, plays] : [one], how = level ? `.level(${level})` : ""; return rows.length < 2 && one.length + how.length <= WIDE ? [one + how] : [...rows, ...(how ? [`  ${how}`] : [])]; };
+    const player = (name, part, at, level) => { const head = `const ${name} = song.${loud && lows && part !== "voice" ? `tape("${part}", { cut: ${lows} })` : part}`, plays = runs(deal, at.bar, at.gone, bars, at.span), one = head + plays.trim(), rows = plays.includes("\n") || one.length > WIDE ? [head, plays] : [one], how = level ? `.level(${level})` : ""; return rows.length < 2 && one.length + how.length <= WIDE ? [one + how] : [...rows, ...(how ? [`  ${how}`] : [])]; };
     // (Who is to know a song has to hear it as it is: voice and band together, and no softer than who plays beside them. A tape does not play softer because the others do: so it is told to, a little, where it is cool.)
     const level = loud || !at ? her[0] : her[1] - Math.round(4 * Math.max(0, 0.5 - heat));
     const low = (level, part = "groove", at = place) => player(band, part, at, level);
     // (Where her syllables have the tune her band is under them, where that tune is from; everywhere else she is there herself.)
-    const ways = still && !loud && heat < 0.9 ? [] : mouths ? [low(level, "bed", loud ? place : { bar: hook, gone: place.gone, span })] : [low(level)];
+    // (In the last blow she sings her hook herself, whole, and her syllables are only just there.)
+    const herself = loud && mouths && blows === drops && place.gone < span;
+    const ways = still && !loud && heat < 0.9 ? [] : herself ? [low(level)] : mouths ? [low(level, "bed", loud ? place : { bar: hook, gone: place.gone, span })] : known && now && over(loud, at) !== undefined ? [[...low(level), "", ...player(she, "voice", place, over(loud, at))], low(level)] : [low(level)];
     // (A text that is long already has its players closer together: each empty row less is one for somebody.)
-    const bell = loud && mouths && deal.bell ? answers(deal.bell, /^const (\w+) = words\(/m.exec(c.text)[1], free, /^const delay = /m.test(c.text)) : null, close = (text) => text.replace(/\n\n+/g, "\n"), base = long(c.text) + (bell ? long(bell) + 6 : ways.length ? 4 : 0) > ROWS ? close(c.text) : c.text;
+    const bell = loud && mouths && deal.bell ? answers(deal.bell, /^const (\w+) = words\(/m.exec(c.text)[1], free, /^const delay = /m.test(c.text)) : null, close = (text) => text.replace(/\n\n+/g, "\n"), own_ = herself ? hushed(c.text, 0, 0, 0, -16) : c.text, base = long(own_) + (bell ? long(bell) + 6 : ways.length ? 4 : 0) > ROWS ? close(own_) : own_;
     const room = (rows) => long(base) + 1 + long(rows.join("\n")) <= ROWS, own = ways.find(room) ?? (!mouths || heat >= 0.9 ? ways.at(-1)?.filter((r) => !r.startsWith("  .level")) : null);
     let text = with_(base, own?.join("\n"));
     // ---- Who would have played the tune: a phrase of his own, an octave over her, as soon as she holds a note or is silent ----

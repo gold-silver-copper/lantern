@@ -44,7 +44,7 @@ export function endless({ genre, packs, counts = {}, write, judge, prove = null,
       for (let i = 0; i < 160 && good < 8 && !(best && i >= 40); i++) {
         const rand = random(`endless/${genre}/${n}/${i}`), other = best && best.i < 10 ? 0 : i, draw = rand.fork("cards"), cards = { ...given };
         for (const [from, which] of redraw) if (other >= from) for (const name of which) cards[name] = draw.pick(packs[name]);
-        const s = from(his, genre, rand.fork("his"), () => { const s = write(rand, cards, { plain, named }); s.deal = hers(); return s; }), { y, why, soft } = judge(s);
+        const s = from(his, genre, rand.fork("his"), n, () => { const s = write(rand, cards, { plain, named }); s.deal = hers(); return s; }), { y, why, soft } = judge(s);
         if (y === null) { no.push(why); if (soft) spare ??= { s, y: 0, cards, why }; continue; }
         good++; all.push({ s, y, cards, i }); if (!best || y > best.y) best = all.at(-1);
       }
