@@ -27,11 +27,12 @@ async function quickNet() {
   postMessage({ path: "WebGPU", workers: 1 }); return run;
 }
 
-/** Reserve at least half the cores for the player and browser. */
+/** A session added about 1.35 GiB of resident memory in Firefox. Reserve cores for playback too. */
 function count() {
-  const cores = Math.floor((navigator.hardwareConcurrency ?? 2) / 2), phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  const memory = navigator.deviceMemory ?? (phone ? 2 : 8);
-  return Math.max(1, Math.min(cores, phone ? 2 : 6, Math.floor(memory * 0.75)));
+  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 1;
+  const cores = navigator.hardwareConcurrency ?? 2;
+  if (!navigator.deviceMemory) return cores >= 12 ? 4 : cores >= 8 ? 2 : 1;
+  return Math.max(1, Math.floor(Math.min(cores / 2, navigator.deviceMemory / 4)));
 }
 
 async function* parts(windows, workers) {
@@ -42,7 +43,7 @@ async function* parts(windows, workers) {
     return;
   } catch (error) { console.info(`The net does without the graphics chip: ${error?.message ?? error}`); }
   // Keep windows already heard if the chip goes away in the middle.
-  yield* parallel(windows.slice(done), Math.min(windows.length - done, workers ?? count(), 6));
+  yield* parallel(windows.slice(done), Math.min(windows.length - done, workers ?? count(), 4));
 }
 
 async function* parallel(windows, many) {
@@ -54,10 +55,12 @@ async function* parallel(windows, many) {
   // A straggler may hold up the overlap, but not leave a whole song in memory waiting for it.
   function ask(w) {
     if (w.at !== null) return;
-    if (!again.length && (next >= windows.length || next >= heard + 2 * many)) return;
+    if (!again.length && (next >= windows.length || next >= heard + 2 * pool.size)) return;
     w.at = again.shift() ?? next++;
-    const pair = windows[w.at].map((x) => x.slice());
-    w.postMessage(pair, pair.map((x) => x.buffer));
+    try {
+      const pair = windows[w.at].map((x) => x.slice());
+      w.postMessage(pair, pair.map((x) => x.buffer));
+    } catch (error) { lost(w, error.message); }
   }
   function lost(w, why) {
     if (!pool.delete(w)) return;
@@ -72,15 +75,21 @@ async function* parallel(windows, many) {
   }
   try {
     for (let i = 0; i < many; i++) {
-      const w = new Worker(new URL("./cpu.js", import.meta.url), { type: "module" });
+      let w;
+      try { w = new Worker(new URL("./cpu.js", import.meta.url), { type: "module" }); }
+      catch (error) {
+        if (!pool.size) throw error;
+        postMessage({ path: "CPU", workers: pool.size }); break;
+      }
       pool.add(w); w.at = -1;
       w.onerror = (e) => { e.preventDefault(); lost(w, e.message || "CPU worker did not start"); };
       w.onmessage = ({ data }) => {
+        if (!pool.has(w)) return;
         if (data.wrong) { lost(w, data.wrong); return; }
         if (data.rows) finished.set(w.at, data.rows);
         w.at = null; ask(w); wake?.();
       };
-      w.postMessage({ model });
+      try { w.postMessage({ model }); } catch (error) { lost(w, error.message); break; }
     }
     while (heard < windows.length) {
       if (failure) throw failure;
