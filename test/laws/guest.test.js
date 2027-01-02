@@ -15,7 +15,7 @@ import { words } from "../../players/index.js";
 import { genre } from "../songs.js";
 import { made } from "../guests.js";
 
-const SONGS = [{}, { seed: 2, bpm: 84.3, mode: "major", tonic: 9, tuning: 0.3 }, { seed: 3, bpm: 153, bars: 90, mode: "harmonic", tonic: 11, tuning: -0.2 }, { seed: 4, bpm: 101.7, bars: 9, somebody: 0, tonic: 1, mode: "dorian" }, { seed: 5, bpm: 140, bars: 160, tonic: 6, mode: "phrygian" }];
+const SONGS = [{}, { seed: 2, bpm: 84.3, mode: "major", tonic: 9, tuning: 0.3 }, { seed: 3, bpm: 153, bars: 90, mode: "harmonic", tonic: 11, tuning: -0.2 }, { seed: 4, bpm: 101.7, bars: 9, somebody: 0, tonic: 1, mode: "dorian" }, { seed: 5, bpm: 140, bars: 160, tonic: 6, mode: "phrygian" }, { seed: 6, bpm: 64, bars: 44, tonic: 2 }, { seed: 7, bpm: 173, bars: 120, tonic: 7, mode: "major" }];
 
 test("in every genre, of every song, a remix is a program that runs, fits the page, lasts as long as it should, and has her whole and in the blow", async () => {
   const wrong = [];
@@ -131,7 +131,7 @@ test("her syllables are an instrument: each note is the one that is most like it
 
 test("there is a tempo for every song in every genre at which she is as she was sung, and the kit finds the same; and that is within two semitones nearly always", () => {
   const three = new Map(); let all = 0;
-  for (const [name, is] of Object.entries(GENRES)) for (let bpm = 60; bpm <= 185; bpm += 0.7) for (const tuning of [-0.4, 0, 0.45]) {
+  for (const [name, is] of Object.entries(GENRES)) for (let bpm = 50; bpm <= 206; bpm += 0.9) for (const tuning of [-0.4, 0, 0.45]) {
     const [best] = tempi({ bpm, tuning }, is); assert.ok(best, `${name} at ${bpm}`); assert.ok(Math.abs(best.up) <= 3); if (Math.abs(best.up) === 3) three.set(name, (three.get(name) ?? 0) + 1); all++;
     for (const t of tempi({ bpm, tuning }, is).slice(0, 4)) { const tonic = (9 + t.up + 24) % 12, { each, up } = fitted({ bpm: bpm * 2 ** (-tuning / 12), key: { tonic: 9 } }, t.bpm, `${["c", "c#", "d", "eb", "e", "f", "f#", "g", "g#", "a", "bb", "b"][tonic]} minor`); assert.ok(Math.abs(each - t.each) < 1e-9 && up === t.up, `${name}, she at ${bpm}: ${t.up} up, ${t.each} beats; the kit says ${up} and ${each}`); }
   }
