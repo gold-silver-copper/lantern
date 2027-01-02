@@ -12,7 +12,7 @@ import { RATE, SHORTEST, Unfit } from "./file.js";
 const HOP = 480, LOOKS = RATE / HOP;
 const N = 2048, BANDS = 32;
 /** The beats a minute it may have. One twice or half as fast is the same to a remix. */
-const SLOWEST = 70, FASTEST = 160;
+const SLOWEST = 62, FASTEST = 205;
 /** How loud every track is made (RMS of what is not silence) before it is worked on. */
 export const LEVEL = 0.14;
 /** Cells of a beat that are told apart. */
@@ -131,7 +131,8 @@ function standing(x) {
 // ---- Its beat ----
 
 /** Beats a minute that are thought of, a hundredth apart. */
-const PACES = Array.from({ length: Math.floor(Math.log(FASTEST / SLOWEST) / 0.01) + 1 }, (_, i) => SLOWEST * Math.exp(0.01 * i));
+const BELOW = Math.floor(Math.log(70 / SLOWEST) / 0.01);
+const PACES = Array.from({ length: BELOW + Math.ceil(Math.log(FASTEST / 70) / 0.01) + 1 }, (_, i) => 70 * Math.exp(0.01 * (i - BELOW)));
 /** Looks from beat to beat, for each look. A pace may drift, but it does not jump. */
 function* paced(struck, from, to) {
   const wide = Math.min(struck.length, 8 * LOOKS), every = LOOKS, times = Math.max(1, Math.ceil((struck.length - wide) / every) + 1);
@@ -161,12 +162,21 @@ function* paced(struck, from, to) {
     came.push(back);
     if (w % 4 === 0) yield from + ((to - from) * w) / times;
   }
-  let k = best.indexOf(Math.max(...best));
-  const way = new Float64Array(times);
-  for (let w = times - 1; w >= 0; w--) { way[w] = (60 * LOOKS) / PACES[k]; k = came[w][k]; }
-  const out = new Float32Array(struck.length);
-  for (let i = 0; i < out.length; i++) { const w = clamp((i - wide / 2) / every, 0, times - 1), j = Math.min(w | 0, times - 1), next = way[Math.min(times - 1, j + 1)]; out[i] = way[j] + (next - way[j]) * (w - j); }
-  return out;
+  const path = (k) => {
+    const way = new Float64Array(times);
+    for (let w = times - 1; w >= 0; w--) { way[w] = (60 * LOOKS) / PACES[k]; k = came[w][k]; }
+    const out = new Float32Array(struck.length);
+    for (let i = 0; i < out.length; i++) { const w = clamp((i - wide / 2) / every, 0, times - 1), j = Math.min(w | 0, times - 1), next = way[Math.min(times - 1, j + 1)]; out[i] = way[j] + (next - way[j]) * (w - j); }
+    return out;
+  };
+  const first = best.indexOf(Math.max(...best)), period = path(first), by = PACES[first] < 108 ? 2 : 0.5;
+  const near = PACES[first] * by, choices = PACES.map((bpm, i) => Math.abs(bpm / near - 1) < 0.08 ? best[i] : -Infinity);
+  const other = best.indexOf(Math.max(...choices));
+  if (other < 0) return { period };
+  const rival = path(other);
+  // An octave rival that merged into the first path has no independent tempo there.
+  for (let i = 0; i < rival.length; i++) if (Math.abs(rival[i] * by / period[i] - 1) > 0.08) rival[i] = period[i] / by;
+  return { period, rival };
 }
 
 /** The looks its beats fall on: each where something is struck, and as far from the last as the pace says. */
@@ -450,9 +460,15 @@ export class Heard {
  */
 export function* listen({ l, r }, parts) {
   const x = yield* single({ l, r }), seen = yield* looked(x, 0, 0.35);
-  const period = yield* paced(seen.struck, 0.35, 0.55);
-  const found = yield* beaten(seen.struck, period, 0.55, 0.65);
-  const grid = gridOf(x, found, period, seen.struck), loop = loopOf(x.length, grid);
+  const { period, rival } = yield* paced(seen.struck, 0.35, 0.55);
+  const found = yield* beaten(seen.struck, period, 0.55, 0.6);
+  let grid = gridOf(x, found, period, seen.struck);
+  const loop = loopOf(x.length, grid);
+  if (!loop && rival && grid.length > 24) {
+    const other = yield* beaten(seen.struck, rival, 0.6, 0.65);
+    const second = gridOf(x, other, rival, seen.struck);
+    grid = preferred(grid, second, seen);
+  }
   const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   // Its notes are read a quarter of a beat at a time, so that they can be put together again for beats of another length.
   const quarters = Float64Array.from({ length: 4 * (there.length - 1) + 1 }, (_, i) => { const k = Math.min(there.length - 2, i >> 2); return there[k] + ((there[k + 1] - there[k]) * (i - 4 * k)) / 4; });
@@ -490,4 +506,20 @@ export function* listen({ l, r }, parts) {
   const bpm = (60 * RATE * (beats.length - 1)) / (beats.at(-1) - beats[0]);
   // How much the beat can be heard: with none this is about what any other look has.
   return new Heard({ frames: x.length, deep: depth(l, r), beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
+}
+
+// A beat at twice the pace needs its own strokes between the slower beats.
+function preferred(first, second, seen) {
+  if (Math.max(first.length, second.length) < 1.8 * Math.min(first.length, second.length)) return first;
+  const [slow, fast] = first.length < second.length ? [first, second] : [second, first];
+  const near = (row, b) => { const i = Math.round(b / HOP); return Math.min(6, Math.max(row[i] ?? 0, row[i - 1] ?? 0, row[i + 1] ?? 0)); };
+  const read = (grid) => {
+    const beats = grid.map((b) => near(seen.struck, b)), low = grid.map((b) => near(seen.low, b));
+    const split = (row, m) => Array.from({ length: m }, (_, k) => mean(row.filter((_, i) => i % m === k)));
+    const [one, two] = split(beats, 2), bars = split(low, 4);
+    return { pace: 60 * RATE / middle(grid.slice(1).map((x, i) => x - grid[i])), hit: mean(beats), both: Math.min(one, two) / (Math.max(one, two) || 1), bar: Math.max(...bars) - mean(bars) };
+  };
+  const a = read(slow), b = read(fast);
+  console.log("paths", first === fast ? "fast" : "slow", ...[a, b].flatMap((x) => Object.values(x).map((v) => v.toFixed(2))));
+  return b.both > 0.55 && b.hit > 0.72 * a.hit && b.bar > 0.8 * a.bar ? fast : first;
 }
