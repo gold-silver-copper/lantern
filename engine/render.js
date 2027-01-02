@@ -319,8 +319,9 @@ export class Renderer {
     for (const x of this.near.values()) x.run(this.at);
     for (const s of strips) if (!s.of.drums) this.mix(s, s.near ? 0 : s.of.duck);
     desk.run(L, R, this.sl, this.sr, this.at);
-    if (this.gains) { const a = this.stands(this.at), b = this.stands(this.at + BLOCK); if (a !== 1 || b !== 1) for (let i = 0; i < BLOCK; i++) { const g = a + ((b - a) * i) / BLOCK; L[i] *= g; R[i] *= g; } }
     this.master.run(L, R, BLOCK);
+    // (After the master, or it would give back what is taken away here. What comes out of it is a little late.)
+    if (this.gains) { const a = this.stands(this.at - this.master.ahead), b = this.stands(this.at - this.master.ahead + BLOCK); if (a !== 1 || b !== 1) for (let i = 0; i < BLOCK; i++) { const g = a + ((b - a) * i) / BLOCK; L[i] *= g; R[i] *= g; } }
     this.at += BLOCK;
     if (this.tell && ++this.blocks % TRACE === 0) {
       const seen = Float32Array.from({ length: 2 * strips.length }, (_, i) => strips[i >> 1].inst.seen?.[i & 1 ? "mouth" : "pitch"] ?? 0);
