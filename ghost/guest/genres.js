@@ -45,7 +45,7 @@ export const WITCH = {
     return [stage < 2 ? "" : `// the same once more, an octave down\nconst under = song\n  .tape("voice", { up: -12, worn: 0.5 })\n  .play(part).level(-9)`,
       `${deep}\nconst low = reese({ drive: 2.2, open: 480 })\n  .play(way.map(root => [deep(root), 4]))`,
       `const rings = supersaw({ open: ${n ? 6200 : 4600} })\n  .play(way.map(root => chord(root))).level(-5)`,
-      `const feet = drums("${kit}").kick(${feet[k % 4]})\n  .snare([8])${thin ? ".level(-4)" : ""}${kit === "gabber" ? "\n  .filter(0.72)" : ""}${stage ? `\nconst rain = drums("tight")\n  .hat(${ticks[(k + n) % 4]})` : ""}`,
+      `const feet = drums("${kit}").kick(${feet[k % 4]})\n  .snare([8])${thin ? ".level(-4)" : ""}${kit === "gabber" ? "\n  .filter(0.5)" : ""}${stage ? `\nconst rain = drums("tight")\n  .hat(${ticks[(k + n) % 4]})` : ""}`,
       !k || stage < 2 ? "" : !tuned ? `// each word sends him to another note of the chord\nfunction* minds() {\n  for (let i = 0;;) {\n    if (lead.speaks()) i++\n    yield show(i % 4, [way[now.bar % 4]\n      + [0, 2, 4, 7][i % 4], 1])\n  }\n}\nconst he = ${who}\n  .play(minds()).means("aches").level(-5)` : `// he only has what was sung ${ago} beats ago\nfunction* minds() {\n  for (;;) {\n    const d = lead.at(now.time - ${ago})\n    yield show(d ?? "", [d ?? rest, 1])\n  }\n}\nconst he = ${who}\n  .play(minds()).means("aches").level(-5)`];
   },
 };
