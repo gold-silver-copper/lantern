@@ -7,8 +7,8 @@ import { beside, blows, called } from "./under.js";
 
 /** Bars of the last blow, in which all are together, out of the middle of which `PLAYED` are played for it (whoever has pressed "next" waits for that), how many dB she may be moved against the others, and how loud (RMS, in dB) all of it is to be there. */
 const BARS = 8, PLAYED = 4, FURTHEST = 12, LOUD = -10;
-/** So many dB under the blows next to it any other section lies at least; and it is played from its beginning for so many bars, to know how loud it is (a blow for `PLAYED`). */
-const UNDER = 3, LONG = 8;
+/** A section is played from its beginning for so many bars, to know how loud it is (a blow for `PLAYED`). */
+const LONG = 8;
 /** Frames that are played at one go. */
 const SLICE = 4800;
 const inDb = (x) => 10 * Math.log10(x + 1e-12);
@@ -61,7 +61,7 @@ export function* lowering({ sections }, under, level, where = () => 0) {
   for (;;) {
     const from = where(), open = sections.filter((s) => under[called(s)] === null), next = open.find((s) => s.f + s.n > from) ?? open[0]; if (!next) return;
     let by = 0;
-    for (const s of open) if (called(s) === called(next)) { let most = Infinity; for (const blow of beside(sections, sections.indexOf(s))) most = Math.min(most, yield* level(blow)); by = Math.min(by, Math.round(10 * (most - UNDER - (yield* level(s)))) / 10); }
+    for (const s of open) if (called(s) === called(next)) { let most = Infinity; for (const [blow, far] of beside(sections, sections.indexOf(s))) most = Math.min(most, (yield* level(blow)) - far); by = Math.min(by, Math.round(10 * (most - (yield* level(s)))) / 10); }
     // (Whoever could not wait has said it himself.)
     under[called(next)] ??= by; yield true;
   }

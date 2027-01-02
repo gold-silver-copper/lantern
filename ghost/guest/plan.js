@@ -48,16 +48,16 @@ const TITLES = ["found on a desk", "rearranged", "not my song", "borrowed until 
 /** Ways through a song (the last blow has the height of it, all others what comes again): scenes of fours of bars, for whoever lives in it counts them. `[what, place, bars, more]`. */
 const WAYS = {
   door: [["open", "start", 4], ["join", "start", 4], ["lift", "hook"], ["blow", "hook", 4], ["calm", "quiet", 8], ["join", "verse", 4], ["lift", "verse"], ["blow", "verse", 3], ["alone", "aloud", 8], ["lift", "height"], ["last", "height", 5], ["end", "end", 4]],
-  cold: [["blow", "hook", 3], ["calm", "quiet", 8], ["join", "verse", 8], ["lift", "other"], ["blow", "other", 4], ["alone", "aloud", 4], ["lift", "height"], ["last", "height", 5], ["end", "end", 4]],
+  cold: [["blow", "hook", 3], ["calm", "quiet", 8], ["join", "verse", 8], ["lift", "height"], ["blow", "height", 4], ["alone", "aloud", 4], ["lift", "height"], ["last", "height", 5], ["end", "end", 4]],
   hers: [["alone", "aloud", 8], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 4], ["calm", "quiet", 4], ["lift", "hook"], ["blow", "hook", 4], ["calm", "start", 4], ["join", "other", 4], ["lift", "height"], ["last", "height", 4], ["end", "quiet", 4]],
-  waves: [["open", "quiet", 4], ["lift", "hook"], ["blow", "hook", 2], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 4], ["lift", "other"], ["blow", "other", 2], ["alone", "aloud", 8], ["lift", "height"], ["last", "height", 4], ["end", "end", 4]],
+  waves: [["open", "quiet", 4], ["lift", "hook"], ["blow", "hook", 2], ["join", "verse", 8], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 4], ["lift", "height"], ["blow", "height", 2], ["alone", "aloud", 8], ["lift", "height"], ["last", "height", 4], ["end", "end", 4]],
   stairs: [["calm", "quiet", 4], ["join", "start", 4], ["lift", "verse"], ["blow", "verse", 2], ["lift", "other"], ["blow", "other", 2], ["lift", "hook"], ["blow", "hook", 4], ["alone", "aloud", 8], ["join", "verse", 4], ["lift", "height"], ["last", "height", 4], ["end", "end", 4]],
-  late: [["open", "start", 8], ["alone", "aloud", 4], ["join", "verse", 8], ["calm", "quiet", 4], ["lift", "hook"], ["blow", "hook", 6], ["calm", "other", 4], ["last", "height", 5], ["end", "quiet", 4]],
-  twice: [["lift", "hook"], ["blow", "hook", 4], ["blow", "other", 2], ["alone", "aloud", 8], ["calm", "quiet", 4], ["lift", "verse"], ["blow", "verse", 3], ["last", "height", 4], ["end", "end", 4]],
+  late: [["open", "start", 8], ["join", "verse", 8], ["lift", "hook"], ["blow", "hook", 4], ["alone", "aloud", 4], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 4], ["lift", "height"], ["last", "height", 5], ["end", "quiet", 4]],
+  twice: [["lift", "hook"], ["blow", "hook", 2], ["blow", "other", 2], ["alone", "aloud", 8], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 4], ["lift", "height"], ["last", "height", 4], ["end", "end", 4]],
   letter: [["alone", "aloud", 4], ["lift", "hook"], ["blow", "hook", 2], ["alone", "verse", 4], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 8], ["join", "other", 4], ["lift", "height"], ["last", "height", 5], ["alone", "aloud", 4]],
 };
 /** How many dB under the last blow the first one comes out, and every other: in the first there are few, and all of them only in the last. */
-export const GAINS = [-4, -2];
+export const GAINS = [-2, -1];
 const SECONDS = [105, 195];
 
 /** The steps of a bass in a key, none under 41 Hz: as it is written. */

@@ -172,7 +172,7 @@ test("the first blow has few, the next more, and all of them are together only i
     const many = blows.map((b) => Math.max(...b.slice(0, 3).map(who))), last = Math.max(...blows.at(-1).map(who)), gains = blows.map((b) => b[0].gain ?? 0);
     // (Who writes without end cannot leave out anybody to whom others listen.)
     if (!(many[0] < last || (what.about.by && many[0] === last))) wrong.push(`${name} ${seed}: ${many.join(", ")}, and ${last} in the last`);
-    if (gains.at(-1) !== 0 || gains.slice(0, -1).some((g, i) => g !== (i ? -2 : -4))) wrong.push(`${name} ${seed}: gains ${gains.join(", ")}`);
+    if (gains.at(-1) !== 0 || gains.slice(0, -1).some((g, i) => g !== (i ? -1 : -2))) wrong.push(`${name} ${seed}: gains ${gains.join(", ")}`);
     const out = (score.frames - score.sounding) / 48000; if (out < 1 || out > 2) wrong.push(`${name} ${seed}: ${out} s after the end`);
   } }
   assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 12).join("\n")}`);
@@ -214,14 +214,18 @@ test("her voice and her bed are one recording: wherever each began, from the nex
   }
 });
 
-test("what leads to a blow and what follows it comes out softer than the blow, by two dB and more, whoever wrote it; and who types there is no louder", async () => {
+test("what leads to a blow and what follows it comes out softer than the blow, by six dB and more or by two, whoever wrote it; and who types there is no louder", async () => {
   const wrong = [], R = 48000;
   for (const name of Object.keys(GENRES)) { const { usual } = await genre(name); for (let seed = 1; seed <= 8; seed++) {
     const what = written(name, made({ seed }), seed), { sections } = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`), R, { still: true }), rand = random(`${name} ${seed}`), sounds = sections.map((s) => (blows(s) ? -11 + (s.gain ?? 0) : rand.pick(-12, -13, -16, -22)));
     const under = Object.fromEntries(sections.map((s) => [called(s), blows(s) ? 0 : null])), first = sections.find((s) => !blows(s) && s.f > 60 * R), work = lowering({ sections }, under, function* (s) { return sounds[sections.indexOf(s)]; }, () => first.f); work.next(); assert.notEqual(under[called(first)], null, "the one that is heard next comes first"); while (!work.next().done);
-    sections.forEach((s, i) => { const x = sounds[i] + stands({ sections, under }, i) - (s.gain ?? 0); if (blows(s)) { if (x !== sounds[i]) wrong.push(`${name} ${seed}: blow ${i} is moved`); return; } for (const by of [-1, 1]) { let k = i; while (sections[k] && !blows(sections[k])) k += by; if (by < 0) while (k > 0 && blows(sections[k - 1])) k--; if (sections[k] && x > sounds[k] - 2) wrong.push(`${name} ${seed}: ${i} comes at ${x}, the blow beside it at ${sounds[k]}`); } });
+    sections.forEach((s, i) => { const x = sounds[i] + stands({ sections, under }, i) - (s.gain ?? 0); if (blows(s)) { if (x !== sounds[i]) wrong.push(`${name} ${seed}: blow ${i} is moved`); return; } for (const by of [-1, 1]) { let k = i; while (sections[k] && !blows(sections[k])) k += by; if (by < 0) while (k > 0 && blows(sections[k - 1])) k--; if (sections[k] && x > sounds[k] - (by > 0 ? 6 : 2)) wrong.push(`${name} ${seed}: ${i} comes at ${x}, the blow beside it at ${sounds[k]}`); } });
   } }
   assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 12).join("\n")}`);
   const sections = [{ name: "a", heat: 0.5 }, { name: "you", heat: 1, gain: -4 }, { name: "b", heat: 1, gain: -4 }, { name: "you", heat: 0.5, gain: -4 }, { name: "c", heat: 0.5 }], score = { sections, under: { "0.5 a": -3, "1 b": 0, "0.5 c": null } }, all = () => sections.map((_, i) => stands(score, i));
-  assert.deepEqual(all(), [-3, -7, -4, -4, null]); guessed(score, 4); assert.deepEqual(all(), [-3, -7, -4, -4, -5]);
+  assert.deepEqual(all(), [-3, -7, -4, -4, null]); guessed(score, 4); assert.deepEqual(all(), [-3, -7, -4, -4, -5.5]);
+});
+
+test("every way through a song has three blows and more, each with something softer before it", () => {
+  for (const name of Object.keys(GENRES)) for (let seed = 1; seed <= 15; seed += 2) { const { commits, about } = written(name, made({ seed }), seed), hot = (c) => Number(/const heat = ([\d.]+)/.exec(c.text)[1]) >= 0.78; const begun = commits.filter((c, i) => c.drop && (!i || !hot(commits[i - 1]))).length; assert.ok(begun >= 3, `${name} ${seed}, "${about.way}": ${begun} blows`); }
 });
