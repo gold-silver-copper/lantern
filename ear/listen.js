@@ -180,15 +180,15 @@ function* paced(struck, from, to) {
 }
 
 /** The looks its beats fall on: each where something is struck, and as far from the last as the pace says. */
-function* beaten(struck, period, from, to) {
+function* beaten(struck, period, from, to, anchored = false) {
   const n = struck.length, best = new Float32Array(n), back = new Int32Array(n).fill(-1);
   for (let t = 0; t < n; t++) {
     const p = period[t], a = Math.max(0, Math.round(t - 2 * p)), b = Math.round(t - p / 2);
-    let [top, who] = [0, -1];
+    let [top, who] = [anchored && t < 3 ? 30 : 0, -1];
     // A return to tempo may land between two soft beats. Their offbeat can still be quite clear.
     for (let i = a; i <= b; i++) {
       const mid = (t + i) >> 1, half = Math.max(struck[mid], 0.8 * (struck[mid - 1] ?? 0), 0.8 * (struck[mid + 1] ?? 0));
-      const x = best[i] + 0.42 * half - 115 * Math.log((t - i) / p) ** 2;
+      const x = best[i] + 0.42 * half - (anchored ? 550 : 115) * Math.log((t - i) / p) ** 2;
       if (x > top) { top = x; who = i; }
     }
     best[t] = top + struck[t] + 0.5 * ((struck[t - 1] ?? 0) + (struck[t + 1] ?? 0)); back[t] = who;
@@ -418,7 +418,6 @@ function barsOf(seen, chroma, beats) {
   // (Its parts say which beat is the first, but not how many there are: of three beats each has more of them by chance than of four.)
   const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0)), whole = all.map((x, i) => x + PARTS * parts(meter, i) + (i === 0 && Math.abs(beats[0]) < 0.15 * (beats[1] - beats[0]) ? 2 : 0)), first = whole.indexOf(Math.max(...whole)); return { meter, first, much: Math.max(...all) }; };
   const four = best(4), three = best(3);
-  console.log("bar", four.first, three.first, Math.round(beats[0] / 48), Math.round((beats[1] - beats[0]) / 48));
   return many > 24 && three.much > 0.35 && three.much > 1.5 * four.much ? three : four;
 }
 
@@ -466,9 +465,20 @@ export function* listen({ l, r }, parts) {
   let grid = gridOf(x, found, period, seen.struck);
   const loop = loopOf(x.length, grid);
   if (!loop && rival && grid.length > 24) {
-    const other = yield* beaten(seen.struck, rival, 0.6, 0.65);
+    const other = yield* beaten(seen.struck, rival, 0.6, 0.63);
     const second = gridOf(x, other, rival, seen.struck);
     grid = preferred(grid, second, seen);
+    // A run of syncopated strokes can draw a fast pulse off its eighth. Try following it from the first attack with less give.
+    const step = (grid.at(-1) - grid[0]) / (grid.length - 1);
+    if (step < 0.4 * RATE && grid[0] > 0.25 * step) {
+      const distance = (path) => Math.abs(mean(path) * HOP - step);
+      const pace = distance(period) < distance(rival) ? period : rival;
+      if (distance(pace) < 0.08 * step) {
+        const fixed = yield* beaten(seen.struck, pace, 0.63, 0.65, true);
+        const next = gridOf(x, fixed, pace, seen.struck);
+        if (Math.abs(next[0]) < 0.12 * step && Math.abs(next.length - grid.length) <= 3) grid = next;
+      }
+    }
   }
   const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   // Its notes are read a quarter of a beat at a time, so that they can be put together again for beats of another length.
@@ -526,13 +536,12 @@ function preferred(first, second, seen) {
     const bars = kick.map((x, j) => x + 0.5 * (snare[(j + 1) % 4] + snare[(j + 3) % 4]));
     const bar = Math.max(...bars) - mean(bars), hit = (beats[0] + beats[1]) / grid.length, both = Math.min(...beats) / (Math.max(...beats) || 1);
     const start = Math.abs(grid[0]) / (grid[1] - grid[0]), score = hit + 0.5 * bar + (start < 0.12 ? 0.9 : 0);
-    return { grid, hit, both, bar, start, score };
+    return { grid, hit, both, bar, score };
   };
   const phase = (grid) => {
     const half = Array.from(grid.slice(1), (x, i) => (x + grid[i]) / 2);
     if (half[0] > 0.75 * (half[1] - half[0])) half.unshift(2 * half[0] - half[1]);
     const on = read(grid), off = read(Float64Array.from(half));
-    console.log("phase", ...[on, off].flatMap(({ grid, ...x }) => Object.values(x).map((v) => v.toFixed(2))));
     return off.score > on.score + 0.15 ? off : on;
   };
   const slower = first.length < second.length, a = phase(slower ? first : second), b = phase(slower ? second : first);

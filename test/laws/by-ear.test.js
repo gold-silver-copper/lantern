@@ -27,12 +27,13 @@ test("a quiet answer in two bars is a voice, a little of the band left in the vo
 if (process.env.SCORES) for (const name of process.env.SCORES.split(",")) test(`the old score: ${name}`, async () => {
   const { truth, bpm, meter, errors, key, somebody, right } = await compare("../scores", name, false);
   assert.equal(meter, truth.meter);
-  assert.ok([0.5, 1, 2].some((by) => Math.abs(bpm / (by * truth.bpm) - 1) < 0.02));
+  assert.ok(Math.abs(bpm / truth.bpm - 1) < 0.02, `heard ${bpm}, written ${truth.bpm}`);
   assert.equal(somebody > 0.35, !!truth.melody.length);
   assert.ok(right >= 0.5 * truth.melody.length);
   if (name !== "pop") assert.equal(key.tonic, truth.tonic);
   if (name === "spring") assert.ok(Math.max(...errors.slice(26, 29)) < 100);
-  if (["three", "band", "rap", "slow"].includes(name)) assert.ok(errors.filter((x) => x < 50).length >= 0.85 * errors.length);
+  const limit = ["choir", "cradle"].includes(name) ? 80 : 50;
+  assert.ok(errors.filter((x) => x < limit).length >= 0.85 * errors.length, `bars off by ${errors.join(" ")} ms`);
 });
 
 test("a scream keeps its words on the root, even between pitched phrases", () => {
