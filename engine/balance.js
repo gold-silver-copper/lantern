@@ -4,7 +4,7 @@ import { Biquad, clamp, db } from "../players/dsp.js";
 import { staged } from "../ghost/song.js";
 import { Renderer } from "./render.js";
 
-/** Bars that are played for it, how many dB she may be moved against the others, and how loud (RMS, in dB) all of it is to be there. */
+/** Bars of the last blow, in which all are together, that are played for it, how many dB she may be moved against the others, and how loud (RMS, in dB) all of it is to be there. */
 const BARS = 8, FURTHEST = 12, LOUD = -10;
 const inDb = (x) => 10 * Math.log10(x + 1e-12);
 /** How much there is over 200 Hz, and over 5 kHz against what lies between. */
@@ -18,10 +18,10 @@ function measured(l, r, rate) {
 const LEADS = new Set(["voice", "groove"]);
 /** `{ trims, top, loud }` for `staged`. (`want` may be `{ lead }` as well: then only who leads is set against all who are no guests, they stay where they are, and how far under him his own band lies is for the text to say.) `want` is how many dB she is to have over the others. */
 export function balanced(score, tape, want = 0, on = () => {}) {
-  const { rate } = score, loud = score.sections.find((s) => s.heat >= 0.95) ?? score.sections.reduce((a, b) => (b.heat > a.heat ? b : a)), bar = loud.n / loud.bars, n = Math.round(Math.min(BARS * bar, score.sections.filter((s) => s.f >= loud.f && s.heat > 0.7).reduce((a, s) => (s.f <= loud.f + a + 2 ? a + s.n : a), 0) || loud.n));
+  const { rate } = score, most = Math.max(...score.sections.map((s) => s.heat)), hot = score.sections.findLastIndex((s) => s.heat >= most - 0.04), cold = score.sections.findLastIndex((s, i) => i < hot && s.heat < 0.7), loud = score.sections[cold + 1], bar = loud.n / loud.bars, n = Math.round(Math.min(BARS * bar, score.sections.filter((s) => s.f >= loud.f && s.heat > 0.7).reduce((a, s) => (s.f <= loud.f + a + 2 ? a + s.n : a), 0) || loud.n));
   // (Her syllables lead as her voice does. Where nobody leads in those bars, all that is hers is set against the others.)
-  const own_ = score.players.flatMap((name, p) => (["guest", "words"].includes(score.who[name][0]) ? [p] : [])), there = new Set(score.events.filter((e) => e.f < loud.f + n && e.f + e.n > loud.f).map((e) => e.p)), guests = new Set(own_);
-  const leads = own_.filter((p) => { const [maker, [part]] = score.who[score.players[p]]; return maker === "words" || LEADS.has(part); }), lead = typeof want === "object" && leads.some((p) => there.has(p)), hers = lead ? new Set(leads) : guests;
+  const brought = score.players.flatMap((name, p) => (["guest", "words"].includes(score.who[name][0]) ? [p] : [])), there = new Set(score.events.filter((e) => e.f < loud.f + n && e.f + e.n > loud.f).map((e) => e.p)), guests = new Set(brought);
+  const leads = brought.filter((p) => { const [maker, [part]] = score.who[score.players[p]]; return maker === "words" || LEADS.has(part); }), lead = typeof want === "object" && leads.some((p) => there.has(p)), hers = lead ? new Set(leads) : guests;
   const played = (of, how = null) => {
     on();
     const own = score.events.filter((e) => of(e.p) && e.f < loud.f + n && e.f + e.n > loud.f), [s, song] = staged({ ...score, events: own }, tape, how ?? {}), it = new Renderer(s, how ? song : { ...song, master: { loud: -20, top: 0 } }, loud.f, null, 0.5), l = new Float32Array(n), r = new Float32Array(n);

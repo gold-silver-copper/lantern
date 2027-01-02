@@ -67,7 +67,7 @@ function silences(name, usual, what, who, seed) {
     const a = e.from / each, long = e.n / beat / (e.slow ?? 1) / each; for (const again of [0, whole]) for (const [b, d] of who.heard.voice) { const x = Math.max(a, b + again), y = Math.min(a + long, b + d + again); if (y > x) { const at = (t) => e.f + (e.rev ? a + long - t : t - a) * each * (e.slow ?? 1) * beat; heard.push([Math.min(at(x), at(y)), Math.max(at(x), at(y))]); } }
   }
   heard.sort((p, q) => p[0] - q[0]); let at = 0; const out = [];
-  for (const [a, b] of [...heard, [score.sounding, score.sounding]]) { if (a - at > 11 * beat) { const s = score.sections.findLast((s) => s.f <= at + 1); out.push(`${name} ${seed}: ${((a - at) / 48000).toFixed(1)} s from ${(at / 48000).toFixed(0)} s on, in "${s?.name}"`); } at = Math.max(at, b); }
+  for (const [a, b] of [...heard, [score.sounding, score.sounding]]) { const s = score.sections.findLast((s) => s.f <= at + 1) ?? score.sections[0]; if (a - at > (4.1 * s.n) / (s.bars * (s.meter ?? score.meter))) { out.push(`${name} ${seed}: ${((a - at) / 48000).toFixed(1)} s from ${(at / 48000).toFixed(0)} s on, in "${s?.name}"`); } at = Math.max(at, b); }
   return out;
 }
 /** Somebody who is silent for bars, in many places. */
@@ -142,7 +142,7 @@ test("the 808 of trap has a line of its own and is silent for a good part of it,
   const { usual } = await genre("trap"), lines = new Set();
   for (let seed = 1; seed <= 6; seed++) {
     const it = made({ seed }); it.who.heard.voice = Array.from({ length: 8 * it.who.bars }, (_, h) => [h / 2, 1 / 2, 1 + (h % 5)]);
-    const what = written("trap", it, seed), score = perform(write(() => told("trap", what, desked(usual)), `trap/${seed}`), 48000, { still: true }), beat = (60 * 48000) / what.about.bpm, him = score.players.findIndex((p) => p === "him"), blow = score.sections.find((s) => s.heat >= 0.95), own = score.events.filter((e) => e.p === him && e.f >= blow.f && e.f < blow.f + blow.n);
+    const what = written("trap", it, 2 * seed - 1), score = perform(write(() => told("trap", what, desked(usual)), `trap/${seed}`), 48000, { still: true }), beat = (60 * 48000) / what.about.bpm, him = score.players.findIndex((p) => p === "him"), blow = score.sections.find((s) => s.heat >= 0.95), own = score.events.filter((e) => e.p === him && e.f >= blow.f && e.f < blow.f + blow.n);
     const played = own.reduce((n, e) => n + e.n, 0) / blow.n, ones = own.filter((e) => [0, 8].some((one) => Math.abs((e.f - blow.f) / beat - one) < 0.05)).length;
     assert.ok(own.length && played < 0.75, `${seed}: he plays for ${played.toFixed(2)} of it`); assert.ok(own.length <= 12, `${seed}: ${own.length} strokes in four bars`); assert.equal(ones, 2, `${seed}: the one of each two bars`);
     lines.add(own.map((e) => ((e.f - blow.f) / beat).toFixed(1)).join(" "));
@@ -154,8 +154,22 @@ test("the dark bell of trap says its four notes in every two bars, and speaks in
   const { usual } = await genre("trap");
   for (let seed = 1; seed <= 6; seed++) {
     const it = made({ seed }); it.who.heard.voice = Array.from({ length: it.who.bars / 2 }, (_, i) => [8 * i, 3, 5]);
-    const what = written("trap", it, seed), score = perform(write(() => told("trap", what, desked(usual)), `trap/${seed}`), 48000, { still: true }), beat = (60 * 48000) / what.about.bpm, bell = score.players.findIndex((p) => p === "chime"), blow = score.sections.find((s) => s.heat >= 0.95), own = score.events.filter((e) => e.p === bell && e.f >= blow.f - 9 && e.f < blow.f + blow.n).map((e) => (e.f - blow.f) / beat);
+    const what = written("trap", it, 2 * seed - 1), score = perform(write(() => told("trap", what, desked(usual)), `trap/${seed}`), 48000, { still: true }), beat = (60 * 48000) / what.about.bpm, bell = score.players.findIndex((p) => p === "chime"), blow = score.sections[score.sections.findLastIndex((s) => s.heat >= 0.95)], own = score.events.filter((e) => e.p === bell && e.f >= blow.f - 9 && e.f < blow.f + blow.n).map((e) => (e.f - blow.f) / beat);
     assert.equal(own.length, 8, `${seed}: ${own.length} notes in four bars`);
     const { each } = what.about, free = own.filter((x) => { const b = (((x / each) % 8) + 8) % 8; return b > 2.9; }).length; if (each === 1) assert.ok(free >= 6, `${seed}: ${own.map((x) => x.toFixed(1)).join(" ")}`);
   }
+});
+
+test("the first blow has few, the next more, and all of them are together only in the last, which is the loudest; and soon after its last note it is over", async () => {
+  const wrong = [];
+  for (const name of Object.keys(GENRES)) { const { usual } = await genre(name); for (let seed = 1; seed <= 8; seed++) {
+    const what = written(name, made({ seed }), seed), score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`), 48000, { still: true }), hers = new Set(what.commits.flatMap((c) => [...c.text.matchAll(/^const (\w+) = words\(/gm)].map(([, x]) => x))), who = (s) => new Set(score.events.filter((e) => !e.tape?.song && e.f < s.f + s.n && e.f > s.f - 2400).map((e) => score.players[e.p].replace(/_\d+$/, "")).filter((x) => !hers.has(x))).size;
+    const blows = []; score.sections.forEach((s, i) => { if (what.commits[i].drop) blows.push([]); if (s.heat >= 0.78 && blows.length) blows.at(-1).push(s); });
+    const many = blows.map((b) => Math.max(...b.slice(0, 3).map(who))), last = Math.max(...blows.at(-1).map(who)), gains = blows.map((b) => b[0].gain ?? 0);
+    // (Who writes without end cannot leave out anybody to whom others listen.)
+    if (!(many[0] < last || (what.about.by && many[0] === last))) wrong.push(`${name} ${seed}: ${many.join(", ")}, and ${last} in the last`);
+    if (gains.at(-1) !== 0 || gains.slice(0, -1).some((g) => !(g <= -1 && g >= -2))) wrong.push(`${name} ${seed}: gains ${gains.join(", ")}`);
+    const out = (score.frames - score.sounding) / 48000; if (out < 1 || out > 2) wrong.push(`${name} ${seed}: ${out} s after the end`);
+  } }
+  assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 12).join("\n")}`);
 });
