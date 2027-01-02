@@ -8,6 +8,7 @@ One app is to remix anybody's song in five genres. Five made one; here they are 
     node judge/run.js ENTRY LANTERN AMENABLE SONG 2        # one app, one song, every genre, two seeds: out/judge
     node judge/table.js out                                # all of it as a table
     node judge/report.js out                               # the tables of REPORT.md, with both seeds
+    node judge/odds.js heavy --of witch-house FILE.mp3 ... # one recording or more with a song in it (`other`: one of nobody here): which genre it is heard as, and what speaks for that one
     node judge/serve.js                                    # the blind hearing, with one's own files, on this machine alone
 
 Songs (`songs.js`): eight of an older Lantern, rendered from their scores, so that every beat, the key, who sings and the hook are known. `ear.js` first finds which second of her song is heard in each second of a remix, and
