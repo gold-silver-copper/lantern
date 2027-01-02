@@ -1,4 +1,4 @@
-// node test/guest.js LANTERN "genre n" [GENRES by commas] [SEEDS] [nonet]: a song of Lantern's, of which everything is known, as if somebody had dropped it; how well it is heard, and what becomes of it in each genre, as files and as numbers. Into out/guest.
+// node test/guest.js LANTERN "genre n" (or "genre n~0.04": its pace wanders by so much) [GENRES by commas] [SEEDS] [nonet]: a song of Lantern's, of which everything is known, as if somebody had dropped it; how well it is heard, and what becomes of it in each genre, as files and as numbers. Into out/guest.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -12,8 +12,8 @@ import { desked } from "../ghost/guest/remixes.js";
 import { remix } from "../remix.js";
 import { known, looks, pace, sound, unlike } from "./judge.js";
 
-const [folder, what, genres = "trap,witch-house,dubstep,black-metal,breakcore", seeds = "1", nonet] = process.argv.slice(2), RATE = 48000, at = (file) => import(pathToFileURL(resolve(folder, file))), [genre, n] = what.split(" "), name = `${genre}-${n}`, f = (x, d = 2) => Number(x).toFixed(d);
-const { default: exported } = await at(`songs/${genre}.js`), old = await at("music/song.js"), { Renderer: Old } = await at("engine/render.js"), made = old.write(exported, `${genre}/${n}`), score = old.perform(made), song = { l: new Float32Array(score.frames), r: new Float32Array(score.frames) }, player = new Old(score, made);
+const [folder, what, genres = "trap,witch-house,dubstep,black-metal,breakcore", seeds = "1", nonet] = process.argv.slice(2), RATE = 48000, at = (file) => import(pathToFileURL(resolve(folder, file))), [genre, n] = what.split("~")[0].split(" "), wanders = Number(what.split("~")[1] ?? 0), name = `${genre}-${n}${wanders ? " wandering" : ""}`, f = (x, d = 2) => Number(x).toFixed(d);
+const { default: exported } = await at(`songs/${genre}.js`), old = await at("music/song.js"), { Renderer: Old } = await at("engine/render.js"), own_ = old.write(exported, `${genre}/${n}`), made = !wanders ? own_ : { ...own_, *form(...all) { let k = 0; for (const s of own_.form(...all)) { const p = [s.pace ?? 1].flat(), a = 1 + wanders * (k % 2 ? 1 : -1); k++; yield { ...s, pace: [p[0] * a, p.at(-1) * (2 - a)] }; } } }, score = old.perform(made), song = { l: new Float32Array(score.frames), r: new Float32Array(score.frames) }, player = new Old(score, made);
 for (let t = 0; t < score.frames; t += RATE) player.fill(song.l.subarray(t, Math.min(score.frames, t + RATE)), song.r.subarray(t, Math.min(score.frames, t + RATE)));
 mkdirSync("out/guest", { recursive: true });
 const keep = (x, file) => { writeFileSync(`out/guest/${file}.wav`, new Uint8Array(wav([[x.l, x.r]], RATE))); const { status } = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", `out/guest/${file}.wav`, "-b:a", "192k", `out/guest/${file}.mp3`]); if (!status) spawnSync("rm", [`out/guest/${file}.wav`]); };
