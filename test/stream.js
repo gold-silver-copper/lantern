@@ -43,3 +43,5 @@ for (const [genre, seed] of [["dubstep", 2], ["breakcore", 1]]) {
     console.log(`${key}: ${at} identical stereo frames`);
   } finally { send({ does: "close", id: seed }); port1.close(); sound.port1.close(); }
 }
+// (The worker it has started in itself would wait for ever.)
+process.exit();
