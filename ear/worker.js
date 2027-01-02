@@ -10,32 +10,39 @@ const buffers = (rows) => [...new Set(rows.map((x) => x.buffer))];
 
 function byNet({ l, r }, { off, n, clean, clean: { gain } }) {
   return new Promise((done) => {
-    let net, patience, path;
+    let net, patience, path, workers, finished = 0;
+    const windows = Math.max(1, Math.ceil((l.length - 48000) / 480000));
     const start = performance.now();
     const over = (parts, why) => {
       clearTimeout(patience); net?.terminate();
-      done({ parts, path, why, seconds: (performance.now() - start) / 1000 });
+      done({ parts, path, workers, why, seconds: (performance.now() - start) / 1000 });
     };
     const wait = () => { clearTimeout(patience); patience = setTimeout(() => over(null, "no progress"), SILENT); };
     try {
       net = new Worker(new URL("./band.js", import.meta.url), { type: "module" });
       net.onmessage = ({ data }) => {
         wait();
-        if (data.path) { path = data.path; return; }
+        if (data.path) {
+          ({ path, workers } = data);
+          postMessage({ stage: "apart", path, workers, part: finished / windows }); return;
+        }
         if (data.wrong) { over(null, data.wrong); return; }
         if (data.part !== undefined) {
-          stage("apart", data.part);
+          if (data.stretch) finished++;
+          const rounds = workers ? Math.ceil(finished / workers) : 0, left = Math.ceil(windows / workers) - rounds;
+          const seconds = rounds ? (performance.now() - start) * left / (1000 * rounds) : null;
+          postMessage({ stage: "apart", part: data.part, path, workers, seconds });
           if (!data.stretch) return;
           const from = Math.max(0, off - data.from), end = Math.min(off + n - data.from, data.stretch[0].length);
           if (end <= from) return;
           const stretch = data.stretch.map((x) => steps(x.subarray(from, end), gain * GRAIN));
-          const start = data.from + from - off;
+          const offset = data.from + from - off;
           let voice = 0, all = 0;
           for (let i = 0; i < stretch[0].length; i += 31) {
             voice += (data.stretch[0][from+i] ** 2 + data.stretch[1][from+i] ** 2) * (gain * GRAIN) ** 2;
-            all += clean.l[start+i] ** 2 + clean.r[start+i] ** 2;
+            all += clean.l[offset+i] ** 2 + clean.r[offset+i] ** 2;
           }
-          postMessage({ stretch, from: start, sings: voice > 0.025 * all }, buffers(stretch));
+          postMessage({ stretch, from: offset, sings: voice > 0.025 * all }, buffers(stretch));
         } else over({ voice: { l: data.vl, r: data.vr }, drums: { l: data.dl, r: data.dr }, grain: GRAIN });
       };
       net.onerror = (e) => { e.preventDefault(); over(null, e.message || "did not start"); };
@@ -55,6 +62,7 @@ async function hear({ file, l, r = l }) {
   lend(begun, "ear");
   const { parts, ...report } = await byNet({ l, r }, source);
   if (!parts) { postMessage({ report }); return; }
+  stage("listen", 1);
   const full = separated(source, parts);
   const { who, lies } = toTake(source, clock, full, parts);
   full.tape.live = lies;

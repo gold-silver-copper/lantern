@@ -355,7 +355,7 @@ if (new URLSearchParams(location.search).has("check")) {
   const finish = (s) => { line.textContent = `SCNet · ${s} · 40 s in ${((performance.now() - start) / 1000).toFixed(1)} s`; net.terminate(); };
   net.onerror = (e) => finish(e.message || "unavailable");
   net.onmessage = ({ data }) => {
-    if (data.path) path = data.path;
+    if (data.path) { path = `${data.path} · ${data.workers} worker${data.workers === 1 ? "" : "s"}`; line.textContent = `SCNet · ${path} · checking 40 s…`; }
     if (data.wrong || data.vl) finish(data.wrong || path);
     else if (data.part !== undefined) line.textContent = `SCNet · ${path ?? "starting"} · ${Math.round(data.part * 100)} %`;
   };

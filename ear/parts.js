@@ -52,21 +52,44 @@ export function sounded(said, part, fft) {
  * The voice and the drums of a track at 48 kHz, each side in 16 bits: `{ vl, vr, dl, dr }`. `run(spec)` is the net: it takes `[4, 2049, 476]` numbers and
  * promises `[16, 2049, 476]`. `tell` hears how far it is, 0 to 1.
  */
-export async function apart({ l, r }, run, tell = () => {}) {
+export function apart(song, run, tell = () => {}) {
+  return assembled(song, (windows) => serial(windows, run), tell);
+}
+
+/** One session: let the next piece begin while the last is made sound of. */
+export async function* serial(windows, run) {
+  const fft = new Fft(N), spec = new Float32Array(4 * BINS * LOOKS);
+  const ask = async ([l, r]) => run(looked(l, r, fft, spec));
+  let next = ask(windows[0]);
+  for (let i = 0; i < windows.length; i++) {
+    const said = await next;
+    if (windows[i + 1]) { next = ask(windows[i + 1]); next.catch(() => {}); await new Promise((done) => setTimeout(done, BEGINS)); }
+    yield [...sounded(said, VOICE, fft), ...sounded(said, DRUMS, fft)];
+  }
+}
+
+/** One CPU session. Its spectra never leave its worker. */
+export function reader(run) {
+  const fft = new Fft(N), spec = new Float32Array(4 * BINS * LOOKS);
+  return async ([l, r]) => {
+    looked(l, r, fft, spec);
+    const said = sane(spec, await run(spec));
+    return [...sounded(said, VOICE, fft), ...sounded(said, DRUMS, fft)];
+  };
+}
+
+/** Only finished windows, in order, reach the overlap and the resampler. */
+export async function assembled({ l, r }, pieces, tell) {
   const down = new Resampler(RATE, OWN, 2, Math.ceil((l.length * OWN) / RATE)), most = 1 << 16;
   for (let at = 0; at < l.length; at += most) down.push([l.subarray(at, at + most), r.subarray(at, at + most)]);
-  const [a, b] = down.done(), fft = new Fft(N), specs = [0, 1].map(() => new Float32Array(4 * BINS * LOOKS)), up = new Resampler(OWN, RATE, 4, l.length, { kind: Int16Array, gain: 1 / GRAIN });
-  const asked = (from) => run(looked(a.subarray(from, from + LONG), b.subarray(from, from + LONG), fft, specs[(from / STEP) % 2]));
-  let carried = null, next = asked(0);
-  for (let from = 0; from === 0 || from + LAP < a.length; from += STEP) {
-    const said = await next;
-    // (The net has the next piece in hand while the last is made sound of. It is let begin first: it may have to be handed its work bit by bit.)
-    if (from + STEP + LAP < a.length) { next = asked(from + STEP); next.catch(() => {}); await new Promise((done) => setTimeout(done, BEGINS)); }
-    const now = [...sounded(said, VOICE, fft), ...sounded(said, DRUMS, fft)];
+  const [a, b] = down.done(), up = new Resampler(OWN, RATE, 4, l.length, { kind: Int16Array, gain: 1 / GRAIN }), windows = [];
+  for (let from = 0; from === 0 || from + LAP < a.length; from += STEP) windows.push([a.subarray(from, from + LONG), b.subarray(from, from + LONG)]);
+  let carried = null, done = 0;
+  for await (const now of pieces(windows)) {
     if (carried) now.forEach((x, s) => { for (let i = 0; i < LAP; i++) x[i] = carried[s][i] + (x[i] - carried[s][i]) * (i / LAP); });
     carried = now.map((x) => x.slice(STEP));
     up.push(now.map((x) => x.subarray(0, STEP)));
-    if (from + STEP + LAP < a.length) tell(up.at / l.length, up.out, up.at);
+    if (++done < windows.length) tell(up.at / l.length, up.out, up.at);
   }
   up.push(carried);
   const [vl, vr, dl, dr] = up.done();
@@ -75,18 +98,10 @@ export async function apart({ l, r }, run, tell = () => {}) {
 }
 
 /** What it says, if it can be true: the parts of a band are together about what it was: 0.74 alike as a rule, for each look at them is weighted otherwise than it was given. (There are chips that reckon wrong and do not say so.) */
-function sane(spec, said) {
+export function sane(spec, said) {
   const one = spec.length;
   let [xy, xx, yy] = [0, 0, 0];
   for (let i = 0; i < one; i += 31) { const x = spec[i], y = said[i] + said[one + i] + said[2 * one + i] + said[3 * one + i]; xy += x * y; xx += x * x; yy += y * y; }
   if (!Number.isFinite(yy) || (xx > 1e-3 && !(xy > 0.4 * Math.sqrt(xx * yy)))) throw new Error("what it says cannot be true");
   return said;
-}
-/** A net that is run the quick way as long as that can be had and says what can be true, and the slow way from then on. Each promises how it is run. */
-export function trusted(quickly, slowly) {
-  let quick, slow;
-  return async (spec) => {
-    if (quick !== null) try { return sane(spec, await (await (quick ??= quickly()))(spec)); } catch (error) { console.info(`The net does without the graphics chip: ${error?.message ?? error}`); quick = null; }
-    return sane(spec, await (await (slow ??= slowly()))(spec));
-  };
 }

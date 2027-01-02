@@ -213,6 +213,11 @@ try {
     check("a song of one's own is dropped, and a remix of it plays", hers && page.songs.length === 1 && /song\.\w+/.test(page.text), `${hers?.hash} after ${((Date.now() - began) / 1000).toFixed(0)} s; ${page?.songs}`);
     // (A page that is not shut off from all others has one processor for the net; and a runner has no graphics chip.)
     if (byNet) check("the band starts without waiting for stems", await f.run(() => globalThis.ghost.at.mine.how !== "net"));
+    if (byNet) {
+      const via = await shown((s) => /CPU.*worker/.test(s.doing));
+      const hint = await f.run(() => document.getElementById("faster").textContent);
+      check("the CPU says how many workers and how to use the chip", via && /7×/.test(hint) && /dom.webgpu.enabled/.test(hint), `${via?.doing}; ${hint}`);
+    }
     for (const genre of ["breakcore", "dubstep"]) {
       const was = await state();
       await f.run((genre) => [...document.querySelectorAll("#files a")].find((a) => a.dataset.genre === genre).click(), genre);

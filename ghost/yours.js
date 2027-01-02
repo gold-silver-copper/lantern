@@ -6,6 +6,8 @@ const $ = (id) => document.getElementById(id);
 const DOING = { read: "reading it", apart: "taking it apart: who leads, the drums, the band", listen: "listening: the beat, the key, the hook" };
 /** Seconds of songs that are kept as they were heard: the others are heard again when they are gone to. */
 const KEPT = 900;
+const linux = /Linux/.test(navigator.userAgent) && /Firefox\//.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+const faster = `WebGPU can be about 7× faster.${linux ? " In about:config set dom.webgpu.enabled to true." : ""}`;
 
 /** An MP3 only a browser can read. */
 async function decoded(file) {
@@ -26,7 +28,7 @@ export class Yours {
     if (own.length) this.open(own[0]);
   }
   /** What is being done, in plain words; nothing, when nothing is. */
-  says(text, part = null) { $("work").hidden = !text; $("doing").textContent = text; const bar = $("part"); bar.hidden = part === null; if (part !== null) bar.value = part; $("leave").textContent = part === null ? "all right" : "stop"; }
+  says(text, part = null) { $("faster").textContent = ""; $("work").hidden = !text; $("doing").textContent = text; const bar = $("part"); bar.hidden = part === null; if (part !== null) bar.value = part; $("leave").textContent = part === null ? "all right" : "stop"; }
   shown() {
     $("songs").replaceChildren(...this.all.map((s) => {
       const span = document.createElement("span"), go = document.createElement("button"), off = document.createElement("button");
@@ -63,7 +65,14 @@ export class Yours {
       ear.onerror = (e) => { e.preventDefault(); wrong(e.message || "who listens did not start. Try it again."); };
       ear.onmessage = ({ data }) => {
         if (!mine()) return;
-        if (data.stage) { this.says(DOING[data.stage], data.part); return; }
+        if (data.stage) {
+          const { stage, part, path, workers, seconds } = data;
+          const via = path ? ` · ${path} · ${workers} worker${workers === 1 ? "" : "s"}` : "";
+          const left = seconds == null ? "" : seconds > 0 ? ` · about ${Math.ceil(seconds)} s left` : " · finishing";
+          this.says(DOING[stage] + via + left, part);
+          if (path === "CPU") $("faster").textContent = faster;
+          return;
+        }
         if (data.wrong) { wrong(data.wrong); return; }
         if (data.stretch) {
           const until = data.from + data.stretch[0].length;
@@ -73,7 +82,7 @@ export class Yours {
         }
         if (data.report) {
           song.report = data.report;
-          console.info(`SCNet ${data.report.path ?? "off"} ${data.report.seconds.toFixed(2)}s`, data.report.why ?? "");
+          console.info(`SCNet ${data.report.path ?? "off"} × ${data.report.workers ?? 0} ${data.report.seconds.toFixed(2)}s`, data.report.why ?? "");
         }
         if (!data.tape) { this.stop(); return; }
         const { heard, who, take, tape, how } = data;

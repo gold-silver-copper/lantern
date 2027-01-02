@@ -24,6 +24,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #work { position: absolute; left: 1.5rem; right: 1.5rem; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin: 0; padding: .5rem .8rem; background: var(--paper); border: 2px solid var(--tune); }
 #work[hidden], #as-is[hidden], #part[hidden], #save[hidden] { display: none; }
 #part { accent-color: var(--tune); width: 12rem; max-width: 40vw; }
+#faster { flex-basis: 100%; color: var(--dim); overflow-wrap: anywhere; }
+#faster:empty { display: none; }
 #songs:not(:empty) { margin-bottom: .7rem; font-size: .82rem; }
 #songs span { display: flex; gap: .6ch; }
 #songs button { font: inherit; color: var(--dim); background: none; border: 0; padding: .2rem 0; cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
