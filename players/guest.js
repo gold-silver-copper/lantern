@@ -15,7 +15,7 @@ const BEFORE = 72, IN = 60, OUT = 220;
 /** The same where somebody sings or holds a note: there a quick edge is heard as a click. */
 const SOFTLY = { in: 150, out: 420 };
 /** How far its own speed may lie from what the beats ask for, so that the tape simply follows them: a fifth of a semitone, which nobody hears who hears it drift. */
-const NEARLY = 0.012;
+const NEARLY = 0.012, SLIDES = 360;
 /** How strong a stroke of the song has to be (0 to 1) for the tape to be laid on it anew. */
 const STRUCK = 0.3;
 
@@ -37,9 +37,9 @@ class Cut {
     // A short piece is only cut out; a longer one keeps to the song's beat; a drummer's is cut at each eighth, and goes at his own speed between.
     const short = e.runs || beats <= 0.51;
     this.follows = !e.runs && !(short && n * this.step <= there * 1.04) && !(machine.part === "drums" && short);
-    this.runs = this.follows && !e.rev && Math.abs(there / (n * this.step) - 1) < NEARLY; this.pace = 1;
+    this.runs = this.follows && !e.rev && this.steady(own, n); this.pace = 1;
     this.chops = this.follows && !this.runs && machine.part === "drums" && !e.rev;
-    this.locks = this.follows && !this.runs && !e.rev && (this.chops || machine.part === "all" || machine.part === "band");
+    this.locks = this.follows && !this.runs && !e.rev && (this.chops || ["all", "band", "groove"].includes(machine.part));
     // (What is only cut out ends where the next stroke of the song would come.)
     this.ends = short && !e.runs && machine.part === "drums" ? Math.min(n, Math.floor((there - BEFORE) / this.step)) : n;
     const struck = machine.part === "drums" || machine.part === "all";
@@ -49,6 +49,13 @@ class Cut {
     this.heldL = this.heldR = this.count = 0;
     this.next = this.i;
     if (gone) { this.x = this.place(this.tapeBeat(gone)); if (!this.follows) this.x = a + this.dir * this.gone(gone); this.since = gone; if (this.chops) this.catch(gone); }
+  }
+  /** Whether the song goes as fast as this runs, and evenly: on none of its beats is it further than `SLIDES` from where an even pace would have it. One that hurries and then tarries may be right all in all, and slides away from our beat in between. */
+  steady(own, n) {
+    const { from } = this, a = this.place(from), there = this.place(from + own) - a;
+    if (Math.abs(there / (n * this.step) - 1) >= NEARLY) return false;
+    for (let b = Math.ceil(from + 1e-6); b < from + own; b++) if (Math.abs(this.place(b) - a - (there * (b - from)) / own) > SLIDES) return false;
+    return true;
   }
   /** Beats of ours after so many frames. */
   beats(i) { return this.m.clock.at(this.e.f + i).beat - this.beat0; }

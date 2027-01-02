@@ -13,7 +13,7 @@ import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { endlessly } from "../../ghost/guest/endless.js";
 import { FAMILIES, desked, turnOf, written } from "../../ghost/guest/remixes.js";
-import { words } from "../../players/index.js";
+import { guest, words } from "../../players/index.js";
 import { genre } from "../songs.js";
 import { made } from "../guests.js";
 
@@ -180,4 +180,19 @@ test("a blow that stands lower comes out lower by just that, however hard the ma
   const tone = (gain) => { const made = write(told("x", { title: "x", commits: [0, gain].map((gain, i) => ({ bars: 2, bar: 2 * i, why: `${i}`, text: `const bpm = 120\nconst key = "a minor"\nconst heat = 1\nconst a = organ("principal", { level: 12 }).play([[[1, 5, 8], 8]])`, ...(gain && { gain }) })) }, { master: { loud: 8, top: 0 }, house: {} }), "x/1"), score = perform(made), r = new Renderer(score, made), l = new Float32Array(score.frames), x = new Float32Array(score.frames); r.fill(l, x); const rms = (a, b) => Math.sqrt(l.subarray(a, b).reduce((s, y) => s + y * y, 0) / (b - a)), { at } = score; return 20 * Math.log10(rms(at[3], at[4] - 4800) / rms(at[1], at[2] - 4800)); };
   assert.ok(Math.abs(tone(-4) - tone(0) + 4) < 0.15, `${tone(-4) - tone(0)}`);
   const typed = mine([{ bars: 4, bar: 0, why: "a", text: "x" }, { bars: 4, bar: 4, why: "b", text: "y", gain: -4 }], 6, { text: "z", why: "you" }); assert.equal(typed.at(-1).gain, -4); assert.equal(mine([{ bars: 4, bar: 0, why: "a", text: "x" }], 2, { text: "z", why: "you" }).at(-1).gain, undefined);
+});
+
+test("whoever her band is, her strokes lie on our beat though her pace wanders by four in a hundred, and a tape that only trembles is never cut", () => {
+  const R = 48000, laid = (pace) => { const beats = [R / 2]; for (let b = 0; b < 140; b++) beats.push(beats.at(-1) + (60 * R) / (164 * pace(b))); return beats; };
+  const wanders = laid((b) => 1 + (Math.floor(b / 32) % 2 ? 1 : -1) * 0.04 * (1 - (b % 32) / 16)), rand = random("tremble"), trembles = laid(() => 1).map((x) => x + 300 * (rand() - 0.5));
+  const played = (part, beats) => {
+    const n = Math.ceil(beats.at(-1) + R), side = new Int16Array(n), none = new Int16Array(n), hits = new Float32Array(2 * beats.length); beats.forEach((x, i) => { hits[2 * i] = 1; for (let k = 0; k < 600; k++) side[Math.round(x) + k] += 12000 * Math.sin((2 * Math.PI * 900 * k) / R) * Math.exp(-k / 120); }); for (let i = 0; i < n; i++) side[i] += 900 * Math.sin((2 * Math.PI * 220 * i) / R);
+    const tape = { a: [side, side], v: [side, side], d: [none, none], grain: 1 / 16384, beats: Float64Array.from(beats), first: 0, tuning: 0, gains: { all: 1, voice: 1, groove: 1 }, hits }, per = (60 * R) / 164, m = guest(part, { up: 0, each: 1 }).make({ rate: R, bpm: 164, clock: [], tape }), events = Array.from({ length: 8 }, (_, p) => ({ f: Math.round(16 * p * per), n: Math.round(16 * per), vel: 1, tape: { song: part, each: 1 }, from: 16 * p, rate: 1, slow: 1, up: 0 }));
+    m.ready(events); const len = 128 * Math.ceil(per), l = new Float32Array(len), r = new Float32Array(len); let at = 0, cuts = null, spliced = false;
+    for (const e of events) { m.run(l.subarray(at, e.f), r.subarray(at, e.f), 0, e.f - at); m.note(e); at = e.f; cuts ??= m.playing[0]; } for (; at < len; at += 480) { m.run(l.subarray(at, at + 480), r.subarray(at, at + 480), 0, Math.min(480, len - at)); }
+    spliced = !cuts.runs; const off = []; for (let b = 1; b < 127; b++) { const mid = Math.round(b * per), bent = (k) => Math.abs(l[k] - 2 * l[k - 3] + l[k - 6]); let top = 0; for (let k = mid - 5000; k < mid + 5000; k++) top = Math.max(top, bent(k) || 0); for (let k = mid - 5000; k < mid + 5000; k++) if (bent(k) > 0.35 * top) { off.push(Math.abs(k - mid) / 48); break; } }
+    return { most: Math.max(...off), spliced };
+  };
+  for (const [part, within] of [["all", 4], ["groove", 4], ["voice", 16]]) { const { most } = played(part, wanders); assert.ok(most < within, `${part}: ${most.toFixed(1)} ms off`); }
+  for (const part of ["all", "voice"]) { const { most, spliced } = played(part, trembles); assert.ok(!spliced && most < 8, `${part}: ${most.toFixed(1)} ms, ${spliced ? "cut" : "whole"}`); }
 });
