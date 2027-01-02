@@ -104,14 +104,14 @@ function* looked(x, from, to) {
     }
     if (t % 200 === 0) yield from + ((to - from) * t) / looks;
   }
-  const struck = new Float32Array(looks), low = new Float32Array(looks), lows = EDGES.findIndex((f) => f > 150);
+  const struck = new Float32Array(looks), low = new Float32Array(looks), crack = new Float32Array(looks), lows = EDGES.findIndex((f) => f > 150);
   // What is louder than it was 20 ms ago, in its own band and in those beside it: a voice that slides is not struck.
   for (let t = 2; t < looks; t++) for (let k = 0; k < BANDS; k++) {
     const now = bands[t * BANDS + k], p = (t - 2) * BANDS + k;
     const was = Math.max(bands[p], k ? bands[p - 1] : 0, k < BANDS - 1 ? bands[p + 1] : 0);
-    if (now > was) { struck[t] += now - was; if (k < lows) low[t] += now - was; }
+    if (now > was) { struck[t] += now - was; if (k < lows) low[t] += now - was; else if (EDGES[k] < 4500) crack[t] += now - was; }
   }
-  return { looks, bands, rms, bright, struck: standing(struck), low: standing(low) };
+  return { looks, bands, rms, bright, struck: standing(struck), low: standing(low), crack: standing(crack) };
 }
 /** What stands out of the second about it, in units of how much all of it strays. */
 function standing(x) {
@@ -395,7 +395,7 @@ function barsOf(seen, chroma, beats) {
   const many = beats.length - 1, low = [], crack = [], turns = [];
   for (let b = 0; b < many; b++) {
     const t = Math.round(beats[b] / HOP), near = (x) => Math.max(0, ...[-2, -1, 0, 1, 2].map((d) => x[t + d] ?? 0));
-    low.push(Math.min(3, near(seen.low))); crack.push(Math.max(0, Math.min(3, near(seen.struck)) - low[b]));
+    low.push(Math.min(3, near(seen.low))); crack.push(Math.max(0, Math.min(3, near(seen.crack)) - 0.5 * low[b]));
     // (Two beats against two: a chord mostly lasts that long, and a tune over it would change with every one.)
     const two = (k) => chroma[k].map((x, i) => x + chroma[k + 1][i]);
     turns.push(b > 1 && b + 1 < many ? 1 - like(two(b), two(b - 2)) : 0);
@@ -416,8 +416,9 @@ function barsOf(seen, chroma, beats) {
   };
   const about = (all, meter, first) => { let [on, n, off, m] = [0, 0, 0, 0]; all.forEach((x, b) => { if ((b - first + meter) % meter === 0) { on += x; n++; } else { off += x; m++; } }); return on / Math.max(1, n) - off / Math.max(1, m); };
   // (Its parts say which beat is the first, but not how many there are: of three beats each has more of them by chance than of four.)
-  const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0)), whole = all.map((x, i) => x + PARTS * parts(meter, i) + (i === 0 && Math.abs(beats[0]) < 0.15 * (beats[1] - beats[0]) ? 1.25 : 0)), first = whole.indexOf(Math.max(...whole)); return { meter, first, much: Math.max(...all) }; };
+  const best = (meter) => { const all = Array.from({ length: meter }, (_, first) => about(low, meter, first) + 5 * about(turns, meter, first) + (meter === 4 ? 0.4 * (about(crack, 4, (first + 1) % 4) + about(crack, 4, (first + 3) % 4)) : 0)), whole = all.map((x, i) => x + PARTS * parts(meter, i) + (i === 0 && Math.abs(beats[0]) < 0.15 * (beats[1] - beats[0]) ? 2 : 0)), first = whole.indexOf(Math.max(...whole)); return { meter, first, much: Math.max(...all) }; };
   const four = best(4), three = best(3);
+  console.log("bar", four.first, three.first, Math.round(beats[0] / 48), Math.round((beats[1] - beats[0]) / 48));
   return many > 24 && three.much > 0.35 && three.much > 1.5 * four.much ? three : four;
 }
 
@@ -508,18 +509,33 @@ export function* listen({ l, r }, parts) {
   return new Heard({ frames: x.length, deep: depth(l, r), beats, first, meter, loop, bpm, sure: mean(on), key: keyOf(chroma, bass), tuning, chroma, bass, pure, attacks, struck, low, loud, bright });
 }
 
-// A beat at twice the pace needs its own strokes between the slower beats.
+// Compare both eighths of a possible beat. Where the kick is on one, a snare often answers on two and four.
 function preferred(first, second, seen) {
   if (Math.max(first.length, second.length) < 1.8 * Math.min(first.length, second.length)) return first;
-  const [slow, fast] = first.length < second.length ? [first, second] : [second, first];
-  const near = (row, b) => { const i = Math.round(b / HOP); return Math.min(6, Math.max(row[i] ?? 0, row[i - 1] ?? 0, row[i + 1] ?? 0)); };
-  const read = (grid) => {
-    const beats = grid.map((b) => near(seen.struck, b)), low = grid.map((b) => near(seen.low, b));
-    const split = (row, m) => Array.from({ length: m }, (_, k) => mean(row.filter((_, i) => i % m === k)));
-    const [one, two] = split(beats, 2), bars = split(low, 4);
-    return { pace: 60 * RATE / middle(grid.slice(1).map((x, i) => x - grid[i])), hit: mean(beats), both: Math.min(one, two) / (Math.max(one, two) || 1), bar: Math.max(...bars) - mean(bars) };
+  const near = (row, b) => {
+    const i = Math.round(b / HOP);
+    return Math.min(5, Math.max(row[i] ?? 0, row[i - 1] ?? 0, row[i + 1] ?? 0, row[i - 2] ?? 0, row[i + 2] ?? 0));
   };
-  const a = read(slow), b = read(fast);
-  console.log("paths", first === fast ? "fast" : "slow", ...[a, b].flatMap((x) => Object.values(x).map((v) => v.toFixed(2))));
-  return b.both > 0.55 && b.hit > 0.72 * a.hit && b.bar > 0.8 * a.bar ? fast : first;
+  const read = (grid) => {
+    const kick = [0, 0, 0, 0], snare = [0, 0, 0, 0], counts = [0, 0, 0, 0], beats = [0, 0];
+    for (const [i, b] of grid.entries()) {
+      const low = near(seen.low, b), high = near(seen.crack, b), j = i % 4;
+      counts[j]++; kick[j] += low; snare[j] += Math.max(0, high - 0.5 * low); beats[i % 2] += near(seen.struck, b);
+    }
+    for (let j = 0; j < 4; j++) { kick[j] /= counts[j]; snare[j] /= counts[j]; }
+    const bars = kick.map((x, j) => x + 0.5 * (snare[(j + 1) % 4] + snare[(j + 3) % 4]));
+    const bar = Math.max(...bars) - mean(bars), hit = (beats[0] + beats[1]) / grid.length, both = Math.min(...beats) / (Math.max(...beats) || 1);
+    const start = Math.abs(grid[0]) / (grid[1] - grid[0]), score = hit + 0.5 * bar + (start < 0.12 ? 0.9 : 0);
+    return { grid, hit, both, bar, start, score };
+  };
+  const phase = (grid) => {
+    const half = Array.from(grid.slice(1), (x, i) => (x + grid[i]) / 2);
+    if (half[0] > 0.75 * (half[1] - half[0])) half.unshift(2 * half[0] - half[1]);
+    const on = read(grid), off = read(Float64Array.from(half));
+    console.log("phase", ...[on, off].flatMap(({ grid, ...x }) => Object.values(x).map((v) => v.toFixed(2))));
+    return off.score > on.score + 0.15 ? off : on;
+  };
+  const slower = first.length < second.length, a = phase(slower ? first : second), b = phase(slower ? second : first);
+  if (b.both < 0.5 && a.bar > b.bar && a.hit > b.hit) return a.grid;
+  return !slower || b.both > 0.55 && b.hit > 0.7 * a.hit && (b.bar > 0.75 * a.bar || b.both > 0.8) ? b.grid : a.grid;
 }
