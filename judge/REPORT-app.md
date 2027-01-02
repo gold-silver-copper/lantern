@@ -5,12 +5,12 @@ Run 53221812801 on `54be1cc`: eight songs, five genres, two families, two seeds 
 None of 160 takes fell over, clipped or broke, nobody changed what he was given, and seed 1 of breakcore was the same again in 8 of 8.
 
 ## Three points first
-- **The beat of `drift` is not mended.** Breakcore 0.17 / 0.04 and 0.16 / 0.21, amenable 0.66 / 0.42, guest before 0.10 / -0.03.
+- **On `drift` the number is as low as it was:** breakcore 0.17 / 0.04 and 0.16 / 0.21, amenable 0.66 / 0.42, guest before 0.10 / -0.03. **It is not her beat that is missed.** Looked at bar by bar (`drift-by-bar.md`) her written beats lie on the band's steady grid to 2 to 4 ms, half of all looks within 6 to 9 ms, in both families, in amenable, and in guest before. What scatters is the new strokes against the band's own sixteenths: within 12 ms of one are 31 to 43 % of them in family 1 (guest before 35 to 39 %), 46 and 56 % in family 2, 56 to 76 % in amenable; by chance it would be 26 to 28 %. In family 1's black metal on the same song it is 54 and 60 %. Whether the drums play there, or the judge leaves over stragglers because it does not count a stroke that falls on one of hers, only the score can tell.
 - **The breath is.** On `drift` no take has a silence that is a fault (7 of 10 before). Four of 160 have one anywhere, all family 1: `pop` witch-house 2.5 s, `rap` witch-house 1.7 and 1.0 s, `rap` dubstep 1.0 s; `rap` pauses for a second itself.
 - **The run-out is as long as it was**, 4.6 s on the middle, up to 5.7.
 
 ## Behind amenable in breakcore
-- The beat: `drift` in both families; `pop` in family 2 with both seeds (-0.20 / -0.42 against 0.28 / 0.27) and in family 1 with one (0.32 / -0.06); `heavy` and `band` in family 2.
+- The beat: `drift` in both families, with the reserve above; `pop` in family 2 with both seeds (-0.20 / -0.42 against 0.28 / 0.27) and in family 1 with one (0.32 / -0.06); `heavy` and `band` in family 2.
 - Family 2 keeps little of her: less is surely hers than in amenable with both seeds on `pop`, `drift`, `slow` and `heavy`, and on `three` with one, and it is less like her than another song would be on five of eight. An app that plays her tune anew is read too low here; how much, an ear has to say.
 - The hook: on `slow` in no take (0.33 / 0.15), on `rap` in none of family 1 and hardly any of family 2 (0.06 / 0.22).
 - Her voice on `slow` goes on for 1 to 4 s, in amenable 7 and 10, in guest 10 and 8.
