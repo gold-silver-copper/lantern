@@ -5,13 +5,16 @@ import { WIDE } from "../../ghost/commits.js";
 import { evened } from "../../ear/guest.js";
 import { GENRES } from "../../ghost/guest/genres.js";
 import { tempi } from "../../ghost/guest/plan.js";
+import { Renderer } from "../../engine/render.js";
 import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
-import { lived, told } from "../../ghost/song.js";
+import { lived, plain, staged, told } from "../../ghost/song.js";
+import { written as mine } from "../../ghost/timeline.js";
+import { softer } from "../../engine/balance.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { endlessly } from "../../ghost/guest/endless.js";
 import { FAMILIES, desked, turnOf, written } from "../../ghost/guest/remixes.js";
-import { words } from "../../players/index.js";
+import { guest, words } from "../../players/index.js";
 import { genre } from "../songs.js";
 import { made } from "../guests.js";
 
@@ -181,8 +184,55 @@ test("the first blow has few, the next more, and all of them are together only i
     const many = blows.map((b) => Math.max(...b.slice(0, 3).map(who))), last = Math.max(...blows.at(-1).map(who)), gains = blows.map((b) => b[0].gain ?? 0);
     // (Who writes without end cannot leave out anybody to whom others listen.)
     if (!(many[0] < last || (what.about.by && many[0] === last))) wrong.push(`${name} ${seed}: ${many.join(", ")}, and ${last} in the last`);
-    if (gains.at(-1) !== 0 || gains.slice(0, -1).some((g) => !(g <= -1 && g >= -2))) wrong.push(`${name} ${seed}: gains ${gains.join(", ")}`);
+    if (gains.at(-1) !== 0 || gains.slice(0, -1).some((g, i) => g !== (i ? -2 : -4))) wrong.push(`${name} ${seed}: gains ${gains.join(", ")}`);
     const out = (score.frames - score.sounding) / 48000; if (out < 1 || out > 2) wrong.push(`${name} ${seed}: ${out} s after the end`);
   } }
   assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 12).join("\n")}`);
+});
+
+test("a blow that stands lower comes out lower by just that, however hard the master holds it; and who types into it is no louder than it was", () => {
+  const tone = (gain) => { const made = write(told("x", { title: "x", commits: [0, gain].map((gain, i) => ({ bars: 2, bar: 2 * i, why: `${i}`, text: `const bpm = 120\nconst key = "a minor"\nconst heat = 1\nconst a = organ("principal", { level: 12 }).play([[[1, 5, 8], 8]])`, ...(gain && { gain }) })) }, { master: { loud: 8, top: 0 }, house: {} }), "x/1"), score = perform(made), r = new Renderer(score, made), l = new Float32Array(score.frames), x = new Float32Array(score.frames); r.fill(l, x); const rms = (a, b) => Math.sqrt(l.subarray(a, b).reduce((s, y) => s + y * y, 0) / (b - a)), { at } = score; return 20 * Math.log10(rms(at[3], at[4] - 4800) / rms(at[1], at[2] - 4800)); };
+  assert.ok(Math.abs(tone(-4) - tone(0) + 4) < 0.15, `${tone(-4) - tone(0)}`);
+  const typed = mine([{ bars: 4, bar: 0, why: "a", text: "x" }, { bars: 4, bar: 4, why: "b", text: "y", gain: -4 }], 6, { text: "z", why: "you" }); assert.equal(typed.at(-1).gain, -4); assert.equal(mine([{ bars: 4, bar: 0, why: "a", text: "x" }], 2, { text: "z", why: "you" }).at(-1).gain, undefined);
+});
+
+test("whoever her band is, her strokes lie on our beat though her pace wanders by four in a hundred, and a tape that only trembles is never cut", () => {
+  const R = 48000, laid = (pace) => { const beats = [R / 2]; for (let b = 0; b < 140; b++) beats.push(beats.at(-1) + (60 * R) / (164 * pace(b))); return beats; };
+  const wanders = laid((b) => 1 + (Math.floor(b / 32) % 2 ? 1 : -1) * 0.04 * (1 - (b % 32) / 16)), rand = random("tremble"), trembles = laid(() => 1).map((x) => x + 300 * (rand() - 0.5));
+  const played = (part, beats) => {
+    const n = Math.ceil(beats.at(-1) + R), side = new Int16Array(n), none = new Int16Array(n), hits = new Float32Array(2 * beats.length); beats.forEach((x, i) => { hits[2 * i] = 1; for (let k = 0; k < 600; k++) side[Math.round(x) + k] += 12000 * Math.sin((2 * Math.PI * 900 * k) / R) * Math.exp(-k / 120); }); for (let i = 0; i < n; i++) side[i] += 900 * Math.sin((2 * Math.PI * 220 * i) / R);
+    const tape = { a: [side, side], v: [side, side], d: [none, none], grain: 1 / 16384, beats: Float64Array.from(beats), first: 0, tuning: 0, gains: { all: 1, voice: 1, groove: 1 }, hits }, per = (60 * R) / 164, m = guest(part, { up: 0, each: 1 }).make({ rate: R, bpm: 164, clock: [], tape }), events = Array.from({ length: 8 }, (_, p) => ({ f: Math.round(16 * p * per), n: Math.round(16 * per), vel: 1, tape: { song: part, each: 1 }, from: 16 * p, rate: 1, slow: 1, up: 0 }));
+    m.ready(events); const len = 128 * Math.ceil(per), l = new Float32Array(len), r = new Float32Array(len); let at = 0, cuts = null, spliced = false;
+    for (const e of events) { m.run(l.subarray(at, e.f), r.subarray(at, e.f), 0, e.f - at); m.note(e); at = e.f; cuts ??= m.playing[0]; } for (; at < len; at += 480) { m.run(l.subarray(at, at + 480), r.subarray(at, at + 480), 0, Math.min(480, len - at)); }
+    spliced = !cuts.runs; const off = []; for (let b = 1; b < 127; b++) { const mid = Math.round(b * per), bent = (k) => Math.abs(l[k] - 2 * l[k - 3] + l[k - 6]); let top = 0; for (let k = mid - 5000; k < mid + 5000; k++) top = Math.max(top, bent(k) || 0); for (let k = mid - 5000; k < mid + 5000; k++) if (bent(k) > 0.35 * top) { off.push(Math.abs(k - mid) / 48); break; } }
+    return { most: Math.max(...off), spliced };
+  };
+  for (const [part, within] of [["all", 4], ["groove", 4], ["voice", 8]]) { const { most } = played(part, wanders); assert.ok(most < within, `${part}: ${most.toFixed(1)} ms off`); }
+  for (const part of ["all", "voice"]) { const { most, spliced } = played(part, trembles); assert.ok(!spliced && most < 8, `${part}: ${most.toFixed(1)} ms, ${spliced ? "cut" : "whole"}`); }
+});
+
+test("her voice and her bed are one recording: wherever each began, from the next bar on they are at the same place of it, to the sample", () => {
+  const R = 48000, beats = [R / 2], BPM = 164; for (let b = 0; b < 80; b++) beats.push(beats.at(-1) + (60 * R) / (BPM * (1 + 0.04 * Math.sin(b / 5))));
+  const n = Math.ceil(beats.at(-1) + R), [a, v, d] = [0, 1, 2].map(() => new Int16Array(n)); let turn = 0;
+  for (let i = 0; i < n; i++) { const t = i / R; turn += (2 * Math.PI * 300 * (1 + 0.1 * Math.sin(3 * t))) / R; v[i] = 3000 * (Math.sin(turn) + 0.5 * Math.sin(2 * turn)); a[i] = v[i] + 2500 * (Math.sin(2 * Math.PI * 110 * t) + Math.sin(2 * Math.PI * 277 * t)); }
+  for (const x of beats) for (let k = 0; k < 900; k++) { const y = 7000 * Math.sin((2 * Math.PI * 190 * k) / R) * Math.exp(-k / 200); d[Math.round(x) + k] += y; a[Math.round(x) + k] += y; }
+  const hits = new Float32Array(2 * beats.length); for (let b = 0; b < beats.length; b += 3) hits[2 * b] = 1;
+  const tape = { a: [a, a], v: [v, v], d: [d, d], grain: 1 / 16384, beats: Float64Array.from(beats), first: 0, tuning: 0, gains: { voice: 1, bed: 1 }, hits };
+  for (const [up, bpm] of [[0, BPM], [-2, 150], [4, 200]]) {
+    const per = (60 * R) / bpm, heads = [["voice", 5], ["bed", 0]].map(([part, from]) => { const m = guest(part, { up, each: 1 }).make({ rate: R, bpm, clock: [], tape }), e = { f: Math.round(from * per), n: Math.round((64 - from) * per), vel: 1, tape: { song: part, each: 1 }, from, rate: 1, slow: 1, up: 0 }; m.ready([e]); return { m, e }; }), L = new Float32Array(480); let most = 0;
+    for (const { m, e } of heads) { m.at = 0; while (m.at < e.f) { const k = Math.min(480, e.f - m.at); m.run(L, L, 0, k); m.at += k; } m.note(e); }
+    for (let b = 9; b < 63; b++) { for (const h of heads) for (const to = Math.round((b + 0.2) * per); h.m.at < to;) { const k = Math.min(480, to - h.m.at); h.m.run(L, L, 0, k); h.m.at += k; } most = Math.max(most, Math.abs(heads[0].m.playing[0].x - heads[1].m.playing[0].x)); }
+    assert.ok(most <= 1, `${up} semitones at ${bpm}: ${most.toFixed(1)} samples apart`);
+  }
+});
+
+test("what leads to a blow and what follows it comes out softer than the blow, by two dB and more, whoever wrote it; and who types there is no louder", async () => {
+  const wrong = [], R = 48000;
+  for (const name of Object.keys(GENRES)) { const { usual } = await genre(name); for (let seed = 1; seed <= 8; seed++) {
+    const what = written(name, made({ seed }), seed), score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`), R, { still: true }), rand = random(`${name} ${seed}`), sounds = score.sections.map((s) => (s.heat >= 0.78 ? -11 + (s.gain ?? 0) : rand.pick(-12, -13, -16, -22))), level = (s) => sounds[score.sections.indexOf(s)];
+    const under = softer(score, level), [out] = staged({ ...plain({ players: {}, master: {} }, { ...score, players: [] }) }, null, { under }), comes = score.sections.map((s, i) => sounds[i] + (out.sections[i].gain ?? 0) - (s.gain ?? 0)), hot = (i) => score.sections[i]?.heat >= 0.78;
+    comes.forEach((x, i) => { if (hot(i)) { if (x !== sounds[i]) wrong.push(`${name} ${seed}: blow ${i} is moved`); return; } for (const by of [-1, 1]) { let k = i; while (k >= 0 && k < comes.length && !hot(k)) k += by; if (!(k >= 0 && k < comes.length)) continue; if (x > comes[k] - 2) wrong.push(`${name} ${seed}: ${i} comes at ${x}, the blow beside it at ${comes[k]}`); } });
+  } }
+  assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 12).join("\n")}`);
+  const sections = [{ name: "a", heat: 0.5 }, { name: "you", heat: 1 }, { name: "b", heat: 1, gain: -4 }, { name: "you", heat: 0.5, gain: -4 }]; assert.deepEqual(staged({ sections, players: [], events: [] }, null, { under: { "0.5 a": -3, "1 b": 0 } })[0].sections.map((s) => s.gain ?? 0), [-3, -3, -4, -4]);
 });

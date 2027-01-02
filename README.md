@@ -24,7 +24,7 @@ saves a WAV. It never leaves your device. The remix is a program like any other,
     const lead = song.voice.play(part)
     const him = sub808().play(knows())           // who lives hears it: lead.at(), lead.speaks()
 
-`song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `aloud` (where there is most singing), `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are its chords and `song.words(part)`
+`song.voice`, `bed`, `band`, `drums`, `groove` and `all` are parts of it; `song.hook`, `verse`, `other`, `aloud` (where there is most singing), `height` (where it is loudest), `quiet`, `start`, `end` and `song.bar(33)` places; `song.way(part)` are its chords and `song.words(part)`
 the eighths on which a word begins. At a tempo of its own, times `2 ** (semitones / 12)`, the tape runs as it was played, only faster, and its key goes along.
 On very fast drum music whose pace drifts, the remix can follow the off-beat or begin its bars one beat late.
 It plays at once, with the lead guessed at. Finished stretches of voice and drums enter on four-bar section lines, with the same clock, places and desk and without replacing your edits. Saving waits for all stems. While they arrive or if separation fails, press `save as heard now` for the take already playing. `next` and a change of genre use everything heard by then.

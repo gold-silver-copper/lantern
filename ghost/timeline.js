@@ -20,8 +20,8 @@ export function held(commits, bar) {
   last.bars = Math.min(MOST, bar + HOLD) - last.bar;
   return out;
 }
-/** Another text from that bar on, by whoever has his hand in it. */
-export function written(commits, bar, more) { return [...until(commits, bar), { ...more, bar, bars: Math.max(1, Math.min(MOST, bar + HOLD) - bar), drop: false, by: "you" }]; }
+/** Another text from that bar on, by whoever has his hand in it: as loud as what was there. */
+export function written(commits, bar, more) { const { gain } = commits[which(commits, bar)] ?? {}; return [...until(commits, bar), { ...more, ...(gain && { gain }), bar, bars: Math.max(1, Math.min(MOST, bar + HOLD) - bar), drop: false, by: "you" }]; }
 /**
  * The ghost goes on where he was: `story` is what he had in mind, `k` the commit of it that he was at. What was written meanwhile is taken back, if anything
  * was; and what comes next comes on the bar of four on which it would have.

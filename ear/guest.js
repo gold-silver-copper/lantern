@@ -151,6 +151,8 @@ export function guestOf({ bpm, bars, key, first, each, places, words, hits, tops
   // Where she sings by herself she has to sing, and where it ends something has to sound.
   const sure = { ...Object.fromEntries(Object.entries(places).map(([name, { bar }]) => [name, bar])) }, best = (long, worth) => { let top = -Infinity, at = 0; for (let b = 0; b + long <= bars || !b; b++) { const own = each.slice(b, b + long), x = worth(own, b); if (x > top) { top = x; at = b; } } return at + 1; };
   sure.aloud = best(Math.min(8, bars), (own, b) => own.reduce((a, x) => a + Math.min(0.6, x.sung), 0) + 2 * Math.min(...own.map((x) => Math.min(0.4, x.sung))) + (b % 4 ? 0 : 0.4) + (b % 2 ? 0 : 0.2));
+  // The height of it, where it is loudest for eight bars: that need not be what comes again.
+  sure.height = best(Math.min(8, bars), (own, b) => own.reduce((a, x) => a + x.loud, 0) / own.length + 0.15 * Math.min(10, Math.max(0, own[0].loud - (each[b - 1]?.loud ?? own[0].loud))) - (b % 4 ? 1.5 : 0));
   sure.end = best(Math.min(4, bars), (own, b) => (own.every((x) => x.loud > -14) ? b : b - 1000));
   return {
     bpm: bpm * 2 ** (-tuning / 12), bars, key, tuned, chords: each.map((b) => b.chord), words: Array.from({ length: halves }, (_, h) => near(words[from + h] ?? 0)), places: sure,

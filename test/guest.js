@@ -1,4 +1,4 @@
-// node test/guest.js LANTERN "genre n" [GENRES by commas] [SEEDS] [nonet]: a song of Lantern's, of which everything is known, as if somebody had dropped it; how well it is heard, and what becomes of it in each genre, as files and as numbers. Into out/guest.
+// node test/guest.js LANTERN "genre n" (or "genre n~0.04": its pace wanders by so much) [GENRES by commas] [SEEDS] [nonet] (APART=1: each remix also without her and without us): a song of Lantern's, of which everything is known, as if somebody had dropped it; how well it is heard, and what becomes of it in each genre, as files and as numbers. Into out/guest.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -12,8 +12,8 @@ import { desked } from "../ghost/guest/remixes.js";
 import { remix } from "../remix.js";
 import { known, looks, pace, sound, unlike } from "./judge.js";
 
-const [folder, what, genres = "trap,witch-house,dubstep,black-metal,breakcore", seeds = "1", nonet] = process.argv.slice(2), RATE = 48000, at = (file) => import(pathToFileURL(resolve(folder, file))), [genre, n] = what.split(" "), name = `${genre}-${n}`, f = (x, d = 2) => Number(x).toFixed(d);
-const { default: exported } = await at(`songs/${genre}.js`), old = await at("music/song.js"), { Renderer: Old } = await at("engine/render.js"), made = old.write(exported, `${genre}/${n}`), score = old.perform(made), song = { l: new Float32Array(score.frames), r: new Float32Array(score.frames) }, player = new Old(score, made);
+const [folder, what, genres = "trap,witch-house,dubstep,black-metal,breakcore", seeds = "1", nonet] = process.argv.slice(2), RATE = 48000, at = (file) => import(pathToFileURL(resolve(folder, file))), [genre, n] = what.split("~")[0].split(" "), wanders = Number(what.split("~")[1] ?? 0), name = `${genre}-${n}${wanders ? " wandering" : ""}`, f = (x, d = 2) => Number(x).toFixed(d);
+const { default: exported } = await at(`songs/${genre}.js`), old = await at("music/song.js"), { Renderer: Old } = await at("engine/render.js"), own_ = old.write(exported, `${genre}/${n}`), made = !wanders ? own_ : { ...own_, *form(...all) { let k = 0; for (const s of own_.form(...all)) { const p = [s.pace ?? 1].flat(), a = 1 + wanders * (k % 2 ? 1 : -1); k++; yield { ...s, pace: [p[0] * a, p.at(-1) * (2 - a)] }; } } }, score = old.perform(made), song = { l: new Float32Array(score.frames), r: new Float32Array(score.frames) }, player = new Old(score, made);
 for (let t = 0; t < score.frames; t += RATE) player.fill(song.l.subarray(t, Math.min(score.frames, t + RATE)), song.r.subarray(t, Math.min(score.frames, t + RATE)));
 mkdirSync("out/guest", { recursive: true });
 const keep = (x, file) => { writeFileSync(`out/guest/${file}.wav`, new Uint8Array(wav([[x.l, x.r]], RATE))); const { status } = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", `out/guest/${file}.wav`, "-b:a", "192k", `out/guest/${file}.mp3`]); if (!status) spawnSync("rm", [`out/guest/${file}.wav`]); };
@@ -27,7 +27,7 @@ const t0 = performance.now(), ready = prepared(song, parts), { heard, tape, who 
 const place = (x) => { let k = own.findLastIndex((b) => b <= x); k = Math.max(0, Math.min(own.length - 2, k)); return k - heard.first + (x - own[k]) / (own[k + 1] - own[k]); }, ms = (beats) => (beats * 60000) / heard.bpm;
 const bars = Array.from({ length: score.bars }, (_, b) => score.at[b] - off0).filter((x) => x > own[0] && x < own.at(-1)), lies = bars.map((x) => { const p = place(x); return ms(p - 4 * Math.round(p / 4)); }), sorted = lies.map(Math.abs).sort((a, b) => a - b), part = (q) => f(sorted[Math.floor(q * (sorted.length - 1))] ?? 0, 0);
 console.log(`HEARD ${name}: ${f(heard.bpm, 1)} BPM, it is ${score.bpm} in ${score.meter}; its bars lie off ours by ${part(0.5)} ms, 90 % within ${part(0.9)}; sure ${f(heard.sure)}; key ${heard.key.tonic} ${heard.key.mode}, it is ${made.key}; somebody sings ${f(heard.somebody)}, ${who.heard.voice.length} notes; gains ${JSON.stringify(Object.fromEntries(Object.entries(heard.gains).map(([k, x]) => [k, Number(f(x))])))}; ${f((performance.now() - t0) / 1000, 0)} s`);
-console.log(`BARS ${name}, every fourth, ms off and how fast it goes: ${lies.map((x, b) => [x, b]).filter(([, b]) => b % 4 === 0).map(([x, b]) => `${f(x, 0)}@${f((60 * RATE * score.meter) / ((bars[b + 1] ?? bars[b]) - bars[b] || 1), 0)}`).join(" ")}`);
+console.log(`BARS ${name}, every fourth, ms off and how fast it goes: ${lies.slice(0, -1).map((x, b) => [x, b]).filter(([, b]) => b % 4 === 0).map(([x, b]) => `${f(x, 0)}@${f((60 * RATE * score.meter) / (bars[b + 1] - bars[b]), 0)}`).join(" ")}`);
 { const steps = new Map(); for (const [, b, d] of who.heard.voice) steps.set(d, (steps.get(d) ?? 0) + b); console.log(`TUNE ${name}: steps ${[...steps].sort((a, b) => a[0] - b[0]).map(([d, b]) => `${d}:${f(b, 0)}`).join(" ")}; chords ${who.chords.slice(0, 32).join(" ")}; places ${JSON.stringify(who.places)}`); }
 /** Where something clicks, and who it is: her tape by itself, or the others. */
 function whose({ l, r, score, balance }) {
@@ -49,10 +49,15 @@ for (const g of genres.split(",")) for (let seed = 1; seed <= Number(seeds); see
   try {
     const x = await remix(song, { parts, genre: g, seed, ready }), took = (performance.now() - t) / 1000, s = sound(x), look = looks(x), k = known(look, song_), b = pace(x), [, bpm, key, each] = /: ([\d.]+) BPM in ([^,]+), .*?, ([\d.]+) of our/.exec(x.notes);
     console.log(`REMIX ${name} ${g} ${seed}, she at ${/her speed ([\d.]+)/.exec(x.notes)?.[1]}: ${f(s.seconds, 0)} s in ${f(took, 0)}; like her ${f(k.like)} (best ${f(k.top)}); sure of its pace ${f(b.sure)} at ${f(b.bpm, 0)}; loud ${f(s.loud, 1)}, peak ${f(s.peak, 1)}, range ${f(s.range, 1)}; clicks ${s.clicks}, hole ${f(s.hole, 1)}, bad ${s.bad}; ${await phase(g, Number(each), Number(bpm), key)}\n  ${x.notes.replaceAll("\n", "\n  ")}`);
-    const levels = x.program.map((c, i, all) => { const a = x.score.at[c.bar], z = x.score.at[c.bar + c.bars]; let e = 0; for (let i = a; i < z; i += 3) e += x.l[i] ** 2 + x.r[i] ** 2; return `${c.drop ? "+" : ""}${f(10 * Math.log10(e / (2 * (z - a) / 3) + 1e-9), 0)}`; }); console.log(`  levels ${levels.join(" ")}`);
+    const levels1 = [], levels = x.program.map((c, i, all) => { const a = x.score.at[c.bar], z = x.score.at[c.bar + c.bars]; let e = 0; for (let i = a; i < z; i += 3) e += x.l[i] ** 2 + x.r[i] ** 2; const dB = 10 * Math.log10(e / (2 * (z - a) / 3) + 1e-9); levels1.push(dB); return `${c.drop ? "+" : ""}${f(dB, 0)}`; }); console.log(`  levels ${levels.join(" ")}`);
+    // (What leads to a blow or follows it is softer than the blow, by two dB and more; half a dB is given for what two bars do not tell of four.)
+    const over = x.score.sections.flatMap((c, i, all) => { if (c.heat >= 0.78) return []; const of = (k) => Number(levels1[k]), blow = (k) => { if (k < 0) return Infinity; while (k && all[k - 1].heat >= 0.78) k--; return of(k); }, by = of(i) + 2 - Math.min(blow(all.findLastIndex((y, k) => k < i && y.heat >= 0.78)), blow(all.findIndex((y, k) => k > i && y.heat >= 0.78))); return by > 0.5 ? [`${i} "${c.name}" by ${f(by, 1)}`] : []; }); if (over.length && x.balance.under) { console.log(`  TOO LOUD beside a blow: ${over.join(", ")}`); process.exitCode = 1; }
     for (const [other, y] of lay) console.log(`  unlike ${other}: ${f(unlike(look, y))}`); lay.set(`${g} ${seed}`, look);
     if (s.clicks) console.log(`  clicks ${whose(x).join(" | ")}`);
-    keep(x, `${name} ${g} ${seed}`); writeFileSync(`out/guest/${name} ${g} ${seed}.txt`, x.program.map((c) => `==== ${c.bars} bars${c.drop ? ", DROP" : ""}: ${c.why}\n${c.text}`).join("\n\n"));
+    keep(x, `${name} ${g} ${seed}`);
+    // (Same levels, same master; only whose tape is hers, or whose is not, is left out.)
+    if (process.env.APART) for (const [what, ours] of [["without her", true], ["without us", false]]) { const s = { ...x.score, events: x.score.events.filter((e) => !e.tape?.song === ours) }, y = { l: new Float32Array(x.l.length), r: new Float32Array(x.l.length) }, p = new Renderer(...staged(s, tape, x.balance)); for (let t = 0; t < y.l.length; t += RATE) p.fill(y.l.subarray(t, t + RATE), y.r.subarray(t, t + RATE)); console.log(`  ${what}: loud ${f(sound(y).loud, 1)}`); keep(y, `${name} ${g} ${seed} ${what}`); }
+    writeFileSync(`out/guest/${name} ${g} ${seed}.txt`, x.program.map((c) => `==== ${c.bars} bars${c.drop ? ", DROP" : ""}: ${c.why}\n${c.text}`).join("\n\n"));
   } catch (e) { console.log(`FAILS ${name} ${g} ${seed}: ${e.stack.split("\n").slice(0, 5).join(" | ")}`); process.exitCode = 1; }
 }
 // ---- And amenable, whom he prefers: the same song, the same parts ----
