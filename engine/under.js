@@ -18,5 +18,7 @@ export function stands({ sections, under }, i) {
   let k = i; while (k >= 0 && !(called(sections[k]) in under)) k--;
   const by = k < 0 ? 0 : under[called(sections[k])]; return by === null ? null : own + by;
 }
-/** If it cannot be waited for: as far down as the blow beside it, and half of the way that is asked, for most are softer in any case. It stays so. */
-export function guessed({ sections, under }, i) { let k = i; while (!(called(sections[k]) in under)) k--; under[called(sections[k])] = Math.min(0, ...beside(sections, k).map(([s, far]) => (s.gain ?? 0) - far / 2)); }
+/** The section with which the last blow begins: no other blow is louder than that, but as much softer as it was asked to be. */
+export function greatest(sections) { let i = sections.findLastIndex(blows); while (i > 0 && blows(sections[i - 1])) i--; return sections[i]; }
+/** If it cannot be waited for: a blow stays as it is, any other section comes as far down as the blow beside it, and half of the way that is asked, for most are softer in any case. It stays so. */
+export function guessed({ sections, under }, i) { let k = i; while (!(called(sections[k]) in under)) k--; under[called(sections[k])] = blows(sections[k]) ? 0 : Math.min(0, ...beside(sections, k).map(([s, far]) => (s.gain ?? 0) - far / 2)); }

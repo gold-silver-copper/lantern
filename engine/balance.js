@@ -3,7 +3,7 @@
 import { Biquad, clamp, db } from "../players/dsp.js";
 import { staged } from "../ghost/song.js";
 import { Renderer } from "./render.js";
-import { beside, blows, called } from "./under.js";
+import { beside, blows, called, greatest } from "./under.js";
 
 /** Bars of the last blow, in which all are together, out of the middle of which `PLAYED` are played for it (whoever has pressed "next" waits for that), how many dB she may be moved against the others, and how loud (RMS, in dB) all of it is to be there. */
 const BARS = 8, PLAYED = 4, FURTHEST = 12, LOUD = -10;
@@ -28,12 +28,12 @@ function* heard(score, tape, of, how, from, n) {
 }
 /** Who of a song leads in a remix, and is not its band. */
 const LEADS = new Set(["voice", "groove"]);
-/** `{ trims, top, loud, under }` for `staged`; `under` is how many dB softer a section has to come out, by `called`. (`want` may be `{ lead }` as well: then only who leads is set against all who are no guests, they stay where they are, and how far under him his own band lies is for the text to say.) `want` is how many dB she is to have over the others. */
+/** `{ trims, top, loud, under, full }` for `staged`; `full` is how loud the last blow comes out; `under` is how many dB softer a section has to come out, by `called`. (`want` may be `{ lead }` as well: then only who leads is set against all who are no guests, they stay where they are, and how far under him his own band lies is for the text to say.) `want` is how many dB she is to have over the others. */
 export function balanced(score, tape, want) {
   const whole = (work) => { for (;;) { const { done, value } = work.next(); if (done) return value; } }, balance = whole(weighing(score, tape, want));
   whole(lowering(score, balance.under, loudness(score, tape, balance))); return balance;
 }
-/** The same a little at a time: nothing between two `yield`s takes long, for who weighs may have to play another song meanwhile. Of `under` it knows only who belongs to a blow: the rest is for `lowering`. */
+/** The same a little at a time: nothing between two `yield`s takes long, for who weighs may have to play another song meanwhile. Of `under` it knows only the last blow: the rest is for `lowering`. */
 export function* weighing(score, tape, want = 0) {
   const { rate } = score, most = Math.max(...score.sections.map((s) => s.heat)), hot = score.sections.findLastIndex((s) => s.heat >= most - 0.04), cold = score.sections.findLastIndex((s, i) => i < hot && s.heat < 0.7), loud = score.sections[cold + 1], bar = loud.n / loud.bars, most_ = Math.round(Math.min(BARS * bar, score.sections.filter((s) => s.f >= loud.f && s.heat > 0.7).reduce((a, s) => (s.f <= loud.f + a + 2 ? a + s.n : a), 0) || loud.n)), few = Math.min(most_, Math.round(PLAYED * bar)), from = loud.f + ((most_ - few) >> 1);
   // (Her syllables lead as her voice does. Where nobody leads in those bars, all that is hers is set against the others.)
@@ -48,20 +48,27 @@ export function* weighing(score, tape, want = 0) {
   const half = lead ? trim : trim / 2, trims = Object.fromEntries(score.players.map((name, p) => [name, hers.has(p) ? half : lead ? 0 : -half])), bright = Math.round(10 * clamp(0.6 * (own - mix), 0, 3)) / 10, first = { trims, top: bright, loud: 0 }, all = yield* played(() => true, first);
   // (What is loud already gives back less than it is given.)
   const how = { ...first, loud: Math.round(10 * clamp(1.3 * (LOUD - all.full), -5, 5)) / 10 };
-  const { sections } = score, free = sections.some(blows);
-  return { ...how, under: Object.fromEntries(sections.map((s) => [called(s), blows(s) || !free ? 0 : null])) };
+  // (The last blow stays as it is: all others are held against it.)
+  const { sections } = score, top = sections.indexOf(greatest(sections));
+  // (How loud that comes out has just been heard, and then it was made louder by what it lacked.)
+  return { ...how, full: Math.round(10 * (all.full + how.loud / 1.3)) / 10, under: Object.fromEntries(sections.map((s, i) => [called(s), top < 0 || (i >= top && blows(s)) ? 0 : null])) };
 }
 /** How loud a section comes out as all of it stands, each measured once. */
-export function loudness(score, tape, { under: _, ...how }) {
-  const known = new Map();
+export function loudness(score, tape, { under: _, full, ...how }) {
+  const known = new Map([[greatest(score.sections), full]]);
   return function* (s) { if (!known.has(s)) known.set(s, (yield* heard(score, tape, () => true, how, s.f, Math.round(Math.min(s.n, ((blows(s) ? PLAYED : LONG) * s.n) / s.bars)))).full); return known.get(s); };
 }
-/** Says of each section in `under` how far it has to come down, so that it lies under the blows next to it, `level` being how loud one is: first of those from the frame on that `where` gives, and with a `yield true` after each. */
+/** Says of each section in `under` how far it has to come down, so that it lies under the blows next to it, and a blow under the last, `level` being how loud one is: first of those from the frame on that `where` gives, and with a `yield true` after each. */
 export function* lowering({ sections }, under, level, where = () => 0) {
+  const last = greatest(sections), held = function* (s) { return s === last ? 0 : Math.min(0, (yield* level(last)) + (s.gain ?? 0) - (last.gain ?? 0) - (yield* level(s))); };
   for (;;) {
     const from = where(), open = sections.filter((s) => under[called(s)] === null), next = open.find((s) => s.f + s.n > from) ?? open[0]; if (!next) return;
     let by = 0;
-    for (const s of open) if (called(s) === called(next)) { let most = Infinity; for (const [blow, far] of beside(sections, sections.indexOf(s))) most = Math.min(most, (yield* level(blow)) - far); by = Math.min(by, Math.round(10 * (most - (yield* level(s)))) / 10); }
+    for (const s of open) if (called(s) === called(next)) {
+      if (blows(s)) { by = Math.min(by, Math.round(10 * (yield* held(s))) / 10); continue; }
+      let most = Infinity; for (const [blow, far] of beside(sections, sections.indexOf(s))) most = Math.min(most, (yield* level(blow)) + (yield* held(blow)) - far);
+      by = Math.min(by, Math.round(10 * (most - (yield* level(s)))) / 10);
+    }
     // (Whoever could not wait has said it himself.)
     under[called(next)] ??= by; yield true;
   }

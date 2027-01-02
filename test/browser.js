@@ -250,7 +250,7 @@ try {
     }
     await shown((s) => /%/.test(s.save), 30000); const done = await shown((s) => s.save === "save", 300000), saved = await f.run(() => globalThis.saved), long = await f.run(() => globalThis.ghost.at.score.frames);
     check("it is saved as a WAV, all of it, while it plays", done && saved[0] === 44 + 4 * long && /^a tune of mine \(dubstep 1\)\.wav$/.test(saved[1]) && (await state()).lost === back.lost, `${saved.join(", ")}; ${(await state()).lost - back.lost} frames lost`);
-    const at = await state(); await press("next"); check("next is another remix of it", await until((s) => s.now > at.now && s.hash === "#dubstep/~2" && s.frame > 0, 60000));
+    const at = await state(), pressed = Date.now(); await press("next"); check("next is another remix of it", await until((s) => s.now > at.now && s.hash === "#dubstep/~2" && s.frame > 0, 60000), `heard after ${((Date.now() - pressed) / 1000).toFixed(1)} s`);
     if (byNet) check("the next take uses all the stems", await f.run(() => ghost.at.mine.how === "net" && !ghost.at.mine.live));
     const on = await state();
     await f.run(() => { globalThis.ghost.dropped([new File([new Uint8Array(3000)], "broken.wav")]); });
