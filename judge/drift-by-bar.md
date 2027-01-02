@@ -1,8 +1,9 @@
 # `drift`, bar by bar
 
 Three breakcore takes of `drift`, from the recordings of runs 53221812801 and 53217338210. Her written beats and the new strokes are each held against the band's own grid of steady pace, laid from the first moment of the recording.
-"She against the grid": plus is late. Only to half a sixteenth either way, about 46 ms: what is further off seems to come from the other side. Bars in which she is not surely heard, or goes at another speed, have a dash.
+"She against the grid": plus is early (here stood late, which was wrong); of the strokes plus is late. Only to half a sixteenth either way, about 46 ms: what is further off seems to come from the other side. Bars in which she is not surely heard, or goes at another speed, have a dash.
 "Agreed": 1 if all strokes of the bar lie equally far from a sixteenth, 0 if they lie anywhere. Where that is low, the ms beside it mean nothing.
+"New strokes" is no count: the judge listens to stretches that overlap, and to low and high apart, so one stroke stands there up to four times. How many there are is told in the last table only.
 
 ### app 1, breakcore seed 1 (163.67 BPM, a sixteenth is 92 ms)
 
@@ -275,3 +276,100 @@ Three breakcore takes of `drift`, from the recordings of runs 53221812801 and 53
 | 98 | 142.0 | 340 | -6 | 13 | -1 | 0.92 |
 | 99 | 143.4 | 345 | 7 | 6 | -1 | 0.90 |
 | 100 | 144.9 | 348 | -25 | 4 | – | – |
+
+## Were it two tapes of her that slid? `last` and `now`, run 53225057036
+
+The same take (app 1, breakcore seed 1) as judged at 29990b3, as `last`, and as `now`, in which her band keeps within 2 ms and her voice within 13. Here each stroke counts once: how many new ones in the bar, where they lie against the grid (plus is late), how far they agree.
+
+| | judged | last | now |
+|---|---:|---:|---:|
+| on her beat* | 0.13 | 0.20 | 0.21 |
+| agreed, the middle bar | 0.31 | 0.38 | 0.34 |
+| within 12 ms of a sixteenth (by chance 26 %) | 35 % | 33 % | 33 % |
+| strokes in all | 795 | 739 | 750 |
+
+It was not that: `now` is no better than `last`. Nor are there more strokes heard than are written: in bars 3, 4, 8, 11 and 12 there are 9, 17, 16, 17, 22 as judged and 9, 15, 14, 7, 20 in `now`, of 18, 20, 27, 20, 20 written.
+
+| bar | judged | last | now |
+|---:|---:|---:|---:|
+| 1 | 13, 0 ms, 0.44 | 8, 2 ms, 0.48 | 6, 0 ms, 0.56 |
+| 2 | 19, 43 ms, 0.17 | 12, 40 ms, 0.15 | 13, -42 ms, 0.23 |
+| 3 | 9, 8 ms, 0.36 | 9, 14 ms, 0.43 | 9, 18 ms, 0.45 |
+| 4 | 17, -38 ms, 0.16 | 16, 35 ms, 0.21 | 15, 37 ms, 0.08 |
+| 5 | 19, 35 ms, 0.17 | 14, 45 ms, 0.21 | 14, 45 ms, 0.21 |
+| 6 | 16, 10 ms, 0.38 | 4, -6 ms, 0.83 | 5, -3 ms, 0.75 |
+| 7 | 18, 9 ms, 0.18 | 12, 3 ms, 0.23 | 10, 9 ms, 0.42 |
+| 8 | 16, 45 ms, 0.36 | 13, 43 ms, 0.35 | 14, 41 ms, 0.33 |
+| 9 | 19, 5 ms, 0.47 | 9, -7 ms, 0.34 | 10, -6 ms, 0.39 |
+| 10 | 23, -25 ms, 0.21 | 18, -28 ms, 0.33 | 18, -30 ms, 0.17 |
+| 11 | 17, 22 ms, 0.11 | 11, 0 ms, 0.38 | 7, 10 ms, 0.35 |
+| 12 | 22, -33 ms, 0.18 | 22, -27 ms, 0.17 | 20, -25 ms, 0.28 |
+| 13 | 0 | 0 | 0 |
+| 14 | 0 | 1 | 1 |
+| 15 | 0 | 0 | 0 |
+| 16 | 0 | 0 | 0 |
+| 17 | 0 | 1 | 1 |
+| 18 | 1 | 1 | 1 |
+| 19 | 0 | 0 | 0 |
+| 20 | 1 | 1 | 0 |
+| 21 | 5, -26 ms, 0.27 | 8, -31 ms, 0.16 | 9, 42 ms, 0.33 |
+| 22 | 9, -1 ms, 0.29 | 10, -2 ms, 0.23 | 6, -12 ms, 0.31 |
+| 23 | 2 | 3 | 5, -12 ms, 0.68 |
+| 24 | 5, -2 ms, 0.82 | 5, -2 ms, 0.83 | 6, -4 ms, 0.76 |
+| 25 | 3 | 2 | 4, -8 ms, 0.94 |
+| 26 | 10, -5 ms, 0.56 | 10, -3 ms, 0.79 | 13, -12 ms, 0.25 |
+| 27 | 6, -3 ms, 0.60 | 5, 0 ms, 0.58 | 5, -5 ms, 0.66 |
+| 28 | 4, 6 ms, 0.18 | 5, 9 ms, 0.17 | 4, 4 ms, 0.30 |
+| 29 | 0 | 0 | 0 |
+| 30 | 0 | 0 | 0 |
+| 31 | 0 | 0 | 0 |
+| 32 | 1 | 1 | 1 |
+| 33 | 11, -2 ms, 0.22 | 9, 3 ms, 0.20 | 10, -3 ms, 0.32 |
+| 34 | 13, 31 ms, 0.22 | 11, -10 ms, 0.04 | 11, -9 ms, 0.25 |
+| 35 | 13, 0 ms, 0.57 | 15, 9 ms, 0.42 | 14, 5 ms, 0.54 |
+| 36 | 16, 15 ms, 0.10 | 13, -11 ms, 0.09 | 13, -11 ms, 0.10 |
+| 37 | 14, -3 ms, 0.21 | 13, 9 ms, 0.21 | 12, 9 ms, 0.20 |
+| 38 | 14, 2 ms, 0.13 | 9, 44 ms, 0.04 | 10, 34 ms, 0.10 |
+| 39 | 22, -1 ms, 0.34 | 14, 23 ms, 0.49 | 15, 24 ms, 0.44 |
+| 40 | 17, 9 ms, 0.34 | 19, 4 ms, 0.20 | 18, 5 ms, 0.15 |
+| 41 | 18, -1 ms, 0.49 | 15, -14 ms, 0.21 | 12, -10 ms, 0.44 |
+| 42 | 15, 14 ms, 0.27 | 8, 23 ms, 0.40 | 11, 26 ms, 0.11 |
+| 43 | 10, 7 ms, 0.60 | 12, 5 ms, 0.51 | 13, 8 ms, 0.43 |
+| 44 | 11, 11 ms, 0.45 | 12, 6 ms, 0.48 | 8, -34 ms, 0.26 |
+| 45 | 15, -40 ms, 0.08 | 16, -5 ms, 0.02 | 16, 0 ms, 0.04 |
+| 46 | 9, 29 ms, 0.71 | 11, 27 ms, 0.49 | 13, 25 ms, 0.38 |
+| 47 | 16, 13 ms, 0.32 | 13, 5 ms, 0.36 | 16, 1 ms, 0.26 |
+| 48 | 17, 12 ms, 0.28 | 16, 16 ms, 0.41 | 19, 19 ms, 0.31 |
+| 49 | 0 | 0 | 0 |
+| 50 | 0 | 0 | 0 |
+| 51 | 0 | 1 | 0 |
+| 52 | 0 | 0 | 0 |
+| 53 | 3 | 3 | 4, -39 ms, 0.54 |
+| 54 | 1 | 2 | 8, 15 ms, 0.19 |
+| 55 | 3 | 5, -15 ms, 0.72 | 4, -6 ms, 0.61 |
+| 56 | 1 | 2 | 2 |
+| 57 | 14, 29 ms, 0.31 | 20, 17 ms, 0.32 | 18, 14 ms, 0.29 |
+| 58 | 12, 13 ms, 0.44 | 17, 14 ms, 0.32 | 21, -4 ms, 0.43 |
+| 59 | 15, 13 ms, 0.51 | 15, 5 ms, 0.40 | 13, 12 ms, 0.44 |
+| 60 | 14, 11 ms, 0.50 | 16, 14 ms, 0.44 | 13, 36 ms, 0.31 |
+| 61 | 11, 9 ms, 0.59 | 11, 10 ms, 0.54 | 16, -3 ms, 0.49 |
+| 62 | 11, 7 ms, 0.20 | 12, 35 ms, 0.49 | 15, 5 ms, 0.47 |
+| 63 | 11, 10 ms, 0.12 | 14, 13 ms, 0.41 | 14, 29 ms, 0.18 |
+| 64 | 13, 9 ms, 0.52 | 14, 5 ms, 0.60 | 11, 16 ms, 0.47 |
+| 65 | 16, 14 ms, 0.30 | 15, 6 ms, 0.28 | 20, 6 ms, 0.34 |
+| 66 | 16, 6 ms, 0.42 | 15, 9 ms, 0.49 | 19, -6 ms, 0.27 |
+| 67 | 19, 15 ms, 0.25 | 19, 13 ms, 0.43 | 15, 16 ms, 0.31 |
+| 68 | 18, 17 ms, 0.57 | 18, 16 ms, 0.58 | 15, 38 ms, 0.44 |
+| 69 | 13, 12 ms, 0.27 | 12, 15 ms, 0.29 | 7, -4 ms, 0.55 |
+| 70 | 13, 9 ms, 0.18 | 12, 23 ms, 0.26 | 14, 8 ms, 0.29 |
+| 71 | 10, 25 ms, 0.50 | 14, 16 ms, 0.17 | 16, -22 ms, 0.24 |
+| 72 | 8, 35 ms, 0.29 | 10, 25 ms, 0.48 | 13, 41 ms, 0.17 |
+| 73 | 20, -2 ms, 0.30 | 18, -2 ms, 0.41 | 15, 5 ms, 0.38 |
+| 74 | 16, 5 ms, 0.20 | 17, 10 ms, 0.30 | 20, 5 ms, 0.46 |
+| 75 | 21, 15 ms, 0.37 | 19, 13 ms, 0.41 | 14, 23 ms, 0.38 |
+| 76 | 21, 10 ms, 0.33 | 23, 16 ms, 0.29 | 15, 29 ms, 0.24 |
+| 77 | 5, 0 ms, 0.93 | 5, 0 ms, 0.93 | 8, -1 ms, 0.96 |
+| 78 | 3 | 3 | 4, 3 ms, 0.93 |
+| 79 | 1 | 0 | 7, 4 ms, 0.99 |
+| 80 | 0 | 0 | 1 |
+| 81 | 0 | 0 | 0 |
