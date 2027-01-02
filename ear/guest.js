@@ -119,10 +119,11 @@ function syllables({ key, bars, places, tops, first }, tune) {
   const words = []; for (let h = 0; h < 8 * bars; h++) { const d = tops[2 * first + h] ?? 0, last = words.at(-1); if (!d) continue; if (last && last.midi === midi(d) && last.from + last.long === h / 2) last.long += 1 / 2; else words.push({ from: h / 2, long: 1 / 2, midi: midi(d), sure: 0.5, hook: inside(h / 2) }); }
   return { who: "bed", words };
 }
-/** What a take that is playing is told once the stems are there: as it would be by `full`, if that has the same clock and the same key as `begun`; or it is listened for by those. */
+/** What a take that is playing is told once the stems are there: as it would be by `full`, if that has the same clock and the same key as `begun`; or it is listened for by those. Gives `{ who, lies }`: `lies` is where her syllables are on the tape, by that clock. */
 export function toTake(source, begun, full, parts, tell) {
   const [a, b] = [begun, full], same = a.heard.key.tonic === b.heard.key.tonic && a.heard.key.mode === b.heard.key.mode && a.tape.first === b.tape.first && Math.abs(a.tape.tuning - b.tape.tuning) < 0.02 && a.tape.beats.length === b.tape.beats.length && a.tape.beats.every((x, i) => Math.abs(x - b.tape.beats[i]) < 48);
-  return same ? full.who : separated(source, parts, tell, a.heard.key).who;
+  const { who, tape } = same ? full : separated(source, parts, tell, a.heard.key);
+  return { who, lies: { who: tape.who, words: tape.words } };
 }
 /** What a program is told of a song: numbers and words, a few thousand of them. */
 export function guestOf({ bpm, bars, key, first, each, places, words, hits, tops, tuning, sung, somebody }, tune) {

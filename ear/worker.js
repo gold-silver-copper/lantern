@@ -56,7 +56,9 @@ async function hear({ file, l, r = l }) {
   const { parts, ...report } = await byNet({ l, r }, source);
   if (!parts) { postMessage({ report }); return; }
   const full = separated(source, parts);
-  lend(full, "net", report, toTake(source, clock, full, parts));
+  const { who, lies } = toTake(source, clock, full, parts);
+  full.tape.live = lies;
+  lend(full, "net", report, who);
 }
 addEventListener("message", ({ data }) => {
   hear(data).catch((e) => { if (!(e instanceof Unfit)) console.error(e); postMessage({ wrong: e instanceof Unfit ? e.message : e instanceof RangeError ? "There is not enough memory for this song here. A shorter one may do." : `Something went wrong with this song (${e?.message ?? e}). Drop it again, or try another.` }); });

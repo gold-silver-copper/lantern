@@ -163,7 +163,7 @@ export function joined(s, deal, rand) {
       : mouths ? [low(soft - 2, "bed", { bar: hook, gone: place.gone, span })] : now ? [both(low(known ? soft - 5 : soft - 1), high(soft + 2)), ...(known ? [high(soft + 2)] : [])] : [low(soft, "groove")];
     if (!known && ways.length) ways.push(low(loud ? -4 : soft, "groove"));
     // (A text that is long already has its players closer together: each empty row less is one for somebody.)
-    const bell = loud && mouths && deal.bell ? answers(deal.bell, /^const (\w+) = words\(/m.exec(c.text)[1], free, /^const delay = /m.test(c.text)) : null, close = (text) => text.replace(/\n\n+/g, "\n"), base = bell && long(c.text) + long(bell) + 6 > ROWS ? close(c.text) : c.text;
+    const bell = loud && mouths && deal.bell ? answers(deal.bell, /^const (\w+) = words\(/m.exec(c.text)[1], free, /^const delay = /m.test(c.text)) : null, close = (text) => text.replace(/\n\n+/g, "\n"), base = long(c.text) + (bell ? long(bell) + 6 : ways.length ? 4 : 0) > ROWS ? close(c.text) : c.text;
     const room = (rows) => long(base) + 1 + long(rows.join("\n")) <= ROWS, own = ways.find(room) ?? (!mouths || heat >= 0.9 ? ways.at(-1)?.filter((r) => !r.startsWith("  .level")) : null);
     let text = with_(base, own?.join("\n"));
     // ---- Who would have played the tune: a phrase of his own, an octave over her, as soon as she holds a note or is silent ----

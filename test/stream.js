@@ -13,8 +13,8 @@ const voice = Float32Array.from({ length: 20 * RATE }, (_, i) => 0.24 * Math.sin
 const stereo = (x) => ({ l: x, r: x }), song = stereo(voice.map((x, i) => x + drums[i])), parts = { voice: stereo(voice), drums: stereo(drums) };
 const source = studied(song), first = separated(source, null), full = separated(source, parts);
 // (Whatever the whole ear makes of key and first beat, a take that is playing keeps those it was begun with; and where both are the same nothing is listened for twice.)
-const moved = { ...full, heard: { ...full.heard, key: { tonic: (first.heard.key.tonic + 3) % 12, mode: "major" } }, tape: { ...full.tape, first: full.tape.first + 1 } }, take = toTake(source, first, moved, parts);
-assert.deepEqual(take.key, first.heard.key); assert.equal(take.bars, first.who.bars); assert.equal(take.bpm, first.who.bpm); assert.equal(toTake(source, full, full, parts), full.who);
+const moved = { ...full, heard: { ...full.heard, key: { tonic: (first.heard.key.tonic + 3) % 12, mode: "major" } }, tape: { ...full.tape, first: full.tape.first + 1 } }, { who: take, lies } = toTake(source, first, moved, parts);
+assert.deepEqual(take.key, first.heard.key); assert.equal(take.bars, first.who.bars); assert.equal(take.bpm, first.who.bpm); assert.equal(toTake(source, full, full, parts).who, full.who); assert.ok(Array.isArray(lies.words) && lies.who);
 send({ does: "song", id: 1, tape: first.tape });
 const { a, ...tape } = full.tape;
 assert.deepEqual(a, first.tape.a);

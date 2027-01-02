@@ -41,7 +41,7 @@ const MOST = { bars: 512, sections: 128, events: 100000, players: 40 };
 /** Seconds the last sounds ring on for. */
 const TAIL = 5;
 
-const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace", "move", "meter"]);
+const OWN = new Set(["name", "bars", "heat", "over", "sweep", "gap", "key", "pace", "move", "meter", "gain"]);
 /** Beats a bar may have: whole ones, or a half more. */
 const measured = (meter, where = "") => { if (!(Number.isInteger(2 * meter) && meter >= 2 && meter <= 12)) throw new RangeError(`${where}a bar has 2 to 12 beats, or a half more (7 / 2), not ${meter}`); return meter; };
 
@@ -64,7 +64,7 @@ function tuned(tuning = null) {
 }
 
 export function song(about, form) {
-  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, meter = 4, seed = 0, players = {}, master = {}, desk = null, tuning = null, light = "" } = about;
+  const { title = "untitled", kind = "", bpm = 120, key = "a minor", swing = 0.5, meter = 4, seed = 0, players = {}, master = {}, desk = null, tuning = null, light = "", tail = TAIL } = about;
   if (!(bpm >= 40 && bpm <= 320)) throw new RangeError(`${bpm} bpm: a song goes at 40 to 320`);
   if (!(swing >= 0.5 && swing <= 0.75)) throw new RangeError(`swing goes from 0.5 (none) to 0.75, not ${swing}`);
   measured(meter);
@@ -75,7 +75,7 @@ export function song(about, form) {
     if (typeof p?.make !== "function") throw new TypeError(`"${name}" is no player`);
   }
   if (typeof form !== "function") throw new TypeError("a song needs a form: function* () { yield { bars, ... } }");
-  return Object.freeze({ title, kind, bpm, key, swing, meter, seed, players, master, desk: desked(desk, players, master), tuning, light, form });
+  return Object.freeze({ title, kind, bpm, key, swing, meter, seed, players, master, desk: desked(desk, players, master), tuning, light, tail, form });
 }
 
 /** A degree of a key as a MIDI number, a step past the last of its scale an octave higher; `turns` are steps that a chord has made higher or lower, `{ 7: 1 }`. */
@@ -309,7 +309,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
         sound(e, { p, player, start, end, key, called: said.key ?? made.key, heat, under, root, rand });
       }
     });
-    sections.push({ name, bar, bars, ...(said.meter !== undefined && { meter }), heat, sweep, ...(move && { move }), f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
+    sections.push({ name, bar, bars, ...(said.meter !== undefined && { meter }), heat, sweep, ...(move && { move }), ...(said.gain && { gain: said.gain }), f: Math.round(begins), n: Math.round(ends) - Math.round(begins) });
     begins = ends;
     bar += bars; beat += meter * bars;
     if (sections.length > MOST.sections) throw new RangeError(`more than ${MOST.sections} sections`);
@@ -322,7 +322,7 @@ export function perform(made, rate = 48000, { flat = false, still = false, on = 
   const sounding = at[bar];
   return {
     title: made.title, kind: made.kind, bpm: made.bpm, key: made.key, rate, bars: bar, at, perBeat, meter: made.meter,
-    clock: map, desk: made.desk ?? null, sounding, frames: sounding + TAIL * rate, players: names, sections, events, light: made.light ?? "", ...(rides.length && { rides }),
+    clock: map, desk: made.desk ?? null, sounding, frames: sounding + Math.round(made.tail * rate), ...(made.tail < TAIL && { fades: true }), players: names, sections, events, light: made.light ?? "", ...(rides.length && { rides }),
   };
 }
 

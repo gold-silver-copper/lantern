@@ -14,7 +14,7 @@ function stand({ score, song, want, key, until, final, live }, alive) {
   const record = songs.get(song);
   if (!record) throw new Error("that song is not here any more");
   // (A take that was begun before the stems were there keeps its clock, its tuning and its loudness.)
-  const { gains, beats, first, tuning, hits } = record.first, tape = final ? live ? { ...record.full, gains, beats, first, tuning, hits } : record.full : until ? { ...record.first, net: record.net, until } : record.first;
+  const { gains, beats, first, tuning, hits } = record.first, tape = final ? live ? { ...record.full, ...record.full.live, gains, beats, first, tuning, hits } : record.full : until ? { ...record.first, net: record.net, until } : record.first;
   if (!tape) throw new Error("the voice is not ready");
   const id = `${song}/${key}/${live ? "live" : final ? "net" : "ear"}`;
   if (!balances.has(id)) balances.set(id, balanced(score, tape, want, alive));
