@@ -6,10 +6,12 @@ import { evened } from "../../ear/guest.js";
 import { GENRES } from "../../ghost/guest/genres.js";
 import { tempi } from "../../ghost/guest/plan.js";
 import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
-import { told } from "../../ghost/song.js";
+import { lived, told } from "../../ghost/song.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
+import { endlessly } from "../../ghost/guest/endless.js";
 import { FAMILIES, desked, turnOf, written } from "../../ghost/guest/remixes.js";
+import { words } from "../../players/index.js";
 import { genre } from "../songs.js";
 import { made } from "../guests.js";
 
@@ -26,7 +28,7 @@ test("in every genre, of every song, a remix is a program that runs, fits the pa
         if (wide.length) wrong.push(`${at}: ${wide[0].length} letters: ${wide[0]}`); if (high > 60) wrong.push(`${at}: ${high} rows`);
         const score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`)), seconds = score.sounding / 48000, { bpm, each, up } = what.about;
         if (!(seconds >= 60 && seconds <= 235)) wrong.push(`${at}: ${seconds.toFixed(0)} s`);
-        if (!(bpm >= is.range[0] - 0.01 && bpm <= is.range[1] + 0.01)) wrong.push(`${at}: ${bpm} BPM`);
+        if (!what.about.by && !(bpm >= is.range[0] - 0.01 && bpm <= is.range[1] + 0.01)) wrong.push(`${at}: ${bpm} BPM`);
         const fit = fitted(it.who, bpm, what.about.key); if (fit.each !== each || fit.up !== up) wrong.push(`${at}: the kit has her ${fit.up} up and ${fit.each} beats, and he meant ${up} and ${each}`);
         const hers = score.events.filter((e) => e.tape?.song), blow = score.sections.filter((s) => s.heat >= 0.95); if (!blow.length || blow.some((s) => !hers.some((e) => e.f < s.f + s.n && e.f + e.n > s.f))) wrong.push(`${at}: a blow without her`);
         // (Who leads may be anybody, or an instrument: so plan.js and genres.js call him nothing. Families that tell of people of their own say of those what they like.)
@@ -88,6 +90,45 @@ test("who writes remixes takes turns: each of them has every number of his own, 
   for (const many of [1, 2, 3]) { const all = Array.from({ length: 12 * many }, (_, i) => turnOf(i + 1, many)); for (let by = 0; by < many; by++) assert.deepEqual(all.filter((t) => t.by === by).map((t) => t.seed), Array.from({ length: 12 }, (_, i) => i + 1)); if (many > 1) for (let i = 1; i < all.length; i++) assert.notEqual(all[i].by, all[i - 1].by); }
 });
 
+test("who writes without end is dealt her: she is in nearly all of it, whole for eight bars before anybody and again after the first blow where she is an instrument, and two songs do not begin alike", () => {
+  const wrong = [];
+  for (const name of Object.keys(GENRES)) {
+    const firsts = new Set(), lifts = []; let mouths = 0, many = 0;
+    for (const [i, how] of [...SONGS, { seed: 8, bpm: 172, tonic: 7 }, { seed: 9, bpm: 95, mode: "major", tonic: 3 }].entries()) for (const seed of [1, 2, 3]) {
+      const at = `${name}, song ${i + 1}, seed ${seed}`, it = made(how), { title, commits, about, code } = endlessly(name, it, seed), all = commits.map((c, k) => ({ ...c, text: k ? c.text : code })), bars = (of) => of.reduce((n, c) => n + c.bars, 0), far = Math.abs(about.up), has = all.filter((c) => /= song\./.test(c.text));
+      lifts.push(far); if (far > (name === "breakcore" ? 5 : 3)) wrong.push(`${at}: she is moved by ${about.up} semitones`);
+      if (bars(has) < 0.8 * bars(all)) wrong.push(`${at}: she is in ${bars(has)} bars of ${bars(all)}`);
+      const alone = all.filter((c) => /= song\.all\b/.test(c.text)), blow = all.findIndex((c) => c.drop);
+      if (!(blow > 0 && /= song\.all\b/.test(all[0].text))) wrong.push(`${at}: somebody is there before her`);
+      if (about.mouth && !alone.some((c) => c.bars >= 8 && all.indexOf(c) > blow)) wrong.push(`${at}: she is nowhere whole after the first blow`);
+      for (const c of all) if (c.drop && Number(/^const heat = ([\d.]+)/m.exec(c.text)[1]) < 0.7) wrong.push(`${at}: a blow that is none`);
+      if (name === "dubstep" && all.some((c) => c.drop && !/= wobble\(/.test(c.text))) wrong.push(`${at}: a blow without the jaw`);
+      if (seed === 1) firsts.add(title); many++; if (about.mouth) mouths++;
+    }
+    if (lifts.filter((x) => x > 2).length > many / 3) wrong.push(`${name}: she is moved by more than two semitones in ${lifts.filter((x) => x > 2).length} of ${many}`);
+    if (firsts.size < 6) wrong.push(`${name}: nine songs begin with ${[...firsts].join(", ")}`);
+    if (name === "black-metal" ? mouths : mouths < many / 6 || mouths > 0.9 * many) wrong.push(`${name}: ${mouths} of ${many} are sung by her syllables`);
+  }
+  assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 24).join("\n")}`);
+});
+
+test("while the voice is only guessed at, who writes without end has it no instrument, and never alone", () => {
+  const wrong = [];
+  for (const name of Object.keys(GENRES)) for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3]) {
+    const { commits, code } = endlessly(name, { ...made(how), how: "ear" }, seed), all = [code, ...commits.slice(1).map((c) => c.text)];
+    for (const text of all) if (/= words\(/.test(text) || (/= song\.voice\b/.test(text) && !/= song\.(bed|all|groove|tape)\b/.test(text))) wrong.push(`${name}, song ${i + 1}, seed ${seed}`);
+  }
+  assert.ok(!wrong.length, `${wrong.length}: ${wrong.slice(0, 8).join("; ")}`);
+});
+
+test("her syllables are an instrument: each note is the one that is most like it, those she sang one after another are not cut, and a tape that runs faster is not bent for it", () => {
+  const tune = [[0, 1, 1], [1, 1, 3], [2, 2, 5], [8, 1, 8]], words_ = tune.map(([a, b, d]) => ({ from: a, long: b, midi: 60 + [0, 2, 3, 5, 7, 8, 10][(d - 1) % 7] + 12 * Math.floor((d - 1) / 7), sure: 1, hook: true }));
+  const n = 48000 * 8, side = new Int16Array(n).fill(1000), tape = { a: [side, side], v: [side, side], d: [side, side], grain: 1 / 16384, beats: Float64Array.from({ length: 17 }, (_, i) => i * 24000), first: 0, tuning: 0, gains: { voice: 1, bed: 1 }, hits: new Float32Array(40), who: "voice", words: words_ };
+  const it = words({ each: 1, lies: 2 }).make({ rate: 48000, bpm: 120, clock: [], tape }), events = [[0, 1, 62], [1, 1, 65], [2, 2, 69]].map(([at, long, midi]) => ({ f: at * 24000, n: long * 24000, midi, vel: 0.75 }));
+  it.ready(events); const cuts = events.map((e) => it.cuts.get(e));
+  assert.deepEqual(cuts.map((c) => c.from), [0, 1, 2]); assert.ok(cuts.every((c) => c.up === 2 && c.slow === 1)); assert.equal(new Set(events.map((e) => it.m.runs.get(it.cuts.get(e)))).size, 1);
+});
+
 test("there is a tempo for every song in every genre at which she is as she was sung, and the kit finds the same; and that is within two semitones nearly always", () => {
   const three = new Map(); let all = 0;
   for (const [name, is] of Object.entries(GENRES)) for (let bpm = 60; bpm <= 185; bpm += 0.7) for (const tuning of [-0.4, 0, 0.45]) {
@@ -97,9 +138,11 @@ test("there is a tempo for every song in every genre at which she is as she was 
   for (const [name, n] of three) assert.ok(n < 0.1 * (all / Object.keys(GENRES).length), `${name}: of ${n} in ${all / 5} she is moved by three`);
 });
 
+/** Whose turn it is when guest's own family writes: the 808 and the bell of these laws are his. */
+const GUESTS = Array.from({ length: 40 }, (_, i) => i + 1).filter((seed) => !turnOf(seed).by).slice(0, 6);
 test("the 808 of trap has a line of its own and is silent for a good part of it, even under somebody who never stops talking", async () => {
   const { usual } = await genre("trap"), lines = new Set();
-  for (let seed = 1; seed <= 6; seed++) {
+  for (const seed of GUESTS) {
     const it = made({ seed }); it.who.heard.voice = Array.from({ length: 8 * it.who.bars }, (_, h) => [h / 2, 1 / 2, 1 + (h % 5)]);
     const what = written("trap", it, seed), score = perform(write(() => told("trap", what, desked(usual)), `trap/${seed}`), 48000, { still: true }), beat = (60 * 48000) / what.about.bpm, him = score.players.findIndex((p) => p === "him"), blow = score.sections.find((s) => s.heat >= 0.95), own = score.events.filter((e) => e.p === him && e.f >= blow.f && e.f < blow.f + blow.n);
     const played = own.reduce((n, e) => n + e.n, 0) / blow.n, ones = own.filter((e) => [0, 8].some((one) => Math.abs((e.f - blow.f) / beat - one) < 0.05)).length;
@@ -111,10 +154,23 @@ test("the 808 of trap has a line of its own and is silent for a good part of it,
 
 test("the dark bell of trap says its four notes in every two bars, and speaks into a gap where there is one", async () => {
   const { usual } = await genre("trap");
-  for (let seed = 1; seed <= 6; seed++) {
+  for (const seed of GUESTS) {
     const it = made({ seed }); it.who.heard.voice = Array.from({ length: it.who.bars / 2 }, (_, i) => [8 * i, 3, 5]);
     const what = written("trap", it, seed), score = perform(write(() => told("trap", what, desked(usual)), `trap/${seed}`), 48000, { still: true }), beat = (60 * 48000) / what.about.bpm, bell = score.players.findIndex((p) => p === "chime"), blow = score.sections.find((s) => s.heat >= 0.95), own = score.events.filter((e) => e.p === bell && e.f >= blow.f - 9 && e.f < blow.f + blow.n).map((e) => (e.f - blow.f) / beat);
     assert.equal(own.length, 8, `${seed}: ${own.length} notes in four bars`);
     const { each } = what.about, free = own.filter((x) => { const b = (((x / each) % 8) + 8) % 8; return b > 2.9; }).length; if (each === 1) assert.ok(free >= 6, `${seed}: ${own.map((x) => x.toFixed(1)).join(" ")}`);
   }
+});
+
+test("in trap who writes without end has an 808 that lets go round the clap, as often as it strikes, and where her syllables have the tune somebody answers them with a phrase of his own", () => {
+  const wrong = []; let bells = 0, mouths = 0;
+  for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3, 4]) {
+    const at = `song ${i + 1}, seed ${seed}`, it = made(how), { commits, code, about } = endlessly("trap", it, seed), all = commits.map((c, k) => ({ ...c, text: k ? c.text : code }));
+    host(it.who); const past = lived(all), him = /^const (\w+) = sub808\(/m.exec(all.map((c) => c.text).join("\n"))[1]; let bar = 0, on = 0, whole = 0;
+    for (const c of all) { if (Number(/^const heat = ([\d.]+)/m.exec(c.text)[1]) >= 0.95) { const a = 4 * bar, z = a + 4 * c.bars; whole += z - a; for (const e of past[him]) if (e.is !== null) on += Math.max(0, Math.min(z, e.to) - Math.max(a, e.from)); } bar += c.bars; }
+    if (on > 0.97 * whole || on < 0.4 * whole) wrong.push(`${at}: the 808 sounds ${(100 * on / whole).toFixed(0)} % of the blows`);
+    if (about.mouth) { mouths++; if (all.some((c) => c.drop && /\.play\(answers\(\)\)/.test(c.text))) bells++; }
+  }
+  host(null); if (bells < 0.8 * mouths) wrong.push(`${bells} of ${mouths} have an answer`);
+  assert.ok(!wrong.length, wrong.join("\n"));
 });

@@ -1,6 +1,7 @@
 // A motif: a rhythm and a contour one can sing, written as a function whose inputs one hears. It knows both how it is written and what it
 // gives, so that a tune can be judged before anybody runs it.
 import { num, weighed, wrapped } from "./deal.js";
+import { hers, motifOf } from "./his.js";
 
 /** Lengths of so many beats together, `many` notes of them: the last is never the shortest, and no two bars are one even row. */
 export function rhythm(rand, beats, lively) {
@@ -121,6 +122,9 @@ export function laidOut(head, lengths, way, end, tail) {
  * `(rand, bars, meter)` that give `{ inputs: [[name, usual], ...], notes(...inputs), rows(name, self) }` (`self.head` is their inputs as they are written); the first input is where it goes. It is one of `lengths` bars long.
  */
 export function motif(rand, { name, way, meter, kinds, lengths = [1, 2, 2], over = 4 }) {
+  // (Of a song that somebody has brought it is its own tune, as long as there is one.)
+  const his = hers() && motifOf(hers(), rand, { name, meter });
+  if (his) return his;
   let best = null;
   for (let tries = 0; tries < 26; tries++) {
     const kind = rand.pick(kinds), bars = kind === "folds" ? 1 : rand.pick(lengths), own = (KINDS[kind] ?? kind)(rand, bars, meter), calls = [];

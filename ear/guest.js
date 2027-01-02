@@ -1,6 +1,6 @@
 // A song somebody has dropped, got ready: made even, taken apart, listened to; and then what of it a program is told, and what a tape machine is given.
 
-import { cleaned, listen } from "./listen.js";
+import { SCALES, cleaned, listen } from "./listen.js";
 import { listened } from "./places.js";
 import { guessed } from "./split.js";
 import { taped } from "./tape.js";
@@ -110,7 +110,14 @@ export function separated({ clean, grid: first, off, n }, parts, tell = () => {}
   const tape = taped(clean, pieces), { line, ...heard } = listened(tape, grid, nobody, (x) => tell(0.65 + 0.25 * x));
   const tune = tuneOf(line, heard.key);
   tell(1);
-  return { how: told ? "net" : "ear", heard, tape: { ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gains: heard.gains, hits: heard.hits }, who: guestOf(heard, tune) };
+  return { how: told ? "net" : "ear", heard, tape: { ...tape, beats: Float64Array.from(heard.beats), first: heard.first, tuning: heard.tuning, gains: heard.gains, hits: heard.hits, ...syllables(heard, tune) }, who: guestOf(heard, tune) };
+}
+/** Her syllables, for who plays on them: `words`, each `{ from, long, midi, sure, hook }` in her beats, and which part of the tape they are on, `who`. Of a song that nobody sings it is whoever leads, on all but the voice and the drums. */
+function syllables({ key, bars, places, tops, first }, tune) {
+  const scale = SCALES[key.mode], midi = (d) => 60 + key.tonic + scale[(((d - 1) % 7) + 7) % 7] + 12 * Math.floor((d - 1) / 7), from = 4 * (places.hook.bar - 1), inside = (b) => b >= from - 1 && b < from + 32;
+  if (tune.length > bars / 4) return { who: "voice", words: tune.map(([a, b, d, m = 1]) => ({ from: a, long: b, midi: midi(d), sure: Math.min(1, 0.4 + m), hook: inside(a) })) };
+  const words = []; for (let h = 0; h < 8 * bars; h++) { const d = tops[2 * first + h] ?? 0, last = words.at(-1); if (!d) continue; if (last && last.midi === midi(d) && last.from + last.long === h / 2) last.long += 1 / 2; else words.push({ from: h / 2, long: 1 / 2, midi: midi(d), sure: 0.5, hook: inside(h / 2) }); }
+  return { who: "bed", words };
 }
 /** What a take that is playing is told once the stems are there: as it would be by `full`, if that has the same clock and the same key as `begun`; or it is listened for by those. */
 export function toTake(source, begun, full, parts, tell) {

@@ -30,6 +30,9 @@ It plays at once, with the lead guessed at. Finished stretches of voice and drum
 
 SCNet (Tong and others, MIT) runs on the device in ONNX Runtime Web (MIT). Only after a drop is its model fetched: WebGPU first (38 MB), CPU (23 MB) if the chip is not available or gives an invalid result. Open `?check` to time the selected path on 40 seconds of generated sound.
 
+Her voice is an instrument too: `words({ octave: 4 }).play(hook())` plays each note with the syllable of hers that is most like it. Every second remix is written by the songs without end themselves (`ghost/guest/endless.js`, `ghost/endless/his.js`): they are
+dealt her tune, her chords, her key and a tempo of hers, so the 808 that guesses guesses her next note, and the tune that sorts itself is her hook.
+
 ## A song
 
 What is on the screen is what runs:
@@ -106,6 +109,7 @@ The same number is the same score everywhere. The samples are the same within on
     node test/endless.js trap 500    # songs without end: whether all can be played, and how alike they are
     node test/use.js trap            # what of JavaScript the songs stand on
     node test/wake.js trap           # whether every player can do what he is asked for, without a sound
+    node test/trap.js now 5 12       # endless songs of trap as files, and how long the 808 sounds in their blows
     node test/app.js trap 1 8        # songs played to their end: how loud each commit is
     npm run test:browser             # the page in a Firefox without a window
     npm run like bowed               # how near an instrument is to recordings of real ones

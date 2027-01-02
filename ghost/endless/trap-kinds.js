@@ -4,6 +4,7 @@
 import { pitch, readKey } from "../../music/song.js";
 import { LOWEST } from "../song.js";
 import { dec, num, wrapped } from "./deal.js";
+import { hers } from "./his.js";
 import { Living, strokes } from "./trap-pairs.js";
 import { sung } from "./tune.js";
 
@@ -14,15 +15,26 @@ export function floor(keys) {
   const by = (((-low % 7) + 7) % 7) + 7;
   return { low, of: (d) => ((d + by) % 7) + low, row: `const deep = d => (d + ${by}) % 7${low ? ` ${low < 0 ? "-" : "+"} ${Math.abs(low)}` : ""}` };
 }
+/**
+ * An 808 that lets go: round the clap, from `go` to `back` in beats of the bar, he is silent, whatever he has to say; and a note that was held over it comes back after it, and its last half beat is an octave up and slides into what comes next. So there is a hole in which somebody else is heard.
+ */
+export const LETS = ([go, back]) => `// round the clap he is silent
+const lets = (d, b, how = hard, at = now.beat) => {
+  const a = Math.max(0, Math.min(b, ${num(go)} - at))
+  const z = Math.max(0, Math.min(b, at + b - ${num(back)}))
+  const up = a && z > 1/2 ? 1/2 : 0
+  return [[d, a, how], [rest, b - a - z],
+    [d, z - up, how], [d + 7, up, slide]]
+    .filter(([, b]) => b > 0) }`;
 /** How loud an 808 is that lies there: over 52 Hz each step is heard as louder than the one under it. */
 const weight = (keys, steps, less = 0) => -4.2 - less - 0.3 * Math.max(0, steps.reduce((n, d) => n + Math.min(...keys.map((k) => pitch(readKey(k), d, 1))), 0) / steps.length - 32);
 
 /** What all of them have: a song with its names, a tale of so many calls laid over who tells it, and the scenes that come back. */
-function stage(rand, cards, words, { head, keys, way, hook, sits, hats, hands, wave, goesTo }, calls, given = null) {
+function stage(rand, cards, words, { head, keys, way, hook, sits, hats, hands, wave, goesTo, rests }, calls, given = null) {
   const s = new Living(rand, cards, words);
   Object.assign(s, { head, way, keys });
-  for (const x of ["deep", "tale", "wrong", "finds", "hears", "order", "speed", "clock", "noon", "rate", "both", "agrees", "tick", "long", "all", "still", "was", "rush", "house", "plan", "here", "walks", "steps", "bars", "floor", "digs"]) s.names.add(x);
-  let h = given; for (let i = 0; i < 60 && !h; i++) { h = hook(rand.fork(`tale ${i}`)); if (h && calls) { const all = h.calls.slice(0, calls).flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 6 || all.length > 10 || new Set(all.map(([d]) => d)).size < 4) h = null; } else if (h) { const all = h.calls.flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 11 || all.some(([, b]) => (4 * b) % 1)) h = null; } }
+  for (const x of ["deep", "tale", "wrong", "finds", "hears", "order", "speed", "clock", "noon", "rate", "both", "agrees", "tick", "long", "all", "still", "was", "rush", "house", "plan", "here", "walks", "steps", "bars", "floor", "digs", "lets"]) s.names.add(x);
+  let h = given; for (let i = 0; i < 60 && !h; i++) { h = hook(rand.fork(`tale ${i}`), false, calls); if (h && calls) { const all = h.calls.slice(0, calls).flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 6 || all.length > 10 || new Set(all.map(([d]) => d)).size < 4) h = null; } else if (h) { const all = h.calls.flatMap((c) => (c.m ?? h.motif).notes(...c.args)); if (all.length < 11 || all.some(([, b]) => (4 * b) % 1)) h = null; } }
   if (!h) return { s: Object.assign(s, { slip: "no tale", seats: [], y: 0 }) };
   h.motif.name = s.name("motif"); if (h.fall) h.fall.name = s.name("second");
   s.motif = h.motif;
@@ -42,7 +54,7 @@ function stage(rand, cards, words, { head, keys, way, hook, sits, hats, hands, w
   };
   /** A commit: who plays in it and what it is called. */
   const say = (what, bars, heat, all, { drop = false, hush = 0 } = {}) => { s.voices = all.filter(Boolean).map((v) => ({ is: "on", tail: [], ...v })); s.heat = heat; s.hush = hush; s.say(what, bars, { drop: drop && (!s.commits.length || s.commits.at(-1).heat < 0.6) }); };
-  return { s, h, seat, notes, names, base, tale, who, say, draws, curves, opens, leaves, hats, soft: "  .level(-13)" };
+  return { s, h, seat, notes, names, base, lets: LETS(rests), tale, who, say, draws, curves, opens, leaves, hats, soft: "  .level(-13)" };
 }
 const ready = (s, h, seat, more) => Object.assign(s, { seats: [seat], y: h.y, kind: more });
 /** The drive of a song whose 808 strikes so often in a bar: who strikes seldom comes out softer. */
@@ -58,7 +70,7 @@ const exchanges = (order, sign) => { let n = 0; order.forEach((a, i) => order.sl
 export function finds(rand, cards, words, tools) {
   const it = stage(rand, cards, words, tools, 2), { s } = it;
   if (s.slip) return s;
-  const { h, seat, notes, names: n, base, tale, who, say, draws, opens, leaves, hats } = it, many = notes.length, form = rand.fork("form");
+  const { h, seat, notes, names: n, base, lets, tale, who, say, draws, opens, leaves, hats } = it, many = notes.length, form = rand.fork("form");
   // (A round of it is two bars. Where every note stands is known at any time, and so how many bars it takes until he has all of it: it is right, and has been played once.)
   const one = Array.from({ length: many }, (_, i) => i), all = (many * (many - 1)) / 2;
   let sign = 1, now = [...one], order = now;
@@ -68,7 +80,7 @@ export function finds(rand, cards, words, tools) {
   const spills = (wanted) => { let best = null; for (let i = 0; i < 80; i++) { const x = rand.shuffle(one), off = Math.abs(exchanges(x, sign) - wanted); if (!best || off < best.off) best = { x, off }; } now = order = best.x; };
   const own = { her: () => ({ id: "lead", name: n.her, make: seat.make, rows: () => "  .play(finds())", loud: 0.15, tail: seat.tail,
     fn: () => `${tale()}\nconst wrong = (a, b) => a ${sign > 0 ? ">" : "<"} b\nfunction* finds() {\n  const order = [${order.join(", ")}]\n  for (;;) {\n    for (const i of order) yield tale()[i]\n    for (let k = 0; k < speed; k++) {\n      const i = order.findIndex((x, i) =>\n        wrong(x, order[i + 1]))\n      if (i >= 0)\n        order.splice(i, 2, order[i + 1], order[i]) }\n  }\n}` }) };
-  const hears = `${base.row}\nfunction* hears() {\n  for (;;) {\n    const all = ${n.her}.tune, n = tale().length\n    const [d, b] = all.at(-1)\n    const [was] = all.at(-1 - n) ?? []\n    const still =\n      \`\${all.slice(-n)}\` == \`\${all.slice(-2 * n, -n)}\`\n    // what has moved; under all else the root\n    yield show(still ? "right" : "not yet",\n      still || was !== d ? [deep(d), b, hard]\n        : [deep(way[now.bar % 4]), b, soft(0.6)]) }\n}`;
+  const hears = `${base.row}\n${lets}\nfunction* hears() {\n  for (;;) {\n    const all = ${n.her}.tune, n = tale().length\n    const [d, b] = all.at(-1)\n    const [was] = all.at(-1 - n) ?? []\n    const still =\n      \`\${all.slice(-n)}\` == \`\${all.slice(-2 * n, -n)}\`\n    yield* show(still ? "right" : "not yet",\n      still || was !== d ? lets(deep(d), b)\n        : lets(deep(way[now.bar%4]), b, soft(0.6))) }\n}`;
   let asks = 0;
   const him = (soft) => ({ ...who.low(hears, "hears()", { soft }), way: true }), kick = `() => ${n.him}.speaks()`, hat = () => hats[asks++ % hats.length], her = (tail = []) => { const v = own.her(); return { ...v, tail: [...v.tail, ...tail] }; };
   s.numbers = { speed: 1 };
@@ -120,9 +132,9 @@ export const TURNS = [[5, 4], [4, 3], [6, 5], [7, 5], [5, 4]];
 const RATES = ["3/2", "4/3", "5/4", "7/4", "2"];
 /** A hook and its copy by another clock: he strikes where the two agree. And the hats, in a time of their own, are the next tempo. */
 export function clocks(rand, cards, words, tools) {
-  const form = rand.fork("form"), [up, down] = form.pick(TURNS), slow = down * Math.round(form.int(136, 154) / up), it = stage(rand, cards, words, { ...tools, head: { ...tools.head, bpm: slow } }, 0), { s } = it;
+  const form = rand.fork("form"), [up, down] = form.pick(TURNS), slow = down * Math.round((hers() ? hers().bpm : form.int(136, 154)) / up), it = stage(rand, cards, words, { ...tools, head: { ...tools.head, bpm: slow } }, 0), { s } = it;
   if (s.slip) return s;
-  const { h, seat, notes, names: n, base, tale, who, say, draws, opens, leaves, hats } = it, rates = form.shuffle(RATES);
+  const { h, seat, notes, names: n, base, lets, tale, who, say, draws, opens, leaves, hats } = it, rates = form.shuffle(RATES);
   if (notes.reduce((x, [, b]) => x + b, 0) !== 16) return Object.assign(s, { slip: "not four bars", seats: [], y: 0 });
   // (The same pulse in the one tempo and in the other.)
   const pulse = { slow: down % 2 ? `${down}/${2 * up}` : `${down / 2}/${up}`, fast: "1/2" }, times = (x) => `[[1, ${x}], [1, ${x}, soft(0.4)]]`;
@@ -131,7 +143,7 @@ export function clocks(rand, cards, words, tools) {
   const two = tools.sits(s, cards.second, h.calls), softer = two.make.replace(/level: (-?[\d.]+)/, (_, x) => `level: ${Number(x) - 2}`);
   const one = (tail = []) => ({ id: "lead", name: n.her, make: seat.make, rows: () => "  .play(tale())", loud: 0.15, tail: [...seat.tail, ...tail], fn: tale });
   const other = () => ({ id: "two", name: n.two, make: softer, tail: two.tail, loud: 0.06, fn: () => `// at beat ${16} it is noon on every clock\nconst noon = 16, rate = ${rate}\nconst clock = r => x => noon - (noon - x) / r`, rows: () => "  .play(timed(tale(), clock(rate)))" });
-  const agrees = `${base.row}\nconst both = t =>\n  ${n.her}.speaks(t) && ${n.two}.speaks(t)\n// the root; where two agree he falls into the hook\nfunction* agrees() {\n  for (;;) {\n    const t = now.time, root = way[now.bar % 4]\n    let long = 1/4\n    while (!${n.her}.speaks(t + long)) long += 1/4\n    yield both(t) ? show("they agree", [deep(\n      ${n.her}.at(t)) + 7, long, bend(-12)])\n      : [deep(root), long, hard]\n  }\n}`;
+  const agrees = `${base.row}\n${lets}\nconst both = t =>\n  ${n.her}.speaks(t) && ${n.two}.speaks(t)\nfunction* agrees() {\n  for (;;) {\n    const t = now.time, root = way[now.bar % 4]\n    let long = 1/4\n    while (!${n.her}.speaks(t + long)) long += 1/4\n    yield* both(t) ? show("they agree", [[deep(\n      ${n.her}.at(t)) + 7, long, bend(-12)]])\n      : lets(deep(root), long)\n  }\n}`;
   const him = (soft) => ({ ...who.low(agrees, "agrees()", { soft, less: 1 }), way: true }), kick = `() => ${n.him}.speaks()`, tick = () => hats[asks++ % hats.length];
   const quiet = (what, bars, more = []) => { rate = rates[++moved % rates.length]; say(what, bars, 0.46, [one(), other(), him(true), ...more]); };
   /** Three bars by themselves and one in which nobody is left. */
@@ -201,7 +213,7 @@ export function house(rand, cards, words, tools) {
   const { plan, root, of } = best, motif = { name: "house", inputs: [], notes: () => plan.flatMap(([to]) => of(2, root + to, 16)), rows: () => "" };
   const it = stage(rand, cards, words, tools, 0, { motif, calls: [{ args: [] }], y: Math.min(1, best.y) }), { s } = it;
   if (s.slip) return s;
-  const { h, seat, names: n, base, who, say, draws, opens, leaves } = it, four = plan.length > 3, fine = four ? 3 : 4, other = tools.sits(s, cards.second, h.calls);
+  const { h, seat, names: n, base, lets, who, say, draws, opens, leaves } = it, four = plan.length > 3, fine = four ? 3 : 4, other = tools.sits(s, cards.second, h.calls);
   if (seat.calls[0].wrap || other.calls[0].wrap) return Object.assign(s, { slip: "nobody lives at that height", seats: [], y: 0 });
   s.names.add("walks"); let back = false, room = 0, to = null, hat = fine, stride = form.pick(6, 12), floors = four ? 2 : 3;
   // (One number of the plan, where the ghost has changed it.)
@@ -210,7 +222,7 @@ export function house(rand, cards, words, tools) {
   const her = (depth = 2, tail = []) => ({ id: "lead", name: n.her, make: seat.make, fn: text, rows: () => `  .play(house(${depth}))`, loud: 0.15, tail: [...seat.tail, ...tail] });
   // (He goes through the same rooms; where she who walks there is high up he lets one ring, and else he furnishes it. So each of the two decides what the other will meet. Who has been silent begins at the first room.)
   let away = true;
-  const digs = `${base.row}\nfunction* digs() {\n  for (;;) for (const [d, b] of house(1)) {\n    const n = ${n.two}.at() > here + 3 ? 0 : 1\n    for (const [to, x] of house(n, d, b))\n      yield [deep(to), x, hard]\n  }\n}`;
+  const digs = `${base.row}\n${lets}\nfunction* digs() {\n  for (;;) for (const [d, b] of house(1)) {\n    const n = ${n.two}.at() > here + 3 ? 0 : 1\n    for (const [to, x] of house(n, d, b))\n      yield* lets(deep(to), x)\n  }\n}`;
   const low = (soft) => { const fresh = away; away = false; return { ...who.low(digs, "", { soft, steps: motif.notes().map(([d]) => base.of(d)) }), rows: () => `  .play(digs())${fresh ? ".anew()" : ""}` }; };
   // (Who is listened to, or has the plan, stands in the text though he is silent.)
   const still = (v) => { if (v.id === "low") away = true; return { ...v, is: "off" }; };

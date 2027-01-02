@@ -19,7 +19,7 @@ const LEADS = new Set(["voice", "groove"]);
 /** `{ trims, top, loud }` for `staged`. (`want` may be `{ lead }` as well: then only who leads is set against all who are no guests, they stay where they are, and how far under him his own band lies is for the text to say.) `want` is how many dB she is to have over the others. */
 export function balanced(score, tape, want = 0, on = () => {}) {
   const { rate } = score, loud = score.sections.find((s) => s.heat >= 0.95) ?? score.sections.reduce((a, b) => (b.heat > a.heat ? b : a)), bar = loud.n / loud.bars, n = Math.round(Math.min(BARS * bar, score.sections.filter((s) => s.f >= loud.f && s.heat > 0.7).reduce((a, s) => (s.f <= loud.f + a + 2 ? a + s.n : a), 0) || loud.n));
-  const lead = typeof want === "object", hers = new Set(score.players.flatMap((name, p) => (score.who[name][0] === "guest" && (!lead || LEADS.has(score.who[name][1][0])) ? [p] : []))), guests = new Set(score.players.flatMap((name, p) => (score.who[name][0] === "guest" ? [p] : [])));
+  const lead = typeof want === "object", hers = new Set(score.players.flatMap((name, p) => (score.who[name][0] === "words" || (score.who[name][0] === "guest" && (!lead || LEADS.has(score.who[name][1][0]))) ? [p] : []))), guests = new Set(score.players.flatMap((name, p) => (["guest", "words"].includes(score.who[name][0]) ? [p] : [])));
   const played = (of, how = null) => {
     on();
     const own = score.events.filter((e) => of(e.p) && e.f < loud.f + n && e.f + e.n > loud.f), [s, song] = staged({ ...score, events: own }, tape, how ?? {}), it = new Renderer(s, how ? song : { ...song, master: { loud: -20, top: 0 } }, loud.f, null, 0.5), l = new Float32Array(n), r = new Float32Array(n);

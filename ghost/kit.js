@@ -347,7 +347,7 @@ for (const what of DRUMS) Voice.prototype[what] = function (...how) { if (!how.l
 for (const what of DRAWN) Voice.prototype[what] = function (...how) { this.drawn.push({ what, how, site: SITES.get(how[0])?.site }); return this; };
 for (const what of KNOBS) Voice.prototype[what] = function (how) { if (!["number", "function"].includes(typeof how) && !Array.isArray(how)) fail(`.${what} is a number, or a function of t`); this.knobs.set(what, { how, site: SITES.get(how)?.site }); return this; };
 // (A tune played by a bell and a stroke on one are two things.)
-const makers = Object.fromEntries(Object.keys(MAKERS).filter((name) => !["player", "Poly", "guest"].includes(name)).map((name) => [name, (...args) => new Voice(name, args)]));
+const makers = Object.fromEntries(Object.keys(MAKERS).filter((name) => !["player", "Poly", "guest", "words"].includes(name)).map((name) => [name, (...args) => new Voice(name, args)]));
 
 /** A curve as points: a number, a list, or a function of t asked at `many` places. */
 export function points(how, many) {
@@ -404,6 +404,8 @@ export const KIT = {
   up, slice, timed,
   /** The song that was dropped: her `voice`, the `band`, the `drums`, the `bed` under both, or `all` of it, each somebody who plays and is heard; `song.hook(0, 8)` eight bars of its hook, `song.bar(33)`; `song.way(piece)` its chords, `song.words(piece)` where words begin. */
   song: Object.freeze(Object.defineProperties({}, Object.getOwnPropertyDescriptors(SONG))),
+  /** Her voice as an instrument: each note is one of her own syllables, and those that follow each other as she sang them are not cut. `each` and `lies` are how fast and how high her tape runs here. */
+  words: (is = {}) => { const { each, up } = fits(); return new Voice("words", [{ ...is, each, lies: up }]); },
   /** A hand on the reel: it slows down until it stands; and one that is let go. */
   brake: (at, long = 4) => slice(at, { long, runs: [1, 0] }), spin: (at, long = 4) => slice(at, { long, runs: [0, 1] }),
   /** The moment, for who lives and for every rule of strokes or cuts: `now.time` in beats and `now.bar` in bars since the song began, `now.beat` how far into the bar. */
@@ -427,7 +429,7 @@ export const KIT = {
   Math: Object.freeze(Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(Math), random: { value: () => fail("a song is the same whenever it is played: there is no Math.random here") } })),
 };
 /** Calls that say nothing by being lit. */
-const SILENT = new Set([...Object.keys(makers), ...Object.keys(HOW), "slice", "roll", "room", "echo", "hush", "brake", "spin"]);
+const SILENT = new Set([...Object.keys(makers), ...Object.keys(HOW), "slice", "roll", "room", "echo", "hush", "brake", "spin", "words"]);
 
 // ---- Running it ----
 
