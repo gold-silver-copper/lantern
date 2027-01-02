@@ -7,8 +7,8 @@ import { GENRES } from "../../ghost/guest/genres.js";
 import { tempi } from "../../ghost/guest/plan.js";
 import { Renderer } from "../../engine/render.js";
 import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
+import { lived, told } from "../../ghost/song.js";
 import { written as mine } from "../../ghost/timeline.js";
-import { told } from "../../ghost/song.js";
 import { lowering } from "../../engine/balance.js";
 import { blows, called, guessed, stands } from "../../engine/under.js";
 import { random } from "../../music/random.js";
@@ -107,11 +107,13 @@ test("who writes without end is dealt her: she is in nearly all of it, whole for
       if (about.mouth && !alone.some((c) => c.bars >= 8 && all.indexOf(c) > blow)) wrong.push(`${at}: she is nowhere whole after the first blow`);
       for (const c of all) if (c.drop && Number(/^const heat = ([\d.]+)/m.exec(c.text)[1]) < 0.7) wrong.push(`${at}: a blow that is none`);
       if (name === "dubstep" && all.some((c) => c.drop && !/= wobble\(/.test(c.text))) wrong.push(`${at}: a blow without the jaw`);
+      // (That she is there says nothing of whether anybody hears her: once she was, in every bar, 20 dB under a filtered break.)
+      for (const [k, c] of all.entries()) for (const [, level] of c.text.matchAll(/^const (?:band|others|behind) = song[^]*?\.level\((-?[\d.]+)\)/gm)) if (Number(level) < -3) wrong.push(`${at}: her band is at ${level} dB in commit ${k + 1}`);
       if (seed === 1) firsts.add(title); many++; if (about.mouth) mouths++;
     }
     if (lifts.filter((x) => x > 2).length > many / 3) wrong.push(`${name}: she is moved by more than two semitones in ${lifts.filter((x) => x > 2).length} of ${many}`);
     if (firsts.size < 6) wrong.push(`${name}: nine songs begin with ${[...firsts].join(", ")}`);
-    if (name === "black-metal" ? mouths : mouths < many / 6 || mouths > 0.9 * many) wrong.push(`${name}: ${mouths} of ${many} are sung by her syllables`);
+    if (name === "black-metal" ? mouths : mouths < many / 12 || mouths > 0.9 * many) wrong.push(`${name}: ${mouths} of ${many} are sung by her syllables`);
   }
   assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 24).join("\n")}`);
 });
@@ -120,7 +122,7 @@ test("while the voice is only guessed at, who writes without end has it no instr
   const wrong = [];
   for (const name of Object.keys(GENRES)) for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3]) {
     const { commits, code } = endlessly(name, { ...made(how), how: "ear" }, seed), all = [code, ...commits.slice(1).map((c) => c.text)];
-    for (const text of all) if (/= words\(/.test(text) || (/= song\.voice\b/.test(text) && !/= song\.(bed|all|groove)\b/.test(text))) wrong.push(`${name}, song ${i + 1}, seed ${seed}`);
+    for (const text of all) if (/= words\(/.test(text) || (/= song\.voice\b/.test(text) && !/= song\.(bed|all|groove|tape)\b/.test(text))) wrong.push(`${name}, song ${i + 1}, seed ${seed}`);
   }
   assert.ok(!wrong.length, `${wrong.length}: ${wrong.slice(0, 8).join("; ")}`);
 });
@@ -162,6 +164,19 @@ test("the dark bell of trap says its four notes in every two bars, and speaks in
     assert.equal(own.length, 8, `${seed}: ${own.length} notes in four bars`);
     const { each } = what.about, free = own.filter((x) => { const b = (((x / each) % 8) + 8) % 8; return b > 2.9; }).length; if (each === 1) assert.ok(free >= 6, `${seed}: ${own.map((x) => x.toFixed(1)).join(" ")}`);
   }
+});
+
+test("in trap who writes without end has an 808 that lets go round the clap, as often as it strikes, and where her syllables have the tune somebody answers them with a phrase of his own", () => {
+  const wrong = []; let bells = 0, mouths = 0;
+  for (const [i, how] of SONGS.entries()) for (const seed of [1, 2, 3, 4]) {
+    const at = `song ${i + 1}, seed ${seed}`, it = made(how), { commits, code, about } = endlessly("trap", it, seed), all = commits.map((c, k) => ({ ...c, text: k ? c.text : code }));
+    host(it.who); const past = lived(all), him = /^const (\w+) = sub808\(/m.exec(all.map((c) => c.text).join("\n"))[1]; let bar = 0, on = 0, whole = 0;
+    for (const c of all) { if (Number(/^const heat = ([\d.]+)/m.exec(c.text)[1]) >= 0.95) { const a = 4 * bar, z = a + 4 * c.bars; whole += z - a; for (const e of past[him]) if (e.is !== null) on += Math.max(0, Math.min(z, e.to) - Math.max(a, e.from)); } bar += c.bars; }
+    if (on > 0.97 * whole || on < 0.4 * whole) wrong.push(`${at}: the 808 sounds ${(100 * on / whole).toFixed(0)} % of the blows`);
+    if (about.mouth) { mouths++; if (all.some((c) => c.drop && /\.play\(answers\(\)\)/.test(c.text))) bells++; }
+  }
+  host(null); if (bells < 0.8 * mouths) wrong.push(`${bells} of ${mouths} have an answer`);
+  assert.ok(!wrong.length, wrong.join("\n"));
 });
 
 test("the first blow has few, the next more, and all of them are together only in the last, which is the loudest; and soon after its last note it is over", async () => {

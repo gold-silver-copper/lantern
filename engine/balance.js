@@ -50,8 +50,8 @@ export function* weighing(score, tape, want = 0) {
   const how = { ...first, loud: Math.round(10 * clamp(1.3 * (LOUD - all.full), -5, 5)) / 10 };
   // (The last blow stays as it is: all others are held against it.)
   const { sections } = score, top = sections.indexOf(greatest(sections));
-  // (How loud that comes out has just been heard, and then it was made louder by what it lacked.)
-  return { ...how, full: Math.round(10 * (all.full + how.loud / 1.3)) / 10, under: Object.fromEntries(sections.map((s, i) => [called(s), top < 0 || (i >= top && blows(s)) ? 0 : null])) };
+  // (How loud that comes out has just been heard; of what it is made louder after that no more than a third gets past the limiter.)
+  return { ...how, full: Math.round(10 * (all.full + how.loud * (how.loud > 0 ? 0.3 : 1))) / 10, under: Object.fromEntries(sections.map((s, i) => [called(s), top < 0 || (i >= top && blows(s)) ? 0 : null])) };
 }
 /** How loud a section comes out as all of it stands, each measured once. */
 export function loudness(score, tape, { under: _, full, ...how }) {

@@ -107,7 +107,7 @@ const LIVES = [
 /**
  * One candidate. `of` is what the genre has to give: `hook(rand)`, a tune as `{ motif, fall, calls, y }` with no rest in it, or nothing; `sits(s, who, calls)`, a tune laid over somebody; `hats`, `kit`, `hands`, `pad`, `tail(names)`.
  */
-export function pair(rand, cards, words, { head, way, hook, sits, hats, hands, other, wave, goesTo }) {
+export function pair(rand, cards, words, { head, way, hook, sits, hats, hands, other, wave, goesTo, rests: [go] }) {
   const s = new Living(rand, cards, words), answer = cards.pair, slip = (why) => Object.assign(s, { slip: why, seats: [], y: 0 });
   Object.assign(s, { head: { ...head, echo: null }, way, keys: [head.key, ...(other ? [other] : [])] });
   for (const x of ["guess", "deep", "right", "knows", "tells", "tell", "tale", "nods", "memory", "trust", "tick", "all", "left", "long", "caught", "note", "mhm", "yell"]) s.names.add(x);
@@ -172,8 +172,12 @@ function* knows() {
     const left = b - ${her}.since()
     const [to, long] = left > 0 ? [d, left]
       : guess(all, memory) ?? [rest, 1/4]
+    const clap = ${num(go)} - now.beat // he lets go
+    const on = Math.min(clap > 0 ? clap : long,
+      long > 1/2 ? long - 1/4 : long)
     yield show(left > 0 ? "late" : \`then \${to}\`,
-      [deep(to), long, hard]) } }`.replace(/%\s7 \+ 0/, "% 7");
+      [deep(to), on, hard])
+    if (on < long) yield [rest, long - on] } }`.replace(/%\s7 \+ 0/, "% 7");
   const tells = (i) => `${[...new Set(h[i].calls.map((c) => c.m ?? h[i].motif))].map((m) => m.rows(m.name, m)).join("\n")}
 ${wrapped("const tale = () => [", seats[i].calls.map((c) => s.spelt(c)), "].flat()", 2)}
 ${answer.row}

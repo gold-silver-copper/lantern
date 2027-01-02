@@ -110,6 +110,7 @@ The same number is the same score everywhere. The samples are the same within on
     node test/endless.js trap 500    # songs without end: whether all can be played, and how alike they are
     node test/use.js trap            # what of JavaScript the songs stand on
     node test/wake.js trap           # whether every player can do what he is asked for, without a sound
+    node test/trap.js now 5 12       # endless songs of trap as files, and how long the 808 sounds in their blows
     node test/app.js trap 1 8        # songs played to their end: how loud each commit is
     npm run test:browser             # the page in a Firefox without a window
     npm run like bowed               # how near an instrument is to recordings of real ones

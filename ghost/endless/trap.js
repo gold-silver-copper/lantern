@@ -123,7 +123,7 @@ function goesTo(r, from, to) {
 // (Each of them is alone where it is quiet: there he stands at -14 to -20 LUFS, well under a blow. A harp rings on, through holes too, and needs less than it seems to.)
 const LIGHT = [
   ["bell", '"glass"', 5, 60, 98, "", { level: -2 }], ["musicbox", "", 5, 67, 101, "", { level: -3 }], ["lead", "", 5, 60, 92, "", { level: -1.5, more: 'shape: "square", voices: 1' }], ["supersaw", "", 4, 55, 88, "", { level: -2.5 }], ["pluck", "", 5, 60, 98, "", { level: 1.5 }],
-  ["harp", "", 5, 60, 98, "", { level: 1, row: "  .bright(1)" }], ["kanun", "", 5, 64, 94, "", { level: 7, row: "  .bright(0.9)" }], ["koto", "", 5, 60, 90, "", { level: 5, row: "  .bright(0.9)" }], ["harpsichord", "", 5, 57, 86, "", { level: -1 }], ["glockenspiel", "", 5, 72, 101, "", { level: -1.5 }], ["clavinet", "", 5, 55, 86, "", { level: -0.5 }],
+  ["harp", "", 5, 60, 98, "", { level: 1, row: "  .bright(1)" }], ["kanun", "", 5, 64, 94, "", { level: 7, row: "  .bright(0.9)" }], ["koto", "", 5, 60, 90, "", { level: 5, row: "  .bright(0.5)" }], ["harpsichord", "", 5, 57, 86, "", { level: -1 }], ["glockenspiel", "", 5, 72, 101, "", { level: -1.5 }], ["clavinet", "", 5, 55, 86, "", { level: -0.5 }],
 ].map((x) => Object.assign(x, { light: true }));
 const SHADE = [
   ["bell", '"dark"', 4, 50, 91, "", { level: -2 }], ["epiano", "", 4, 48, 90, "", { level: -2 }], ["flute", "", 4, 60, 90, "", { level: -5 }], ["marimba", "", 4, 45, 88, "", { level: -2 }], ["oud", "", 3, 43, 76, "", { level: -1, row: "  .bright(0.5)" }], ["nylon", "", 4, 45, 84, "", { level: -2 }],
@@ -152,6 +152,8 @@ function hisHook(rand, his, calls) {
 }
 /** The ways in which a song is made here: each is given the same things, and makes something else of them. */
 const KINDS = { pair, finds, clocks, house };
+/** Where in its bar an 808 lets go, always before the clap, and where it comes back. */
+const RESTS = [[3 / 2, 5 / 2], [3 / 2, 5 / 2], [3 / 2, 3], [1, 5 / 2], [7 / 4, 5 / 2]];
 /** So many good ones of a number are enough to choose from: each of them is a whole song, written out. */
 const ENOUGH = 3;
 let good = 0;
@@ -166,15 +168,22 @@ function write(rand, cards, words) {
 function made(rand, cards, words) {
   // (Of a song that somebody has brought these are its own.)
   const his = hers(), [mode, ways] = his ? [his.his.mode, [his.way]] : cards.mode, up = his ? [0, 0, 2].filter((x) => his.his.tonic + x < 12).at(-1) * (rand.chance(0.4) ? 1 : 0) : rand.pick(0, 0, 1, 2, 2, 3), tone = his ? his.his.tonic : rand.int(0, 11 - up), way = rand.pick(ways), key = (by) => `${TONES[tone + by]} ${mode}`;
+  // (Who would have played the tune has a phrase of his own instead, in the gaps.)
+  if (his?.mouth) his.bell = { who: ["lead", "supersaw"].includes(cards.lead[0]) ? LIGHT[0] : cards.lead, phrase: rand.fork("bell").pick([8, 12, 10, 8], [12, 10, 8, 10, 5], [10, 12, 15, 12], [8, 10, 12, 8, 5], [15, 12, 10, 12], [5, 8, 10, 12]) };
   if (his?.mouth) cards.lead = Object.assign(MOUTH(4, ["", { level: -3 }]), { light: true });
   // (Up, but not over the c, where the octaves are counted: all would fall by an octave there, and the bass that is right for one key lies too high in the other.)
   // (A tale has no rest in it: who listens would not know how long she is silent. It is held instead.)
   const held = (m) => line(m.inputs, m.kept.reduce((all, x) => { if (x.rest && all.length) all[all.length - 1] = { ...all.at(-1), b: all.at(-1).b + x.b }; else if (!x.rest) all.push({ ...x }); return all; }, []));
-  return KINDS[cards.kind](rand, cards, words, {
+  const tools = {
     way, other: up ? key(up) : null, keys: [key(0), ...(up ? [key(up)] : [])], hats: cards.hats.of(rand.fork("hats")), hands: weighed(rand, HANDS), sits, wave, goesTo,
+    // (Where the 808 lets go and comes back: in a song that somebody has brought where the fewest words are.)
+    rests: his ? his.holes(RESTS, rand.fork("rests")) : rand.fork("rests").pick(RESTS),
     head: { bpm: his ? his.bpm : cards.pace + rand.int(-3, 3), key: key(0), meter: 4, room: [dec(rand.int(12, 46) / 10), dec(rand.int(2, 7) / 10)], echo: [rand.pick(3 / 4, 3 / 4, 1 / 2, 1), dec(rand.int(32, 48) / 100)] },
     hook: (rand, single, calls) => { const own = his && hisHook(rand, his, calls); if (own) return own; const h = sings(rand, way, false, single); if (!h) return null; const all = new Map(), other = (m) => { if (!all.has(m)) all.set(m, held(m)); return all.get(m); }; return { ...h, motif: other(h.motif), fall: h.fall && other(h.fall), calls: h.calls.map((c) => (c.m ? { ...c, m: other(c.m) } : c)) }; },
-  });
+  };
+  // (Who claps on two and on four has the hole round the first of them.)
+  if (tools.hands === "[4, 12]") tools.rests = [1 / 2, 3 / 2];
+  return KINDS[cards.kind](rand, cards, words, tools);
 }
 
 /** How good it is, as far as that can be told by who has not heard it. */
