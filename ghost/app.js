@@ -348,14 +348,14 @@ try { await host.start(); ready = true; opened(); } catch (e) { broken = e.messa
 // ?check times only the net, with forty seconds that never leave this machine.
 if (new URLSearchParams(location.search).has("check")) {
   const line = document.createElement("output");
-  $("songs").after(line); line.textContent = "SCNet · checking 40 s…";
+  $("songs").after(line); line.textContent = "SCNet · checking 40\u00a0s…";
   const net = new Worker(new URL("../ear/band.js", import.meta.url), { type: "module" });
   const x = Float32Array.from({ length: 40 * 48000 }, (_, i) => 0.24 * Math.sin(i * Math.PI / 100) + 0.45 * Math.sin(i * Math.PI / 400) * Math.exp(-(i % 24000) / 900));
   const start = performance.now(); let path;
-  const finish = (s) => { line.textContent = `SCNet · ${s} · 40 s in ${((performance.now() - start) / 1000).toFixed(1)} s`; net.terminate(); };
+  const finish = (s) => { line.textContent = `SCNet · ${s} · 40\u00a0s in ${((performance.now() - start) / 1000).toFixed(1)}\u00a0s`; net.terminate(); };
   net.onerror = (e) => finish(e.message || "unavailable");
   net.onmessage = ({ data }) => {
-    if (data.path) { path = `${data.path} · ${data.workers} worker${data.workers === 1 ? "" : "s"}`; line.textContent = `SCNet · ${path} · checking 40 s…`; }
+    if (data.path) { path = `${data.path} · ${data.workers}\u00a0worker${data.workers === 1 ? "" : "s"}`; line.textContent = `SCNet · ${path} · checking 40\u00a0s…`; }
     if (data.wrong || data.vl) finish(data.wrong || path);
     else if (data.part !== undefined) line.textContent = `SCNet · ${path ?? "starting"} · ${Math.round(data.part * 100)} %`;
   };
