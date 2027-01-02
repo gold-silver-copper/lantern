@@ -180,15 +180,15 @@ function* paced(struck, from, to) {
 }
 
 /** The looks its beats fall on: each where something is struck, and as far from the last as the pace says. */
-function* beaten(struck, period, from, to, anchored = false) {
+function* beaten(struck, period, from, to) {
   const n = struck.length, best = new Float32Array(n), back = new Int32Array(n).fill(-1);
   for (let t = 0; t < n; t++) {
     const p = period[t], a = Math.max(0, Math.round(t - 2 * p)), b = Math.round(t - p / 2);
-    let [top, who] = [anchored && t < 3 ? 30 : 0, -1];
+    let [top, who] = [0, -1];
     // A return to tempo may land between two soft beats. Their offbeat can still be quite clear.
     for (let i = a; i <= b; i++) {
       const mid = (t + i) >> 1, half = Math.max(struck[mid], 0.8 * (struck[mid - 1] ?? 0), 0.8 * (struck[mid + 1] ?? 0));
-      const x = best[i] + 0.42 * half - (anchored ? 550 : 115) * Math.log((t - i) / p) ** 2;
+      const x = best[i] + 0.42 * half - 115 * Math.log((t - i) / p) ** 2;
       if (x > top) { top = x; who = i; }
     }
     best[t] = top + struck[t] + 0.5 * ((struck[t - 1] ?? 0) + (struck[t + 1] ?? 0)); back[t] = who;
@@ -465,20 +465,9 @@ export function* listen({ l, r }, parts) {
   let grid = gridOf(x, found, period, seen.struck);
   const loop = loopOf(x.length, grid);
   if (!loop && rival && grid.length > 24) {
-    const other = yield* beaten(seen.struck, rival, 0.6, 0.63);
+    const other = yield* beaten(seen.struck, rival, 0.6, 0.65);
     const second = gridOf(x, other, rival, seen.struck);
     grid = preferred(grid, second, seen);
-    // A run of syncopated strokes can draw a fast pulse off its eighth. Try following it from the first attack with less give.
-    const step = (grid.at(-1) - grid[0]) / (grid.length - 1);
-    if (step < 0.4 * RATE && grid[0] > 0.25 * step) {
-      const distance = (path) => Math.abs(mean(path) * HOP - step);
-      const pace = distance(period) < distance(rival) ? period : rival;
-      if (distance(pace) < 0.08 * step) {
-        const fixed = yield* beaten(seen.struck, pace, 0.63, 0.65, true);
-        const next = gridOf(x, fixed, pace, seen.struck);
-        if (Math.abs(next[0]) < 0.12 * step && Math.abs(next.length - grid.length) <= 3) grid = next;
-      }
-    }
   }
   const there = loop ? Float64Array.from({ length: loop + 1 }, (_, i) => (i * x.length) / loop) : grid;
   // Its notes are read a quarter of a beat at a time, so that they can be put together again for beats of another length.
