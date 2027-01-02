@@ -18,6 +18,8 @@ const SOFTLY = { in: 150, out: 420 };
 const NEARLY = 0.012, SLIDES = 360;
 /** How strong a stroke of the song has to be (0 to 1) for the tape to be laid on it anew. */
 const STRUCK = 0.3;
+/** So many samples further before its stroke the head may be laid, if the sound goes on better there: two thousandths of a second, and never so late that the stroke loses its beginning. Once in so many eighths it is laid exactly, so that whatever began elsewhere goes with the others from there. */
+const ASIDE = 96, ANEW = 8, STEPS = 960;
 
 export const TAPES = Object.keys(PARTS);
 
@@ -39,12 +41,14 @@ class Cut {
     this.follows = !e.runs && !(short && n * this.step <= there * 1.04) && !(machine.part === "drums" && short);
     this.runs = this.follows && !e.rev && this.steady(own, n); this.pace = 1;
     this.chops = this.follows && !this.runs && machine.part === "drums" && !e.rev;
-    this.locks = this.follows && !this.runs && !e.rev && (this.chops || ["all", "band", "groove"].includes(machine.part));
+    this.locks = this.follows && !this.runs && !e.rev && (this.chops || machine.part !== "drums");
+    // (A beat begins on a whole frame, a little beside itself. Two that begin apart are so a hair apart, and would choose differently where to go on: what of ours lies on what of the tape is told in whole steps.)
+    if (this.locks && !this.chops) { const lies = this.beat0 - this.from * this.slow; this.beat0 += Math.round(lies * STEPS) / STEPS - lies; }
     // (What is only cut out ends where the next stroke of the song would come.)
     this.ends = short && !e.runs && machine.part === "drums" ? Math.min(n, Math.floor((there - BEFORE) / this.step)) : n;
     const struck = machine.part === "drums" || machine.part === "all";
     this.edge = Math.max(8, Math.min(struck ? OUT : SOFTLY.out, this.ends >> 2)); this.enters = Math.min(struck ? IN : SOFTLY.in, this.ends >> 2);
-    this.x = a - (e.rev ? 0 : BEFORE); this.old = 0; this.fade = 0; this.long = OVER;
+    this.x = a - (e.rev ? 0 : BEFORE); this.old = 0; this.fade = 0; this.long = OVER; this.waits = 0;
     this.amp = 1; this.falls = 0; this.till = this.chops ? this.place((Math.floor((2 * this.from) / e.tape.each + 1e-6) + 1) * (e.tape.each / 2)) - 270 : Infinity;
     this.heldL = this.heldR = this.count = 0;
     this.next = this.i;
@@ -85,18 +89,30 @@ class Cut {
     }
     if (this.locks && i > 0) {
       // The next eighth of the song: is it now, or before we look again?
-      const k = Math.round(b / half), at = k * half, off = (at - b) * this.slow * m.perBeat;
-      if (Math.abs(off) < 1 && this.lock !== k) {
+      const k = Math.round(b / half), off = (k * half - b) * this.slow * m.perBeat;
+      if (off > -1 && off <= 0.5 && this.lock !== k) {
         this.lock = k;
-        if (this.chops || m.struck(at, e.tape.each)) { this.jump(this.place(at) - BEFORE, 72); this.amp = 1; this.falls = 0; this.till = this.chops ? this.place(at + half) - 270 : Infinity; return this.soon(b, half); }
+        if (this.lays(k)) {
+          const there = this.place(b) - BEFORE;
+          if (this.chops) { this.jump(there, 72); this.amp = 1; this.falls = 0; this.till = this.place((k + 1) * half) - 270; }
+          else this.jump(k % ANEW ? this.alike(there, 0, ASIDE) : there, OVER, m.part === "voice" ? OVER : 72);
+          return this.soon(b, half);
+        }
       }
     }
     if (this.locks) this.soon(b, half);
     if (this.chops) return;
     const want = this.place(b), err = this.x - want;
-    if (this.fade > 0) return;
+    if (i < this.waits) return;
     // (A head that is ahead would strike the next stroke before its time: it is put where it comes to it just then.)
-    if (this.locks) { const at = (Math.floor(b / half + 1e-4) + 1) * half, left = (at - b) * this.slow * m.perBeat, there = this.place(at) - BEFORE; if (m.struck(at, e.tape.each) && this.x + left * this.step > there + 40 && this.x + (LOOK + OVER) * this.step > there) { this.jump(this.alike(there - left * this.step, 0), Math.min(OVER, Math.max(60, Math.floor((there - this.x) / this.step)))); return; } }
+    if (this.locks) {
+      const k = Math.floor(b / half + 1e-4) + 1, left = (k * half - b) * this.slow * m.perBeat, there = this.place(k * half) - BEFORE;
+      if (this.lays(k)) {
+        if (this.x + left * this.step > there + 40 && this.x + (LOOK + OVER) * this.step > there) { this.jump(this.alike(there - left * this.step, 0), Math.min(OVER, Math.max(60, Math.floor((there - this.x) / this.step)))); return; }
+        // (It is laid there in a moment anyway: one going over into the other is not broken off by the next.)
+        if (left < OVER) return;
+      }
+    }
     if (Math.abs(err) < STRAY) return;
     this.jump(this.alike(want - Math.sign(err) * STRAY * 0.45), OVER);
   }
@@ -105,9 +121,12 @@ class Cut {
     const k = Math.floor(b / half + 1e-4) + 1, off = Math.round((k * half - b) * this.slow * this.m.perBeat);
     if (off > 0 && off < LOOK) this.next = this.i + off;
   }
-  jump(to, long) { this.old = this.x; this.x = to; this.fade = this.long = long; }
-  /** About a sample, the place where the tape goes on most like it does here. */
-  alike(about, after = ABOUT) {
+  /** Whether the head is laid on an eighth of the song. */
+  lays(k) { return this.chops || k % ANEW === 0 || this.m.struck((k * this.e.tape.each) / 2, this.e.tape.each); }
+  /** Somewhere else from now on, and there for `long` frames at least; heard to go over within so many. */
+  jump(to, long, heard = long) { this.old = this.x; this.x = to; this.fade = this.long = heard; this.waits = this.i + long; }
+  /** About a sample, the place where the song goes on most like it does here. The whole song is asked, whichever part this plays: its voice and its bed are one recording, and go over at the same moment to the same place. */
+  alike(about, after = ABOUT, before = ABOUT) {
     const { m, x, dir } = this, own = m.own, other = m.other, points = LIKE >> 2;
     const e0 = m.mono(own, x, dir, points);
     if (e0 < 1) return about;
@@ -121,9 +140,9 @@ class Cut {
         if (y > most) { most = y; best = about + d; }
       }
     };
-    tries(-ABOUT, after, 10);
+    tries(-before, after, 10);
     const rough = best - about;
-    tries(rough - 8, Math.min(after, rough + 8), 2);
+    tries(Math.max(-before, rough - 8), Math.min(after, rough + 8), 2);
     return best;
   }
   /** Adds itself; says whether there is more. */
@@ -172,6 +191,9 @@ export class Machine {
     this.guess = p.map(([side, much]) => [tape[side], much]).filter(([sides]) => sides);
     this.net = tape.net && p.map(([side, much]) => [tape.net[side], much]);
     for (const name of ["l", "r", "ol", "or", "sl", "sr"]) this[name] = new Float32Array(LOOK);
+    // What is asked where it goes on best: all of it, and who sings once more, for there it is heard most.
+    const asked = (sides) => [sides.a, sides.v].filter(Boolean).map((x) => [x, 1]);
+    this.asked = new Map([[this.guess, asked(tape)], [this.net, tape.net && asked(tape.net)]]);
     this.own = new Float32Array(LIKE >> 2); this.other = new Float32Array(LIKE >> 2);
     this.tops = [0, 1].map(() => new Svf(rate, 17000 - 13500 * Math.sqrt(worn), 0.7)); this.lows = [0, 1].map(() => new Svf(rate, 20 + 260 * worn * worn, 0.7)); this.hiss = new Noise(77);
   }
@@ -209,7 +231,7 @@ export class Machine {
     let energy = 0;
     out.fill(0, 0, points);
     const x0 = Math.round(x);
-    for (const [[l, r], much] of this.from) for (let k = 0; k < points; k++) { const p = x0 + 4 * dir * k; if (p >= 0 && p < l.length) out[k] += much * (l[p] + r[p]); }
+    for (const [[l, r], much] of this.asked.get(this.from)) for (let k = 0; k < points; k++) { const p = x0 + 4 * dir * k; if (p >= 0 && p < l.length) out[k] += much * (l[p] + r[p]); }
     for (let k = 0; k < points; k++) energy += out[k] * out[k];
     return energy;
   }

@@ -1,4 +1,4 @@
-// node test/guest.js LANTERN "genre n" (or "genre n~0.04": its pace wanders by so much) [GENRES by commas] [SEEDS] [nonet]: a song of Lantern's, of which everything is known, as if somebody had dropped it; how well it is heard, and what becomes of it in each genre, as files and as numbers. Into out/guest.
+// node test/guest.js LANTERN "genre n" (or "genre n~0.04": its pace wanders by so much) [GENRES by commas] [SEEDS] [nonet] (APART=1: each remix also without her and without us): a song of Lantern's, of which everything is known, as if somebody had dropped it; how well it is heard, and what becomes of it in each genre, as files and as numbers. Into out/guest.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -52,7 +52,10 @@ for (const g of genres.split(",")) for (let seed = 1; seed <= Number(seeds); see
     const levels = x.program.map((c, i, all) => { const a = x.score.at[c.bar], z = x.score.at[c.bar + c.bars]; let e = 0; for (let i = a; i < z; i += 3) e += x.l[i] ** 2 + x.r[i] ** 2; return `${c.drop ? "+" : ""}${f(10 * Math.log10(e / (2 * (z - a) / 3) + 1e-9), 0)}`; }); console.log(`  levels ${levels.join(" ")}`);
     for (const [other, y] of lay) console.log(`  unlike ${other}: ${f(unlike(look, y))}`); lay.set(`${g} ${seed}`, look);
     if (s.clicks) console.log(`  clicks ${whose(x).join(" | ")}`);
-    keep(x, `${name} ${g} ${seed}`); writeFileSync(`out/guest/${name} ${g} ${seed}.txt`, x.program.map((c) => `==== ${c.bars} bars${c.drop ? ", DROP" : ""}: ${c.why}\n${c.text}`).join("\n\n"));
+    keep(x, `${name} ${g} ${seed}`);
+    // (Same levels, same master; only whose tape is hers, or whose is not, is left out.)
+    if (process.env.APART) for (const [what, ours] of [["without her", true], ["without us", false]]) { const s = { ...x.score, events: x.score.events.filter((e) => !e.tape?.song === ours) }, y = { l: new Float32Array(x.l.length), r: new Float32Array(x.l.length) }, p = new Renderer(...staged(s, tape, x.balance)); for (let t = 0; t < y.l.length; t += RATE) p.fill(y.l.subarray(t, t + RATE), y.r.subarray(t, t + RATE)); console.log(`  ${what}: loud ${f(sound(y).loud, 1)}`); keep(y, `${name} ${g} ${seed} ${what}`); }
+    writeFileSync(`out/guest/${name} ${g} ${seed}.txt`, x.program.map((c) => `==== ${c.bars} bars${c.drop ? ", DROP" : ""}: ${c.why}\n${c.text}`).join("\n\n"));
   } catch (e) { console.log(`FAILS ${name} ${g} ${seed}: ${e.stack.split("\n").slice(0, 5).join(" | ")}`); process.exitCode = 1; }
 }
 // ---- And amenable, whom he prefers: the same song, the same parts ----

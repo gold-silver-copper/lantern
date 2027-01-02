@@ -193,6 +193,21 @@ test("whoever her band is, her strokes lie on our beat though her pace wanders b
     spliced = !cuts.runs; const off = []; for (let b = 1; b < 127; b++) { const mid = Math.round(b * per), bent = (k) => Math.abs(l[k] - 2 * l[k - 3] + l[k - 6]); let top = 0; for (let k = mid - 5000; k < mid + 5000; k++) top = Math.max(top, bent(k) || 0); for (let k = mid - 5000; k < mid + 5000; k++) if (bent(k) > 0.35 * top) { off.push(Math.abs(k - mid) / 48); break; } }
     return { most: Math.max(...off), spliced };
   };
-  for (const [part, within] of [["all", 4], ["groove", 4], ["voice", 16]]) { const { most } = played(part, wanders); assert.ok(most < within, `${part}: ${most.toFixed(1)} ms off`); }
+  for (const [part, within] of [["all", 4], ["groove", 4], ["voice", 8]]) { const { most } = played(part, wanders); assert.ok(most < within, `${part}: ${most.toFixed(1)} ms off`); }
   for (const part of ["all", "voice"]) { const { most, spliced } = played(part, trembles); assert.ok(!spliced && most < 8, `${part}: ${most.toFixed(1)} ms, ${spliced ? "cut" : "whole"}`); }
+});
+
+test("her voice and her bed are one recording: wherever each began, from the next bar on they are at the same place of it, to the sample", () => {
+  const R = 48000, beats = [R / 2], BPM = 164; for (let b = 0; b < 80; b++) beats.push(beats.at(-1) + (60 * R) / (BPM * (1 + 0.04 * Math.sin(b / 5))));
+  const n = Math.ceil(beats.at(-1) + R), [a, v, d] = [0, 1, 2].map(() => new Int16Array(n)); let turn = 0;
+  for (let i = 0; i < n; i++) { const t = i / R; turn += (2 * Math.PI * 300 * (1 + 0.1 * Math.sin(3 * t))) / R; v[i] = 3000 * (Math.sin(turn) + 0.5 * Math.sin(2 * turn)); a[i] = v[i] + 2500 * (Math.sin(2 * Math.PI * 110 * t) + Math.sin(2 * Math.PI * 277 * t)); }
+  for (const x of beats) for (let k = 0; k < 900; k++) { const y = 7000 * Math.sin((2 * Math.PI * 190 * k) / R) * Math.exp(-k / 200); d[Math.round(x) + k] += y; a[Math.round(x) + k] += y; }
+  const hits = new Float32Array(2 * beats.length); for (let b = 0; b < beats.length; b += 3) hits[2 * b] = 1;
+  const tape = { a: [a, a], v: [v, v], d: [d, d], grain: 1 / 16384, beats: Float64Array.from(beats), first: 0, tuning: 0, gains: { voice: 1, bed: 1 }, hits };
+  for (const [up, bpm] of [[0, BPM], [-2, 150], [4, 200]]) {
+    const per = (60 * R) / bpm, heads = [["voice", 5], ["bed", 0]].map(([part, from]) => { const m = guest(part, { up, each: 1 }).make({ rate: R, bpm, clock: [], tape }), e = { f: Math.round(from * per), n: Math.round((64 - from) * per), vel: 1, tape: { song: part, each: 1 }, from, rate: 1, slow: 1, up: 0 }; m.ready([e]); return { m, e }; }), L = new Float32Array(480); let most = 0;
+    for (const { m, e } of heads) { m.at = 0; while (m.at < e.f) { const k = Math.min(480, e.f - m.at); m.run(L, L, 0, k); m.at += k; } m.note(e); }
+    for (let b = 9; b < 63; b++) { for (const h of heads) for (const to = Math.round((b + 0.2) * per); h.m.at < to;) { const k = Math.min(480, to - h.m.at); h.m.run(L, L, 0, k); h.m.at += k; } most = Math.max(most, Math.abs(heads[0].m.playing[0].x - heads[1].m.playing[0].x)); }
+    assert.ok(most <= 1, `${up} semitones at ${bpm}: ${most.toFixed(1)} samples apart`);
+  }
 });
