@@ -223,9 +223,9 @@ export function told(kind, { title, commits, guest = null }, { master, house }) 
     }
     const again = desked(names, "echo")?.again;
     if (delay && again !== undefined && again !== delay.again) (move.echo ??= {}).again = [again];
-    sections.push({ name: c.why.slice(0, 40), bars, heat: names.heat ?? 0.7, key: names.key ?? key, pace: (names.bpm ?? bpm) / bpm, gap: c.hush, sweep, move, ...((names.meter ?? 4) !== 4 || meter !== 4 ? { meter: names.meter ?? 4 } : {}), ...scene });
+    sections.push({ name: c.why.slice(0, 40), bars, heat: names.heat ?? 0.7, key: names.key ?? key, pace: (names.bpm ?? bpm) / bpm, gap: c.hush, ...(c.gain && { gain: c.gain }), sweep, move, ...((names.meter ?? 4) !== 4 || meter !== 4 ? { meter: names.meter ?? 4 } : {}), ...scene });
   });
-  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves, trees, sights, dials: timely ? dials : [], born: all.map((c) => c.born) }), ...((space || delay) && { desk }) }, function* () { yield* sections; });
+  return song({ title, kind, bpm, key, meter, players, master, light: JSON.stringify({ marks, at, curves, trees, sights, dials: timely ? dials : [], born: all.map((c) => c.born) }), ...((space || delay) && { desk }), ...(guest && { tail: 1.6 }) }, function* () { yield* sections; });
 }
 /** A curve with no more points than an eye needs. */
 const thin = (all) => { const many = Math.min(48, all.length - 1); return Array.from({ length: many + 1 }, (_, i) => Math.round(100 * along(all, many ? i / many : 0)) / 100); };

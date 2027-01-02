@@ -4,7 +4,7 @@ import { Biquad, clamp, db } from "../players/dsp.js";
 import { staged } from "../ghost/song.js";
 import { Renderer } from "./render.js";
 
-/** Bars that are played for it, how many dB she may be moved against the others, and how loud (RMS, in dB) all of it is to be there. */
+/** Bars of the last blow, in which all are together, that are played for it, how many dB she may be moved against the others, and how loud (RMS, in dB) all of it is to be there. */
 const BARS = 8, FURTHEST = 12, LOUD = -10;
 const inDb = (x) => 10 * Math.log10(x + 1e-12);
 /** How much there is over 200 Hz, and over 5 kHz against what lies between. */
@@ -18,7 +18,7 @@ function measured(l, r, rate) {
 const LEADS = new Set(["voice", "groove"]);
 /** `{ trims, top, loud }` for `staged`. (`want` may be `{ lead }` as well: then only who leads is set against all who are no guests, they stay where they are, and how far under him his own band lies is for the text to say.) `want` is how many dB she is to have over the others. */
 export function balanced(score, tape, want = 0, on = () => {}) {
-  const { rate } = score, loud = score.sections.find((s) => s.heat >= 0.95) ?? score.sections.reduce((a, b) => (b.heat > a.heat ? b : a)), bar = loud.n / loud.bars, n = Math.round(Math.min(BARS * bar, score.sections.filter((s) => s.f >= loud.f && s.heat > 0.7).reduce((a, s) => (s.f <= loud.f + a + 2 ? a + s.n : a), 0) || loud.n));
+  const { rate } = score, hot = score.sections.findLastIndex((s) => s.heat >= 0.95), cold = score.sections.findLastIndex((s, i) => i < hot && s.heat < 0.7), loud = score.sections[hot < 0 ? -1 : cold + 1] ?? score.sections.reduce((a, b) => (b.heat > a.heat ? b : a)), bar = loud.n / loud.bars, n = Math.round(Math.min(BARS * bar, score.sections.filter((s) => s.f >= loud.f && s.heat > 0.7).reduce((a, s) => (s.f <= loud.f + a + 2 ? a + s.n : a), 0) || loud.n));
   const lead = typeof want === "object", hers = new Set(score.players.flatMap((name, p) => (score.who[name][0] === "guest" && (!lead || LEADS.has(score.who[name][1][0])) ? [p] : []))), guests = new Set(score.players.flatMap((name, p) => (score.who[name][0] === "guest" ? [p] : [])));
   const played = (of, how = null) => {
     on();

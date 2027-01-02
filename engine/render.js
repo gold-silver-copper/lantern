@@ -230,7 +230,7 @@ export class Renderer {
    */
   constructor(score, song, start = 0, tell = null, before = BEFORE) {
     const { rate, players } = score, m = song.master;
-    this.score = score; this.tell = tell; this.blocks = 0;
+    this.score = score; this.tell = tell; this.blocks = 0; this.gains = score.sections.some((s) => s.gain);
     // (Where an echo swells it is played from where that begins, unless the machine is slow.)
     const from = Math.min(start - before * rate, before < BEFORE ? start : Math.max(swells(score, start), start - SWELL * rate));
     // (A fader goes straight from block to block: so where one moves the blocks lie as they do for who hears it from the beginning.)
@@ -299,6 +299,9 @@ export class Renderer {
       R.set(this.R.subarray(from, from + n), done);
       this.have -= n; done += n;
     }
+    // (One that is over soon after its last note goes out with the room, and is not cut off.)
+    const { frames, fades, rate } = this.score, out = 0.9 * rate;
+    if (fades && this.position + L.length > frames - out) for (let i = 0; i < L.length; i++) { const g = Math.min(1, Math.max(0, (frames - this.position - i) / out)); L[i] *= g; R[i] *= g; }
     this.position += L.length;
   }
 
@@ -316,6 +319,7 @@ export class Renderer {
     for (const x of this.near.values()) x.run(this.at);
     for (const s of strips) if (!s.of.drums) this.mix(s, s.near ? 0 : s.of.duck);
     desk.run(L, R, this.sl, this.sr, this.at);
+    if (this.gains) { const a = this.stands(this.at), b = this.stands(this.at + BLOCK); if (a !== 1 || b !== 1) for (let i = 0; i < BLOCK; i++) { const g = a + ((b - a) * i) / BLOCK; L[i] *= g; R[i] *= g; } }
     this.master.run(L, R, BLOCK);
     this.at += BLOCK;
     if (this.tell && ++this.blocks % TRACE === 0) {
@@ -323,6 +327,12 @@ export class Renderer {
       this.tell({ f: this.at - TRACE * BLOCK, scope: this.scope.slice(), seen });
       this.scope.fill(0);
     }
+  }
+
+  /** How loud all of it is at a frame, by its section: it goes over from one to the next in a hundredth of a second. */
+  stands(frame) {
+    const { sections, rate } = this.score, k = Math.max(0, sections.findLastIndex((s) => s.f <= frame)), now = db(sections[k].gain ?? 0), since = (frame - sections[k].f) / (0.01 * rate);
+    return since >= 1 || !k ? now : now + (db(sections[k - 1].gain ?? 0) - now) * (1 - Math.max(0, since));
   }
 
   /** Puts a strip into the mix, giving way as far as it does. */

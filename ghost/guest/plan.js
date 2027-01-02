@@ -56,6 +56,8 @@ const WAYS = {
   twice: [["lift", "hook"], ["blow", "hook", 4], ["blow", "other", 2], ["alone", "aloud", 8], ["calm", "quiet", 4], ["lift", "verse"], ["blow", "verse", 3], ["last", "hook", 4], ["end", "end", 4]],
   letter: [["alone", "aloud", 4], ["lift", "hook"], ["blow", "hook", 2], ["alone", "verse", 4], ["lift", "verse"], ["blow", "verse", 3], ["calm", "quiet", 8], ["join", "other", 4], ["lift", "hook"], ["last", "hook", 5], ["alone", "aloud", 4]],
 };
+/** How many dB the first blow stands under the last one, and every other: in the first there are few, and all of them only in the last. */
+const GAINS = [-2, -1.2];
 const SECONDS = [105, 195];
 
 /** The steps of a bass in a key, none under 41 Hz: as it is written. */
@@ -90,9 +92,9 @@ export function planned(genre, { heard, who, how = "net" }, seed = 1) {
   let sorted = 0;
   const unsaid = new Map(), says = (what) => { if (what === "sort") return SAYS.sort[Math.min(sorted++, SAYS.sort.length - 1)]; if (!unsaid.get(what)?.length) unsaid.set(what, rand.shuffle([...SAYS[what]])); return unsaid.get(what).pop(); };
   const commits = [], gone = {}, hall = `const hall = room({ seconds: ${genre.room ?? rand.pick("1.8", "2.4", "3")}, dark: 0.5 })\nconst delay = echo({ beats: ${rand.pick("3/4", "1/2", "3/2")}, again: ${rand.pick("0.3", "0.4")} })`;
-  const say = (what, bars, heat, blocks, { drop = false, anew = false, hush = 0 } = {}) => {
+  const say = (what, bars, heat, blocks, { drop = false, anew = false, hush = 0, gain = 0 } = {}) => {
     const text = [`// ${title}\nconst bpm = ${bpm}\nconst key = "${key}"\nconst heat = ${heat}\n${hall}`, ...blocks.filter(Boolean), hush ? `hush(${hush})` : ""].filter(Boolean).reduce((a, b) => `${a}${/^const (way|her|bed|all|last)\b/.test(b) ? "\n" : "\n\n"}${b}`).split("\n").map(folded).join("\n");
-    commits.push({ bars, why: says(what), text, drop, anew });
+    commits.push({ bars, why: says(what), text, drop, anew, ...(gain && { gain }) });
   };
   /** The place she is at, in fours of our bars: each time it is gone to she goes on. */
   const on = (place, bars = 4, from = null) => { const long = Math.max(4, Math.floor(8 * each)), at = from ?? (gone[place] ?? 0) % long; gone[place] = at + 4; return `const part = song.${place}(${at}, ${bars})`; };
@@ -121,15 +123,15 @@ export function planned(genre, { heard, who, how = "net" }, seed = 1) {
     for (const again of [0, whole]) for (const [b, d] of who.heard.voice) { const x = b * each + again, y = x + d * each; if (y <= a || x >= z) continue; most = Math.max(most, x - at); at = Math.max(at, y); }
     return Math.max(most, z - at);
   };
-  /** Who says the first bar of a place by himself: who leads, or, where he is silent in it, all but the drums. */
-  const begins = (place) => (silence(place, 0, 1) < 2.5 ? lead : "groove");
+  /** Who says the first bar of a place by himself: who leads, or, where he is silent in it or stops before it is over, all but the drums. */
+  const begins = (place) => (silence(place, 0, 1) < 2.5 && silence(place, 1, 1 / 4) < 0.75 ? lead : "groove");
   const kinds = rand.shuffle(Object.keys(ENDS)), lifts = rand.shuffle(["words", "zoom", "reel", "drum", "steps", "door", "falls"]), holes = rand.shuffle(["word", "brake", "none", "back"]), sorts = rand.chance(0.55);
   let blows = 0, cut = 0, lifted = 0;
   const soft = (place, heat, more, extra = []) => [on(place), way_, her(more.her), sings && bed(more.bed), ...extra];
   for (const [what, place, many = 4] of scenes) {
     if (what === "open") say("open", many, 0.45, [on(place, many), `const all = song.all.play(part)\n  .filter(t => 0.45 + t / 2)`], { anew: true });
     else if (what === "calm") for (let k = 0; k < many / 4; k++) say("calm", 4, 0.42, [...(k && genre.soft ? soft(place, 0.42, { her: "", bed: ".level(-7)" }, genre.soft({ k }, cards, about)) : [on(place), "const all = song.all.play(part).level(-3.5)"])], { anew: !k });
-    else if (what === "alone") for (let k = 0; k < many / 4; k++) { const where = on(place); say("alone", 4, 0.45, [where, way_, her("\n  .echo(-12).room(-9)"), sings && silence(place, gone[place] - 4, 4) > 5 ? bed(".level(-5)") : sings && k > 0 ? bed(".level(-12).filter(0.5)") : ""], { anew: !k }); }
+    else if (what === "alone") for (let k = 0; k < many / 4; k++) { const where = on(place); say("alone", 4, 0.45, [where, way_, her("\n  .echo(-12).room(-9)"), sings && silence(place, gone[place] - 4, 4) > 3.5 ? bed(".level(-5)") : sings && k > 0 ? bed(".level(-12).filter(0.5)") : ""], { anew: !k }); }
     else if (what === "join") for (let k = 0; k < many / 4; k++) say("join", 4, 0.55 + 0.05 * k, soft(place, 0.55, { her: "", bed: ".level(-5)" }, genre.join?.({ k }, cards, about) ?? []), { anew: !k });
     else if (what === "end") say("end", many, 0.42, [on(place, many), "const all = song.all.play(part)\n  .filter(t => 1 - 0.6 * t)"], { anew: true });
     else if (what === "lift") {
@@ -145,7 +147,7 @@ export function planned(genre, { heard, who, how = "net" }, seed = 1) {
       }[how];
       say("rise", 2, 0.5, all, { anew: true });
       // (Before a blow it is not always still: now a hand lies on the reel, now it goes straight in.)
-      if (hole === "word") say("hole", 2, 0.42, [first, hers("\n  slice(part, { long: 8 }), Array(8).fill(null)", "\n  .echo(-9)")], { hush: rand.pick(3, 4, 5) });
+      if (hole === "word") say("hole", 2, 0.42, [first, hers("\n  slice(part, { long: 10 }), Array(6).fill(null)", "\n  .echo(-9)")], { hush: rand.pick(2, 3) });
       else if (hole === "brake") say("hole", 2, 0.5, [`const part = song.${place}(0, 2)`, "const all = song.all.play(\n  slice(part, { long: 8 }), brake(part + 8, 8))"], { hush: 1 });
       else if (hole === "back") say("hole", 2, 0.45, [first, hers("\n  slice(part, { long: 8 }),\n  slice(part, { long: 8, back: true })", "\n  .filter(t => 1 - 0.5 * t)")], { hush: 2 });
       else say("rise", 2, 0.6, [`${first}\n${CUT}`, hers("\n  [word, word, word, word, word, word, word, word],\n  [2, 2, 3, 3, 4, 4, 6, 8].map(n => cut(word, n))"), rise], { hush: 1 / 2 });
@@ -153,8 +155,8 @@ export function planned(genre, { heard, who, how = "net" }, seed = 1) {
       // (The hook begins where it begins, whenever it falls.)
       gone[place] = 0;
       for (let k = 0; k < many; k++) {
-        const tidy = sorts && what === "last" && k > 0, where = on(place, 4, tidy ? 0 : null), scissors = !tidy && k > 0 && (k + blows) % 2 === 1, scene = { k, n: blows, thin: k > 1 && k === many - 2, last: what === "last" }, own = tidy ? [SORTS] : scissors ? cuts(place, kinds[cut++ % kinds.length]) : [her()];
-        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && (genre.behind ? `const bed = song.tape("bed", { cut: ${genre.behind} })\n  .play(part)${genre.bed}` : bed(genre.bed ?? ".level(-3)")), scene.last && k && !tidy ? `// and the same once more, an octave over it\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k });
+        const tidy = sorts && what === "last" && k > 0, where = on(place, 4, tidy ? 0 : null), scissors = !tidy && k > 0 && (k + blows) % 2 === 1, scene = { k, n: blows, thin: k > 1 && k === many - 2, last: what === "last", stage: what === "last" ? 2 : blows || k > 2 ? 1 : 0 }, own = tidy ? [SORTS] : scissors ? cuts(place, kinds[cut++ % kinds.length]) : [her()];
+        say(tidy ? "sort" : what === "last" && !k ? "last" : !k ? (place === "hook" ? "blow" : "turn") : scissors ? "cut" : "press", 4, scene.thin ? 0.8 : k ? 1 : 0.98, [where, way_, ...own, sings && (scene.stage || !genre.bare) && (genre.behind ? `const bed = song.tape("bed", { cut: ${genre.behind} })\n  .play(part)${genre.bed}` : bed(genre.bed ?? ".level(-3)")), scene.last && k && !tidy ? `// and the same once more, an octave over it\nconst above = song.tape("${lead}", { up: 12 })\n  .play(part).level(-12)` : "", ...genre.blow(scene, cards, about)], { drop: !k, gain: scene.last ? 0 : GAINS[Math.min(blows, 1)] });
       }
       blows++;
     }
