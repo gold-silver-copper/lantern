@@ -236,9 +236,13 @@ const thin = (all) => { const many = Math.min(48, all.length - 1); return Array.
 const bare = (all) => { const known = new Map(); return all.map(({ src, ...e }) => { if (!e.tape || e.tape.song) return e; if (!known.has(e.tape)) { const { beat, player: _, ...more } = e.tape; known.set(e.tape, { ...more, beat: { len: Number(beat.len), events: beat.events.map(({ src, ...s }) => ({ ...s, at: Number(s.at), dur: Number(s.dur) })) } }); } return { ...e, tape: known.get(e.tape) }; }); };
 /** A score, and who plays in it, as nothing but numbers and words. */
 export const plain = (made, { light, ...score }) => ({ ...score, events: bare(score.events), who: Object.fromEntries(score.players.map((name) => { const { name: maker, given } = made_.get(made.players[name].make); return [name, [maker, given]]; })), master: made.master });
-/** That as the renderer takes it, `[score, song]`. `tape` is the song that was dropped; `trims` how many dB louder each player of it is than he was asked for, and `top` and `loud` how much brighter and louder all of it. */
-export function staged(score, tape, { trims = {}, top = 0, loud = 0 } = {}) {
+/** A section by what it is called and how hot it is: once somebody has typed into a song its bars lie elsewhere. */
+export const called = (s) => `${s.heat} ${s.name}`;
+/** That as the renderer takes it, `[score, song]`. `tape` is the song that was dropped; `trims` how many dB louder each player of it is than he was asked for, `top` and `loud` how much brighter and louder all of it, and `under` how much softer a section comes out (see engine/balance.js). */
+export function staged(score, tape, { trims = {}, top = 0, loud = 0, under = null } = {}) {
   // (Behind his fader: a text that says how loud he is says it against how loud he was.)
   const players = Object.fromEntries(score.players.map((name) => { const [maker, given] = score.who[name]; if (!Object.hasOwn(MAKERS, maker) || ["player", "Poly"].includes(maker)) throw new TypeError(`nobody is called ${maker}`); const one = MAKERS[maker](...given); return [name, trims[name] ? { ...one, trim: one.trim + trims[name] } : one]; }));
-  return [{ ...score, tape }, { players, master: { ...score.master, top: (score.master?.top ?? 0) + top, loud: (score.master?.loud ?? 0) + loud } }];
+  // (What somebody has typed is nobody we know: it is as loud as what it took the place of.)
+  let by = 0; const sections = !under ? score.sections : score.sections.map((s) => { by = under[called(s)] ?? by; return by ? { ...s, gain: (s.gain ?? 0) + by } : s; });
+  return [{ ...score, sections, tape }, { players, master: { ...score.master, top: (score.master?.top ?? 0) + top, loud: (score.master?.loud ?? 0) + loud } }];
 }

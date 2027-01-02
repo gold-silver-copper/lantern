@@ -8,7 +8,8 @@ import { tempi } from "../../ghost/guest/plan.js";
 import { Renderer } from "../../engine/render.js";
 import { Voice, begin, fitted, host, run } from "../../ghost/kit.js";
 import { written as mine } from "../../ghost/timeline.js";
-import { told } from "../../ghost/song.js";
+import { plain, staged, told } from "../../ghost/song.js";
+import { softer } from "../../engine/balance.js";
 import { random } from "../../music/random.js";
 import { perform, write } from "../../music/song.js";
 import { endlessly } from "../../ghost/guest/endless.js";
@@ -210,4 +211,15 @@ test("her voice and her bed are one recording: wherever each began, from the nex
     for (let b = 9; b < 63; b++) { for (const h of heads) for (const to = Math.round((b + 0.2) * per); h.m.at < to;) { const k = Math.min(480, to - h.m.at); h.m.run(L, L, 0, k); h.m.at += k; } most = Math.max(most, Math.abs(heads[0].m.playing[0].x - heads[1].m.playing[0].x)); }
     assert.ok(most <= 1, `${up} semitones at ${bpm}: ${most.toFixed(1)} samples apart`);
   }
+});
+
+test("what leads to a blow and what follows it comes out softer than the blow, by two dB and more, whoever wrote it; and who types there is no louder", async () => {
+  const wrong = [], R = 48000;
+  for (const name of Object.keys(GENRES)) { const { usual } = await genre(name); for (let seed = 1; seed <= 8; seed++) {
+    const what = written(name, made({ seed }), seed), score = perform(write(() => told(name, what, desked(usual)), `${name}/${seed}`), R, { still: true }), rand = random(`${name} ${seed}`), sounds = score.sections.map((s) => (s.heat >= 0.78 ? -11 + (s.gain ?? 0) : rand.pick(-12, -13, -16, -22))), level = (s) => sounds[score.sections.indexOf(s)];
+    const under = softer(score, level), [out] = staged({ ...plain({ players: {}, master: {} }, { ...score, players: [] }) }, null, { under }), comes = score.sections.map((s, i) => sounds[i] + (out.sections[i].gain ?? 0) - (s.gain ?? 0)), hot = (i) => score.sections[i]?.heat >= 0.78;
+    comes.forEach((x, i) => { if (hot(i)) { if (x !== sounds[i]) wrong.push(`${name} ${seed}: blow ${i} is moved`); return; } for (const by of [-1, 1]) { let k = i; while (k >= 0 && k < comes.length && !hot(k)) k += by; if (!(k >= 0 && k < comes.length)) continue; if (x > comes[k] - 2) wrong.push(`${name} ${seed}: ${i} comes at ${x}, the blow beside it at ${comes[k]}`); } });
+  } }
+  assert.ok(!wrong.length, `${wrong.length}:\n${wrong.slice(0, 12).join("\n")}`);
+  const sections = [{ name: "a", heat: 0.5 }, { name: "you", heat: 1 }, { name: "b", heat: 1, gain: -4 }, { name: "you", heat: 0.5, gain: -4 }]; assert.deepEqual(staged({ sections, players: [], events: [] }, null, { under: { "0.5 a": -3, "1 b": 0 } })[0].sections.map((s) => s.gain ?? 0), [-3, -3, -4, -4]);
 });
