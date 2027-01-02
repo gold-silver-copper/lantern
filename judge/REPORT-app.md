@@ -23,7 +23,7 @@ From the recordings, with the measure mended and examined on all eight songs (ru
 | choir | ? / beside | beside / beside | beside / beside | beside / beside | beside / beside | beside / beside |
 | heavy | on / on | on / on | on / on | on / on | ? / ? | on / beside |
 
-- Family 1 is on her beat wherever amenable is, but for one seed of `drift` of which nothing can be said.
+- Family 1 in `app-hers` is on her beat wherever amenable is, but for one seed of `drift` of which nothing can be said; at 29990b3 nothing can be said of `pop` either.
 - Family 2 is beside it by about 31 ms in one take of `band`, and in `app-hers` by about 40 ms in one of `heavy` (seed 4), surely enough to be listened to.
 - On `three` amenable is not on it. It does not state how its beat goes to hers; a four against three that nobody states reads as on, a three against two does not.
 - On `choir` nearly all lie 35 to 75 ms beside her written beat. Most likely soft voices are heard later than they are written. It is held against nobody.
