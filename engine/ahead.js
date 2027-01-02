@@ -2,6 +2,7 @@
 
 import { RATE } from "./bars.js";
 import { Renderer } from "./render.js";
+import { guessed } from "./under.js";
 
 const CHUNK = 2400;
 /**
@@ -9,13 +10,15 @@ const CHUNK = 2400;
  * them, but no fewer than `READY` and no more than `MOST`. (A song has most to make as it begins: who is slow at it needs more in hand.)
  */
 const AHEAD = 6, READY = 0.5, MOST = 2;
+/** With fewer seconds than this in hand nothing is waited for any more. */
+const LEAST = 0.5;
 /** How often it says that it is alive, in ms, while it is at work. (Who waits for it cannot tell slow from stuck.) */
 const WORD = 300;
 
 export class Ahead {
   /** `page` is the port that hears how it goes, `fault(e)` what goes wrong. */
   constructor(page, fault) {
-    Object.assign(this, { page, fault, player: null, spoke: 0, turning: false, sound: null });
+    Object.assign(this, { page, fault, player: null, spoke: 0, turning: false, sound: null, waits: false });
     // (A message to itself: others are heard between two chunks.)
     this.turn = new MessageChannel();
     this.turn.port1.onmessage = () => { this.turning = false; try { this.render(); } catch (e) { this.player = null; fault(e); } };
@@ -40,7 +43,11 @@ export class Ahead {
     this.alive();
     // (Enough in hand: time for what will be needed later.)
     if (this.owed >= AHEAD * RATE) { if (player.prepare()) this.again(); return; }
-    const n = Math.min(CHUNK, score.frames - player.position);
+    const n = Math.min(CHUNK, score.frames - player.position), unknown = n > 0 ? player.unknown(n) : -1;
+    // (How loud it is to be is found out meanwhile, and whoever does calls `again`. Before anything is heard there is time; later it is guessed rather than that it is still.)
+    this.waits = unknown >= 0 && !(this.told && this.owed < LEAST * RATE);
+    if (this.waits) return;
+    if (unknown >= 0) guessed(score, unknown);
     // (What these need, and what is played unheard before them, is done a little at a time, with a word after each.)
     if (n > 0 && (player.due(n) ? player.prepare(true) : player.warm())) { this.again(); return; }
     if (n > 0) {

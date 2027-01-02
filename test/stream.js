@@ -27,7 +27,8 @@ for (const [genre, seed] of [["dubstep", 2], ["breakcore", 1]]) {
   assert.equal(score.frames, expected.l.length);
   const { port1, port2 } = new MessageChannel(), sound = new MessageChannel();
   send({ does: "open", id: seed, song: 1, score, key, final: true, want: WANT[genre] }, port2);
-  let at = 0;
+  // (A second of it stays in hand, as if it was heard: whoever has nothing left does not wait to be told how loud a section is.)
+  let at = 0, held = 0;
   try {
     await new Promise((done, no) => {
       port1.onmessage = ({ data }) => { if (data.fault) no(new Error(data.fault)); };
@@ -35,7 +36,7 @@ for (const [genre, seed] of [["dubstep", 2], ["breakcore", 1]]) {
         if (data.end) { done(); return; }
         const n = data.l.length;
         for (const side of ["l", "r"]) for (let i = 0; i < n; i++) if (data[side][i] !== expected[side][at + i]) { no(new Error(`${genre} ${side} differs at frame ${at + i}`)); return; }
-        at += n; sound.port1.postMessage(n);
+        at += n; held += n; if (held > RATE) { sound.port1.postMessage(held - RATE); held = RATE; }
       };
       port1.postMessage({ begin: 0, trace: true }, [sound.port2]);
     });
