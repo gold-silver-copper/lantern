@@ -14,6 +14,8 @@ const value = (r, k, beside) => (OWN[r.song].judged[k.replace("0", "")] === fals
 const lines = [];
 lines.push("### Breakcore, seed 1 / seed 2");
 for (const [what, k, beside, d] of SAYS) lines.push("", `**${what}**`, "", head(SONGS), ...ALL.map((w) => row([w, ...SONGS.map((s) => { const x = own(w, "breakcore", s).map((r) => value(r, k, beside)); return x.every((y) => y === null) ? "–" : x.map((y) => f(y, d)).join(" / "); })])));
+const lies = (r) => (r.lies ? r.lies.says ?? "?" : "–");
+lines.push("", "**where the new strokes lie: on her beat, beside it, or ? where it cannot be said**", "", head(SONGS), ...ALL.map((w) => row([w, ...SONGS.map((s) => own(w, "breakcore", s).map(lies).join(" / "))])));
 lines.push("", "### The other four genres, by genre: the middle of eight songs and two seeds");
 for (const [what, k, beside, d] of SAYS) lines.push("", `**${what}**`, "", head(FOUR), ...OURS.map((w) => row([w, ...FOUR.map((g) => f(middle(own(w, g).map((r) => value(r, k, beside))), d))])));
 lines.push("", "### The other four genres, by song: lowest to highest of eight takes");

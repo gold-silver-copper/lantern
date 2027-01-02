@@ -5,28 +5,51 @@ Run 53221812801 on `54be1cc`: eight songs, five genres, two families, two seeds 
 None of 160 takes fell over, clipped or broke, nobody changed what he was given, and seed 1 of breakcore was the same again in 8 of 8.
 
 ## Three points first
-- **On `drift` the number is as low as it was:** breakcore 0.17 / 0.04 and 0.16 / 0.21, amenable 0.66 / 0.42, guest before 0.10 / -0.03. **It is not her beat that is missed.** Looked at bar by bar (`drift-by-bar.md`) her written beats lie on the band's steady grid to 2 to 4 ms, half of all looks within 6 to 9 ms, in both families, in amenable, and in guest before. What scatters is the new strokes against the band's own sixteenths: within 12 ms of one are 31 to 43 % of them in family 1 (guest before 35 to 39 %), 46 and 56 % in family 2, 56 to 76 % in amenable; by chance it would be 26 to 28 %. In family 1's black metal on the same song it is 54 and 60 %. Whether the drums play there, or the judge leaves over stragglers because it does not count a stroke that falls on one of hers, only the score can tell.
-- **The breath is.** On `drift` no take has a silence that is a fault (7 of 10 before). Four of 160 have one anywhere, all family 1: `pop` witch-house 2.5 s, `rap` witch-house 1.7 and 1.0 s, `rap` dubstep 1.0 s; `rap` pauses for a second itself.
+- **The beat of `drift` was never missed.** What was told here of it, and of the beat in any song, came of a fault of the judge: what was left over of her own strokes passed for new ones. See the next part. (`drift-by-bar.md` is how it was found.)
+- **The breath is mended.** On `drift` no take has a silence that is a fault (7 of 10 before). Four of 160 have one anywhere, all family 1: `pop` witch-house 2.5 s, `rap` witch-house 1.7 and 1.0 s, `rap` dubstep 1.0 s; `rap` pauses for a second itself.
 - **The run-out is as long as it was**, 4.6 s on the middle, up to 5.7.
 
-## Behind amenable in breakcore
-- The beat: `drift` in both families, with the reserve above; `pop` in family 2 with both seeds (-0.20 / -0.42 against 0.28 / 0.27) and in family 1 with one (0.32 / -0.06); `heavy` and `band` in family 2.
-- Family 2 keeps little of her: less is surely hers than in amenable with both seeds on `pop`, `drift`, `slow` and `heavy`, and on `three` with one, and it is less like her than another song would be on five of eight. An app that plays her tune anew is read too low here; how much, an ear has to say.
+## The beat, measured again
+From the recordings, with the measure mended and examined on all eight songs (run 53232906770 on `b34413a`: right is told from late in each of them, 3:2 and 4:3 as well). `on` her beat, `beside` it, `?` where it cannot be said, often because few strokes are new. Breakcore, two seeds. `app-hers` is f5a3156.
+
+| song | amenable | guest | app 1 | app-hers 1 | app 2 | app-hers 2 |
+|---|---|---|---|---|---|---|
+| pop | on / on | on / on | ? / ? | on / on | ? / ? | on / on |
+| rap | on / on | on / on | on / on | on / on | ? / ? | ? / on |
+| three | ? / beside | on / on | on / on | on / on | on / on | on / on |
+| band | on / on | on / on | on / on | on / on | on / beside | on / ? |
+| drift | on / on | on / ? | on / ? | on / ? | ? / on | ? / on |
+| slow | on / on | on / on | on / on | on / on | on / ? | on / on |
+| choir | ? / beside | beside / beside | beside / beside | beside / beside | beside / beside | beside / beside |
+| heavy | on / on | on / on | on / on | on / on | ? / ? | on / beside |
+
+- Family 1 is on her beat wherever amenable is, but for one seed of `drift` of which nothing can be said.
+- Family 2 is beside it by about 31 ms in one take of `band`, and in `app-hers` by about 40 ms in one of `heavy` (seed 4), surely enough to be listened to.
+- On `three` amenable is not on it. It does not state how its beat goes to hers; a four against three that nobody states reads as on, a three against two does not.
+- On `choir` nearly all lie 35 to 75 ms beside her written beat. Most likely soft voices are heard later than they are written. It is held against nobody.
+- Nothing that was said of who is ahead on the beat of `rap`, `slow`, `drift`, `pop` or `heavy` stands. The tables of `on her beat` and of strokes below are of the old measure and are not to be read.
+
+## Beside amenable in breakcore
+- Family 2 kept little of her: less was surely hers with both seeds on `pop`, `drift`, `slow` and `heavy`, and on `three` with one, and it was less like her than another song would be on five of eight. `app-hers` has mended that, see below.
 - The hook: on `slow` in no take (0.33 / 0.15), on `rap` in none of family 1 and hardly any of family 2 (0.06 / 0.22).
 - Her voice on `slow` goes on for 1 to 4 s, in amenable 7 and 10, in guest 10 and 8.
-- amenable does not state how its beat goes to hers, so a low number of it may hide a cross rhythm.
+- Family 1 is ahead in what is hers on `three`, `band`, `choir`, `heavy`; in the hook on `three` and `heavy`; in her voice on `pop` and `heavy`.
 
-## Ahead of amenable in breakcore
-Family 1: the beat on `rap`, `three`, `slow`, with both seeds; what is hers on `three`, `band`, `choir`, `heavy`; the hook on `three` and `heavy`; her voice on `pop` and `heavy`. Family 2: what is hers on no song with both seeds; the beat on `three`.
+## `app-hers` at f5a3156 (app-next 4b390d8 is in it)
+Run 53231721822 on `773d99e`, 160 takes; none fell over, changed its input or was another the second time.
+
+Family 2, surely hers, breakcore, before and now: pop 0.34 / 0.26, 0.96 / 0.94; rap 0.17 / 0.20, 0.58 / 0.72; three 0.36 / 0.15, 0.90 / 0.89; band 0.61 / 0.62, 0.77 / 0.84; drift 0.64 / 0.48, 0.97 / 0.98; slow 0.15 / 0.20, 0.78 / 0.85; choir 0.65 / 0.26, 0.79 / 0.78; heavy 0.15 / 0.13, 0.89 / 0.70. That is more than amenable with both seeds in every song but `drift`, where they are level. Her hook is in the blow nearly throughout, but not on `rap` and `slow`.
+- Heard as its genre, of 16, before and now. Family 1: witch-house 9 and 9, dubstep 14 and 13, black metal 16 and 16, breakcore 15 and 14. Family 2: witch-house 10 and 14, dubstep 16 and 14, black metal 16 and 16, breakcore 15 and 12, weak on `pop` with both seeds.
+- Family 1's blows rise less than before in every genre (trap 10.5 to 6.7 dB, breakcore 7.9 to 6.1), and two breakcore takes have none (`rap` seed 1, `heavy` seed 3). It is 1 to 2 dB softer. In trap less is surely hers (0.80 to 0.50). Its hook in breakcore is surer (0.54 to 0.83).
+- Six of family 1's seven witch-houses that are not heard as such are taken for dubstep. By `odds.js` how the high strokes come again speaks against witch-house in five of those six, in guest on the same songs always for it.
+- The run-out is about a second. Seven takes of 160 have a silence of 1.0 to 1.5 s that is a fault. Two takes of family 2 click (`rap` trap 38, `slow` trap 18), and family 1 in dubstep, up to 18.
 
 ## Worse than guest was
 Witch-house is heard as such in 9 and 10 of 16, in guest in 16 of 16; family 1 is taken for dubstep five times. Dubstep of family 1 still clicks, as guest's did.
 
-On `choir` all lie beside her written beat; that is most likely the judge's doing (soft voices are heard later than they are written).
-
 The silences of guest in the tables are from before the run-out was left out, and are not to be read.
 
-## Tables
+## Tables of 29990b3
 
 ### Breakcore, seed 1 / seed 2
 

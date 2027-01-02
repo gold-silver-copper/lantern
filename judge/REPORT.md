@@ -1,5 +1,7 @@
 # What the judge found
 
+**On the beat nothing below is to be relied on.** Up to this report and in the judging again of guest and amenable, what was left over of her own strokes passed for new ones. Measured again with that mended, in REPORT-app.md, amenable and guest are both on her beat with both seeds on pop, rap, band, slow and heavy; on `drift` amenable with both and guest with one, on `three` guest alone. chorus, ear, now and producer were not measured again.
+
 Runs 53132813962, 53132823989 and 53132833188 on `185a66a`: 48 jobs, six apps, eight songs, two seeds. amenable plays breakcore only; the other five play five genres. Commits: amenable `9eb7e60`, chorus `dbcdf71`, ear `7a4facd`, guest `52f3e05`, now `5cbb77d`, producer `7e15e64`.
 
 There is no sum here and no winner. All of this was measured and none of it was heard: no number here knows whether a remix is good. Two numbers with a stroke between them are seed 1 / seed 2.
