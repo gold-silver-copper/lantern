@@ -22,7 +22,7 @@ export const LETS = ([go, back]) => `// round the clap he is silent
 const lets = (d, b, how = hard, at = now.beat) => {
   const a = Math.max(0, Math.min(b, ${num(go)} - at))
   const z = Math.max(0, Math.min(b, at + b - ${num(back)}))
-  const up = a && z > 1/2 ? 1/2 : 0
+  const up = a && z > 1/2 && how === hard ? 1/2 : 0
   return [[d, a, how], [rest, b - a - z],
     [d, z - up, how], [d + 7, up, slide]]
     .filter(([, b]) => b > 0) }`;
@@ -143,7 +143,7 @@ export function clocks(rand, cards, words, tools) {
   const two = tools.sits(s, cards.second, h.calls), softer = two.make.replace(/level: (-?[\d.]+)/, (_, x) => `level: ${Number(x) - 2}`);
   const one = (tail = []) => ({ id: "lead", name: n.her, make: seat.make, rows: () => "  .play(tale())", loud: 0.15, tail: [...seat.tail, ...tail], fn: tale });
   const other = () => ({ id: "two", name: n.two, make: softer, tail: two.tail, loud: 0.06, fn: () => `// at beat ${16} it is noon on every clock\nconst noon = 16, rate = ${rate}\nconst clock = r => x => noon - (noon - x) / r`, rows: () => "  .play(timed(tale(), clock(rate)))" });
-  const agrees = `${base.row}\n${lets}\nconst both = t =>\n  ${n.her}.speaks(t) && ${n.two}.speaks(t)\nfunction* agrees() {\n  for (;;) {\n    const t = now.time, root = way[now.bar % 4]\n    let long = 1/4\n    while (!${n.her}.speaks(t + long)) long += 1/4\n    yield* both(t) ? show("they agree", [[deep(\n      ${n.her}.at(t)) + 7, long, bend(-12)]])\n      : lets(deep(root), long)\n  }\n}`;
+  const agrees = `${base.row}\n${lets}\nconst both = t =>\n  ${n.her}.speaks(t) && ${n.two}.speaks(t)\nfunction* agrees() {\n  for (;;) {\n    const t = now.time, root = way[now.bar % 4]\n    let long = 1/4\n    while (!${n.her}.speaks(t + long)) long += 1/4\n    yield* both(t) ? show("they agree", lets(\n      deep(${n.her}.at(t)) + 7, long, bend(-12)))\n      : lets(deep(root), long)\n  }\n}`;
   const him = (soft) => ({ ...who.low(agrees, "agrees()", { soft, less: 1 }), way: true }), kick = `() => ${n.him}.speaks()`, tick = () => hats[asks++ % hats.length];
   const quiet = (what, bars, more = []) => { rate = rates[++moved % rates.length]; say(what, bars, 0.46, [one(), other(), him(true), ...more]); };
   /** Three bars by themselves and one in which nobody is left. */

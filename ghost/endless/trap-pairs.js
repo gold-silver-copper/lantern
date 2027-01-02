@@ -172,9 +172,9 @@ function* knows() {
     const left = b - ${her}.since()
     const [to, long] = left > 0 ? [d, left]
       : guess(all, memory) ?? [rest, 1/4]
-    // he lets go before the clap
-    const on = now.beat < ${num(go)}
-      ? Math.min(long, ${num(go)} - now.beat) : long
+    const clap = ${num(go)} - now.beat // he lets go
+    const on = Math.min(clap > 0 ? clap : long,
+      long > 1/2 ? long - 1/4 : long)
     yield show(left > 0 ? "late" : \`then \${to}\`,
       [deep(to), on, hard])
     if (on < long) yield [rest, long - on] } }`.replace(/%\s7 \+ 0/, "% 7");
